@@ -143,6 +143,17 @@ export function ProcessAdminHero({
       </>
     ) : undefined;
 
+  // A live process that has not opened yet shows when it opens in place of the actions.
+  const heroCta = isOpen ? (
+    <ProcessAdminHeroActions slug={slug} instance={instance} />
+  ) : status === 'live' ? (
+    <div className="mt-6 flex justify-center">
+      <ProcessStartBadge
+        startDate={instance.instanceData.phases?.[0]?.startDate}
+      />
+    </div>
+  ) : null;
+
   return (
     <DecisionHeroBanner heroImagePath={overview?.heroImage}>
       {canManage ? (
@@ -175,17 +186,17 @@ export function ProcessAdminHero({
           showTranslateLink={!canManage}
           className="w-full gap-3"
           description={description}
-        >
-          {isOpen ? (
-            <ProcessAdminHeroActions slug={slug} instance={instance} />
-          ) : status === 'live' ? (
-            <div className="mt-6 flex justify-center">
-              <ProcessStartBadge
-                startDate={instance.instanceData.phases?.[0]?.startDate}
-              />
+        />
+        {heroCta ? (
+          // Outside the hero's gap, which `pt-3` keeps, so the launch can open this space from nothing.
+          <div data-launch="hero-cta" className="w-full">
+            <div>
+              <div data-launch="hero-cta-buttons" className="pt-3">
+                {heroCta}
+              </div>
             </div>
-          ) : null}
-        </DecisionHero>
+          </div>
+        ) : null}
       </div>
     </DecisionHeroBanner>
   );

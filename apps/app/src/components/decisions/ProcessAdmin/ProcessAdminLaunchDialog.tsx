@@ -29,6 +29,7 @@ import { usePostHog } from 'posthog-js/react';
 import {
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -40,6 +41,7 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
+import { LaunchHandoffContext } from './useLaunchPlay';
 import { useSaveInstance } from './useSaveInstance';
 
 interface LaunchChoices {
@@ -60,7 +62,6 @@ interface ProcessAdminLaunchDialogProps {
 }
 
 const COMMIT_HOLD_MS = 700;
-const PAGE_FLIP_DELAY_MS = 240;
 /** Longer than the 420ms step ease; ends it when no transition runs, as under reduced motion. */
 const STEP_EASE_LIMIT_MS = 600;
 const FADE_IN: Transition = { duration: 0.2, ease: 'easeOut' };
@@ -80,6 +81,7 @@ export function ProcessAdminLaunchDialog({
   const router = useRouter();
   const utils = trpc.useUtils();
   const t = useTranslations('decisions.processAdmin');
+  const handoff = useContext(LaunchHandoffContext);
   // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
   const [live, setLive] = useState<{
     slug: string;
@@ -92,14 +94,7 @@ export function ProcessAdminLaunchDialog({
   const [hasLeft, setHasLeft] = useState(false);
   const launchButtonRef = useRef<HTMLButtonElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(holdTimer.current);
-      clearTimeout(leaveTimer.current);
-    },
-    [],
-  );
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
       if (!saved.didPublish) {
@@ -119,6 +114,7 @@ export function ProcessAdminLaunchDialog({
       void utils.decision.listDecisionProfiles.invalidate();
       // The whole page, not only its loading skeleton, so the live page swaps in without one.
       router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
+      handoff?.onLaunched(saved.slug);
     },
   });
   const isLive = live !== null && isHoldOver;
@@ -161,10 +157,7 @@ export function ProcessAdminLaunchDialog({
       return;
     }
     setHasLeft(true);
-    leaveTimer.current = setTimeout(
-      () => router.replace(`/decisions/${target}`),
-      PAGE_FLIP_DELAY_MS,
-    );
+    handoff?.onGoLive(target);
   };
 
   return (
