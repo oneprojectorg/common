@@ -1,6 +1,8 @@
 import {
   RejectionReason,
   fanOutToRecipients,
+  getNotificationChannels,
+  getNotificationChannelsForSource,
   proposalRejectedVerb,
   recordVerbActivity,
 } from '@op/common';
@@ -15,7 +17,7 @@ import {
 import { Events } from '@op/events';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '..';
 import {
@@ -95,6 +97,7 @@ async function seedRejectionRow(
     .where(eq(profiles.id, setup.instance.profileId));
 
   return {
+    author,
     adminCaller,
     proposal,
     proposalPath: `/decisions/${decision!.slug}/proposal/${proposal.profileId}`,
@@ -142,5 +145,30 @@ describe('notifications for rejected proposals', () => {
     await adminCaller.decision.unrejectProposal({ proposalId: proposal.id });
 
     expect((await authorCaller.notifications.list({})).items).toEqual([]);
+  });
+
+  it("names the author's bell when the rejection is undone", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { author, adminCaller, proposal } = await seedRejectionRow(
+      task,
+      onTestFinished,
+    );
+
+    await adminCaller.decision.unrejectProposal({ proposalId: proposal.id });
+
+    await expect(
+      getNotificationChannelsForSource({
+        type: 'proposalRejection',
+        ids: [proposal.id],
+      }),
+    ).resolves.toEqual(
+      getNotificationChannels({ authUserIds: [author.authUserId] }),
+    );
   });
 });
