@@ -119,7 +119,7 @@ export const acceptProfileInvite = async ({
     await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
 
     if (invite.profile.type !== EntityType.DECISION) {
-      return { profileUser, phaseProfileIds: [] };
+      return { profileUser, phaseProfileIds: [], resolvedAuthUserIds };
     }
 
     const phaseProfileIds = await acceptPhaseInvites({
