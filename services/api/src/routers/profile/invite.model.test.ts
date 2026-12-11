@@ -11,12 +11,13 @@ import {
   profileInvites,
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
-import { Events, event } from '@op/events';
+import { Events } from '@op/events';
 import { randomUUID } from 'crypto';
 import { eq, inArray } from 'drizzle-orm';
 import fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+import { invitesSentPayloads } from '../../test/helpers/invitesSentPayloads';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -67,6 +68,12 @@ const ROLE_IDS: Record<Role, string> = {
 const FIXTURE_ROLE_ID = ROLES.ADMIN.id;
 
 const createCaller = createCallerFactory(inviteProfileUserRouter);
+
+// The shape event.send received when the invite sent its event directly.
+const sentInviteEvents = async (profileId: string) =>
+  (await invitesSentPayloads(profileId)).map((data) => [
+    { name: Events.profileInviteSent.name, data },
+  ]);
 
 const role = fc.constantFrom<Role>('Member', 'Admin');
 const freshEntry = fc.oneof(
@@ -273,7 +280,6 @@ describe.concurrent('profile.invite role invites', () => {
                   .insert(allowList)
                   .values(fixtureAllowListEmails.map((email) => ({ email })));
               }
-              vi.mocked(event.send).mockClear();
 
               const result = await scenario.caller.invite({
                 invitations: targets.map((target) => ({
@@ -283,7 +289,7 @@ describe.concurrent('profile.invite role invites', () => {
                 profileId: scenario.profileId,
                 personalMessage,
               });
-              const sent = vi.mocked(event.send).mock.calls;
+              const sent = await sentInviteEvents(scenario.profileId);
 
               expect(result).toEqual({
                 success: expected.stored.length > 0,
@@ -376,7 +382,6 @@ describe.concurrent('profile.invite role invites', () => {
                             ),
                             invitations: expected.stored.map((target) => ({
                               email: target.email,
-                              authUserId: target.account?.authUserId,
                               inviterName: scenario.inviter.name,
                               profileName: scenario.profileName,
                               inviteUrl: OPURLConfig('APP').ENV_URL,
@@ -429,7 +434,6 @@ describe.concurrent('profile.invite role invites', () => {
       const { session } = await createIsolatedSession(adminUser.email);
       const caller = createCaller(await createTestContextWithSession(session));
 
-      vi.mocked(event.send).mockClear();
       await caller.invite({
         invitations: [
           { email: account.email, roleId: ROLES.MEMBER.id },
@@ -438,7 +442,7 @@ describe.concurrent('profile.invite role invites', () => {
         profileId: profile.id,
         personalMessage: 'Join us',
       });
-      const sent = vi.mocked(event.send).mock.calls;
+      const sent = await sentInviteEvents(profile.id);
 
       const rows = await db.query.profileInvites.findMany({
         where: { profileId: profile.id },
@@ -450,8 +454,8 @@ describe.concurrent('profile.invite role invites', () => {
         personalMessage: 'Join us',
       };
       expect(rows).toHaveLength(2);
-      // Strict, so a key dev sent as undefined still has to be there.
-      expect(sent).toStrictEqual([
+      // The outbox stores JSON, so a key dev sent as undefined is absent.
+      expect(sent).toEqual([
         [
           {
             name: 'profile/invites-sent',
@@ -462,12 +466,8 @@ describe.concurrent('profile.invite role invites', () => {
                 rows.find((row) => row.email === newEmail)?.id,
               ],
               invitations: [
-                {
-                  email: account.email,
-                  authUserId: account.authUserId,
-                  ...shared,
-                },
-                { email: newEmail, authUserId: undefined, ...shared },
+                { email: account.email, ...shared },
+                { email: newEmail, ...shared },
               ],
             },
           },
@@ -501,12 +501,11 @@ describe.concurrent('profile.invite role invites', () => {
       const { session } = await createIsolatedSession(setup.userEmail);
       const caller = createCaller(await createTestContextWithSession(session));
 
-      vi.mocked(event.send).mockClear();
       const result = await caller.invite({
         invitations: [{ email: account.email, roleId: ROLES.MEMBER.id }],
         profileId: proposal.profileId,
       });
-      const sent = vi.mocked(event.send).mock.calls;
+      const sent = await sentInviteEvents(proposal.profileId);
 
       expect(result.processId).toBe(setup.instance.instance.id);
       expect(sent).toEqual([

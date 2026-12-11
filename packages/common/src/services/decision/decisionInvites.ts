@@ -1,11 +1,13 @@
 import { invalidateMultiple } from '@op/cache';
 import { OPURLConfig } from '@op/core';
+import { type DbClient, db } from '@op/db/client';
 import type { ProfileInvite } from '@op/db/schema';
-import { Events, event } from '@op/events';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { getIndividualProfileId } from '../access';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { createProfileInvites } from '../profile/inviteUsersToProfile';
 
 type DecisionInviteToSend = Pick<
@@ -57,6 +59,7 @@ export const ensureReadOnlyDecisionInvites = async ({
 /** Sends the invite email of stored decision invites, in one event. */
 export const sendDecisionInvites = async (
   invites: DecisionInviteToSend[],
+  executor: DbClient = db,
 ): Promise<void> => {
   const [firstInvite] = invites;
   if (!firstInvite) {
@@ -66,9 +69,9 @@ export const sendDecisionInvites = async (
   // A decision invite is accepted from the home page, as in the first send.
   const inviteUrl = OPURLConfig('APP').ENV_URL;
 
-  await event.send({
-    name: Events.profileInviteSent.name,
-    data: {
+  await writeOutboxEvent({
+    eventName: Events.profileInviteSent.name,
+    payload: {
       senderProfileId: firstInvite.invitedBy,
       inviteIds: invites.map((invite) => invite.id),
       invitations: invites.map((invite) => ({
@@ -79,5 +82,6 @@ export const sendDecisionInvites = async (
         personalMessage: invite.message ?? undefined,
       })),
     },
+    db: executor,
   });
 };

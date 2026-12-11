@@ -285,6 +285,34 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a profile/invites-sent row', () => {
+    const id = randomUUID();
+    const payload = {
+      senderProfileId: randomUUID(),
+      inviteIds: [randomUUID()],
+      invitations: [
+        {
+          email: 'invitee@example.com',
+          inviterName: 'Inviter',
+          profileName: 'Shade Trees',
+          inviteUrl: 'https://example.com/invite',
+        },
+      ],
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.profileInviteSent.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.profileInviteSent.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({
