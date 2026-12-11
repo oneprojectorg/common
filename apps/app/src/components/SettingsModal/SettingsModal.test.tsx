@@ -51,12 +51,8 @@ vi.mock('../PersonalDataExport/DownloadDataAction', () => ({
   DownloadDataPartialNotice: () => null,
 }));
 
-const renderModal = (enabled: {
-  settingsModal?: boolean;
-  downloadData?: boolean;
-}) => {
+const renderModal = (enabled: { settingsModal?: boolean }) => {
   flags.settings_modal = enabled.settingsModal ?? false;
-  flags['download-user-data'] = enabled.downloadData ?? false;
 
   const view = render(<SettingsModalWithMessages />);
 
@@ -85,7 +81,7 @@ describe('SettingsModal', () => {
   it('shows only the finished sections while the flag is off', () => {
     const { dialog } = renderModal({});
 
-    expect(tabNames(dialog)).toEqual(['Account', 'Notifications']);
+    expect(tabNames(dialog)).toEqual(['Account', 'Notifications', 'Your data']);
     expect(within(dialog).getByRole('tab', { name: 'Account' })).toHaveProperty(
       'ariaSelected',
       'true',
@@ -94,10 +90,8 @@ describe('SettingsModal', () => {
     expect(within(dialog).queryByRole('switch')).toBeNull();
   });
 
-  it('shows Your data with only the download row when just that flag is on', async () => {
-    const { dialog } = renderModal({ downloadData: true });
-
-    expect(tabNames(dialog)).toEqual(['Account', 'Notifications', 'Your data']);
+  it('shows Your data with only the download row while the flag is off', async () => {
+    const { dialog } = renderModal({});
 
     await userEvent.click(
       within(dialog).getByRole('tab', { name: 'Your data' }),
@@ -130,8 +124,8 @@ describe('SettingsModal', () => {
       within(dialog).getByRole('heading', { name: 'Delete account' }),
     ).toBeTruthy();
     expect(
-      within(dialog).queryByRole('heading', { name: 'Download your data' }),
-    ).toBeNull();
+      within(dialog).getByRole('heading', { name: 'Download your data' }),
+    ).toBeTruthy();
   });
 
   it('falls back to Account when the open section is switched off', async () => {

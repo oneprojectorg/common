@@ -24,12 +24,10 @@ import {
 } from '../PersonalDataExport/DownloadDataAction';
 
 interface YourDataSettingsProps {
-  showDownloadData: boolean;
   showDeleteAccount: boolean;
 }
 
 export const YourDataSettings = ({
-  showDownloadData,
   showDeleteAccount,
 }: YourDataSettingsProps) => {
   const t = useTranslations('settings');
@@ -40,14 +38,12 @@ export const YourDataSettings = ({
     <div className="flex flex-col gap-4">
       <Header3>{t('yourDataTab')}</Header3>
       <div className="flex flex-col gap-8">
-        {showDownloadData ? (
-          <DataRow
-            title={t('downloadDataTitle')}
-            hint={t('downloadDataHint')}
-            action={<DownloadDataAction />}
-            footer={<DownloadDataPartialNotice />}
-          />
-        ) : null}
+        <DataRow
+          title={t('downloadDataTitle')}
+          hint={t('downloadDataHint')}
+          action={<DownloadDataAction />}
+          footer={<DownloadDataPartialNotice />}
+        />
         {showDeleteAccount ? (
           <DataRow
             title={t('deleteAccountTitle')}

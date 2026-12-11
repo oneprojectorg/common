@@ -45,7 +45,6 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   const settings = useSettingsMockState();
   const accountTabRef = useRef<HTMLButtonElement>(null);
   const showUnreleasedSettings = useFeatureFlag('settings_modal');
-  const downloadDataEnabled = useFeatureFlag('download-user-data');
 
   const goToAccount = () => {
     setSection('account');
@@ -99,13 +98,8 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
     {
       value: 'data',
       label: t('yourDataTab'),
-      visible: downloadDataEnabled || showUnreleasedSettings,
-      content: (
-        <YourDataSettings
-          showDownloadData={downloadDataEnabled}
-          showDeleteAccount={showUnreleasedSettings}
-        />
-      ),
+      visible: true,
+      content: <YourDataSettings showDeleteAccount={showUnreleasedSettings} />,
     },
   ];
   const sections = allSections.filter((item) => item.visible);
