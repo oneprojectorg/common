@@ -22,13 +22,47 @@ export interface PostCommentPayload {
   authorProfileId: string;
 }
 
-const postCommentContextSchema = z.object({
-  commenter: profileRefSchema.extend({ name: z.string() }),
+const commenterSchema = profileRefSchema.extend({ name: z.string() });
+
+const groupedContextSchema = z.object({
+  commenter: commenterSchema,
   commentContent: z.string(),
   parent: postLocationSchema,
 });
 
-export type PostCommentContext = z.infer<typeof postCommentContextSchema>;
+// A run whose record-activity step finished before the parent's fields were
+// grouped resumes with this flat context.
+const flatContextSchema = z
+  .object({
+    commenter: commenterSchema,
+    commentContent: z.string(),
+    parentContent: z.string(),
+    parentAuthor: profileRefSchema.nullable(),
+    parentOrganization: z
+      .object({ profileId: z.string(), slug: z.string() })
+      .nullable(),
+    decisionSlug: z.string().nullable(),
+    threadPostId: z.string(),
+  })
+  .transform((flat): z.infer<typeof groupedContextSchema> => ({
+    commenter: flat.commenter,
+    commentContent: flat.commentContent,
+    parent: {
+      content: flat.parentContent,
+      author: flat.parentAuthor,
+      organization: flat.parentOrganization,
+      decisionSlug: flat.decisionSlug,
+      proposalProfileId: null,
+      threadPostId: flat.threadPostId,
+    },
+  }));
+
+const postCommentContextSchema = z.union([
+  groupedContextSchema,
+  flatContextSchema,
+]);
+
+export type PostCommentContext = z.infer<typeof groupedContextSchema>;
 
 export const getPostCommentContext = async ({
   postId,
