@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   COMMENT_POSTED,
   DECISION_UPDATE_POSTED,
+  PHASE_TRANSITIONED,
+  PROPOSAL_ADVANCED,
   REACTION_ADDED,
   REVIEW_REMINDER,
   REVISION_REQUESTED,
@@ -373,5 +375,48 @@ describe('decision update notification view', () => {
 
   it('rejects a snapshot with no decision slug', () => {
     expect(read({ ...updateSnapshot, decisionSlug: null })).toBeNull();
+  });
+});
+
+const phaseSnapshot = {
+  processName: 'Neighbourhood Fund',
+  fromPhaseName: 'Submission',
+  toPhaseName: 'Voting',
+  decisionSlug: 'neighbourhood-fund',
+};
+
+describe('phase move notification view', () => {
+  const read = (snapshot: typeof phaseSnapshot | Record<string, unknown>) =>
+    getNotificationView(PHASE_TRANSITIONED)?.read(snapshot);
+
+  it('keys the phase view on the event name the pipeline records', () => {
+    expect(PHASE_TRANSITIONED).toBe(Events.phaseTransitioned.name);
+  });
+
+  it('links a phase move to the decision', () => {
+    expect(read(phaseSnapshot)?.href).toBe('/decisions/neighbourhood-fund');
+  });
+
+  it('rejects a snapshot with no phase names', () => {
+    expect(read({ ...phaseSnapshot, toPhaseName: undefined })).toBeNull();
+  });
+});
+
+const advanceSnapshot = {
+  proposalTitle: 'Shade trees',
+  phaseName: 'Voting',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  proposalProfileId: 'proposal-1',
+};
+
+describe('proposal advance notification view', () => {
+  const read = (snapshot: typeof advanceSnapshot | Record<string, unknown>) =>
+    getNotificationView(PROPOSAL_ADVANCED)?.read(snapshot);
+
+  it('links an advance to the proposal', () => {
+    expect(read(advanceSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
   });
 });
