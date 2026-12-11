@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { LuArrowLeft } from 'react-icons/lu';
 
 import { ButtonLink } from '../ButtonLink';
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 
 interface DecisionSubpageHeaderProps {
   backHref: string;
@@ -25,7 +25,7 @@ export function DecisionSubpageHeader({
       </ButtonLink>
       <div className="flex items-center gap-4">
         {children}
-        <LocaleChooser />
+        <VisitorLocaleChooser />
         {accountSlot}
       </div>
     </header>

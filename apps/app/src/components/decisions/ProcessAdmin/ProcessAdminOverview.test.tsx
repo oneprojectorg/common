@@ -317,6 +317,7 @@ vi.mock('@/components/SidebarNav', () => ({
 }));
 vi.mock('@/components/LocaleChooser', () => ({
   LocaleChooser: () => <div data-testid="locale-chooser" />,
+  VisitorLocaleChooser: () => <div data-testid="locale-chooser" />,
 }));
 vi.mock('@/components/SiteHeader/UserAvatarMenu', () => ({
   UserAvatarMenu: () => <div data-testid="account-menu" />,

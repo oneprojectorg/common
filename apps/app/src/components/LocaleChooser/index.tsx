@@ -1,5 +1,6 @@
 'use client';
 
+import { useMaybeUser } from '@/utils/UserProvider';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -74,6 +75,17 @@ export const LocaleChooser = ({ onClose, className }: LocaleChooserProps) => {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+};
+
+/** For headers with an account control: signed-in users change language in Settings. */
+export const VisitorLocaleChooser = ({ className }: { className?: string }) => {
+  const user = useMaybeUser();
+
+  if (user && !user.isAnonymous) {
+    return null;
+  }
+
+  return <LocaleChooser className={className} />;
 };
 
 export const useLocaleSwitch = () => {

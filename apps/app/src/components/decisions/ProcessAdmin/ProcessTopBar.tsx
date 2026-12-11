@@ -1,7 +1,5 @@
 'use client';
 
-import { useUser } from '@/utils/UserProvider';
-import { userCanInteract } from '@/utils/userCanInteract';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import { Separator } from '@op/sense/Separator';
@@ -12,7 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 import { CommonLogo } from '@/components/CommonLogo';
-import { LocaleChooser } from '@/components/LocaleChooser';
+import { VisitorLocaleChooser } from '@/components/LocaleChooser';
 import { HeaderStart } from '@/components/SiteHeader';
 import { SupportLink } from '@/components/SupportLink';
 
@@ -41,13 +39,8 @@ type ProcessTopBarProps = {
     }
 );
 
-/**
- * Below md the language menu hides for viewers whose account settings offer
- * it, so the process name keeps room at 360px.
- */
 export function ProcessTopBar(props: ProcessTopBarProps) {
   const { slug, process, variant } = props;
-  const { user } = useUser();
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const access = process?.instance.access;
@@ -130,9 +123,7 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
             </Suspense>
           ) : null}
           <SupportLink />
-          <LocaleChooser
-            className={userCanInteract(user) ? 'max-md:hidden' : undefined}
-          />
+          <VisitorLocaleChooser />
           <JoinOrUserMenu canJoin={access?.submitProposals === true} />
         </div>
       </div>
