@@ -1,5 +1,5 @@
+import type { SelectionPipeline } from '../types';
 import { rankedChoicePipeline } from './rankedChoicePipeline';
-import type { SelectionPipeline } from './types';
 
 export const rankedChoiceBudgetPipeline: SelectionPipeline = {
   version: '1.0.0',

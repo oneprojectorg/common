@@ -4,17 +4,17 @@ import { describe, expect, it } from 'vitest';
 import {
   buildProposalRow,
   buildVoteAggregation,
-} from '../../../../testing/helpers/proposalRows';
+} from '../../../../../testing/helpers/proposalRows';
 import {
   getPipelineMetadata,
   getSelectionMetadata,
-} from './getPipelineMetadata';
-import { executeSelectionPipeline } from './pipelineEngine';
+} from '../getPipelineMetadata';
+import { executeSelectionPipeline } from '../pipelineEngine';
+import type { ExecutionContext, SelectionPipeline } from '../types';
 import {
   getRankedChoicePipelineChange,
   rankedChoicePipeline,
 } from './rankedChoicePipeline';
-import type { ExecutionContext, SelectionPipeline } from './types';
 
 interface Seed {
   id: string;

@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { PhaseRules } from '../schemas/types';
-import { isRankedVoting } from '../utils/phaseSettings';
-import type { SelectionPipeline } from './types';
+import type { PhaseRules } from '../../schemas/types';
+import { isRankedVoting } from '../../utils/phaseSettings';
+import type { SelectionPipeline } from '../types';
 
 interface RankedChoicePhase {
   rules?: Pick<PhaseRules, 'voting'>;
