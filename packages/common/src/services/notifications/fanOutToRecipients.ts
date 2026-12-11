@@ -11,7 +11,12 @@ export const fanOutToRecipients = async ({
   const groups = new Map<string, Array<VerbRecipient>>();
   for (const recipient of recipients) {
     const key = `${recipient.category}:${recipient.actionRequired}`;
-    groups.set(key, [...(groups.get(key) ?? []), recipient]);
+    const group = groups.get(key);
+    if (group) {
+      group.push(recipient);
+    } else {
+      groups.set(key, [recipient]);
+    }
   }
 
   let inserted = 0;

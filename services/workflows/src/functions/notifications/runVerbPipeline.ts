@@ -52,7 +52,10 @@ export const runVerbPipeline = async <TPayload, TContext>({
     }
   }
 
-  const recipients = await step.run('get-recipients', async () =>
+  // Not 'get-recipients': runs from before the pipeline memoized that id with
+  // a result that has no category, so a new id makes a resumed run resolve
+  // the recipients again.
+  const recipients = await step.run('resolve-recipients', async () =>
     definition.resolveRecipients(context, payload),
   );
 
