@@ -4620,6 +4620,31 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(navigation.push).not.toHaveBeenCalled();
     });
 
+    it('sends no invite from a vote whose saved setup needs attention, and says why', () => {
+      query.invitees['row-vote'] = [invitee('alan@example.org', 'added')];
+      query.phases = [
+        inviteOnlyReview,
+        {
+          ...vote,
+          inviteOnly: true,
+          rules: { voting: { submit: true, maxVotesPerMember: 2.5 } },
+        },
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(isDisabled()).toBe(false);
+      fireEvent.click(updateButton());
+
+      expect(sends()).toEqual([]);
+      expect(query.saves).toEqual([]);
+      expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+        id: 'phase-save-blocked',
+      });
+      const votes = screen.getByRole('textbox', { name: 'Votes per person' });
+      expect(votes.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(votes);
+    });
+
     it('still sends the invite once the phase is opened to everyone', async () => {
       query.phases = [openReview, vote];
       renderPage('a1b2c3d4');
