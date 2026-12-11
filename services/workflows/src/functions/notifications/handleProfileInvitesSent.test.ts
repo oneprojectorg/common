@@ -1,5 +1,9 @@
 import { InngestTestEngine } from '@inngest/test';
-import { addPhaseInvitee, profileInvitedVerb } from '@op/common';
+import {
+  addPhaseInvitee,
+  getNotificationChannels,
+  profileInvitedVerb,
+} from '@op/common';
 import { db } from '@op/db/client';
 import {
   activities,
@@ -8,6 +12,7 @@ import {
   profileInvites,
   profiles,
 } from '@op/db/schema';
+import { realtime } from '@op/realtime/server';
 import { eq, inArray } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -169,5 +174,29 @@ describe('handleProfileInvitesSent while the invite is answered', () => {
 
     expect(result).toEqual({ message: '0 invite notification(s) recorded' });
     expect(await rowsFor(seed.invitee.authUserId)).toEqual([]);
+  });
+});
+
+describe('handleProfileInvitesSent realtime', () => {
+  it("refreshes the invitee's bell after the invite row is written", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    const publishMany = vi
+      .spyOn(realtime, 'publishMany')
+      .mockResolvedValue(undefined);
+    onTestFinished(() => {
+      publishMany.mockRestore();
+      vi.unstubAllEnvs();
+    });
+    const seed = await seedDecisionInvites(task, onTestFinished);
+
+    await run(seed.event);
+
+    expect(publishMany).toHaveBeenCalledWith(
+      getNotificationChannels({ authUserIds: [seed.invitee.authUserId] }),
+      { mutationId: expect.any(String) },
+    );
   });
 });
