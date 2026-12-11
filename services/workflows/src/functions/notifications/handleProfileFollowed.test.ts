@@ -1,5 +1,10 @@
 import { InngestTestEngine } from '@inngest/test';
-import { listNotifications, removeProfileRelationship } from '@op/common';
+import {
+  getNotificationChannels,
+  getNotificationChannelsForSource,
+  listNotifications,
+  removeProfileRelationship,
+} from '@op/common';
 import {
   TestOrganizationDataManager,
   TestProfileUserDataManager,
@@ -12,8 +17,9 @@ import {
   profiles,
 } from '@op/db/schema';
 import { Events } from '@op/events';
+import { realtime } from '@op/realtime/server';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { followProfile } from '../../../testing/profileFollowed';
 import { handleProfileFollowed } from './handleProfileFollowed';
@@ -239,5 +245,43 @@ describe.concurrent('handleProfileFollowed', () => {
     }
 
     expect(await rowsFor(followed.authUserId)).toHaveLength(1);
+  });
+});
+
+describe('handleProfileFollowed realtime', () => {
+  it("names the followed person's bell when the follow is undone", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    const publishMany = vi
+      .spyOn(realtime, 'publishMany')
+      .mockResolvedValue(undefined);
+    onTestFinished(() => {
+      publishMany.mockRestore();
+      vi.unstubAllEnvs();
+    });
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const event = await followProfile({
+      authUserId: follower.authUserId,
+      followedProfileId: followed.userProfileId,
+      onTestFinished,
+    });
+    await run(event);
+
+    const { removedIds } = await removeProfileRelationship({
+      targetProfileId: followed.userProfileId,
+      relationshipType: 'following',
+      authUserId: follower.authUserId,
+    });
+
+    expect(
+      await getNotificationChannelsForSource({
+        type: 'profileFollow',
+        ids: removedIds,
+      }),
+    ).toEqual(getNotificationChannels({ authUserIds: [followed.authUserId] }));
   });
 });

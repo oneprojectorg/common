@@ -145,20 +145,18 @@ export const profileRelationshipRouter = router({
       });
 
       const proposalInfo = await getProposalInfo(targetProfileId);
-      if (proposalInfo) {
-        // The bell rows keep the follow id after the row is gone.
-        const bells =
-          relationshipType === ProfileRelationshipType.FOLLOWING
-            ? await getNotificationChannelsForSource({
-                type: 'proposalFollow',
-                ids: removedIds,
-              })
-            : [];
-        ctx.registerMutationChannels([
-          ...proposalRelationshipChannels(proposalInfo),
-          ...bells,
-        ]);
-      }
+      // The bell rows keep the follow id after the row is gone.
+      const bells =
+        relationshipType === ProfileRelationshipType.FOLLOWING
+          ? await getNotificationChannelsForSource({
+              type: proposalInfo ? 'proposalFollow' : 'profileFollow',
+              ids: removedIds,
+            })
+          : [];
+      ctx.registerMutationChannels([
+        ...(proposalInfo ? proposalRelationshipChannels(proposalInfo) : []),
+        ...bells,
+      ]);
     }),
 
   getRelationships: openProcedure({
