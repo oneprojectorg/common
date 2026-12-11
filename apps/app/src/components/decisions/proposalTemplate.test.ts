@@ -9,11 +9,13 @@ import {
   LOCATION_FIELD_KEY,
   addBudgetField,
   addCategoryField,
+  setCategoryMultiple,
   ensureTitleField,
   getEditableFields,
   getFieldIdForType,
   getFormFields,
-  hasFieldErrors,
+  countFieldsWithErrors,
+  getFieldErrors,
   setBudgetCurrency,
   setBudgetMaximum,
 } from './proposalTemplate';
@@ -60,26 +62,116 @@ describe('getEditableFields', () => {
   });
 });
 
-describe('hasFieldErrors', () => {
+describe('the budget maximum', () => {
+  const budget: XFormatPropertySchema = {
+    type: 'number',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+
+  it.each([0, 0.5, -100])('fails a budget whose maximum is %s', (maximum) => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, budget: { ...budget, maximum } }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([1, 250.5])('passes a budget whose maximum is %s', (maximum) => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, budget: { ...budget, maximum } }),
+      ),
+    ).toBe(0);
+  });
+
+  it('passes a budget with no maximum', () => {
+    expect(countFieldsWithErrors(template({ title, budget }))).toBe(0);
+  });
+
+  it('is left out of getFieldErrors, which the old builder reads', () => {
+    const form = template({ title, budget: { ...budget, maximum: 0 } });
+
+    expect(getFormFields(form).flatMap(getFieldErrors)).toEqual([]);
+  });
+});
+
+describe('getFieldErrors', () => {
+  it('leaves the character limit to the phase admin, as the old builder reads it', () => {
+    const form = template({ title, goal: { ...goal, maxLength: 0 } });
+
+    expect(getFormFields(form).flatMap(getFieldErrors)).toEqual([]);
+    expect(countFieldsWithErrors(form)).toBe(1);
+  });
+});
+
+describe('countFieldsWithErrors', () => {
+  it.each([-5, 0, 2.5])(
+    'fails a text field whose character limit is %s',
+    (maxLength) => {
+      expect(
+        countFieldsWithErrors(
+          template({ title, goal: { ...goal, maxLength } }),
+        ),
+      ).toBe(1);
+    },
+  );
+
+  it('fails a long text field whose character limit is 0', () => {
+    expect(
+      countFieldsWithErrors(
+        template({
+          title,
+          goal: { ...goal, 'x-format': 'long-text', maxLength: 0 },
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([1, 300])(
+    'passes a text field whose character limit is %s',
+    (maxLength) => {
+      expect(
+        countFieldsWithErrors(
+          template({ title, goal: { ...goal, maxLength } }),
+        ),
+      ).toBe(0);
+    },
+  );
+
+  it('passes a text field with no character limit, and a choice list carrying a stray one', () => {
+    expect(
+      countFieldsWithErrors(
+        template({
+          title,
+          goal,
+          area: { ...choice(['A', 'B']), maxLength: 0 },
+        }),
+      ),
+    ).toBe(0);
+  });
+
   it('passes a form whose fields are named and whose choice lists are filled', () => {
     expect(
-      hasFieldErrors(template({ title, goal, area: choice(['A', 'B']) })),
-    ).toBe(false);
+      countFieldsWithErrors(
+        template({ title, goal, area: choice(['A', 'B']) }),
+      ),
+    ).toBe(0);
   });
 
   it('fails a field with no name', () => {
     expect(
-      hasFieldErrors(template({ title, goal: { ...goal, title: ' ' } })),
-    ).toBe(true);
+      countFieldsWithErrors(template({ title, goal: { ...goal, title: ' ' } })),
+    ).toBe(1);
   });
 
   it.each([
     ['an empty choice', ['A', '']],
     ['a single choice', ['A']],
   ])('fails a choice list with %s', (_, options) => {
-    expect(hasFieldErrors(template({ title, area: choice(options) }))).toBe(
-      true,
-    );
+    expect(
+      countFieldsWithErrors(template({ title, area: choice(options) })),
+    ).toBe(1);
   });
 
   it('fails a category with no options, and passes one with a single option', () => {
@@ -88,40 +180,40 @@ describe('hasFieldErrors', () => {
       title: 'Category',
     });
 
-    expect(hasFieldErrors(template({ title, category: category([]) }))).toBe(
-      true,
-    );
     expect(
-      hasFieldErrors(template({ title, category: category(['Parks']) })),
-    ).toBe(false);
-    expect(hasFieldErrors(template({ title, area: choice(['Parks']) }))).toBe(
-      true,
-    );
+      countFieldsWithErrors(template({ title, category: category([]) })),
+    ).toBe(1);
+    expect(
+      countFieldsWithErrors(template({ title, category: category(['Parks']) })),
+    ).toBe(0);
+    expect(
+      countFieldsWithErrors(template({ title, area: choice(['Parks']) })),
+    ).toBe(1);
   });
 
   it.each([[''], ['  ']])(
     'fails a category with an empty option %j',
     (value) => {
       expect(
-        hasFieldErrors(
+        countFieldsWithErrors(
           template({
             title,
             category: { ...choice([value]), title: 'Category' },
           }),
         ),
-      ).toBe(true);
+      ).toBe(1);
     },
   );
 
   it('fails a category with two choices of the same name in any casing', () => {
     expect(
-      hasFieldErrors(
+      countFieldsWithErrors(
         template({
           title,
           category: { ...choice(['Parks', ' parks']), title: 'Category' },
         }),
       ),
-    ).toBe(true);
+    ).toBe(1);
   });
 
   it('reads the options of a category that takes several answers', () => {
@@ -132,13 +224,15 @@ describe('hasFieldErrors', () => {
       items: { type: 'string', oneOf: [] },
     };
 
-    expect(hasFieldErrors(template({ title, category: several }))).toBe(true);
+    expect(countFieldsWithErrors(template({ title, category: several }))).toBe(
+      1,
+    );
   });
 
   it('ignores the fixed fields', () => {
-    expect(hasFieldErrors(template({ title: { ...title, title: '' } }))).toBe(
-      false,
-    );
+    expect(
+      countFieldsWithErrors(template({ title: { ...title, title: '' } })),
+    ).toBe(0);
   });
 });
 
@@ -244,7 +338,7 @@ describe('the budget', () => {
   it('needs a name like any other field', () => {
     const form = addBudgetField(template({ title }), ' ');
 
-    expect(hasFieldErrors(form)).toBe(true);
+    expect(countFieldsWithErrors(form)).toBe(1);
   });
 });
 
@@ -252,14 +346,13 @@ describe('category options', () => {
   it.each([false, true])(
     'saves choices without the spaces around them (several answers: %s)',
     (allowMultiple) => {
-      const form = addCategoryField(
-        template({ title }),
-        {
-          labels: [' Parks ', 'Housing  '],
-          allowMultiple,
-          requireSelection: false,
-        },
-        'Category',
+      const form = setCategoryMultiple(
+        addCategoryField(
+          template({ title }),
+          { labels: [' Parks ', 'Housing  '] },
+          'Category',
+        ),
+        allowMultiple,
       );
 
       expect(

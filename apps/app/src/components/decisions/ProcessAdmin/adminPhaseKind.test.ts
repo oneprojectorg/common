@@ -40,6 +40,7 @@ describe('getAdminPhaseKind', () => {
     [{ proposals: { submit: true } }, 'Collect'],
     [{ proposals: { develop: true } }, 'Develop'],
     [{ voting: { submit: true } }, 'Vote'],
+    [{ proposals: { develop: true }, voting: { submit: true } }, 'Vote'],
     [{}, 'Results'],
   ])('reads the kind from the capabilities %j', (rules, kind) => {
     expect(getAdminPhaseKind({ ...phase, rules })).toBe(kind);

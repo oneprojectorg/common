@@ -7,7 +7,8 @@ import { screens } from '@op/styles/constants';
 
 import {
   OrganizationProfileGrid,
-  ProfileGrid,
+  ProfileAbout,
+  ProfileColumn,
   ProfileTabList,
   ProfileTabs,
   ProfileTabsMobile,
@@ -65,20 +66,17 @@ export const ProfileTabsRenderer = ({
 
   return (
     <ProfileTabs initialTab={initialTab} profileType="org">
-      <ProfileTabList>
-        <DesktopOrganizationTabs />
-        <FollowersTab />
-        <MembersTab profileId={profile.id} />
-        <DecisionsTab profileId={profile.id} />
-      </ProfileTabList>
-      <div className="border-t">
+      <ProfileColumn className="flex grow flex-col gap-8">
+        <ProfileTabList>
+          <DesktopOrganizationTabs />
+          <FollowersTab />
+          <MembersTab profileId={profile.id} />
+          <DecisionsTab profileId={profile.id} />
+        </ProfileTabList>
         <TabsContent value="home" className="flex grow flex-col sm:p-0">
           <OrganizationProfileGrid profile={organization} />
         </TabsContent>
-        <TabsContent
-          value="relationships"
-          className="grow px-4 sm:px-6 sm:py-0"
-        >
+        <TabsContent value="relationships" className="grow">
           <ProfileOrganizations>
             <ProfileRelationshipsSuspense
               slug={profile.slug}
@@ -86,14 +84,14 @@ export const ProfileTabsRenderer = ({
             />
           </ProfileOrganizations>
         </TabsContent>
-        <FollowersTabPanel>
+        <FollowersTabPanel className="px-0 sm:px-0">
           <ProfileFollowers profileId={profile.id} />
         </FollowersTabPanel>
         <DecisionsTabPanel>
           <ProfileDecisionsSuspense profileId={profile.id} />
         </DecisionsTabPanel>
-        <MembersTabPanel profileId={profile.id} />
-      </div>
+        <MembersTabPanel profileId={profile.id} className="px-0 sm:px-0" />
+      </ProfileColumn>
     </ProfileTabs>
   );
 };
@@ -126,24 +124,25 @@ export const IndividualProfileTabsRenderer = ({
 
   return (
     <ProfileTabs initialTab={initialTab} profileType="individual">
-      <ProfileTabList>
-        <DesktopIndividualTabs />
-      </ProfileTabList>
-
-      <TabsContent value="about" className="sm:p-0">
-        <ProfileGrid profile={userProfile} />
-      </TabsContent>
-      <TabsContent value="organizations" className="px-4 sm:px-6 sm:py-0">
-        <ProfileOrganizations>
-          <ProfileOrganizationsSuspense
-            slug={profile.slug}
-            showBreadcrumb={false}
-          />
-        </ProfileOrganizations>
-      </TabsContent>
-      <TabsContent value="following" className="px-4 sm:px-6 sm:py-0">
-        <ProfileFollowing profileId={profile.id} />
-      </TabsContent>
+      <ProfileColumn className="flex grow flex-col gap-8">
+        <ProfileTabList>
+          <DesktopIndividualTabs />
+        </ProfileTabList>
+        <TabsContent value="about" className="flex grow flex-col sm:p-0">
+          <ProfileAbout profile={userProfile} className="max-w-104 pb-6" />
+        </TabsContent>
+        <TabsContent value="organizations" className="grow">
+          <ProfileOrganizations>
+            <ProfileOrganizationsSuspense
+              slug={profile.slug}
+              showBreadcrumb={false}
+            />
+          </ProfileOrganizations>
+        </TabsContent>
+        <TabsContent value="following" className="grow">
+          <ProfileFollowing profileId={profile.id} />
+        </TabsContent>
+      </ProfileColumn>
     </ProfileTabs>
   );
 };

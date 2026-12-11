@@ -1,14 +1,9 @@
-import { getPublicUrl } from '@/utils';
 import { handleServerError } from '@/utils/handleServerError';
-import { cn } from '@op/sense/lib/utils';
-import { getGradientForString } from '@op/styles/constants';
-import Image from 'next/image';
 import { LuArrowLeft } from 'react-icons/lu';
 
 import { Link } from '@/lib/i18n';
 
-import { ImageHeader } from '@/components/ImageHeader';
-import { ProfileDetails } from '@/components/Profile/ProfileDetails';
+import { ProfileHero } from '@/components/Profile/ProfileHero';
 
 import {
   IndividualProfileTabsRenderer,
@@ -33,64 +28,16 @@ const ProfileWithData = async ({
       fetchOrganizationBySlug(slug).catch(() => null),
     ]);
 
-    const { headerImage, avatarImage } = profile;
-    const headerUrl = getPublicUrl(headerImage?.name);
-    const avatarUrl = getPublicUrl(avatarImage?.name);
+    const isOrg = profile.type === 'org';
 
-    const gradientBg = getGradientForString(profile.name || 'Common');
-    const gradientBgHeader = getGradientForString(
-      profile.name + 'C' || 'Common',
-    );
-
-    if (profile.type === 'org') {
-      return organization ? (
-        <>
-          <ImageHeader
-            headerImage={
-              headerUrl ? (
-                <Image
-                  src={headerUrl}
-                  alt=""
-                  fill
-                  priority
-                  sizes="(max-width: 639px) 100vw, 1088px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className={cn('h-full w-full', gradientBgHeader)} />
-              )
-            }
-            avatarImage={
-              avatarUrl ? (
-                <Image
-                  src={avatarUrl}
-                  alt=""
-                  fill
-                  sizes="(max-width: 639px) 64px, 120px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className={cn('h-full w-full', gradientBg)} />
-              )
-            }
-          />
-
-          <ProfileDetails organization={organization} />
-          <ProfileTabsRenderer
-            organization={organization}
-            profile={profile}
-            initialTab={initialTab}
-          />
-        </>
-      ) : null;
+    if (isOrg && !organization) {
+      return null;
     }
 
-    // For user profiles, create a simplified profile object based on the profile data
-    // TODO: this is jammed in until we update the individual profile and a better typing
-    const userProfile = {
+    // TODO: drop this org-shaped shim once ProfileHero, ProfileInteractions and ProfileAbout take a Profile.
+    const heroProfile = organization ?? {
       id: profile.id,
       profile,
-      // Add minimal required properties for existing components
       links: [],
       networkOrganization: null,
       isOfferingFunds: false,
@@ -113,44 +60,25 @@ const ProfileWithData = async ({
     };
 
     return (
-      <>
-        <ImageHeader
-          headerImage={
-            headerUrl ? (
-              <Image
-                src={headerUrl}
-                alt=""
-                fill
-                priority
-                sizes="(max-width: 639px) 100vw, 1088px"
-                className="object-cover"
-              />
-            ) : (
-              <div className={cn('h-full w-full', gradientBgHeader)} />
-            )
-          }
-          avatarImage={
-            avatarUrl ? (
-              <Image
-                src={avatarUrl}
-                alt=""
-                fill
-                sizes="(max-width: 639px) 64px, 120px"
-                className="object-cover"
-              />
-            ) : (
-              <div className={cn('h-full w-full', gradientBg)} />
-            )
-          }
-        />
-
-        <ProfileDetails organization={userProfile} />
-        <IndividualProfileTabsRenderer
-          userProfile={userProfile}
-          profile={profile}
-          initialTab={initialTab}
-        />
-      </>
+      <div
+        data-layout="full-bleed"
+        className="-mt-[3.05rem] flex w-full flex-col gap-3 sm:mt-0 sm:gap-8"
+      >
+        <ProfileHero organization={heroProfile} />
+        {isOrg ? (
+          <ProfileTabsRenderer
+            organization={heroProfile}
+            profile={profile}
+            initialTab={initialTab}
+          />
+        ) : (
+          <IndividualProfileTabsRenderer
+            userProfile={heroProfile}
+            profile={profile}
+            initialTab={initialTab}
+          />
+        )}
+      </div>
     );
   } catch (error) {
     // A missing/forbidden profile becomes a 404/403; anything else is a
@@ -174,9 +102,7 @@ export const Profile = ({
           <LuArrowLeft className="size-6 text-white rtl:-scale-x-100" />
         </Link>
       </header>
-      <div className="-mt-[3.05rem] flex w-full flex-col gap-3 border-border border-b-transparent sm:mt-0 sm:min-h-[calc(100vh-3.5rem)] sm:gap-4 sm:border sm:border-border">
-        <ProfileWithData slug={slug} initialTab={initialTab} />
-      </div>
+      <ProfileWithData slug={slug} initialTab={initialTab} />
     </>
   );
 };

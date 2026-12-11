@@ -43,6 +43,7 @@ export const relayOutboxEvents = async ({
 
   let sent = 0;
   let failed = 0;
+  let exhausted = 0;
 
   for (const row of rows) {
     await withSpan(
@@ -73,15 +74,28 @@ export const relayOutboxEvents = async ({
             outboxId: row.id,
             eventName: row.eventName,
           });
+          const attempts = row.attempts + 1;
           await db
             .update(eventOutbox)
-            .set({ attempts: row.attempts + 1 })
+            .set({ attempts })
             .where(eq(eventOutbox.id, row.id));
           failed += 1;
+          if (attempts === OUTBOX_MAX_ATTEMPTS) {
+            span.setAttribute('outbox.exhausted', true);
+            logger.error('Outbox event gave up after max attempts', {
+              error,
+              outboxId: row.id,
+              eventName: row.eventName,
+              attempts,
+              maxAttempts: OUTBOX_MAX_ATTEMPTS,
+              queuedAt: row.createdAt,
+            });
+            exhausted += 1;
+          }
         }
       },
     );
   }
 
-  return { sent, failed };
+  return { sent, failed, exhausted };
 };

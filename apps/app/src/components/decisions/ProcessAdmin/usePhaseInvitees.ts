@@ -66,6 +66,12 @@ export function usePhaseInviteSend({
     unsentCount: enabled ? unsentCount : 0,
     /** The list changed since the last save, in a draft too. Known at once, before the count is read again. */
     isListChanged,
+    /** Stops asking for a save of the list. The people added or removed are already written, so they stay. */
+    forgetListChange: () => {
+      if (phaseId) {
+        setListChanged(phaseId, false);
+      }
+    },
     send: () => {
       if (phaseId && !send.isPending) {
         send.mutate({ phaseId });

@@ -19,7 +19,6 @@ const { statusQuery, toastError, toastSuccess } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 }));
 
-vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
 vi.mock('@op/api/client', () => ({
   isTRPCClientError: () => false,
   trpc: {

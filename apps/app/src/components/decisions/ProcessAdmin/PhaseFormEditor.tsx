@@ -29,7 +29,7 @@ import {
   ensureTitleField,
   LOCATION_FIELD_KEY,
   getFieldIdForType,
-  getFieldErrors,
+  getPhaseFieldErrors,
   getFieldOrder,
   getFieldSchema,
   getFormFields,
@@ -39,6 +39,7 @@ import {
   reorderFields,
   setBudgetCurrency,
   setBudgetMaximum,
+  setCategoryMultiple,
   setCategoryOptions,
   setFieldRequired,
   updateFieldDescription,
@@ -72,12 +73,14 @@ export function PhaseFormEditor({
   budgetDeleteBlock,
   categorySettings,
   disabled,
+  saveAttempt,
   onFormChange,
 }: {
   form?: ProposalTemplateSchema;
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
+  saveAttempt: number;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
   const t = useTranslations();
@@ -88,16 +91,24 @@ export function PhaseFormEditor({
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
   const clearNewField = useCallback(() => setNewFieldId(null), []);
   const [retypedId, setRetypedId] = useState<string | null>(null);
-  // A field shows its errors once focus has left it, or from the start when it arrived broken.
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        getFormFields(form)
-          .filter((field) => getFieldErrors(field).length > 0)
-          .map((field) => field.id),
-      ),
+    () => new Set(),
   );
+  const [seenSaveAttempt, setSeenSaveAttempt] = useState(0);
   const fields = getFormFields(form);
+  if (seenSaveAttempt !== saveAttempt) {
+    setSeenSaveAttempt(saveAttempt);
+    setCheckedIds(new Set(fields.map((field) => field.id)));
+    setExpandedIds((current) =>
+      fields.reduce(
+        (next, field) =>
+          getPhaseFieldErrors(field).length > 0
+            ? withMember(next, field.id, true)
+            : next,
+        current,
+      ),
+    );
+  }
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = hasBudgetField(form);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
@@ -217,12 +228,8 @@ export function PhaseFormEditor({
             >
               {(field, controls) => {
                 const errors = checkedIds.has(field.id)
-                  ? getFieldErrors(field)
-                  : [];
-                const markChecked = () =>
-                  setCheckedIds((current) =>
-                    withMember(current, field.id, true),
-                  );
+                  ? getPhaseFieldErrors(field)
+                  : undefined;
                 if (field.fieldType === 'budget') {
                   return (
                     <BudgetFieldCard
@@ -232,7 +239,6 @@ export function PhaseFormEditor({
                       controls={controls}
                       isNew={field.id === newFieldId}
                       onNewComplete={clearNewField}
-                      onBlur={markChecked}
                       onLabelChange={(next) =>
                         edit((current) =>
                           updateFieldLabel(current, field.id, next),
@@ -270,9 +276,18 @@ export function PhaseFormEditor({
                       controls={controls}
                       isNew={field.id === newFieldId}
                       onNewComplete={clearNewField}
-                      onBlur={markChecked}
                       onOptionsChange={(labels) =>
                         edit((current) => setCategoryOptions(current, labels))
+                      }
+                      onRequiredChange={(isRequired) =>
+                        edit((current) =>
+                          setFieldRequired(current, field.id, isRequired),
+                        )
+                      }
+                      onMultipleChoiceChange={(isMultipleChoice) =>
+                        edit((current) =>
+                          setCategoryMultiple(current, isMultipleChoice),
+                        )
                       }
                       onRemove={() => remove(field.id)}
                     />
@@ -300,7 +315,6 @@ export function PhaseFormEditor({
                     errors={errors}
                     isNew={field.id === newFieldId}
                     onNewComplete={clearNewField}
-                    onBlur={markChecked}
                     settings={
                       <AdminFieldSettings
                         isRequired={field.required}
@@ -316,6 +330,7 @@ export function PhaseFormEditor({
                   >
                     <AdminFieldBasics
                       field={field}
+                      errors={errors}
                       type={{
                         label: t('decisions.processBuilder.fieldTypeLabel'),
                         value: field.fieldType,
@@ -347,6 +362,7 @@ export function PhaseFormEditor({
                           (option) => option.value,
                         )}
                         minChoices={2}
+                        errors={errors}
                         onChange={(choices) =>
                           updateSchema({
                             oneOf: choices.map((choice) => ({
@@ -360,6 +376,7 @@ export function PhaseFormEditor({
                       <ConfigComponent
                         field={field}
                         fieldSchema={getFieldSchema(form, field.id) ?? {}}
+                        saveTimeErrors={{ shown: errors }}
                         onUpdateJsonSchema={updateSchema}
                       />
                     ) : null}

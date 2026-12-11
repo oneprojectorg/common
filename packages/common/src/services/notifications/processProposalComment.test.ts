@@ -1,4 +1,7 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   activities,
@@ -147,6 +150,33 @@ describe('fanOutNotifications', () => {
     expect(rows[0]!.category).toBe('proposalsAndComments');
     expect(rows[0]!.actionRequired).toBe(false);
     expect(rows[0]!.readAt).toBeNull();
+  });
+});
+
+describe('fanOutNotifications in chunks', () => {
+  it('inserts every recipient when the list spans several chunks', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { outboxRow, payload } = await seedProposalComment(task, onFinished);
+    const recorded = await recordProposalCommentActivity({
+      idempotencyKey: outboxRow.id,
+      ...payload,
+    });
+    const activityId = recorded!.activity.id;
+    const userData = new TestProfileUserDataManager(task.id, onFinished);
+    const members = await Promise.all(
+      Array.from({ length: 5 }, () => userData.createStandaloneUser()),
+    );
+
+    const result = await fanOutNotifications({
+      activityId,
+      authUserIds: members.map(({ authUserId }) => authUserId),
+      category: 'proposalsAndComments',
+      chunkSize: 2,
+    });
+
+    expect(result.inserted).toBe(5);
   });
 });
 

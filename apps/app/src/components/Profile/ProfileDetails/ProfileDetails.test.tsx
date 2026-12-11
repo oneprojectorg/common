@@ -4,7 +4,7 @@ import { EntityType } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProfileDetails } from './index';
+import { ProfileInteractions } from './index';
 
 const { viewer } = vi.hoisted(() => ({
   viewer: { profileId: 'org-profile', profileType: 'org' as string },
@@ -19,7 +19,6 @@ vi.mock('@/utils/UserProvider', () => ({
   }),
 }));
 
-vi.mock('../ProfileSummary', () => ({ ProfileSummary: () => null }));
 vi.mock('./InviteMembersButton', () => ({
   InviteMembersButton: () => <p>Invite members button</p>,
 }));
@@ -46,7 +45,7 @@ const organization = {
 
 const inviteButton = () => screen.queryByText('Invite members button');
 
-describe('ProfileDetails', () => {
+describe('ProfileInteractions', () => {
   beforeEach(() => {
     viewer.profileId = 'org-profile';
     viewer.profileType = EntityType.ORG;
@@ -55,7 +54,7 @@ describe('ProfileDetails', () => {
   afterEach(cleanup);
 
   it('offers Invite members on your own organization profile', () => {
-    render(<ProfileDetails organization={organization} />);
+    render(<ProfileInteractions profile={organization} />);
 
     expect(inviteButton()).not.toBeNull();
     expect(screen.getByText('Edit organization')).toBeTruthy();
@@ -63,7 +62,7 @@ describe('ProfileDetails', () => {
 
   it("hides Invite members on another organization's profile", () => {
     viewer.profileId = 'other-org-profile';
-    render(<ProfileDetails organization={organization} />);
+    render(<ProfileInteractions profile={organization} />);
 
     expect(inviteButton()).toBeNull();
     expect(screen.queryByText('Edit organization')).toBeNull();
@@ -72,7 +71,7 @@ describe('ProfileDetails', () => {
   it('hides Invite members from an individual viewing the organization', () => {
     viewer.profileId = 'person-profile';
     viewer.profileType = EntityType.INDIVIDUAL;
-    render(<ProfileDetails organization={organization} />);
+    render(<ProfileInteractions profile={organization} />);
 
     expect(inviteButton()).toBeNull();
   });

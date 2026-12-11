@@ -73,6 +73,28 @@ test.describe('Settings — notification preferences', () => {
     return org.adminUser;
   };
 
+  test('opens from the bottom sheet at a phone width', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signInFreshMember(page);
+    await page.goto('/en/', { waitUntil: 'domcontentloaded' });
+
+    const trigger = page.getByTestId('user-menu-trigger');
+    await expect(trigger).toBeVisible({ timeout: 30_000 });
+    const settingsButton = page.getByRole('button', {
+      name: 'Settings',
+      exact: true,
+    });
+    await expect(async () => {
+      await trigger.click();
+      await expect(settingsButton).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await settingsButton.click();
+
+    await expect(
+      page.getByRole('dialog', { name: 'Settings', exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+  });
+
   test('a member who never saved a preference sees every switch on', async ({
     page,
   }) => {

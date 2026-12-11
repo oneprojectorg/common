@@ -22,6 +22,8 @@ const AdvancePhaseConfirm = dynamic(
 
 interface UseAdvancePhaseArgs {
   instanceId: string;
+  /** Decision slug the admin lands on after the advance. Omit to stay on the current page. */
+  decisionSlug?: string;
   /** Phase the process is currently in (the one being advanced out of). */
   currentPhaseId: string;
   /** Phase the process advances into. Undefined when there is no next phase. */
@@ -46,11 +48,12 @@ interface UseAdvancePhaseResult {
  * Owns the "advance to the next phase" flow shared by the phase stepper and the
  * overview phase timeline: PostHog tracking plus the lazily-loaded confirm
  * dialog (which owns the `transitionFromPhase` mutation and the toast +
- * refresh on success). Consumers render `advanceConfirm` and call
+ * navigation on success). Consumers render `advanceConfirm` and call
  * `requestAdvance` from whatever affordance triggers the advance.
  */
 export function useAdvancePhase({
   instanceId,
+  decisionSlug,
   currentPhaseId,
   nextPhaseId,
   currentPhaseName,
@@ -96,6 +99,7 @@ export function useAdvancePhase({
   const advanceConfirm = hasRequestedAdvance ? (
     <AdvancePhaseConfirm
       instanceId={instanceId}
+      decisionSlug={decisionSlug}
       currentPhaseId={currentPhaseId}
       currentPhaseName={currentPhaseName}
       nextPhaseName={nextPhaseName}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useMaybeUser } from '@/utils/UserProvider';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -13,11 +14,6 @@ import { LuGlobe } from 'react-icons/lu';
 
 import { usePathname, useTranslations } from '@/lib/i18n';
 import { type Locale, i18nConfig } from '@/lib/i18n/config';
-
-interface LocaleChooserProps {
-  onClose?: () => void;
-  className?: string;
-}
 
 // Keyed on Locale so adding a supported locale without its endonym here is a
 // typecheck failure rather than a raw code (`hu`) rendered in the menu.
@@ -37,14 +33,9 @@ export const localeDisplayNames: Record<Locale, string> = {
  * list of languages and *navigates* on choice — it's a menu of actions, not a
  * form value. DropdownMenuRadioGroup marks the current locale.
  */
-export const LocaleChooser = ({ onClose, className }: LocaleChooserProps) => {
+export const LocaleChooser = () => {
   const t = useTranslations('shell');
   const { currentLocale, switchLocale } = useLocaleSwitch();
-
-  const handleValueChange = (value: string) => {
-    switchLocale(value);
-    onClose?.();
-  };
 
   return (
     <DropdownMenu>
@@ -54,7 +45,6 @@ export const LocaleChooser = ({ onClose, className }: LocaleChooserProps) => {
             variant="outline"
             size="icon"
             aria-label={t('localeChooserLabel')}
-            className={className}
           />
         }
       >
@@ -63,7 +53,7 @@ export const LocaleChooser = ({ onClose, className }: LocaleChooserProps) => {
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup
           value={currentLocale}
-          onValueChange={handleValueChange}
+          onValueChange={switchLocale}
         >
           {i18nConfig.locales.map((locale) => (
             <DropdownMenuRadioItem key={locale} value={locale}>
@@ -74,6 +64,17 @@ export const LocaleChooser = ({ onClose, className }: LocaleChooserProps) => {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+};
+
+/** For headers with an account control: signed-in users change language in Settings. */
+export const VisitorLocaleChooser = () => {
+  const user = useMaybeUser();
+
+  if (user && !user.isAnonymous) {
+    return null;
+  }
+
+  return <LocaleChooser />;
 };
 
 export const useLocaleSwitch = () => {

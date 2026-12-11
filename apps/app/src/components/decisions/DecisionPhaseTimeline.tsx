@@ -76,6 +76,7 @@ export function DecisionPhaseTimeline({
 
   const { requestAdvance, advanceConfirm } = useAdvancePhase({
     instanceId,
+    decisionSlug,
     currentPhaseId,
     nextPhaseId,
     currentPhaseName: currentPhase ? phaseName(currentPhase) : '',

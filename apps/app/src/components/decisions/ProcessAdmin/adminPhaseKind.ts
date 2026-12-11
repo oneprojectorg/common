@@ -41,11 +41,11 @@ export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
   if (isSubmitPhase(phase)) {
     return 'Collect';
   }
-  if (isDevelopPhase(phase)) {
-    return 'Develop';
-  }
   if (isVotingPhase(phase)) {
     return 'Vote';
+  }
+  if (isDevelopPhase(phase)) {
+    return 'Develop';
   }
   return 'Results';
 }

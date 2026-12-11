@@ -11,7 +11,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SupportLink } from '../SupportLink';
 import { DecisionUpdatesToggle } from './DecisionUpdatesToggle';
 import { JoinOrUserMenu } from './JoinAccountModal';
@@ -133,7 +133,7 @@ export const DecisionInstanceHeader = ({
             </Suspense>
           ) : null}
           <SupportLink />
-          <LocaleChooser />
+          <VisitorLocaleChooser />
           <JoinOrUserMenu canJoin={canJoin} />
         </div>
       </div>

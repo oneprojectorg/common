@@ -1,4 +1,3 @@
-import { invalidate } from '@op/cache';
 import { updateOrganization } from '@op/common';
 import { waitUntil } from '@vercel/functions';
 
@@ -39,12 +38,6 @@ export const updateOrganizationRouter = router({
           );
         }
       }
-
-      // invalidate cache and wait for a return so FE can then refetch
-      await Promise.all([
-        invalidate({ type: 'organization', params: [org.profile.slug] }),
-        invalidate({ type: 'organization', params: [org.id] }),
-      ]);
 
       return organizationsEncoder.parse(org);
     }),

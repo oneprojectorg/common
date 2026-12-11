@@ -11,17 +11,17 @@ import { type TranslationKey, useTranslations } from '@/lib/i18n';
 import type { BudgetFieldView } from '../proposalTemplate';
 import { AdminFieldBasics } from './AdminFieldBasics';
 import { AdminFieldCard, type FieldDeleteBlock } from './AdminFieldCard';
+import { AdminFieldErrors, getErrorAria, pickErrors } from './AdminFieldErrors';
 import { AdminFieldSettings } from './AdminFieldSettings';
 import { CurrencySelect } from './CurrencySelect';
 
 export function BudgetFieldCard({
   field,
   deleteBlock,
-  errors = [],
+  errors,
   controls,
   isNew,
   onNewComplete,
-  onBlur,
   onLabelChange,
   onDescriptionChange,
   onRequiredChange,
@@ -31,11 +31,10 @@ export function BudgetFieldCard({
 }: {
   field: BudgetFieldView;
   deleteBlock?: FieldDeleteBlock;
-  errors?: TranslationKey[];
+  errors?: readonly TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
   onNewComplete: () => void;
-  onBlur: () => void;
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;
   onRequiredChange: (isRequired: boolean) => void;
@@ -45,6 +44,9 @@ export function BudgetFieldCard({
 }) {
   const t = useTranslations();
   const id = useId();
+  const maxErrors = pickErrors(errors, [
+    'decisions.processBuilder.budgetMaximumInvalidError',
+  ]);
 
   return (
     <AdminFieldCard
@@ -55,7 +57,6 @@ export function BudgetFieldCard({
       errors={errors}
       isNew={isNew}
       onNewComplete={onNewComplete}
-      onBlur={onBlur}
       settings={
         <AdminFieldSettings
           isRequired={field.required}
@@ -68,6 +69,7 @@ export function BudgetFieldCard({
     >
       <AdminFieldBasics
         field={field}
+        errors={errors}
         onLabelChange={onLabelChange}
         onDescriptionChange={onDescriptionChange}
       />
@@ -82,15 +84,18 @@ export function BudgetFieldCard({
             onChange={onCurrencyChange}
           />
         </Field>
-        <NumberField
-          id={`${id}-max`}
-          label={t('decisions.processBuilder.maxAmountLabel')}
-          prefixText={getCurrencySymbol(field.currency)}
-          placeholder={t('decisions.processBuilder.setMaxAmountLabel')}
-          value={field.max ?? null}
-          onChange={(max) => onMaxChange(max ?? undefined)}
-          className="min-w-0 flex-1"
-        />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <NumberField
+            id={`${id}-max`}
+            label={t('decisions.processBuilder.maxAmountLabel')}
+            prefixText={getCurrencySymbol(field.currency)}
+            placeholder={t('decisions.processBuilder.setMaxAmountLabel')}
+            value={field.max ?? null}
+            onChange={(max) => onMaxChange(max ?? undefined)}
+            {...getErrorAria(`${id}-max-shown-error`, maxErrors)}
+          />
+          <AdminFieldErrors id={`${id}-max-shown-error`} errors={maxErrors} />
+        </div>
       </div>
       <p className="text-muted-foreground">
         {t('decisions.processBuilder.budgetFieldDescription')}

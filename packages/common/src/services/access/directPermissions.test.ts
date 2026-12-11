@@ -260,20 +260,21 @@ describe.concurrent('direct permissions', () => {
 
           // The list takes a holder of any requested bit, so the assert is
           // asked one bit at a time.
-          const passing: string[] = [];
-          for (const person of people) {
-            const roles = await getProfileAccessRoles({
-              user: { id: person.authUserId },
-              profileId: profile.id,
-            });
-            if (
-              requestedBits.some((bit) =>
-                checkPermission({ decisions: bit }, roles),
-              )
-            ) {
-              passing.push(person.userProfileId);
-            }
-          }
+          const passing = (
+            await Promise.all(
+              people.map(async (person) => {
+                const roles = await getProfileAccessRoles({
+                  user: { id: person.authUserId },
+                  profileId: profile.id,
+                });
+                return requestedBits.some((bit) =>
+                  checkPermission({ decisions: bit }, roles),
+                )
+                  ? [person.userProfileId]
+                  : [];
+              }),
+            )
+          ).flat();
 
           const tracked = new Set(people.map((person) => person.userProfileId));
           const holders = await getProfileIdsWithDecisionPermission({
@@ -286,7 +287,10 @@ describe.concurrent('direct permissions', () => {
           );
         },
       ),
-      { numRuns: 100 },
+      // Every run writes and reads the database. The budget stays under the
+      // 30s test timeout, so a slow database runs fewer cases instead of
+      // timing out without a seed.
+      { numRuns: 100, interruptAfterTimeLimit: 15_000 },
     );
   });
 

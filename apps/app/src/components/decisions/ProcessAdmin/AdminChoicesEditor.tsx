@@ -8,7 +8,14 @@ import { cn } from '@op/sense/lib/utils';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LuGripVertical, LuPlus, LuX } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { type TranslationKey, useTranslations } from '@/lib/i18n';
+
+import { getDuplicateNames, normalizeChoiceName } from '../proposalTemplate';
+import {
+  AdminFieldErrors,
+  CHOICE_ERRORS,
+  pickErrors,
+} from './AdminFieldErrors';
 
 interface Choice {
   id: string;
@@ -19,16 +26,20 @@ interface Choice {
 export function AdminChoicesEditor({
   initialChoices,
   minChoices,
+  errors,
   onChange,
 }: {
   /** Read once: the rows keep their own ids so a drag can follow them. */
   initialChoices: string[];
   minChoices: number;
+  /** The field's errors once a save attempt revealed them; the choices' are shown here. */
+  errors?: readonly TranslationKey[];
   onChange: (choices: string[]) => void;
 }) {
   const t = useTranslations();
   const headingId = useId();
   const minimumHintId = useId();
+  const errorId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
@@ -36,6 +47,16 @@ export function AdminChoicesEditor({
     initialChoices.map((value) => ({ id: crypto.randomUUID(), value })),
   );
   const isAtMinimum = choices.length <= minChoices;
+  const choiceErrors = pickErrors(errors, CHOICE_ERRORS);
+  const hasErrors = Boolean(choiceErrors?.length);
+  const hasEmptyError = Boolean(
+    choiceErrors?.includes('decisions.processBuilder.optionsEmptyError'),
+  );
+  const duplicates = choiceErrors?.includes(
+    'decisions.processBuilder.categoryOptionsDuplicateError',
+  )
+    ? getDuplicateNames(choices.map((choice) => choice.value))
+    : new Set<string>();
 
   useEffect(() => {
     if (focusIndex !== null) {
@@ -62,7 +83,11 @@ export function AdminChoicesEditor({
   };
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section
+      aria-labelledby={headingId}
+      data-field-error={hasErrors || undefined}
+      className="flex flex-col gap-3"
+    >
       <h4 id={headingId} className="font-strong">
         {t('decisions.processAdmin.fieldChoices')}
       </h4>
@@ -97,6 +122,12 @@ export function AdminChoicesEditor({
                 <Input
                   value={choice.value}
                   aria-label={name}
+                  aria-invalid={
+                    (hasEmptyError && !choice.value.trim()) ||
+                    duplicates.has(normalizeChoiceName(choice.value)) ||
+                    undefined
+                  }
+                  aria-describedby={hasErrors ? errorId : undefined}
                   placeholder={name}
                   dir="auto"
                   className="min-w-0 flex-1 bg-background"
@@ -162,11 +193,13 @@ export function AdminChoicesEditor({
           }}
         </Sortable>
       </div>
+      <AdminFieldErrors id={errorId} errors={choiceErrors} />
       <Button
         ref={addRef}
         variant="link"
         size="inline"
         className="h-11 w-fit"
+        aria-describedby={hasErrors ? errorId : undefined}
         onClick={add}
       >
         <LuPlus className="size-4" aria-hidden />

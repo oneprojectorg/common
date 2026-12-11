@@ -58,8 +58,6 @@ export const CATEGORY_FIELD_KEY = 'category';
 
 export interface CategorySettings {
   labels: string[];
-  allowMultiple: boolean;
-  requireSelection: boolean;
 }
 
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
@@ -84,7 +82,9 @@ export interface FieldView {
   options: { id: string; value: string }[];
   min?: number;
   max?: number;
+  maxLength?: number;
   isCurrency: boolean;
+  isMultipleChoice: boolean;
 }
 
 /** The budget is an amount at a fixed key, not a field type an admin can pick. */
@@ -307,7 +307,9 @@ export function getField(
     options: getFieldOptions(template, fieldId),
     min: getFieldMin(template, fieldId),
     max: getFieldMax(template, fieldId),
+    maxLength: getFieldSchema(template, fieldId)?.maxLength,
     isCurrency: getFieldIsCurrency(template, fieldId),
+    isMultipleChoice: getFieldSchema(template, fieldId)?.type === 'array',
   };
 }
 
@@ -395,10 +397,7 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
       errors.push('decisions.processBuilder.categoryOptionsRequiredError');
     }
     // Submissions match one choice exactly, so two with the same name make both unpickable.
-    const names = field.options
-      .map((o) => o.value.trim().toLowerCase())
-      .filter(Boolean);
-    if (new Set(names).size < names.length) {
+    if (getDuplicateNames(field.options.map((o) => o.value)).size > 0) {
       errors.push('decisions.processBuilder.categoryOptionsDuplicateError');
     }
   } else if (field.fieldType === 'dropdown' && field.options.length < 2) {
@@ -414,11 +413,51 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   return errors;
 }
 
-/** True when a phase form field lacks a name or usable choices. */
-export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
-  return getFormFields(template).some(
-    (field) => getFieldErrors(field).length > 0,
-  );
+/** How category names are compared: case and surrounding space don't count. */
+export function normalizeChoiceName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/** The normalised names that more than one choice uses, blank ones aside. */
+export function getDuplicateNames(values: string[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const value of values) {
+    const name = normalizeChoiceName(value);
+    if (name && seen.has(name)) {
+      duplicates.add(name);
+    }
+    seen.add(name);
+  }
+  return duplicates;
+}
+
+/** `getFieldErrors` plus the setting checks of the phase admin, which the old builder does not make. */
+export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
+  const errors = getFieldErrors(field);
+  if (
+    field.fieldType === 'budget' &&
+    field.max !== undefined &&
+    !(field.max >= 1)
+  ) {
+    errors.push('decisions.processBuilder.budgetMaximumInvalidError');
+  }
+  if (
+    (field.fieldType === 'short_text' || field.fieldType === 'long_text') &&
+    field.maxLength !== undefined &&
+    !(Number.isInteger(field.maxLength) && field.maxLength >= 1)
+  ) {
+    errors.push('decisions.processBuilder.characterLimitInvalidError');
+  }
+  return errors;
+}
+
+export function countFieldsWithErrors(
+  template: ProposalTemplateSchema,
+): number {
+  return getFormFields(template).filter(
+    (field) => getPhaseFieldErrors(field).length > 0,
+  ).length;
 }
 
 // ---------------------------------------------------------------------------
@@ -591,7 +630,7 @@ export function renameField(
   return renameProperty(template, fromId, toId);
 }
 
-/** Adds the category with the process's choices, or one empty choice to fill in when it has none. */
+/** Adds a required single-answer category with the process's choices, or one empty choice to fill in when it has none. */
 export function addCategoryField(
   template: ProposalTemplateSchema,
   settings: CategorySettings,
@@ -599,9 +638,9 @@ export function addCategoryField(
 ): ProposalTemplateSchema {
   const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
   return setCategoryOptions(
-    setPropertyRequired(added, CATEGORY_FIELD_KEY, settings.requireSelection),
+    setPropertyRequired(added, CATEGORY_FIELD_KEY, true),
     settings.labels.length > 0 ? settings.labels : [''],
-    settings.allowMultiple,
+    false,
   );
 }
 
@@ -623,12 +662,33 @@ export function setCategoryOptions(
   );
 }
 
+export function setCategoryMultiple(
+  template: ProposalTemplateSchema,
+  allowMultiple: boolean,
+): ProposalTemplateSchema {
+  return setCategoryOptions(
+    template,
+    getCategoryLabels(template),
+    allowMultiple,
+  );
+}
+
 export function setFieldRequired(
   template: ProposalTemplateSchema,
   fieldId: string,
   required: boolean,
 ): ProposalTemplateSchema {
-  return setPropertyRequired(template, fieldId, required);
+  const next = setPropertyRequired(template, fieldId, required);
+  // A required multiple-choice category also needs its minItems rebuilt.
+  return fieldId === CATEGORY_FIELD_KEY
+    ? setCategoryOptions(next, getCategoryLabels(next))
+    : next;
+}
+
+function getCategoryLabels(template: ProposalTemplateSchema): string[] {
+  return getFieldOptions(template, CATEGORY_FIELD_KEY).map(
+    (option) => option.value,
+  );
 }
 
 // ---------------------------------------------------------------------------

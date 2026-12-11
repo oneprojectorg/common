@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,56 +23,61 @@ import {
   DownloadDataPartialNotice,
 } from '../PersonalDataExport/DownloadDataAction';
 
-export const YourDataSettings = () => {
+interface YourDataSettingsProps {
+  showDeleteAccount: boolean;
+}
+
+export const YourDataSettings = ({
+  showDeleteAccount,
+}: YourDataSettingsProps) => {
   const t = useTranslations('settings');
   const tShared = useTranslations();
-  const downloadDataEnabled = useFeatureFlag('download-user-data');
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
       <Header3>{t('yourDataTab')}</Header3>
       <div className="flex flex-col gap-8">
-        {downloadDataEnabled ? (
+        <DataRow
+          title={t('downloadDataTitle')}
+          hint={t('downloadDataHint')}
+          action={<DownloadDataAction />}
+          footer={<DownloadDataPartialNotice />}
+        />
+        {showDeleteAccount ? (
           <DataRow
-            title={t('downloadDataTitle')}
-            hint={t('downloadDataHint')}
-            action={<DownloadDataAction />}
-            footer={<DownloadDataPartialNotice />}
+            title={t('deleteAccountTitle')}
+            hint={t('deleteAccountHint')}
+            action={
+              // nested in the settings dialog so Base UI stacks it and returns focus to the trigger
+              <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+                <AlertDialogTrigger render={<Button variant="destructive" />}>
+                  {tShared('Delete')}
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {t('deleteAccountConfirmTitle')}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t('deleteAccountConfirmBody')}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{tShared('Cancel')}</AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive"
+                      // mock: the account is not deleted yet
+                      onClick={() => setIsDeleteOpen(false)}
+                    >
+                      {tShared('Delete')}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            }
           />
         ) : null}
-        <DataRow
-          title={t('deleteAccountTitle')}
-          hint={t('deleteAccountHint')}
-          action={
-            // nested in the settings dialog so Base UI stacks it and returns focus to the trigger
-            <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-              <AlertDialogTrigger render={<Button variant="destructive" />}>
-                {tShared('Delete')}
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    {t('deleteAccountConfirmTitle')}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('deleteAccountConfirmBody')}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{tShared('Cancel')}</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    // mock: the account is not deleted yet
-                    onClick={() => setIsDeleteOpen(false)}
-                  >
-                    {tShared('Delete')}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          }
-        />
       </div>
     </div>
   );
