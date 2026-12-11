@@ -1,6 +1,5 @@
-import { db, eq } from '@op/db/client';
-import { EntityType, profileUsers, users } from '@op/db/schema';
-import { Events } from '@op/events';
+import { db } from '@op/db/client';
+import { EntityType, profileUsers } from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
 import {
@@ -12,9 +11,9 @@ import {
 import { invalidateProfileUserAccessCache } from '../access';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
 import { acceptPhaseInvites } from '../decision/phaseInvitees';
-import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
+import { writeDecisionJoinedEvent } from './writeDecisionJoinedEvent';
 
 /**
  * Accept a profile invite, creating a profileUser with what the invite grants.
@@ -131,21 +130,12 @@ export const acceptProfileInvite = async ({
       acceptedOn,
     });
 
-    const [joiner] = await tx
-      .select({ profileId: users.profileId })
-      .from(users)
-      .where(eq(users.authUserId, user.id));
-    if (joiner?.profileId) {
-      await writeOutboxEvent({
-        eventName: Events.decisionJoined.name,
-        payload: {
-          decisionProfileId: invite.profileId,
-          joinedProfileId: joiner.profileId,
-          inviteId,
-        },
-        db: tx,
-      });
-    }
+    await writeDecisionJoinedEvent({
+      tx,
+      decisionProfileId: invite.profileId,
+      authUserId: user.id,
+      inviteId,
+    });
 
     return { profileUser, phaseProfileIds, resolvedAuthUserIds };
   });
