@@ -1395,6 +1395,7 @@
       "showAllProposalsAction": "Mostrar todas as propostas",
       "totalAwardedLabel": "Total concedido",
       "sortFundingOrder": "Ordem de financiamento",
+      "sortRankedOrder": "Ordem de classificação",
       "placeLabel": "Posição",
       "votersLabel": "Votantes",
       "votersCount": "{count, plural, one {# votante} other {# votantes}}",

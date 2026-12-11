@@ -1395,6 +1395,7 @@
       "showAllProposalsAction": "সব প্রস্তাব দেখান",
       "totalAwardedLabel": "মোট প্রদত্ত",
       "sortFundingOrder": "অর্থায়নের ক্রম",
+      "sortRankedOrder": "র‍্যাঙ্কের ক্রম",
       "placeLabel": "স্থান",
       "votersLabel": "ভোটার",
       "votersCount": "{count, plural, one {# জন ভোটার} other {# জন ভোটার}}",
