@@ -127,6 +127,7 @@
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> avanzó a <phase>{phaseName}</phase> en <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> comentó en <title>{proposalTitle}</title>",
     "proposalFlaggedSummary": "Tu propuesta fue marcada y está oculta",
+    "proposalFollowedSummary": "<name>{followerName}</name> siguió tu propuesta <title>{proposalTitle}</title>",
     "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> se fusionó con tu propuesta <target>{targetTitle}</target>",
     "proposalMergedSummary": "Tu propuesta <source>{sourceTitle}</source> se fusionó con <target>{targetTitle}</target>",
     "proposalNotSelectedSummary": "<title>{proposalTitle}</title> no fue seleccionada en <process>{processName}</process>",

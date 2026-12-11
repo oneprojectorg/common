@@ -839,6 +839,40 @@ describe('NotificationsMenu', () => {
     expect(screen.queryByRole('button', { name: en.Accept })).toBeNull();
   });
 
+  it('renders a follow of a proposal and links to it', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/followed',
+            category: 'thingsYouFollow',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              followerName: 'Ada',
+              proposalTitle: 'Shade trees',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Ada followed your proposal Shade trees/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {

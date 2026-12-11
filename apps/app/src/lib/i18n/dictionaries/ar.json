@@ -127,6 +127,7 @@
     "proposalAdvancedSummary": "تقدّم <title>{proposalTitle}</title> إلى <phase>{phaseName}</phase> في <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> علّق على <title>{proposalTitle}</title>",
     "proposalFlaggedSummary": "تم الإبلاغ عن مقترحك وهو مخفي",
+    "proposalFollowedSummary": "تابع <name>{followerName}</name> مقترحك <title>{proposalTitle}</title>",
     "proposalMergedIntoYoursSummary": "دُمج <source>{sourceTitle}</source> في مقترحك <target>{targetTitle}</target>",
     "proposalMergedSummary": "دُمج مقترحك <source>{sourceTitle}</source> في <target>{targetTitle}</target>",
     "proposalNotSelectedSummary": "لم يتم اختيار <title>{proposalTitle}</title> في <process>{processName}</process>",
