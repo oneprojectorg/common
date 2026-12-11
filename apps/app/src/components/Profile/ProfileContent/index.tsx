@@ -291,15 +291,17 @@ const ProfileDecisions = ({ profile }: { profile: Profile }) => {
   );
 };
 
-export const IndividualProfileAbout = ({
+export const ProfileAboutSection = ({
   profile,
+  className,
 }: {
   profile: Organization;
+  className?: string;
 }) => {
   const t = useTranslations();
 
   return (
-    <section className="hidden flex-col gap-4 pb-6 sm:flex lg:w-90 xl:w-104">
+    <section className={cn('flex flex-col gap-4', className)}>
       <ProfileSectionHeading>{t('profile.aboutTab')}</ProfileSectionHeading>
       <Card className="py-6">
         <CardContent className="px-6">
@@ -344,14 +346,7 @@ export const OrganizationProfileGrid = ({
         <Suspense fallback={null}>
           <ProfileDecisions profile={profile.profile} />
         </Suspense>
-        <section className="flex flex-col gap-4">
-          <ProfileSectionHeading>{t('profile.aboutTab')}</ProfileSectionHeading>
-          <Card className="py-6">
-            <CardContent className="px-6">
-              <ProfileAbout profile={profile} />
-            </CardContent>
-          </Card>
-        </section>
+        <ProfileAboutSection profile={profile} />
       </div>
     </div>
   );
@@ -377,9 +372,11 @@ export const ProfileTabList = ({
   children: React.ReactNode;
   className?: string;
 }) => (
-  <TabsList variant="line" className={cn('shrink-0 px-4 sm:px-6', className)}>
-    {children}
-  </TabsList>
+  <div className="border-b">
+    <TabsList variant="line" className={cn('shrink-0', className)}>
+      {children}
+    </TabsList>
+  </div>
 );
 
 export const ProfileTabs = ({

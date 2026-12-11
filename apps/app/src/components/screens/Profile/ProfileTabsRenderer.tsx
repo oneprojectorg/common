@@ -6,8 +6,8 @@ import { TabsContent } from '@op/sense/Tabs';
 import { screens } from '@op/styles/constants';
 
 import {
-  IndividualProfileAbout,
   OrganizationProfileGrid,
+  ProfileAboutSection,
   ProfileColumn,
   ProfileTabList,
   ProfileTabs,
@@ -67,14 +67,12 @@ export const ProfileTabsRenderer = ({
   return (
     <ProfileTabs initialTab={initialTab} profileType="org">
       <ProfileColumn className="flex grow flex-col gap-8">
-        <div className="border-b">
-          <ProfileTabList className="px-0 sm:px-0">
-            <DesktopOrganizationTabs />
-            <FollowersTab />
-            <MembersTab profileId={profile.id} />
-            <DecisionsTab profileId={profile.id} />
-          </ProfileTabList>
-        </div>
+        <ProfileTabList>
+          <DesktopOrganizationTabs />
+          <FollowersTab />
+          <MembersTab profileId={profile.id} />
+          <DecisionsTab profileId={profile.id} />
+        </ProfileTabList>
         <TabsContent value="home" className="flex grow flex-col sm:p-0">
           <OrganizationProfileGrid profile={organization} />
         </TabsContent>
@@ -127,13 +125,14 @@ export const IndividualProfileTabsRenderer = ({
   return (
     <ProfileTabs initialTab={initialTab} profileType="individual">
       <ProfileColumn className="flex grow flex-col gap-8">
-        <div className="border-b">
-          <ProfileTabList className="px-0 sm:px-0">
-            <DesktopIndividualTabs />
-          </ProfileTabList>
-        </div>
+        <ProfileTabList>
+          <DesktopIndividualTabs />
+        </ProfileTabList>
         <TabsContent value="about" className="flex grow flex-col sm:p-0">
-          <IndividualProfileAbout profile={userProfile} />
+          <ProfileAboutSection
+            profile={userProfile}
+            className="pb-6 lg:w-90 xl:w-104"
+          />
         </TabsContent>
         <TabsContent value="organizations" className="grow">
           <ProfileOrganizations>

@@ -28,28 +28,17 @@ const ProfileWithData = async ({
       fetchOrganizationBySlug(slug).catch(() => null),
     ]);
 
-    if (profile.type === 'org') {
-      return organization ? (
-        <div
-          data-layout="full-bleed"
-          className="-mt-[3.05rem] flex w-full flex-col gap-3 sm:mt-0 sm:gap-8"
-        >
-          <ProfileHero organization={organization} />
-          <ProfileTabsRenderer
-            organization={organization}
-            profile={profile}
-            initialTab={initialTab}
-          />
-        </div>
-      ) : null;
+    const isOrg = profile.type === 'org';
+
+    if (isOrg && !organization) {
+      return null;
     }
 
-    // For user profiles, create a simplified profile object based on the profile data
-    // TODO: this is jammed in until we update the individual profile and a better typing
-    const userProfile = {
+    // Individual profiles reuse the org-shaped components through this shim.
+    // TODO: let ProfileHero, ProfileInteractions and ProfileAbout take a Profile directly.
+    const heroProfile = organization ?? {
       id: profile.id,
       profile,
-      // Add minimal required properties for existing components
       links: [],
       networkOrganization: null,
       isOfferingFunds: false,
@@ -76,12 +65,20 @@ const ProfileWithData = async ({
         data-layout="full-bleed"
         className="-mt-[3.05rem] flex w-full flex-col gap-3 sm:mt-0 sm:gap-8"
       >
-        <ProfileHero organization={userProfile} />
-        <IndividualProfileTabsRenderer
-          userProfile={userProfile}
-          profile={profile}
-          initialTab={initialTab}
-        />
+        <ProfileHero organization={heroProfile} />
+        {isOrg ? (
+          <ProfileTabsRenderer
+            organization={heroProfile}
+            profile={profile}
+            initialTab={initialTab}
+          />
+        ) : (
+          <IndividualProfileTabsRenderer
+            userProfile={heroProfile}
+            profile={profile}
+            initialTab={initialTab}
+          />
+        )}
       </div>
     );
   } catch (error) {
