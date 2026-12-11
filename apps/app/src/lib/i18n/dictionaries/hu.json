@@ -2218,6 +2218,7 @@
       "launchAction": "Folyamat indítása",
       "launchBlockedNoPhases": "Indítás előtt adj hozzá egy fázist.",
       "launchBlockedFirstPhase": "Indítás előtt fejezd be az első fázis beállítását.",
+      "launchBlockedNoDescription": "Indítás előtt adj hozzá egy leírást.",
       "launchCheckError": "Nem sikerült ellenőrizni, hogy az első fázis készen áll-e. Frissítsd az oldalt az újrapróbálkozáshoz.",
       "launchConfirmAction": "Indítás",
       "launchSuccessTitle": "A folyamatod elindult",

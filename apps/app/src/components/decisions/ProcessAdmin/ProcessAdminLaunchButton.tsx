@@ -14,6 +14,7 @@ import { Suspense, useId, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
+import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 
 type LaunchButtonProps = {
@@ -114,23 +115,36 @@ function LaunchTrigger({
 }
 
 function getLaunchBlocker({
-  instance: { phases, instanceData },
+  instance: { phases, instanceData, description },
   proposalForms,
 }: {
   instance: ProcessInstanceWithPhases;
   proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
-}): 'launchBlockedNoPhases' | 'launchBlockedFirstPhase' | null {
+}):
+  | 'launchBlockedNoPhases'
+  | 'launchBlockedFirstPhase'
+  | 'launchBlockedNoDescription'
+  | null {
   const [firstPhase] = phases;
 
   if (!firstPhase) {
     return 'launchBlockedNoPhases';
   }
 
-  return isPhaseReady({
-    phase: firstPhase,
-    decision: instanceData,
-    proposalForm: proposalForms.get(firstPhase.phaseId),
-  })
-    ? null
-    : 'launchBlockedFirstPhase';
+  if (
+    !isPhaseReady({
+      phase: firstPhase,
+      decision: instanceData,
+      proposalForm: proposalForms.get(firstPhase.phaseId),
+    })
+  ) {
+    return 'launchBlockedFirstPhase';
+  }
+
+  // The About section falls back to the plain description when the body is empty.
+  const hasAbout =
+    hasViewableOverviewBody(instanceData.overview?.body) ||
+    hasViewableOverviewBody(description ?? undefined);
+
+  return hasAbout ? null : 'launchBlockedNoDescription';
 }

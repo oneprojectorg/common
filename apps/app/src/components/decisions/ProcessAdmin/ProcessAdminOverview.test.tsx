@@ -446,7 +446,10 @@ const SLUG = 'community-fund';
 
 const profile = ({
   status = ProcessStatus.PUBLISHED,
-  description = null,
+  // A draft needs a description to launch.
+  description = status === ProcessStatus.DRAFT
+    ? 'A fund for neighbourhood projects'
+    : null,
   phases = [],
   currentStateId = null,
   steward = null,
@@ -1266,6 +1269,34 @@ describe('ProcessAdminOverview', () => {
     expect(hintOf(launch)).toBe(
       'Finish setting up the first phase before launching.',
     );
+  });
+
+  it.each([
+    ['no description', { description: null }],
+    ['a blank description', { description: '  ' }],
+    ['a cleared About', { description: null, body: paragraphDoc('') }],
+  ])(
+    'holds the launch of a ready draft with %s and says to add one',
+    (_case, about) => {
+      seed({ status: ProcessStatus.DRAFT, phases: [phase], ...about });
+      renderOverview();
+
+      const launch = launchButton();
+      expect(launch.getAttribute('aria-disabled')).toBe('true');
+      expect(hintOf(launch)).toBe('Add a description before launching.');
+    },
+  );
+
+  it('launches a ready draft whose About has text but no plain description', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase],
+      description: null,
+      body: paragraphDoc('A fund for neighbourhood projects'),
+    });
+    renderOverview();
+
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
   });
 
   const titleOnly = {
@@ -3488,7 +3519,11 @@ describe('ProcessAdminOverview for a participant', () => {
   });
 
   it('leaves out the sections that have nothing to show', () => {
-    seed({ access: { admin: false, read: true }, status: ProcessStatus.DRAFT });
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      description: null,
+    });
     renderOverview();
 
     expect(screen.queryByText('Process Overview')).toBeNull();

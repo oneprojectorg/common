@@ -99,7 +99,7 @@ const decisionProfile = {
     id: 'instance-1',
     profileId: 'profile-1',
     status: ProcessStatus.DRAFT,
-    description: null,
+    description: 'A fund for neighbourhood projects',
     currentStateId: null,
     steward: null,
     owner: null,

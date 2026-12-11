@@ -2218,6 +2218,7 @@
       "launchAction": "Launch process",
       "launchBlockedNoPhases": "Add a phase before launching.",
       "launchBlockedFirstPhase": "Finish setting up the first phase before launching.",
+      "launchBlockedNoDescription": "Add a description before launching.",
       "launchCheckError": "We couldn't check whether the first phase is ready. Refresh the page to try again.",
       "launchConfirmAction": "Launch",
       "launchSuccessTitle": "Your process is live",
