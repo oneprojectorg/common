@@ -9,6 +9,7 @@ import { db } from '@op/db/client';
 import { activities, eventOutbox } from '@op/db/schema';
 import { Events } from '@op/events';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -181,5 +182,56 @@ describe('notifications for likes', () => {
     const { items } = await caller.notifications.list({});
 
     expect(items).toHaveLength(1);
+  });
+
+  it('records a like from an event sent before the event carried the reaction id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const post = await createPost({
+      content: 'We are planting trees on Saturday',
+      attachmentIds: [],
+      profileId: setup.instance.profileId,
+      authUserId: setup.user.id,
+    });
+    const memberCaller = await createAuthenticatedCaller(member.email);
+    await memberCaller.organization.toggleLike({ postId: post.id });
+    const [outboxRow] = await db
+      .select()
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.postReactionAdded.name),
+          sql`${eventOutbox.payload}->>'postId' = ${post.id}`,
+        ),
+      );
+    if (!outboxRow) {
+      throw new Error('Seed failed: no outbox row for the like');
+    }
+    const { reactionId, ...legacyPayload } =
+      Events.postReactionAdded.schema.parse(outboxRow.payload);
+    const idempotencyKey = randomUUID();
+    onTestFinished(async () => {
+      await db
+        .delete(activities)
+        .where(eq(activities.idempotencyKey, idempotencyKey));
+    });
+
+    const recorded = await recordVerbActivity({
+      definition: postReactionAddedVerb,
+      payload: Events.postReactionAdded.schema.parse(legacyPayload),
+      idempotencyKey,
+    });
+
+    expect(recorded?.activity.objectId).toBe(reactionId);
   });
 });
