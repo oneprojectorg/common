@@ -2,8 +2,6 @@ import { and, asc, db, eq, inArray, isNull, or } from '@op/db/client';
 import {
   attachments,
   customFormSubmissions,
-  decisionsVoteProposals,
-  decisionsVoteSubmissions,
   individuals,
   postReactions,
   posts,
@@ -38,7 +36,6 @@ export const collectPersonalData = async ({
 
   const [account] = await db
     .select({
-      id: users.id,
       profileId: users.profileId,
       name: users.name,
       username: users.username,
@@ -74,7 +71,6 @@ export const collectPersonalData = async ({
       proposals: [],
       attachments: [],
       customFormSubmissions: [],
-      voteSubmissions: [],
       truncatedSections: [],
     };
   }
@@ -87,7 +83,6 @@ export const collectPersonalData = async ({
     subjectProposals,
     subjectAttachments,
     subjectFormSubmissions,
-    subjectVotes,
   ] = await Promise.all([
     readProfile(profileId),
     readIndividual(profileId),
@@ -96,7 +91,6 @@ export const collectPersonalData = async ({
     readProposals(profileId),
     readAttachments(profileId),
     readCustomFormSubmissions(profileId),
-    readVoteSubmissions(profileId),
   ]);
 
   const sections = [
@@ -105,7 +99,6 @@ export const collectPersonalData = async ({
     subjectProposals,
     subjectAttachments,
     subjectFormSubmissions,
-    subjectVotes,
   ];
 
   return {
@@ -118,7 +111,6 @@ export const collectPersonalData = async ({
     proposals: subjectProposals.rows,
     attachments: subjectAttachments.rows,
     customFormSubmissions: subjectFormSubmissions.rows,
-    voteSubmissions: subjectVotes.rows,
     truncatedSections: sections
       .filter(({ truncated }) => truncated)
       .map(({ section }) => section),
@@ -160,7 +152,6 @@ const collectSection = async <T>({
 const readProfile = async (profileId: string) => {
   const [profile] = await db
     .select({
-      id: profiles.id,
       name: profiles.name,
       slug: profiles.slug,
       bio: profiles.bio,
@@ -314,7 +305,9 @@ const readProposals = async (profileId: string) => {
     ...submitted,
     rows: submitted.rows.map(
       ({ instanceData, processId, proposalData, formSchemaId, ...row }) => {
-        const snapshot = parseProposalData(proposalData);
+        // The collab document's handles are ours, not the subject's.
+        const { collaborationDocId, collaborationDocVersionId, ...snapshot } =
+          parseProposalData(proposalData);
         const document = documents.get(row.id) ?? null;
         const { systemFieldOverrides } = buildProposalListPreview({
           documentContent: document ?? undefined,
@@ -365,7 +358,6 @@ const readCustomFormSubmissions = (profileId: string) =>
       db
         .select({
           id: customFormSubmissions.id,
-          customFormId: customFormSubmissions.customFormId,
           profileId: customFormSubmissions.profileId,
           data: customFormSubmissions.data,
           createdAt: customFormSubmissions.createdAt,
@@ -393,65 +385,3 @@ const readCustomFormSubmissions = (profileId: string) =>
         )
         .limit(limit),
   });
-
-// `voteData` holds a signature, not the choice, so read the join table.
-const readVoteSubmissions = async (profileId: string) => {
-  const submissions = await collectSection({
-    section: 'voteSubmissions',
-    read: (limit) =>
-      db
-        .select({
-          id: decisionsVoteSubmissions.id,
-          processInstanceId: decisionsVoteSubmissions.processInstanceId,
-          voteData: decisionsVoteSubmissions.voteData,
-          customData: decisionsVoteSubmissions.customData,
-          createdAt: decisionsVoteSubmissions.createdAt,
-          updatedAt: decisionsVoteSubmissions.updatedAt,
-        })
-        .from(decisionsVoteSubmissions)
-        .where(
-          and(
-            eq(decisionsVoteSubmissions.submittedByProfileId, profileId),
-            isNull(decisionsVoteSubmissions.deletedAt),
-          ),
-        )
-        .orderBy(
-          asc(decisionsVoteSubmissions.createdAt),
-          asc(decisionsVoteSubmissions.id),
-        )
-        .limit(limit),
-  });
-
-  const submissionIds = submissions.rows.map(({ id }) => id);
-
-  const selections = submissionIds.length
-    ? await db
-        .select({
-          voteSubmissionId: decisionsVoteProposals.voteSubmissionId,
-          proposalId: decisionsVoteProposals.proposalId,
-        })
-        .from(decisionsVoteProposals)
-        .where(inArray(decisionsVoteProposals.voteSubmissionId, submissionIds))
-        .orderBy(asc(decisionsVoteProposals.proposalId))
-    : [];
-
-  const selectedBySubmission = new Map<string, string[]>();
-
-  for (const { voteSubmissionId, proposalId } of selections) {
-    const existing = selectedBySubmission.get(voteSubmissionId);
-
-    if (existing) {
-      existing.push(proposalId);
-    } else {
-      selectedBySubmission.set(voteSubmissionId, [proposalId]);
-    }
-  }
-
-  return {
-    ...submissions,
-    rows: submissions.rows.map((submission) => ({
-      ...submission,
-      selectedProposalIds: selectedBySubmission.get(submission.id) ?? [],
-    })),
-  };
-};
