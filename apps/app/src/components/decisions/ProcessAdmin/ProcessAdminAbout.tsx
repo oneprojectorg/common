@@ -1,6 +1,6 @@
 'use client';
 
-import { sanitizeTiptapDoc, hasViewableOverviewBody } from '@op/common/client';
+import { hasViewableOverviewBody, sanitizeTiptapDoc } from '@op/common/client';
 import { useDebouncedCallback } from '@op/hooks';
 import {
   AlertDialog,

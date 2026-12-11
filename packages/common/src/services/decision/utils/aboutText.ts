@@ -1,3 +1,4 @@
+import { getTextPreview } from '@op/core';
 import type { JSONContent } from '@tiptap/core';
 
 /**
@@ -43,10 +44,6 @@ function hasVisibleContent(node: JSONContent): boolean {
   return !BLOCKS_THAT_SHOW_ONLY_THEIR_CHILDREN.has(node.type ?? '');
 }
 
-/**
- * Whether a process has an About to show: a body with text, or else its plain
- * description, which may arrive HTML-encoded.
- */
 export function hasAboutText({
   body,
   description,
@@ -56,8 +53,6 @@ export function hasAboutText({
 }): boolean {
   return (
     hasViewableOverviewBody(body) ||
-    Boolean(description?.replace(BLANK_ENTITY, ' ').trim())
+    Boolean(description && getTextPreview({ content: description }))
   );
 }
-
-const BLANK_ENTITY = /&(?:nbsp|ensp|emsp|thinsp|#160|#x0*a0);/gi;

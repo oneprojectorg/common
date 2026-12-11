@@ -108,6 +108,7 @@ describe('hasAboutText', () => {
     ['no body or description', undefined, null],
     ['a blank description', undefined, '  '],
     ['an encoded blank description', undefined, '&nbsp;&#160;'],
+    ['a description of empty markup', undefined, '<p></p>'],
     ['a cleared body and no description', cleared, null],
   ])('is false for %s', (_label, body, description) => {
     expect(hasAboutText({ body, description })).toBe(false);
