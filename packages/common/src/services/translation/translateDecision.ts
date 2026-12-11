@@ -19,6 +19,7 @@ import type { SupportedLocale } from './locales';
 import { runTranslateBatch } from './runTranslateBatch';
 
 type DecisionTranslationResult = {
+  name?: string;
   headline?: string;
   phaseDescription?: string;
   additionalInfo?: string;
@@ -32,10 +33,10 @@ type DecisionTranslationResult = {
 };
 
 /**
- * Translates a decision's current-phase content (headline, description,
- * additionalInfo, phase names), the process-level description, and the authored
- * overview content (headline, description, body) into the target locale via
- * DeepL with cache-through semantics.
+ * Translates a decision's name, its current-phase content (headline,
+ * description, additionalInfo, phase names), the process-level description, and
+ * the authored overview content (headline, description, body) into the target
+ * locale via DeepL with cache-through semantics.
  */
 export async function translateDecision({
   decisionProfileId,
@@ -49,6 +50,7 @@ export async function translateDecision({
   const instances = await db
     .select({
       id: processInstances.id,
+      name: profiles.name,
       description: processInstances.description,
       instanceData: processInstances.instanceData,
       currentStateId: processInstances.currentStateId,
@@ -92,6 +94,7 @@ export async function translateDecision({
     phases,
     processInstance.currentStateId,
     processInstance.description,
+    processInstance.name,
   );
 
   if (entries.length === 0) {
@@ -135,9 +138,14 @@ function buildEntries(
   phases: readonly PhaseInstanceData[],
   currentStateId: string | null,
   processDescription: string | null,
+  processName: string,
 ): TranslatableEntry[] {
   const prefix = `decision:${decisionProfileId}`;
   const entries: TranslatableEntry[] = [];
+
+  if (processName) {
+    entries.push({ contentKey: `${prefix}:name`, text: processName });
+  }
 
   const currentPhase = getInstanceCurrentPhase({ phases, currentStateId });
 
@@ -206,6 +214,7 @@ function parseResults(
 ): DecisionTranslationResult {
   const prefix = `decision:${decisionProfileId}:`;
   const phasePrefix = `${prefix}phase:`;
+  let name: string | undefined;
   let headline: string | undefined;
   let phaseDescription: string | undefined;
   let additionalInfo: string | undefined;
@@ -221,7 +230,9 @@ function parseResults(
       ? result.contentKey.slice(prefix.length)
       : result.contentKey;
 
-    if (key === 'headline') {
+    if (key === 'name') {
+      name = result.translatedText;
+    } else if (key === 'headline') {
       headline = result.translatedText;
     } else if (key === 'phaseDescription') {
       phaseDescription = result.translatedText;
@@ -249,6 +260,7 @@ function parseResults(
   }
 
   return {
+    name,
     headline,
     phaseDescription,
     additionalInfo,

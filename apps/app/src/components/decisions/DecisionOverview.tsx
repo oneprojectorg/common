@@ -35,6 +35,7 @@ import { OverviewPinnedResources } from './OverviewPinnedResources';
 import { getProcessAdminStatus } from './ProcessAdmin/processAdminStatus';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { getInstanceDevelopPlaceholder } from './developPlaceholder';
+import { getOverviewHeadline } from './overviewHeadline';
 import { toProcessPhases } from './toProcessPhases';
 import { useCreateProposal } from './useCreateProposal';
 
@@ -128,8 +129,11 @@ function DecisionOverviewContent({
 
   const overview = instance.instanceData?.overview;
 
-  const headline =
-    translation?.overviewHeadline ?? overview?.headline ?? instance.name;
+  const headline = getOverviewHeadline({
+    headline: overview?.headline,
+    name: instance.name,
+    translation,
+  });
   const subhead = translation?.overviewDescription ?? overview?.description;
   const profileId = instance.profileId;
 

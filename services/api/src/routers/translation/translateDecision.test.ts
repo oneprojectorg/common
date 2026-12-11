@@ -221,7 +221,7 @@ describe('translation.translateDecision', () => {
     expect(result.additionalInfo).toContain('<p');
   });
 
-  it('should translate authored overview headline, description, and body', async ({
+  it('should translate the name and the authored overview headline, description, and body', async ({
     task,
     onTestFinished,
   }) => {
@@ -285,6 +285,10 @@ describe('translation.translateDecision', () => {
       targetLocale: 'es',
     });
 
+    const decisionProfile = await db.query.profiles.findFirst({
+      where: { id: instance.profileId },
+    });
+    expect(result.name).toBe(`[ES] ${decisionProfile?.name}`);
     expect(result.overviewHeadline).toBe('[ES] Welcome to the Process');
     expect(result.overviewDescription).toBe('[ES] A short overview blurb');
     // Body is a TipTap JSON doc rendered to HTML before translating.
@@ -292,7 +296,7 @@ describe('translation.translateDecision', () => {
     expect(result.overviewBody).toContain('<p');
   });
 
-  it('should return empty translated when instance has no translatable content', async ({
+  it('should translate only the name when the instance has no other content', async ({
     task,
     onTestFinished,
   }) => {
@@ -332,6 +336,17 @@ describe('translation.translateDecision', () => {
     // A phase row always has a name, so only a decision without rows has none.
     await testData.removePhaseRows(instance.instance.id);
 
+    onTestFinished(async () => {
+      await db
+        .delete(contentTranslations)
+        .where(
+          like(
+            contentTranslations.contentKey,
+            `decision:${instance.profileId}:%`,
+          ),
+        );
+    });
+
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     const result = await caller.translation.translateDecision({
@@ -344,7 +359,7 @@ describe('translation.translateDecision', () => {
     expect(result.additionalInfo).toBeUndefined();
     expect(result.description).toBeUndefined();
     expect(result.phases).toEqual([]);
-    expect(result.sourceLocale).toBe('');
+    expect(result.name).toMatch(/^\[ES\] ./);
   });
 
   it('should use cached translations without calling DeepL for them', async ({
