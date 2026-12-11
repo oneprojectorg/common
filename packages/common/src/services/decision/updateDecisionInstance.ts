@@ -229,13 +229,17 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
+    // Queued invites are sent with the publish, or not at all.
+    if (isBeingPublished) {
+      await sendQueuedInvites(profileId, tx);
+    }
+
     return { ...saved, isBeingPublished };
   });
 
   const profile = await getDecisionProfile(profileId);
 
   if (written.isBeingPublished) {
-    await sendQueuedInvites(profileId);
     waitUntil(trackAdminSetProcess(user.id, instanceId));
   }
 
@@ -461,8 +465,8 @@ async function saveInstanceData({
   };
 }
 
-async function sendQueuedInvites(profileId: string) {
-  const queuedInvites = await db.query.profileInvites.findMany({
+async function sendQueuedInvites(profileId: string, tx: TransactionType) {
+  const queuedInvites = await tx.query.profileInvites.findMany({
     where: {
       profileId,
       notifiedAt: { isNull: true },
@@ -473,7 +477,7 @@ async function sendQueuedInvites(profileId: string) {
     },
   });
 
-  await sendDecisionInvites(queuedInvites);
+  await sendDecisionInvites(queuedInvites, tx);
 }
 
 async function assertCanChangeSteward({

@@ -1,13 +1,13 @@
 import { trackAdminInvitedParticipants } from '@op/analytics';
 import { GLOBAL_USER_IDS, OPURLConfig } from '@op/core';
-import { db } from '@op/db/client';
+import { type DbClient, db } from '@op/db/client';
 import {
   ProcessStatus,
   type ProfileInviteMetadata,
   allowList,
   profileInvites,
 } from '@op/db/schema';
-import { Events, event } from '@op/events';
+import { Events } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
@@ -23,6 +23,7 @@ import {
 } from '../access/schemas/profileUserPermissions';
 import { assertProfile, assertProfileAccess } from '../assert';
 import { decisionPermission } from '../decision/permissions';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 
 type RoleInvitation = { email: string; roleId: string };
 
@@ -58,11 +59,8 @@ const PENDING_INVITE_REASON =
 const hasAdminBit = (bits: number | undefined): boolean =>
   ((bits ?? 0) & permission.ADMIN) !== 0;
 
-/**
- * Determines which invites should be notified immediately and sends the
- * Inngest event. Draft processes queue non-admin invites until publish.
- */
-const sendInviteNotifications = async ({
+// Draft processes queue non-admin invites until publish.
+const writeInvitesSent = async ({
   createdInvites,
   isDraft,
   senderProfileId,
@@ -70,6 +68,7 @@ const sendInviteNotifications = async ({
   profileName,
   inviteUrl,
   personalMessage,
+  tx,
 }: {
   createdInvites: Array<{ inviteId: string; invite: PreparedInvite }>;
   isDraft: boolean;
@@ -78,6 +77,7 @@ const sendInviteNotifications = async ({
   profileName: string;
   inviteUrl: string;
   personalMessage?: string;
+  tx: DbClient;
 }) => {
   const notifiedInvites = createdInvites.filter(
     ({ invite }) => !isDraft || invite.grantsDecisionAdmin,
@@ -87,20 +87,20 @@ const sendInviteNotifications = async ({
     return;
   }
 
-  await event.send({
-    name: Events.profileInviteSent.name,
-    data: {
+  await writeOutboxEvent({
+    eventName: Events.profileInviteSent.name,
+    payload: {
       senderProfileId,
       inviteIds: notifiedInvites.map((n) => n.inviteId),
       invitations: notifiedInvites.map((n) => ({
         email: n.invite.email,
-        authUserId: n.invite.authUserId,
         inviterName,
         profileName,
         inviteUrl,
         personalMessage,
       })),
     },
+    db: tx,
   });
 };
 
@@ -462,69 +462,73 @@ export const createProfileInvites = async ({
     });
   }
 
-  // Commit the invite rows first, then notify outside the transaction.
-  // event.send is an HTTPS POST to Inngest — running it inside a
-  // db.transaction holds a pooled DB connection through the round-trip and
-  // pins ~10 sockets platform-wide during an Inngest brownout. Rows have
-  // notifiedAt=null until the Inngest workflow delivers, so a failed send
-  // here leaves the invite ready to be picked up again (the draft-publish
-  // flow re-emits queued invites; outside that, the caller can re-invite).
+  // The invites-sent event commits with the invite rows, so a stored invite
+  // always reaches the email and in-app consumers.
   if (preparedInvites.length > 0) {
-    const insertedInvites = await db.transaction(async (tx) => {
-      if (allowListEntries.length > 0) {
-        await tx.insert(allowList).values(allowListEntries);
-      }
+    const { created: createdInvites, notCreated } = await db.transaction(
+      async (tx) => {
+        if (allowListEntries.length > 0) {
+          await tx.insert(allowList).values(allowListEntries);
+        }
 
-      // A concurrent call can store the same invite after the read above, so
-      // the pending-invite unique index decides.
-      return tx
-        .insert(profileInvites)
-        .values(
-          preparedInvites.map((inv) => ({
-            email: inv.email,
-            profileId,
-            profileEntityType: profile.type,
-            accessRoleId: inv.accessRoleId,
-            metadata: inv.metadata,
-            invitedBy: requesterProfileId,
-            inviteeProfileId: inv.inviteeProfileId,
-            message: personalMessage,
-          })),
-        )
-        .onConflictDoNothing({
-          target: [profileInvites.email, profileInvites.profileId],
-          where: sql`accepted_on IS NULL`,
-        })
-        .returning({ id: profileInvites.id, email: profileInvites.email });
-    });
+        // A concurrent call can store the same invite after the read above, so
+        // the pending-invite unique index decides.
+        const insertedInvites = await tx
+          .insert(profileInvites)
+          .values(
+            preparedInvites.map((inv) => ({
+              email: inv.email,
+              profileId,
+              profileEntityType: profile.type,
+              accessRoleId: inv.accessRoleId,
+              metadata: inv.metadata,
+              invitedBy: requesterProfileId,
+              inviteeProfileId: inv.inviteeProfileId,
+              message: personalMessage,
+            })),
+          )
+          .onConflictDoNothing({
+            target: [profileInvites.email, profileInvites.profileId],
+            where: sql`accepted_on IS NULL`,
+          })
+          .returning({ id: profileInvites.id, email: profileInvites.email });
 
-    const insertedInviteIdsByEmail = new Map(
-      insertedInvites.map((invite) => [invite.email, invite.id]),
-    );
-    const createdInvites: Array<{ inviteId: string; invite: PreparedInvite }> =
-      [];
-    for (const invite of preparedInvites) {
-      const inviteId = insertedInviteIdsByEmail.get(invite.email);
-      if (inviteId === undefined) {
-        results.failed.push({
-          email: invite.email,
-          reason: PENDING_INVITE_REASON,
+        const insertedInviteIdsByEmail = new Map(
+          insertedInvites.map((invite) => [invite.email, invite.id]),
+        );
+        const created: Array<{ inviteId: string; invite: PreparedInvite }> = [];
+        const notCreated: PreparedInvite[] = [];
+        for (const invite of preparedInvites) {
+          const inviteId = insertedInviteIdsByEmail.get(invite.email);
+          if (inviteId === undefined) {
+            notCreated.push(invite);
+            continue;
+          }
+          insertedInviteIdsByEmail.delete(invite.email);
+          created.push({ inviteId, invite });
+        }
+
+        await writeInvitesSent({
+          createdInvites: created,
+          isDraft,
+          senderProfileId: requesterProfileId,
+          inviterName,
+          profileName,
+          inviteUrl,
+          personalMessage,
+          tx,
         });
-        continue;
-      }
-      insertedInviteIdsByEmail.delete(invite.email);
-      createdInvites.push({ inviteId, invite });
-    }
 
-    await sendInviteNotifications({
-      createdInvites,
-      isDraft,
-      senderProfileId: requesterProfileId,
-      inviterName,
-      profileName,
-      inviteUrl,
-      personalMessage,
-    });
+        return { created, notCreated };
+      },
+    );
+
+    results.failed.push(
+      ...notCreated.map(({ email }) => ({
+        email,
+        reason: PENDING_INVITE_REASON,
+      })),
+    );
 
     results.successful.push(
       ...createdInvites.map(({ invite }) => invite.email),
