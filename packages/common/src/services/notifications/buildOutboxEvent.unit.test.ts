@@ -198,6 +198,50 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a decision/phase-transitioned row', () => {
+    const id = randomUUID();
+    const payload = {
+      processInstanceId: randomUUID(),
+      fromPhaseId: 'submission',
+      toPhaseId: 'review',
+      transitionHistoryId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.phaseTransitioned.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.phaseTransitioned.name,
+      data: payload,
+    });
+  });
+
+  it('builds a typed Inngest event from a decision/manual-selections-confirmed row', () => {
+    const id = randomUUID();
+    const payload = {
+      processInstanceId: randomUUID(),
+      fromPhaseId: 'submission',
+      toPhaseId: 'review',
+      transitionHistoryId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.manualSelectionsConfirmed.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.manualSelectionsConfirmed.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

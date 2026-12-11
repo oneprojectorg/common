@@ -1,15 +1,16 @@
 import { type DecisionInstanceData } from '@op/common';
 import { TestDecisionsDataManager, syncPhaseRows } from '@op/common/testing';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
-import { db, eq } from '@op/db/client';
+import { and, db, eq, sql } from '@op/db/client';
 import {
   ProcessStatus,
   decisionProcesses,
+  eventOutbox,
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
-import { event } from '@op/events';
-import { type MockInstance, describe, expect, it } from 'vitest';
+import { Events } from '@op/events';
+import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
@@ -25,6 +26,19 @@ import {
 import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
+
+const phaseTransitionRows = async (instanceId: string) =>
+  (
+    await db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.phaseTransitioned.name),
+          sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
+        ),
+      )
+  ).map(({ payload }) => payload);
 
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
@@ -56,8 +70,6 @@ describe('transitionFromPhase', () => {
     const { setup, instance } = await createPublishedInstance(testData);
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
-
-    const mockSend = event.send as unknown as MockInstance;
 
     const result = await caller.decision.transitionFromPhase({
       instanceId: instance.instance.id,
@@ -94,24 +106,12 @@ describe('transitionFromPhase', () => {
       properties: expectedProperties,
     });
 
-    // phaseTransitioned fires unconditionally on every successful advance —
-    // the notification function gates on selectionsAreConfirmed at delivery
-    // time, not at emission time.
-    const transitionCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/phase-transitioned' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instance.instance.id,
-    );
-    expect(transitionCalls).toHaveLength(1);
-    expect(transitionCalls[0]![0]).toMatchObject({
-      name: 'decision/phase-transitioned',
-      data: {
-        processInstanceId: instance.instance.id,
-        fromPhaseId: 'initial',
-        toPhaseId: 'final',
-      },
+    const transitionRows = await phaseTransitionRows(instance.instance.id);
+    expect(transitionRows).toHaveLength(1);
+    expect(transitionRows[0]).toMatchObject({
+      processInstanceId: instance.instance.id,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
     });
   });
 
@@ -155,24 +155,13 @@ describe('transitionFromPhase', () => {
     // Instance is DRAFT by default — do not publish
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    const mockSend = event.send as unknown as MockInstance;
-
     await expect(
       caller.decision.transitionFromPhase({
         instanceId: instance.instance.id,
       }),
     ).rejects.toThrow('Instance must be published');
 
-    // No phase transition event should have been dispatched for this instance
-    // (filter by instanceId to avoid interference from concurrent tests)
-    const transitionCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/phase-transitioned' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instance.instance.id,
-    );
-    expect(transitionCalls).toHaveLength(0);
+    expect(await phaseTransitionRows(instance.instance.id)).toEqual([]);
   });
 
   it('should reject transition when already on final phase', async ({

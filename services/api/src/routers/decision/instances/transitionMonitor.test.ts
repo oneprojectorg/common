@@ -4,20 +4,21 @@ import {
   fourPhaseDateSchema,
 } from '@op/common/testing';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
-import { and, db, eq, isNull } from '@op/db/client';
+import { and, db, eq, isNull, sql } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
   decisionProcessTransitions,
   decisionProcesses,
   decisionTransitionProposals,
+  eventOutbox,
   processInstances,
   proposals,
   stateTransitionHistory,
   users,
 } from '@op/db/schema';
-import { event } from '@op/events';
-import { type MockInstance, describe, expect, it } from 'vitest';
+import { Events } from '@op/events';
+import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import { advanceAlong } from '../../../test/helpers/phaseTestUtils';
@@ -28,6 +29,19 @@ import {
 import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
+
+const phaseTransitionRows = async (instanceId: string) =>
+  (
+    await db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.phaseTransitioned.name),
+          sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
+        ),
+      )
+  ).map(({ payload }) => Events.phaseTransitioned.schema.parse(payload));
 
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
@@ -255,8 +269,6 @@ describe('processDecisionsTransitions', () => {
     const updatedAtBefore = beforeInstance!.updatedAt;
 
     // The sweep is global, so the assertions below filter by instance.
-    const mockSend = event.send as unknown as MockInstance;
-
     const result = await processDecisionsTransitions();
 
     expect(result.processed).toBeGreaterThanOrEqual(1);
@@ -323,21 +335,9 @@ describe('processDecisionsTransitions', () => {
     const fromStates = historyRows.map((h) => h.fromStateId).sort();
     expect(fromStates).toEqual(['review', 'submission', 'voting']);
 
-    // phaseTransitioned fires unconditionally on every advance — three
-    // advances yield three events. The notification function gates on
-    // selectionsAreConfirmed at delivery time, not here.
-    const phaseTransitionCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/phase-transitioned' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instanceId,
-    );
-    expect(phaseTransitionCalls).toHaveLength(3);
-    const phaseTransitionToIds = phaseTransitionCalls
-      .map(
-        (call) => (call[0] as { data: { toPhaseId: string } }).data.toPhaseId,
-      )
+    // Each scheduled advance writes its own row; none of them is held.
+    const phaseTransitionToIds = (await phaseTransitionRows(instanceId))
+      .map(({ toPhaseId }) => toPhaseId)
       .sort();
     expect(phaseTransitionToIds).toEqual(['results', 'review', 'voting']);
   });
@@ -374,8 +374,6 @@ describe('processDecisionsTransitions', () => {
       scheduledDate: pastDate.toISOString(),
     });
 
-    const mockSend = event.send as unknown as MockInstance;
-
     await processDecisionsTransitions();
 
     // The transition should NOT have been processed because the instance is DRAFT
@@ -387,12 +385,7 @@ describe('processDecisionsTransitions', () => {
       expect(transition.completedAt).toBeNull();
     }
 
-    const draftInstanceCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { data?: { processInstanceId?: string } }).data
-          ?.processInstanceId === result.processInstance.id,
-    );
-    expect(draftInstanceCalls).toHaveLength(0);
+    expect(await phaseTransitionRows(result.processInstance.id)).toEqual([]);
   });
 
   it('should NOT process future-dated transitions', async ({

@@ -19,10 +19,12 @@ import {
   ProcessStatus,
   ProposalStatus,
   decisionTransitionProposals,
+  eventOutbox,
   processInstances,
   processPhases,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -969,6 +971,103 @@ describe.concurrent('advancePhase', () => {
         db,
       }),
     ).resolves.toEqual([first.id]);
+  });
+});
+
+const outboxRowsForInstance = (instanceId: string) =>
+  db
+    .select({ eventName: eventOutbox.eventName, payload: eventOutbox.payload })
+    .from(eventOutbox)
+    .where(sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`);
+
+describe.concurrent('advancePhase outbox write', () => {
+  it('writes a decision/phase-transitioned row with the advance', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const loaded = await loadPublishedInstance(testData);
+
+    const result = await callAdvancePhase(loaded, {
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    if (result.conflict) {
+      throw new Error('Expected the advance to succeed');
+    }
+
+    expect(await outboxRowsForInstance(loaded.dbInstance.id)).toEqual([
+      {
+        eventName: Events.phaseTransitioned.name,
+        payload: {
+          processInstanceId: loaded.dbInstance.id,
+          fromPhaseId: 'initial',
+          toPhaseId: 'final',
+          transitionHistoryId: result.transitionHistoryId,
+        },
+      },
+    ]);
+  });
+
+  it('writes no row on a conflict', async ({ task, onTestFinished }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const loaded = await loadPublishedInstance(testData);
+
+    const result = await callAdvancePhase(loaded, {
+      fromPhaseId: 'final',
+      toPhaseId: 'initial',
+    });
+
+    expect(result.conflict).toBe(true);
+    expect(await outboxRowsForInstance(loaded.dbInstance.id)).toEqual([]);
+  });
+
+  it('writes no row while the selection is held, and a confirmed row once the admin confirms it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: schemaWithThreePhasesAndPipelines,
+    });
+    const instanceId = setup.instance.instance.id;
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: `Held ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    await holdPhaseSelection(instanceId, 'submission');
+
+    const held = await callAdvancePhase(
+      { setup, dbInstance: await reloadInstance(instanceId) },
+      { fromPhaseId: 'submission', toPhaseId: 'review' },
+    );
+    if (held.conflict || !held.selectionAwaitingApproval) {
+      throw new Error('Expected the advance to hold its selection');
+    }
+    expect(await outboxRowsForInstance(instanceId)).toEqual([]);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [proposal.id],
+    });
+
+    expect(await outboxRowsForInstance(instanceId)).toEqual([
+      {
+        eventName: Events.manualSelectionsConfirmed.name,
+        payload: {
+          processInstanceId: instanceId,
+          fromPhaseId: 'submission',
+          toPhaseId: 'review',
+          transitionHistoryId: held.transitionHistoryId,
+        },
+      },
+    ]);
   });
 });
 

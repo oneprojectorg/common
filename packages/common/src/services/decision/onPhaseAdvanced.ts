@@ -2,7 +2,6 @@ import {
   trackPhaseTransitionConfirmed,
   trackResultsPhaseReached,
 } from '@op/analytics';
-import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
 import { waitUntil } from '@vercel/functions';
 
@@ -30,22 +29,6 @@ export async function onPhaseAdvanced(
   input: OnPhaseAdvancedInput,
 ): Promise<void> {
   const targetPhase = input.phases.find((p) => p.phaseId === input.toPhaseId);
-
-  event
-    .send({
-      name: Events.phaseTransitioned.name,
-      data: {
-        processInstanceId: input.instanceId,
-        fromPhaseId: input.fromPhaseId,
-        toPhaseId: input.toPhaseId,
-      },
-    })
-    .catch((err) => {
-      logger.error('Failed to send phase transition event', {
-        instanceId: input.instanceId,
-        error: err,
-      });
-    });
 
   const isResultsPhase = isLastPhase(input.toPhaseId, input.phases);
   trackPhaseAdvanced({ input, isResultsPhase });
