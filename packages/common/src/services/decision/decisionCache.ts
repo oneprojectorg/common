@@ -13,7 +13,8 @@ import { getPhases } from './instancePhases';
  */
 const DECISION_CACHE_KEYS = [
   'instance:v2',
-  'categories',
+  // Versioned because the cached payload now carries the phase forms.
+  'categories:v2',
   // Versioned because the cached payload shape changed in ADR-0003; old
   // entries expire on their own.
   'submitters:v2',
