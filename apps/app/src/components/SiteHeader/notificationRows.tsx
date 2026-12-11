@@ -1,6 +1,7 @@
 'use client';
 
 import type { NotificationEncoded } from '@op/api/encoders';
+import { RejectionReason } from '@op/common/client';
 import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -34,6 +35,8 @@ export const NotificationRowContent = ({
       );
     case 'proposal/merged':
       return <ProposalMergedRow snapshot={notification.snapshot} />;
+    case 'proposal/rejected':
+      return <ProposalRejectedRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -223,6 +226,39 @@ const ProposalMergedRow = ({
         target: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
       })}
     </span>
+  );
+};
+
+const REJECTION_REASON_KEYS = {
+  [RejectionReason.INELIGIBLE]: 'rejectionIneligibleReason',
+  [RejectionReason.DUPLICATE]: 'rejectionDuplicateReason',
+  [RejectionReason.OFF_TOPIC]: 'rejectionOffTopicReason',
+  [RejectionReason.INFEASIBLE]: 'rejectionInfeasibleReason',
+} as const satisfies Record<RejectionReason, string>;
+
+const ProposalRejectedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'proposal/rejected' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('proposalRejectedSummary', {
+          proposalTitle: snapshot.proposalTitle,
+          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <span className="text-label text-muted-foreground">
+        {t(REJECTION_REASON_KEYS[snapshot.reason])}
+      </span>
+      {snapshot.noteExcerpt ? <Excerpt text={snapshot.noteExcerpt} /> : null}
+    </>
   );
 };
 

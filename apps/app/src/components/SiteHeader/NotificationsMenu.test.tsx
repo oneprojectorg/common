@@ -340,6 +340,43 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a rejection with its reason and note', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/rejected',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+              reason: 'off-topic',
+              noteExcerpt: 'Resubmit it in the mobility round.',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Your proposal Shade trees did not advance/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+    expect(row.textContent).toContain(en.notifications.rejectionOffTopicReason);
+    expect(row.textContent).toContain('Resubmit it in the mobility round.');
+  });
+
   it('renders a merge in the words of each side', async () => {
     const merge = (index: number, audience: string) => ({
       ...readNotification(index),
