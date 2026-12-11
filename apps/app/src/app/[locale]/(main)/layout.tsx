@@ -13,6 +13,7 @@ import { PolicyReacceptanceModal } from '@/components/PolicyReacceptanceModal';
 import { SidebarNav } from '@/components/SidebarNav';
 import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 import { SiteHeader } from '@/components/SiteHeader';
+import { ProcessAnnouncement } from '@/components/decisions/ProcessAnnouncement';
 import { AppLayout } from '@/components/layout/split/AppLayout';
 
 export const dynamic = 'force-dynamic';
@@ -48,6 +49,7 @@ const AppRoot = async ({ children }: { children: React.ReactNode }) => {
     <div className="flex size-full max-h-full flex-col">
       <UserProvider initialUser={user}>
         <PolicyReacceptanceModal />
+        <ProcessAnnouncement />
         <SidebarProvider
           defaultOpen={isSidebarOpen}
           style={SIDEBAR_NAV_STYLE}
