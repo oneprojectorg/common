@@ -1,24 +1,77 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProcessAnnouncement } from '.';
 
-const { capture, flags, push, user } = vi.hoisted(() => ({
-  capture: vi.fn(),
-  flags: new Map<string, boolean>(),
-  push: vi.fn(),
-  user: {
-    current: {
-      isAnonymous: false,
-      tosAcceptedOn: '2026-08-01T00:00:00.000Z',
-      privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
-    },
+const { account, askSeen, capture, flags, markSeen, push, user } = vi.hoisted(
+  () => {
+    // What the server holds for the signed-in account.
+    const account = { hasSeen: false };
+
+    return {
+      account,
+      askSeen: vi.fn(async () => ({ seen: account.hasSeen })),
+      capture: vi.fn(),
+      flags: new Map<string, boolean>(),
+      markSeen: vi.fn(async () => {
+        account.hasSeen = true;
+
+        return { seen: true };
+      }),
+      push: vi.fn(),
+      user: {
+        current: {
+          isAnonymous: false,
+          tosAcceptedOn: '2026-08-01T00:00:00.000Z',
+          privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
+        },
+      },
+    };
   },
+);
+
+const SEEN_QUERY_KEY = ['processAnnouncementSeen'];
+
+vi.mock('@op/api/client', async () => {
+  const { useMutation, useQuery } = await import('@tanstack/react-query');
+
+  return {
+    trpc: {
+      notifications: {
+        processAnnouncementSeen: {
+          useQuery: (_input: undefined, options: { enabled: boolean }) =>
+            useQuery({
+              queryKey: SEEN_QUERY_KEY,
+              queryFn: askSeen,
+              retry: false,
+              ...options,
+            }),
+        },
+        markProcessAnnouncementSeen: {
+          useMutation: (options: { onError: (error: Error) => void }) =>
+            useMutation({ mutationFn: markSeen, ...options }),
+        },
+      },
+    },
+  };
+});
+
+vi.mock('@op/logging/client', () => ({
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
@@ -29,9 +82,12 @@ vi.mock('@/utils/UserProvider', () => ({
   useMaybeUser: () => user.current,
 }));
 
-vi.mock('posthog-js/react', () => ({
-  usePostHog: () => ({ capture }),
-}));
+vi.mock('posthog-js/react', () => {
+  // One object across renders, as the real hook returns.
+  const posthog = { capture };
+
+  return { usePostHog: () => posthog };
+});
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -39,9 +95,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => '/en',
 }));
 
-// The carousel watches which slides are in view, which jsdom has no layout
-// for. Stubbed here and not for every test: `next/link` starts observing too
-// once the global exists.
+// For the carousel. Stubbed here only: `next/link` uses it too once it exists.
 vi.stubGlobal(
   'IntersectionObserver',
   class {
@@ -51,86 +105,134 @@ vi.stubGlobal(
   },
 );
 
-const COOKIE = 'seen-process-announcement';
+const ACCEPTED = '2026-08-01T00:00:00.000Z';
+const BEFORE_POLICY_UPDATE = '2026-01-01T00:00:00.000Z';
 
-const renderAnnouncement = () =>
-  render(
+const announcement = (queryClient: QueryClient) => (
+  <QueryClientProvider client={queryClient}>
     <NextIntlClientProvider locale="en" messages={en}>
       <ProcessAnnouncement />
-    </NextIntlClientProvider>,
-  );
+    </NextIntlClientProvider>
+  </QueryClientProvider>
+);
+
+// A new client each time: a page load.
+const renderAnnouncement = (queryClient = new QueryClient()) => ({
+  queryClient,
+  ...render(announcement(queryClient)),
+});
 
 const introHeading = 'Run your whole decision process in one place';
 
 describe('ProcessAnnouncement', () => {
+  // Preloaded so the first test doesn't wait on the lazy import.
+  beforeAll(async () => {
+    await import('./ProcessAnnouncementDialog');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    account.hasSeen = false;
+    user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
+    flags.set('release-announce', true);
     flags.set('new_process_admin_enabled', true);
-    document.cookie = `${COOKIE}=; max-age=0; path=/`;
-    document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
     sessionStorage.clear();
   });
 
   afterEach(cleanup);
 
-  it('opens once for a member with the wizard, and marks itself seen', async () => {
+  const dismiss = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
+  };
+
+  it('opens for a member with the wizard, and records it on the account once dismissed', async () => {
     renderAnnouncement();
 
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('heading', { name: introHeading })).toBeTruthy();
-    expect(document.cookie).toContain(`${COOKIE}=1`);
     expect(capture).toHaveBeenCalledWith('process_announcement_shown');
+    expect(markSeen).not.toHaveBeenCalled();
+
+    await dismiss();
+
+    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
 
     cleanup();
     renderAnnouncement();
 
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes back on the next visit when it was never dismissed', async () => {
+    renderAnnouncement();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    // A reload mid-way.
+    cleanup();
+    renderAnnouncement();
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(markSeen).not.toHaveBeenCalled();
+  });
+
+  it('stays closed for an account that already met it', async () => {
+    account.hasSeen = true;
+    renderAnnouncement();
+
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not open on an answer cached before the account met it', async () => {
+    account.hasSeen = true;
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(
+      SEEN_QUERY_KEY,
+      { seen: false },
+      { updatedAt: Date.now() - 60_000 },
+    );
+    renderAnnouncement(queryClient);
+
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it('stays closed on the welcome visit, even once the welcome is dismissed', () => {
     flags.set('new_process_admin_enabled', false);
     window.history.replaceState(null, '', '/?new=1');
-    const { rerender } = renderAnnouncement();
+    const { queryClient, rerender } = renderAnnouncement();
 
     // The welcome modal closes and takes `?new=` away; the flags load after.
     window.history.replaceState(null, '', '/');
     flags.set('new_process_admin_enabled', true);
-    rerender(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ProcessAnnouncement />
-      </NextIntlClientProvider>,
-    );
+    rerender(announcement(queryClient));
 
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.cookie).not.toContain(`${COOKIE}=`);
+    expect(askSeen).not.toHaveBeenCalled();
   });
 
-  it('stays closed without the wizard flag', () => {
-    flags.set('new_process_admin_enabled', false);
+  it('stays closed on the visit that met the policy gate, even once accepted', () => {
+    user.current = { ...user.current, tosAcceptedOn: BEFORE_POLICY_UPDATE };
+    const { queryClient, rerender } = renderAnnouncement();
+
+    // Accepting refetches the account.
+    user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
+    rerender(announcement(queryClient));
+
+    expect(askSeen).not.toHaveBeenCalled();
+  });
+
+  it('stays closed when it cannot ask the account', async () => {
+    askSeen.mockRejectedValueOnce(new Error('offline'));
     renderAnnouncement();
 
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.cookie).not.toContain(COOKIE);
   });
 
-  it('stays closed for someone who has already opened the wizard', () => {
-    document.cookie = 'visited-create-process-wizard=1; path=/';
-    renderAnnouncement();
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.cookie).not.toContain(`${COOKIE}=`);
-  });
-
-  it('stays closed when the browser refuses the cookie', () => {
-    const cookie = vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
-    renderAnnouncement();
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    cookie.mockRestore();
-  });
-
-  it('opens the wizard past its intro from Try it out', async () => {
+  it('opens the wizard past its intro from Try it out, and records it', async () => {
     const userEvents = userEvent.setup();
     renderAnnouncement();
 
@@ -148,6 +250,7 @@ describe('ProcessAnnouncement', () => {
 
     expect(push).toHaveBeenCalledWith('/en/decisions/new?start=type');
     expect(capture).toHaveBeenCalledWith('process_announcement_wizard_opened');
+    expect(markSeen).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem('create-process-wizard-origin')).toBe('/');
     // Left for the wizard's arrival to take away, so the page underneath
     // never shows in between.

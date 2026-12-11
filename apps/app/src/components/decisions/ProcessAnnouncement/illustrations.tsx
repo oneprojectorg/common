@@ -28,18 +28,14 @@ type StageId = 'collect' | 'review' | 'vote' | 'results';
 
 interface Stage {
   id: StageId;
-  /** On the intro's fanned tiles. */
   Icon: IconType;
-  /** The picture's backdrop: one pastel wash per stage of a process. */
   background: string;
   Illustration: ComponentType;
 }
 
 /**
- * The stages of a process, in order, one slide each. The illustrations are
- * static, simplified pictures of the real screens. Their frame is hidden from
- * assistive tech and inert: the slide's heading and description carry the
- * meaning, so nothing in them is read or reachable.
+ * The illustrations are static pictures of the real screens, shown inert and
+ * hidden from assistive tech: the slide's text carries the meaning.
  */
 export const STAGES: Stage[] = [
   {
@@ -68,7 +64,6 @@ export const STAGES: Stage[] = [
   },
 ];
 
-/** The sample proposal's budget, shown on the form and again on the ballot. */
 const SHADE_TREES_BUDGET = 42_000;
 
 function CollectIllustration() {

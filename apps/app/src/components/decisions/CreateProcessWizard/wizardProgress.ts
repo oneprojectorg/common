@@ -3,7 +3,6 @@ import { logger } from '@op/logging/client';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { hasSkipCookie, setSkipCookie } from '../skipCookie';
 import {
   SCREEN_IDS,
   resumeWizard,
@@ -127,17 +126,3 @@ export function readWizardProgress(): WizardState | null {
     return null;
   }
 }
-
-const VISITED_COOKIE = 'visited-create-process-wizard';
-
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
-
-/**
- * Remembers, per browser, that the wizard has been opened, so anything that
- * introduces the feature can tell the person already knows it.
- */
-export function markWizardVisited() {
-  setSkipCookie(VISITED_COOKIE, ONE_YEAR_SECONDS);
-}
-
-export const hasVisitedWizard = (): boolean => hasSkipCookie(VISITED_COOKIE);

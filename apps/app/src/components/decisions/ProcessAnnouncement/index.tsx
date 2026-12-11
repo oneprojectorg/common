@@ -2,6 +2,7 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useMaybeUser } from '@/utils/UserProvider';
+import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import dynamic from 'next/dynamic';
 import { usePostHog } from 'posthog-js/react';
@@ -10,15 +11,9 @@ import { ErrorBoundary } from 'react-error-boundary';
 
 import { shouldReacceptPolicies } from '@/components/PolicyReacceptanceModal/eligibility';
 
-import { hasVisitedWizard } from '../CreateProcessWizard/wizardProgress';
 import { isInLineForProcessAnnouncement } from './eligibility';
-import {
-  hasSeenProcessAnnouncement,
-  markProcessAnnouncementSeen,
-} from './seenCookie';
 
-// Loaded only when it opens: most signed-in page loads never show it, so they
-// never fetch the slides and their illustrations.
+// Loaded on open: most page loads never show it.
 const ProcessAnnouncementDialog = dynamic(
   () =>
     import('./ProcessAnnouncementDialog').then(
@@ -27,66 +22,77 @@ const ProcessAnnouncementDialog = dynamic(
   { ssr: false },
 );
 
-/**
- * Announces self-serve process creation, once per browser. Mounted in the
- * `(main)` layout only, so it never opens over the setup wizard, which lives
- * in `(no-header)`: someone the launch email sends straight to the wizard
- * isn't stopped by it, and having opened the wizard skips it for them.
- */
+/** Mounted in `(main)` only, so it never covers the wizard. */
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
   const posthog = usePostHog();
-  // False until PostHog loads its flags, so the decision waits for them.
+  // Both false until PostHog loads its flags.
+  const isAnnouncementEnabled = useFeatureFlag('release-announce');
   const isWizardEnabled = useFeatureFlag('new_process_admin_enabled');
-  const [open, setOpen] = useState(false);
-  // Kept mounted after closing, so the close animation can play.
-  const [hasOpened, setHasOpened] = useState(false);
-  // Accepting the policies refetches the account, which would otherwise open
-  // this straight after the gate. A member who met the gate on this load waits
-  // for the next one.
+  // Accepting the policies refetches the account; without this it would open
+  // straight after the gate.
   const [metPolicyGate] = useState(() => shouldReacceptPolicies(user));
-  // Read once, for the same reason: closing the welcome modal takes `?new=`
-  // off the URL, and the flags may load after that.
+  // Read once: closing the welcome modal takes `?new=` off the URL.
   const [isWelcome] = useState(
     () =>
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('new'),
   );
+  const [mountedAt] = useState(Date.now);
+  const [isDismissed, setIsDismissed] = useState(false);
+
+  const { data, dataUpdatedAt } =
+    trpc.notifications.processAnnouncementSeen.useQuery(undefined, {
+      enabled:
+        !metPolicyGate &&
+        isInLineForProcessAnnouncement({
+          user,
+          isAnnouncementEnabled,
+          isWizardEnabled,
+          isWelcome,
+        }),
+    });
+  const { mutate: recordSeen } =
+    trpc.notifications.markProcessAnnouncementSeen.useMutation({
+      onError: (error) => {
+        logger.error('Process announcement was not recorded as seen', {
+          error,
+        });
+      },
+    });
+
+  // The persisted query cache may hold an earlier visit's answer.
+  const isUnseen = data?.seen === false && dataUpdatedAt >= mountedAt;
 
   useEffect(() => {
-    if (
-      metPolicyGate ||
-      !isInLineForProcessAnnouncement({ user, isWizardEnabled, isWelcome }) ||
-      hasSeenProcessAnnouncement() ||
-      hasVisitedWizard()
-    ) {
-      return;
-    }
-
-    // Marked on opening rather than closing, so a reload or a link followed
-    // mid-way can't bring it back. A browser that refuses the cookie would
-    // show it on every visit, so it doesn't see it at all.
-    if (markProcessAnnouncementSeen()) {
-      setOpen(true);
-      setHasOpened(true);
+    if (isUnseen) {
       posthog.capture('process_announcement_shown');
     }
-  }, [metPolicyGate, isWelcome, user, isWizardEnabled, posthog]);
+  }, [isUnseen, posthog]);
 
-  if (!hasOpened) {
+  if (!isUnseen) {
     return null;
   }
 
   return (
-    // The announcement is an extra: if its code fails to load, the page under
-    // it carries on without it.
+    // Optional: a load failure must not break the page.
     <ErrorBoundary
       fallback={null}
       onError={(error) =>
         logger.error('Process announcement failed to render', { error })
       }
     >
-      <ProcessAnnouncementDialog open={open} onOpenChange={setOpen} />
+      <ProcessAnnouncementDialog
+        open={!isDismissed}
+        // Recorded on dismiss, not on open, so a reload mid-way brings it back.
+        onOpenChange={(next) => {
+          if (!next) {
+            setIsDismissed(true);
+            recordSeen();
+          }
+        }}
+        onTryItOut={() => recordSeen()}
+      />
     </ErrorBoundary>
   );
 };

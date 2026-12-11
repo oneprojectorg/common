@@ -3,6 +3,8 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   createOrganization,
 } from '@op/common/testing/data';
+import { activities, notifications } from '@op/db/schema';
+import { db } from '@op/db/test';
 import type { Page } from '@playwright/test';
 import { test as base } from '@playwright/test';
 import {
@@ -65,22 +67,6 @@ function analyticsConsentAnswered(): Array<{ name: string; value: string }> {
     : [];
 }
 
-/**
- * Marks the process-creation announcement as seen. E2E forces every feature
- * flag on, so without this the dialog opens over the first page each signed-in
- * spec loads and covers what the spec is looking for.
- */
-const PROCESS_ANNOUNCEMENT_SEEN_COOKIE = {
-  name: 'seen-process-announcement',
-  value: '1',
-  domain: 'localhost',
-  path: '/',
-  expires: -1,
-  httpOnly: false,
-  secure: false,
-  sameSite: 'Lax' as const,
-};
-
 export function createSupabaseAdminClient(): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE;
@@ -127,6 +113,44 @@ function getSupabaseProjectId(): string {
   return match[1];
 }
 
+// The same rows as `markProcessAnnouncementSeen` in `@op/common`, which only a
+// server can import.
+async function markProcessAnnouncementSeen(authUserId: string) {
+  const idempotencyKey = '5c0f6a0e-8f0b-4a53-9d2e-2b7f7c1c6a41';
+
+  await db
+    .insert(activities)
+    .values({
+      idempotencyKey,
+      verb: 'processCreation/announced',
+      objectType: 'announcement',
+      snapshot: { announcement: 'processCreation' },
+    })
+    .onConflictDoNothing({ target: activities.idempotencyKey });
+
+  const activity = await db.query.activities.findFirst({
+    where: { idempotencyKey },
+    columns: { id: true },
+  });
+
+  if (!activity) {
+    throw new Error('Process announcement activity is missing');
+  }
+
+  const now = new Date().toISOString();
+
+  await db
+    .insert(notifications)
+    .values({
+      activityId: activity.id,
+      authUserId,
+      category: 'processUpdates',
+      seenAt: now,
+      readAt: now,
+    })
+    .onConflictDoNothing();
+}
+
 async function signInViaApi(user: {
   email: string;
   password: string;
@@ -162,7 +186,13 @@ async function signInViaApi(user: {
     );
   }
 
-  return (await response.json()) as Session;
+  const session = (await response.json()) as Session;
+
+  // E2E forces every flag on, so without this the announcement opens over each
+  // spec's first page.
+  await markProcessAnnouncementSeen(session.user.id);
+
+  return session;
 }
 
 /**
@@ -235,9 +265,7 @@ async function signInAnonymouslyViaApi(): Promise<Session> {
 async function applySession(page: Page, session: Session) {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
-  await page
-    .context()
-    .addCookies([...cookies, PROCESS_ANNOUNCEMENT_SEEN_COOKIE]);
+  await page.context().addCookies(cookies);
 
   // Inject localStorage via an init script that runs before any page JS.
   // This avoids SecurityError on about:blank in CI and ensures the value
@@ -284,7 +312,7 @@ export async function createSignedInStorageState(user: {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
   return {
-    cookies: [...cookies, PROCESS_ANNOUNCEMENT_SEEN_COOKIE],
+    cookies,
     origins: [
       {
         origin: 'http://localhost:4100',
