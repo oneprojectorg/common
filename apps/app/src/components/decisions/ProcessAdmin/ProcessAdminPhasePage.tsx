@@ -497,8 +497,12 @@ function PhaseEditor({
     <PhasePageFrame
       slug={slug}
       processName={processName}
-      hasUnsavedChanges={draft.hasUnsentChanges || hasListChanges}
-      onDiscard={draft.discard}
+      // Invites waiting from an earlier visit are not an edit of this one: a reload keeps them.
+      hasUnsavedChanges={draft.hasUnsentChanges || isListChanged}
+      onDiscard={() => {
+        draft.discard();
+        invites.forgetListChange();
+      }}
       isSaving={draft.isSaving || isLeavingAfterSave}
       action={
         <div className="flex items-center gap-3">

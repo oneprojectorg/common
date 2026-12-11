@@ -4816,8 +4816,10 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     });
 
-    it('asks before Back leaves the change unsaved', async () => {
+    it('asks before Back leaves the change of a live phase unsaved', async () => {
       seedInvitees('row-vote');
+      query.status = 'published';
+      query.currentStateId = 'vote';
       query.phases = [inviteOnlyVote];
       renderPage('e5f6a7b8');
       openPeople('Voters');
@@ -4825,10 +4827,34 @@ describe('ProcessAdminPhasePage people tab', () => {
       await removeGrace();
       fireEvent.click(screen.getByRole('link', { name: 'Back' }));
 
-      expect(screen.getByRole('alertdialog').textContent).toContain(
-        'Discard your changes?',
-      );
+      expect(
+        screen.getByRole('alertdialog', { name: 'Discard your changes?' }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
       expect(navigation.push).not.toHaveBeenCalled();
+      expect(isDisabled()).toBe(false);
+    });
+
+    it('stops asking for a save of a draft once the change is discarded', async () => {
+      seedInvitees('row-vote');
+      query.phases = [inviteOnlyVote];
+      const { unmount } = renderPage('e5f6a7b8');
+      openPeople('Voters');
+
+      await removeGrace();
+      fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
+      expect(navigation.push).toHaveBeenCalledWith(
+        expect.stringMatching(/\/decisions\/community-fund$/),
+      );
+      unmount();
+      renderPage('e5f6a7b8');
+      expect(
+        screen
+          .getByRole('button', { name: 'Save' })
+          .matches('[aria-disabled="true"]'),
+      ).toBe(true);
     });
 
     it('goes Back without asking once the change is saved', async () => {
@@ -4840,6 +4866,19 @@ describe('ProcessAdminPhasePage people tab', () => {
       await removeGrace();
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await settleWrites();
+      fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('goes Back without asking when invites wait from an earlier visit', () => {
+      query.invitees['row-vote'] = [invitee('alan@example.org', 'added')];
+      query.status = 'published';
+      query.currentStateId = 'vote';
+      query.phases = [inviteOnlyVote];
+      renderPage('e5f6a7b8');
+
+      expect(isDisabled()).toBe(false);
       fireEvent.click(screen.getByRole('link', { name: 'Back' }));
 
       expect(screen.queryByRole('alertdialog')).toBeNull();
