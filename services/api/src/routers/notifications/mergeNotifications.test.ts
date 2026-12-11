@@ -1,4 +1,5 @@
 import {
+  detachProposalForModeration,
   fanOutToRecipients,
   proposalMergedVerb,
   recordVerbActivity,
@@ -153,6 +154,21 @@ describe('notifications for merged proposals', () => {
       await seedMergeRows(task, onTestFinished);
 
     await adminCaller.decision.unmergeProposal({ sourceProposalId: source.id });
+
+    expect((await sourceCaller.notifications.list({})).items).toEqual([]);
+    expect((await targetCaller.notifications.list({})).items).toEqual([]);
+  });
+
+  it('leaves out a merge whose source was taken down for moderation', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { source, sourceCaller, targetCaller } = await seedMergeRows(
+      task,
+      onTestFinished,
+    );
+
+    await detachProposalForModeration({ proposalId: source.id });
 
     expect((await sourceCaller.notifications.list({})).items).toEqual([]);
     expect((await targetCaller.notifications.list({})).items).toEqual([]);
