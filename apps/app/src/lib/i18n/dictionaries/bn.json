@@ -109,6 +109,7 @@
   "removingProgress": "মুছে ফেলা হচ্ছে...",
   "notifications": {
     "emptyState": "আপনি সব দেখে ফেলেছেন",
+    "finishReviewsAction": "পর্যালোচনা শেষ করুন",
     "loadError": "বিজ্ঞপ্তি লোড করা যায়নি",
     "markAllReadAction": "সব পঠিত হিসেবে চিহ্নিত করুন",
     "openLabel": "বিজ্ঞপ্তি খুলুন",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "পর্যালোচনা দল দেখেছে যে এটি প্রোগ্রামের বাজেট বা সময়সীমার মধ্যে বাস্তবায়ন করা সম্ভব নয়।",
     "rejectionOffTopicReason": "এটি এই প্রক্রিয়ার আওতার বাইরে।",
     "reviewAgainAction": "আবার পর্যালোচনা করুন",
+    "reviewsFinishedSummary": "আপনি <process>{processName}</process>-এ আপনার পর্যালোচনা শেষ করেছেন",
+    "reviewsLeftSummary": "<process>{processName}</process>-এ {remainingCount, plural, one {# টি পর্যালোচনা বাকি} other {# টি পর্যালোচনা বাকি}}",
     "reviseProposalAction": "প্রস্তাব সংশোধন করুন",
     "revisionRequestedSummary": "<title>{proposalTitle}</title>-এ পরিবর্তনের অনুরোধ করা হয়েছে",
     "revisionResubmittedSummary": "আপনি <title>{proposalTitle}</title> পুনরায় জমা দিয়েছেন",

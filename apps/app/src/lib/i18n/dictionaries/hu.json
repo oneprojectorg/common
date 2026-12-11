@@ -109,6 +109,7 @@
   "removingProgress": "Eltávolítás...",
   "notifications": {
     "emptyState": "Nincs új értesítés",
+    "finishReviewsAction": "Értékelések befejezése",
     "loadError": "Az értesítések nem tölthetők be",
     "markAllReadAction": "Összes megjelölése olvasottként",
     "openLabel": "Értesítések megnyitása",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "Az értékelő csapat úgy ítélte, hogy nem valósítható meg a program költségvetésén vagy ütemtervén belül.",
     "rejectionOffTopicReason": "Kívül esik azon, amit ez a folyamat lefed.",
     "reviewAgainAction": "Újbóli értékelés",
+    "reviewsFinishedSummary": "Befejezte az értékeléseit itt: <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, one {# értékelés van hátra} other {# értékelés van hátra}} itt: <process>{processName}</process>",
     "reviseProposalAction": "Javaslat átdolgozása",
     "revisionRequestedSummary": "Módosítást kértek: <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Ön újra beküldte: <title>{proposalTitle}</title>",
