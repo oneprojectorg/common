@@ -6,7 +6,9 @@ import {
   DECISION_UPDATE_POSTED,
   PHASE_TRANSITIONED,
   PROPOSAL_ADVANCED,
+  PROPOSAL_RESULT_ANNOUNCED,
   REACTION_ADDED,
+  RESULTS_ANNOUNCED,
   REVIEW_REMINDER,
   REVISION_REQUESTED,
   REVISION_SUBMITTED,
@@ -418,5 +420,56 @@ describe('proposal advance notification view', () => {
     expect(read(advanceSnapshot)?.href).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
     );
+  });
+});
+
+const resultsSnapshot = {
+  processName: 'Neighbourhood Fund',
+  phaseName: 'Final',
+  decisionSlug: 'neighbourhood-fund',
+};
+
+describe('results announcement notification view', () => {
+  const read = (snapshot: typeof resultsSnapshot | Record<string, unknown>) =>
+    getNotificationView(RESULTS_ANNOUNCED)?.read(snapshot);
+
+  it('keys the results view on the event name the pipeline records', () => {
+    expect(RESULTS_ANNOUNCED).toBe(Events.decisionResultsNotified.name);
+  });
+
+  it('links the results to the decision', () => {
+    expect(read(resultsSnapshot)?.href).toBe('/decisions/neighbourhood-fund');
+  });
+});
+
+const outcomeSnapshot = {
+  proposalTitle: 'Shade trees',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  proposalProfileId: 'proposal-1',
+  outcome: 'selected',
+  amount: 2500,
+  currency: 'USD',
+};
+
+describe('proposal result notification view', () => {
+  const read = (snapshot: typeof outcomeSnapshot | Record<string, unknown>) =>
+    getNotificationView(PROPOSAL_RESULT_ANNOUNCED)?.read(snapshot);
+
+  it('links a result to the proposal', () => {
+    expect(read(outcomeSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
+  it('reads a result with no amount', () => {
+    expect(
+      read({ ...outcomeSnapshot, outcome: 'notSelected', amount: null })
+        ?.snapshot,
+    ).toMatchObject({ outcome: 'notSelected', amount: null });
+  });
+
+  it('rejects an outcome it does not know', () => {
+    expect(read({ ...outcomeSnapshot, outcome: 'pending' })).toBeNull();
   });
 });
