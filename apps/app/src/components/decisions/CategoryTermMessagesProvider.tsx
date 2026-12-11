@@ -39,6 +39,7 @@ export function CategoryTermMessagesProvider({
           develop: { ...messages.decisions.develop, ...overlay.develop },
           proposals: { ...messages.decisions.proposals, ...overlay.proposals },
         },
+        paperBallot: { ...messages.paperBallot, ...overlay.paperBallot },
       },
     [messages, overlay],
   );

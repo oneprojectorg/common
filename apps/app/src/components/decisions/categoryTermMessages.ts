@@ -5,6 +5,7 @@ import type { Locale } from '@/lib/i18n';
 type DistrictMessages = {
   develop: { [Key in keyof Messages['decisions']['develop']]?: string };
   proposals: { [Key in keyof Messages['decisions']['proposals']]?: string };
+  paperBallot: { [Key in keyof Messages['paperBallot']]?: string };
 };
 
 export const categoryTermMessages = {
@@ -44,6 +45,9 @@ export const categoryTermMessages = {
       allCategoriesOption: 'All districts',
       filterByCategoryLabel: 'Filter proposals by district',
     },
+    paperBallot: {
+      categoryLabel: 'District',
+    },
   },
   ar: {
     develop: {
@@ -81,6 +85,9 @@ export const categoryTermMessages = {
       allCategoriesOption: 'جميع المناطق',
       filterByCategoryLabel: 'تصفية المقترحات حسب المنطقة',
     },
+    paperBallot: {
+      categoryLabel: 'المنطقة',
+    },
   },
   bn: {
     develop: {
@@ -116,6 +123,9 @@ export const categoryTermMessages = {
     proposals: {
       allCategoriesOption: 'সব জেলা',
       filterByCategoryLabel: 'জেলা অনুসারে প্রস্তাবগুলি ফিল্টার করুন',
+    },
+    paperBallot: {
+      categoryLabel: 'জেলা',
     },
   },
   es: {
@@ -153,6 +163,9 @@ export const categoryTermMessages = {
     proposals: {
       allCategoriesOption: 'Todos los distritos',
       filterByCategoryLabel: 'Filtrar propuestas por distrito',
+    },
+    paperBallot: {
+      categoryLabel: 'Distrito',
     },
   },
   fr: {
@@ -192,6 +205,9 @@ export const categoryTermMessages = {
       allCategoriesOption: 'Tous les districts',
       filterByCategoryLabel: 'Filtrer les propositions par district',
     },
+    paperBallot: {
+      categoryLabel: 'District',
+    },
   },
   hu: {
     develop: {
@@ -228,6 +244,9 @@ export const categoryTermMessages = {
     proposals: {
       allCategoriesOption: 'Összes körzet',
       filterByCategoryLabel: 'Javaslatok szűrése körzet szerint',
+    },
+    paperBallot: {
+      categoryLabel: 'Körzet',
     },
   },
   pt: {
@@ -266,6 +285,9 @@ export const categoryTermMessages = {
       allCategoriesOption: 'Todos os distritos',
       filterByCategoryLabel: 'Filtrar propostas por distrito',
     },
+    paperBallot: {
+      categoryLabel: 'Distrito',
+    },
   },
   so: {
     develop: {
@@ -302,6 +324,9 @@ export const categoryTermMessages = {
     proposals: {
       allCategoriesOption: 'Dhammaan degmooyinka',
       filterByCategoryLabel: 'Shaandhee soo jeedimaha degmada',
+    },
+    paperBallot: {
+      categoryLabel: 'Degmo',
     },
   },
 } satisfies Record<Locale, DistrictMessages>;

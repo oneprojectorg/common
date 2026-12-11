@@ -1,11 +1,14 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import type { PhaseRules } from '@op/api/encoders';
 import {
+  allowsExternalBallots,
   canEditProposals,
   collectsProposals,
   hasOpenReviews,
   isReviewPhase,
+  isVotingPhase,
   resolveReviewSettings,
 } from '@op/common/client';
 import {
@@ -35,7 +38,8 @@ type PhaseOption =
   | 'privateSubmissions'
   | 'editAfterSubmitting'
   | 'blindReview'
-  | 'revisionRequests';
+  | 'revisionRequests'
+  | 'paperBallots';
 
 export function PhaseOptionsCard({
   rules,
@@ -58,9 +62,29 @@ export function PhaseOptionsCard({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tBuilder = useTranslations('decisions.processBuilder');
+  const tPaperBallot = useTranslations('paperBallot');
   const tShared = useTranslations();
+  const isPaperBallotsEnabled = useFeatureFlag('paper-ballots');
   const [isConfirmingOpenReviews, setIsConfirmingOpenReviews] = useState(false);
-  const options = getPhaseOptions(savedRules);
+  const options = getPhaseOptions(savedRules, { isPaperBallotsEnabled });
+  const getLabel = (option: PhaseOption) => {
+    switch (option) {
+      case 'paperBallots':
+        return tPaperBallot('phaseSettingLabel');
+      default:
+        return t(`phaseOption.${option}`);
+    }
+  };
+  const getDescription = (option: PhaseOption) => {
+    switch (option) {
+      case 'privateSubmissions':
+        return tBuilder('hideProposalsHint');
+      case 'paperBallots':
+        return tPaperBallot('phaseSettingHint');
+      default:
+        return t(`phaseOption.${option}Description`);
+    }
+  };
 
   const change = (option: PhaseOption, on: boolean) =>
     onChange(getOptionPatch(option, on, savedRules, reviewsConfig));
@@ -81,12 +105,8 @@ export function PhaseOptionsCard({
       {options.map((option) => (
         <ToggleRow
           key={option}
-          label={t(`phaseOption.${option}`)}
-          description={
-            option === 'privateSubmissions'
-              ? tBuilder('hideProposalsHint')
-              : t(`phaseOption.${option}Description`)
-          }
+          label={getLabel(option)}
+          description={getDescription(option)}
           className="items-start py-0"
         >
           <Switch
@@ -133,7 +153,10 @@ export function PhaseOptionsCard({
 }
 
 /** Read from the rules, not the phase kind: a legacy phase can both collect and review. */
-function getPhaseOptions(rules: PhaseRules): PhaseOption[] {
+function getPhaseOptions(
+  rules: PhaseRules,
+  { isPaperBallotsEnabled }: { isPaperBallotsEnabled: boolean },
+): PhaseOption[] {
   const phase = { rules };
   const options: PhaseOption[] = [];
   if (collectsProposals(phase)) {
@@ -141,6 +164,9 @@ function getPhaseOptions(rules: PhaseRules): PhaseOption[] {
   }
   if (isReviewPhase(phase)) {
     options.push('blindReview', 'revisionRequests');
+  }
+  if (isVotingPhase(phase) && isPaperBallotsEnabled) {
+    options.push('paperBallots');
   }
   return options;
 }
@@ -162,6 +188,8 @@ function isOptionOn(
         { config: reviewsConfig, phases: [{ phaseId: 'phase', rules }] },
         'phase',
       ).allowRevisions;
+    case 'paperBallots':
+      return allowsExternalBallots({ rules });
   }
 }
 
@@ -202,6 +230,14 @@ function getOptionPatch(
       return {
         reviews: {
           allowRevisions: isRestore ? savedRules.reviews?.allowRevisions : on,
+        },
+      };
+    case 'paperBallots':
+      return {
+        voting: {
+          externalBallots: isRestore
+            ? savedRules.voting?.externalBallots
+            : on || undefined,
         },
       };
   }

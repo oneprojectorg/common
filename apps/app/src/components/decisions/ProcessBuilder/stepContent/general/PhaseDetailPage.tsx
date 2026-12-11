@@ -48,6 +48,7 @@ import { useTranslations } from '@/lib/i18n';
 import { RichTextEditorWithToolbar } from '@/components/RichTextEditor/RichTextEditorWithToolbar';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
+import { PaperBallotsPhaseSetting } from '../../../PaperBallot/PaperBallotsPhaseSetting';
 import { useProcessBuilderAutosave } from '../../ProcessBuilderAutosaveContext';
 import { SaveStatusIndicator } from '../../components/SaveStatusIndicator';
 import type { SectionProps } from '../../contentRegistry';
@@ -500,6 +501,10 @@ function PhaseDetailForm({
             />
           </ToggleRow>
         )}
+        <PaperBallotsPhaseSetting
+          rules={phase.rules}
+          onVotingChange={(voting) => updateRules({ voting })}
+        />
         <ToggleRow
           label={t('decisions.proposals.commentsHeading')}
           description={t('decisions.processBuilder.commentsHint')}
