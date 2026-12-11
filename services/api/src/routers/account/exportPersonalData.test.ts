@@ -260,6 +260,10 @@ describe.concurrent('collectPersonalData', () => {
       title: 'Pinned Title',
       budget: { amount: 500, currency: 'EUR' },
     });
+    expect(exported?.proposalData).not.toHaveProperty('collaborationDocId');
+    expect(exported?.proposalData).not.toHaveProperty(
+      'collaborationDocVersionId',
+    );
     expect(exported?.document).toEqual({
       type: 'json',
       fragments: expect.objectContaining({ summary }),
@@ -347,7 +351,7 @@ describe.concurrent('collectPersonalData', () => {
 
     const file = await collectPersonalData({ authUserId: setup.user.id });
 
-    expect(file.user.id).toBeTruthy();
+    expect(file.user.email).toBeTruthy();
     expect(file.profile).toBeNull();
     expect(file.individual).toBeNull();
     expect(file.posts).toEqual([]);
@@ -365,6 +369,7 @@ describe.concurrent('collectPersonalData', () => {
 
     const file = await collectPersonalData({ authUserId: setup.user.id });
 
+    expect(file.user).not.toHaveProperty('id');
     expect(file.user).not.toHaveProperty('authUserId');
     expect(file.user).not.toHaveProperty('lastOrgId');
     expect(file.user).not.toHaveProperty('currentProfileId');

@@ -36,7 +36,6 @@ export const collectPersonalData = async ({
 
   const [account] = await db
     .select({
-      id: users.id,
       profileId: users.profileId,
       name: users.name,
       username: users.username,
@@ -307,7 +306,9 @@ const readProposals = async (profileId: string) => {
     ...submitted,
     rows: submitted.rows.map(
       ({ instanceData, processId, proposalData, formSchemaId, ...row }) => {
-        const snapshot = parseProposalData(proposalData);
+        // The collab document's handles are ours, not the subject's.
+        const { collaborationDocId, collaborationDocVersionId, ...snapshot } =
+          parseProposalData(proposalData);
         const document = documents.get(row.id) ?? null;
         const { systemFieldOverrides } = buildProposalListPreview({
           documentContent: document ?? undefined,
