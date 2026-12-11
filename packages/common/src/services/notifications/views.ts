@@ -48,6 +48,7 @@ export const postCommentSnapshotSchema = z.object({
   parentPostId: z.string(),
   organizationSlug: z.string().nullable(),
   decisionSlug: z.string().nullable(),
+  threadPostId: z.string(),
 });
 
 export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
@@ -80,9 +81,9 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [COMMENT_POSTED]: defineView(
     postCommentSnapshotSchema,
-    ({ organizationSlug, decisionSlug, parentPostId }) => {
+    ({ organizationSlug, decisionSlug, threadPostId }) => {
       if (organizationSlug) {
-        return getPostPath({ organizationSlug, postId: parentPostId });
+        return getPostPath({ organizationSlug, postId: threadPostId });
       }
       return decisionSlug ? getDecisionUpdatesPath({ decisionSlug }) : null;
     },

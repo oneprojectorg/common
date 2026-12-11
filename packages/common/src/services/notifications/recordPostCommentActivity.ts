@@ -7,7 +7,7 @@ import {
   profiles,
 } from '@op/db/schema';
 import { Events } from '@op/events';
-import { and, eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
@@ -38,6 +38,7 @@ const postCommentContextSchema = z.object({
     .object({ profileId: z.string(), slug: z.string() })
     .nullable(),
   decisionSlug: z.string().nullable(),
+  threadPostId: z.string(),
 });
 
 const rootProfiles = alias(profiles, 'root_profiles');
@@ -49,7 +50,7 @@ export const getPostCommentContext = async ({
   parentPostId,
   authorProfileId,
 }: PostCommentPayload): Promise<PostCommentContext | null> => {
-  const [commenter, comment, parent, parentOrganization] = await Promise.all([
+  const [commenter, comment, parent, legacyOrganization] = await Promise.all([
     db
       .select({ id: profiles.id, type: profiles.type, name: profiles.name })
       .from(profiles)
@@ -65,19 +66,16 @@ export const getPostCommentContext = async ({
     db
       .select({
         content: posts.content,
+        rootPostId: posts.rootPostId,
         authorId: profiles.id,
         authorType: profiles.type,
-        decisionSlug: rootProfiles.slug,
+        rootProfileId: rootProfiles.id,
+        rootProfileType: rootProfiles.type,
+        rootProfileSlug: rootProfiles.slug,
       })
       .from(posts)
       .leftJoin(profiles, eq(profiles.id, posts.profileId))
-      .leftJoin(
-        rootProfiles,
-        and(
-          eq(rootProfiles.id, posts.rootProfileId),
-          eq(rootProfiles.type, EntityType.DECISION),
-        ),
-      )
+      .leftJoin(rootProfiles, eq(rootProfiles.id, posts.rootProfileId))
       .where(eq(posts.id, parentPostId))
       .limit(1)
       .then((rows) => rows[0] ?? null),
@@ -89,7 +87,14 @@ export const getPostCommentContext = async ({
         eq(organizations.id, postsToOrganizations.organizationId),
       )
       .innerJoin(profiles, eq(profiles.id, organizations.profileId))
-      .where(eq(postsToOrganizations.postId, parentPostId))
+      // A legacy org-feed thread keeps its organization row on the root post;
+      // a reply's parent can be a comment, which has none.
+      .where(
+        eq(
+          postsToOrganizations.postId,
+          sql`(select coalesce(${posts.rootPostId}, ${posts.id}) from ${posts} where ${posts.id} = ${parentPostId})`,
+        ),
+      )
       .limit(1)
       .then((rows) => rows[0] ?? null),
   ]);
@@ -106,8 +111,18 @@ export const getPostCommentContext = async ({
       parent.authorId && parent.authorType
         ? { id: parent.authorId, type: parent.authorType }
         : null,
-    parentOrganization,
-    decisionSlug: parent.decisionSlug,
+    parentOrganization:
+      legacyOrganization ??
+      (parent.rootProfileId &&
+      parent.rootProfileSlug &&
+      parent.rootProfileType === EntityType.ORG
+        ? { profileId: parent.rootProfileId, slug: parent.rootProfileSlug }
+        : null),
+    decisionSlug:
+      parent.rootProfileType === EntityType.DECISION
+        ? parent.rootProfileSlug
+        : null,
+    threadPostId: parent.rootPostId ?? parentPostId,
   };
 };
 
@@ -128,6 +143,7 @@ export const postCommentPostedVerb = defineVerb({
       parentPostId,
       organizationSlug: context.parentOrganization?.slug ?? null,
       decisionSlug: context.decisionSlug,
+      threadPostId: context.threadPostId,
     } satisfies PostCommentSnapshot,
   }),
   skip: ({ parentAuthor }, { authorProfileId }) =>

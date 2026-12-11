@@ -67,6 +67,7 @@ const replySnapshot = {
   parentPostId: 'post-1',
   organizationSlug: null,
   decisionSlug: null,
+  threadPostId: 'post-0',
 };
 
 describe('getPostPath', () => {
@@ -85,12 +86,12 @@ describe('reply notification view', () => {
     expect(COMMENT_POSTED).toBe(Events.commentPosted.name);
   });
 
-  it('links a reply on an organization post to the post page', () => {
+  it('links a reply in an organization thread to the thread root post', () => {
     const snapshot = { ...replySnapshot, organizationSlug: 'riverside' };
 
     expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)).toEqual({
       snapshot,
-      href: '/profile/riverside/posts/post-1',
+      href: '/profile/riverside/posts/post-0',
     });
   });
 
