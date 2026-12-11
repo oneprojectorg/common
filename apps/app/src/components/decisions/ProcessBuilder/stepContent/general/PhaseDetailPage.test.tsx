@@ -115,7 +115,7 @@ describe.each(ZONES)(
       ).toBeNull();
     });
 
-    it('flags an end before the start day', () => {
+    it('still flags an end before the start day', () => {
       fireEvent.change(dateInput('End date'), {
         target: { value: '03/03/2026' },
       });
