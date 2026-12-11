@@ -13,13 +13,14 @@ import { count } from 'drizzle-orm';
 
 import { CommonError, ValidationError } from '../../utils';
 import { resolveNotifications } from '../notifications/resolveNotifications';
-import { REVISION_SUBMITTED } from '../notifications/views';
+import { REVIEW_REMINDER, REVISION_SUBMITTED } from '../notifications/views';
 import { getRubricScoringInfo } from './getRubricScoringInfo';
 import { getSubmittedReviewScore } from './listProposalsWithReviewAggregates';
 import {
   assertReviewAssignmentContext,
   assertReviewAssignmentPhaseIsCurrent,
 } from './reviewHelpers';
+import { listReviewersWithOpenAssignments } from './reviews/listReviewersWithOpenAssignments';
 import { schemaValidator } from './schemaValidator';
 import type { RubricReviewData } from './schemas/reviews';
 
@@ -110,6 +111,24 @@ export async function submitReview({
       objectType: 'proposalReviewAssignment',
       objectIds: [assignmentId],
     });
+
+    const { processInstanceId, phaseId, reviewerProfileId } =
+      context.assignment;
+    const stillOpen = await listReviewersWithOpenAssignments({
+      processInstanceId,
+      phaseId,
+      reviewerProfileIds: [reviewerProfileId],
+      db: tx,
+    });
+    if (stillOpen.length === 0) {
+      await resolveNotifications({
+        db: tx,
+        verb: REVIEW_REMINDER,
+        objectType: 'reviewer',
+        objectIds: [reviewerProfileId],
+        targetIds: [processInstanceId],
+      });
+    }
 
     return { submittedReview, resolvedAuthUserIds: authUserIds };
   });

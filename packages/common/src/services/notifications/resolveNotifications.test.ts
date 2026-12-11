@@ -15,12 +15,14 @@ type OnTestFinished = (fn: () => void | Promise<void>) => void;
 const seedRows = async ({
   verb = REVISION_REQUESTED,
   objectId = randomUUID(),
+  targetId = null,
   actionRequired = true,
   authUserIds,
   onTestFinished,
 }: {
   verb?: string;
   objectId?: string;
+  targetId?: string | null;
   actionRequired?: boolean;
   authUserIds: Array<string>;
   onTestFinished: OnTestFinished;
@@ -33,8 +35,8 @@ const seedRows = async ({
       actorId: null,
       objectType: 'proposalReviewRequest',
       objectId,
-      targetType: null,
-      targetId: null,
+      targetType: targetId ? 'processInstance' : null,
+      targetId,
       snapshot: {},
     },
   });
@@ -76,6 +78,36 @@ const seedUsers = async (
 };
 
 describe.concurrent('resolveNotifications', () => {
+  it('resolves only the rows on the given targets', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const authUserIds = await seedUsers(task, onTestFinished);
+    const objectId = randomUUID();
+    const [kept, resolved] = await Promise.all(
+      [randomUUID(), randomUUID()].map((targetId) =>
+        seedRows({ objectId, targetId, authUserIds, onTestFinished }),
+      ),
+    );
+    const [resolvedActivity] = await db
+      .select({ targetId: activities.targetId })
+      .from(activities)
+      .where(eq(activities.id, resolved!.activityId));
+
+    const result = await resolveNotifications({
+      db,
+      verb: REVISION_REQUESTED,
+      objectType: 'proposalReviewRequest',
+      objectIds: [objectId],
+      targetIds: [resolvedActivity!.targetId!],
+    });
+
+    expect(result).toEqual({ resolved: 2 });
+    for (const row of await rowsFor(kept!.activityId)) {
+      expect(row.resolvedAt).toBeNull();
+    }
+  });
+
   it('resolves and reads the open action rows of every recipient', async ({
     task,
     onTestFinished,
