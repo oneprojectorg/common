@@ -1,26 +1,37 @@
+import {
+  PROPOSAL_COMMENT_POSTED,
+  proposalCommentSnapshotSchema,
+} from '@op/common/client';
 import { notificationCategories } from '@op/db/schema';
 import { z } from 'zod';
 
 export const notificationActivityEncoder = z.object({
   id: z.string(),
-  verb: z.string(),
   actorId: z.string().nullable(),
   objectType: z.string().nullable(),
   objectId: z.string().nullable(),
   targetType: z.string().nullable(),
   targetId: z.string().nullable(),
-  snapshot: z.unknown(),
   createdAt: z.string().nullable(),
 });
 
-export const notificationEncoder = z.object({
+const notificationBase = {
   id: z.string(),
   category: z.enum(notificationCategories),
   actionRequired: z.boolean(),
   seenAt: z.string().nullable(),
   readAt: z.string().nullable(),
   createdAt: z.string().nullable(),
+  href: z.string().nullable(),
   activity: notificationActivityEncoder,
-});
+};
+
+export const notificationEncoder = z.discriminatedUnion('verb', [
+  z.object({
+    ...notificationBase,
+    verb: z.literal(PROPOSAL_COMMENT_POSTED),
+    snapshot: proposalCommentSnapshotSchema,
+  }),
+]);
 
 export type NotificationEncoded = z.infer<typeof notificationEncoder>;

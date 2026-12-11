@@ -572,3 +572,4 @@ export {
   type SelectionSortOrder,
   selectionSortOrderSchema,
 } from './services/decision/schemas/selectionCount';
+export * from './services/notifications/views';
