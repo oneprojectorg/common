@@ -40,6 +40,7 @@ const getProposalFollowContext = async ({
   followerProfileId,
   proposalProfileId,
   proposalId,
+  relationshipId,
 }: ProposalFollowedPayload): Promise<ProposalFollowContext | null> => {
   const [row] = await db
     .select({
@@ -73,6 +74,7 @@ const getProposalFollowContext = async ({
     )
     .where(
       and(
+        eq(profileRelationships.id, relationshipId),
         eq(profileRelationships.sourceProfileId, followerProfileId),
         eq(profileRelationships.targetProfileId, proposalProfileId),
         eq(
