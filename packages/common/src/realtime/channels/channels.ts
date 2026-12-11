@@ -42,6 +42,9 @@ export const Channels = {
   decisionProposalLikes: (instanceId: string, likerKey: string) =>
     `decisionProposalLikes:${instanceId}:${likerKey}` as const,
 
+  // Notifications are private: build this only through getNotificationChannels.
+  notifications: (userKey: string) => `notifications:${userKey}` as const,
+
   reviewAssignment: (assignmentId: string) =>
     `reviewAssignment:${assignmentId}` as const,
 
@@ -145,6 +148,7 @@ export type DecisionProposalChannel = ReturnType<
 export type DecisionProposalLikesChannel = ReturnType<
   typeof Channels.decisionProposalLikes
 >;
+export type NotificationsChannel = ReturnType<typeof Channels.notifications>;
 export type ReviewAssignmentChannel = ReturnType<
   typeof Channels.reviewAssignment
 >;
@@ -184,6 +188,7 @@ export type ChannelName =
   | DecisionProposalsChannel
   | DecisionProposalChannel
   | DecisionProposalLikesChannel
+  | NotificationsChannel
   | ReviewAssignmentChannel
   | ReviewAssignmentsChannel
   | ProfilePostsChannel
