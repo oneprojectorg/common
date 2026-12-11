@@ -4,8 +4,7 @@ import {
   decisionTransitionProposals,
   stateTransitionHistory,
 } from '@op/db/schema';
-import { Events, event } from '@op/events';
-import { logger } from '@op/logging';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
@@ -131,9 +130,6 @@ export async function submitManualSelection({
 
   const now = new Date().toISOString();
   const byProfileId = dbUser.profileId;
-  let previousPhaseId: string | null = null;
-  let processResultId: string | undefined;
-  let transitionHistoryId: string | null = null;
   let reviewAssignmentInput:
     | Parameters<typeof runGenerateReviewAssignments>[0]
     | null = null;
@@ -328,18 +324,18 @@ export async function submitManualSelection({
 
     // On the final phase, fold results processing into this transaction so
     // the new result row is atomic with the attachment write.
-    if (publishesResults) {
-      processResultId = await processResults({
-        processInstanceId,
-        tx,
-        allocations: allocatedByProposalId,
-        instance: {
-          id: processInstanceId,
-          instanceData: lockedInstance.instanceData,
-          currentStateId: lockedInstance.currentStateId,
-        },
-      });
-    }
+    const processResultId = publishesResults
+      ? await processResults({
+          processInstanceId,
+          tx,
+          allocations: allocatedByProposalId,
+          instance: {
+            id: processInstanceId,
+            instanceData: lockedInstance.instanceData,
+            currentStateId: lockedInstance.currentStateId,
+          },
+        })
+      : undefined;
 
     await writeOutboxEvent({
       eventName: Events.manualSelectionsConfirmed.name,
@@ -352,8 +348,18 @@ export async function submitManualSelection({
       db: tx,
     });
 
-    previousPhaseId = lockedPreviousPhaseId;
-    transitionHistoryId = latestRow.id;
+    if (composedNotifications) {
+      await writeOutboxEvent({
+        eventName: Events.decisionResultsNotified.name,
+        payload: {
+          processInstanceId,
+          processResultId,
+          transitionHistoryId: latestRow.id,
+          previousPhaseId: lockedPreviousPhaseId,
+        },
+        db: tx,
+      });
+    }
   });
 
   // Runs after commit so generateReviewAssignments sees the attached proposals
@@ -361,31 +367,6 @@ export async function submitManualSelection({
   // are logged, not thrown.
   if (reviewAssignmentInput) {
     await runGenerateReviewAssignments(reviewAssignmentInput);
-  }
-
-  if (previousPhaseId) {
-    // Awaited: publishing is one-shot, so a send dropped when the isolate
-    // freezes leaves every author unnotified with no way to retry.
-    if (transitionHistoryId && composedNotifications) {
-      try {
-        await event.send({
-          name: Events.decisionResultsNotified.name,
-          data: {
-            processInstanceId,
-            processResultId,
-            transitionHistoryId,
-            previousPhaseId,
-          },
-        });
-      } catch (err) {
-        logger.error('Failed to send decision results notified event', {
-          processInstanceId,
-          processResultId,
-          transitionHistoryId,
-          error: err,
-        });
-      }
-    }
   }
 }
 
