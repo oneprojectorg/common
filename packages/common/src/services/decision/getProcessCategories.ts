@@ -66,8 +66,9 @@ export const getProcessCategories = async ({
 
     // The new admin keeps a phase's choices in its form, the legacy builder in config.categories.
     const labels = [
-      ...((instance.instanceData as DecisionInstanceData).config?.categories ??
-        []).map((category) => category.label),
+      ...(
+        (instance.instanceData as DecisionInstanceData).config?.categories ?? []
+      ).map((category) => category.label),
       ...forms.flatMap(({ schema }) =>
         isProposalTemplate(schema)
           ? parseSchemaOptions(schema.properties?.category).map((option) =>
