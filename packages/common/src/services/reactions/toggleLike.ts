@@ -15,6 +15,7 @@ export interface ToggleLikeOptions {
 export type ToggleLikeResult = {
   action: 'added' | 'removed';
   context: PostContext;
+  removedReactionIds: string[];
 };
 
 /**
@@ -53,10 +54,10 @@ export const toggleLike = async ({
   // scoped to the like types, so a double-click can't have both requests see a
   // row and both remove it. A caller holding only a legacy thumbs-down deletes
   // nothing and falls through to liking, which replaces that row.
-  const { removed } = await removeLike({ postId, profileId });
+  const { removedIds } = await removeLike({ postId, profileId });
 
-  if (removed) {
-    return { action: 'removed', context };
+  if (removedIds.length > 0) {
+    return { action: 'removed', context, removedReactionIds: removedIds };
   }
 
   await addReaction({
@@ -65,5 +66,5 @@ export const toggleLike = async ({
     reactionType: LIKE_REACTION_TYPE,
   });
 
-  return { action: 'added', context };
+  return { action: 'added', context, removedReactionIds: [] };
 };

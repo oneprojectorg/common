@@ -1,8 +1,11 @@
 import {
   createPost,
   fanOutNotifications,
+  getNotificationChannels,
+  getNotificationChannelsForSource,
   postReactionAddedVerb,
   recordVerbActivity,
+  toggleLike,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
@@ -10,7 +13,7 @@ import { activities, eventOutbox } from '@op/db/schema';
 import { Events } from '@op/events';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '..';
 import {
@@ -77,7 +80,7 @@ async function seedLikeNotification(
     category: 'proposalsAndComments',
   });
 
-  return { setup, memberCaller, postId: post.id };
+  return { setup, member, memberCaller, postId: post.id };
 }
 
 describe('notifications for likes', () => {
@@ -118,6 +121,34 @@ describe('notifications for likes', () => {
     await expect(caller.notifications.unreadCount()).resolves.toEqual({
       count: 0,
     });
+  });
+
+  it("names the author's bell when a like is taken back", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { setup, member, postId } = await seedLikeNotification(
+      task,
+      onTestFinished,
+    );
+
+    const { removedReactionIds } = await toggleLike({
+      user: { id: member.authUserId },
+      postId,
+    });
+
+    await expect(
+      getNotificationChannelsForSource({
+        type: 'postReaction',
+        ids: removedReactionIds,
+      }),
+    ).resolves.toEqual(
+      getNotificationChannels({ authUserIds: [setup.user.id] }),
+    );
   });
 
   it('shows one like when the relay runs after a like, an unlike and a like', async ({

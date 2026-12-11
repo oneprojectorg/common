@@ -1,4 +1,8 @@
-import { channelsForPost, toggleLike } from '@op/common';
+import {
+  channelsForPost,
+  getNotificationChannelsForSource,
+  toggleLike,
+} from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -21,12 +25,17 @@ export const likesRouter = router({
     .output(toggleLikeOutput)
     .mutation(async ({ input, ctx }) => {
       const { postId } = input;
-      const { action, context } = await toggleLike({
+      const { action, context, removedReactionIds } = await toggleLike({
         user: ctx.user,
         postId,
       });
+      // The bell rows keep the reaction id after the reaction row is gone.
+      const bells = await getNotificationChannelsForSource({
+        type: 'postReaction',
+        ids: removedReactionIds,
+      });
 
-      ctx.registerMutationChannels(channelsForPost(context));
+      ctx.registerMutationChannels([...channelsForPost(context), ...bells]);
 
       return toggleLikeOutput.parse({ action });
     }),
