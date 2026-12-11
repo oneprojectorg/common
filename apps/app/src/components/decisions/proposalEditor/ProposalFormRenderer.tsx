@@ -2,8 +2,10 @@
 
 import { linkifyText } from '@/utils/linkDetection';
 import {
+  DEFAULT_MONEY_CURRENCY,
   PROPOSAL_TITLE_MAX_LENGTH,
   formatProposalCategories,
+  getMoneyFieldCurrency,
   isDistrictCategoryLabel,
   parseCategoryFragmentValue,
   parseSchemaOptions,
@@ -258,6 +260,7 @@ function renderField(
         required={field.required}
         minAmount={schema.minimum}
         maxAmount={schema.maximum}
+        currency={getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY}
         initialValue={key === 'budget' ? draft.budget : null}
         onChange={(value) => onFieldChange(key, value)}
       />
