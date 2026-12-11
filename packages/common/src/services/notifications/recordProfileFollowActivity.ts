@@ -60,7 +60,9 @@ const getProfileFollowContext = async ({
     )
     .where(
       and(
-        eq(profileRelationships.id, relationshipId),
+        relationshipId
+          ? eq(profileRelationships.id, relationshipId)
+          : undefined,
         eq(profileRelationships.sourceProfileId, followerProfileId),
         eq(profileRelationships.targetProfileId, followedProfileId),
         eq(
