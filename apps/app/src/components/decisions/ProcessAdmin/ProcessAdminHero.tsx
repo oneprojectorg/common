@@ -15,6 +15,7 @@ import { Link } from '@/lib/i18n/routing';
 import { DecisionHero, DecisionHeroTitle } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
 import { useDecisionTranslation } from '../DecisionTranslationContext';
+import { ProcessStartBadge } from '../ProcessStartBadge';
 import { ProcessAdminHeroActions } from './ProcessAdminHeroActions';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import type { ProcessAdminStatus } from './processAdminStatus';
@@ -177,6 +178,12 @@ export function ProcessAdminHero({
         >
           {isOpen ? (
             <ProcessAdminHeroActions slug={slug} instance={instance} />
+          ) : status === 'live' ? (
+            <div className="mt-6 flex justify-center">
+              <ProcessStartBadge
+                startDate={instance.instanceData.phases?.[0]?.startDate}
+              />
+            </div>
           ) : null}
         </DecisionHero>
       </div>

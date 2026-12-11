@@ -1852,6 +1852,7 @@
     "stewardedByLabel": "Waxaa maamula",
     "browseProposalsAction": "Eeg soo jeedimaha",
     "startProposalAction": "Bilow soo jeedin",
+    "processStartsOn": "Habraacu wuxuu bilaabmayaa {date}",
     "shareIdeasHeading": "La wadaag fikradahaaga.",
     "reviewProposalsHeading": "Dib u eeg soo jeedimaha.",
     "pinnedResourcesHeading": "Kheyraadka la qodbay",

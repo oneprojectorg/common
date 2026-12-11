@@ -1852,6 +1852,7 @@
     "stewardedByLabel": "Stewarded by",
     "browseProposalsAction": "View proposals",
     "startProposalAction": "Start a proposal",
+    "processStartsOn": "Process starts {date}",
     "shareIdeasHeading": "Share your ideas.",
     "reviewProposalsHeading": "Review proposals.",
     "pinnedResourcesHeading": "Pinned Resources",
