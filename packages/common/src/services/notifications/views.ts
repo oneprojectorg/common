@@ -22,6 +22,7 @@ export const CONTENT_FLAGGED = 'content/flagged';
 export const PROFILE_INVITED = 'profile/invited';
 export const PROPOSAL_FOLLOWED = 'proposal/followed';
 export const PROFILE_FOLLOWED = 'profile/followed';
+export const DECISION_JOINED = 'decision/joined';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -281,6 +282,14 @@ export const profileFollowSnapshotSchema = z.object({
 
 export type ProfileFollowSnapshot = z.infer<typeof profileFollowSnapshotSchema>;
 
+export const decisionJoinSnapshotSchema = z.object({
+  joinerName: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string(),
+});
+
+export type DecisionJoinSnapshot = z.infer<typeof decisionJoinSnapshotSchema>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -407,6 +416,10 @@ const notificationViews: Record<string, NotificationView> = {
       decisionSlug && proposalProfileId
         ? getProposalPath({ decisionSlug, proposalProfileId })
         : null,
+  ),
+  [DECISION_JOINED]: defineView(
+    decisionJoinSnapshotSchema,
+    ({ decisionSlug }) => getDecisionPath({ decisionSlug }),
   ),
   [PROFILE_FOLLOWED]: defineView(
     profileFollowSnapshotSchema,

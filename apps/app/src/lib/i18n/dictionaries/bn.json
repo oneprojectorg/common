@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "আপনার অ্যাকাউন্টটি ফ্ল্যাগ করা হয়েছে এবং লুকানো আছে",
     "commentFlaggedSummary": "আপনার মন্তব্যটি ফ্ল্যাগ করা হয়েছে এবং লুকানো আছে",
+    "decisionJoinedSummary": "<name>{joinerName}</name> <process>{processName}</process>-এ যোগ দিয়েছেন",
     "decisionUpdatePostedSummary": "<name>{authorName}</name> <process>{processName}</process>-এ একটি আপডেট পোস্ট করেছেন",
     "emptyState": "আপনি সব দেখে ফেলেছেন",
     "finishReviewsAction": "পর্যালোচনা শেষ করুন",

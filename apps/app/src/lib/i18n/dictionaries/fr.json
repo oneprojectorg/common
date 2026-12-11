@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "Votre compte a été signalé et est masqué",
     "commentFlaggedSummary": "Votre commentaire a été signalé et est masqué",
+    "decisionJoinedSummary": "<name>{joinerName}</name> a rejoint <process>{processName}</process>",
     "decisionUpdatePostedSummary": "<name>{authorName}</name> a publié une mise à jour dans <process>{processName}</process>",
     "emptyState": "Vous êtes à jour",
     "finishReviewsAction": "Terminer les évaluations",

@@ -23,6 +23,7 @@ import {
   PROFILE_INVITED,
   PROPOSAL_FOLLOWED,
   PROFILE_FOLLOWED,
+  DECISION_JOINED,
 } from './views';
 
 const snapshot = {
@@ -606,5 +607,30 @@ describe('profile followed notification view', () => {
 
   it('rejects a follow with no follower slug', () => {
     expect(read({ ...followSnapshot, followerSlug: undefined })).toBeNull();
+  });
+});
+
+describe('decision joined notification view', () => {
+  const read = (snapshot: Record<string, unknown>) =>
+    getNotificationView(DECISION_JOINED)?.read(snapshot);
+  const joinSnapshot = {
+    joinerName: 'Ada',
+    processName: 'Neighbourhood fund',
+    decisionSlug: 'neighbourhood-fund',
+  };
+
+  it('keys the join view on the event name the pipeline records', () => {
+    expect(DECISION_JOINED).toBe(Events.decisionJoined.name);
+  });
+
+  it('links a join to the decision', () => {
+    expect(read(joinSnapshot)).toEqual({
+      snapshot: joinSnapshot,
+      href: '/decisions/neighbourhood-fund',
+    });
+  });
+
+  it('rejects a join with no decision slug', () => {
+    expect(read({ ...joinSnapshot, decisionSlug: undefined })).toBeNull();
   });
 });
