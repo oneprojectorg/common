@@ -24,9 +24,12 @@ export const supersedeNotifications = async ({
   objectType,
   objectIds,
   targetIds,
-}: SupersedeNotificationsInput): Promise<{ removed: number }> => {
+}: SupersedeNotificationsInput): Promise<{
+  removed: number;
+  authUserIds: string[];
+}> => {
   if (objectIds.length === 0 || targetIds.length === 0) {
-    return { removed: 0 };
+    return { removed: 0, authUserIds: [] };
   }
 
   const rows = await db
@@ -70,7 +73,10 @@ export const supersedeNotifications = async ({
         ),
       ),
     )
-    .returning({ id: notifications.id });
+    .returning({ authUserId: notifications.authUserId });
 
-  return { removed: rows.length };
+  return {
+    removed: rows.length,
+    authUserIds: [...new Set(rows.map(({ authUserId }) => authUserId))],
+  };
 };

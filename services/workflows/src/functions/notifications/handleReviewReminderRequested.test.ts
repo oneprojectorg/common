@@ -1,5 +1,9 @@
 import { InngestTestEngine } from '@inngest/test';
-import { recordVerbActivity, reviewReminderVerb } from '@op/common';
+import {
+  getNotificationChannels,
+  recordVerbActivity,
+  reviewReminderVerb,
+} from '@op/common';
 import { db } from '@op/db/client';
 import {
   ProposalReviewAssignmentStatus,
@@ -8,9 +12,10 @@ import {
   processInstances,
   proposalReviewAssignments,
 } from '@op/db/schema';
+import { realtime } from '@op/realtime/server';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { seedReviewReminder } from '../../../testing/reviewReminder';
 import { handleReviewReminderRequested } from './handleReviewReminderRequested';
@@ -271,5 +276,37 @@ describe.concurrent('handleReviewReminderRequested', () => {
 
     expect(result).toEqual({ message: '0 review reminder(s) recorded' });
     expect(await remindersFor(reviewer.authUserId)).toEqual([]);
+  });
+});
+
+describe('handleReviewReminderRequested realtime', () => {
+  it("refreshes the reviewer's bell again once the older reminder is gone", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    const publishMany = vi
+      .spyOn(realtime, 'publishMany')
+      .mockResolvedValue(undefined);
+    onTestFinished(() => {
+      publishMany.mockRestore();
+      vi.unstubAllEnvs();
+    });
+    const { makeEvent, reviewer } = await seedReviewReminder(
+      task,
+      onTestFinished,
+    );
+    await run(makeEvent({ reviewerProfileIds: [reviewer.profileId] }));
+    publishMany.mockClear();
+
+    await run(makeEvent({ reviewerProfileIds: [reviewer.profileId] }));
+
+    const bell = getNotificationChannels({
+      authUserIds: [reviewer.authUserId],
+    });
+    expect(publishMany.mock.calls).toEqual([
+      [bell, { mutationId: expect.any(String) }],
+      [bell, { mutationId: expect.any(String) }],
+    ]);
   });
 });
