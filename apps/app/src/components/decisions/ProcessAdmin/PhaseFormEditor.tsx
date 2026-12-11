@@ -39,7 +39,6 @@ import {
   reorderFields,
   setBudgetCurrency,
   setBudgetMaximum,
-  isCategoryMultiple,
   setCategoryMultiple,
   setCategoryOptions,
   setFieldRequired,
@@ -273,7 +272,6 @@ export function PhaseFormEditor({
                   return (
                     <CategoryFieldCard
                       field={field}
-                      allowMultiple={isCategoryMultiple(form)}
                       errors={errors}
                       controls={controls}
                       isNew={field.id === newFieldId}

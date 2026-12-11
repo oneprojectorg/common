@@ -11,7 +11,6 @@ import { AdminSettingSwitch } from './AdminFieldSettings';
 
 export function CategoryFieldCard({
   field,
-  allowMultiple,
   errors,
   controls,
   isNew,
@@ -22,7 +21,6 @@ export function CategoryFieldCard({
   onRemove,
 }: {
   field: FieldView;
-  allowMultiple: boolean;
   errors?: readonly TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
@@ -52,7 +50,7 @@ export function CategoryFieldCard({
           />
           <AdminSettingSwitch
             label={t('decisions.processAdmin.allowMultipleCategoriesLabel')}
-            checked={allowMultiple}
+            checked={field.allowMultiple}
             onCheckedChange={onAllowMultipleChange}
           />
         </>
