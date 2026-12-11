@@ -136,6 +136,7 @@ function DecisionHeaderView({
           phases={phases}
           currentStateId={currentStateId}
           instanceId={instanceId}
+          decisionSlug={decisionSlug}
           isAdmin={isAdmin}
           developPlaceholder={developPlaceholder}
         />
