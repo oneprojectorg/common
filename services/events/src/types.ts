@@ -110,6 +110,7 @@ export const Events = {
     name: 'proposal/submitted' as const,
     schema: z.object({
       proposalId: z.string().uuid(),
+      sourceProfileId: z.string().uuid(),
     }),
   },
   // Emitted only for decision profiles. Role-id arrays are a narrowing hint —

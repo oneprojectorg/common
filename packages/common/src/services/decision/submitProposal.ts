@@ -80,5 +80,6 @@ export const submitProposal = async ({
       profileId: instance.profileId,
     },
     instanceData,
+    submitterAuthUserId: authUserId,
   });
 };
