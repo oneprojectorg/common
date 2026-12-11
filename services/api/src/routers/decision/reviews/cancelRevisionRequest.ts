@@ -1,4 +1,8 @@
-import { Channels, cancelRevisionRequest } from '@op/common';
+import {
+  Channels,
+  cancelRevisionRequest,
+  getNotificationChannels,
+} from '@op/common';
 import { proposalReviewRequestSchema } from '@op/common/client';
 import { z } from 'zod';
 
@@ -28,6 +32,7 @@ export const cancelRevisionRequestRouter = router({
         ),
         Channels.reviewAssignments(result.processInstanceId),
         Channels.decisionProposal(result.processInstanceId, result.proposalId),
+        ...getNotificationChannels({ authUserIds: result.resolvedAuthUserIds }),
       ]);
 
       return proposalReviewRequestSchema.parse(result);

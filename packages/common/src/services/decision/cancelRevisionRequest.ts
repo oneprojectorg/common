@@ -12,6 +12,8 @@ import { waitUntil } from '@vercel/functions';
 import { and, eq } from 'drizzle-orm';
 
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
+import { resolveNotifications } from '../notifications/resolveNotifications';
+import { REVISION_REQUESTED } from '../notifications/views';
 import { assertReviewAssignmentContext } from './reviewHelpers';
 
 /** Cancels an active revision request and resumes a paused assignment. */
@@ -28,6 +30,7 @@ export async function cancelRevisionRequest({
     processInstanceId: string;
     proposalId: string;
     proposalAssignmentIds: Array<string>;
+    resolvedAuthUserIds: Array<string>;
   }
 > {
   const context = await assertReviewAssignmentContext({
@@ -45,7 +48,7 @@ export async function cancelRevisionRequest({
     throw new ValidationError('Only active revision requests can be cancelled');
   }
 
-  const request = await db.transaction(async (tx) => {
+  const written = await db.transaction(async (tx) => {
     const [cancelledRequest] = await tx
       .update(proposalReviewRequests)
       .set({
@@ -73,8 +76,16 @@ export async function cancelRevisionRequest({
         ),
       );
 
-    return cancelledRequest;
+    const { authUserIds } = await resolveNotifications({
+      db: tx,
+      verb: REVISION_REQUESTED,
+      objectType: 'proposalReviewRequest',
+      objectIds: [cancelledRequest.id],
+    });
+
+    return { cancelledRequest, resolvedAuthUserIds: authUserIds };
   });
+  const { cancelledRequest: request, resolvedAuthUserIds } = written;
 
   waitUntil(
     trackRevisionRequestCancelled(
@@ -93,5 +104,6 @@ export async function cancelRevisionRequest({
     processInstanceId: context.assignment.processInstanceId,
     proposalId: context.assignment.proposalId,
     proposalAssignmentIds: context.proposalAssignmentIds,
+    resolvedAuthUserIds,
   };
 }

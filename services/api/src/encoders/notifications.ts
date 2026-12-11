@@ -27,6 +27,7 @@ const notificationBase = {
   actionRequired: z.boolean(),
   seenAt: z.string().nullable(),
   readAt: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
   createdAt: z.string().nullable(),
   href: z.string().nullable(),
   activity: notificationActivityEncoder,
