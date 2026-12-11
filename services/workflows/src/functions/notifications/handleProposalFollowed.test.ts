@@ -66,6 +66,28 @@ describe.concurrent('handleProposalFollowed', () => {
     expect(await rowsFor(admin.id)).toEqual([]);
   });
 
+  it('records a follow from an event sent before the event carried the relationship id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { admin, author, proposal } = await seedSubmittedProposal(
+      task,
+      onTestFinished,
+    );
+    const {
+      data: { relationshipId: _relationshipId, ...data },
+      ...event
+    } = await followProposal({
+      authUserId: admin.id,
+      proposalProfileId: proposal.profileId,
+    });
+
+    const { result } = await run({ ...event, data });
+
+    expect(result).toEqual({ message: '1 follow notification(s) recorded' });
+    expect(await rowsFor(author.authUserId)).toHaveLength(1);
+  });
+
   it('writes the notification once when the event runs twice', async ({
     task,
     onTestFinished,
