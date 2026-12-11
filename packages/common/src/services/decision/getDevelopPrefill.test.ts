@@ -217,7 +217,7 @@ const insertFormSchema = async (values: {
   return row;
 };
 
-/** `ballotFormSchema: null` gives the develop phase no `formSchemaId` row. */
+/** `ballotFormSchema: null` gives the develop phase no linked form. */
 const seedDevelopDecision = async (
   testData: TestDecisionsDataManager,
   {
@@ -245,10 +245,7 @@ const seedDevelopDecision = async (
   const phaseTemplates: Record<string, object> = {
     [FEASIBILITY]: { rubricTemplate: feasibilityRubric },
     [EQUITY]: { rubricTemplate: equityRubric },
-    [BALLOT]: {
-      proposalTemplate: ballotForm,
-      ...(ballotFormRow ? { formSchemaId: ballotFormRow.id } : {}),
-    },
+    [BALLOT]: { proposalTemplate: ballotForm },
   };
   const { instanceData } = instance.instance;
   await db
@@ -265,6 +262,13 @@ const seedDevelopDecision = async (
     })
     .where(eq(processInstances.id, instance.instance.id));
   await syncPhaseRows(instance.instance.id);
+  if (ballotFormRow) {
+    await testData.setPhaseFormSchemaId({
+      instanceId: instance.instance.id,
+      phaseId: BALLOT,
+      formSchemaId: ballotFormRow.id,
+    });
+  }
 
   const adminUser = await db.query.users.findFirst({
     where: { authUserId: setup.user.id },

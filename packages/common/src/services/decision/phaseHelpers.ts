@@ -8,7 +8,6 @@ import {
 import {
   EntityType,
   type ProcessPhase,
-  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   processPhases,
@@ -385,6 +384,7 @@ export const insertPhase = async ({
   name,
   sortOrder,
   data,
+  formSchemas = [],
   generateSlug = generatePhaseSlug,
 }: {
   tx: TransactionType;
@@ -392,6 +392,8 @@ export const insertPhase = async ({
   name: string;
   sortOrder: number;
   data?: PhaseRowData;
+  // The forms the new phase is created with; each gets a link row.
+  formSchemas?: PhaseFormSchemaLink[];
   // Only tests pass this, to force slug clashes.
   generateSlug?: () => string;
 }): Promise<{
@@ -415,21 +417,16 @@ export const insertPhase = async ({
     throw new CommonError('Failed to create phase');
   }
 
-  if (data?.formSchemaId === undefined) {
-    return { phase, profile, formSchemas: [] };
+  for (const { id, type } of formSchemas) {
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phase.id,
+      formSchemaId: id,
+      type,
+    });
   }
 
-  await insertPhaseFormSchemaLink({
-    tx,
-    processPhaseId: phase.id,
-    formSchemaId: data.formSchemaId,
-    type: ProcessPhaseFormSchemaType.PROPOSAL,
-  });
-  return {
-    phase,
-    profile,
-    formSchemas: [{ id: data.formSchemaId, type: 'proposal' }],
-  };
+  return { phase, profile, formSchemas };
 };
 
 // Upserts rows keyed on phaseId; a phase left out is deleted with its profile.
@@ -455,7 +452,7 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    const { name: _name, formSchemas: _formSchemas, ...data } = phase;
+    const { name: _name, formSchemas, ...data } = phase;
     const name = getPhaseProfileName(phase);
 
     if (!current) {
@@ -465,6 +462,7 @@ export const reconcilePhases = async ({
         name,
         sortOrder,
         data,
+        formSchemas,
       });
       rows.push({
         id: inserted.phase.id,
@@ -655,12 +653,15 @@ const isPhaseRowData = (value: unknown): value is PhaseRowData =>
   isJsonObject(value);
 
 // No phase field is nullable, but older rows can hold null; read it as unset so one row cannot fail a whole response.
+// `formSchemaId` is dropped: rows written before the link table hold it until a script removes it.
 export const toPhaseRowData = (value: unknown): PhaseRowData => {
   if (!isJsonObject(value)) {
     return {};
   }
   const data = Object.fromEntries(
-    Object.entries(value).filter(([, field]) => field !== null),
+    Object.entries(value).filter(
+      ([key, field]) => field !== null && key !== 'formSchemaId',
+    ),
   );
   return isPhaseRowData(data) ? data : {};
 };

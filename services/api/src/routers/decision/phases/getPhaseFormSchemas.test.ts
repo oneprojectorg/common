@@ -10,8 +10,9 @@ import {
   insertFormSchema,
   insertPhaseFormLink,
   instanceTemplate,
+  setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -98,7 +99,53 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
-  it('returns the instance template without a row id when the phase names a form only in its data, with no link', async ({
+  it('returns the linked form and ignores a stale `formSchemaId` key that names another form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const [linked, stale] = await Promise.all(
+      ['Linked form', 'Stale form'].map((name) =>
+        insertFormSchema({ processInstanceId, name, schema: entrySchema }),
+      ),
+    );
+    if (!linked || !stale) {
+      throw new Error('Expected two form rows');
+    }
+    await setCurrentPhaseFormSchema(processInstanceId, linked.id);
+    await setStalePhaseFormKey({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      formSchemaId: stale.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).toEqual({
+      formSchemas: [
+        {
+          id: linked.id,
+          name: 'Linked form',
+          type: 'proposal',
+          schema: entrySchema,
+        },
+      ],
+    });
+  });
+
+  it('returns the form a blob phase points at when the decision has no phase rows', async ({
     task,
     onTestFinished,
   }) => {
@@ -114,11 +161,8 @@ describe.concurrent('getPhaseFormSchemas', () => {
       name: 'Phase form',
       schema: entrySchema,
     });
-    await setPhaseFormPointerWithoutLink({
-      instanceId: processInstanceId,
-      phaseId: 'initial',
-      formSchemaId: row.id,
-    });
+    await testData.removePhaseRows(processInstanceId);
+    await setCurrentBlobPhaseFormSchema(processInstanceId, row.id);
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -130,7 +174,12 @@ describe.concurrent('getPhaseFormSchemas', () => {
       }),
     ).toEqual({
       formSchemas: [
-        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+        {
+          id: row.id,
+          name: 'Phase form',
+          type: 'proposal',
+          schema: entrySchema,
+        },
       ],
     });
   });
@@ -237,7 +286,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
     const processInstanceId = setup.instance.instance.id;
     await testData.removePhaseRows(processInstanceId);
-    await setCurrentPhaseFormSchema(processInstanceId, randomUUID());
+    await setCurrentBlobPhaseFormSchema(processInstanceId, randomUUID());
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 

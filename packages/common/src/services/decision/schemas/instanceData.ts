@@ -49,6 +49,18 @@ export function getInstancePhases(
   return Array.isArray(phases) ? phases : [];
 }
 
+// Blob phases written before the link table hold their proposal form as `formSchemaId`.
+type BlobPhase = PhaseInstanceData & { formSchemaId?: string };
+
+/** A blob phase has no row, so no link: its pointer becomes its `formSchemas`. */
+export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
+  getInstancePhases(instanceData).map(
+    ({ formSchemaId, ...phase }: BlobPhase): PhaseInstanceData =>
+      formSchemaId
+        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
+        : phase,
+  );
+
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
 
 export const assertSettingsMatchSchema = ({
@@ -89,11 +101,6 @@ export interface PhaseInstanceData {
   rubricTemplate?: RubricTemplateSchema;
   /** Phase-specific form; resolve via `getPhaseProposalTemplate`, never directly. */
   proposalTemplate?: ProposalTemplateSchema;
-  /**
-   * Form row a proposal created in this phase is written under; the develop
-   * prefill targets it, not `proposalTemplate`.
-   */
-  formSchemaId?: string;
   /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read

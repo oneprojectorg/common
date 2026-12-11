@@ -18,7 +18,7 @@ import {
   insertFormSchema,
   insertPhaseFormLink,
   setCurrentPhaseFormSchema,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -226,7 +226,7 @@ describe.concurrent('createProposal', () => {
     await expect(readFormSchemaId(proposal.id)).resolves.toBeNull();
   });
 
-  it('writes the draft under the instance template when the phase names a form only in its data, with no link', async ({
+  it('writes the draft under the instance template when the phase row holds a stale `formSchemaId` key and no link', async ({
     task,
     onTestFinished,
   }) => {
@@ -241,7 +241,7 @@ describe.concurrent('createProposal', () => {
       name: 'Phase form',
       schema: entrySchema,
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: 'initial',
       formSchemaId: row.id,
@@ -250,7 +250,7 @@ describe.concurrent('createProposal', () => {
 
     const proposal = await caller.decision.createProposal({
       processInstanceId: instanceId,
-      proposalData: { title: 'Pointer only proposal' },
+      proposalData: { title: 'Stale key proposal' },
     });
     testData.trackProfileForCleanup(proposal.profileId);
 
