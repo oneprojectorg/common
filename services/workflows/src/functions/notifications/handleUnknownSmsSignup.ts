@@ -86,6 +86,9 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     rateLimit: smsNumberRateLimit('event.data.from'),
     throttle: smsNumberThrottle('event.data.from'),
     debounce: {
+      // Only the window's last text survives: a brand-new number texting
+      // twice inside the period has its first text silently replaced by
+      // the second. Accepted — a first contact's intent is its last text.
       key: 'event.data.from',
       period: DEBOUNCE_PERIOD,
     },

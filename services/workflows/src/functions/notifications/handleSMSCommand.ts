@@ -46,6 +46,11 @@ export const handleSMSCommand = inngest.createFunction(
     id: 'handleSMSCommand',
     rateLimit: smsNumberRateLimit('event.data.from'),
     throttle: smsNumberThrottle('event.data.from'),
+    // One run at a time per sender; arrival order is still not guaranteed.
+    // A retrying run releases its slot during backoff, so a later text can
+    // overtake an earlier one. The ballot's cast guard absorbs the worst
+    // case: a pick that SUBMIT overtook cannot change the already-cast
+    // ballot.
     concurrency: { key: 'event.data.from', limit: 1 },
   },
   { event: smsInboundReceived.name },
