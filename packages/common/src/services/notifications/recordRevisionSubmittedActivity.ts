@@ -1,5 +1,9 @@
 import { db } from '@op/db/client';
-import { ProposalReviewAssignmentStatus, profiles } from '@op/db/schema';
+import {
+  ProposalReviewAssignmentStatus,
+  profiles,
+  proposalReviewAssignments,
+} from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -25,6 +29,11 @@ const revisionSubmittedContextSchema = z.object({
 });
 
 type RevisionSubmittedContext = z.infer<typeof revisionSubmittedContextSchema>;
+
+const getReviewClosedReason = (status: string) =>
+  status === ProposalReviewAssignmentStatus.COMPLETED
+    ? 'Review is already complete; no notification'
+    : null;
 
 const getRevisionSubmittedContext = async ({
   assignmentId,
@@ -82,10 +91,17 @@ export const reviewRevisionSubmittedVerb = defineVerb({
       assignmentId,
     } satisfies RevisionSubmittedSnapshot,
   }),
-  skip: ({ status }) =>
-    status === ProposalReviewAssignmentStatus.COMPLETED
-      ? 'Review is already complete; no notification'
-      : null,
+  skip: ({ status }) => getReviewClosedReason(status),
+  getClosedReason: async ({ payload, db: tx }) => {
+    const [assignment] = await tx
+      .select({ status: proposalReviewAssignments.status })
+      .from(proposalReviewAssignments)
+      .where(eq(proposalReviewAssignments.id, payload.assignmentId))
+      .for('update');
+    return assignment
+      ? getReviewClosedReason(assignment.status)
+      : 'Review assignment is gone; no notification';
+  },
   resolveRecipients: async ({ reviewer }) => {
     const recipients = await listProfileRecipients(reviewer);
     return recipients.map(({ authUserId }) => ({
