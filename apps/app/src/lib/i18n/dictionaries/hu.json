@@ -2430,6 +2430,8 @@
       "deletePhaseConfirm": "Fázis törlése",
       "deletePhaseBlockedResults": "Minden folyamatnak szüksége van az eredmények fázisára.",
       "deletePhaseBlockedOnlyPhase": "A folyamatnak legalább egy fázisra szüksége van, ezért ez nem törölhető.",
+      "deletePhaseBlockedLastCollect": "Minden folyamatnak szüksége van egy fázisra, amely hozzájárulásokat gyűjt, ezért ez nem törölhető.",
+      "deletePhaseBlockedFirstCollect": "A folyamat egy hozzájárulásokat gyűjtő fázissal kezdődik, ezért ez nem törölhető.",
       "deletePhaseBlockedStarted": "A folyamat már elérte ezt a fázist, ezért nem törölhető.",
       "deletePhaseBlockedFinished": "A folyamat véget ért, ezért a fázisai nem törölhetők.",
       "deletePhaseBlockedDevelopSource": "A résztvevők ebben a fázisban nyújtják be a javaslatokat, és <names></names> {count, plural, one {továbbfejleszti őket} other {továbbfejlesztik őket}}. Először {count, plural, one {azt a fázist} other {azokat a fázisokat}} törölje.",

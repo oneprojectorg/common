@@ -883,6 +883,12 @@ const collect = {
   name: 'Submissions',
   rules: { proposals: { submit: true } },
 };
+const lateCollect = {
+  ...collect,
+  id: 'row-late-submit',
+  slug: 'c9d8e7f6',
+  phaseId: 'late-submit',
+};
 
 const form: ProposalTemplateSchema = {
   type: 'object',
@@ -3497,12 +3503,17 @@ describe('ProcessAdminPhasePage', () => {
     query.status = 'draft';
     query.currentStateId = null;
     query.phases = [
+      vote,
       { ...review, name: 'Submit', rules: { proposals: { submit: true } } },
       {
-        ...vote,
+        ...review,
+        id: 'row-refine',
+        slug: 'b7a6c5d4',
+        phaseId: 'refine',
         name: 'Refine',
         rules: { proposals: { develop: true } },
       },
+      lateCollect,
       results,
     ];
     renderPage('a1b2c3d4');
@@ -3512,6 +3523,32 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByRole('alertdialog').textContent).toContain(
       'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
     );
+  });
+
+  it.each([
+    {
+      kept: 'a first phase that collects input when another kind would take its place',
+      phases: [collect, vote, lateCollect, results],
+      message:
+        "A process starts with a phase that collects input, so this one can't be deleted.",
+    },
+    {
+      kept: 'the only phase that collects input',
+      phases: [collect, vote, results],
+      message:
+        "Every process needs a phase that collects input, so this one can't be deleted.",
+    },
+  ])('keeps $kept', ({ phases, message }) => {
+    query.status = 'draft';
+    query.currentStateId = null;
+    query.phases = phases;
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText(message)).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
   });
 });
 

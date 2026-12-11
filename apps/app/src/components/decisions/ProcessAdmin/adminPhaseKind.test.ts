@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type AdminPhaseKind,
   canAddPhase,
+  getAddedPhaseIndex,
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
@@ -11,6 +12,7 @@ import {
   getPhaseKindRules,
   isPastPhase,
   isPhaseKindBlocked,
+  startsWithSubmitPhase,
 } from './adminPhaseKind';
 import type { ProcessAdminStatus } from './processAdminStatus';
 
@@ -153,6 +155,52 @@ describe('isPhaseKindBlocked', () => {
   });
 });
 
+describe('getAddedPhaseIndex', () => {
+  const indexOf = (
+    kind: AdminPhaseKind,
+    status: ProcessAdminStatus,
+    currentStateId: string | null,
+  ) =>
+    getAddedPhaseIndex({
+      phases: phasesOf('Review', 'Vote', 'Results'),
+      kind,
+      status,
+      currentStateId,
+    });
+
+  it('puts a Collect phase first on a draft', () => {
+    expect(indexOf('Collect', 'draft', 'phase-0')).toBe(0);
+  });
+
+  it('puts a Collect phase first on a live process with no current phase', () => {
+    expect(indexOf('Collect', 'live', null)).toBe(0);
+  });
+
+  it('adds a Collect phase after the started phases of a live process', () => {
+    expect(indexOf('Collect', 'live', 'phase-0')).toBe(2);
+  });
+
+  it('puts every other kind where getNewPhaseIndex does', () => {
+    expect(indexOf('Review', 'draft', null)).toBe(2);
+  });
+});
+
+describe('startsWithSubmitPhase', () => {
+  it('reads only the first phase', () => {
+    expect(startsWithSubmitPhase([])).toBe(false);
+    expect(startsWithSubmitPhase(phasesOf('Collect', 'Review'))).toBe(true);
+    expect(startsWithSubmitPhase(phasesOf('Review', 'Collect'))).toBe(false);
+  });
+
+  it('counts a phase that both collects and develops', () => {
+    expect(
+      startsWithSubmitPhase([
+        { ...phase, rules: { proposals: { submit: true, develop: true } } },
+      ]),
+    ).toBe(true);
+  });
+});
+
 describe('getNewPhaseIndex', () => {
   it('appends at the end', () => {
     expect(getNewPhaseIndex([])).toBe(0);
@@ -237,8 +285,13 @@ describe('getPhaseDeleteBlock', () => {
           ?.reason ?? null,
     );
 
-  it('lets a draft delete any phase but its results phase', () => {
-    expect(blocksOf('draft', 'phase-0')).toEqual([null, null, null, 'results']);
+  it('lets a draft delete any phase but its results phase and its only submission phase', () => {
+    expect(blocksOf('draft', 'phase-0')).toEqual([
+      'lastCollect',
+      null,
+      null,
+      'results',
+    ]);
   });
 
   it('keeps every phase up to the current one on a live process', () => {
@@ -262,7 +315,7 @@ describe('getPhaseDeleteBlock', () => {
   it('protects only a results phase that ends the process', () => {
     expect(
       blocksOf('draft', null, phasesOf('Collect', 'Results', 'Results')),
-    ).toEqual([null, null, 'results']);
+    ).toEqual(['lastCollect', null, 'results']);
     expect(blocksOf('draft', null, phasesOf('Results'))).toEqual(['results']);
   });
 
@@ -273,14 +326,48 @@ describe('getPhaseDeleteBlock', () => {
     },
   );
 
-  it('lets a live process with no current phase delete any phase but its results phase', () => {
-    expect(blocksOf('live', null)).toEqual([null, null, null, 'results']);
+  it('lets a live process with no current phase delete any phase but its results phase and its only submission phase', () => {
+    expect(blocksOf('live', null)).toEqual([
+      'lastCollect',
+      null,
+      null,
+      'results',
+    ]);
   });
 
-  it('keeps the only submission phase before a Develop phase', () => {
+  it('keeps the only submission phase of the process', () => {
     expect(
       blocksOf('draft', null, phasesOf('Collect', 'Develop', 'Results')),
-    ).toEqual(['developSource', null, 'results']);
+    ).toEqual(['lastCollect', null, 'results']);
+    expect(
+      blocksOf('draft', null, phasesOf('Review', 'Collect', 'Vote')),
+    ).toEqual([null, 'lastCollect', null]);
+  });
+
+  it('keeps a first submission phase that another kind of phase would replace', () => {
+    expect(
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Collect', 'Review', 'Collect', 'Results'),
+      ),
+    ).toEqual(['firstCollect', null, null, 'results']);
+  });
+
+  it('lets a first submission phase go when another one takes its place', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Collect', 'Collect', 'Results')),
+    ).toEqual([null, null, 'results']);
+  });
+
+  it('keeps the only one of several submission phases that comes before a Develop phase', () => {
+    expect(
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Review', 'Collect', 'Develop', 'Collect', 'Results'),
+      ),
+    ).toEqual([null, 'developSource', null, null, 'results']);
   });
 
   it('lets a submission phase go while another one still comes before Develop', () => {
@@ -290,14 +377,7 @@ describe('getPhaseDeleteBlock', () => {
         null,
         phasesOf('Collect', 'Review', 'Collect', 'Develop', 'Results'),
       ),
-    ).toEqual([null, null, null, null, 'results']);
-    expect(
-      blocksOf(
-        'draft',
-        null,
-        phasesOf('Collect', 'Develop', 'Collect', 'Develop'),
-      ),
-    ).toEqual(['developSource', null, null, null]);
+    ).toEqual(['firstCollect', null, null, null, 'results']);
   });
 
   it('keeps a submission phase that a phase both collecting and developing relies on', () => {
@@ -322,8 +402,12 @@ describe('getPhaseDeleteBlock', () => {
 
   it('lets a submission phase after the only Develop phase go', () => {
     expect(
-      blocksOf('draft', null, phasesOf('Develop', 'Collect', 'Results')),
-    ).toEqual([null, null, 'results']);
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Develop', 'Collect', 'Collect', 'Results'),
+      ),
+    ).toEqual([null, null, null, 'results']);
   });
 
   it('reports a reached phase as started before its Develop dependency', () => {
@@ -348,16 +432,22 @@ describe('getPhasesLosingSource', () => {
   });
 
   it('hands the delete block the Develop phases it protects', () => {
-    const phases = phasesOf('Collect', 'Develop', 'Results');
+    const phases = phasesOf(
+      'Review',
+      'Collect',
+      'Develop',
+      'Collect',
+      'Results',
+    );
 
     expect(
       getPhaseDeleteBlock({
         status: 'draft',
         phases,
-        index: 0,
+        index: 1,
         currentStateId: null,
       }),
-    ).toEqual({ reason: 'developSource', dependents: [phases[1]] });
+    ).toEqual({ reason: 'developSource', dependents: [phases[2]] });
   });
 });
 
