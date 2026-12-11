@@ -457,13 +457,15 @@ export const ProfileTabsMobile = ({
         <span
           aria-hidden
           data-pinned={isTabBarPinned || undefined}
-          className="relative z-10 w-0 shrink-0 overflow-hidden opacity-0 transition-all duration-200 ease-out data-pinned:me-3 data-pinned:w-8 data-pinned:opacity-100 motion-reduce:transition-none"
+          className="group/avatar relative z-10 w-0 shrink-0 overflow-hidden transition-all delay-150 duration-200 ease-out data-pinned:me-3 data-pinned:w-8 data-pinned:delay-0 motion-reduce:transition-none"
         >
-          <OrganizationAvatar
-            profile={profile.profile}
-            withLink={false}
-            className="size-8"
-          />
+          <span className="block opacity-0 transition-opacity duration-150 ease-out group-data-pinned/avatar:opacity-100 group-data-pinned/avatar:delay-200 motion-reduce:transition-none">
+            <OrganizationAvatar
+              profile={profile.profile}
+              withLink={false}
+              className="size-8"
+            />
+          </span>
         </span>
         <TabsList variant="line">
           {!isIndividual && <TabsTrigger value="home">{t('Home')}</TabsTrigger>}
