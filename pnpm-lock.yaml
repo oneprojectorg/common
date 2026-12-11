@@ -78,6 +78,9 @@ catalogs:
     drizzle-zod:
       specifier: 1.0.0-beta.11-05230d9
       version: 1.0.0-beta.11-05230d9
+    fast-check:
+      specifier: ^4.11.0
+      version: 4.11.0
     next:
       specifier: 16.4.6
       version: 16.4.6
@@ -584,6 +587,9 @@ importers:
 
   configs/vitest-config:
     devDependencies:
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.0)(@types/node@26.5.0)(@vitest/coverage-istanbul@5.1.2)(happy-dom@20.5.3)(jsdom@27.1.0)(vite@6.4.6(@types/node@26.5.0)(jiti@2.6.1)(lightningcss@1.30.2)(sass@1.85.1)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))
@@ -774,7 +780,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
       fast-check:
-        specifier: ^4.11.0
+        specifier: 'catalog:'
         version: 4.11.0
       vitest:
         specifier: 'catalog:'
@@ -1230,7 +1236,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
       fast-check:
-        specifier: ^4.11.0
+        specifier: 'catalog:'
         version: 4.11.0
       jsonwebtoken:
         specifier: ^9.0.2

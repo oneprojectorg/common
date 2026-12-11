@@ -1,7 +1,10 @@
 # `@op/vitest-config`
 
-Shared vitest configuration. Currently just coverage, which exists to make
-`fallow health` CRAP scores real rather than estimated.
+Shared vitest configuration:
+
+- `coverage` makes `fallow health` CRAP scores real rather than estimated.
+- `fast-check` sets the shared fast-check run count and seed. See
+  `packages/common/testing/README.md` for the property-test conventions.
 
 ## Usage
 
