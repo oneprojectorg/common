@@ -57,7 +57,7 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   selection?: 'complete' | 'live';
   /** The month the calendar opens on while no day is picked. */
   defaultMonth?: Date;
-  /** Whether the calendar is open. Pass it with `onOpenChange` to open the calendar from elsewhere on the page; leave both out and the picker keeps its own state. */
+  /** Whether the calendar is open. Pass it with `onOpenChange` to open the calendar from elsewhere on the page; leave both out and the picker keeps its own state. Only the picker closes the calendar: closing it through this prop skips the cleanup that keeps a start picked by one click. */
   open?: boolean;
   /** Runs when the calendar opens or closes, from the trigger, a dismissal or a completed range. */
   onOpenChange?: (open: boolean) => void;
