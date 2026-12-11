@@ -23,6 +23,15 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.commentPosted.name:
+      return {
+        id: row.id,
+        name: Events.commentPosted.name,
+        data: {
+          ...Events.commentPosted.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     default:
       throw new CommonError(`Unknown outbox event: ${row.eventName}`);
   }
