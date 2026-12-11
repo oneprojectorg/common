@@ -1,5 +1,6 @@
 import {
   type NotificationVerb,
+  type VerbRecipient,
   fanOutToRecipients,
   getNotificationChannels,
   recordVerbActivity,
@@ -70,30 +71,13 @@ export const runVerbPipeline = async <TPayload, TContext>({
     return { notified: false, message: definition.messages.noRecipients };
   }
 
-  const { getClosedReason } = definition;
-  const fanOut = await step.run(
-    `${stepPrefix}fan-out`,
-    async (): Promise<{ inserted: number; closedReason: string | null }> => {
-      if (!getClosedReason) {
-        const { inserted } = await fanOutToRecipients({
-          activityId: activity.id,
-          recipients,
-        });
-        return { inserted, closedReason: null };
-      }
-      return db.transaction(async (tx) => {
-        const closedReason = await getClosedReason({ payload, db: tx });
-        if (closedReason) {
-          return { inserted: 0, closedReason };
-        }
-        const { inserted } = await fanOutToRecipients({
-          activityId: activity.id,
-          recipients,
-          db: tx,
-        });
-        return { inserted, closedReason: null };
-      });
-    },
+  const fanOut = await step.run(`${stepPrefix}fan-out`, async () =>
+    fanOutUnlessClosed({
+      definition,
+      payload,
+      activityId: activity.id,
+      recipients,
+    }),
   );
 
   if (fanOut.closedReason) {
@@ -112,4 +96,35 @@ export const runVerbPipeline = async <TPayload, TContext>({
   }
 
   return { notified: true, inserted: fanOut.inserted, activityId: activity.id };
+};
+
+// A verb with getClosedReason checks and inserts in one transaction, so an
+// answer that commits during the insert waits and then resolves the row.
+export const fanOutUnlessClosed = async <TPayload, TContext>({
+  definition: { getClosedReason },
+  payload,
+  activityId,
+  recipients,
+}: {
+  definition: NotificationVerb<TPayload, TContext>;
+  payload: TPayload;
+  activityId: string;
+  recipients: ReadonlyArray<VerbRecipient>;
+}): Promise<{ inserted: number; closedReason: string | null }> => {
+  if (!getClosedReason) {
+    const { inserted } = await fanOutToRecipients({ activityId, recipients });
+    return { inserted, closedReason: null };
+  }
+  return db.transaction(async (tx) => {
+    const closedReason = await getClosedReason({ payload, db: tx });
+    if (closedReason) {
+      return { inserted: 0, closedReason };
+    }
+    const { inserted } = await fanOutToRecipients({
+      activityId,
+      recipients,
+      db: tx,
+    });
+    return { inserted, closedReason: null };
+  });
 };

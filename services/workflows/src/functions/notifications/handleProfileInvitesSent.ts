@@ -1,11 +1,8 @@
-import {
-  fanOutToRecipients,
-  profileInvitedVerb,
-  recordVerbActivity,
-} from '@op/common';
+import { profileInvitedVerb, recordVerbActivity } from '@op/common';
 import { Events, inngest } from '@op/events';
 
 import { deriveIdempotencyKey } from './deriveIdempotencyKey';
+import { fanOutUnlessClosed } from './runVerbPipeline';
 
 const { profileInviteSent } = Events;
 
@@ -36,7 +33,9 @@ export const handleProfileInvitesSent = inngest.createFunction(
           recorded.context,
           payload,
         );
-        const result = await fanOutToRecipients({
+        const result = await fanOutUnlessClosed({
+          definition: profileInvitedVerb,
+          payload,
           activityId: recorded.activity.id,
           recipients,
         });

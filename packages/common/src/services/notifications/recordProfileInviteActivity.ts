@@ -73,6 +73,17 @@ export const profileInvitedVerb = defineVerb({
       profileName: context.profileName,
     } satisfies ProfileInviteSnapshot,
   }),
+  // Accept, decline and revoke all write the invite row before they resolve.
+  getClosedReason: async ({ payload: { inviteId }, db: tx }) => {
+    const [invite] = await tx
+      .select({ id: profileInvites.id })
+      .from(profileInvites)
+      .where(
+        and(eq(profileInvites.id, inviteId), isNull(profileInvites.acceptedOn)),
+      )
+      .for('update');
+    return invite ? null : 'Invite is no longer pending; no notification';
+  },
   resolveRecipients: async ({ inviteeAuthUserId }) => [
     {
       authUserId: inviteeAuthUserId,
