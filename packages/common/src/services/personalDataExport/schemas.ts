@@ -8,11 +8,8 @@ const PERSONAL_DATA_EXPORT_SECTIONS = [
   'customFormSubmissions',
 ] as const;
 
-const personalDataExportSectionSchema = z.enum(PERSONAL_DATA_EXPORT_SECTIONS);
-
-export type PersonalDataExportSection = z.infer<
-  typeof personalDataExportSectionSchema
->;
+export type PersonalDataExportSection =
+  (typeof PERSONAL_DATA_EXPORT_SECTIONS)[number];
 
 export const personalDataExportRecordSchema = z.object({
   exportId: z.string().uuid(),
@@ -22,7 +19,8 @@ export const personalDataExportRecordSchema = z.object({
   fileName: z.string().optional(),
   createdAt: z.string(),
   completedAt: z.string().optional(),
-  truncatedSections: z.array(personalDataExportSectionSchema).optional(),
+  // Any name, so a stored record outlives the removal of a section.
+  truncatedSections: z.array(z.string()).optional(),
 });
 
 export type PersonalDataExportStatusData = z.infer<
