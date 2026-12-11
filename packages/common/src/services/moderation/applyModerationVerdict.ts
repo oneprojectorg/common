@@ -55,6 +55,8 @@ export interface FlagVerdictPatch {
  *    open statuses (`pending`/`flagged`); they return `undefined` when the
  *    flag already left that state (an admin or a concurrent webhook won the
  *    race) and nothing was written.
+ *  - `createFlag` and `markFlagged` record the `content/flagged` event in the
+ *    same write, and only when they flag the item.
  */
 export interface ApplyModerationVerdictDeps {
   recordTaskVerdict: (
@@ -72,11 +74,6 @@ export interface ApplyModerationVerdictDeps {
     patch: FlagVerdictPatch,
   ) => Promise<ModerationFlag | undefined>;
   markDismissed: (flagId: string) => Promise<ModerationFlag | undefined>;
-  emitFlagged: (input: {
-    itemType: ModerationItemType;
-    itemId: string;
-    moderationFlagId: string;
-  }) => Promise<void>;
   /**
    * Fired when the provider returns a `detach` verdict (child exploitation or
    * terrorism by default). Removes the content from the process so admins can
@@ -193,12 +190,11 @@ export const applyModerationVerdict = async (
         itemId,
         ...patch,
       });
-      // Lost the insert race: a concurrent webhook created the flag and sent
-      // the notification — don't notify a second time.
+      // Lost the insert race: a concurrent webhook created the flag and
+      // recorded the notification.
       if (!created) {
         return { action: 'noop', flag, detached };
       }
-      await deps.emitFlagged({ itemType, itemId, moderationFlagId: flag.id });
       return { action: 'created', flag, detached };
     }
 
@@ -206,11 +202,10 @@ export const applyModerationVerdict = async (
       const flag = await deps.markFlagged(existing.id, patch);
       // Lost the compare-and-set: the flag left `pending` between the read and
       // the write (admin resolution or a concurrent webhook). Their decision
-      // stands; in particular, don't emit a second notification.
+      // stands, and their write recorded the notification.
       if (!flag) {
         return { action: 'noop', flag: existing, detached };
       }
-      await deps.emitFlagged({ itemType, itemId, moderationFlagId: flag.id });
       return { action: 'flagged', flag, detached };
     }
 

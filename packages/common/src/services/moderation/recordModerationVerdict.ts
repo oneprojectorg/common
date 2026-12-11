@@ -1,6 +1,9 @@
-import { Events, event } from '@op/events';
+import { type DbClient, db } from '@op/db/client';
+import type { ModerationFlag } from '@op/db/schema';
+import { Events } from '@op/events';
 
 import { detachProposalForModeration } from '../decision/detachProposalForModeration';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import {
   type ApplyModerationVerdictResult,
   applyModerationVerdict,
@@ -34,11 +37,22 @@ const detachContentByItemType = async ({
   }
 };
 
+const writeContentFlagged = (flag: ModerationFlag, tx: DbClient) =>
+  writeOutboxEvent({
+    eventName: Events.contentFlagged.name,
+    payload: Events.contentFlagged.schema.parse({
+      itemType: flag.itemType,
+      itemId: flag.itemId,
+      moderationFlagId: flag.id,
+    }),
+    db: tx,
+  });
+
 /**
  * Applies a parsed provider verdict against the database. The real wiring of
  * `applyModerationVerdict`: looks up the open flag, creates/confirms/dismisses
- * via the flag store, and emits `content/flagged` so the author notification
- * fires. On a detach verdict (child exploitation / terrorism by default) the
+ * via the flag store, and records `content/flagged` with the flag write so the
+ * author notification fires. On a detach verdict (child exploitation / terrorism by default) the
  * item is also detached from its process (today proposals only). Called by
  * the webhook handler.
  */
@@ -55,14 +69,22 @@ export const recordModerationVerdict = (
         ...patch,
       }),
     findOpenFlag: findOpenModerationFlag,
-    createFlag: createAutomatedFlag,
-    markFlagged: markFlagFlagged,
+    createFlag: (input) =>
+      db.transaction(async (tx) => {
+        const result = await createAutomatedFlag(input, tx);
+        if (result.created) {
+          await writeContentFlagged(result.flag, tx);
+        }
+        return result;
+      }),
+    markFlagged: (flagId, patch) =>
+      db.transaction(async (tx) => {
+        const flag = await markFlagFlagged(flagId, patch, tx);
+        if (flag) {
+          await writeContentFlagged(flag, tx);
+        }
+        return flag;
+      }),
     markDismissed: markFlagDismissed,
-    emitFlagged: async ({ itemType, itemId, moderationFlagId }) => {
-      await event.send({
-        name: Events.contentFlagged.name,
-        data: { itemType, itemId, moderationFlagId },
-      });
-    },
     detachContent: detachContentByItemType,
   });
