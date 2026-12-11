@@ -19,7 +19,7 @@ const EXCERPT_LENGTH = 280;
 export interface PostReactionPayload {
   sourceProfileId: string;
   postId: string;
-  reactionId: string;
+  reactionId?: string;
   reactionType: string;
 }
 
@@ -46,7 +46,7 @@ export const getPostReactionContext = async ({
       .from(postReactions)
       .where(
         and(
-          eq(postReactions.id, reactionId),
+          reactionId ? eq(postReactions.id, reactionId) : undefined,
           eq(postReactions.postId, postId),
           eq(postReactions.profileId, sourceProfileId),
         ),
