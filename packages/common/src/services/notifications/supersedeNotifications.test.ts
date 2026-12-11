@@ -97,7 +97,7 @@ describe.concurrent('supersedeNotifications', () => {
       targetIds: [instanceId],
     });
 
-    expect(result).toEqual({ removed: 1 });
+    expect(result.removed).toBe(1);
     expect(await countRows(older)).toBe(0);
     expect(await countRows(newer)).toBe(1);
   });

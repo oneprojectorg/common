@@ -1,4 +1,5 @@
 import {
+  getNotificationChannels,
   listReviewersWithOpenAssignments,
   reviewReminderVerb,
   supersedeNotifications,
@@ -6,6 +7,7 @@ import {
 import { REVIEW_REMINDER } from '@op/common/client';
 import { db } from '@op/db/client';
 import { Events, inngest } from '@op/events';
+import { realtime } from '@op/realtime/server';
 
 import { getReviewReminderKey } from './reviewReminderKey';
 import { runVerbPipeline } from './runVerbPipeline';
@@ -40,7 +42,7 @@ export const handleReviewReminderRequested = inngest.createFunction(
         continue;
       }
       inserted += result.inserted;
-      await step.run(`${reviewerProfileId}:supersede`, () =>
+      const superseded = await step.run(`${reviewerProfileId}:supersede`, () =>
         supersedeNotifications({
           db,
           verb: REVIEW_REMINDER,
@@ -49,6 +51,15 @@ export const handleReviewReminderRequested = inngest.createFunction(
           targetIds: [processInstanceId],
         }),
       );
+      // The pipeline already published, while the older row was still there.
+      if (superseded.authUserIds.length > 0) {
+        await step.run(`${reviewerProfileId}:publish-superseded`, () =>
+          realtime.publishMany(
+            getNotificationChannels({ authUserIds: superseded.authUserIds }),
+            { mutationId: crypto.randomUUID() },
+          ),
+        );
+      }
     }
 
     return { message: `${inserted} review reminder(s) recorded` };
