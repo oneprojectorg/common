@@ -73,7 +73,13 @@ async function seedPhaseMove(
         sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
       ),
     );
-  const payload = Events.phaseTransitioned.schema.parse(outboxRow!.payload);
+  const { transitionHistoryId } = Events.phaseTransitioned.schema.parse(
+    outboxRow!.payload,
+  );
+  if (!transitionHistoryId) {
+    throw new Error('Seed failed: the outbox row has no transition id');
+  }
+  const payload = { transitionHistoryId };
 
   const idempotencyKeys: string[] = [];
   onTestFinished(async () => {
@@ -98,10 +104,10 @@ async function seedPhaseMove(
   });
 
   for (const proposalId of await listTransitionProposalIds(
-    payload.transitionHistoryId,
+    transitionHistoryId,
   )) {
     const advancePayload = {
-      transitionHistoryId: payload.transitionHistoryId,
+      transitionHistoryId,
       proposalId,
     };
     const advanceKey = randomUUID();
