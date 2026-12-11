@@ -331,6 +331,22 @@ describe('buildOutboxEvent', () => {
     ).toEqual({ id, name: Events.proposalFollowed.name, data: payload });
   });
 
+  it('builds a typed Inngest event from a profile/followed row', () => {
+    const id = randomUUID();
+    const payload = {
+      followerProfileId: randomUUID(),
+      followedProfileId: randomUUID(),
+    };
+
+    expect(
+      buildOutboxEvent({
+        id,
+        eventName: Events.profileFollowed.name,
+        payload,
+      }),
+    ).toEqual({ id, name: Events.profileFollowed.name, data: payload });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({
