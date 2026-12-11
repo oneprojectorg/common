@@ -21,6 +21,8 @@ export function PhaseWindowCard({
   earlierPhases,
   disabled,
   isEndDateMissing = false,
+  isPickerOpen,
+  onPickerOpenChange,
   onChange,
 }: {
   kind: AdminPhaseKind;
@@ -30,6 +32,8 @@ export function PhaseWindowCard({
   disabled: boolean;
   /** Set when a save was tried on a range that has no end day. */
   isEndDateMissing?: boolean;
+  isPickerOpen?: boolean;
+  onPickerOpenChange?: (open: boolean) => void;
   onChange: (value: PhaseWindow) => void;
 }) {
   const locale = useLocale();
@@ -55,6 +59,8 @@ export function PhaseWindowCard({
         earlierWindows={earlierPhases}
         describedBy={hint ? hintId : undefined}
         disabled={disabled}
+        open={isPickerOpen}
+        onOpenChange={onPickerOpenChange}
         onChange={onChange}
       />
       {hint ? (

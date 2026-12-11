@@ -17,6 +17,8 @@ export function PhaseDateRangeField({
   earlierWindows,
   describedBy,
   disabled = false,
+  open,
+  onOpenChange,
   onChange,
 }: {
   labelId: string;
@@ -30,6 +32,9 @@ export function PhaseDateRangeField({
   earlierWindows: PhaseWindow[];
   describedBy?: string;
   disabled?: boolean;
+  /** Leave out to let the picker keep its own open state. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onChange: (value: PhaseWindow) => void;
 }) {
   const start = toCalendarDay(value.startDate);
@@ -72,6 +77,8 @@ export function PhaseDateRangeField({
       aria-labelledby={labelId}
       aria-describedby={describedBy}
       disabled={disabled}
+      open={open}
+      onOpenChange={onOpenChange}
     />
   );
 }

@@ -168,6 +168,29 @@ export const LongRangeWraps: Story = {
   },
 };
 
+/** `open` with `onOpenChange`: something else on the page can open the calendar. */
+export const ControlledOpen: Story = {
+  render: function ControlledOpen() {
+    const [range, setRange] = useState<DateRange | undefined>();
+    const [open, setOpen] = useState(false);
+
+    return (
+      <div className="flex w-72 flex-col gap-4">
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          Add dates
+        </Button>
+        <DateRangePicker
+          label="Phase dates"
+          value={range}
+          onChange={setRange}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      </div>
+    );
+  },
+};
+
 /** `selection="live"`: every click reports the range so far, and the popover stays open. */
 export const LiveSelection: Story = {
   render: function LiveSelection() {

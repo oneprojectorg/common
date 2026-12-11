@@ -57,6 +57,10 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   selection?: 'complete' | 'live';
   /** The month the calendar opens on while no day is picked. */
   defaultMonth?: Date;
+  /** Whether the calendar is open. Pass it with `onOpenChange` to open the calendar from elsewhere on the page; leave both out and the picker keeps its own state. Only the picker closes the calendar: closing it through this prop skips the cleanup that keeps a start picked by one click. */
+  open?: boolean;
+  /** Runs when the calendar opens or closes, from the trigger, a dismissal or a completed range. */
+  onOpenChange?: (open: boolean) => void;
   /** Ids of a label outside the picker. It names the trigger and the popup in place of `label`. */
   'aria-labelledby'?: string;
   /** Ids of hints outside the picker, announced with the trigger. */
@@ -87,6 +91,8 @@ function DateRangePicker({
   required,
   selection = 'complete',
   defaultMonth,
+  open: openProp,
+  onOpenChange,
   'aria-labelledby': labelledBy,
   'aria-describedby': outsideDescribedBy,
   id,
@@ -100,7 +106,12 @@ function DateRangePicker({
   const errorId = `${controlId}-error`;
   const guidanceId = `${controlId}-guidance`;
 
-  const [open, setOpen] = React.useState(false);
+  const [openState, setOpenState] = React.useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [pickedStart, setPickedStart] = React.useState<Date>();
   const [hoveredDay, setHoveredDay] = React.useState<Date>();
 

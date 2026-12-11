@@ -49,6 +49,7 @@ import {
 import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import { PhaseDatesMissingDialog } from './PhaseDatesMissingDialog';
 import { PhaseDeleteSection } from './PhaseDeleteSection';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -304,6 +305,13 @@ function PhaseEditor({
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
+  const [isAskingForDates, setIsAskingForDates] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  // Dates picked after "Add dates" save straight away: the rest of the phase was saved already.
+  const [isAddingDates, setIsAddingDates] = useState(false);
+  const [isSavingPickedDates, setIsSavingPickedDates] = useState(false);
+  const leaveAfterSave = () =>
+    startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
   const isOpenRef = useRef(false);
   useEffect(() => {
     isOpenRef.current = true;
@@ -319,6 +327,8 @@ function PhaseEditor({
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
     const savedFrom = window.location.pathname;
+    const isMissingDates =
+      !draft.values.window.startDate || !draft.values.window.endDate;
     draft.save({
       onSaved: () => {
         if (isOpenReviewsChange) {
@@ -335,7 +345,11 @@ function PhaseEditor({
         }
         // Browser Back changes the URL before the editor unmounts.
         if (isOpenRef.current && window.location.pathname === savedFrom) {
-          startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
+          if (isMissingDates) {
+            setIsAskingForDates(true);
+          } else {
+            leaveAfterSave();
+          }
         }
       },
     });
@@ -379,6 +393,13 @@ function PhaseEditor({
       save();
     }
   };
+  // save() sends the draft of the render it belongs to, so it runs once the picked dates are in it.
+  useEffect(() => {
+    if (isSavingPickedDates) {
+      setIsSavingPickedDates(false);
+      requestSave();
+    }
+  }, [isSavingPickedDates, requestSave]);
   const isManualReview =
     kind === 'Review' &&
     isCurrentPhase &&
@@ -440,6 +461,18 @@ function PhaseEditor({
             onOpenChange={setIsConfirmingForm}
             onConfirm={save}
             returnFocusRef={updateButtonRef}
+          />
+          <PhaseDatesMissingDialog
+            open={isAskingForDates}
+            onFinishLater={() => {
+              setIsAskingForDates(false);
+              leaveAfterSave();
+            }}
+            onAddDates={() => {
+              setIsAskingForDates(false);
+              setIsAddingDates(true);
+              setIsDatePickerOpen(true);
+            }}
           />
         </div>
       }
@@ -552,7 +585,19 @@ function PhaseEditor({
               earlierPhases={earlierPhases}
               disabled={!canEdit}
               isEndDateMissing={isEndDateRequested}
-              onChange={draft.setWindow}
+              isPickerOpen={isDatePickerOpen}
+              onPickerOpenChange={(open) => {
+                setIsDatePickerOpen(open);
+                if (!open) {
+                  setIsAddingDates(false);
+                }
+              }}
+              onChange={(window) => {
+                draft.setWindow(window);
+                if (isAddingDates) {
+                  setIsSavingPickedDates(true);
+                }
+              }}
             />
             {kind === 'Review' ? (
               <ReviewAllocationCard
