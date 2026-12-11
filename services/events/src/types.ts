@@ -52,6 +52,7 @@ export const Events = {
     schema: z.object({
       sourceProfileId: z.string(),
       postId: z.string(),
+      reactionId: z.string(),
       reactionType: z.string(),
     }),
   },

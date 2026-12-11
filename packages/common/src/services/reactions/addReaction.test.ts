@@ -50,9 +50,14 @@ describe('addReaction outbox write', () => {
 
     const rows = await reactionRowsForPost(post.id);
     expect(rows).toHaveLength(1);
+    const [reaction] = await db
+      .select({ id: postReactions.id })
+      .from(postReactions)
+      .where(eq(postReactions.postId, post.id));
     expect(rows[0]!.payload).toEqual({
       sourceProfileId: memberProfileId,
       postId: post.id,
+      reactionId: reaction?.id,
       reactionType: 'like',
     });
   });
