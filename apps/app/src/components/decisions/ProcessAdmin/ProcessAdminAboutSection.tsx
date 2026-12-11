@@ -1,7 +1,6 @@
 'use client';
 
 import { hasViewableOverviewBody } from '@op/common/client';
-
 import dynamic from 'next/dynamic';
 import { type ReactNode, Suspense, useState } from 'react';
 
