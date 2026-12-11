@@ -1080,6 +1080,17 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
+  it('opens a results phase on the results display tab when the results-display flag is on', () => {
+    query.phases = [review, results];
+    renderPage('f0e1d2c3');
+
+    expect(
+      screen
+        .getByRole('tab', { name: 'Results display' })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
   it('hides the results display tab and opens on participants when the results-display flag is off', () => {
     featureFlags.off.add('results-display');
     query.phases = [review, results];
@@ -1101,7 +1112,11 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, results];
     renderPage('a1b2c3d4');
 
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(
+      screen
+        .getByRole('tab', { name: 'Review form' })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('shows the setup of other phases as still to come', () => {
