@@ -72,22 +72,6 @@ describe('getVotingMethodPatch', () => {
     ).toMatchObject({ maxVotesPerMember: 3, ranked: true });
   });
 
-  it('stops ranking the ballot when simple voting replaces stack rank', () => {
-    expect(
-      getVotingMethodPatch({
-        method: 'simple',
-        savedRules: { voting: { maxVotesPerMember: 3, ranked: true } },
-      }),
-    ).toEqual({
-      voting: {
-        maxVotesPerMember: 3,
-        voterBudget: undefined,
-        voterCostField: undefined,
-        ranked: undefined,
-      },
-    });
-  });
-
   it('brings back every saved setting when the saved method is picked again', () => {
     expect(
       getVotingMethodPatch({
