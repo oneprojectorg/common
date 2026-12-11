@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { useMediaQuery } from '@op/hooks';
 import { Button } from '@op/sense/Button';
@@ -13,7 +14,7 @@ import {
 } from '@op/sense/Dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { screens } from '@op/styles/constants';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -43,18 +44,74 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   const phone = user.phone ? formatChannelValue('phone', user.phone) : null;
   const settings = useSettingsMockState();
   const accountTabRef = useRef<HTMLButtonElement>(null);
+  const showUnreleasedSettings = useFeatureFlag('settings_modal');
+  const downloadDataEnabled = useFeatureFlag('download-user-data');
 
   const goToAccount = () => {
     setSection('account');
     accountTabRef.current?.focus();
   };
 
-  const sections: Array<{ value: SettingsSection; label: string }> = [
-    { value: 'account', label: t('accountTab') },
-    { value: 'privacy', label: t('privacyTab') },
-    { value: 'notifications', label: t('notificationsTab') },
-    { value: 'data', label: t('yourDataTab') },
+  const allSections: Array<{
+    value: SettingsSection;
+    label: string;
+    visible: boolean;
+    content: ReactNode;
+  }> = [
+    {
+      value: 'account',
+      label: t('accountTab'),
+      visible: true,
+      content: (
+        <AccountSettings
+          email={email}
+          phone={phone}
+          twoStepEnabled={settings.twoStepEnabled}
+          setTwoStepEnabled={settings.setTwoStepEnabled}
+          showTwoStep={showUnreleasedSettings}
+        />
+      ),
+    },
+    {
+      value: 'privacy',
+      label: t('privacyTab'),
+      visible: showUnreleasedSettings,
+      content: (
+        <PrivacySettings
+          processes={settings.processes}
+          userName={user.profile?.name ?? user.name ?? t('nameFallback')}
+          setParticipationMode={settings.setParticipationMode}
+        />
+      ),
+    },
+    {
+      value: 'notifications',
+      label: t('notificationsTab'),
+      visible: true,
+      content: (
+        <NotificationSettingsPane
+          email={email}
+          phone={phone}
+          onGoToAccount={goToAccount}
+        />
+      ),
+    },
+    {
+      value: 'data',
+      label: t('yourDataTab'),
+      visible: downloadDataEnabled || showUnreleasedSettings,
+      content: (
+        <YourDataSettings
+          showDownloadData={downloadDataEnabled}
+          showDeleteAccount={showUnreleasedSettings}
+        />
+      ),
+    },
   ];
+  const sections = allSections.filter((item) => item.visible);
+  const activeSection = sections.some((item) => item.value === section)
+    ? section
+    : 'account';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -84,7 +141,7 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
         </DialogClose>
 
         <Tabs
-          value={section}
+          value={activeSection}
           onValueChange={(value) => {
             const next = sections.find((item) => item.value === value);
             if (next) {
@@ -112,31 +169,11 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
             ))}
           </TabsList>
 
-          <TabsContent value="account" className={PANEL_CLASS_NAME}>
-            <AccountSettings
-              email={email}
-              phone={phone}
-              twoStepEnabled={settings.twoStepEnabled}
-              setTwoStepEnabled={settings.setTwoStepEnabled}
-            />
-          </TabsContent>
-          <TabsContent value="privacy" className={PANEL_CLASS_NAME}>
-            <PrivacySettings
-              processes={settings.processes}
-              userName={user.profile?.name ?? user.name ?? t('nameFallback')}
-              setParticipationMode={settings.setParticipationMode}
-            />
-          </TabsContent>
-          <TabsContent value="notifications" className={PANEL_CLASS_NAME}>
-            <NotificationSettingsPane
-              email={email}
-              phone={phone}
-              onGoToAccount={goToAccount}
-            />
-          </TabsContent>
-          <TabsContent value="data" className={PANEL_CLASS_NAME}>
-            <YourDataSettings />
-          </TabsContent>
+          {sections.map(({ value, content }) => (
+            <TabsContent key={value} value={value} className={PANEL_CLASS_NAME}>
+              {content}
+            </TabsContent>
+          ))}
         </Tabs>
       </DialogContent>
     </Dialog>

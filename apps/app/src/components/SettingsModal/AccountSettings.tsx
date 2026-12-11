@@ -30,6 +30,7 @@ interface AccountSettingsProps {
   phone: string | null;
   twoStepEnabled: boolean;
   setTwoStepEnabled: (enabled: boolean) => void;
+  showTwoStep: boolean;
 }
 
 export const AccountSettings = ({
@@ -37,6 +38,7 @@ export const AccountSettings = ({
   phone,
   twoStepEnabled,
   setTwoStepEnabled,
+  showTwoStep,
 }: AccountSettingsProps) => {
   const t = useTranslations('settings');
   const { requestChannelCode, verifyChannelCode } = useSignInChannels();
@@ -69,21 +71,23 @@ export const AccountSettings = ({
           onRequestCode={requestChannelCode}
           onVerifyCode={verifyChannelCode}
         />
-        <Field orientation="horizontal" className="items-start gap-4">
-          <FieldContent>
-            <FieldLabel htmlFor={twoStepId}>{t('twoStepTitle')}</FieldLabel>
-            <FieldDescription id={twoStepHintId}>
-              {twoStepHint}
-            </FieldDescription>
-          </FieldContent>
-          <Switch
-            id={twoStepId}
-            aria-describedby={twoStepHintId}
-            checked={hasBothChannels && twoStepEnabled}
-            disabled={!hasBothChannels}
-            onCheckedChange={setTwoStepEnabled}
-          />
-        </Field>
+        {showTwoStep ? (
+          <Field orientation="horizontal" className="items-start gap-4">
+            <FieldContent>
+              <FieldLabel htmlFor={twoStepId}>{t('twoStepTitle')}</FieldLabel>
+              <FieldDescription id={twoStepHintId}>
+                {twoStepHint}
+              </FieldDescription>
+            </FieldContent>
+            <Switch
+              id={twoStepId}
+              aria-describedby={twoStepHintId}
+              checked={hasBothChannels && twoStepEnabled}
+              disabled={!hasBothChannels}
+              onCheckedChange={setTwoStepEnabled}
+            />
+          </Field>
+        ) : null}
         <LanguageField />
       </div>
     </div>
