@@ -117,6 +117,8 @@
     "postLikedSummary": "<name>{reactorName}</name> ayaa jeclaystay qoraalkaaga",
     "postReactedSummary": "<name>{reactorName}</name> ayaa ka falceliyay qoraalkaaga",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
+    "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> waxaa lagu daray soo jeedintaada <target>{targetTitle}</target>",
+    "proposalMergedSummary": "Soo jeedintaada <source>{sourceTitle}</source> waxaa lagu daray <target>{targetTitle}</target>",
     "proposalReviewedSummary": "Waxaad dib u eegtay <title>{proposalTitle}</title>",
     "reviewAgainAction": "Mar kale dib u eeg",
     "reviseProposalAction": "Dib u eeg soo jeedinta",

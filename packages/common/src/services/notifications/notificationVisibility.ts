@@ -4,6 +4,7 @@ import {
   activities,
   postReactions,
   posts,
+  proposalRelationships,
   proposalReviewRequests,
   proposals,
 } from '@op/db/schema';
@@ -33,6 +34,26 @@ const objectRules: Record<string, VisibilityRule> = {
         .select({ id: postReactions.id })
         .from(postReactions)
         .where(eq(postReactions.id, id)),
+    ),
+  // An unmerge soft-deletes the edge. A moderation takedown of the source
+  // leaves the edge, but the row shows the source title.
+  proposalMerge: (id) =>
+    exists(
+      db
+        .select({ id: proposalRelationships.id })
+        .from(proposalRelationships)
+        .innerJoin(
+          proposals,
+          eq(proposals.id, proposalRelationships.sourceProposalId),
+        )
+        .where(
+          and(
+            eq(proposalRelationships.id, id),
+            isNull(proposalRelationships.deletedAt),
+            isNull(proposals.deletedAt),
+            isNull(proposals.moderationDetachedAt),
+          ),
+        ),
     ),
   // A withdrawn request leaves nothing to confirm.
   proposalReviewRequest: (id) =>

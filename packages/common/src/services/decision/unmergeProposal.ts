@@ -10,6 +10,7 @@ import { findLiveMergedEdge } from './proposalSupersession';
 import type { UnmergeProposalInput } from './schemas/proposalRelationships';
 
 export type UnmergeProposalResult = {
+  relationshipId: string;
   processInstanceId: string;
   sourceProposalId: string;
   targetProposalId: string;
@@ -64,6 +65,7 @@ export async function unmergeProposal({
   }
 
   return {
+    relationshipId: relationship.id,
     processInstanceId: source.processInstanceId,
     sourceProposalId: source.proposalId,
     targetProposalId: relationship.targetProposalId,

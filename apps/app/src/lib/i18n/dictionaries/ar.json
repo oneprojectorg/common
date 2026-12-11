@@ -117,6 +117,8 @@
     "postLikedSummary": "<name>{reactorName}</name> أُعجب بمنشورك",
     "postReactedSummary": "<name>{reactorName}</name> تفاعل مع منشورك",
     "proposalCommentSummary": "<name>{commenterName}</name> علّق على <title>{proposalTitle}</title>",
+    "proposalMergedIntoYoursSummary": "دُمج <source>{sourceTitle}</source> في مقترحك <target>{targetTitle}</target>",
+    "proposalMergedSummary": "دُمج مقترحك <source>{sourceTitle}</source> في <target>{targetTitle}</target>",
     "proposalReviewedSummary": "راجعت <title>{proposalTitle}</title>",
     "reviewAgainAction": "مراجعة مرة أخرى",
     "reviseProposalAction": "مراجعة المقترح",

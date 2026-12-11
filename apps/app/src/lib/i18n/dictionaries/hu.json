@@ -117,6 +117,8 @@
     "postLikedSummary": "<name>{reactorName}</name> kedvelte a bejegyzését",
     "postReactedSummary": "<name>{reactorName}</name> reagált a bejegyzésére",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
+    "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> beolvadt az Ön javaslatába: <target>{targetTitle}</target>",
+    "proposalMergedSummary": "Az Ön javaslata (<source>{sourceTitle}</source>) beolvadt ebbe: <target>{targetTitle}</target>",
     "proposalReviewedSummary": "Ön értékelte: <title>{proposalTitle}</title>",
     "reviewAgainAction": "Újbóli értékelés",
     "reviseProposalAction": "Javaslat átdolgozása",
