@@ -33,7 +33,7 @@ export interface ProposalAdvancePayload {
   proposalId: string;
 }
 
-const transitionContextSchema = z.object({
+export const transitionContextSchema = z.object({
   actor: profileRefSchema.nullable(),
   processInstanceId: z.string(),
   processName: z.string(),
@@ -46,7 +46,7 @@ const transitionContextSchema = z.object({
   selectionPending: z.boolean(),
 });
 
-type TransitionContext = z.infer<typeof transitionContextSchema>;
+export type TransitionContext = z.infer<typeof transitionContextSchema>;
 
 const proposalAdvanceContextSchema = transitionContextSchema.extend({
   transitionProposalId: z.string(),
@@ -71,7 +71,7 @@ export const listTransitionProposalIds = async (
       )
   ).map(({ proposalId }) => proposalId);
 
-const getTransitionContext = async (
+export const getTransitionContext = async (
   transitionHistoryId: string,
 ): Promise<TransitionContext | null> => {
   const [row] = await db
@@ -141,7 +141,7 @@ const getTransitionContext = async (
   };
 };
 
-const skipTransition = ({
+export const skipTransition = ({
   processStatus,
   selectionPending,
 }: TransitionContext): string | null => {
@@ -154,7 +154,7 @@ const skipTransition = ({
   return null;
 };
 
-const withoutActor = async (
+export const withoutActor = async (
   actor: TransitionContext['actor'],
   recipients: ReadonlyArray<{ authUserId: string }>,
   category: VerbRecipient['category'],
