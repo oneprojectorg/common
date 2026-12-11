@@ -1,4 +1,5 @@
 import { InngestTestEngine } from '@inngest/test';
+import { recordVerbActivity, reviewRevisionSubmittedVerb } from '@op/common';
 import { db } from '@op/db/client';
 import {
   ProposalReviewAssignmentStatus,
@@ -92,6 +93,52 @@ describe.concurrent('handleRevisionSubmitted', () => {
     });
     expect(await rowsFor(reviewers[0]!.authUserId)).toEqual([]);
     expect(await rowsFor(reviewers[1]!.authUserId)).toHaveLength(1);
+  });
+
+  it('skips a reviewer who completes the review after the activity is recorded', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { event, reviewers, firstAssignmentId } = await seedResubmission(
+      task,
+      onTestFinished,
+    );
+
+    const { result } = await new InngestTestEngine({
+      function: handleRevisionSubmitted,
+    }).execute({
+      events: [event],
+      steps: [
+        {
+          id: `${firstAssignmentId}:record-activity`,
+          handler: async () => {
+            const recorded = await recordVerbActivity({
+              definition: reviewRevisionSubmittedVerb,
+              payload: {
+                assignmentId: firstAssignmentId,
+                proposalId: event.data.proposalId,
+                sourceProfileId: event.data.sourceProfileId,
+              },
+              idempotencyKey: deriveIdempotencyKey(event.id, firstAssignmentId),
+            });
+            await db
+              .update(proposalReviewAssignments)
+              .set({ status: ProposalReviewAssignmentStatus.COMPLETED })
+              .where(eq(proposalReviewAssignments.id, firstAssignmentId));
+            return recorded;
+          },
+        },
+      ],
+    });
+
+    expect(result).toEqual({
+      message: '1 resubmission notification(s) recorded',
+    });
+    const [firstRows, secondRows] = await Promise.all(
+      reviewers.map(({ authUserId }) => rowsFor(authUserId)),
+    );
+    expect(firstRows).toEqual([]);
+    expect(secondRows).toHaveLength(1);
   });
 
   it('derives a stable key per event and assignment', () => {
