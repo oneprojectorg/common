@@ -2,6 +2,7 @@
 
 import type { NotificationEncoded } from '@op/api/encoders';
 import { RejectionReason } from '@op/common/client';
+import { useFormatter } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -45,6 +46,10 @@ export const NotificationRowContent = ({
       return <PhaseTransitionedRow snapshot={notification.snapshot} />;
     case 'proposal/advanced':
       return <ProposalAdvancedRow snapshot={notification.snapshot} />;
+    case 'decision/results-notified':
+      return <ResultsAnnouncedRow snapshot={notification.snapshot} />;
+    case 'proposal/result-announced':
+      return <ProposalResultRow snapshot={notification.snapshot} />;
     case 'review/reminder-requested':
       return (
         <ReviewReminderRow
@@ -410,6 +415,61 @@ const ProposalAdvancedRow = ({
         phase: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
         process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
       })}
+    </span>
+  );
+};
+
+const ResultsAnnouncedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'decision/results-notified' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <span className="text-label">
+      {t.rich('resultsAnnouncedSummary', {
+        processName: snapshot.processName,
+        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
+  );
+};
+
+const ProposalResultRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'proposal/result-announced' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+  const format = useFormatter();
+  const tags = {
+    proposalTitle: snapshot.proposalTitle,
+    processName: snapshot.processName,
+    title: (chunks: ReactNode) => <bdi className="font-medium">{chunks}</bdi>,
+    process: (chunks: ReactNode) => <bdi className="font-medium">{chunks}</bdi>,
+  };
+
+  return (
+    <span className="text-label">
+      {snapshot.outcome === 'notSelected'
+        ? t.rich('proposalNotSelectedSummary', tags)
+        : snapshot.amount === null
+          ? t.rich('proposalSelectedSummary', tags)
+          : t.rich('proposalSelectedAwardSummary', {
+              ...tags,
+              amount: format.number(snapshot.amount, {
+                style: 'currency',
+                currency: snapshot.currency,
+                minimumFractionDigits: 0,
+              }),
+            })}
     </span>
   );
 };

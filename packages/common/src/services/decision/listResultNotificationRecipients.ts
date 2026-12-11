@@ -61,15 +61,42 @@ type AnnouncedSelection =
   | { ok: true; allocatedByProposalId: Map<string, string | null> }
   | { ok: false; reason: 'resultRetired' };
 
+export interface ResultOutcome {
+  proposal: {
+    id: string;
+    profileId: string;
+    proposalData: unknown;
+    profile: { name: string };
+  };
+  // `undefined`: not selected. `null`: selected without an amount.
+  allocated: string | null | undefined;
+}
+
+export type ListResultOutcomesResult =
+  | {
+      ok: true;
+      processTitle: string;
+      processProfileSlug: string;
+      publishesResults: boolean;
+      phase: string;
+      processCurrency: string;
+      messages: ResultNotificationMessages | undefined;
+      outcomes: Array<ResultOutcome>;
+    }
+  | {
+      ok: false;
+      reason: 'resultRetired' | 'transitionReverted' | 'noRecipients';
+    };
+
 /**
- * Who hears how the decision went, and the copy they need.
+ * Which proposals the announcement covers, and how each one fared.
  *
  * Addresses the exact `decision_process_results` row that was published rather
  * than the latest successful one: `revertPhase` retires rows by flipping
  * `success`, and re-resolving after a revert would read an empty selection set
  * and tell every author they were not selected.
  */
-export async function listResultNotificationRecipients({
+export async function listResultOutcomes({
   processInstanceId,
   processResultId,
   transitionHistoryId,
@@ -80,7 +107,7 @@ export async function listResultNotificationRecipients({
   transitionHistoryId: string;
   /** The phase whose membership defines the not-selected audience. */
   previousPhaseId: string;
-}): Promise<ListResultNotificationRecipientsResult> {
+}): Promise<ListResultOutcomesResult> {
   const publishesResults = processResultId !== undefined;
   const [selection, instance, composed] = await Promise.all([
     publishesResults
@@ -113,12 +140,6 @@ export async function listResultNotificationRecipients({
     );
   }
 
-  if (!composed.messages) {
-    throw new CommonError(
-      `Transition ${transitionHistoryId} carries no author notifications`,
-    );
-  }
-
   const { allocatedByProposalId } = selection;
   const candidateIds = await getProposalIdsForPhase({
     instance,
@@ -137,14 +158,55 @@ export async function listResultNotificationRecipients({
     return { ok: false, reason: 'noRecipients' };
   }
 
-  const proposals = await db.query.proposals.findMany({
-    where: { id: { in: proposalIds } },
-    with: { profile: true },
-  });
+  const [proposals, phases] = await Promise.all([
+    db.query.proposals.findMany({
+      where: { id: { in: proposalIds } },
+      with: { profile: true },
+    }),
+    getPhases({ instance }),
+  ]);
 
-  const reachable = proposals.filter(isProposalReachable);
+  return {
+    ok: true,
+    processTitle: instance.name,
+    processProfileSlug: instance.profile.slug,
+    publishesResults,
+    phase:
+      phases.find(({ phaseId }) => phaseId === composed.toStateId)?.name ?? '',
+    processCurrency: getTemplateBudgetCurrency(
+      readProposalTemplate(instance.instanceData),
+    ),
+    messages: composed.messages,
+    outcomes: proposals.filter(isProposalReachable).map((proposal) => ({
+      proposal,
+      allocated: allocatedByProposalId.get(proposal.id),
+    })),
+  };
+}
+
+/** Who hears how the decision went, and the copy they need. */
+export async function listResultNotificationRecipients(input: {
+  processInstanceId: string;
+  processResultId?: string;
+  transitionHistoryId: string;
+  previousPhaseId: string;
+}): Promise<ListResultNotificationRecipientsResult> {
+  const resolved = await listResultOutcomes(input);
+
+  if (!resolved.ok) {
+    return resolved;
+  }
+
+  const { messages, outcomes, phase, processCurrency } = resolved;
+
+  if (!messages) {
+    throw new CommonError(
+      `Transition ${input.transitionHistoryId} carries no author notifications`,
+    );
+  }
+
   const audiences = await listMemberProfileRecipientsByProfile(
-    reachable.map(({ profileId }) => profileId),
+    outcomes.map(({ proposal }) => proposal.profileId),
   );
   const enabledAuthUserIds = new Set(
     (
@@ -159,17 +221,10 @@ export async function listResultNotificationRecipients({
     [...audiences.values()].flat().map(({ authUserId }) => authUserId),
   );
 
-  const phase =
-    (await getPhases({ instance })).find(
-      ({ phaseId }) => phaseId === composed.toStateId,
-    )?.name ?? '';
-  const processCurrency = getTemplateBudgetCurrency(
-    readProposalTemplate(instance.instanceData),
-  );
-  const recipients = reachable.flatMap((proposal) =>
+  const recipients = outcomes.flatMap(({ proposal, allocated }) =>
     toRecipients({
       proposal,
-      allocated: allocatedByProposalId.get(proposal.id),
+      allocated,
       audience: (audiences.get(proposal.profileId) ?? []).filter(
         ({ authUserId }) => enabledAuthUserIds.has(authUserId),
       ),
@@ -194,10 +249,10 @@ export async function listResultNotificationRecipients({
   return {
     ok: true,
     notification: {
-      processTitle: instance.name,
-      processProfileSlug: instance.profile.slug,
-      publishesResults,
-      messages: composed.messages,
+      processTitle: resolved.processTitle,
+      processProfileSlug: resolved.processProfileSlug,
+      publishesResults: resolved.publishesResults,
+      messages,
       recipients,
     },
   };
