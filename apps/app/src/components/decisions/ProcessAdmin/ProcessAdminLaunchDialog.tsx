@@ -161,8 +161,13 @@ export function ProcessAdminLaunchDialog({
       },
       // The form comes back once it re-renders; the button held focus before the launch.
       {
-        onError: () =>
-          requestAnimationFrame(() => launchButtonRef.current?.focus()),
+        onError: (error) => {
+          requestAnimationFrame(() => launchButtonRef.current?.focus());
+          // Another tab may have changed what blocks a launch; reload so the Launch button shows why.
+          if (getHttpStatus(error) === 400) {
+            void utils.decision.getDecisionBySlug.invalidate({ slug });
+          }
+        },
       },
     );
   };
