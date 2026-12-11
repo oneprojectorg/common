@@ -2,7 +2,7 @@
 
 import { useIsBelow } from './useIsBelow';
 
-/** True below `sm` (640px), the app's phone/desktop split. */
+/** Not `@op/sense/hooks/use-mobile`, which splits at 768px. */
 export function useIsMobile(): boolean {
   return useIsBelow('sm');
 }
