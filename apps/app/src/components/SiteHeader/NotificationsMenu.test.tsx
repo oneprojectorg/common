@@ -873,6 +873,67 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a follow of the reader and links to the follower', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'profile/followed',
+            category: 'thingsYouFollow',
+            href: '/profile/ada',
+            snapshot: {
+              followerName: 'Ada',
+              followerSlug: 'ada',
+              followedOrgName: null,
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Ada followed you/,
+    });
+    expect(row.getAttribute('href')).toBe('/profile/ada');
+  });
+
+  it('renders a follow of an org with the org name', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'profile/followed',
+            category: 'thingsYouFollow',
+            href: '/profile/ada',
+            snapshot: {
+              followerName: 'Ada',
+              followerSlug: 'ada',
+              followedOrgName: 'Tree Trust',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('link', { name: /Ada followed Tree Trust/ }),
+    ).toBeTruthy();
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {

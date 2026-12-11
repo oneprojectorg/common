@@ -123,6 +123,8 @@
     "postFlaggedSummary": "Sua publicação foi sinalizada e está oculta",
     "postLikedSummary": "<name>{reactorName}</name> curtiu sua publicação",
     "postReactedSummary": "<name>{reactorName}</name> reagiu à sua publicação",
+    "profileFollowedOrgSummary": "<name>{followerName}</name> começou a seguir <org>{orgName}</org>",
+    "profileFollowedSummary": "<name>{followerName}</name> começou a seguir você",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> convidou você para participar de <profile>{profileName}</profile>",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> avançou para <phase>{phaseName}</phase> em <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
