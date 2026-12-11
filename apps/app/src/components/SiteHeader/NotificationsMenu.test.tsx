@@ -13,6 +13,7 @@ const {
   markReadMutate,
   acceptInviteMutate,
   declineInviteMutate,
+  invalidateDecisionProfiles,
 } = vi.hoisted(() => ({
   listQuery: vi.fn(),
   unreadCountQuery: vi.fn(),
@@ -20,6 +21,7 @@ const {
   markReadMutate: vi.fn(),
   acceptInviteMutate: vi.fn(),
   declineInviteMutate: vi.fn(),
+  invalidateDecisionProfiles: vi.fn(),
 }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
@@ -32,6 +34,9 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({
       notifications: { invalidate: vi.fn() },
       account: { listUserInvites: { invalidate: vi.fn() } },
+      decision: {
+        listDecisionProfiles: { invalidate: invalidateDecisionProfiles },
+      },
     }),
     profile: {
       acceptInvite: {
@@ -775,6 +780,23 @@ describe('NotificationsMenu', () => {
       { inviteId: '5f1c3a52-6d0e-4b7a-9c1f-2a8e4d6b7c90' },
       expect.anything(),
     );
+  });
+
+  it('refreshes the decision list once an invite is accepted', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+    acceptInviteMutate.mockImplementationOnce(
+      (_input: unknown, options: { onSuccess: () => void }) =>
+        options.onSuccess(),
+    );
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: en.Accept }));
+
+    expect(invalidateDecisionProfiles).toHaveBeenCalled();
   });
 
   it('offers no answer once the invite is resolved', async () => {
