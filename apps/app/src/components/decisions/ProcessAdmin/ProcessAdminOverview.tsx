@@ -107,13 +107,15 @@ export function ProcessAdminOverview({
         ),
       }}
     >
-      <Suspense fallback={<ProcessAdminOverviewSkeleton />}>
-        <ProcessAdminOverviewSuspense
-          slug={slug}
-          isOpen={isOpen}
-          aboutSlot={aboutSlot}
-        />
-      </Suspense>
+      <AboutDraftProvider>
+        <Suspense fallback={<ProcessAdminOverviewSkeleton />}>
+          <ProcessAdminOverviewSuspense
+            slug={slug}
+            isOpen={isOpen}
+            aboutSlot={aboutSlot}
+          />
+        </Suspense>
+      </AboutDraftProvider>
     </APIErrorBoundary>
   );
 }
@@ -157,64 +159,62 @@ function ProcessAdminOverviewSuspense({
 
   return (
     <LaunchHandoffContext value={launch.handoff}>
-      <AboutDraftProvider>
-        <ProcessAdminFrame
-          slug={slug}
-          process={{ name: decisionProfile.name, instance }}
-          launchedFrom={
-            draft
-              ? { slug: draftSlug, instance: draft.processInstance }
-              : undefined
-          }
-          isBusy={launch.isWaiting}
+      <ProcessAdminFrame
+        slug={slug}
+        process={{ name: decisionProfile.name, instance }}
+        launchedFrom={
+          draft
+            ? { slug: draftSlug, instance: draft.processInstance }
+            : undefined
+        }
+        isBusy={launch.isWaiting}
+      >
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex flex-col outline-none"
         >
-          <main
-            ref={mainRef}
-            tabIndex={-1}
-            className="flex flex-col outline-none"
-          >
-            <ProcessAdminHero
+          <ProcessAdminHero
+            slug={slug}
+            name={decisionProfile.name}
+            instance={instance}
+            status={status}
+            isOpen={isOpen}
+            canManage={canManage}
+          />
+          <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
+            <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
+              <ProcessAdminPhaseRail
+                slug={slug}
+                instance={instance}
+                phases={instance.phases}
+                currentStateId={instance.currentStateId}
+                templates={instance.instanceData}
+                developPlaceholder={getInstanceDevelopPlaceholder(instance)}
+                isOpen={isOpen}
+                status={status}
+                canManage={canManage}
+                isLaunching={launch.isPlaying}
+              />
+              {instance.profileId ? (
+                <ProcessAdminPinnedResources
+                  profileId={instance.profileId}
+                  canManage={canManage}
+                />
+              ) : null}
+            </div>
+            <ProcessAdminAboutSection
               slug={slug}
-              name={decisionProfile.name}
-              instance={instance}
+              instanceId={instance.id}
               status={status}
-              isOpen={isOpen}
+              body={instance.instanceData.overview?.body}
+              description={instance.description}
+              aboutSlot={aboutSlot}
               canManage={canManage}
             />
-            <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
-              <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
-                <ProcessAdminPhaseRail
-                  slug={slug}
-                  instance={instance}
-                  phases={instance.phases}
-                  currentStateId={instance.currentStateId}
-                  templates={instance.instanceData}
-                  developPlaceholder={getInstanceDevelopPlaceholder(instance)}
-                  isOpen={isOpen}
-                  status={status}
-                  canManage={canManage}
-                  isLaunching={launch.isPlaying}
-                />
-                {instance.profileId ? (
-                  <ProcessAdminPinnedResources
-                    profileId={instance.profileId}
-                    canManage={canManage}
-                  />
-                ) : null}
-              </div>
-              <ProcessAdminAboutSection
-                slug={slug}
-                instanceId={instance.id}
-                status={status}
-                body={instance.instanceData.overview?.body}
-                description={instance.description}
-                aboutSlot={aboutSlot}
-                canManage={canManage}
-              />
-            </div>
-          </main>
-        </ProcessAdminFrame>
-      </AboutDraftProvider>
+          </div>
+        </main>
+      </ProcessAdminFrame>
     </LaunchHandoffContext>
   );
 }

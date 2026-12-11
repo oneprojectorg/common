@@ -2,9 +2,9 @@
 
 import {
   type ReactNode,
+  type RefObject,
   createContext,
   use,
-  useCallback,
   useMemo,
   useRef,
   useState,
@@ -14,8 +14,8 @@ type AboutDraft = {
   /** Whether the draft About editor holds text; undefined until the admin edits it. */
   hasText: boolean | undefined;
   setHasText: (hasText: boolean | undefined) => void;
-  flush: () => void;
-  setFlush: (flush: (() => void) | null) => void;
+  /** Sends an About edit still waiting out its save delay. */
+  flushRef: RefObject<(() => void) | null>;
 };
 
 const AboutDraftContext = createContext<AboutDraft | null>(null);
@@ -23,14 +23,7 @@ const AboutDraftContext = createContext<AboutDraft | null>(null);
 export function AboutDraftProvider({ children }: { children: ReactNode }) {
   const [hasText, setHasText] = useState<boolean>();
   const flushRef = useRef<(() => void) | null>(null);
-  const flush = useCallback(() => flushRef.current?.(), []);
-  const setFlush = useCallback((next: (() => void) | null) => {
-    flushRef.current = next;
-  }, []);
-  const value = useMemo(
-    () => ({ hasText, setHasText, flush, setFlush }),
-    [hasText, flush, setFlush],
-  );
+  const value = useMemo(() => ({ hasText, setHasText, flushRef }), [hasText]);
 
   return <AboutDraftContext value={value}>{children}</AboutDraftContext>;
 }

@@ -86,14 +86,16 @@ export function DraftAbout({
       ),
     DRAFT_SAVE_DELAY_MS,
   );
+  const { setHasText, flushRef } = useAboutDraft();
   // Navigating away inside the app within the pause still sends the last edit.
-  useEffect(() => () => void saveAfterPause.flush(), [saveAfterPause]);
-  const { setHasText, setFlush } = useAboutDraft();
   useEffect(() => {
-    setFlush(() => saveAfterPause.flush());
-    return () => setFlush(null);
-  }, [setFlush, saveAfterPause]);
-  useEffect(() => () => setHasText(undefined), [setHasText]);
+    flushRef.current = () => saveAfterPause.flush();
+    return () => {
+      saveAfterPause.flush();
+      flushRef.current = null;
+      setHasText(undefined);
+    };
+  }, [saveAfterPause, flushRef, setHasText]);
 
   const statusLabels: Record<DraftSaveStatus, string> = {
     idle: '',

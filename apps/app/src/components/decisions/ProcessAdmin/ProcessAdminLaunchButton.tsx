@@ -66,7 +66,7 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
         onLaunch={
           hint === null
             ? () => {
-                aboutDraft.flush();
+                aboutDraft.flushRef.current?.();
                 setIsDialogOpen(true);
               }
             : undefined
