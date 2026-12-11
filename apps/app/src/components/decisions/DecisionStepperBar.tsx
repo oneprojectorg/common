@@ -8,8 +8,6 @@ interface DecisionStepperBarProps {
   phases: ProcessPhase[];
   currentStateId: string;
   instanceId: string;
-  /** Decision slug the admin lands on after an advance. Omit to stay on the current page. */
-  decisionSlug?: string;
   isAdmin?: boolean;
   /** Names the skipped placeholder in the advance confirmation. Omit when the process has none. */
   developPlaceholder?: DevelopPlaceholderState | null;
@@ -23,7 +21,6 @@ export function DecisionStepperBar({
   phases,
   currentStateId,
   instanceId,
-  decisionSlug,
   isAdmin,
   developPlaceholder,
 }: DecisionStepperBarProps) {
@@ -34,7 +31,6 @@ export function DecisionStepperBar({
           phases={phases}
           currentStateId={currentStateId}
           instanceId={instanceId}
-          decisionSlug={decisionSlug}
           isAdmin={isAdmin}
           developPlaceholder={developPlaceholder}
           className="mx-auto"

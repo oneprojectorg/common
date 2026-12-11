@@ -74,7 +74,9 @@ describe('AdvancePhaseConfirm', () => {
     await confirmAdvance();
 
     expect(push).toHaveBeenCalledWith('/decisions/community-fund/current');
-    expect(refresh).toHaveBeenCalled();
+    expect(push.mock.invocationCallOrder[0]).toBeLessThan(
+      refresh.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it('stays on the page and refreshes it when the decision slug is not known', async () => {

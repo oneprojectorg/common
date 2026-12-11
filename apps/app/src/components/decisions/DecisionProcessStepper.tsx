@@ -15,7 +15,6 @@ export function DecisionProcessStepper({
   phases,
   currentStateId,
   instanceId,
-  decisionSlug,
   isAdmin,
   developPlaceholder,
   className = '',
@@ -23,8 +22,6 @@ export function DecisionProcessStepper({
   phases: ProcessPhase[];
   currentStateId: string;
   instanceId: string;
-  /** Decision slug the admin lands on after an advance. Omit to stay on the current page. */
-  decisionSlug?: string;
   isAdmin?: boolean;
   /** Names the skipped placeholder in the advance confirmation. Omit when the process has none. */
   developPlaceholder?: DevelopPlaceholderState | null;
@@ -66,7 +63,6 @@ export function DecisionProcessStepper({
 
   const { requestAdvance, advanceConfirm } = useAdvancePhase({
     instanceId,
-    decisionSlug,
     currentPhaseId: currentStateId,
     nextPhaseId,
     currentPhaseName,

@@ -67,7 +67,8 @@ export function AdvancePhaseConfirm({
             })
           : undefined,
       });
-      // The current phase page shows the admin the selections the new phase needs.
+      // The current phase page shows the admin the selections the new phase
+      // needs. The refresh also refetches the shared layout, which a push keeps.
       if (decisionSlug) {
         router.push(`/decisions/${decisionSlug}/current`);
       }
