@@ -1,5 +1,10 @@
-import { profileInvitedVerb, recordVerbActivity } from '@op/common';
+import {
+  getNotificationChannels,
+  profileInvitedVerb,
+  recordVerbActivity,
+} from '@op/common';
 import { Events, inngest } from '@op/events';
+import { realtime } from '@op/realtime/server';
 
 import { deriveIdempotencyKey } from './deriveIdempotencyKey';
 import { fanOutUnlessClosed } from './runVerbPipeline';
@@ -17,8 +22,9 @@ export const handleProfileInvitesSent = inngest.createFunction(
     const { inviteIds } = invitesSentIdsSchema.parse(event.data);
 
     // One step for every invite, so a large batch stays under the step limit.
-    const inserted = await step.run('record-invites', async () => {
+    const written = await step.run('record-invites', async () => {
       let total = 0;
+      const notifiedAuthUserIds: Array<string> = [];
       for (const inviteId of inviteIds) {
         const payload = { inviteId };
         const recorded = await recordVerbActivity({
@@ -40,10 +46,28 @@ export const handleProfileInvitesSent = inngest.createFunction(
           recipients,
         });
         total += result.inserted;
+        if (result.inserted > 0) {
+          notifiedAuthUserIds.push(
+            ...recipients.map(({ authUserId }) => authUserId),
+          );
+        }
       }
-      return total;
+      return { inserted: total, notifiedAuthUserIds };
     });
 
-    return { message: `${inserted} invite notification(s) recorded` };
+    if (written.notifiedAuthUserIds.length > 0) {
+      await step.run('publish-invites', () =>
+        realtime.publishMany(
+          getNotificationChannels({
+            authUserIds: written.notifiedAuthUserIds,
+          }),
+          { mutationId: crypto.randomUUID() },
+        ),
+      );
+    }
+
+    return {
+      message: `${written.inserted} invite notification(s) recorded`,
+    };
   },
 );
