@@ -2545,7 +2545,8 @@
         "blockedMissingTitle": "Impossible de réordonner les phases",
         "blockedMissingBody": "La phase en cours est introuvable. Placez d’abord la décision dans une phase existante.",
         "planStale": "Les phases ont changé pendant que vous décidiez : ce déplacement n’a pas été appliqué. Réessayez."
-      }
+      },
+      "allowMultipleCategoriesLabel": "Autoriser la sélection de plusieurs catégories"
     }
   },
   "loadingProgress": "En train de charger…",

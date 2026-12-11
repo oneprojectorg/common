@@ -2545,7 +2545,8 @@
         "blockedMissingTitle": "Não é possível reordenar as fases",
         "blockedMissingBody": "A fase atual está faltando. Primeiro mova a decisão para uma fase existente.",
         "planStale": "As fases mudaram enquanto você decidia, então esse movimento não foi aplicado. Tente de novo."
-      }
+      },
+      "allowMultipleCategoriesLabel": "Permitir selecionar várias categorias"
     }
   },
   "loadingProgress": "Carregando...",

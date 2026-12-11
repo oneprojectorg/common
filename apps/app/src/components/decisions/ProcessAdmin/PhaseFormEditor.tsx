@@ -39,6 +39,7 @@ import {
   reorderFields,
   setBudgetCurrency,
   setBudgetMaximum,
+  setCategoryMultiple,
   setCategoryOptions,
   setFieldRequired,
   updateFieldDescription,
@@ -277,6 +278,16 @@ export function PhaseFormEditor({
                       onNewComplete={clearNewField}
                       onOptionsChange={(labels) =>
                         edit((current) => setCategoryOptions(current, labels))
+                      }
+                      onRequiredChange={(isRequired) =>
+                        edit((current) =>
+                          setFieldRequired(current, field.id, isRequired),
+                        )
+                      }
+                      onMultipleChoiceChange={(isMultipleChoice) =>
+                        edit((current) =>
+                          setCategoryMultiple(current, isMultipleChoice),
+                        )
                       }
                       onRemove={() => remove(field.id)}
                     />

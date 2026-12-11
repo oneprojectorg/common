@@ -2545,7 +2545,8 @@
         "blockedMissingTitle": "A szakaszok nem rendezhetők át",
         "blockedMissingBody": "A jelenlegi szakasz hiányzik. Előbb helyezze a döntést egy létező szakaszba.",
         "planStale": "A szakaszok megváltoztak, amíg döntött, ezért az áthelyezés nem történt meg. Próbálja újra."
-      }
+      },
+      "allowMultipleCategoriesLabel": "Több kategória kiválasztásának engedélyezése"
     }
   },
   "loadingProgress": "Betöltés...",

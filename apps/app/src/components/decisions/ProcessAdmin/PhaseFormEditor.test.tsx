@@ -53,8 +53,6 @@ Element.prototype.scrollIntoView = () => {};
 
 const processCategories: CategorySettings = {
   labels: ['Parks', 'Housing'],
-  allowMultiple: false,
-  requireSelection: true,
 };
 
 function Harness({
@@ -916,26 +914,84 @@ describe('PhaseFormEditor', () => {
     ]);
   });
 
-  it('keeps several categories selectable when the process allows it', () => {
-    renderEditor({
-      categorySettings: { ...processCategories, allowMultiple: true },
-    });
+  it('shows a new category as required and taking one answer in its settings', () => {
+    renderEditor();
 
     addField('Category');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Option 2' }), {
-      target: { value: 'Homes' },
-    });
+    openSettings('Category');
 
+    expect(lastForm()?.properties?.category?.type).toEqual(['string', 'null']);
+    expect(
+      screen
+        .getByRole('switch', { name: /^Required/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(
+      screen
+        .getByRole('switch', {
+          name: 'Allow multiple categories to be selected',
+        })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+  });
+
+  it('switches a required category to several answers and back, keeping its options', () => {
+    renderEditor();
+
+    addField('Category');
+    openSettings('Category');
+    const multiple = screen.getByRole('switch', {
+      name: 'Allow multiple categories to be selected',
+    });
+    fireEvent.click(multiple);
+
+    expect(multiple.getAttribute('aria-checked')).toBe('true');
+    expect(lastForm()?.required).toContain('category');
     expect(lastForm()?.properties?.category).toMatchObject({
       type: 'array',
       minItems: 1,
       items: {
         oneOf: [
           { const: 'Parks', title: 'Parks' },
-          { const: 'Homes', title: 'Homes' },
+          { const: 'Housing', title: 'Housing' },
         ],
       },
     });
+
+    fireEvent.click(multiple);
+    expect(lastForm()?.required).toContain('category');
+    expect(lastForm()?.properties?.category).toMatchObject({
+      type: ['string', 'null'],
+      oneOf: [
+        { const: 'Parks', title: 'Parks' },
+        { const: 'Housing', title: 'Housing' },
+        { const: null, title: '' },
+      ],
+    });
+  });
+
+  it('asks for at least one answer from a several-answer category only while it is required', () => {
+    renderEditor();
+
+    addField('Category');
+    openSettings('Category');
+    fireEvent.click(
+      screen.getByRole('switch', {
+        name: 'Allow multiple categories to be selected',
+      }),
+    );
+    expect(lastForm()?.properties?.category).toHaveProperty('minItems', 1);
+
+    const required = screen.getByRole('switch', { name: /^Required/ });
+    fireEvent.click(required);
+    expect(required.getAttribute('aria-checked')).toBe('false');
+    expect(lastForm()?.required).not.toContain('category');
+    expect(lastForm()?.properties?.category).not.toHaveProperty('minItems');
+    expect(lastForm()?.properties?.category?.type).toBe('array');
+
+    fireEvent.click(required);
+    expect(lastForm()?.required).toContain('category');
+    expect(lastForm()?.properties?.category).toHaveProperty('minItems', 1);
   });
 
   it('keeps a saved category taking several answers when its options change', () => {
@@ -1002,16 +1058,6 @@ describe('PhaseFormEditor', () => {
     expect(
       describedText(screen.getByRole('textbox', { name: 'Option 1' })),
     ).toBe('Give each category a different name');
-  });
-
-  it('adds an optional category when the process does not require one', () => {
-    renderEditor({
-      categorySettings: { ...processCategories, requireSelection: false },
-    });
-
-    addField('Category');
-
-    expect(lastForm()?.required).not.toContain('category');
   });
 
   it('focuses the first option of a category it adds', () => {

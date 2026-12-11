@@ -194,10 +194,6 @@ function ProcessAdminPhasePageSuspense({
             labels: (instanceData.config?.categories ?? []).map(
               (category) => category.label,
             ),
-            allowMultiple:
-              instanceData.config?.allowMultipleCategories ?? false,
-            requireSelection:
-              instanceData.config?.requireCategorySelection ?? false,
           }}
           isDraft={isDraft}
           isCurrentPhase={

@@ -7,6 +7,7 @@ import { type TranslationKey, useTranslations } from '@/lib/i18n';
 import type { FieldView } from '../proposalTemplate';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
 import { AdminFieldCard } from './AdminFieldCard';
+import { AdminSettingSwitch } from './AdminFieldSettings';
 
 export function CategoryFieldCard({
   field,
@@ -15,6 +16,8 @@ export function CategoryFieldCard({
   isNew,
   onNewComplete,
   onOptionsChange,
+  onRequiredChange,
+  onMultipleChoiceChange,
   onRemove,
 }: {
   field: FieldView;
@@ -23,6 +26,8 @@ export function CategoryFieldCard({
   isNew: boolean;
   onNewComplete: () => void;
   onOptionsChange: (labels: string[]) => void;
+  onRequiredChange: (isRequired: boolean) => void;
+  onMultipleChoiceChange: (isMultipleChoice: boolean) => void;
   onRemove: () => void;
 }) {
   const t = useTranslations();
@@ -36,6 +41,20 @@ export function CategoryFieldCard({
       errors={errors}
       isNew={isNew}
       onNewComplete={onNewComplete}
+      settings={
+        <>
+          <AdminSettingSwitch
+            label={t('decisions.processBuilder.requiredLabel')}
+            checked={field.required}
+            onCheckedChange={onRequiredChange}
+          />
+          <AdminSettingSwitch
+            label={t('decisions.processAdmin.allowMultipleCategoriesLabel')}
+            checked={field.isMultipleChoice}
+            onCheckedChange={onMultipleChoiceChange}
+          />
+        </>
+      }
       onDelete={onRemove}
     >
       <AdminChoicesEditor

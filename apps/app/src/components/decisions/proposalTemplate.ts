@@ -58,8 +58,6 @@ export const CATEGORY_FIELD_KEY = 'category';
 
 export interface CategorySettings {
   labels: string[];
-  allowMultiple: boolean;
-  requireSelection: boolean;
 }
 
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
@@ -86,6 +84,7 @@ export interface FieldView {
   max?: number;
   maxLength?: number;
   isCurrency: boolean;
+  isMultipleChoice: boolean;
 }
 
 /** The budget is an amount at a fixed key, not a field type an admin can pick. */
@@ -310,6 +309,7 @@ export function getField(
     max: getFieldMax(template, fieldId),
     maxLength: getFieldSchema(template, fieldId)?.maxLength,
     isCurrency: getFieldIsCurrency(template, fieldId),
+    isMultipleChoice: getFieldSchema(template, fieldId)?.type === 'array',
   };
 }
 
@@ -630,7 +630,7 @@ export function renameField(
   return renameProperty(template, fromId, toId);
 }
 
-/** Adds the category with the process's choices, or one empty choice to fill in when it has none. */
+/** Adds a required single-answer category with the process's choices, or one empty choice to fill in when it has none. */
 export function addCategoryField(
   template: ProposalTemplateSchema,
   settings: CategorySettings,
@@ -638,9 +638,9 @@ export function addCategoryField(
 ): ProposalTemplateSchema {
   const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
   return setCategoryOptions(
-    setPropertyRequired(added, CATEGORY_FIELD_KEY, settings.requireSelection),
+    setPropertyRequired(added, CATEGORY_FIELD_KEY, true),
     settings.labels.length > 0 ? settings.labels : [''],
-    settings.allowMultiple,
+    false,
   );
 }
 
@@ -662,12 +662,33 @@ export function setCategoryOptions(
   );
 }
 
+export function setCategoryMultiple(
+  template: ProposalTemplateSchema,
+  allowMultiple: boolean,
+): ProposalTemplateSchema {
+  return setCategoryOptions(
+    template,
+    getCategoryLabels(template),
+    allowMultiple,
+  );
+}
+
 export function setFieldRequired(
   template: ProposalTemplateSchema,
   fieldId: string,
   required: boolean,
 ): ProposalTemplateSchema {
-  return setPropertyRequired(template, fieldId, required);
+  const next = setPropertyRequired(template, fieldId, required);
+  // A required multiple-choice category also needs its minItems rebuilt.
+  return fieldId === CATEGORY_FIELD_KEY
+    ? setCategoryOptions(next, getCategoryLabels(next))
+    : next;
+}
+
+function getCategoryLabels(template: ProposalTemplateSchema): string[] {
+  return getFieldOptions(template, CATEGORY_FIELD_KEY).map(
+    (option) => option.value,
+  );
 }
 
 // ---------------------------------------------------------------------------

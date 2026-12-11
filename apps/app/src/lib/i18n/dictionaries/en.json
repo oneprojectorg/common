@@ -2545,7 +2545,8 @@
         "blockedMissingTitle": "Phases can't be reordered",
         "blockedMissingBody": "The current phase is missing. Move the decision to an existing phase first.",
         "planStale": "The phases changed while you were deciding, so that move wasn't applied. Try it again."
-      }
+      },
+      "allowMultipleCategoriesLabel": "Allow multiple categories to be selected"
     }
   },
   "loadingProgress": "Loading...",
