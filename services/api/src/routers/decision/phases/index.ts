@@ -10,6 +10,7 @@ import { listPhaseInviteesRouter } from './listPhaseInvitees';
 import { removePhaseInviteeRouter } from './removePhaseInvitee';
 import { reorderPhasesRouter } from './reorderPhases';
 import { resendPhaseInviteRouter } from './resendPhaseInvite';
+import { sendPhaseInvitesRouter } from './sendPhaseInvites';
 import { updatePhaseRouter } from './updatePhase';
 
 export const phasesRouter = mergeRouters(
@@ -25,4 +26,5 @@ export const phasesRouter = mergeRouters(
   removePhaseInviteeRouter,
   resendPhaseInviteRouter,
   copyPhaseInviteesRouter,
+  sendPhaseInvitesRouter,
 );

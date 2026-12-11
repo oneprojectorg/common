@@ -182,6 +182,7 @@ describe('eligible reviewers of a named phase', () => {
         phaseId,
         email: account.email,
       });
+      await adminCaller.decision.sendPhaseInvites({ phaseId });
       await joinDecision({ decisionProfileId, email: account.email });
       const person = await db.query.users.findFirst({
         where: { authUserId: account.authUserId },

@@ -68,7 +68,11 @@ import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import { usePhaseInviteOnly, usePhaseInviteeCount } from './usePhaseInvitees';
+import {
+  usePhaseInviteOnly,
+  usePhaseInviteSend,
+  usePhaseInviteeCount,
+} from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
@@ -302,6 +306,16 @@ function PhaseEditor({
     hasBudgetField(draft.savedForm) &&
     !hasBudgetField(draft.values.form);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
+  // In a draft nothing is sent before the launch. A phase opened after people
+  // were added still sends: open access covers only members of the decision.
+  const invites = usePhaseInviteSend({
+    phaseId: phase.id,
+    enabled: canEdit && !isDraft,
+  });
+  const hasUnsentInvites = (invites.unsentCount ?? 0) > 0;
+  // A change of the list asks for a save at once, before the count of waiting invites is read again.
+  const isListChanged = canEdit && invites.isListChanged;
+  const hasListChanges = hasUnsentInvites || isListChanged;
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
@@ -323,6 +337,10 @@ function PhaseEditor({
     if (isBudgetFieldMissing || isWindowIncomplete) {
       return;
     }
+    if (!draft.isDirty) {
+      invites.send();
+      return;
+    }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
@@ -330,7 +348,12 @@ function PhaseEditor({
     const isMissingDates =
       !draft.values.window.startDate || !draft.values.window.endDate;
     draft.save({
+      // A failed save sends no invite.
       onSaved: () => {
+        // A count not read yet may hide people who wait.
+        if (invites.unsentCount !== 0 || isListChanged) {
+          invites.send();
+        }
         if (isOpenReviewsChange) {
           posthog.capture(
             'open_reviews_toggled',
@@ -422,6 +445,12 @@ function PhaseEditor({
     });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
+  } else if (invites.isSending) {
+    saveState = t('phaseInvitesSending');
+  } else if (hasUnsentInvites) {
+    saveState = t('phaseInvitesUnsent', { count: invites.unsentCount ?? 0 });
+  } else if (isListChanged) {
+    saveState = t('phaseUnsavedChanges');
   }
 
   return (
@@ -442,7 +471,7 @@ function PhaseEditor({
           <Button
             ref={updateButtonRef}
             disabled={
-              !draft.isDirty ||
+              (!draft.isDirty && !hasListChanges) ||
               isFormIncomplete ||
               isRubricInvalid ||
               isVotingIncomplete ||
@@ -450,7 +479,7 @@ function PhaseEditor({
             }
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            loading={draft.isSaving || isLeavingAfterSave}
+            loading={draft.isSaving || invites.isSending || isLeavingAfterSave}
             onClick={requestSave}
           >
             {isDraft ? tShared('Save') : tShared('Update')}

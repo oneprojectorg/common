@@ -107,6 +107,8 @@ export const createJoinedInvitee = async ({
     phaseId: phase.id,
     email: account.email,
   });
+  // A live decision invites the person only now; a draft already has.
+  await adminCaller.decision.sendPhaseInvites({ phaseId: phase.id });
   const caller = await joinDecision({
     decisionProfileId,
     email: account.email,

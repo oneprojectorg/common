@@ -17,9 +17,9 @@ import {
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
 /**
- * Adds a person to a phase and makes sure they are invited to the decision.
- * An email with no account waits on the phase until the person signs up and
- * joins the decision.
+ * Adds a person to a phase. A draft decision also queues their invite to it;
+ * a live one invites them on `sendPhaseInvites`. An email with no account
+ * waits on the phase until the person signs up and joins the decision.
  */
 export const addPhaseInvitee = async ({
   user,
@@ -35,8 +35,13 @@ export const addPhaseInvitee = async ({
   decisionProfileId: string;
   processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
-    await assertPhaseInviteeAdmin({ user, phaseId });
+  const {
+    phaseProfileId,
+    decisionProfileId,
+    processInstanceId,
+    isDraft,
+    permissions,
+  } = await assertPhaseInviteeAdmin({ user, phaseId });
 
   const normalizedEmail = email.toLowerCase();
   const invitedBy = await getIndividualProfileId(user.id);
@@ -116,12 +121,16 @@ export const addPhaseInvitee = async ({
     });
   }
 
-  // Outside the transaction: this sends an event. Adding again retries it.
-  await ensureReadOnlyDecisionInvites({
-    user,
-    decisionProfileId,
-    emails: [normalizedEmail],
-  });
+  // A draft queues the invite until launch. On a live decision
+  // `sendPhaseInvites` invites the person. Outside the transaction: adding
+  // again retries it.
+  if (isDraft) {
+    await ensureReadOnlyDecisionInvites({
+      user,
+      decisionProfileId,
+      emails: [normalizedEmail],
+    });
+  }
 
   const invitee = await readPhaseInvitee({
     phaseProfileId,

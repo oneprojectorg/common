@@ -257,6 +257,7 @@ describe.concurrent('gates of a phase, through the real procedures', () => {
       phaseId: phase.id,
       email: newcomer.email,
     });
+    await adminCaller.decision.sendPhaseInvites({ phaseId: phase.id });
 
     const { authUserId } = await newcomer.signUp();
     const caller = await createAuthenticatedCaller(newcomer.email);
@@ -293,6 +294,7 @@ describe.concurrent('gates of a phase, through the real procedures', () => {
       phaseId: phase.id,
       email: account.email,
     });
+    await adminCaller.decision.sendPhaseInvites({ phaseId: phase.id });
 
     const caller = await createAuthenticatedCaller(account.email);
     // A refusal is fine.

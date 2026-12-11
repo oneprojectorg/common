@@ -325,6 +325,7 @@ describe.concurrent('listPhaseInvitees', () => {
       {
         phaseId: emptyPhase.id,
         total: emptyEveryone.length,
+        added: 0,
         invited: 0,
         joined: emptyEveryone.length,
         inviteeCount: 0,
@@ -332,6 +333,7 @@ describe.concurrent('listPhaseInvitees', () => {
       {
         phaseId: phase.id,
         total: everyone.length,
+        added: 0,
         invited: 2,
         joined: everyone.length - 2,
         inviteeCount: 3,
