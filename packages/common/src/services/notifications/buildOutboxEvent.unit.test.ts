@@ -336,6 +336,7 @@ describe('buildOutboxEvent', () => {
     const payload = {
       followerProfileId: randomUUID(),
       followedProfileId: randomUUID(),
+      relationshipId: randomUUID(),
     };
 
     expect(

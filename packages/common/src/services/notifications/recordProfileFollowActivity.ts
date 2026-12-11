@@ -36,6 +36,7 @@ const followedProfile = alias(profiles, 'followed_profile');
 const getProfileFollowContext = async ({
   followerProfileId,
   followedProfileId,
+  relationshipId,
 }: ProfileFollowedPayload): Promise<ProfileFollowContext | null> => {
   const [row] = await db
     .select({
@@ -59,6 +60,7 @@ const getProfileFollowContext = async ({
     )
     .where(
       and(
+        eq(profileRelationships.id, relationshipId),
         eq(profileRelationships.sourceProfileId, followerProfileId),
         eq(profileRelationships.targetProfileId, followedProfileId),
         eq(

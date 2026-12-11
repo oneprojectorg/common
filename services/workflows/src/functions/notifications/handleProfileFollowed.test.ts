@@ -5,8 +5,14 @@ import {
   TestProfileUserDataManager,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { activities, notifications, profiles } from '@op/db/schema';
-import { eq } from 'drizzle-orm';
+import {
+  activities,
+  eventOutbox,
+  notifications,
+  profiles,
+} from '@op/db/schema';
+import { Events } from '@op/events';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { followProfile } from '../../../testing/profileFollowed';
@@ -169,5 +175,47 @@ describe.concurrent('handleProfileFollowed', () => {
     expect(
       (await listNotifications({ authUserId: followed.authUserId })).items,
     ).toEqual([]);
+  });
+
+  it('records one follow when the relay runs after a follow, an unfollow and a follow', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const target = {
+      authUserId: follower.authUserId,
+      followedProfileId: followed.userProfileId,
+      onTestFinished,
+    };
+    await followProfile(target);
+    await removeProfileRelationship({
+      targetProfileId: followed.userProfileId,
+      relationshipType: 'following',
+      authUserId: follower.authUserId,
+    });
+    await followProfile(target);
+    const outboxRows = await db
+      .select()
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.profileFollowed.name),
+          sql`${eventOutbox.payload}->>'followedProfileId' = ${followed.userProfileId}`,
+        ),
+      )
+      .orderBy(asc(eventOutbox.createdAt));
+    expect(outboxRows).toHaveLength(2);
+
+    for (const row of outboxRows) {
+      await run({
+        id: row.id,
+        name: Events.profileFollowed.name,
+        data: Events.profileFollowed.schema.parse(row.payload),
+      });
+    }
+
+    expect(await rowsFor(followed.authUserId)).toHaveLength(1);
   });
 });

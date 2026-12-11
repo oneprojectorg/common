@@ -106,6 +106,7 @@ describe.concurrent('addRelationship, for a follow of a person or an org', () =>
       {
         followerProfileId: sourceProfileId,
         followedProfileId: followed.userProfileId,
+        relationshipId: expect.any(String),
       },
     ]);
   });
@@ -125,7 +126,11 @@ describe.concurrent('addRelationship, for a follow of a person or an org', () =>
     });
 
     expect(await followedPayloads(profile.id)).toEqual([
-      { followerProfileId: sourceProfileId, followedProfileId: profile.id },
+      {
+        followerProfileId: sourceProfileId,
+        followedProfileId: profile.id,
+        relationshipId: expect.any(String),
+      },
     ]);
   });
 
