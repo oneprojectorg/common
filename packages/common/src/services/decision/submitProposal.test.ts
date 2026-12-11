@@ -1,5 +1,8 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
+import { eventOutbox } from '@op/db/schema';
+import { Events } from '@op/events';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { rejectProposal } from './rejectProposal';
@@ -176,5 +179,51 @@ describe.concurrent('submitProposal short codes', () => {
     );
 
     expect(codes).toEqual([101, 101]);
+  });
+});
+
+describe.concurrent('submitProposal outbox event', () => {
+  it('given a draft, when it is submitted twice, then one proposal/submitted row names the submitter', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const draft = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: `Submitted ${task.id}` },
+    });
+
+    await submitProposal({
+      data: { proposalId: draft.id },
+      authUserId: setup.user.id,
+    });
+    await expect(
+      submitProposal({
+        data: { proposalId: draft.id },
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toThrow();
+
+    const submitter = await db.query.users.findFirst({
+      where: { authUserId: setup.user.id },
+      columns: { profileId: true },
+    });
+    const rows = await db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.proposalSubmitted.name),
+          sql`${eventOutbox.payload}->>'proposalId' = ${draft.id}`,
+        ),
+      );
+    expect(rows.map(({ payload }) => payload)).toEqual([
+      { proposalId: draft.id, sourceProfileId: submitter!.profileId },
+    ]);
   });
 });

@@ -4,7 +4,8 @@ import { ProposalStatus } from '@op/db/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ValidationError } from '../../utils/error';
-import { assertProfileAccess } from '../assert';
+import { assertProfileAccess, assertUserByAuthId } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { hasDecisionBoundaries, resolveBoundary } from './resolveBoundary';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
 import { setProposalCategories } from './setProposalCategories';
@@ -46,6 +47,11 @@ vi.mock('@op/collab', () => ({
 
 vi.mock('../assert', () => ({
   assertProfileAccess: vi.fn(),
+  assertUserByAuthId: vi.fn(),
+}));
+
+vi.mock('../notifications/writeOutboxEvent', () => ({
+  writeOutboxEvent: vi.fn(),
 }));
 
 vi.mock('./lockProcessInstance', () => ({
@@ -80,6 +86,7 @@ vi.mock('./syncProposalProfileLocation', () => ({
 const mockFindFirst = vi.mocked(db.query.proposals.findFirst);
 const mockTransaction = vi.mocked(db.transaction);
 const mockAssertProfileAccess = vi.mocked(assertProfileAccess);
+const mockAssertUserByAuthId = vi.mocked(assertUserByAuthId);
 const mockResolveBoundary = vi.mocked(resolveBoundary);
 const mockHasDecisionBoundaries = vi.mocked(hasDecisionBoundaries);
 const mockResolveProposalTemplate = vi.mocked(resolveProposalTemplate);
@@ -91,6 +98,7 @@ const mockSetProposalCategories = vi.mocked(setProposalCategories);
 const mockSyncProposalProfileLocation = vi.mocked(syncProposalProfileLocation);
 
 const PROPOSAL_ID = 'proposal-1';
+const SUBMITTER_PROFILE_ID = 'submitter-profile-1';
 const PROFILE_ID = 'profile-1';
 const AUTH_USER_ID = 'user-1';
 const LOCATION = { lat: 39.96, lng: -82.99 };
@@ -136,6 +144,9 @@ describe('submitProposal — location/boundary enforcement', () => {
     vi.clearAllMocks();
     // Pass the authorization gate so execution reaches the location check.
     mockAssertProfileAccess.mockResolvedValue(undefined as never);
+    mockAssertUserByAuthId.mockResolvedValue({
+      profileId: SUBMITTER_PROFILE_ID,
+    } as never);
     // Template collects a location for all three cases below.
     mockResolveProposalTemplate.mockResolvedValue(locationTemplate());
   });
@@ -258,6 +269,14 @@ describe('submitProposal — location/boundary enforcement', () => {
       profileId: PROFILE_ID,
     });
     expect(result).toEqual(submitted);
+    expect(vi.mocked(writeOutboxEvent)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {
+          proposalId: PROPOSAL_ID,
+          sourceProfileId: SUBMITTER_PROFILE_ID,
+        },
+      }),
+    );
   });
 
   it('allows any location when no boundaries are configured (pin can go anywhere)', async () => {
