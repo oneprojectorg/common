@@ -3,13 +3,17 @@ import { collectPersonalData, parseProposalData } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
+  attachments,
   customFormSubmissions,
   customForms,
+  objectsInStorage,
+  postReactions,
   posts,
   ProposalStatus,
   proposals,
   users,
 } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -75,6 +79,36 @@ describe.concurrent('collectPersonalData', () => {
     return post;
   };
 
+  const writeAttachment = async (profileId: string, fileName: string) => {
+    const [storageObject] = await db
+      .insert(objectsInStorage)
+      .values({
+        bucketId: 'assets',
+        name: `personal-data-export-test/${randomUUID()}`,
+      })
+      .returning();
+
+    if (!storageObject) {
+      throw new Error('Test setup: failed to insert storage object');
+    }
+
+    const [attachment] = await db
+      .insert(attachments)
+      .values({
+        storageObjectId: storageObject.id,
+        fileName,
+        mimeType: 'text/plain',
+        profileId,
+      })
+      .returning();
+
+    if (!attachment) {
+      throw new Error('Test setup: failed to insert attachment');
+    }
+
+    return attachment;
+  };
+
   const createParticipant = async (
     testData: TestDecisionsDataManager,
     organization: { id: string },
@@ -138,6 +172,60 @@ describe.concurrent('collectPersonalData', () => {
     const file = await collectPersonalData({ authUserId: subject.authUserId });
 
     const exportedIds = file.posts.map(({ id }) => id);
+
+    expect(exportedIds).toContain(mine.id);
+    expect(exportedIds).not.toContain(theirs.id);
+  });
+
+  it('holds the subject’s reactions and none of another member’s', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const [subject, other] = await Promise.all([
+      createParticipant(testData, setup.organization, setup.instance.profileId),
+      createParticipant(testData, setup.organization, setup.instance.profileId),
+    ]);
+
+    // Both react to the same post, so only the reactor tells the rows apart.
+    const post = await writePost(other.profileId, 'theirs');
+
+    await db.insert(postReactions).values([
+      { postId: post.id, profileId: subject.profileId, reactionType: 'like' },
+      { postId: post.id, profileId: other.profileId, reactionType: 'heart' },
+    ]);
+
+    const file = await collectPersonalData({ authUserId: subject.authUserId });
+
+    expect(file.postReactions).toEqual([
+      expect.objectContaining({ postId: post.id, reactionType: 'like' }),
+    ]);
+  });
+
+  it('holds the subject’s attachments and none of another member’s', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const [subject, other] = await Promise.all([
+      createParticipant(testData, setup.organization, setup.instance.profileId),
+      createParticipant(testData, setup.organization, setup.instance.profileId),
+    ]);
+
+    const mine = await writeAttachment(subject.profileId, 'mine.txt');
+    const theirs = await writeAttachment(other.profileId, 'theirs.txt');
+
+    const file = await collectPersonalData({ authUserId: subject.authUserId });
+
+    const exportedIds = file.attachments.map(({ id }) => id);
 
     expect(exportedIds).toContain(mine.id);
     expect(exportedIds).not.toContain(theirs.id);
