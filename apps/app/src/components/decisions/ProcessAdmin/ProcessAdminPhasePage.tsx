@@ -502,7 +502,11 @@ function PhaseEditor({
       slug={slug}
       processName={processName}
       hasUnsavedChanges={draft.hasUnsentChanges}
-      onDiscard={draft.discard}
+      hasUnsavedListChange={isListChanged}
+      onDiscard={() => {
+        draft.discard();
+        invites.forgetListChange();
+      }}
       isSaving={draft.isSaving || isLeavingAfterSave}
       action={
         <div className="flex items-center gap-3">
@@ -751,6 +755,7 @@ function PhasePageFrame({
   processName,
   action,
   hasUnsavedChanges = false,
+  hasUnsavedListChange = false,
   onDiscard,
   isSaving = false,
   children,
@@ -760,6 +765,11 @@ function PhasePageFrame({
   processName?: string;
   action?: ReactNode;
   hasUnsavedChanges?: boolean;
+  /**
+   * The invite list changed since the last save. Back asks, but a reload does
+   * not: the list is already written, and invites that wait show after it.
+   */
+  hasUnsavedListChange?: boolean;
   onDiscard?: () => void;
   /** Set from a save's start until the page it leads to opens. */
   isSaving?: boolean;
@@ -795,7 +805,10 @@ function PhasePageFrame({
                     event.ctrlKey ||
                     event.shiftKey ||
                     event.altKey;
-                  if (hasUnsavedChanges && !opensElsewhere) {
+                  if (
+                    (hasUnsavedChanges || hasUnsavedListChange) &&
+                    !opensElsewhere
+                  ) {
                     event.preventDefault();
                     setIsConfirmingLeave(true);
                   }
