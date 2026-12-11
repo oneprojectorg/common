@@ -417,7 +417,7 @@ describe.concurrent('advancePhase', () => {
       task.id,
     );
     const caller = await createAuthenticatedCaller(setup.userEmail);
-    // As the process admin builds a voting phase: no pipeline until ranked voting is chosen.
+    // An admin-built voting phase has no pipeline.
     const [votingPhase] = await db
       .update(processPhases)
       .set({ data: sql`${processPhases.data} - 'selectionPipeline'` })
@@ -448,7 +448,7 @@ describe.concurrent('advancePhase', () => {
     if (result.conflict) {
       throw new Error('unreachable');
     }
-    // No budget set, and d (5 points) is not skipped as it is under a budget.
+    // Points: a 10, b 8, d 5, c 3.
     expect(result.selectedProposalIds).toEqual([a.id, b.id, d.id, c.id]);
 
     // The admin drops c.
