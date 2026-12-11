@@ -26,7 +26,7 @@ function Page({
     <div
       data-testid="scroller"
       ref={(element) => {
-        if (element && top) {
+        if (element) {
           element.scrollTop = top;
         }
         scrollRef.current = element;
