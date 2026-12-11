@@ -22,6 +22,9 @@ export const handlePhaseTransitioned = inngest.createFunction(
   ],
   async ({ event, step }) => {
     const { transitionHistoryId } = phaseTransitioned.schema.parse(event.data);
+    if (!transitionHistoryId) {
+      return { message: 'Event has no transition id; skipped' };
+    }
 
     const phase = await runVerbPipeline({
       step,

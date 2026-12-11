@@ -58,7 +58,12 @@ export const seedPhaseTransition = async (
   if (!outboxRow) {
     throw new Error('Seed failed: no outbox row for the phase move');
   }
-  const data = Events.phaseTransitioned.schema.parse(outboxRow.payload);
+  const parsed = Events.phaseTransitioned.schema.parse(outboxRow.payload);
+  const { transitionHistoryId } = parsed;
+  if (!transitionHistoryId) {
+    throw new Error('Seed failed: the phase move has no transition id');
+  }
+  const data = { ...parsed, transitionHistoryId };
   onTestFinished(async () => {
     await db
       .delete(activities)
@@ -81,5 +86,7 @@ export const seedPhaseTransition = async (
     },
     member,
     author,
+    adminAuthUserId: setup.user.id,
+    proposalId: proposal.id,
   };
 };
