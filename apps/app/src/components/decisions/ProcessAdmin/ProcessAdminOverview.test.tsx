@@ -582,6 +582,13 @@ const resultsPhase = {
   name: 'Results',
   rules: {},
 };
+const scrollArea = () => {
+  const area = screen.getByRole('main').parentElement;
+  if (!area) {
+    throw new Error('The page has no scroll area');
+  }
+  return area;
+};
 const launchButton = () =>
   screen.getByRole('button', { name: 'Launch process' });
 const openLaunchDialog = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -1581,14 +1588,8 @@ describe('ProcessAdminOverview', () => {
   it('opens the live process where the admin was scrolled to on the draft', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    window.history.replaceState(null, '', `/en/decisions/${SLUG}`);
     const { unmount } = renderOverview();
-    const scrollArea = () => {
-      const area = screen.getByRole('main').parentElement;
-      if (!area) {
-        throw new Error('The overview has no scroll area');
-      }
-      return area;
-    };
 
     const dialog = await openLaunchDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
@@ -1601,16 +1602,36 @@ describe('ProcessAdminOverview', () => {
       timeout: 2500,
     });
     unmount();
-    render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ProcessAdminOverview
-          slug="decision-community-fund"
-          isOpen={false}
-          aboutSlot={null}
-        />
-      </NextIntlClientProvider>,
+    window.history.replaceState(
+      null,
+      '',
+      '/en/decisions/decision-community-fund',
     );
+    renderOverview();
 
+    expect(scrollArea().scrollTop).toBe(640);
+  });
+
+  it('comes back where the admin left it on Back, and at the top by link', () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const overviewPath = `/en/decisions/${SLUG}`;
+    window.history.pushState(null, '', overviewPath);
+    const first = renderOverview();
+    scrollArea().scrollTop = 640;
+    fireEvent.scroll(scrollArea());
+    first.unmount();
+    window.history.pushState(null, '', editorHref(phase.slug));
+
+    window.history.pushState(null, '', overviewPath);
+    const byLink = renderOverview();
+    expect(scrollArea().scrollTop).toBe(0);
+    scrollArea().scrollTop = 640;
+    fireEvent.scroll(scrollArea());
+    byLink.unmount();
+
+    window.history.replaceState(null, '', overviewPath);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    renderOverview();
     expect(scrollArea().scrollTop).toBe(640);
   });
 

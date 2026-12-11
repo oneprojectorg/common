@@ -44,10 +44,10 @@ import {
   getProcessAdminStatus,
   isProcessOpen,
 } from './processAdminStatus';
+import { useAdminScrollKeep } from './useAdminScrollKeep';
 import { useCanManageProcess } from './useCanManageProcess';
 import { useCreatePhase } from './useCreatePhase';
 import { LaunchHandoffContext, useLaunchPlay } from './useLaunchPlay';
-import { useLaunchScrollKeep } from './useLaunchScrollKeep';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSaveInstance } from './useSaveInstance';
 
@@ -127,7 +127,7 @@ function ProcessAdminOverviewSuspense({
   const utils = trpc.useUtils();
   const mainRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const keepScroll = useLaunchScrollKeep({ slug: draftSlug, scrollRef });
+  const keepScroll = useAdminScrollKeep(scrollRef);
   const launch = useLaunchPlay({
     slug: draftSlug,
     onFocus: () => mainRef.current?.focus({ preventScroll: true }),
