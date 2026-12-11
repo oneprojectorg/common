@@ -1,5 +1,7 @@
 import {
   fanOutToRecipients,
+  getNotificationChannels,
+  getNotificationChannelsForSource,
   proposalSubmittedVerb,
   recordVerbActivity,
 } from '@op/common';
@@ -16,7 +18,7 @@ import {
 import { Events } from '@op/events';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '..';
 import {
@@ -167,5 +169,27 @@ describe('notifications for submitted proposals', () => {
       .where(eq(proposals.id, draft.id));
 
     expect((await authorCaller.notifications.list({})).items).toEqual([]);
+  });
+
+  it("names the admins' bells when a submission goes back to draft", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { draft, admin } = await seedSubmissionRow(task, onTestFinished);
+
+    const bells = await getNotificationChannelsForSource({
+      type: 'proposalSubmission',
+      ids: [draft.id],
+    });
+
+    expect(bells).toEqual(
+      expect.arrayContaining(
+        getNotificationChannels({ authUserIds: [admin.id] }),
+      ),
+    );
   });
 });

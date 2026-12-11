@@ -1,5 +1,9 @@
 import { invalidate } from '@op/cache';
-import { Channels, unsubmitDevelopedProposal } from '@op/common';
+import {
+  Channels,
+  getNotificationChannelsForSource,
+  unsubmitDevelopedProposal,
+} from '@op/common';
 import { proposalSchema } from '@op/common/client';
 import { waitUntil } from '@vercel/functions';
 
@@ -25,9 +29,15 @@ export const unsubmitDevelopedProposalRouter = router({
         }),
       );
 
+      const bells = await getNotificationChannelsForSource({
+        type: 'proposalSubmission',
+        ids: [proposal.id],
+      });
+
       ctx.registerMutationChannels([
         Channels.decisionProposals(proposal.processInstanceId),
         Channels.decisionProposal(proposal.processInstanceId, proposal.id),
+        ...bells,
       ]);
 
       return proposalSchema.parse(proposal);
