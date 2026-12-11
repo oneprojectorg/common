@@ -1,5 +1,5 @@
 import { InngestTestEngine } from '@inngest/test';
-import { addPhaseInvitee } from '@op/common';
+import { addPhaseInvitee, profileInvitedVerb } from '@op/common';
 import { db } from '@op/db/client';
 import {
   activities,
@@ -9,7 +9,7 @@ import {
   profiles,
 } from '@op/db/schema';
 import { eq, inArray } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { seedDecisionInvites } from '../../../testing/profileInvites';
 import { handleProfileInvitesSent } from './handleProfileInvitesSent';
@@ -142,5 +142,32 @@ describe.concurrent('handleProfileInvitesSent', () => {
     });
 
     expect(await activitiesFor([phaseInvite.id])).toEqual([]);
+  });
+});
+
+describe('handleProfileInvitesSent while the invite is answered', () => {
+  it('records no notification when the invite is revoked before the insert', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const seed = await seedDecisionInvites(task, onTestFinished);
+    const { resolveRecipients } = profileInvitedVerb;
+    const spy = vi
+      .spyOn(profileInvitedVerb, 'resolveRecipients')
+      .mockImplementation(async (context, payload) => {
+        const recipients = await resolveRecipients(context, payload);
+        if (payload.inviteId === seed.inviteeInviteId) {
+          await db
+            .delete(profileInvites)
+            .where(eq(profileInvites.id, seed.inviteeInviteId));
+        }
+        return recipients;
+      });
+    onTestFinished(() => spy.mockRestore());
+
+    const { result } = await run(seed.event);
+
+    expect(result).toEqual({ message: '0 invite notification(s) recorded' });
+    expect(await rowsFor(seed.invitee.authUserId)).toEqual([]);
   });
 });
