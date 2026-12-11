@@ -1,5 +1,7 @@
+import { trackEvent } from '@op/analytics';
 import type { CommonUser } from '@op/api/encoders';
 import { isSafeRedirectPath } from '@op/common/client';
+import { logger } from '@op/logging';
 import { headers } from 'next/headers';
 import { forbidden, redirect } from 'next/navigation';
 
@@ -32,8 +34,21 @@ export async function assertWalledGardenAccess(
   }
 
   if (!allowNonMembers && !user.isNetworkMember) {
+    await trackForbidden(user);
     forbidden();
   }
 
   return user;
+}
+
+async function trackForbidden(user: CommonUser) {
+  try {
+    await trackEvent({
+      distinctId: user.authUserId,
+      event: 'walled_garden_forbidden',
+      properties: { path: (await headers()).get('x-pathname') },
+    });
+  } catch (error) {
+    logger.warn('Failed to track a walled garden 403', { error });
+  }
 }
