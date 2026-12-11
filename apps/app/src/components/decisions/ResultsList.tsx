@@ -3,16 +3,7 @@
 import { formatAwardedAmount } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import type { ResultsDisplay } from '@op/common/client';
-import { Badge } from '@op/sense/Badge';
-import { Button } from '@op/sense/Button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@op/sense/Dialog';
+import { BadgeNumber } from '@op/sense/Badge';
 import {
   Empty,
   EmptyDescription,
@@ -60,7 +51,7 @@ export const ResultsList = ({
     }),
   ]);
 
-  const { items: proposals, total, isCountedByPoints } = instanceResults;
+  const { items: proposals, total } = instanceResults;
 
   if (!proposals || proposals.length === 0) {
     return <NoProposalsFound />;
@@ -74,7 +65,6 @@ export const ResultsList = ({
         count: total,
       })}
     >
-      {isCountedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({
@@ -95,6 +85,37 @@ export const ResultsList = ({
                 )
               : undefined;
 
+          const awardedBadge = awardedText ? (
+            <StatusBadge variant="success" icon={false}>
+              {t('decisions.amountAwarded', { amount: awardedText })}
+            </StatusBadge>
+          ) : undefined;
+
+          const votes = showVotes ? (proposal.voteCount ?? 0) : undefined;
+          const { rankPoints, selectionRank } = proposal;
+
+          if (rankPoints != null && selectionRank != null) {
+            return (
+              <ProposalCardView
+                key={proposal.id}
+                proposal={proposal}
+                href={viewHref}
+                onTitleClick={openInSheet(proposal.profileId)}
+                headerBadge={
+                  <RankedResultBadge
+                    place={selectionRank}
+                    points={rankPoints}
+                    voters={votes}
+                  />
+                }
+                showMetrics
+                showDescription={display === 'full'}
+                // The badge carries the votes, so the award takes the footer.
+                status={awardedBadge}
+              />
+            );
+          }
+
           return (
             <ProposalCardView
               key={proposal.id}
@@ -106,25 +127,8 @@ export const ResultsList = ({
               headerBadge={null}
               showMetrics
               showDescription={display === 'full'}
-              totalVotes={showVotes ? (proposal.voteCount ?? 0) : undefined}
-              status={
-                proposal.rankPoints != null &&
-                proposal.selectionRank != null ? (
-                  <Badge variant="secondary">
-                    {t('decisions.rankPointsBadge', {
-                      place: proposal.selectionRank,
-                      points: proposal.rankPoints,
-                    })}
-                  </Badge>
-                ) : undefined
-              }
-              awardedLabel={
-                awardedText ? (
-                  <StatusBadge variant="success" icon={false}>
-                    {t('decisions.amountAwarded', { amount: awardedText })}
-                  </StatusBadge>
-                ) : undefined
-              }
+              totalVotes={votes}
+              awardedLabel={awardedBadge}
             />
           );
         })}
@@ -133,22 +137,32 @@ export const ResultsList = ({
   );
 };
 
-const HowResultsWereCounted = () => {
+const RankedResultBadge = ({
+  place,
+  points,
+  voters,
+}: {
+  place: number;
+  points: number;
+  /** Left out where the page hides vote counts. */
+  voters?: number;
+}) => {
   const t = useTranslations('decisions');
   return (
-    <Dialog>
-      <DialogTrigger
-        render={<Button variant="link" className="-mt-2 self-start px-0" />}
-      >
-        {t('howResultsCountedAction')}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('pointsOrderTitle')}</DialogTitle>
-          <DialogDescription>{t('pointsOrderBody')}</DialogDescription>
-        </DialogHeader>
-      </DialogContent>
-    </Dialog>
+    <StatusBadge
+      icon={false}
+      className="h-auto min-h-9 max-w-full gap-2 bg-muted whitespace-normal tabular-nums"
+    >
+      <span className="sr-only">{t('review.placeLabel')} </span>
+      <BadgeNumber variant="success" className="text-sm">
+        {place}
+      </BadgeNumber>
+      <span>
+        {voters == null
+          ? t('review.pointsCount', { count: points })
+          : t('rankPointsFromVoters', { points, voters })}
+      </span>
+    </StatusBadge>
   );
 };
 
