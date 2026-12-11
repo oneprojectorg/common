@@ -934,6 +934,37 @@ describe('NotificationsMenu', () => {
     ).toBeTruthy();
   });
 
+  it('renders a join of a decision and links to it', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'decision/joined',
+            category: 'relationshipRequests',
+            href: '/decisions/neighbourhood-fund',
+            snapshot: {
+              joinerName: 'Ada',
+              processName: 'Neighbourhood fund',
+              decisionSlug: 'neighbourhood-fund',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Ada joined Neighbourhood fund/,
+    });
+    expect(row.getAttribute('href')).toBe('/decisions/neighbourhood-fund');
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {
