@@ -12,6 +12,8 @@ import { waitUntil } from '@vercel/functions';
 import { count } from 'drizzle-orm';
 
 import { CommonError, ValidationError } from '../../utils';
+import { resolveNotifications } from '../notifications/resolveNotifications';
+import { REVISION_SUBMITTED } from '../notifications/views';
 import { getRubricScoringInfo } from './getRubricScoringInfo';
 import { getSubmittedReviewScore } from './listProposalsWithReviewAggregates';
 import {
@@ -32,7 +34,11 @@ export async function submitReview({
   reviewData: RubricReviewData;
   overallComment?: string | null;
   user: User;
-}): Promise<{ review: ProposalReview; processInstanceId: string }> {
+}): Promise<{
+  review: ProposalReview;
+  processInstanceId: string;
+  resolvedAuthUserIds: Array<string>;
+}> {
   const context = await assertReviewAssignmentContext({
     assignmentId,
     user,
@@ -62,7 +68,7 @@ export async function submitReview({
     ? { reviewedProposalHistoryId: context.currentProposalHistoryId }
     : {};
 
-  const review = await db.transaction(async (tx) => {
+  const written = await db.transaction(async (tx) => {
     const [submittedReview] = await tx
       .insert(proposalReviews)
       .values({
@@ -98,8 +104,16 @@ export async function submitReview({
       })
       .where(eq(proposalReviewAssignments.id, assignmentId));
 
-    return submittedReview;
+    const { authUserIds } = await resolveNotifications({
+      db: tx,
+      verb: REVISION_SUBMITTED,
+      objectType: 'proposalReviewAssignment',
+      objectIds: [assignmentId],
+    });
+
+    return { submittedReview, resolvedAuthUserIds: authUserIds };
   });
+  const { submittedReview: review, resolvedAuthUserIds } = written;
 
   const processInstanceId = context.assignment.processInstanceId;
 
@@ -164,5 +178,6 @@ export async function submitReview({
   return {
     review,
     processInstanceId,
+    resolvedAuthUserIds,
   };
 }

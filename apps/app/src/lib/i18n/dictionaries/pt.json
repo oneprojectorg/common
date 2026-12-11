@@ -117,9 +117,12 @@
     "postLikedSummary": "<name>{reactorName}</name> curtiu sua publicação",
     "postReactedSummary": "<name>{reactorName}</name> reagiu à sua publicação",
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
+    "proposalReviewedSummary": "Você avaliou <title>{proposalTitle}</title>",
+    "reviewAgainAction": "Avaliar novamente",
     "reviseProposalAction": "Revisar proposta",
     "revisionRequestedSummary": "Alterações solicitadas em <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Você reenviou <title>{proposalTitle}</title>",
+    "revisionSubmittedSummary": "<name>{authorName}</name> reenviou <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} não lidas"
   },
   "onboarding": {
