@@ -469,6 +469,8 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
   const [isInvitingOthers, setIsInvitingOthers] = useState(false);
+  // mounts on menu open so the chunk is loaded before Settings is picked
+  const [shouldMountSettings, setShouldMountSettings] = useState(false);
   const [isSwitchingProfile, setIsSwitchingProfile] = useState(false);
   const [switchingToProfile, setSwitchingToProfile] = useState<{
     name: string;
@@ -487,6 +489,20 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
   const closeMenus = () => {
     setIsMenuOpen(false);
     setIsDrawerOpen(false);
+  };
+
+  const handleMenuOpenChange = (open: boolean) => {
+    setIsMenuOpen(open);
+    if (open) {
+      setShouldMountSettings(true);
+    }
+  };
+
+  const handleDrawerOpenChange = (open: boolean) => {
+    setIsDrawerOpen(open);
+    if (open) {
+      setShouldMountSettings(true);
+    }
   };
 
   const openSettings = () => {
@@ -564,14 +580,16 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
         profileName={switchingToProfile?.name}
         onOpenChange={setIsSwitchingProfile}
       />
-      <SettingsModal open={isSettingsOpen} onOpenChange={setIsSettingsOpen} />
+      {shouldMountSettings ? (
+        <SettingsModal open={isSettingsOpen} onOpenChange={setIsSettingsOpen} />
+      ) : null}
     </>
   );
 
   if (isMobile) {
     return (
       <>
-        <Dialog open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
+        <Dialog open={isDrawerOpen} onOpenChange={handleDrawerOpenChange}>
           <DialogTrigger
             render={
               <Button
@@ -610,7 +628,7 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
 
   return (
     <>
-      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+      <DropdownMenu open={isMenuOpen} onOpenChange={handleMenuOpenChange}>
         <DropdownMenuTrigger
           data-testid="user-menu-trigger"
           render={
