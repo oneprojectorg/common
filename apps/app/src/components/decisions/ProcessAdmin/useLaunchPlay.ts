@@ -1,6 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { createContext, useEffect, useRef, useState } from 'react';
 
 import { useRouter } from '@/lib/i18n';
@@ -89,11 +90,14 @@ export function useLaunchPlay({
           }
           setPlay({ phase: 'playing', liveSlug });
           timers.current.push(
-            setTimeout(() => {
-              setPlay({ phase: 'settled', liveSlug });
-              callbacks.current.onFocus();
-              leave();
-            }, PLAY_MS),
+            setTimeout(
+              () => {
+                setPlay({ phase: 'settled', liveSlug });
+                callbacks.current.onFocus();
+                leave();
+              },
+              prefersReducedMotion() ? 0 : PLAY_MS,
+            ),
           );
         };
         timers.current.push(setTimeout(() => settle(false), LIVE_DATA_WAIT_MS));
