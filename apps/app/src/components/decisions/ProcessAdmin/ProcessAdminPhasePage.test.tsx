@@ -3145,9 +3145,35 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
+    fireEvent.click(screen.getByRole('tab', { name: /^Reviewers/ }));
+
+    expect(
+      screen.getByText(
+        'Give people the reviewer role and they will appear here, ready to take proposals.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('The people who read and judge the proposals.'),
+    ).toBeTruthy();
+  });
+
+  it('keeps inviting reviewers on the current phase set to manual', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [
+      { ...openReview, rules: { reviews: { submit: true, policy: 'none' } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
     fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
 
-    expect(screen.getByText('No reviewers yet')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Give people the reviewer role and they will appear here, ready to take proposals.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
   });
 
   it('lists the reviewers when an older decision is set to manual in its process settings', () => {
@@ -3157,9 +3183,16 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, vote];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Reviewers/ }));
 
-    expect(screen.getByText('No reviewers yet')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Give people the reviewer role and they will appear here, ready to take proposals.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('The people who read and judge the proposals.'),
+    ).toBeTruthy();
   });
 
   it('keeps the reviewers tab on invitees until a switch to manual is saved', () => {
@@ -4206,7 +4239,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('counts no invitees on a tab that lists hand-assigned reviewers', () => {
+  it('lists and counts the invitees on a phase set to manual', () => {
+    seedInvitees('row-review');
     query.status = 'published';
     query.currentStateId = 'review';
     query.phases = [
@@ -4218,9 +4252,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     ];
     renderPage('a1b2c3d4');
 
-    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(peopleTab('Reviewers').textContent).toBe('Reviewers');
-    expect(query.listReads).toEqual([]);
+    openPeople('Reviewers');
+
+    expect(within(peopleTab('Reviewers')).getByText('3 people')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('adds the typed addresses to a draft phase in one go, then stops offering them', async () => {

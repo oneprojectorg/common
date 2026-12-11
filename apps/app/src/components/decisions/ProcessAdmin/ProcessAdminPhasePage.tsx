@@ -588,7 +588,7 @@ function PhaseEditor({
           </TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
-            {draft.values.inviteOnly && !isManualReview && phase.id ? (
+            {draft.values.inviteOnly && phase.id ? (
               // Its own boundary: the page does not wait for the count, and a failed read costs only the count.
               <APIErrorBoundary fallbacks={{ default: () => null }}>
                 <Suspense fallback={null}>
@@ -632,24 +632,26 @@ function PhaseEditor({
               reviewsConfig={reviewsConfig}
             />
           </TabsContent>
-          <TabsContent value="people" className="min-w-0 flex-1">
+          <TabsContent
+            value="people"
+            className="flex min-w-0 flex-1 flex-col gap-6"
+          >
             {isManualReview ? (
               <PhaseReviewersCard
                 processInstanceId={processInstanceId}
                 phaseId={phase.phaseId}
                 disabled={!canEdit}
               />
-            ) : (
-              <PhasePeopleCard
-                kind={kind}
-                isDraft={isDraft}
-                phase={phase}
-                isInviteOnly={draft.values.inviteOnly}
-                onInviteOnlyChange={draft.setInviteOnly}
-                otherPhases={otherPhases}
-                disabled={!canEdit}
-              />
-            )}
+            ) : null}
+            <PhasePeopleCard
+              kind={kind}
+              isDraft={isDraft}
+              phase={phase}
+              isInviteOnly={draft.values.inviteOnly}
+              onInviteOnlyChange={draft.setInviteOnly}
+              otherPhases={otherPhases}
+              disabled={!canEdit}
+            />
           </TabsContent>
           <PhaseSettingsColumn>
             <PhaseWindowCard
