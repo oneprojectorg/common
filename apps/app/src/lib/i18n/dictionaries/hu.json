@@ -114,6 +114,8 @@
     "openLabel": "Értesítések megnyitása",
     "panelTitle": "Értesítések",
     "postCommentSummary": "<name>{commenterName}</name> hozzászólt a bejegyzéséhez",
+    "postLikedSummary": "<name>{reactorName}</name> kedvelte a bejegyzését",
+    "postReactedSummary": "<name>{reactorName}</name> reagált a bejegyzésére",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },

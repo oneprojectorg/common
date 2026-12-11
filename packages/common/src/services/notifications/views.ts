@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
 export const COMMENT_POSTED = 'comment/posted';
+export const REACTION_ADDED = 'post/reaction-added';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -53,6 +54,42 @@ export const postCommentSnapshotSchema = z.object({
 
 export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
 
+export const postReactionSnapshotSchema = z.object({
+  reactorName: z.string(),
+  reactionType: z.string(),
+  postExcerpt: z.string(),
+  postId: z.string(),
+  organizationSlug: z.string().nullable(),
+  decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string().nullable(),
+  threadPostId: z.string(),
+});
+
+export type PostReactionSnapshot = z.infer<typeof postReactionSnapshotSchema>;
+
+// A post in an organization thread opens at the thread's root post.
+const getPostLinkPath = ({
+  threadPostId,
+  organizationSlug,
+  decisionSlug,
+  proposalProfileId,
+}: {
+  threadPostId: string;
+  organizationSlug: string | null;
+  decisionSlug: string | null;
+  proposalProfileId: string | null;
+}): string | null => {
+  if (organizationSlug) {
+    return getPostPath({ organizationSlug, postId: threadPostId });
+  }
+  if (!decisionSlug) {
+    return null;
+  }
+  return proposalProfileId
+    ? getProposalPath({ decisionSlug, proposalProfileId })
+    : getDecisionUpdatesPath({ decisionSlug });
+};
+
 export interface NotificationView {
   read: (
     snapshot: unknown,
@@ -81,13 +118,15 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [COMMENT_POSTED]: defineView(
     postCommentSnapshotSchema,
-    ({ organizationSlug, decisionSlug, threadPostId }) => {
-      if (organizationSlug) {
-        return getPostPath({ organizationSlug, postId: threadPostId });
-      }
-      return decisionSlug ? getDecisionUpdatesPath({ decisionSlug }) : null;
-    },
+    ({ organizationSlug, decisionSlug, threadPostId }) =>
+      getPostLinkPath({
+        threadPostId,
+        organizationSlug,
+        decisionSlug,
+        proposalProfileId: null,
+      }),
   ),
+  [REACTION_ADDED]: defineView(postReactionSnapshotSchema, getPostLinkPath),
 };
 
 export const getNotificationView = (verb: string): NotificationView | null =>

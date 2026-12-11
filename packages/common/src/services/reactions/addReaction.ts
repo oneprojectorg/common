@@ -40,7 +40,12 @@ export const addReaction = async (options: AddReactionOptions) => {
     if (inserted) {
       await writeOutboxEvent({
         eventName: Events.postReactionAdded.name,
-        payload: { sourceProfileId: profileId, postId, reactionType },
+        payload: {
+          sourceProfileId: profileId,
+          postId,
+          reactionId: inserted.id,
+          reactionType,
+        },
         db: tx,
       });
     }
