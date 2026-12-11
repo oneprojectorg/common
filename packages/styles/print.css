@@ -1,0 +1,73 @@
+/* ============================================
+ * Print components (`@op/sense/Print`)
+ * A print document is hidden on screen and is the only content of the page in
+ * print. Lengths are print pixels, 96 to the inch; every size and position
+ * comes inline from the caller. `PrintDocument` adds the `@page` rule while it
+ * is mounted, so no other page of the app loses its print margins.
+ * ============================================ */
+@layer components {
+  .print-document {
+    display: none;
+  }
+
+  .print-page {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-white);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-page:not(:last-child) {
+    break-after: page;
+  }
+
+  .print-registration-mark {
+    position: absolute;
+    background-color: var(--color-black);
+  }
+
+  .print-fill-circle {
+    display: block;
+    flex: none;
+    box-sizing: border-box;
+    border-style: solid;
+    border-color: var(--color-gray-800);
+    border-radius: 50%;
+  }
+  .print-fill-circle[data-filled] {
+    border-width: 0;
+    background-color: var(--color-gray-900);
+  }
+
+  /* The line is set in the E-13B face so that its box is the digit box: the
+   * face has no descent and the line is as high as a digit. The caption has
+   * no line height of its own, so its font cannot move the baseline. */
+  .print-machine-number {
+    color: var(--color-black);
+    font-family: var(--font-print-machine-number), monospace;
+    white-space: nowrap;
+  }
+  .print-machine-number-caption {
+    color: var(--color-gray-600);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 0;
+  }
+}
+
+/* Unlayered so they win over the layout utilities on html and body. A modal
+ * dialog that stays open during the print locks the scroll with inline styles
+ * on body, which only `!important` overrides. */
+@media print {
+  html:has(> body > .print-document),
+  body:has(> .print-document) {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:has(> .print-document) > :not(.print-document) {
+    display: none !important;
+  }
+  .print-document {
+    display: block;
+  }
+}

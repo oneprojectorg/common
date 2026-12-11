@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './tw-animate.css';
+@import './print.css';
+@import './ballot-sheet.css';
 
 /* ==== SENSE LAYER ==== */
 

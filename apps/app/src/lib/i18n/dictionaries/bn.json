@@ -2652,6 +2652,27 @@
     "saveErrorStatus": "আপনার পরিবর্তন সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
     "smsComingSoon": "এসএমএস বিজ্ঞপ্তি শীঘ্রই আসছে।"
   },
+  "paperBallot": {
+    "howToVoteHeading": "কীভাবে ভোট দেবেন",
+    "fillCircleHint": "বৃত্তটি এভাবে ভরাট করুন",
+    "rankInstruction": "{count, plural, one {#টি প্রস্তাব বেছে নিন। সেটির সারির বৃত্তটি ভরাট করুন।} other {সর্বোচ্চ #টি প্রস্তাবকে ক্রম দিন। আপনার প্রথম পছন্দের জন্য ১ম কলামের বৃত্ত, পরের পছন্দের জন্য ২য় কলামের বৃত্ত ভরাট করুন, এভাবে চালিয়ে যান।}}",
+    "circleRule": "{count, plural, one {শুধু একটি বৃত্ত ভরাট করুন। গাঢ় কালির কলম ব্যবহার করুন।} other {প্রতি কলামে একটি এবং প্রতি সারিতে একটি বৃত্ত। #টিকেই ক্রম দিতে হবে এমন নয়। গাঢ় কালির কলম ব্যবহার করুন।}}",
+    "markInstruction": "{count, plural, one {#টি প্রস্তাব বেছে নিন। সেটির সারির বৃত্তটি ভরাট করুন।} other {সর্বোচ্চ #টি প্রস্তাব বেছে নিন। প্রতিটির সারির বৃত্তটি ভরাট করুন।}}",
+    "markRule": "{count, plural, one {শুধু একটি বৃত্ত ভরাট করুন। গাঢ় কালির কলম ব্যবহার করুন।} other {প্রতি সারিতে একটি বৃত্ত। #টিই বেছে নিতে হবে এমন নয়। গাঢ় কালির কলম ব্যবহার করুন।}}",
+    "markColumnHeading": "ভোট",
+    "rankOrdinal": "{rank, selectordinal, one {#ম} two {#য়} few {#র্থ} many {#ষ্ঠ} other {#তম}}",
+    "firstChoicePoints": "আপনার {rank, selectordinal, one {#ম} two {#য়} few {#র্থ} many {#ষ্ঠ} other {#তম}} পছন্দ পাবে {points} পয়েন্ট",
+    "nextChoicePoints": "{rank, selectordinal, one {#ম} two {#য়} few {#র্থ} many {#ষ্ঠ} other {#তম}} পছন্দ {points}",
+    "pointsSentence": "{choices}।",
+    "fundedUntilCategoryBudget": "সবচেয়ে বেশি পয়েন্ট পাওয়া প্রস্তাবগুলো আগে অর্থায়ন পাবে, যতক্ষণ না <bdi>{category}</bdi>-এর <bdi>{budget}</bdi> শেষ হয়।",
+    "fundedUntilBudget": "সবচেয়ে বেশি পয়েন্ট পাওয়া প্রস্তাবগুলো আগে অর্থায়ন পাবে, যতক্ষণ না <bdi>{budget}</bdi> শেষ হয়।",
+    "numberColumnHeading": "#",
+    "proposalColumnHeading": "প্রস্তাব",
+    "costColumnHeading": "খরচ",
+    "footerWithCategory": "<bdi>{decision}</bdi> বাজেট, <bdi>{category}</bdi> ব্যালট",
+    "footer": "<bdi>{decision}</bdi> ব্যালট",
+    "sheetNumber": "<label>নং</label> <digits>{number}</digits>"
+  },
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন"
 }
