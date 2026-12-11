@@ -1,5 +1,9 @@
 import { InngestTestEngine } from '@inngest/test';
-import { revertPhase, submitManualSelection } from '@op/common';
+import {
+  getNotificationChannels,
+  revertPhase,
+  submitManualSelection,
+} from '@op/common';
 import { supabaseTestAdminClient } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -9,8 +13,9 @@ import {
   stateTransitionHistory,
 } from '@op/db/schema';
 import { Events } from '@op/events';
+import { realtime } from '@op/realtime/server';
 import { and, eq, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { seedPhaseTransition } from '../../../testing/phaseTransition';
 import { handlePhaseTransitioned } from './handlePhaseTransitioned';
@@ -192,5 +197,29 @@ describe.concurrent('handlePhaseTransitioned', () => {
       message: '0 phase move and 0 proposal advance notification(s) recorded',
     });
     expect(await rowsFor(author.authUserId)).toEqual([]);
+  });
+});
+
+describe('handlePhaseTransitioned realtime', () => {
+  it("refreshes the author's bell after the proposal advance is written", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    const publishMany = vi
+      .spyOn(realtime, 'publishMany')
+      .mockResolvedValue(undefined);
+    onTestFinished(() => {
+      publishMany.mockRestore();
+      vi.unstubAllEnvs();
+    });
+    const { event, author } = await seedPhaseTransition(task, onTestFinished);
+
+    await run(event);
+
+    expect(publishMany).toHaveBeenLastCalledWith(
+      getNotificationChannels({ authUserIds: [author.authUserId] }),
+      { mutationId: expect.any(String) },
+    );
   });
 });
