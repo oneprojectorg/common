@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
@@ -291,6 +292,9 @@ function PhaseEditor({
     setIsEndDateRequested(false);
   }
   const [tab, setTab] = useState('setup');
+  const isResultsDisplayEnabled = useFeatureFlag('results-display');
+  const hasSetupTab = kind !== 'Results' || isResultsDisplayEnabled;
+  const activeTab = hasSetupTab ? tab : 'people';
   const setupRef = useRef<HTMLDivElement>(null);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [blockedSave, setBlockedSave] = useState<BlockedSave | null>(null);
@@ -578,14 +582,16 @@ function PhaseEditor({
         ) : null}
       </PhaseTitle>
       <Tabs
-        value={tab}
+        value={activeTab}
         onValueChange={(value) => setTab(String(value))}
         className="flex flex-col gap-6"
       >
         <TabsList variant="line">
-          <TabsTrigger value="setup">
-            {t(`phaseSetupTab${kind}`, { noun })}
-          </TabsTrigger>
+          {hasSetupTab ? (
+            <TabsTrigger value="setup">
+              {t(`phaseSetupTab${kind}`, { noun })}
+            </TabsTrigger>
+          ) : null}
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
             {draft.values.inviteOnly && phase.id ? (
@@ -602,36 +608,38 @@ function PhaseEditor({
           </TabsTrigger>
         </TabsList>
         <PhaseColumns>
-          <TabsContent
-            ref={setupRef}
-            value="setup"
-            keepMounted
-            className="min-w-0 flex-1"
-          >
-            <PhaseSetupBody
-              processInstanceId={processInstanceId}
-              kind={kind}
-              budgetSource={{
-                processInstanceId,
-                phases: [...earlierPhases, phase],
-                instanceTemplate,
-              }}
-              isCurrentPhase={isCurrentPhase}
-              rules={draft.values.rules}
-              savedRules={draft.savedRules}
-              form={draft.values.form}
-              budgetDeleteBlock={budgetDeleteBlock}
-              categorySettings={categorySettings}
-              disabled={!canEdit}
-              saveAttempt={saveAttempt}
-              onRulesChange={draft.editRules}
-              onFormChange={draft.setForm}
-              rubric={draft.values.rubric}
-              savedRubric={draft.savedRubric}
-              onRubricChange={draft.editRubric}
-              reviewsConfig={reviewsConfig}
-            />
-          </TabsContent>
+          {hasSetupTab ? (
+            <TabsContent
+              ref={setupRef}
+              value="setup"
+              keepMounted
+              className="min-w-0 flex-1"
+            >
+              <PhaseSetupBody
+                processInstanceId={processInstanceId}
+                kind={kind}
+                budgetSource={{
+                  processInstanceId,
+                  phases: [...earlierPhases, phase],
+                  instanceTemplate,
+                }}
+                isCurrentPhase={isCurrentPhase}
+                rules={draft.values.rules}
+                savedRules={draft.savedRules}
+                form={draft.values.form}
+                budgetDeleteBlock={budgetDeleteBlock}
+                categorySettings={categorySettings}
+                disabled={!canEdit}
+                saveAttempt={saveAttempt}
+                onRulesChange={draft.editRules}
+                onFormChange={draft.setForm}
+                rubric={draft.values.rubric}
+                savedRubric={draft.savedRubric}
+                onRubricChange={draft.editRubric}
+                reviewsConfig={reviewsConfig}
+              />
+            </TabsContent>
+          ) : null}
           <TabsContent
             value="people"
             className="flex min-w-0 flex-1 flex-col gap-6"
