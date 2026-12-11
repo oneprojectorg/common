@@ -109,6 +109,28 @@ describe.concurrent('handleProfileFollowed', () => {
     expect(await rowsFor(member.authUserId)).toEqual([]);
   });
 
+  it('records a follow from an event sent before the event carried the relationship id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const {
+      data: { relationshipId: _relationshipId, ...data },
+      ...event
+    } = await followProfile({
+      authUserId: follower.authUserId,
+      followedProfileId: followed.userProfileId,
+      onTestFinished,
+    });
+
+    const { result } = await run({ ...event, data });
+
+    expect(result).toEqual({ message: '1 follow notification(s) recorded' });
+    expect(await rowsFor(followed.authUserId)).toHaveLength(1);
+  });
+
   it('writes the notification once when the event runs twice', async ({
     task,
     onTestFinished,
