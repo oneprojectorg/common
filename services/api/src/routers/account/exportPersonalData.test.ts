@@ -335,6 +335,9 @@ describe.concurrent('collectPersonalData', () => {
 
     expect(exportedIds).toContain(onMyProposal.id);
     expect(exportedIds).not.toContain(onTheirProposal.id);
+    expect(file.customFormSubmissions[0]).not.toHaveProperty('customFormId');
+    expect(file.profile).toBeTruthy();
+    expect(file.profile).not.toHaveProperty('id');
   });
 
   it('exports the account alone when the subject has no personal profile', async ({

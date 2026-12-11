@@ -152,7 +152,6 @@ const collectSection = async <T>({
 const readProfile = async (profileId: string) => {
   const [profile] = await db
     .select({
-      id: profiles.id,
       name: profiles.name,
       slug: profiles.slug,
       bio: profiles.bio,
@@ -359,7 +358,6 @@ const readCustomFormSubmissions = (profileId: string) =>
       db
         .select({
           id: customFormSubmissions.id,
-          customFormId: customFormSubmissions.customFormId,
           profileId: customFormSubmissions.profileId,
           data: customFormSubmissions.data,
           createdAt: customFormSubmissions.createdAt,
