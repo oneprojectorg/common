@@ -109,6 +109,7 @@
   "removingProgress": "جارٍ الإزالة...",
   "notifications": {
     "emptyState": "لا توجد إشعارات جديدة",
+    "finishReviewsAction": "إنهاء المراجعات",
     "loadError": "تعذر تحميل الإشعارات",
     "markAllReadAction": "وضع علامة مقروء على الكل",
     "openLabel": "فتح الإشعارات",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "رأى فريق المراجعة أنه لا يمكن تنفيذه ضمن ميزانية البرنامج أو جدوله الزمني.",
     "rejectionOffTopicReason": "يقع خارج نطاق هذه العملية.",
     "reviewAgainAction": "مراجعة مرة أخرى",
+    "reviewsFinishedSummary": "أنهيت مراجعاتك في <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, zero {لا مراجعات متبقية} one {مراجعة واحدة متبقية} two {مراجعتان متبقيتان} few {# مراجعات متبقية} many {# مراجعة متبقية} other {# مراجعة متبقية}} في <process>{processName}</process>",
     "reviseProposalAction": "مراجعة المقترح",
     "revisionRequestedSummary": "طُلبت تعديلات على <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "أعدت تقديم <title>{proposalTitle}</title>",
