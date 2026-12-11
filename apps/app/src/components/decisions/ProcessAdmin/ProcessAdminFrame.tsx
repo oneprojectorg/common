@@ -6,7 +6,7 @@ import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { cn } from '@op/sense/lib/utils';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -27,6 +27,7 @@ interface ProcessAdminFrameProps {
   launchedFrom?: { slug: string; instance: ProcessInstanceWithPhases };
   /** Holds the page still while it waits to change, e.g. for the launched process to load. */
   isBusy?: boolean;
+  scrollRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }
 
@@ -40,6 +41,7 @@ export function ProcessAdminFrame({
   process,
   launchedFrom,
   isBusy = false,
+  scrollRef,
   children,
 }: ProcessAdminFrameProps) {
   const { user } = useUser();
@@ -71,7 +73,10 @@ export function ProcessAdminFrame({
       />
       <div className="flex min-h-0 flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
-        <div className="flex min-w-0 flex-1 flex-col overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]">
+        <div
+          ref={scrollRef}
+          className="flex min-w-0 flex-1 flex-col overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]"
+        >
           {children}
         </div>
       </div>
