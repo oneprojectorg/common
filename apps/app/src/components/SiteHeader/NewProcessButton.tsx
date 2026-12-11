@@ -11,11 +11,7 @@ import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 
-/**
- * The header's create action. People with the new process setup open its
- * wizard; everyone else still gets the old flow, which makes a draft from the
- * first template. With neither flag there is nothing to create, so it hides.
- */
+// Without the new process admin, the old flow makes a draft from the first template.
 export const NewProcessButton = () => {
   const t = useTranslations();
   const router = useRouter();
@@ -35,7 +31,6 @@ export const NewProcessButton = () => {
     <Button
       variant="default"
       size={isMobile ? 'icon' : 'default'}
-      // The label is hidden on mobile, where the button is icon-only.
       aria-label={isMobile ? label : undefined}
       data-testid={
         newProcessAdminEnabled

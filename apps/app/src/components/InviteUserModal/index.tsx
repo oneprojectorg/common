@@ -42,7 +42,6 @@ export const InviteUserModal = ({
 }: {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  /** The tab each opening starts on. */
   initialTab?: InviteTab;
 }) => {
   const [emails, setEmails] = useState('');
@@ -70,8 +69,7 @@ export const InviteUserModal = ({
     setSelectedOrganization(user.currentOrganization?.id ?? '');
   }, [user.currentOrganization?.id]);
 
-  // Start every opening on the caller's tab. The new-organization tab only
-  // exists while inviting new organizations is enabled.
+  // The new-organization tab only exists while inviting new organizations is enabled.
   useEffect(() => {
     if (isModalOpen) {
       setActiveTab(
@@ -237,8 +235,6 @@ export const InviteUserModal = ({
           </DialogHeader>
           <ErrorBoundary>
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-scroll p-6">
-              {/* Without the new-organization option there is nothing to
-                  choose between, so the form stands on its own. */}
               {inviteUserEnabled ? (
                 <Tabs
                   value={activeTab}

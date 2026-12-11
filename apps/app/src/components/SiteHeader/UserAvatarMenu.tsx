@@ -304,7 +304,6 @@ const AvatarMenuContent = ({
   const { user } = useRequiredUser();
   const logout = useAuthLogout();
   const isSettingsEnabled = useFeatureFlag('settings_modal');
-  // Inviting is something you do as an organization.
   const isActingAsOrganization = user.currentProfile?.type === EntityType.ORG;
 
   const { data: profilesData } = trpc.account.getUserProfiles.useQuery();
