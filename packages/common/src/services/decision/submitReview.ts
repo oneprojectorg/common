@@ -123,7 +123,7 @@ export async function submitReview({
       })
       .where(eq(proposalReviewAssignments.id, assignmentId));
 
-    const { authUserIds } = await resolveNotifications({
+    const reviewAgain = await resolveNotifications({
       db: tx,
       verb: REVISION_SUBMITTED,
       objectType: 'proposalReviewAssignment',
@@ -136,17 +136,23 @@ export async function submitReview({
       reviewerProfileIds: [reviewerProfileId],
       db: tx,
     });
-    if (stillOpen.length === 0) {
-      await resolveNotifications({
-        db: tx,
-        verb: REVIEW_REMINDER,
-        objectType: 'reviewer',
-        objectIds: [reviewerProfileId],
-        targetIds: [processInstanceId],
-      });
-    }
+    const reminders =
+      stillOpen.length === 0
+        ? await resolveNotifications({
+            db: tx,
+            verb: REVIEW_REMINDER,
+            objectType: 'reviewer',
+            objectIds: [reviewerProfileId],
+            targetIds: [processInstanceId],
+          })
+        : { authUserIds: [] };
 
-    return { submittedReview, resolvedAuthUserIds: authUserIds };
+    return {
+      submittedReview,
+      resolvedAuthUserIds: [
+        ...new Set([...reviewAgain.authUserIds, ...reminders.authUserIds]),
+      ],
+    };
   });
   const { submittedReview: review, resolvedAuthUserIds } = written;
 
