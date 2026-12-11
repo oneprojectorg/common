@@ -50,6 +50,39 @@ const RankedCountIntroDialogContent = ({
   );
   const dismiss = () => setIsSeen(true);
 
+  return (
+    <Dialog
+      open={!isSeen}
+      onOpenChange={(open) => {
+        if (!open) {
+          dismiss();
+        }
+      }}
+    >
+      <DialogContent showCloseButton={false}>
+        <DialogTitle className="px-6 pt-8 pb-4 text-center">
+          {t('pointsOrderTitle')}
+        </DialogTitle>
+        <div className="flex flex-col gap-6 px-6 pt-2 pb-6">
+          <RankedCountExample />
+          <p className="text-center text-sm text-balance text-muted-foreground">
+            {t('review.countIntroNote')}
+          </p>
+        </div>
+        <div className="flex px-6 pb-6">
+          <Button variant="outline" className="w-full" onClick={dismiss}>
+            {t('review.countIntroAction')}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/** The worked example and the rule it shows; goes inside a `Dialog`. */
+export const RankedCountExample = () => {
+  const t = useTranslations('decisions');
+
   const sampleRows: SampleRow[] = [
     {
       place: 1,
@@ -68,42 +101,20 @@ const RankedCountIntroDialogContent = ({
   ];
 
   return (
-    <Dialog
-      open={!isSeen}
-      onOpenChange={(open) => {
-        if (!open) {
-          dismiss();
-        }
-      }}
-    >
-      <DialogContent showCloseButton={false}>
-        <DialogTitle className="px-6 pt-8 pb-4 text-center">
-          {t('pointsOrderTitle')}
-        </DialogTitle>
-        <div className="flex flex-col gap-6 px-6 pt-2 pb-6">
-          {/* The description below says what the picture shows. */}
-          <div aria-hidden className="flex flex-col gap-4">
-            <p className="text-center text-sm text-muted-foreground">
-              {t('review.countIntroExampleLabel')}
-            </p>
-            {sampleRows.map((row) => (
-              <SampleProposal key={row.place} row={row} />
-            ))}
-          </div>
-          <DialogDescription className="text-center text-base text-balance text-foreground">
-            {t('review.countIntroBody')}
-          </DialogDescription>
-          <p className="text-center text-sm text-balance text-muted-foreground">
-            {t('review.countIntroNote')}
-          </p>
-        </div>
-        <div className="flex px-6 pb-6">
-          <Button variant="outline" className="w-full" onClick={dismiss}>
-            {t('review.countIntroAction')}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <>
+      {/* The description below says what the picture shows. */}
+      <div aria-hidden className="flex flex-col gap-4">
+        <p className="text-center text-sm text-muted-foreground">
+          {t('review.countIntroExampleLabel')}
+        </p>
+        {sampleRows.map((row) => (
+          <SampleProposal key={row.place} row={row} />
+        ))}
+      </div>
+      <DialogDescription className="text-center text-base text-balance text-foreground">
+        {t('review.countIntroBody')}
+      </DialogDescription>
+    </>
   );
 };
 
