@@ -2470,6 +2470,7 @@
       "phaseDatesEndPlaceholder": "শেষের তারিখ বেছে নিন",
       "phaseDatesEndMissing": "শেষের তারিখ যোগ করুন",
       "phaseWindowResultsHint": "প্রথম দিনে ফলাফল প্রকাশ করা হয়। শেষ দিনের শেষে প্রক্রিয়াটি বন্ধ হয়।",
+      "phaseDatesNotSet": "এখনও কোনো তারিখ নেই",
       "pastPhaseNoticeTitle": "এই ধাপটি শুধু দেখার জন্য",
       "pastPhaseNoticeDescription": "প্রক্রিয়াটি এই ধাপ পেরিয়ে গেছে, তাই এর সেটিংস আর বদলানো যাবে না।",
       "deletePhaseAction": "এই পর্যায়টি মুছুন",
