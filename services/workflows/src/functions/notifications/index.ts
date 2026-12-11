@@ -18,6 +18,7 @@ export * from './handlePhaseTransitioned';
 export * from './handleResultsNotified';
 export * from './handleContentFlagged';
 export * from './handleProfileInvitesSent';
+export * from './handleProfileFollowed';
 export * from './handleProposalFollowed';
 export * from './handleCommentPosted';
 export * from './handleProposalCommentPosted';
