@@ -43,6 +43,7 @@ export function PhaseSetupBody({
   budgetDeleteBlock,
   categorySettings,
   disabled,
+  saveAttempt,
   onRulesChange,
   onFormChange,
   rubric,
@@ -60,6 +61,7 @@ export function PhaseSetupBody({
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
+  saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
   rubric: RubricTemplateSchema;
@@ -106,6 +108,7 @@ export function PhaseSetupBody({
           budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
+          saveAttempt={saveAttempt}
           onRulesChange={onRulesChange}
           onFormChange={onFormChange}
           rubric={rubric}
@@ -129,6 +132,7 @@ function PhaseSetupContent({
   budgetDeleteBlock,
   categorySettings,
   disabled,
+  saveAttempt,
   onRulesChange,
   onFormChange,
   rubric,
@@ -146,6 +150,7 @@ function PhaseSetupContent({
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
+  saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
   rubric: RubricTemplateSchema;
@@ -172,6 +177,7 @@ function PhaseSetupContent({
           savedRules={savedRules}
           isUnderWay={isCurrentPhase}
           disabled={disabled}
+          saveAttempt={saveAttempt}
           onRulesChange={onRulesChange}
         />
       );
@@ -182,6 +188,7 @@ function PhaseSetupContent({
           rubric={rubric}
           savedRubric={savedRubric}
           disabled={disabled}
+          saveAttempt={saveAttempt}
           onChange={onRubricChange}
         />
       );
@@ -192,6 +199,7 @@ function PhaseSetupContent({
           budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
+          saveAttempt={saveAttempt}
           onFormChange={onFormChange}
         />
       );

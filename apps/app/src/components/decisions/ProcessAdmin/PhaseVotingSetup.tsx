@@ -14,13 +14,13 @@ import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useId, useState } from 'react';
 
-import { useTranslations } from '@/lib/i18n';
+import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
+import { AdminFieldErrors, getErrorAria } from './AdminFieldErrors';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 import {
   VOTING_METHODS,
   type VotingMethod,
-  type VotingSetupErrors,
   getVotingMethod,
   getVotingMethodPatch,
   getVotingSetupErrors,
@@ -36,7 +36,7 @@ export interface VoterBudgetSource {
 type VoterBudgetFieldProps = {
   id: string;
   rules: PhaseRules;
-  error: VotingSetupErrors['voterBudget'];
+  errors: TranslationKey[] | undefined;
   disabled: boolean;
   readOnly: boolean;
   describedBy: string | undefined;
@@ -50,6 +50,7 @@ export function PhaseVotingSetup({
   savedRules,
   isUnderWay,
   disabled,
+  saveAttempt,
   onRulesChange,
 }: {
   labelledBy: string;
@@ -58,12 +59,30 @@ export function PhaseVotingSetup({
   savedRules: PhaseRules;
   isUnderWay: boolean;
   disabled: boolean;
+  saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const id = useId();
   const method = getVotingMethod(rules);
   const errors = getVotingSetupErrors(rules);
+  // Like a field added after a save attempt, a method picked after one stays quiet until the next.
+  const [seenSaveAttempt, setSeenSaveAttempt] = useState(0);
+  const [checkedMethod, setCheckedMethod] = useState<VotingMethod | null>(null);
+  if (seenSaveAttempt !== saveAttempt) {
+    setSeenSaveAttempt(saveAttempt);
+    setCheckedMethod(method);
+  } else if (checkedMethod !== null && checkedMethod !== method) {
+    setCheckedMethod(null);
+  }
+  const reveal = (key: keyof typeof errors): TranslationKey[] | undefined => {
+    const error = errors[key];
+    if (saveAttempt === 0 || method !== checkedMethod) {
+      return undefined;
+    }
+    return error ? [`decisions.processAdmin.${error}`] : [];
+  };
+  const votesErrors = reveal('votesPerPerson');
   const isLocked = isUnderWay && !disabled;
   const noteId = `${id}-under-way`;
   const lockedNoteId = isLocked ? noteId : undefined;
@@ -71,7 +90,7 @@ export function PhaseVotingSetup({
   const budgetProps = {
     id: `${id}-budget`,
     rules,
-    error: errors.voterBudget,
+    errors: reveal('voterBudget'),
     disabled,
     readOnly: isLocked,
     describedBy: lockedNoteId,
@@ -141,28 +160,33 @@ export function PhaseVotingSetup({
                     </Suspense>
                   </APIErrorBoundary>
                 ) : (
-                  <NumberField
-                    id={`${id}-votes`}
-                    label={t('votesPerPerson')}
-                    description={t('votesPerPersonDescription')}
-                    placeholder={t('votesPerPersonPlaceholder')}
-                    value={rules.voting?.maxVotesPerMember ?? null}
-                    onChange={(value) =>
-                      onRulesChange({
-                        voting: { maxVotesPerMember: value ?? undefined },
-                      })
-                    }
-                    errorMessage={
-                      errors.votesPerPerson
-                        ? t(errors.votesPerPerson)
-                        : undefined
-                    }
-                    disabled={disabled}
-                    readOnly={isLocked}
-                    aria-describedby={lockedNoteId}
-                    inputMode="numeric"
-                    inputGroupClassName="max-w-32"
-                  />
+                  <div className="flex flex-col gap-1">
+                    <NumberField
+                      id={`${id}-votes`}
+                      label={t('votesPerPerson')}
+                      description={t('votesPerPersonDescription')}
+                      placeholder={t('votesPerPersonPlaceholder')}
+                      value={rules.voting?.maxVotesPerMember ?? null}
+                      onChange={(value) =>
+                        onRulesChange({
+                          voting: { maxVotesPerMember: value ?? undefined },
+                        })
+                      }
+                      disabled={disabled}
+                      readOnly={isLocked}
+                      {...getErrorAria(
+                        `${id}-votes-shown-error`,
+                        votesErrors,
+                        lockedNoteId,
+                      )}
+                      inputMode="numeric"
+                      inputGroupClassName="max-w-32"
+                    />
+                    <AdminFieldErrors
+                      id={`${id}-votes-shown-error`}
+                      errors={votesErrors}
+                    />
+                  </div>
                 )}
               </div>
             ) : null}
@@ -227,7 +251,7 @@ function PricedVoterBudgetFieldSuspense({
 function VoterBudgetField({
   id,
   rules,
-  error,
+  errors,
   disabled,
   readOnly,
   describedBy,
@@ -236,38 +260,35 @@ function VoterBudgetField({
   notice,
 }: VoterBudgetFieldProps & { prefixText?: string; notice?: string }) {
   const t = useTranslations('decisions.processAdmin');
-  const [isTouched, setIsTouched] = useState(false);
-  const shownError =
-    error && (isTouched || rules.voting?.voterBudget !== undefined)
-      ? t(error)
-      : notice;
+  const hasErrors = Boolean(errors?.length);
 
   return (
-    <NumberField
-      id={id}
-      label={t('voterBudget')}
-      placeholder={t('voterBudgetPlaceholder')}
-      value={rules.voting?.voterBudget ?? null}
-      onChange={(value) => {
-        setIsTouched(true);
-        onRulesChange({
-          voting:
-            value === null
-              ? {
-                  voterBudget: undefined,
-                  voterCostField: getVoterCostField({ rules }),
-                }
-              : { voterBudget: value },
-        });
-      }}
-      onBlur={() => setIsTouched(true)}
-      errorMessage={shownError}
-      prefixText={prefixText}
-      disabled={disabled}
-      readOnly={readOnly}
-      aria-describedby={describedBy}
-      inputMode="numeric"
-      inputGroupClassName="max-w-48"
-    />
+    <div className="flex flex-col gap-1">
+      <NumberField
+        id={id}
+        label={t('voterBudget')}
+        placeholder={t('voterBudgetPlaceholder')}
+        value={rules.voting?.voterBudget ?? null}
+        onChange={(value) => {
+          onRulesChange({
+            voting:
+              value === null
+                ? {
+                    voterBudget: undefined,
+                    voterCostField: getVoterCostField({ rules }),
+                  }
+                : { voterBudget: value },
+          });
+        }}
+        errorMessage={hasErrors ? undefined : notice}
+        prefixText={prefixText}
+        disabled={disabled}
+        readOnly={readOnly}
+        {...getErrorAria(`${id}-shown-error`, errors, describedBy)}
+        inputMode="numeric"
+        inputGroupClassName="max-w-48"
+      />
+      <AdminFieldErrors id={`${id}-shown-error`} errors={errors} />
+    </div>
   );
 }

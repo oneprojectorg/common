@@ -25,7 +25,7 @@ const CLEARED_METHOD_RULES: MethodRules = {
   ranked: undefined,
 };
 
-export interface VotingSetupErrors {
+interface VotingSetupErrors {
   votesPerPerson?: 'votesPerPersonInvalid';
   voterBudget?: 'voterBudgetInvalid';
 }
@@ -99,10 +99,6 @@ export function getVotingSetupErrors(rules: PhaseRules): VotingSetupErrors {
   return votes === undefined || (Number.isInteger(votes) && votes > 0)
     ? {}
     : { votesPerPerson: 'votesPerPersonInvalid' };
-}
-
-export function hasVotingSetupErrors(rules: PhaseRules): boolean {
-  return Object.keys(getVotingSetupErrors(rules)).length > 0;
 }
 
 function getMethodRules(voting: VotingRules | undefined): MethodRules {

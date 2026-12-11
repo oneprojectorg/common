@@ -23,7 +23,7 @@ import {
   getCriterionTypeSettings,
   getSelectedOptionValues,
   inferCriterionType,
-  isRubricValid,
+  countCriteriaWithErrors,
   reorderCriteria,
   setCriterionRequired,
   setRatingMaximum,
@@ -542,7 +542,7 @@ describe('multi_select', () => {
   });
 });
 
-describe('isRubricValid', () => {
+describe('countCriteriaWithErrors', () => {
   it('accepts a rubric whose every field is named', () => {
     const template = addCriterion(
       addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
@@ -552,7 +552,7 @@ describe('isRubricValid', () => {
       ['Strong', 'Weak'],
     );
 
-    expect(isRubricValid(template)).toBe(true);
+    expect(countCriteriaWithErrors(template)).toBe(0);
   });
 
   it('refuses a rubric with a field that has no name', () => {
@@ -563,7 +563,7 @@ describe('isRubricValid', () => {
       '  ',
     );
 
-    expect(isRubricValid(template)).toBe(false);
+    expect(countCriteriaWithErrors(template)).toBe(1);
   });
 
   it('refuses a rubric with a choice list of fewer than two choices', () => {
@@ -575,7 +575,22 @@ describe('isRubricValid', () => {
       ['Strong'],
     );
 
-    expect(isRubricValid(template)).toBe(false);
+    expect(countCriteriaWithErrors(template)).toBe(1);
+  });
+
+  it('counts each broken field once, and the overall recommendation with them', () => {
+    const template = enableOverallRecommendation(
+      addCriterion(
+        addCriterion(createEmptyRubricTemplate(), 'a', 'yes_no', ''),
+        'b',
+        'single_select',
+        '',
+        ['Strong', ' '],
+      ),
+      ' ',
+    );
+
+    expect(countCriteriaWithErrors(template)).toBe(3);
   });
 });
 

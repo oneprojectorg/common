@@ -17,9 +17,15 @@ import {
 import { useId, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '../../collaboration/CharacterCounter';
+import {
+  AdminFieldErrors,
+  LABEL_ERRORS,
+  getErrorAria,
+  pickErrors,
+} from './AdminFieldErrors';
 
 const NAME_MAX_LENGTH = 120;
 const DESCRIPTION_MAX_LENGTH = 250;
@@ -42,6 +48,7 @@ export function AdminFieldBasics<Type extends string>({
   field,
   type,
   namePlaceholder,
+  errors,
   onLabelChange,
   onDescriptionChange,
 }: {
@@ -49,6 +56,8 @@ export function AdminFieldBasics<Type extends string>({
   /** Left out for a field whose type is fixed, such as the budget. */
   type?: AdminFieldTypeProps<Type>;
   namePlaceholder?: string;
+  /** The field's errors once a save attempt revealed them; the name's are shown here. */
+  errors?: readonly TranslationKey[];
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;
 }) {
@@ -58,11 +67,14 @@ export function AdminFieldBasics<Type extends string>({
     Boolean(field.description),
   );
   const showsNameCount = field.label.length >= NAME_MAX_LENGTH / 2;
+  const nameErrors = pickErrors(errors, LABEL_ERRORS);
+  const hasNameErrors = Boolean(nameErrors?.length);
 
   return (
     <>
       <div className="grid gap-2.5 sm:grid-cols-3">
         <Field
+          data-field-error={hasNameErrors || undefined}
           className={type ? 'min-w-0 sm:col-span-2' : 'min-w-0 sm:col-span-3'}
         >
           <FieldLabel htmlFor={`${id}-name`}>
@@ -76,7 +88,11 @@ export function AdminFieldBasics<Type extends string>({
               required
               dir="auto"
               placeholder={namePlaceholder}
-              aria-describedby={showsNameCount ? `${id}-name-count` : undefined}
+              {...getErrorAria(
+                `${id}-name-error`,
+                nameErrors,
+                showsNameCount && `${id}-name-count`,
+              )}
               onChange={(event) => onLabelChange(event.target.value)}
             />
             {showsNameCount ? (
@@ -89,6 +105,7 @@ export function AdminFieldBasics<Type extends string>({
               </InputGroupAddon>
             ) : null}
           </InputGroup>
+          <AdminFieldErrors id={`${id}-name-error`} errors={nameErrors} />
         </Field>
         {type ? <AdminFieldType id={`${id}-type`} {...type} /> : null}
       </div>

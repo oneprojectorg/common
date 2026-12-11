@@ -69,17 +69,26 @@ function Harness({
   categorySettings?: CategorySettings;
 }) {
   const [form, setForm] = useState(initial ?? emptyForm);
+  const [saveAttempt, setSaveAttempt] = useState(0);
   return (
-    <PhaseFormEditor
-      form={form}
-      budgetDeleteBlock={budgetDeleteBlock}
-      categorySettings={categorySettings}
-      disabled={disabled}
-      onFormChange={(next) => {
-        forms.push(next);
-        setForm(next);
-      }}
-    />
+    <>
+      <PhaseFormEditor
+        form={form}
+        budgetDeleteBlock={budgetDeleteBlock}
+        categorySettings={categorySettings}
+        disabled={disabled}
+        saveAttempt={saveAttempt}
+        onFormChange={(next) => {
+          forms.push(next);
+          setForm(next);
+        }}
+      />
+      {disabled ? null : (
+        <button type="button" onClick={() => setSaveAttempt((n) => n + 1)}>
+          Try save
+        </button>
+      )}
+    </>
   );
 }
 
@@ -91,6 +100,21 @@ const renderEditor = (props: Parameters<typeof Harness>[0] = {}) =>
   );
 
 const lastForm = () => forms.at(-1);
+
+const trySave = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Try save' }));
+
+/** The text of the elements describing a control; fails on an id with no element. */
+const describedText = (element: HTMLElement) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => {
+      const description = document.getElementById(id);
+      expect(description).toBeTruthy();
+      return description?.textContent ?? '';
+    })
+    .join(' ');
 
 /** Required and Confidential live in each card's Settings popover. */
 const openSettings = (field: string, index = 0) =>
@@ -507,7 +531,7 @@ describe('PhaseFormEditor', () => {
     expect(forms.length).toBe(count);
   });
 
-  it('says a field needs a name once focus leaves it empty', () => {
+  it('adds a field without an error, even once focus leaves it', () => {
     renderEditor();
 
     addField('Text');
@@ -516,21 +540,62 @@ describe('PhaseFormEditor', () => {
       name.blur();
     });
 
-    expect(screen.getByText('Field label is required')).toBeTruthy();
+    expect(screen.queryByText('Field label is required')).toBeNull();
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('says under its name that a field needs one once a save is tried', () => {
+    renderEditor();
+
+    addField('Text');
+    trySave();
+
+    const name = screen.getByRole('textbox', { name: /Field name/ });
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(name)).toContain('Field label is required');
+  });
+
+  it('still says what is wrong in the header of a card collapsed after a save attempt, and only once when open', () => {
+    renderEditor();
+
+    addField('Text');
+    trySave();
+    const header = screen.getByRole('button', { name: /^Untitled field/ });
+    fireEvent.click(header);
+
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(header.textContent).toContain('Field label is required');
+
+    fireEvent.click(header);
+
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(header.textContent).not.toContain('Field label is required');
+    expect(screen.getAllByText('Field label is required')).toHaveLength(1);
   });
 
   it('clears a field’s error as soon as it is named', () => {
     renderEditor();
 
     addField('Text');
+    trySave();
     const name = screen.getByRole('textbox', { name: /Field name/ });
-    act(() => {
-      name.blur();
-    });
     expect(screen.getByText('Field label is required')).toBeTruthy();
     fireEvent.change(name, { target: { value: 'Impact' } });
 
     expect(screen.queryByText('Field label is required')).toBeNull();
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('keeps a field added after a save attempt clean until the next one', () => {
+    renderEditor();
+
+    addField('Text');
+    trySave();
+    addField('Text');
+    expect(screen.getAllByText('Field label is required')).toHaveLength(1);
+
+    trySave();
+    expect(screen.getAllByText('Field label is required')).toHaveLength(2);
   });
 
   it('counts a field name’s characters once it is halfway to the limit', () => {
@@ -548,7 +613,7 @@ describe('PhaseFormEditor', () => {
     expect(name.getAttribute('aria-describedby')).toBeTruthy();
   });
 
-  it('shows the error of a field that arrived without a name', () => {
+  it('shows the error of a field that arrived without a name only once a save is tried, and opens it', () => {
     renderEditor({
       initial: {
         ...savedForm,
@@ -559,8 +624,14 @@ describe('PhaseFormEditor', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Untitled field/ }));
+    expect(screen.queryByText('Field label is required')).toBeNull();
+    trySave();
 
+    expect(
+      screen
+        .getByRole('button', { name: /^Untitled field/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
     expect(screen.getByText('Field label is required')).toBeTruthy();
   });
 
@@ -619,6 +690,23 @@ describe('PhaseFormEditor', () => {
         currency: { type: 'string', default: 'EUR' },
       },
     });
+  });
+
+  it('says under the box that a budget maximum must be at least 1, once a save is tried', () => {
+    renderEditor();
+
+    addField('Amount');
+    const max = screen.getByRole('textbox', { name: 'Max amount' });
+    fireEvent.change(max, { target: { value: '0.5' } });
+    fireEvent.blur(max);
+    expect(max.getAttribute('aria-invalid')).toBeNull();
+
+    trySave();
+
+    expect(max.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(max)).toContain(
+      'Enter a maximum of at least 1, or leave it blank.',
+    );
   });
 
   it('adds one location, required, at its fixed key', () => {
@@ -855,6 +943,7 @@ describe('PhaseFormEditor', () => {
     });
 
     expect(lastForm()?.properties?.category?.type).toBe('array');
+    trySave();
     expect(screen.queryByText('Field label is required')).toBeNull();
   });
 
@@ -865,10 +954,34 @@ describe('PhaseFormEditor', () => {
 
     addField('Category');
     fireEvent.blur(screen.getByRole('textbox', { name: 'Option 1' }));
+    expect(screen.queryByText('Options cannot be empty')).toBeNull();
+    trySave();
 
+    const option = screen.getByRole('textbox', { name: 'Option 1' });
+    expect(option.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(option)).toContain('Options cannot be empty');
     expect(
       screen.getByText('Options cannot be empty').closest('[aria-live]'),
     ).toBeTruthy();
+  });
+
+  it('marks the category choices that share a name once a save is tried', () => {
+    renderEditor();
+
+    addField('Category');
+    fireEvent.click(screen.getByRole('button', { name: 'Add option' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 3' }), {
+      target: { value: ' housing' },
+    });
+    trySave();
+
+    const invalid = ['Option 1', 'Option 2', 'Option 3'].map((name) =>
+      screen.getByRole('textbox', { name }).getAttribute('aria-invalid'),
+    );
+    expect(invalid).toEqual([null, 'true', 'true']);
+    expect(
+      describedText(screen.getByRole('textbox', { name: 'Option 1' })),
+    ).toBe('Give each category a different name');
   });
 
   it('adds an optional category when the process does not require one', () => {
@@ -901,9 +1014,11 @@ describe('PhaseFormEditor', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Add option' }),
     );
-    fireEvent.blur(screen.getByRole('button', { name: 'Add option' }));
+    trySave();
 
-    expect(screen.getByText('Add at least one category')).toBeTruthy();
+    expect(
+      describedText(screen.getByRole('button', { name: 'Add option' })),
+    ).toContain('Add at least one category');
   });
 
   it('offers no second category on a form that has one', () => {

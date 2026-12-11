@@ -19,6 +19,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
@@ -43,10 +44,14 @@ import {
 } from '../processName';
 import {
   type CategorySettings,
+  countFieldsWithErrors,
   hasBudgetField,
-  hasFieldErrors,
 } from '../proposalTemplate';
-import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
+import {
+  type RubricTemplateSchema,
+  countCriteriaWithErrors,
+} from '../rubricTemplate';
+import { focusFirstFieldError } from './AdminFieldErrors';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseDatesMissingDialog } from './PhaseDatesMissingDialog';
@@ -70,7 +75,15 @@ import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { usePhaseInviteSend, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
-import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
+import { getVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
+
+type BlockedSave = {
+  fieldCount: number;
+  /** The voting phase that spends from the dropped Budget field. */
+  budgetFieldPhase: string | undefined;
+};
+
+const BLOCKED_SAVE_TOAST_ID = 'phase-save-blocked';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -268,12 +281,6 @@ function PhaseEditor({
     canEdit,
     isVotingUnderWay: kind === 'Vote' && isCurrentPhase,
   });
-  const isFormIncomplete =
-    draft.dirtyFields.includes('form') &&
-    draft.values.form !== undefined &&
-    hasFieldErrors(draft.values.form);
-  const isVotingIncomplete =
-    kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
   // Blocks saving a window that has no end day.
   const isWindowIncomplete =
     draft.dirtyFields.includes('window') &&
@@ -283,6 +290,10 @@ function PhaseEditor({
   if (isEndDateRequested && !isWindowIncomplete) {
     setIsEndDateRequested(false);
   }
+  const [tab, setTab] = useState('setup');
+  const setupRef = useRef<HTMLDivElement>(null);
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const [blockedSave, setBlockedSave] = useState<BlockedSave | null>(null);
   const budgetVotingPhaseName =
     budgetVotingPhase &&
     (budgetVotingPhase.name ||
@@ -311,6 +322,32 @@ function PhaseEditor({
   // A change of the list asks for a save at once, before the count of waiting invites is read again.
   const isListChanged = canEdit && invites.isListChanged;
   const hasListChanges = hasUnsentInvites || isListChanged;
+  useEffect(() => {
+    if (!blockedSave) {
+      return;
+    }
+    const budgetFieldMissing =
+      blockedSave.budgetFieldPhase === undefined
+        ? undefined
+        : t.rich('phaseBudgetFieldMissing', {
+            phase: blockedSave.budgetFieldPhase,
+            strong: boldPhaseName,
+          });
+    // Focus first, so the toast's polite announcement follows the focused control instead of being cut off by it.
+    if (blockedSave.fieldCount > 0) {
+      focusFirstFieldError(setupRef.current);
+      toast.error(
+        t('phaseFieldsNeedAttention', { count: blockedSave.fieldCount }),
+        { id: BLOCKED_SAVE_TOAST_ID, description: budgetFieldMissing },
+      );
+    } else {
+      setupRef.current
+        ?.querySelector<HTMLElement>('[data-slot="admin-add-field"]')
+        ?.focus();
+      toast.error(budgetFieldMissing, { id: BLOCKED_SAVE_TOAST_ID });
+    }
+    setBlockedSave(null);
+  }, [blockedSave, t]);
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
@@ -345,6 +382,7 @@ function PhaseEditor({
     draft.save({
       // A failed save sends no invite.
       onSaved: () => {
+        toast.dismiss(BLOCKED_SAVE_TOAST_ID);
         // A count not read yet may hide people who wait.
         if (invites.unsentCount !== 0 || isListChanged) {
           invites.send();
@@ -405,6 +443,26 @@ function PhaseEditor({
   const requestSave = () => {
     if (isWindowIncomplete) {
       setIsEndDateRequested(true);
+    }
+    const fieldsNeedingAttention =
+      (draft.dirtyFields.includes('form') && draft.values.form !== undefined
+        ? countFieldsWithErrors(draft.values.form)
+        : 0) +
+      (draft.isRubricDirty ? countCriteriaWithErrors(draft.values.rubric) : 0) +
+      (kind === 'Vote'
+        ? Object.keys(getVotingSetupErrors(draft.values.rules)).length
+        : 0);
+    const budgetFieldPhase = isBudgetFieldMissing
+      ? budgetVotingPhaseName
+      : undefined;
+    if (fieldsNeedingAttention > 0 || budgetFieldPhase !== undefined) {
+      setTab('setup');
+      if (fieldsNeedingAttention > 0) {
+        setSaveAttempt((attempt) => attempt + 1);
+      }
+      setBlockedSave({ fieldCount: fieldsNeedingAttention, budgetFieldPhase });
+    } else if (isWindowIncomplete) {
+      return;
     } else if (needsFormConfirm) {
       setIsConfirmingForm(true);
     } else {
@@ -422,22 +480,9 @@ function PhaseEditor({
     kind === 'Review' &&
     isCurrentPhase &&
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
-  const isRubricInvalid =
-    draft.isRubricDirty && !isRubricValid(draft.values.rubric);
   let saveState: ReactNode = null;
   if (draft.isSaving || isLeavingAfterSave) {
     saveState = t('phaseSaving');
-  } else if (isFormIncomplete) {
-    saveState = t('phaseFormIncomplete');
-  } else if (isRubricInvalid) {
-    saveState = t('phaseRubricInvalid');
-  } else if (isVotingIncomplete) {
-    saveState = t('phaseVotingIncomplete');
-  } else if (isBudgetFieldMissing) {
-    saveState = t.rich('phaseBudgetFieldMissing', {
-      phase: budgetVotingPhaseName,
-      strong: boldPhaseName,
-    });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   } else if (invites.isSending) {
@@ -465,13 +510,7 @@ function PhaseEditor({
           </p>
           <Button
             ref={updateButtonRef}
-            disabled={
-              (!draft.isDirty && !hasListChanges) ||
-              isFormIncomplete ||
-              isRubricInvalid ||
-              isVotingIncomplete ||
-              isBudgetFieldMissing
-            }
+            disabled={!draft.isDirty && !hasListChanges}
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             loading={draft.isSaving || invites.isSending || isLeavingAfterSave}
@@ -538,7 +577,11 @@ function PhaseEditor({
           </Alert>
         ) : null}
       </PhaseTitle>
-      <Tabs defaultValue="setup" className="flex flex-col gap-6">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(String(value))}
+        className="flex flex-col gap-6"
+      >
         <TabsList variant="line">
           <TabsTrigger value="setup">
             {t(`phaseSetupTab${kind}`, { noun })}
@@ -559,7 +602,12 @@ function PhaseEditor({
           </TabsTrigger>
         </TabsList>
         <PhaseColumns>
-          <TabsContent value="setup" className="min-w-0 flex-1">
+          <TabsContent
+            ref={setupRef}
+            value="setup"
+            keepMounted
+            className="min-w-0 flex-1"
+          >
             <PhaseSetupBody
               processInstanceId={processInstanceId}
               kind={kind}
@@ -575,6 +623,7 @@ function PhaseEditor({
               budgetDeleteBlock={budgetDeleteBlock}
               categorySettings={categorySettings}
               disabled={!canEdit}
+              saveAttempt={saveAttempt}
               onRulesChange={draft.editRules}
               onFormChange={draft.setForm}
               rubric={draft.values.rubric}

@@ -27,7 +27,11 @@ interface NumberFieldProps extends Omit<
   maxValue?: number;
   label?: React.ReactNode;
   description?: React.ReactNode;
-  /** External error message. Takes precedence over min/max messages. */
+  /**
+   * External error message. Takes precedence over min/max messages. It is
+   * announced at once (`role="alert"`). To show an error elsewhere instead,
+   * leave this out and pass `aria-invalid` and `aria-describedby`.
+   */
   errorMessage?: React.ReactNode;
   /** Static text rendered at the inline start of the input (e.g. "$"). */
   prefixText?: string;
@@ -147,7 +151,7 @@ function NumberField({
           onBlur={handleBlur}
           required={required}
           disabled={disabled}
-          aria-invalid={resolvedError ? true : undefined}
+          aria-invalid={resolvedError ? true : inputProps['aria-invalid']}
           aria-describedby={describedBy}
         />
       </InputGroup>

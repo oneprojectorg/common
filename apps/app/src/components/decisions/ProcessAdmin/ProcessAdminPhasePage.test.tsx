@@ -231,7 +231,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           },
         },
       },
-      toast: { success: vi.fn(), error: vi.fn() },
+      toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
       logger: { error: vi.fn() },
       navigation: { push: vi.fn(), replace: vi.fn() },
       posthog: { capture: vi.fn() },
@@ -832,6 +832,18 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
+/** The text of the elements describing a control; fails on an id with no element. */
+const describedText = (element: HTMLElement) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => {
+      const description = document.getElementById(id);
+      expect(description).toBeTruthy();
+      return description?.textContent ?? '';
+    })
+    .join(' ');
+
 type Rerender = ReturnType<typeof renderPage>['rerender'];
 
 const startSave = (rerender: Rerender) => {
@@ -1119,17 +1131,50 @@ describe('ProcessAdminPhasePage', () => {
       ]);
     });
 
-    it('holds the save and says why while the votes per person are not a whole number', () => {
+    it('blocks the save and says why under the votes per person once Save is pressed while they are not a whole number', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
 
       fireEvent.change(votesField(), { target: { value: '2.5' } });
+      expect(isSaveBlocked()).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
 
-      expect(isSaveBlocked()).toBe(true);
-      expect(screen.getByRole('alert').textContent).toBe(
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+        id: 'phase-save-blocked',
+      });
+      expect(document.activeElement).toBe(votesField());
+      expect(votesField().getAttribute('aria-invalid')).toBe('true');
+      expect(describedText(votesField())).toContain(
         'Enter a whole number of at least 1, or leave it blank.',
       );
-      expect(screen.getByText('Finish the voting settings')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('keeps the budget quiet when knapsack is picked after a blocked save, until the next save', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [collect, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '2.5' } });
+      fireEvent.click(saveButton());
+      expect(votesField().getAttribute('aria-invalid')).toBe('true');
+
+      fireEvent.click(votingOption(/^Budget voting/));
+      const budget = await budgetField();
+
+      expect(budget.getAttribute('aria-invalid')).toBeNull();
+      expect(screen.queryByText('Enter a budget greater than 0.')).toBeNull();
+
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect((await budgetField()).getAttribute('aria-invalid')).toBe('true');
+      expect(describedText(await budgetField())).toContain(
+        'Enter a budget greater than 0.',
+      );
     });
 
     it('saves knapsack with its budget and drops the votes per person', async () => {
@@ -1141,11 +1186,13 @@ describe('ProcessAdminPhasePage', () => {
       renderPage('e5f6a7b8');
 
       fireEvent.click(votingOption(/^Budget voting/));
-      expect(isSaveBlocked()).toBe(true);
+      fireEvent.blur(await budgetField());
       expect(screen.queryByRole('alert')).toBeNull();
 
-      fireEvent.blur(await budgetField());
-      expect(screen.getByRole('alert').textContent).toBe(
+      fireEvent.click(saveButton());
+      expect(query.saves).toEqual([]);
+      expect(document.activeElement).toBe(await budgetField());
+      expect(describedText(await budgetField())).toContain(
         'Enter a budget greater than 0.',
       );
 
@@ -1202,6 +1249,25 @@ describe('ProcessAdminPhasePage', () => {
       expect((await budgetField()).getAttribute('aria-invalid')).toBe('true');
     });
 
+    it('keeps one element per id when the no-budget-field notice follows a blocked save', async () => {
+      query.phaseForm = form;
+      query.phases = [collect, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Budget voting/));
+      fireEvent.click(saveButton());
+      fireEvent.change(await budgetField(), { target: { value: '500' } });
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^No proposal form up to this phase/,
+      );
+      const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+      expect(ids.length).toBe(new Set(ids).size);
+      expect(describedText(await budgetField())).toMatch(
+        /No proposal form up to this phase/,
+      );
+    });
+
     it('prices the budget from the decision’s own template when no phase form has the field', async () => {
       query.phaseForm = form;
       query.instanceTemplate = pricedForm;
@@ -1229,8 +1295,9 @@ describe('ProcessAdminPhasePage', () => {
       expect(votingOption(/^Budget voting/).getAttribute('aria-checked')).toBe(
         'true',
       );
-      expect(isSaveBlocked()).toBe(true);
-      expect(screen.getByRole('alert').textContent).toBe(
+      fireEvent.click(saveButton());
+      expect(query.saves).toEqual([]);
+      expect(describedText(await budgetField())).toContain(
         'Enter a budget greater than 0.',
       );
     });
@@ -1349,7 +1416,7 @@ describe('ProcessAdminPhasePage', () => {
       );
     });
 
-    it('holds the save when the draft drops a budget field that a later vote starts to spend from', () => {
+    it('blocks the save and says why when the draft drops a budget field that a later vote starts to spend from', () => {
       query.phaseForm = submissionsForm;
       query.phases = [collect, vote];
       const { rerender } = renderPage('a1b2c3d4');
@@ -1358,9 +1425,53 @@ describe('ProcessAdminPhasePage', () => {
 
       query.phases = [collect, knapsackVote];
       rerender(page('a1b2c3d4'));
+      expect(screen.queryByText(/^Add the Amount field back:/)).toBeNull();
+      fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
 
-      expect(saveButton().getAttribute('aria-disabled')).toBe('true');
-      expect(screen.getByText(/^Add the Amount field back:/).textContent).toBe(
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect(
+        screen
+          .getByRole('tab', { name: /^Participants/ })
+          .getAttribute('aria-selected'),
+      ).toBe('false');
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Add a field' }),
+      );
+      const message = vi.mocked(toast.error).mock.calls[0]?.[0];
+      expect(vi.mocked(toast.error).mock.calls[0]?.[1]).toEqual({
+        id: 'phase-save-blocked',
+      });
+      expect(render(<p>{message}</p>).container.textContent).toBe(
+        'Add the Amount field back: voters in the Vote phase spend against it',
+      );
+    });
+
+    it('names both reasons in one toast when field errors and a dropped budget field block the same save', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+      expect(deleteBudget()).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+
+      query.phases = [collect, knapsackVote];
+      rerender(page('a1b2c3d4'));
+
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getAllByRole('textbox', { name: /Field name/ })).toContain(
+        document.activeElement,
+      );
+      const [message, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
+      expect(message).toBe('1 field needs attention');
+      expect(options?.id).toBe('phase-save-blocked');
+      expect(render(<p>{options?.description}</p>).container.textContent).toBe(
         'Add the Amount field back: voters in the Vote phase spend against it',
       );
     });
@@ -1954,7 +2065,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(note()?.textContent).toBe('');
   });
 
-  it('holds Update while an edited review form has a field with no name, and says why', () => {
+  it('blocks a save while an edited review form has a field with no name, and says how many fields need attention', () => {
     query.phases = [review];
     const unnamed = addCriterion(
       createEmptyRubricTemplate(),
@@ -1968,8 +2079,19 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
     const note = () => document.querySelector('[aria-live="polite"]');
 
-    expect(note()?.textContent).toBe('Fix the review form to save');
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
+    expect(note()?.textContent).toBe('Unsaved changes');
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(screen.queryByText('Criterion label is required')).toBeNull();
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Field name' }),
+    );
+    expect(screen.getByText('Criterion label is required')).toBeTruthy();
 
     cleanup();
     usePhaseDraftStore.setState({
@@ -2214,6 +2336,25 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(day('2026-03-12'));
 
     expect(screen.queryByText('Add an end date')).toBeNull();
+  });
+
+  it('asks for the end date and shows the field errors when both block the same save', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-04'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(screen.getByText('Add an end date')).toBeTruthy();
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
   });
 
   it('keeps earlier windows out of reach and opens on the day after them', () => {
@@ -3195,7 +3336,10 @@ describe('ProcessAdminPhasePage', () => {
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       expect(query.saves).toEqual([]);
-      expect(updateButton().matches('[aria-disabled="true"]')).toBe(true);
+      fireEvent.click(updateButton());
+      expect(query.saves).toEqual([]);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the edit unsaved and returns to Update on cancel', async () => {
@@ -3337,25 +3481,127 @@ describe('ProcessAdminPhasePage', () => {
     });
   });
 
-  it('holds the save until every new field has a name', () => {
+  it('adds a field without an error, and blocks the save until every new field has a name', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
 
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
-    expect(
-      screen.getByText(
-        'Name every field and give each choice list two filled-in choices',
-      ),
-    ).toBeTruthy();
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(screen.queryByText('Field label is required')).toBeNull();
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'Unsaved changes',
+    );
+
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('2 fields need attention', {
+      id: 'phase-save-blocked',
+    });
+    const names = screen.getAllByRole('textbox', { name: /Field name/ });
+    expect(document.activeElement).toBe(names[0]);
+    expect(screen.getAllByText('Field label is required')).toHaveLength(2);
+
+    act(() => saveButton().focus());
+    fireEvent.click(saveButton());
+    expect(document.activeElement).toBe(names[0]);
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenLastCalledWith('2 fields need attention', {
+      id: 'phase-save-blocked',
+    });
+
+    names.forEach((name, index) =>
+      fireEvent.change(name, { target: { value: `Field ${index}` } }),
+    );
+    expect(screen.queryByText('Field label is required')).toBeNull();
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toHaveLength(1);
+  });
+
+  it('blocks a save with a budget maximum below 1 and takes the admin to the maximum', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Amount' }));
+    const max = screen.getByRole('textbox', { name: 'Max amount' });
+    fireEvent.change(max, { target: { value: '0' } });
+    fireEvent.blur(max);
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
+    expect(document.activeElement).toBe(max);
+    expect(describedText(max)).toContain(
+      'Enter a maximum of at least 1, or leave it blank.',
+    );
+  });
+
+  it('takes down the blocked-save toast once a save goes through', async () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(saveButton());
+    expect(query.saves).toEqual([]);
+    expect(toast.dismiss).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
       target: { value: 'Goal' },
     });
+    fireEvent.click(saveButton());
+    expect(query.saves).toHaveLength(1);
+    await act(async () => query.saves.at(-1)?.onSuccess());
 
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(toast.dismiss).toHaveBeenCalledWith('phase-save-blocked');
+  });
+
+  it('takes the admin to the setup tab when a save is blocked from the people tab', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
+    expect(screen.queryByRole('textbox', { name: /Field name/ })).toBeNull();
+
+    fireEvent.click(saveButton());
+
+    expect(
+      screen
+        .getByRole('tab', { name: /^Participants/ })
+        .getAttribute('aria-selected'),
+    ).toBe('false');
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: /Field name/ }),
+    );
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+  });
+
+  it('keeps a field added after a blocked save clean across a visit to the people tab', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(saveButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    const setupTab = screen
+      .getAllByRole('tab')
+      .find((tab) => tab.getAttribute('aria-selected') === 'true');
+    fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
+    fireEvent.click(setupTab ?? document.body);
+
+    expect(screen.getAllByText('Field label is required')).toHaveLength(1);
   });
 
   it('saves other changes without the form, even when the inherited form has a broken field', async () => {
@@ -4374,6 +4620,31 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(navigation.push).not.toHaveBeenCalled();
     });
 
+    it('sends no invite from a vote whose saved setup needs attention, and says why', () => {
+      query.invitees['row-vote'] = [invitee('alan@example.org', 'added')];
+      query.phases = [
+        inviteOnlyReview,
+        {
+          ...vote,
+          inviteOnly: true,
+          rules: { voting: { submit: true, maxVotesPerMember: 2.5 } },
+        },
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(isDisabled()).toBe(false);
+      fireEvent.click(updateButton());
+
+      expect(sends()).toEqual([]);
+      expect(query.saves).toEqual([]);
+      expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+        id: 'phase-save-blocked',
+      });
+      const votes = screen.getByRole('textbox', { name: 'Votes per person' });
+      expect(votes.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(votes);
+    });
+
     it('still sends the invite once the phase is opened to everyone', async () => {
       query.phases = [openReview, vote];
       renderPage('a1b2c3d4');
@@ -5316,6 +5587,36 @@ describe('ProcessAdminPhasePage rubric', () => {
     );
   });
 
+  it('says under its choices that a review choice is empty once Save is pressed, and focuses it', () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: addCriterion(
+          createEmptyRubricTemplate(),
+          'fit',
+          'single_select',
+          'Fit',
+          ['Strong', ' '],
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Fit');
+    fireEvent.change(fieldName(), { target: { value: 'Good fit?' } });
+    expect(screen.queryByText('Options cannot be empty')).toBeNull();
+    fireEvent.click(saveButton());
+
+    const empty = screen.getByRole('textbox', { name: 'Option 2' });
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
+    expect(document.activeElement).toBe(empty);
+    expect(empty.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(empty)).toBe('Options cannot be empty');
+  });
+
   it('saves a field marked required in its settings', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
@@ -5330,21 +5631,28 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(getCriterion(savedRubric(), 'clarity')?.required).toBe(true);
   });
 
-  it('holds the save while a field has no name, and says why once focus leaves it', () => {
+  it('blocks the save while a field has no name, and says why under the name once Save is pressed', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
     fireEvent.change(fieldName(), { target: { value: ' ' } });
-
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
-    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
-
     fireEvent.blur(fieldName());
-    expect(screen.getByText('Criterion label is required')).toBeTruthy();
+
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(screen.queryByText('Criterion label is required')).toBeNull();
+
+    fireEvent.click(saveButton());
+    expect(query.saves).toEqual([]);
+    expect(fieldName().getAttribute('aria-invalid')).toBe('true');
+    expect(
+      document.getElementById(
+        fieldName().getAttribute('aria-describedby') ?? '',
+      )?.textContent,
+    ).toBe('Criterion label is required');
   });
 
-  it('shows the error of an inherited field with no name once another field is edited', () => {
+  it('shows the error of an inherited field with no name once a save is tried', () => {
     query.rubricTemplate = addCriterion(
       clarityRubric,
       'unnamed',
@@ -5358,8 +5666,12 @@ describe('ProcessAdminPhasePage rubric', () => {
     fireEvent.change(fieldName(), {
       target: { value: 'Is the impact clear?' },
     });
+    expect(screen.queryByText('Criterion label is required')).toBeNull();
+    fireEvent.click(saveButton());
 
-    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
     expect(screen.getByText('Criterion label is required')).toBeTruthy();
   });
 
@@ -5616,14 +5928,18 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(fieldName()).toHaveProperty('value', 'Overall Recommendation');
   });
 
-  it('renames the recommendation and holds the save while it has no name', () => {
+  it('renames the recommendation and blocks the save while it has no name', () => {
     query.phases = [{ ...review, rubricTemplate: withRecommendation }];
     renderPage('a1b2c3d4');
 
     expandField('Overall Recommendation');
     fireEvent.change(fieldName(), { target: { value: ' ' } });
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     expect(fieldName().getAttribute('placeholder')).toBeNull();
+    fireEvent.click(saveButton());
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
 
     fireEvent.change(fieldName(), { target: { value: 'Fund it?' } });
     fireEvent.click(saveButton());
