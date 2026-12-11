@@ -34,8 +34,7 @@ const ProfileWithData = async ({
       return null;
     }
 
-    // Individual profiles reuse the org-shaped components through this shim.
-    // TODO: let ProfileHero, ProfileInteractions and ProfileAbout take a Profile directly.
+    // TODO: drop this org-shaped shim once ProfileHero, ProfileInteractions and ProfileAbout take a Profile.
     const heroProfile = organization ?? {
       id: profile.id,
       profile,
