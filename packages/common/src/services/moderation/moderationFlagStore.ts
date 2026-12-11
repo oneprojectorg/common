@@ -18,8 +18,9 @@ const now = () => new Date().toISOString();
 export const findOpenModerationFlag = async (
   itemType: ModerationItemType,
   itemId: string,
+  executor: DbClient = db,
 ): Promise<ModerationFlag | undefined> => {
-  const [flag] = await db
+  const [flag] = await executor
     .select()
     .from(moderationFlags)
     .where(
@@ -39,17 +40,20 @@ export const findOpenModerationFlag = async (
  *  existing open flag instead of throwing a unique-violation. `created` tells
  *  the caller whether this call actually inserted — the race loser must not
  *  re-emit the flagged notification the winner already sent. */
-export const createAutomatedFlag = async ({
-  itemType,
-  itemId,
-  externalRecordId,
-  reason,
-  scores,
-}: CreateAutomatedFlagInput): Promise<{
+export const createAutomatedFlag = async (
+  {
+    itemType,
+    itemId,
+    externalRecordId,
+    reason,
+    scores,
+  }: CreateAutomatedFlagInput,
+  executor: DbClient = db,
+): Promise<{
   flag: ModerationFlag;
   created: boolean;
 }> => {
-  const [inserted] = await db
+  const [inserted] = await executor
     .insert(moderationFlags)
     .values({
       itemType,
@@ -66,7 +70,7 @@ export const createAutomatedFlag = async ({
     return { flag: inserted, created: true };
   }
   // Lost the race: another insert created the open flag first. Return it.
-  const existing = await findOpenModerationFlag(itemType, itemId);
+  const existing = await findOpenModerationFlag(itemType, itemId, executor);
   if (!existing) {
     throw new CommonError('Failed to create moderation flag');
   }
@@ -142,8 +146,9 @@ export const deletePendingFlag = async (
 export const markFlagFlagged = async (
   flagId: string,
   patch: FlagVerdictPatch,
+  executor: DbClient = db,
 ): Promise<ModerationFlag | undefined> => {
-  const [updated] = await db
+  const [updated] = await executor
     .update(moderationFlags)
     .set({
       status: 'flagged',
