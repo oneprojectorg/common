@@ -418,16 +418,16 @@ describe.concurrent('advancePhase', () => {
     );
     const caller = await createAuthenticatedCaller(setup.userEmail);
     // As the process admin builds a voting phase: no pipeline until ranked voting is chosen.
-    await patchPhaseData(instanceId, 'voting', { selectionPipeline: null });
     const [votingPhase] = await db
-      .select({ id: processPhases.id })
-      .from(processPhases)
+      .update(processPhases)
+      .set({ data: sql`${processPhases.data} - 'selectionPipeline'` })
       .where(
         and(
           eq(processPhases.processInstanceId, instanceId),
           sql`${processPhases.data} ->> 'phaseId' = 'voting'`,
         ),
-      );
+      )
+      .returning({ id: processPhases.id });
     if (!votingPhase) {
       throw new Error('The seeded instance has no voting phase');
     }
