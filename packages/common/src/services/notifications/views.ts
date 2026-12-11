@@ -4,6 +4,7 @@ import { z } from 'zod';
 // @op/common/client, so it must not import the database or the event client.
 
 export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
+export const COMMENT_POSTED = 'comment/posted';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -25,6 +26,32 @@ export const proposalCommentSnapshotSchema = z.object({
 export type ProposalCommentSnapshot = z.infer<
   typeof proposalCommentSnapshotSchema
 >;
+
+export const getPostPath = ({
+  organizationSlug,
+  postId,
+}: {
+  organizationSlug: string;
+  postId: string;
+}): string => `/profile/${organizationSlug}/posts/${postId}`;
+
+export const getDecisionUpdatesPath = ({
+  decisionSlug,
+}: {
+  decisionSlug: string;
+}): string => `/decisions/${decisionSlug}?panel=updates`;
+
+export const postCommentSnapshotSchema = z.object({
+  commenterName: z.string(),
+  commentExcerpt: z.string(),
+  parentExcerpt: z.string(),
+  parentPostId: z.string(),
+  organizationSlug: z.string().nullable(),
+  decisionSlug: z.string().nullable(),
+  threadPostId: z.string(),
+});
+
+export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
 
 export interface NotificationView {
   read: (
@@ -51,6 +78,15 @@ const notificationViews: Record<string, NotificationView> = {
       decisionSlug
         ? getProposalPath({ decisionSlug, proposalProfileId })
         : null,
+  ),
+  [COMMENT_POSTED]: defineView(
+    postCommentSnapshotSchema,
+    ({ organizationSlug, decisionSlug, threadPostId }) => {
+      if (organizationSlug) {
+        return getPostPath({ organizationSlug, postId: threadPostId });
+      }
+      return decisionSlug ? getDecisionUpdatesPath({ decisionSlug }) : null;
+    },
   ),
 };
 

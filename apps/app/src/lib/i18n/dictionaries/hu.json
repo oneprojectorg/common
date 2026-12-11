@@ -113,6 +113,7 @@
     "markAllReadAction": "Összes megjelölése olvasottként",
     "openLabel": "Értesítések megnyitása",
     "panelTitle": "Értesítések",
+    "postCommentSummary": "<name>{commenterName}</name> hozzászólt a bejegyzéséhez",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },

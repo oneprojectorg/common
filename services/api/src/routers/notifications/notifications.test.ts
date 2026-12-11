@@ -1,20 +1,28 @@
 import {
   createAutomatedFlag,
   createPost,
+  createPostInOrganization,
   detachProposalForModeration,
   fanOutNotifications,
+  postCommentPostedVerb,
   recordProposalCommentActivity,
+  recordVerbActivity,
 } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestOrganizationDataManager,
+  supabaseTestAdminClient,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   activities,
   eventOutbox,
   moderationFlags,
   notifications,
+  posts,
 } from '@op/db/schema';
 import { Events } from '@op/events';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -383,6 +391,203 @@ describe('notifications for removed sources', () => {
       count: 0,
     });
   });
+});
+
+async function seedReplyNotification(
+  task: { id: string },
+  onFinished: (fn: () => void | Promise<void>) => void,
+) {
+  const testData = new TestDecisionsDataManager(task.id, onFinished);
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const member = await testData.createMemberUser({
+    organization: setup.organization,
+    instanceProfileIds: [setup.instance.profileId],
+  });
+  const parent = await createPost({
+    content: 'We are planting trees on Saturday',
+    attachmentIds: [],
+    profileId: setup.instance.profileId,
+    authUserId: setup.user.id,
+  });
+  const reply = await createPost({
+    content: 'Count me in',
+    attachmentIds: [],
+    parentPostId: parent.id,
+    authUserId: member.authUserId,
+  });
+  const [outboxRow] = await db
+    .select()
+    .from(eventOutbox)
+    .where(sql`${eventOutbox.payload}->>'postId' = ${reply.id}`);
+  if (!outboxRow) {
+    throw new Error('Seed failed: no outbox row for the reply');
+  }
+  onFinished(async () => {
+    await db
+      .delete(activities)
+      .where(eq(activities.idempotencyKey, outboxRow.id));
+    await db.delete(eventOutbox).where(eq(eventOutbox.id, outboxRow.id));
+  });
+
+  const recorded = await recordVerbActivity({
+    definition: postCommentPostedVerb,
+    payload: Events.commentPosted.schema.parse(outboxRow.payload),
+    idempotencyKey: outboxRow.id,
+  });
+  await fanOutNotifications({
+    activityId: recorded!.activity.id,
+    authUserIds: [setup.user.id],
+    category: 'proposalsAndComments',
+  });
+
+  return { setup, parentPostId: parent.id };
+}
+
+describe('notifications for replies', () => {
+  it('returns a reply to a decision update that links to the updates panel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup } = await seedReplyNotification(task, onTestFinished);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toHaveLength(1);
+    expect(items[0]!.verb).toBe(Events.commentPosted.name);
+    expect(items[0]!.snapshot).toMatchObject({
+      commentExcerpt: 'Count me in',
+      parentExcerpt: 'We are planting trees on Saturday',
+    });
+    expect(items[0]!.href).toBe(
+      `/decisions/${setup.instance.slug}?panel=updates`,
+    );
+  });
+
+  it('leaves out a reply whose parent post moderation hides', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, parentPostId } = await seedReplyNotification(
+      task,
+      onTestFinished,
+    );
+    const { flag } = await createAutomatedFlag({
+      itemType: 'post',
+      itemId: parentPostId,
+    });
+    onTestFinished(async () => {
+      await db.delete(moderationFlags).where(eq(moderationFlags.id, flag.id));
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items).toEqual([]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 0,
+    });
+  });
+});
+
+async function seedOrgThreadReply(
+  task: { id: string },
+  onFinished: (fn: () => void | Promise<void>) => void,
+  rootKind: 'legacy' | 'profile',
+) {
+  const testData = new TestOrganizationDataManager(task.id, onFinished);
+  const { organization, organizationProfile, adminUser, memberUsers } =
+    await testData.createOrganization({ users: { admin: 1, member: 1 } });
+  const [member] = memberUsers;
+  const admin = await supabaseTestAdminClient?.auth.admin.getUserById(
+    adminUser.authUserId,
+  );
+  if (!member || !admin?.data.user) {
+    throw new Error('Seed failed: no org member or admin');
+  }
+  const rootPostId =
+    rootKind === 'legacy'
+      ? (
+          await createPostInOrganization({
+            id: organization.id,
+            content: 'Volunteers needed for the garden',
+            user: admin.data.user,
+          })
+        ).result.id
+      : (
+          await createPost({
+            content: 'Volunteers needed for the garden',
+            attachmentIds: [],
+            profileId: organizationProfile.id,
+            authUserId: adminUser.authUserId,
+          })
+        ).id;
+  const comment = await createPost({
+    content: 'I can help',
+    attachmentIds: [],
+    parentPostId: rootPostId,
+    authUserId: member.authUserId,
+  });
+  const reply = await createPost({
+    content: 'Thank you',
+    attachmentIds: [],
+    parentPostId: comment.id,
+    authUserId: adminUser.authUserId,
+  });
+  const [outboxRow] = await db
+    .select()
+    .from(eventOutbox)
+    .where(sql`${eventOutbox.payload}->>'postId' = ${reply.id}`);
+  if (!outboxRow) {
+    throw new Error('Seed failed: no outbox row for the reply');
+  }
+  onFinished(async () => {
+    await db
+      .delete(activities)
+      .where(eq(activities.idempotencyKey, outboxRow.id));
+    await db
+      .delete(posts)
+      .where(inArray(posts.id, [reply.id, comment.id, rootPostId]));
+  });
+  const recorded = await recordVerbActivity({
+    definition: postCommentPostedVerb,
+    payload: Events.commentPosted.schema.parse(outboxRow.payload),
+    idempotencyKey: outboxRow.id,
+  });
+  if (!recorded) {
+    throw new Error('Seed failed: the reply recorded no activity');
+  }
+  await fanOutNotifications({
+    activityId: recorded.activity.id,
+    authUserIds: [member.authUserId],
+    category: 'proposalsAndComments',
+  });
+
+  return {
+    memberEmail: member.email,
+    threadPath: `/profile/${organizationProfile.slug}/posts/${rootPostId}`,
+  };
+}
+
+describe.concurrent('notifications for replies in an org thread', () => {
+  it.for(['legacy', 'profile'] as const)(
+    'links a reply to a comment to the thread on the org profile (%s org post)',
+    async (rootKind, { task, onTestFinished }) => {
+      const { memberEmail, threadPath } = await seedOrgThreadReply(
+        task,
+        onTestFinished,
+        rootKind,
+      );
+      const caller = await createAuthenticatedCaller(memberEmail);
+
+      const { items } = await caller.notifications.list({});
+
+      expect(items.map(({ href }) => href)).toEqual([threadPath]);
+    },
+  );
 });
 
 describe('notifications read state', () => {
