@@ -1,11 +1,13 @@
 import {
   fanOutToRecipients,
+  getNotificationChannels,
   listProposalResults,
   proposalResultAnnouncedVerb,
   recordVerbActivity,
   resultsAnnouncedVerb,
 } from '@op/common';
 import { Events, inngest } from '@op/events';
+import { realtime } from '@op/realtime/server';
 
 import { deriveIdempotencyKey } from './deriveIdempotencyKey';
 import { runVerbPipeline } from './runVerbPipeline';
@@ -33,6 +35,7 @@ export const handleResultsNotified = inngest.createFunction(
     // limit.
     const announced = await step.run('record-proposal-results', async () => {
       let inserted = 0;
+      const notifiedAuthUserIds: Array<string> = [];
       for (const proposalPayload of await listProposalResults(payload)) {
         const recorded = await recordVerbActivity({
           definition: proposalResultAnnouncedVerb,
@@ -58,14 +61,30 @@ export const handleResultsNotified = inngest.createFunction(
             recipients,
           });
           inserted += result.inserted;
+          if (result.inserted > 0) {
+            notifiedAuthUserIds.push(
+              ...recipients.map(({ authUserId }) => authUserId),
+            );
+          }
         }
       }
-      return inserted;
+      return { inserted, notifiedAuthUserIds };
     });
+
+    if (announced.notifiedAuthUserIds.length > 0) {
+      await step.run('publish-proposal-results', () =>
+        realtime.publishMany(
+          getNotificationChannels({
+            authUserIds: announced.notifiedAuthUserIds,
+          }),
+          { mutationId: crypto.randomUUID() },
+        ),
+      );
+    }
 
     const resultsInserted = results.notified ? results.inserted : 0;
     return {
-      message: `${resultsInserted} results and ${announced} proposal result notification(s) recorded`,
+      message: `${resultsInserted} results and ${announced.inserted} proposal result notification(s) recorded`,
     };
   },
 );
