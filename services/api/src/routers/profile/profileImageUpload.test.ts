@@ -117,37 +117,38 @@ describe.concurrent('saveProfileImage', () => {
     expect(userRow?.avatarImageId).toBe(profileRow?.avatarImageId);
   });
 
-  it.sequential('busts the cached user so getMyAccount serves the new image', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 0,
-      grantAccess: true,
-    });
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const profileId = await getPersonalProfileId(caller);
+  it(
+    'busts the cached user so getMyAccount serves the new image',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({
+        instanceCount: 0,
+        grantAccess: true,
+      });
+      const caller = await createAuthenticatedCaller(setup.userEmail);
+      const profileId = await getPersonalProfileId(caller);
 
-    const signed = await uploadProfileImageForTest({
-      caller,
-      profileId,
-      imageType: 'avatar',
-    });
-    await caller.profile.saveProfileImage({
-      profileId,
-      storagePath: signed.storagePath,
-      mimeType: 'image/png',
-      imageType: 'avatar',
-    });
+      const signed = await uploadProfileImageForTest({
+        caller,
+        profileId,
+        imageType: 'avatar',
+      });
+      await caller.profile.saveProfileImage({
+        profileId,
+        storagePath: signed.storagePath,
+        mimeType: 'image/png',
+        imageType: 'avatar',
+      });
 
-    // Tests run without Redis, so a stale getMyAccount can't be observed
-    // end-to-end; assert the bust itself.
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'user',
-      paramsList: expect.arrayContaining([[setup.user.id]]),
-    });
-  });
+      // Tests run without Redis, so a stale getMyAccount can't be observed
+      // end-to-end; assert the bust itself.
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'user',
+        paramsList: expect.arrayContaining([[setup.user.id]]),
+      });
+    },
+  );
 
   it('records an uploaded banner on the personal profile', async ({
     task,
@@ -212,171 +213,175 @@ describe.concurrent('saveProfileImage', () => {
     expect(profileRow?.headerImageId).toBeTruthy();
   });
 
-  it.sequential("busts every org member's cached user and the org when an org image changes", async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 0,
-      grantAccess: true,
-    });
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const orgProfileId = setup.organization.profileId;
-    await testData.grantProfileAccess(
-      orgProfileId,
-      setup.user.id,
-      setup.userEmail,
-    );
-    const member = await testData.createMemberUser({
-      organization: setup.organization,
-    });
+  it(
+    "busts every org member's cached user and the org when an org image changes",
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({
+        instanceCount: 0,
+        grantAccess: true,
+      });
+      const caller = await createAuthenticatedCaller(setup.userEmail);
+      const orgProfileId = setup.organization.profileId;
+      await testData.grantProfileAccess(
+        orgProfileId,
+        setup.user.id,
+        setup.userEmail,
+      );
+      const member = await testData.createMemberUser({
+        organization: setup.organization,
+      });
 
-    const signed = await uploadProfileImageForTest({
-      caller,
-      profileId: orgProfileId,
-      imageType: 'avatar',
-    });
-    await caller.profile.saveProfileImage({
-      profileId: orgProfileId,
-      storagePath: signed.storagePath,
-      mimeType: 'image/png',
-      imageType: 'avatar',
-    });
+      const signed = await uploadProfileImageForTest({
+        caller,
+        profileId: orgProfileId,
+        imageType: 'avatar',
+      });
+      await caller.profile.saveProfileImage({
+        profileId: orgProfileId,
+        storagePath: signed.storagePath,
+        mimeType: 'image/png',
+        imageType: 'avatar',
+      });
 
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'user',
-      paramsList: expect.arrayContaining([[member.authUserId]]),
-    });
-    const orgProfile = await db.query.profiles.findFirst({
-      where: { id: orgProfileId },
-      columns: { slug: true },
-    });
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'organization',
-      paramsList: expect.arrayContaining([[orgProfile?.slug]]),
-    });
-  });
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'user',
+        paramsList: expect.arrayContaining([[member.authUserId]]),
+      });
+      const orgProfile = await db.query.profiles.findFirst({
+        where: { id: orgProfileId },
+        columns: { slug: true },
+      });
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'organization',
+        paramsList: expect.arrayContaining([[orgProfile?.slug]]),
+      });
+    },
+  );
 
-  it.sequential('busts the face-pile of every decision the user submitted to', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      processSchema: schemaWithoutPipeline,
-      instanceCount: 1,
-      status: ProcessStatus.PUBLISHED,
-    });
-    const instanceId = setup.instance.instance.id;
-    await testData.createProposal({
-      userEmail: setup.userEmail,
-      processInstanceId: instanceId,
-      proposalData: { title: `Proposal ${task.id}` },
-      status: ProposalStatus.SUBMITTED,
-    });
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const profileId = await getPersonalProfileId(caller);
+  it(
+    'busts the face-pile of every decision the user submitted to',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({
+        processSchema: schemaWithoutPipeline,
+        instanceCount: 1,
+        status: ProcessStatus.PUBLISHED,
+      });
+      const instanceId = setup.instance.instance.id;
+      await testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId: instanceId,
+        proposalData: { title: `Proposal ${task.id}` },
+        status: ProposalStatus.SUBMITTED,
+      });
+      const caller = await createAuthenticatedCaller(setup.userEmail);
+      const profileId = await getPersonalProfileId(caller);
 
-    const signed = await uploadProfileImageForTest({
-      caller,
-      profileId,
-      imageType: 'avatar',
-    });
-    await caller.profile.saveProfileImage({
-      profileId,
-      storagePath: signed.storagePath,
-      mimeType: 'image/png',
-      imageType: 'avatar',
-    });
+      const signed = await uploadProfileImageForTest({
+        caller,
+        profileId,
+        imageType: 'avatar',
+      });
+      await caller.profile.saveProfileImage({
+        profileId,
+        storagePath: signed.storagePath,
+        mimeType: 'image/png',
+        imageType: 'avatar',
+      });
 
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'decision',
-      paramsList: expect.arrayContaining([[instanceId, 'submitters:v2']]),
-    });
-    expect(invalidateMultiple).not.toHaveBeenCalledWith({
-      type: 'decision',
-      paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
-    });
-  });
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'decision',
+        paramsList: expect.arrayContaining([[instanceId, 'submitters:v2']]),
+      });
+      expect(invalidateMultiple).not.toHaveBeenCalledWith({
+        type: 'decision',
+        paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
+      });
+    },
+  );
 
-  it.sequential('busts the cached decisions the profile owns', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      processSchema: schemaWithoutPipeline,
-      instanceCount: 1,
-      status: ProcessStatus.PUBLISHED,
-    });
-    const { id: instanceId, ownerProfileId } = setup.instance.instance;
-    await testData.grantProfileAccess(
-      ownerProfileId,
-      setup.user.id,
-      setup.userEmail,
-    );
-    const caller = await createAuthenticatedCaller(setup.userEmail);
+  it(
+    'busts the cached decisions the profile owns',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({
+        processSchema: schemaWithoutPipeline,
+        instanceCount: 1,
+        status: ProcessStatus.PUBLISHED,
+      });
+      const { id: instanceId, ownerProfileId } = setup.instance.instance;
+      await testData.grantProfileAccess(
+        ownerProfileId,
+        setup.user.id,
+        setup.userEmail,
+      );
+      const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    const signed = await uploadProfileImageForTest({
-      caller,
-      profileId: ownerProfileId,
-      imageType: 'avatar',
-    });
-    await caller.profile.saveProfileImage({
-      profileId: ownerProfileId,
-      storagePath: signed.storagePath,
-      mimeType: 'image/png',
-      imageType: 'avatar',
-    });
+      const signed = await uploadProfileImageForTest({
+        caller,
+        profileId: ownerProfileId,
+        imageType: 'avatar',
+      });
+      await caller.profile.saveProfileImage({
+        profileId: ownerProfileId,
+        storagePath: signed.storagePath,
+        mimeType: 'image/png',
+        imageType: 'avatar',
+      });
 
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'decision',
-      paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
-    });
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'profileUser',
-      paramsList: expect.arrayContaining([
-        [ownerProfileId, expect.stringContaining(setup.user.id)],
-      ]),
-    });
-  });
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'decision',
+        paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
+      });
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'profileUser',
+        paramsList: expect.arrayContaining([
+          [ownerProfileId, expect.stringContaining(setup.user.id)],
+        ]),
+      });
+    },
+  );
 
-  it.sequential('busts the cached decisions the profile stewards', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      processSchema: schemaWithoutPipeline,
-      instanceCount: 1,
-      status: ProcessStatus.PUBLISHED,
-    });
-    const instanceId = setup.instance.instance.id;
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const profileId = await getPersonalProfileId(caller);
-    await db
-      .update(processInstances)
-      .set({ stewardProfileId: profileId })
-      .where(eq(processInstances.id, instanceId));
+  it(
+    'busts the cached decisions the profile stewards',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({
+        processSchema: schemaWithoutPipeline,
+        instanceCount: 1,
+        status: ProcessStatus.PUBLISHED,
+      });
+      const instanceId = setup.instance.instance.id;
+      const caller = await createAuthenticatedCaller(setup.userEmail);
+      const profileId = await getPersonalProfileId(caller);
+      await db
+        .update(processInstances)
+        .set({ stewardProfileId: profileId })
+        .where(eq(processInstances.id, instanceId));
 
-    const signed = await uploadProfileImageForTest({
-      caller,
-      profileId,
-      imageType: 'avatar',
-    });
-    await caller.profile.saveProfileImage({
-      profileId,
-      storagePath: signed.storagePath,
-      mimeType: 'image/png',
-      imageType: 'avatar',
-    });
+      const signed = await uploadProfileImageForTest({
+        caller,
+        profileId,
+        imageType: 'avatar',
+      });
+      await caller.profile.saveProfileImage({
+        profileId,
+        storagePath: signed.storagePath,
+        mimeType: 'image/png',
+        imageType: 'avatar',
+      });
 
-    expect(invalidateMultiple).toHaveBeenCalledWith({
-      type: 'decision',
-      paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
-    });
-  });
+      expect(invalidateMultiple).toHaveBeenCalledWith({
+        type: 'decision',
+        paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
+      });
+    },
+  );
 
   it("rejects signing for another user's personal profile", async ({
     task,
