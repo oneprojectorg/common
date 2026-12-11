@@ -12,6 +12,7 @@ const { session } = vi.hoisted(() => ({
   session: {
     canInviteNewOrganizations: true,
     profileType: 'org' as string,
+    areProfilesLoaded: true,
   },
 }));
 
@@ -69,17 +70,19 @@ vi.mock('@op/api/client', () => ({
     account: {
       getUserProfiles: {
         useQuery: () => ({
-          data: {
-            items: [
-              {
-                id: 'profile-1',
-                name: 'Acme',
-                slug: 'acme',
-                type: 'org',
-                avatarImage: null,
-              },
-            ],
-          },
+          data: session.areProfilesLoaded
+            ? {
+                items: [
+                  {
+                    id: 'profile-1',
+                    name: 'Acme',
+                    slug: 'acme',
+                    type: 'org',
+                    avatarImage: null,
+                  },
+                ],
+              }
+            : undefined,
         }),
       },
       switchProfile: { useMutation: () => ({ mutate: vi.fn() }) },
@@ -112,6 +115,7 @@ describe('UserAvatarMenu', () => {
   beforeEach(() => {
     session.canInviteNewOrganizations = true;
     session.profileType = EntityType.ORG;
+    session.areProfilesLoaded = true;
   });
 
   afterEach(cleanup);
@@ -156,5 +160,14 @@ describe('UserAvatarMenu', () => {
     );
 
     expect(await screen.findByText('Create organization modal')).toBeTruthy();
+  });
+
+  it('offers Create organization before the profile list has loaded', async () => {
+    session.areProfilesLoaded = false;
+    await openMenu();
+
+    expect(
+      screen.getByRole('menuitem', { name: en.shell.createOrganizationAction }),
+    ).toBeTruthy();
   });
 });

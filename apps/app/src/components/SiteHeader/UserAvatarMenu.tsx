@@ -380,31 +380,24 @@ const AvatarMenuContent = ({
         )}
       </MenuSection>
 
-      {profiles?.length ? (
-        <>
-          <MenuDivider asMenuItem={asMenuItem} />
-          <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
-            <MenuLabel asMenuItem={asMenuItem}>
-              {t('shell.profilesMenuHeading')}
-            </MenuLabel>
-            {[...(orgProfiles ?? []), ...(userProfiles ?? [])].map(
-              (profile) => (
-                <ProfileMenuRow
-                  key={profile.id}
-                  profile={profile}
-                  asMenuItem={asMenuItem}
-                  onClose={onClose}
-                  onProfileSwitch={onProfileSwitch}
-                />
-              ),
-            )}
-            <ActionRow asMenuItem={asMenuItem} onClick={onCreateOrganization}>
-              <LuPlus className="size-4" />{' '}
-              {t('shell.createOrganizationAction')}
-            </ActionRow>
-          </MenuSection>
-        </>
-      ) : null}
+      <MenuDivider asMenuItem={asMenuItem} />
+      <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
+        <MenuLabel asMenuItem={asMenuItem}>
+          {t('shell.profilesMenuHeading')}
+        </MenuLabel>
+        {[...(orgProfiles ?? []), ...(userProfiles ?? [])].map((profile) => (
+          <ProfileMenuRow
+            key={profile.id}
+            profile={profile}
+            asMenuItem={asMenuItem}
+            onClose={onClose}
+            onProfileSwitch={onProfileSwitch}
+          />
+        ))}
+        <ActionRow asMenuItem={asMenuItem} onClick={onCreateOrganization}>
+          <LuPlus className="size-4" /> {t('shell.createOrganizationAction')}
+        </ActionRow>
+      </MenuSection>
 
       <MenuDivider asMenuItem={asMenuItem} />
 
