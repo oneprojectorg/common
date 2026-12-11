@@ -343,7 +343,10 @@ describe.concurrent('proposal/followed event', () => {
     await follow();
 
     const [follower] = await db
-      .select({ sourceProfileId: profileRelationships.sourceProfileId })
+      .select({
+        id: profileRelationships.id,
+        sourceProfileId: profileRelationships.sourceProfileId,
+      })
       .from(profileRelationships)
       .where(
         and(
@@ -356,6 +359,7 @@ describe.concurrent('proposal/followed event', () => {
       );
     expect(await followedPayloads(proposal.profileId)).toEqual([
       {
+        relationshipId: follower?.id,
         followerProfileId: follower?.sourceProfileId,
         proposalProfileId: proposal.profileId,
         proposalId: proposal.id,

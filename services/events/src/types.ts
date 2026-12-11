@@ -113,6 +113,7 @@ export const Events = {
       followerProfileId: z.string().uuid(),
       proposalProfileId: z.string().uuid(),
       proposalId: z.string().uuid(),
+      relationshipId: z.string().uuid(),
     }),
   },
   proposalSubmitted: {

@@ -60,6 +60,7 @@ export const addRelationship = async ({
             followerProfileId: currentProfileId,
             proposalProfileId: targetProfileId,
             proposalId: proposal.id,
+            relationshipId: inserted.id,
           },
           db: tx,
         });

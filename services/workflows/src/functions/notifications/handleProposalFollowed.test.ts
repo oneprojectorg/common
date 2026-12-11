@@ -5,8 +5,9 @@ import {
   removeProfileRelationship,
 } from '@op/common';
 import { db } from '@op/db/client';
-import { activities, notifications } from '@op/db/schema';
-import { eq } from 'drizzle-orm';
+import { activities, eventOutbox, notifications } from '@op/db/schema';
+import { Events } from '@op/events';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -129,5 +130,47 @@ describe.concurrent('handleProposalFollowed', () => {
     expect(
       (await listNotifications({ authUserId: author.authUserId })).items,
     ).toEqual([]);
+  });
+
+  it('records one follow when the relay runs after a follow, an unfollow and a follow', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { admin, author, proposal } = await seedSubmittedProposal(
+      task,
+      onTestFinished,
+    );
+    const target = {
+      authUserId: admin.id,
+      proposalProfileId: proposal.profileId,
+    };
+    await followProposal(target);
+    await removeProfileRelationship({
+      targetProfileId: proposal.profileId,
+      relationshipType: 'following',
+      authUserId: admin.id,
+    });
+    await followProposal(target);
+    const outboxRows = await db
+      .select()
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.proposalFollowed.name),
+          sql`${eventOutbox.payload}->>'proposalProfileId' = ${proposal.profileId}`,
+        ),
+      )
+      .orderBy(asc(eventOutbox.createdAt));
+    expect(outboxRows).toHaveLength(2);
+
+    for (const row of outboxRows) {
+      await run({
+        id: row.id,
+        name: Events.proposalFollowed.name,
+        data: Events.proposalFollowed.schema.parse(row.payload),
+      });
+    }
+
+    expect(await rowsFor(author.authUserId)).toHaveLength(1);
   });
 });

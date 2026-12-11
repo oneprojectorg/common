@@ -319,6 +319,7 @@ describe('buildOutboxEvent', () => {
       followerProfileId: randomUUID(),
       proposalProfileId: randomUUID(),
       proposalId: randomUUID(),
+      relationshipId: randomUUID(),
     };
 
     expect(
