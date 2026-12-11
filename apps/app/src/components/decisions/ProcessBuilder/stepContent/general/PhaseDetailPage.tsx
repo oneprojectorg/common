@@ -46,6 +46,11 @@ import { useRef, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { RichTextEditorWithToolbar } from '@/components/RichTextEditor/RichTextEditorWithToolbar';
+import {
+  toCalendarDay,
+  toStoredEnd,
+  toStoredStart,
+} from '@/components/decisions/phaseDays';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 import { useProcessBuilderAutosave } from '../../ProcessBuilderAutosaveContext';
@@ -203,14 +208,6 @@ function PhaseDetailForm({
     setTouchedFields((prev) => new Set(prev).add(field));
   };
 
-  const safeParseLocal = (dateStr: string | undefined) => {
-    if (!dateStr) {
-      return undefined;
-    }
-    const parsed = new Date(dateStr);
-    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
-  };
-
   const getErrors = () => {
     if (!phase) {
       return {};
@@ -233,8 +230,8 @@ function PhaseDetailForm({
       errors.endDate = t('decisions.processBuilder.phaseEndDateRequiredError');
     }
     if (phase.startDate && phase.endDate) {
-      const start = safeParseLocal(phase.startDate);
-      const end = safeParseLocal(phase.endDate);
+      const start = toCalendarDay(phase.startDate);
+      const end = toCalendarDay(phase.endDate);
       if (start && end && end.getTime() < start.getTime()) {
         errors.endDate = t('decisions.processBuilder.phaseEndDateOrderError');
       }
@@ -331,11 +328,11 @@ function PhaseDetailForm({
               calendarLabel={t(
                 'decisions.processBuilder.phaseDateCalendarLabel',
               )}
-              value={safeParseLocal(phase.startDate)}
-              maxDate={safeParseLocal(phase.endDate)}
+              value={toCalendarDay(phase.startDate)}
+              maxDate={toCalendarDay(phase.endDate)}
               onChange={(date) => {
                 if (date) {
-                  updatePhase({ startDate: date.toISOString() });
+                  updatePhase({ startDate: toStoredStart(date) });
                 }
               }}
             />
@@ -363,11 +360,11 @@ function PhaseDetailForm({
                 'decisions.processBuilder.phaseDateCalendarLabel',
               )}
               required
-              value={safeParseLocal(phase.endDate)}
-              minDate={safeParseLocal(phase.startDate)}
+              value={toCalendarDay(phase.endDate)}
+              minDate={toCalendarDay(phase.startDate)}
               onChange={(date) => {
                 if (date) {
-                  updatePhase({ endDate: date.toISOString() });
+                  updatePhase({ endDate: toStoredEnd(date) });
                 }
                 markTouched('endDate');
               }}
