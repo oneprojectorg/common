@@ -71,7 +71,7 @@ describe('rankedChoicePipeline', () => {
 });
 
 describe('the places a ranked phase gives when it is left', () => {
-  // Each ballot ranks some of the proposals, first choice first.
+  // A ballot lists its choices, first choice first.
   const election = fc
     .integer({ min: 1, max: 8 })
     .map((count) => Array.from({ length: count }, (_, index) => `p${index}`))
@@ -122,10 +122,8 @@ describe('the places a ranked phase gives when it is left', () => {
         expect(places.map(({ position }) => position)).toEqual(
           ids.map((_, index) => index + 1),
         );
-        expect(places.map(({ rankPoints }) => rankPoints)).toEqual(
-          places.map(({ id }) => getPoints(id, ballots)),
-        );
         const points = places.map(({ id }) => getPoints(id, ballots));
+        expect(places.map(({ rankPoints }) => rankPoints)).toEqual(points);
         expect(points).toEqual([...points].sort((left, right) => right - left));
       }),
     );
@@ -183,7 +181,7 @@ describe('getRankedChoicePipelineChange', () => {
     expect(
       getRankedChoicePipelineChange({
         before: { ...ranked, selectionPipeline: rankedChoicePipeline },
-        // Stored JSON comes back as a copy, not this object.
+        // A stored pipeline reads back as a copy.
         after: {
           ...simple,
           selectionPipeline: structuredClone(rankedChoicePipeline),

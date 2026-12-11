@@ -252,7 +252,6 @@ const changesVoterBudget = (
   );
 };
 
-/** A save that turns ranked voting on or off attaches or removes the pipeline that counts the ranks. */
 const withRankedChoicePipeline = ({
   before = {},
   set,

@@ -16,11 +16,7 @@ export function getPipelineMetadata(
   return isObject ? { ...metadata } : {};
 }
 
-/**
- * What a transition keeps for each proposal the pipeline selected. A budget
- * block places what it walks. Without one, proposals scored by rank take their
- * place from the pipeline's order, so the results follow the points.
- */
+/** Only a budget block places proposals; without one, those scored by rank take the pipeline's order. */
 export function getSelectionMetadata({
   selected,
   isPlacedByBudget,

@@ -9,7 +9,6 @@ interface RankedChoicePhase {
   selectionPipeline?: SelectionPipeline;
 }
 
-/** Every proposal passes, ordered by the points of its ranks. */
 export const rankedChoicePipeline: SelectionPipeline = {
   version: '1.0.0',
   blocks: [
@@ -51,11 +50,7 @@ export const rankedChoicePipeline: SelectionPipeline = {
   ],
 };
 
-/**
- * What a save that turns ranked voting on or off does to the phase's pipeline.
- * A phase gets the pipeline only when it has none, and loses only this one, so
- * a pipeline someone composed stays.
- */
+/** Attached only to a phase with no pipeline and removed only while unchanged, so a composed pipeline stays. */
 export function getRankedChoicePipelineChange({
   before,
   after,
