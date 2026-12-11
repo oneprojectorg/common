@@ -8,7 +8,7 @@ export interface RemoveLikeOptions {
 }
 
 /**
- * Deletes the profile's like on a post and reports whether there was one.
+ * Deletes the profile's like on a post and returns the ids it deleted.
  *
  * Scoped to the types that count as a like so a legacy thumbs-down is left
  * alone — the caller reads that as "not liked yet". The delete is a single
@@ -18,7 +18,7 @@ export interface RemoveLikeOptions {
 export const removeLike = async ({
   postId,
   profileId,
-}: RemoveLikeOptions): Promise<{ removed: boolean }> => {
+}: RemoveLikeOptions): Promise<{ removedIds: string[] }> => {
   const deleted = await db
     .delete(postReactions)
     .where(
@@ -30,5 +30,5 @@ export const removeLike = async ({
     )
     .returning({ id: postReactions.id });
 
-  return { removed: deleted.length > 0 };
+  return { removedIds: deleted.map(({ id }) => id) };
 };
