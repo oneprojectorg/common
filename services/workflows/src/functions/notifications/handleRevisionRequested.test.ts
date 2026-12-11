@@ -1,4 +1,5 @@
 import { InngestTestEngine } from '@inngest/test';
+import { recordVerbActivity, reviewRevisionRequestedVerb } from '@op/common';
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
 import { and, eq } from 'drizzle-orm';
@@ -78,6 +79,41 @@ describe.concurrent('handleRevisionRequested', () => {
     await cancel();
 
     const { result } = await run(event);
+
+    expect(result).toEqual({
+      message: 'Revision request is no longer open; no notification',
+    });
+    expect(await notificationsFor(author.authUserId, event.id)).toEqual([]);
+  });
+
+  it('records no notification when the request is cancelled after the activity is recorded', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { event, author, cancel } = await seedRevisionRequest(
+      task,
+      onTestFinished,
+    );
+
+    const { result } = await new InngestTestEngine({
+      function: handleRevisionRequested,
+    }).execute({
+      events: [event],
+      steps: [
+        {
+          id: 'record-activity',
+          handler: async () => {
+            const recorded = await recordVerbActivity({
+              definition: reviewRevisionRequestedVerb,
+              payload: event.data,
+              idempotencyKey: event.id,
+            });
+            await cancel();
+            return recorded;
+          },
+        },
+      ],
+    });
 
     expect(result).toEqual({
       message: 'Revision request is no longer open; no notification',
