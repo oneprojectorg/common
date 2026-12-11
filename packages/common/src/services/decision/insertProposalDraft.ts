@@ -14,7 +14,7 @@ import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 
 import { CommonError } from '../../utils';
-import { generateUniqueProfileSlug } from '../profile/utils';
+import { withUniqueProfileSlug } from '../profile/utils';
 import { processProposalContent } from './proposalContentProcessor';
 import type { ProposalDataInput } from './proposalDataSchema';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
@@ -55,22 +55,25 @@ export const insertProposalDraft = async ({
 }) => {
   const authUserId = user.id;
 
-  const slug = await generateUniqueProfileSlug({
+  const proposalProfile = await withUniqueProfileSlug({
     name: proposalTitle,
     db: tx,
-  });
-  const [proposalProfile] = await tx
-    .insert(profiles)
-    .values({
-      type: EntityType.PROPOSAL,
-      name: proposalTitle,
-      slug,
-    })
-    .returning();
+    write: async ({ slug, tx: attemptTx }) => {
+      const [profile] = await attemptTx
+        .insert(profiles)
+        .values({
+          type: EntityType.PROPOSAL,
+          name: proposalTitle,
+          slug,
+        })
+        .returning();
 
-  if (!proposalProfile) {
-    throw new CommonError('Failed to create proposal profile');
-  }
+      if (!profile) {
+        throw new CommonError('Failed to create proposal profile');
+      }
+      return profile;
+    },
+  });
 
   const [newProfileUser] = await tx
     .insert(profileUsers)
