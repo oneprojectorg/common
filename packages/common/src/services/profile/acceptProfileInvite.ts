@@ -1,5 +1,10 @@
-import { db } from '@op/db/client';
-import { EntityType, profileUsers } from '@op/db/schema';
+import { type TransactionType, db } from '@op/db/client';
+import {
+  EntityType,
+  type ProfileInvite,
+  type ProfileUser,
+  profileUsers,
+} from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
 import {
@@ -13,6 +18,7 @@ import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionM
 import { acceptPhaseInvites } from '../decision/phaseInvitees';
 import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
+import { lockProfileMembership } from './lockProfileMembership';
 
 /**
  * Accept a profile invite, creating a profileUser with what the invite grants.
@@ -52,57 +58,21 @@ export const acceptProfileInvite = async ({
 
   const acceptedOn = new Date().toISOString();
 
-  // 3. Check user isn't already a member
-  const existingMembership = await db.query.profileUsers.findFirst({
-    where: {
+  const result = await db.transaction(async (tx) => {
+    await lockProfileMembership({
+      tx,
       profileId: invite.profileId,
       authUserId: user.id,
-    },
-  });
-
-  if (existingMembership) {
-    // Clears a member's stale pending invite; their current role is kept.
-    const phaseProfileIds = await db.transaction(async (tx) => {
-      await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
-
-      return invite.profile.type === EntityType.DECISION
-        ? acceptPhaseInvites({
-            tx,
-            decisionProfileId: invite.profileId,
-            authUserId: user.id,
-            email: invite.email,
-            acceptedOn,
-          })
-        : [];
     });
-    await Promise.all(
-      phaseProfileIds.map((profileId) =>
-        invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
-      ),
-    );
-
-    return { profileUser: existingMembership };
-  }
-
-  // 4. Transaction: claim the invite, create profileUser, assign the grant
-  const result = await db.transaction(async (tx) => {
     await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
 
-    const [profileUser] = await tx
-      .insert(profileUsers)
-      .values({
-        authUserId: user.id,
-        profileId: invite.profileId,
-        email: user.email!,
-        name: user.user_metadata?.name || user.email?.split('@')[0],
-      })
-      .returning();
+    const existingMembership = await tx.query.profileUsers.findFirst({
+      where: { profileId: invite.profileId, authUserId: user.id },
+    });
 
-    if (!profileUser) {
-      throw new CommonError('Failed to create profile user');
-    }
-
-    await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
+    // Clears a member's stale pending invite; their current role is kept.
+    const profileUser =
+      existingMembership ?? (await addInvitedMember({ tx, invite, user }));
 
     const phaseProfileIds =
       invite.profile.type === EntityType.DECISION
@@ -115,7 +85,7 @@ export const acceptProfileInvite = async ({
           })
         : [];
 
-    return { profileUser, phaseProfileIds };
+    return { profileUser, joined: !existingMembership, phaseProfileIds };
   });
 
   // The invitee may already carry a cached (e.g. visitor) role set for this
@@ -127,7 +97,7 @@ export const acceptProfileInvite = async ({
     ),
   );
 
-  if (invite.profile.type === EntityType.DECISION) {
+  if (result.joined && invite.profile.type === EntityType.DECISION) {
     emitDecisionMemberRolesChanged({
       decisionProfileId: invite.profileId,
       authUserId: user.id,
@@ -137,4 +107,31 @@ export const acceptProfileInvite = async ({
   }
 
   return { profileUser: result.profileUser };
+};
+
+const addInvitedMember = async ({
+  tx,
+  invite,
+  user,
+}: {
+  tx: TransactionType;
+  invite: ProfileInvite;
+  user: User;
+}): Promise<ProfileUser> => {
+  const [profileUser] = await tx
+    .insert(profileUsers)
+    .values({
+      authUserId: user.id,
+      profileId: invite.profileId,
+      email: user.email!,
+      name: user.user_metadata?.name || user.email?.split('@')[0],
+    })
+    .returning();
+
+  if (!profileUser) {
+    throw new CommonError('Failed to create profile user');
+  }
+
+  await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
+  return profileUser;
 };
