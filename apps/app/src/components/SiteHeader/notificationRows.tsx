@@ -1,7 +1,10 @@
 'use client';
 
+import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
 import { RejectionReason } from '@op/common/client';
+import { Button } from '@op/sense/Button';
+import { toast } from '@op/sense/Toast';
 import { useFormatter } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -52,6 +55,13 @@ export const NotificationRowContent = ({
       return <ProposalResultRow snapshot={notification.snapshot} />;
     case 'content/flagged':
       return <ContentFlaggedRow snapshot={notification.snapshot} />;
+    case 'profile/invited':
+      return (
+        <ProfileInviteRow
+          snapshot={notification.snapshot}
+          resolved={notification.resolvedAt !== null}
+        />
+      );
     case 'review/reminder-requested':
       return (
         <ReviewReminderRow
@@ -505,6 +515,82 @@ const ContentFlaggedRow = ({
         {t(FLAGGED_SUMMARY_KEYS[snapshot.contentType])}
       </span>
       {snapshot.label ? <Excerpt text={snapshot.label} /> : null}
+    </>
+  );
+};
+
+const ProfileInviteRow = ({
+  snapshot,
+  resolved,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'profile/invited' }
+  >['snapshot'];
+  resolved: boolean;
+}) => {
+  const t = useTranslations('notifications');
+  const tShared = useTranslations();
+  const utils = trpc.useUtils();
+  const acceptInvite = trpc.profile.acceptInvite.useMutation();
+  const declineInvite = trpc.profile.declineInvite.useMutation();
+  const name = (chunks: ReactNode) => (
+    <bdi className="font-medium">{chunks}</bdi>
+  );
+  const isAnswering = acceptInvite.isPending || declineInvite.isPending;
+  const onAnswered = () => {
+    utils.notifications.invalidate();
+    utils.account.listUserInvites.invalidate();
+  };
+  const input = { inviteId: snapshot.inviteId };
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('profileInvitedSummary', {
+          inviterName: snapshot.inviterName,
+          profileName: snapshot.profileName,
+          inviter: name,
+          profile: name,
+        })}
+      </span>
+      {!resolved && (
+        <span className="flex gap-2">
+          <Button
+            size="sm"
+            loading={acceptInvite.isPending}
+            disabled={isAnswering}
+            onClick={() =>
+              acceptInvite.mutate(input, {
+                onSuccess: () => {
+                  toast.success(tShared('decisions.acceptInviteSuccess'));
+                  onAnswered();
+                  utils.decision.listDecisionProfiles.invalidate();
+                },
+                onError: () =>
+                  toast.error(tShared('decisions.acceptInviteError')),
+              })
+            }
+          >
+            {tShared('Accept')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            loading={declineInvite.isPending}
+            disabled={isAnswering}
+            onClick={() =>
+              declineInvite.mutate(input, {
+                onSuccess: onAnswered,
+                onError: () =>
+                  toast.error(tShared('decisions.declineInviteError')),
+              })
+            }
+          >
+            {tShared('Decline')}
+          </Button>
+        </span>
+      )}
     </>
   );
 };

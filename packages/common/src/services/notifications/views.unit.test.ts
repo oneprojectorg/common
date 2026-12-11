@@ -20,6 +20,7 @@ import {
   PROPOSAL_REJECTED,
   PROPOSAL_SUBMITTED,
   PROPOSAL_MERGED,
+  PROFILE_INVITED,
 } from './views';
 
 const snapshot = {
@@ -522,5 +523,26 @@ describe('content flagged notification view', () => {
         proposalProfileId: null,
       }),
     ).toBeNull();
+  });
+});
+
+describe('profile invite notification view', () => {
+  const read = (snapshot: Record<string, unknown>) =>
+    getNotificationView(PROFILE_INVITED)?.read(snapshot);
+  const inviteSnapshot = {
+    inviteId: '5f1c3a52-6d0e-4b7a-9c1f-2a8e4d6b7c90',
+    inviterName: 'Ada',
+    profileName: 'Neighbourhood Fund',
+  };
+
+  it('reads an invite with no link, so the row can hold its buttons', () => {
+    expect(read(inviteSnapshot)).toEqual({
+      snapshot: inviteSnapshot,
+      href: null,
+    });
+  });
+
+  it('rejects an invite with no invite id to answer', () => {
+    expect(read({ ...inviteSnapshot, inviteId: undefined })).toBeNull();
   });
 });
