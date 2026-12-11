@@ -43,7 +43,7 @@ export function AdminAddFieldMenu({
   const t = useTranslations('decisions.processAdmin');
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         render={
           <Button
