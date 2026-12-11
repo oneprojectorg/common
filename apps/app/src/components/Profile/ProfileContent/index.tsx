@@ -437,7 +437,7 @@ export const ProfileTabsMobile = ({
       defaultTab={defaultTab}
       validTabs={validTabs}
     >
-      <div className="scrollbar-none w-full overflow-x-auto border-b px-4">
+      <div className="sticky top-0 z-10 scrollbar-none w-full overflow-x-auto border-b bg-background px-4">
         <TabsList variant="line">
           {!isIndividual && <TabsTrigger value="home">{t('Home')}</TabsTrigger>}
           {!isIndividual ? (
