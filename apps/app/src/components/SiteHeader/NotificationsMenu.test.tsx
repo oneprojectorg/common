@@ -684,9 +684,7 @@ describe('NotificationsMenu', () => {
     );
 
     expect(
-      await screen.findByText(
-        /Your comment was flagged and is hidden/,
-      ),
+      await screen.findByText(/Your comment was flagged and is hidden/),
     ).toBeTruthy();
   });
 
@@ -716,9 +714,7 @@ describe('NotificationsMenu', () => {
     );
 
     expect(
-      await screen.findByText(
-        /Your account was flagged and is hidden/,
-      ),
+      await screen.findByText(/Your account was flagged and is hidden/),
     ).toBeTruthy();
   });
 
