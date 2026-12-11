@@ -1,5 +1,10 @@
 import { InngestTestEngine } from '@inngest/test';
-import { createPost, listNotifications, markFlagDismissed } from '@op/common';
+import {
+  createPost,
+  detachProposalForModeration,
+  listNotifications,
+  markFlagDismissed,
+} from '@op/common';
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
 import { eq } from 'drizzle-orm';
@@ -60,6 +65,30 @@ describe.concurrent('handleContentFlagged', () => {
       },
     ]);
     expect(await rowsFor(admin.id)).toEqual([]);
+  });
+
+  it('leaves out the link to a proposal that moderation took down', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { event, author, proposal } = await seedFlaggedProposal(
+      task,
+      onTestFinished,
+    );
+    await detachProposalForModeration({ proposalId: proposal.id });
+
+    await run(event);
+
+    expect(await rowsFor(author.authUserId)).toEqual([
+      expect.objectContaining({
+        snapshot: {
+          contentType: 'proposal',
+          label: `Shade Trees ${task.id}`,
+          decisionSlug: null,
+          proposalProfileId: null,
+        },
+      }),
+    ]);
   });
 
   it('writes the notification once when the event runs twice', async ({

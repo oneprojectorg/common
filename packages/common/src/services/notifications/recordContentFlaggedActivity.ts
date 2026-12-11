@@ -73,6 +73,7 @@ const getFlaggedProposal = async (
   const [row] = await db
     .select({
       proposalProfileId: proposals.profileId,
+      moderationDetachedAt: proposals.moderationDetachedAt,
       title: profiles.name,
       decisionSlug: decisionProfile.slug,
       authorId: authorProfile.id,
@@ -98,12 +99,15 @@ const getFlaggedProposal = async (
   if (!row || !author) {
     return null;
   }
+  // A taken-down proposal is unreachable even for its author, so the row
+  // gets no link.
+  const isDetached = row.moderationDetachedAt !== null;
   return {
     author,
     contentType: 'proposal',
     label: row.title,
-    decisionSlug: row.decisionSlug,
-    proposalProfileId: row.proposalProfileId,
+    decisionSlug: isDetached ? null : row.decisionSlug,
+    proposalProfileId: isDetached ? null : row.proposalProfileId,
   };
 };
 
