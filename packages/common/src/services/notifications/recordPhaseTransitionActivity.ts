@@ -24,10 +24,9 @@ import type { VerbRecipient } from './verbs/types';
 import type { PhaseTransitionSnapshot, ProposalAdvanceSnapshot } from './views';
 import { PROPOSAL_ADVANCED } from './views';
 
-type PhaseTransitionPayload = Pick<
-  z.infer<typeof Events.phaseTransitioned.schema>,
-  'transitionHistoryId'
->;
+interface PhaseTransitionPayload {
+  transitionHistoryId: string;
+}
 
 export interface ProposalAdvancePayload {
   transitionHistoryId: string;
