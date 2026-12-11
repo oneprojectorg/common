@@ -113,6 +113,8 @@ export const Events = {
       followerProfileId: z.string().uuid(),
       proposalProfileId: z.string().uuid(),
       proposalId: z.string().uuid(),
+      // Absent from events sent before the relationship id was added.
+      relationshipId: z.string().uuid().optional(),
     }),
   },
   proposalSubmitted: {
