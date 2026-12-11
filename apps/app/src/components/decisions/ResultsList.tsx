@@ -154,7 +154,9 @@ const RankedResultBadge = ({
       className="h-auto min-h-9 max-w-full gap-2 bg-muted whitespace-normal tabular-nums"
     >
       <span className="sr-only">{t('review.placeLabel')} </span>
-      <BadgeNumber variant="success">{place}</BadgeNumber>
+      <BadgeNumber variant="success" className="text-sm">
+        {place}
+      </BadgeNumber>
       <span>
         {voters == null
           ? t('review.pointsCount', { count: points })
