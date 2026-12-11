@@ -1,11 +1,18 @@
 import { InngestTestEngine } from '@inngest/test';
+import { recordVerbActivity, reviewReminderVerb } from '@op/common';
 import { db } from '@op/db/client';
-import { activities, notifications } from '@op/db/schema';
+import {
+  ProposalReviewAssignmentStatus,
+  activities,
+  notifications,
+  proposalReviewAssignments,
+} from '@op/db/schema';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { seedReviewReminder } from '../../../testing/reviewReminder';
 import { handleReviewReminderRequested } from './handleReviewReminderRequested';
+import { getReviewReminderKey } from './reviewReminderKey';
 
 type ReminderEvent = ReturnType<
   Awaited<ReturnType<typeof seedReviewReminder>>['makeEvent']
@@ -110,5 +117,55 @@ describe.concurrent('handleReviewReminderRequested', () => {
     expect(await remindersFor(otherReviewer.authUserId)).toEqual([
       { remainingCount: 1, resolvedAt: null },
     ]);
+  });
+
+  it('records no reminder when the reviewer finishes after the activity is recorded', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { makeEvent, reviewer } = await seedReviewReminder(
+      task,
+      onTestFinished,
+    );
+    const event = makeEvent({ reviewerProfileIds: [reviewer.profileId] });
+
+    const { result } = await new InngestTestEngine({
+      function: handleReviewReminderRequested,
+    }).execute({
+      events: [event],
+      steps: [
+        {
+          id: `${reviewer.profileId}:record-activity`,
+          handler: async () => {
+            const recorded = await recordVerbActivity({
+              definition: reviewReminderVerb,
+              payload: {
+                batchId: event.data.batchId,
+                processInstanceId: event.data.processInstanceId,
+                phaseId: event.data.phaseId,
+                reviewerProfileId: reviewer.profileId,
+              },
+              idempotencyKey: getReviewReminderKey(
+                event.data.batchId,
+                reviewer.profileId,
+              ),
+            });
+            await db
+              .update(proposalReviewAssignments)
+              .set({ status: ProposalReviewAssignmentStatus.COMPLETED })
+              .where(
+                eq(
+                  proposalReviewAssignments.reviewerProfileId,
+                  reviewer.profileId,
+                ),
+              );
+            return recorded;
+          },
+        },
+      ],
+    });
+
+    expect(result).toEqual({ message: '0 review reminder(s) recorded' });
+    expect(await remindersFor(reviewer.authUserId)).toEqual([]);
   });
 });
