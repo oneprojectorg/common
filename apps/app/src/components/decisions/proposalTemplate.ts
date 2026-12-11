@@ -84,7 +84,7 @@ export interface FieldView {
   max?: number;
   maxLength?: number;
   isCurrency: boolean;
-  allowMultiple: boolean;
+  isMultipleChoice: boolean;
 }
 
 /** The budget is an amount at a fixed key, not a field type an admin can pick. */
@@ -309,7 +309,7 @@ export function getField(
     max: getFieldMax(template, fieldId),
     maxLength: getFieldSchema(template, fieldId)?.maxLength,
     isCurrency: getFieldIsCurrency(template, fieldId),
-    allowMultiple: getFieldSchema(template, fieldId)?.type === 'array',
+    isMultipleChoice: getFieldSchema(template, fieldId)?.type === 'array',
   };
 }
 

@@ -50,7 +50,7 @@ export function CategoryFieldCard({
           />
           <AdminSettingSwitch
             label={t('decisions.processAdmin.allowMultipleCategoriesLabel')}
-            checked={field.allowMultiple}
+            checked={field.isMultipleChoice}
             onCheckedChange={onAllowMultipleChange}
           />
         </>
