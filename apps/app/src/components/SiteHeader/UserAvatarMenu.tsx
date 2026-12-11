@@ -35,11 +35,16 @@ import {
   LuChevronDown,
   LuCircleHelp,
   LuPencil,
+  LuPlus,
+  LuSend,
   LuSettings,
 } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { InviteUserModal } from '../InviteUserModal';
+import { useCanInviteNewOrganizations } from '../InviteUserModal/useCanInviteNewOrganizations';
+import { CreateOrganizationModal } from '../Profile/ProfileDetails/CreateOrganizationModal';
 import { UpdateProfileModal } from '../Profile/ProfileDetails/UpdateProfile/UpdateProfileModal';
 import { ProfileAvatarLink } from '../ProfileAvatarLink';
 import { ProfileSwitchingModal } from '../ProfileSwitchingModal';
@@ -282,11 +287,15 @@ const AvatarMenuContent = ({
   onProfileSwitch,
   onEditProfile,
   onOpenSettings,
+  onCreateOrganization,
+  onInviteOthers,
 }: {
   asMenuItem?: boolean;
   onClose?: () => void;
   onEditProfile: () => void;
   onOpenSettings: () => void;
+  onCreateOrganization: () => void;
+  onInviteOthers: () => void;
   onProfileSwitch?: (profile: {
     name: string;
     avatarImage?: { name: string } | null;
@@ -296,6 +305,9 @@ const AvatarMenuContent = ({
   const { user } = useRequiredUser();
   const logout = useAuthLogout();
   const isSettingsEnabled = useFeatureFlag('settings_modal');
+  const canInviteOthers =
+    useCanInviteNewOrganizations() &&
+    user.currentProfile?.type === EntityType.ORG;
 
   const { data: profilesData } = trpc.account.getUserProfiles.useQuery();
   const profiles = profilesData?.items;
@@ -368,31 +380,34 @@ const AvatarMenuContent = ({
         )}
       </MenuSection>
 
-      {profiles?.length ? (
-        <>
-          <MenuDivider asMenuItem={asMenuItem} />
-          <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
-            <MenuLabel asMenuItem={asMenuItem}>
-              {t('shell.profilesMenuHeading')}
-            </MenuLabel>
-            {[...(orgProfiles ?? []), ...(userProfiles ?? [])].map(
-              (profile) => (
-                <ProfileMenuRow
-                  key={profile.id}
-                  profile={profile}
-                  asMenuItem={asMenuItem}
-                  onClose={onClose}
-                  onProfileSwitch={onProfileSwitch}
-                />
-              ),
-            )}
-          </MenuSection>
-        </>
-      ) : null}
+      <MenuDivider asMenuItem={asMenuItem} />
+      <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
+        <MenuLabel asMenuItem={asMenuItem}>
+          {t('shell.profilesMenuHeading')}
+        </MenuLabel>
+        {[...(orgProfiles ?? []), ...(userProfiles ?? [])].map((profile) => (
+          <ProfileMenuRow
+            key={profile.id}
+            profile={profile}
+            asMenuItem={asMenuItem}
+            onClose={onClose}
+            onProfileSwitch={onProfileSwitch}
+          />
+        ))}
+        <ActionRow asMenuItem={asMenuItem} onClick={onCreateOrganization}>
+          <LuPlus className="size-4" /> {t('shell.createOrganizationAction')}
+        </ActionRow>
+      </MenuSection>
 
       <MenuDivider asMenuItem={asMenuItem} />
 
       <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
+        {canInviteOthers ? (
+          <ActionRow asMenuItem={asMenuItem} onClick={onInviteOthers}>
+            <LuSend className="size-4 rtl:-scale-x-100" />{' '}
+            {t('shell.inviteOthersAction')}
+          </ActionRow>
+        ) : null}
         <LinkRow
           asMenuItem={asMenuItem}
           href="https://oneprojectorg.notion.site/Common-Support-Hub-a9ef0b6622538269927c01e51045638b"
@@ -456,6 +471,8 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
+  const [isInvitingOthers, setIsInvitingOthers] = useState(false);
   const [isSwitchingProfile, setIsSwitchingProfile] = useState(false);
   const [switchingToProfile, setSwitchingToProfile] = useState<{
     name: string;
@@ -486,6 +503,16 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
   const openEditProfile = () => {
     closeMenus();
     setIsEditingProfile(true);
+  };
+
+  const openCreateOrganization = () => {
+    closeMenus();
+    setIsCreatingOrganization(true);
+  };
+
+  const openInviteOthers = () => {
+    closeMenus();
+    setIsInvitingOthers(true);
   };
 
   // Hide modal when profile actually changes
@@ -528,6 +555,15 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
         isOpen={isEditingProfile}
         setIsOpen={setIsEditingProfile}
       />
+      <CreateOrganizationModal
+        isOpen={isCreatingOrganization}
+        onOpenChange={setIsCreatingOrganization}
+      />
+      <InviteUserModal
+        isOpen={isInvitingOthers}
+        onOpenChange={setIsInvitingOthers}
+        initialTab="new"
+      />
       <ProfileSwitchingModal
         isOpen={isSwitchingProfile}
         avatarImage={switchingToProfile?.avatarImage}
@@ -568,6 +604,8 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
                 onClose={() => setIsDrawerOpen(false)}
                 onEditProfile={openEditProfile}
                 onOpenSettings={openSettings}
+                onCreateOrganization={openCreateOrganization}
+                onInviteOthers={openInviteOthers}
                 onProfileSwitch={handleProfileSwitch}
               />
             </div>
@@ -604,6 +642,8 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
             onClose={() => setIsMenuOpen(false)}
             onEditProfile={openEditProfile}
             onOpenSettings={openSettings}
+            onCreateOrganization={openCreateOrganization}
+            onInviteOthers={openInviteOthers}
             onProfileSwitch={handleProfileSwitch}
           />
         </DropdownMenuContent>

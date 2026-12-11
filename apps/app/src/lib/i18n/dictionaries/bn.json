@@ -314,6 +314,7 @@
     "strategiesHeading": "কৌশল",
     "communitiesServedHeading": "আমরা যেসব কমিউনিটির সেবা করি",
     "editTitle": "প্রোফাইল সম্পাদনা করুন",
+    "inviteMembersAction": "সদস্যদের আমন্ত্রণ করুন",
     "pictureLabel": "প্রোফাইল ছবি",
     "fullNamePrompt": "আপনার পূর্ণ নাম লিখুন",
     "headlinePlaceholder": "আপনার শিরোনাম লিখুন",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "প্রোফাইল",
     "createDecisionError": "প্রক্রিয়া তৈরি করতে ব্যর্থ",
     "createDecisionAction": "নতুন প্রক্রিয়া",
-    "inviteMemberAction": "সদস্য আমন্ত্রণ করুন",
+    "inviteOthersAction": "অন্যদের Common-এ আমন্ত্রণ জানান",
+    "createOrganizationAction": "সংগঠন তৈরি করুন",
     "supportLinkLabel": "ফিচার অনুরোধ এবং সহায়তা",
     "logOutAction": "লগ আউট",
     "deleteAccountAction": "আমার অ্যাকাউন্ট মুছুন",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "বর্তমান পর্যায়টি পাওয়া যাচ্ছে না। আগে সিদ্ধান্তটিকে একটি বিদ্যমান পর্যায়ে নিন।",
         "planStale": "আপনি সিদ্ধান্ত নেওয়ার সময় পর্যায়গুলো বদলে গেছে, তাই সরানোটি প্রয়োগ হয়নি। আবার চেষ্টা করুন।"
       }
-    },
-    "newProcessAction": "নতুন প্রক্রিয়া"
+    }
   },
   "loadingProgress": "লোড হচ্ছে...",
   "validEmailError": "একটি বৈধ ইমেল ঠিকানা লিখুন",
@@ -2651,7 +2652,6 @@
     "saveErrorStatus": "আপনার পরিবর্তন সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
     "smsComingSoon": "এসএমএস বিজ্ঞপ্তি শীঘ্রই আসছে।"
   },
-  "Alpha": "আলফা",
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন"
 }

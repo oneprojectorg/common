@@ -314,6 +314,7 @@
     "strategiesHeading": "Stratégies",
     "communitiesServedHeading": "Communautés que nous servons",
     "editTitle": "Modifier le profil",
+    "inviteMembersAction": "Inviter des membres",
     "pictureLabel": "Photo de profil",
     "fullNamePrompt": "Entrez votre nom complet",
     "headlinePlaceholder": "Entrez votre titre",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "Profil",
     "createDecisionError": "Échec de la création du processus",
     "createDecisionAction": "Nouveau processus",
-    "inviteMemberAction": "Inviter un membre",
+    "inviteOthersAction": "Inviter d'autres sur Common",
+    "createOrganizationAction": "Créer une organisation",
     "supportLinkLabel": "Demandes de fonctionnalités et support",
     "logOutAction": "Se déconnecter",
     "deleteAccountAction": "Delete my account",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "La phase en cours est introuvable. Placez d’abord la décision dans une phase existante.",
         "planStale": "Les phases ont changé pendant que vous décidiez : ce déplacement n’a pas été appliqué. Réessayez."
       }
-    },
-    "newProcessAction": "Nouveau processus"
+    }
   },
   "loadingProgress": "En train de charger…",
   "validEmailError": "Entrez une adresse e-mail valide",
@@ -2651,7 +2652,6 @@
     "saveErrorStatus": "Nous n’avons pas pu enregistrer votre modification. Réessayez.",
     "smsComingSoon": "Les notifications par SMS arrivent bientôt."
   },
-  "Alpha": "Alpha",
   "Exit": "Quitter",
   "Change": "Modifier"
 }

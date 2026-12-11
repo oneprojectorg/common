@@ -314,6 +314,7 @@
     "strategiesHeading": "الاستراتيجيات",
     "communitiesServedHeading": "المجتمعات التي نخدمها",
     "editTitle": "تعديل الملف الشخصي",
+    "inviteMembersAction": "دعوة أعضاء",
     "pictureLabel": "صورة الملف الشخصي",
     "fullNamePrompt": "أدخل اسمك الكامل",
     "headlinePlaceholder": "أدخل عنوانك",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "الملف الشخصي",
     "createDecisionError": "فشل إنشاء العملية",
     "createDecisionAction": "عملية جديدة",
-    "inviteMemberAction": "دعوة عضو",
+    "inviteOthersAction": "ادعُ آخرين إلى Common",
+    "createOrganizationAction": "إنشاء منظمة",
     "supportLinkLabel": "طلبات الميزات والدعم",
     "logOutAction": "تسجيل الخروج",
     "deleteAccountAction": "حذف حسابي",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "المرحلة الحالية مفقودة. انقل القرار إلى مرحلة موجودة أولًا.",
         "planStale": "تغيّرت المراحل أثناء اتخاذك القرار، لذا لم يُطبَّق هذا النقل. حاول مرة أخرى."
       }
-    },
-    "newProcessAction": "عملية جديدة"
+    }
   },
   "loadingProgress": "جارٍ التحميل...",
   "validEmailError": "أدخل عنوان بريد إلكتروني صالح",
@@ -2651,7 +2652,6 @@
     "saveErrorStatus": "تعذر حفظ التغيير. حاول مرة أخرى.",
     "smsComingSoon": "إشعارات الرسائل النصية القصيرة قادمة قريبًا."
   },
-  "Alpha": "ألفا",
   "Exit": "خروج",
   "Change": "تغيير"
 }
