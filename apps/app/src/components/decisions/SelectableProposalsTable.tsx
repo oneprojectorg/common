@@ -76,6 +76,8 @@ interface SelectableRowProps {
   showVotes: boolean;
   /** Whether the table shows the count's columns at all. */
   showCount: boolean;
+  /** The count ran a budget, so it has costs, skips and a budget line. */
+  showCost: boolean;
   /** Undefined for a proposal the count never walked. */
   count: SelectionCountRow | undefined;
   /** The count passed it over for cost and took a later proposal. */
@@ -112,12 +114,18 @@ export const SelectableProposalsTable = ({
   const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
   const selectedSet = new Set(selectedIds);
   const showCount = (count?.size ?? 0) > 0;
+  const showCost = [...(count?.values() ?? [])].some(
+    (row) => row.cost !== undefined,
+  );
   const showBudget = showBudgetColumn && !awards && !showCount;
   const showVotes = showVotesColumn && !showCount;
   // Proposal, award or select, and options; then what each mode adds: place
-  // and the four count figures, or category with budget and votes.
+  // and the count figures, or category with budget and votes.
   const columnCount =
-    3 + (showCount ? 5 : 1) + (showBudget ? 1 : 0) + (showVotes ? 1 : 0);
+    3 +
+    (showCount ? (showCost ? 5 : 4) : 1) +
+    (showBudget ? 1 : 0) +
+    (showVotes ? 1 : 0);
   const [isBelowLineShown, setIsBelowLineShown] = useState(false);
   // The place of the last proposal the count selected.
   const budgetLine = Math.max(
@@ -129,15 +137,16 @@ export const SelectableProposalsTable = ({
   const lineRow = [...(count?.values() ?? [])].find(
     (row) => row.position === budgetLine,
   );
-  const budgetLineLabel = lineRow
-    ? t('decisions.review.budgetLineLabel', {
-        left: formatCountAmount({
-          amount: lineRow.budgetAvailable - lineRow.cost,
-          unit: lineRow.unit,
-          currency: processCurrency,
-        }),
-      })
-    : undefined;
+  const budgetLineLabel =
+    lineRow?.budgetAvailable !== undefined && lineRow.cost !== undefined
+      ? t('decisions.review.budgetLineLabel', {
+          left: formatCountAmount({
+            amount: lineRow.budgetAvailable - lineRow.cost,
+            unit: lineRow.unit,
+            currency: processCurrency,
+          }),
+        })
+      : undefined;
   const isBelowLine = (proposal: Proposal) =>
     (count?.get(proposal.id)?.position ?? Infinity) > budgetLine;
   const drawsBudgetLine = isCountOrder && budgetLine > 0;
@@ -182,6 +191,7 @@ export const SelectableProposalsTable = ({
     href: getProposalHref?.(proposal),
     showVotes,
     showCount,
+    showCost,
     count: count?.get(proposal.id),
     isSkipped:
       count?.get(proposal.id)?.isSelected === false && !isBelowLine(proposal),
@@ -262,7 +272,9 @@ export const SelectableProposalsTable = ({
                 label={t('decisions.review.rankedFirstLabel')}
                 hint={t('decisions.review.rankedFirstHint')}
               />
-              <CountHead label={t('decisions.review.costLabel')} />
+              {showCost ? (
+                <CountHead label={t('decisions.review.costLabel')} />
+              ) : null}
             </>
           ) : (
             <TableHead>{t('decisions.categoryLabel')}</TableHead>
@@ -338,6 +350,7 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
     href,
     showVotes,
     showCount,
+    showCost,
     count,
     isSkipped,
     currency,
@@ -406,15 +419,17 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
           <CountCell isMuted={isMuted}>{count?.rankPoints}</CountCell>
           <CountCell isMuted={isMuted}>{count?.voteCount}</CountCell>
           <CountCell isMuted={isMuted}>{count?.firstRankCount}</CountCell>
-          <CountCell isMuted={isMuted}>
-            {count
-              ? formatCountAmount({
-                  amount: count.cost,
-                  unit: count.unit,
-                  currency,
-                })
-              : null}
-          </CountCell>
+          {showCost ? (
+            <CountCell isMuted={isMuted}>
+              {count?.cost !== undefined
+                ? formatCountAmount({
+                    amount: count.cost,
+                    unit: count.unit,
+                    currency,
+                  })
+                : null}
+            </CountCell>
+          ) : null}
         </>
       ) : (
         <TableCell>
@@ -533,13 +548,15 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
                 count: count.firstRankCount,
               })}
             </span>
-            <span className="text-base">
-              {formatCountAmount({
-                amount: count.cost,
-                unit: count.unit,
-                currency,
-              })}
-            </span>
+            {count.cost !== undefined ? (
+              <span className="text-base">
+                {formatCountAmount({
+                  amount: count.cost,
+                  unit: count.unit,
+                  currency,
+                })}
+              </span>
+            ) : null}
           </>
         ) : null}
         {showVotes ? (
@@ -660,7 +677,7 @@ function ColumnHint({
  * why the count passed the proposal over.
  */
 const CountNotes = ({
-  showCount,
+  showCost,
   count,
   isSelected,
   isSkipped,
@@ -670,7 +687,8 @@ const CountNotes = ({
   const t = useTranslations('decisions.review');
   const countSelected = count?.isSelected ?? false;
 
-  if (!showCount) {
+  // A count with no budget takes every proposal, so there is nothing to depart from.
+  if (!showCost) {
     return null;
   }
 
@@ -681,9 +699,13 @@ const CountNotes = ({
           {t(countSelected ? 'countSelectedNote' : 'countNotSelectedNote')}
         </span>
       ) : null}
-      {isSkipped && count ? (
+      {isSkipped &&
+      count?.cost !== undefined &&
+      count.budgetAvailable !== undefined ? (
         <SkippedNote
-          count={count}
+          cost={count.cost}
+          budgetAvailable={count.budgetAvailable}
+          unit={count.unit}
           currency={currency}
           processCurrency={processCurrency}
         />
@@ -693,11 +715,15 @@ const CountNotes = ({
 };
 
 const SkippedNote = ({
-  count,
+  cost,
+  budgetAvailable,
+  unit,
   currency,
   processCurrency,
 }: {
-  count: SelectionCountRow;
+  cost: number;
+  budgetAvailable: number;
+  unit: SelectionCountRow['unit'];
   /** What the proposal asked in. */
   currency: string;
   /** What the budget it was measured against is held in. */
@@ -717,13 +743,13 @@ const SkippedNote = ({
       </Badge>
       {t('decisions.review.skippedReason', {
         cost: formatCountAmount({
-          amount: count.cost,
-          unit: count.unit,
+          amount: cost,
+          unit,
           currency,
         }),
         available: formatCountAmount({
-          amount: count.budgetAvailable,
-          unit: count.unit,
+          amount: budgetAvailable,
+          unit,
           currency: processCurrency,
         }),
       })}

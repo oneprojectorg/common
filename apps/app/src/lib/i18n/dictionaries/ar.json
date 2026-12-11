@@ -1395,6 +1395,7 @@
       "showAllProposalsAction": "عرض كل المقترحات",
       "totalAwardedLabel": "إجمالي المبالغ الممنوحة",
       "sortFundingOrder": "ترتيب التمويل",
+      "sortRankedOrder": "ترتيب التصنيف",
       "placeLabel": "المرتبة",
       "votersLabel": "المصوّتون",
       "votersCount": "{count, plural, zero {لا مصوّتين} one {مصوّت واحد} two {مصوّتان} few {# مصوّتين} many {# مصوّتًا} other {# مصوّت}}",

@@ -451,6 +451,32 @@ describe.concurrent('advancePhase', () => {
     // Points: a 10, b 8, d 5, c 3.
     expect(result.selectedProposalIds).toEqual([a.id, b.id, d.id, c.id]);
 
+    const candidates = await caller.decision.listSelectionCandidates({
+      processInstanceId: instanceId,
+    });
+    expect(candidates.items.map(({ id }) => id)).toEqual([
+      a.id,
+      b.id,
+      d.id,
+      c.id,
+    ]);
+    expect(
+      candidates.selectionCount.map(
+        ({ proposalId, position, rankPoints, cost, isSelected }) => ({
+          proposalId,
+          position,
+          rankPoints,
+          cost,
+          isSelected,
+        }),
+      ),
+    ).toEqual([
+      { proposalId: a.id, position: 1, rankPoints: 10, isSelected: true },
+      { proposalId: b.id, position: 2, rankPoints: 8, isSelected: true },
+      { proposalId: d.id, position: 3, rankPoints: 5, isSelected: true },
+      { proposalId: c.id, position: 4, rankPoints: 3, isSelected: true },
+    ]);
+
     // The admin drops c.
     await caller.decision.submitManualSelection({
       processInstanceId: instanceId,

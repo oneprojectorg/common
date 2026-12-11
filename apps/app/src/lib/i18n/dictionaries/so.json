@@ -1395,6 +1395,7 @@
       "showAllProposalsAction": "Muuji dhammaan soo jeedinta",
       "totalAwardedLabel": "Wadarta la bixiyay",
       "sortFundingOrder": "Hab-kala-horraynta maalgelinta",
+      "sortRankedOrder": "Hab-kala-horraynta darajada",
       "placeLabel": "Kaalinta",
       "votersLabel": "Codeeyayaal",
       "votersCount": "{count, plural, one {# codeeye} other {# codeeyayaal}}",
