@@ -16,35 +16,19 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { CreateProcessFlow } from './CreateProcessFlow';
 import { EMPTY_ANSWERS, type WizardState } from './flow';
 
-const { mutate, markAnnouncementSeen, replace, push, toastError, utils } =
-  vi.hoisted(() => {
-    const mutate = vi.fn();
-    const markAnnouncementSeen = vi.fn(async () => ({ seen: true }));
-
-    return {
-      mutate,
-      markAnnouncementSeen,
-      replace: vi.fn(),
-      push: vi.fn(),
-      toastError: vi.fn(),
-      // One object across renders, as the real hook returns.
-      utils: {
-        client: {
-          decision: { createInstance: { mutate } },
-          notifications: {
-            markProcessAnnouncementSeen: { mutate: markAnnouncementSeen },
-          },
-        },
-      },
-    };
-  });
-
-vi.mock('@op/api/client', () => ({
-  trpc: { useUtils: () => utils },
+const { mutate, replace, push, toastError } = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+  toastError: vi.fn(),
 }));
 
-vi.mock('@/utils/UserProvider', () => ({
-  useMaybeUser: () => ({ authUserId: 'auth-1' }),
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => ({
+      client: { decision: { createInstance: { mutate } } },
+    }),
+  },
 }));
 
 vi.mock('@op/logging/client', () => ({
@@ -61,7 +45,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => '/en/decisions/new',
 }));
 
-const SEEN_COOKIE = 'seen-process-announcement-auth-1';
 const PROGRESS_KEY = 'create-process-wizard';
 const ORIGIN_KEY = 'create-process-wizard-origin';
 
@@ -171,9 +154,7 @@ describe('CreateProcessFlow', () => {
 
 describe('CreateProcessFlow entry', () => {
   beforeEach(() => {
-    markAnnouncementSeen.mockClear();
     sessionStorage.clear();
-    document.cookie = `${SEEN_COOKIE}=; max-age=0; path=/`;
   });
 
   afterEach(cleanup);
@@ -200,29 +181,5 @@ describe('CreateProcessFlow entry', () => {
     renderEntry(true);
 
     expect(await screen.findByLabelText('Process name')).toBeTruthy();
-  });
-
-  it('records the visit on the account as meeting the announcement, and remembers it', async () => {
-    renderEntry();
-
-    await waitFor(() => expect(document.cookie).toContain(`${SEEN_COOKIE}=1`));
-    expect(markAnnouncementSeen).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not record again for an account the browser remembers', async () => {
-    document.cookie = `${SEEN_COOKIE}=1; path=/`;
-    renderEntry(true);
-
-    await screen.findByText('What kind of process are you running?');
-    expect(markAnnouncementSeen).not.toHaveBeenCalled();
-  });
-
-  it('does not remember a visit that failed to record, so the next one tries again', async () => {
-    markAnnouncementSeen.mockRejectedValueOnce(new Error('offline'));
-    renderEntry(true);
-
-    await screen.findByText('What kind of process are you running?');
-    await waitFor(() => expect(markAnnouncementSeen).toHaveBeenCalledTimes(1));
-    expect(document.cookie).not.toContain(`${SEEN_COOKIE}=`);
   });
 });

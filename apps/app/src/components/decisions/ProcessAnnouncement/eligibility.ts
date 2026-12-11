@@ -3,16 +3,9 @@ import type { CommonUser } from '@op/api/encoders';
 import { shouldReacceptPolicies } from '@/components/PolicyReacceptanceModal/eligibility';
 
 /**
- * Whether a viewer is in line for the process-creation announcement, before
- * the seen cookie is consulted.
- *
- * - Only genuine accounts: public visitors and anonymous sign-ins can't create
- *   a process.
- * - Only with `new_process_admin_enabled`, the flag the setup wizard is behind,
- *   so the announcement never points at a page that 404s.
- * - Not while the policy re-acceptance gate is up, so two modals never stack.
- * - Not on the newly-joined welcome (`?new=`), which has its own modal; a new
- *   member meets the announcement on a later visit.
+ * Whether the announcement may open, before asking if it was seen. It needs
+ * the wizard flag, so it never points at a 404, and it waits behind the policy
+ * gate and the `?new=` welcome, so two modals never stack.
  */
 export const isInLineForProcessAnnouncement = ({
   user,

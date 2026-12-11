@@ -6,17 +6,12 @@ import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import dynamic from 'next/dynamic';
 import { usePostHog } from 'posthog-js/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 
 import { shouldReacceptPolicies } from '@/components/PolicyReacceptanceModal/eligibility';
 
 import { isInLineForProcessAnnouncement } from './eligibility';
-import {
-  hasProcessAnnouncementCookie,
-  setProcessAnnouncementCookie,
-} from './seenCookie';
-import { useRecordProcessAnnouncementSeen } from './useRecordProcessAnnouncementSeen';
 
 // Loaded on open: most page loads never show it.
 const ProcessAnnouncementDialog = dynamic(
@@ -27,15 +22,10 @@ const ProcessAnnouncementDialog = dynamic(
   { ssr: false },
 );
 
-/**
- * Announces self-serve process creation, once per account. Mounted in `(main)`
- * only, so it never covers the wizard.
- */
+/** Mounted in `(main)` only, so it never covers the wizard. */
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
   const posthog = usePostHog();
-  const utils = trpc.useUtils();
-  const recordSeen = useRecordProcessAnnouncementSeen();
   // False until PostHog loads its flags.
   const isWizardEnabled = useFeatureFlag('new_process_admin_enabled');
   // Accepting the policies refetches the account; without this it would open
@@ -47,54 +37,34 @@ export const ProcessAnnouncement = () => {
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('new'),
   );
-  // `closed` keeps the dialog mounted, so its close animation can play.
-  const [state, setState] = useState<'idle' | 'open' | 'closed'>('idle');
-  const hasAsked = useRef(false);
-  const authUserId = user?.authUserId;
+  const [mountedAt] = useState(Date.now);
+  const [isDismissed, setIsDismissed] = useState(false);
 
-  useEffect(() => {
-    if (
-      hasAsked.current ||
-      !authUserId ||
-      metPolicyGate ||
-      !isInLineForProcessAnnouncement({ user, isWizardEnabled, isWelcome }) ||
-      hasProcessAnnouncementCookie(authUserId)
-    ) {
-      return;
-    }
-
-    hasAsked.current = true;
-
-    // Not a query hook: the persisted query cache would answer with what an
-    // earlier visit saw.
-    utils.client.notifications.processAnnouncementSeen
-      .query()
-      .then(({ seen }) => {
-        if (seen) {
-          setProcessAnnouncementCookie(authUserId);
-
-          return;
-        }
-
-        setState('open');
-        posthog.capture('process_announcement_shown');
-      })
-      .catch((error: unknown) => {
-        logger.error('Process announcement could not ask if it was seen', {
+  const { data, dataUpdatedAt } =
+    trpc.notifications.processAnnouncementSeen.useQuery(undefined, {
+      enabled:
+        !metPolicyGate &&
+        isInLineForProcessAnnouncement({ user, isWizardEnabled, isWelcome }),
+    });
+  const { mutate: recordSeen } =
+    trpc.notifications.markProcessAnnouncementSeen.useMutation({
+      onError: (error) => {
+        logger.error('Process announcement was not recorded as seen', {
           error,
         });
-      });
-  }, [
-    authUserId,
-    metPolicyGate,
-    isWelcome,
-    user,
-    isWizardEnabled,
-    utils,
-    posthog,
-  ]);
+      },
+    });
 
-  if (state === 'idle') {
+  // The persisted query cache may hold an earlier visit's answer.
+  const isUnseen = data?.seen === false && dataUpdatedAt >= mountedAt;
+
+  useEffect(() => {
+    if (isUnseen) {
+      posthog.capture('process_announcement_shown');
+    }
+  }, [isUnseen, posthog]);
+
+  if (!isUnseen) {
     return null;
   }
 
@@ -107,14 +77,15 @@ export const ProcessAnnouncement = () => {
       }
     >
       <ProcessAnnouncementDialog
-        open={state === 'open'}
+        open={!isDismissed}
         // Recorded on dismiss, not on open, so a reload mid-way brings it back.
         onOpenChange={(next) => {
           if (!next) {
-            setState('closed');
+            setIsDismissed(true);
             recordSeen();
           }
         }}
+        onTryItOut={() => recordSeen()}
       />
     </ErrorBoundary>
   );

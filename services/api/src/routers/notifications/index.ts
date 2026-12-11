@@ -56,7 +56,8 @@ export const notificationsRouter = router({
       markAllNotificationsRead({ authUserId: ctx.user.id }),
     ),
 
-  // Throwaway: these two go when the process-creation announcement does.
+  // Throwaway API: only the rows are meant to last. A verb definition on the
+  // notification write path replaces these two.
   processAnnouncementSeen: networkAuthenticatedProcedure()
     .output(z.object({ seen: z.boolean() }))
     .query(async ({ ctx }) => ({

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -16,48 +17,58 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProcessAnnouncement } from '.';
 
-const { account, capture, flags, markSeen, push, user, utils } = vi.hoisted(
+const { account, askSeen, capture, flags, markSeen, push, user } = vi.hoisted(
   () => {
     // What the server holds for the signed-in account.
     const account = { hasSeen: false };
-    const markSeen = vi.fn(async () => {
-      account.hasSeen = true;
-
-      return { seen: true };
-    });
 
     return {
       account,
+      askSeen: vi.fn(async () => ({ seen: account.hasSeen })),
       capture: vi.fn(),
       flags: new Map<string, boolean>(),
-      markSeen,
+      markSeen: vi.fn(async () => {
+        account.hasSeen = true;
+
+        return { seen: true };
+      }),
       push: vi.fn(),
       user: {
         current: {
-          authUserId: 'auth-1',
           isAnonymous: false,
           tosAcceptedOn: '2026-08-01T00:00:00.000Z',
           privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
-        },
-      },
-      // One object across renders, as the real hook returns.
-      utils: {
-        client: {
-          notifications: {
-            processAnnouncementSeen: {
-              query: vi.fn(async () => ({ seen: account.hasSeen })),
-            },
-            markProcessAnnouncementSeen: { mutate: markSeen },
-          },
         },
       },
     };
   },
 );
 
-vi.mock('@op/api/client', () => ({
-  trpc: { useUtils: () => utils },
-}));
+const SEEN_QUERY_KEY = ['processAnnouncementSeen'];
+
+vi.mock('@op/api/client', async () => {
+  const { useMutation, useQuery } = await import('@tanstack/react-query');
+
+  return {
+    trpc: {
+      notifications: {
+        processAnnouncementSeen: {
+          useQuery: (_input: undefined, options: { enabled: boolean }) =>
+            useQuery({
+              queryKey: SEEN_QUERY_KEY,
+              queryFn: askSeen,
+              retry: false,
+              ...options,
+            }),
+        },
+        markProcessAnnouncementSeen: {
+          useMutation: (options: { onError: (error: Error) => void }) =>
+            useMutation({ mutationFn: markSeen, ...options }),
+        },
+      },
+    },
+  };
+});
 
 vi.mock('@op/logging/client', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -71,9 +82,12 @@ vi.mock('@/utils/UserProvider', () => ({
   useMaybeUser: () => user.current,
 }));
 
-vi.mock('posthog-js/react', () => ({
-  usePostHog: () => ({ capture }),
-}));
+vi.mock('posthog-js/react', () => {
+  // One object across renders, as the real hook returns.
+  const posthog = { capture };
+
+  return { usePostHog: () => posthog };
+});
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -91,16 +105,22 @@ vi.stubGlobal(
   },
 );
 
-const COOKIE = 'seen-process-announcement-auth-1';
-const OTHER_ACCOUNT_COOKIE = 'seen-process-announcement-auth-2';
+const ACCEPTED = '2026-08-01T00:00:00.000Z';
+const BEFORE_POLICY_UPDATE = '2026-01-01T00:00:00.000Z';
 
-const announcement = (
-  <NextIntlClientProvider locale="en" messages={en}>
-    <ProcessAnnouncement />
-  </NextIntlClientProvider>
+const announcement = (queryClient: QueryClient) => (
+  <QueryClientProvider client={queryClient}>
+    <NextIntlClientProvider locale="en" messages={en}>
+      <ProcessAnnouncement />
+    </NextIntlClientProvider>
+  </QueryClientProvider>
 );
 
-const renderAnnouncement = () => render(announcement);
+// A new client each time: a page load.
+const renderAnnouncement = (queryClient = new QueryClient()) => ({
+  queryClient,
+  ...render(announcement(queryClient)),
+});
 
 const introHeading = 'Run your whole decision process in one place';
 
@@ -113,9 +133,8 @@ describe('ProcessAnnouncement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     account.hasSeen = false;
+    user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
     flags.set('new_process_admin_enabled', true);
-    document.cookie = `${COOKIE}=; max-age=0; path=/`;
-    document.cookie = `${OTHER_ACCOUNT_COOKIE}=; max-age=0; path=/`;
     sessionStorage.clear();
   });
 
@@ -132,21 +151,17 @@ describe('ProcessAnnouncement', () => {
     expect(screen.getByRole('heading', { name: introHeading })).toBeTruthy();
     expect(capture).toHaveBeenCalledWith('process_announcement_shown');
     expect(markSeen).not.toHaveBeenCalled();
-    expect(document.cookie).not.toContain(`${COOKIE}=`);
 
     await dismiss();
 
-    await waitFor(() => expect(document.cookie).toContain(`${COOKIE}=1`));
-    expect(markSeen).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
 
     cleanup();
     renderAnnouncement();
 
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(capture).toHaveBeenCalledTimes(1);
-    expect(
-      utils.client.notifications.processAnnouncementSeen.query,
-    ).toHaveBeenCalledTimes(1);
   });
 
   it('comes back on the next visit when it was never dismissed', async () => {
@@ -161,83 +176,62 @@ describe('ProcessAnnouncement', () => {
     expect(markSeen).not.toHaveBeenCalled();
   });
 
-  it('stays dismissed for a browser that keeps no cookies', async () => {
-    renderAnnouncement();
-    await dismiss();
-    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
-
-    // A private window on the next visit: the cookie is gone.
-    cleanup();
-    document.cookie = `${COOKIE}=; max-age=0; path=/`;
-    renderAnnouncement();
-
-    await waitFor(() => expect(document.cookie).toContain(`${COOKIE}=1`));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(markSeen).toHaveBeenCalledTimes(1);
-  });
-
-  it('stays closed for an account that met it on another device', async () => {
+  it('stays closed for an account that already met it', async () => {
     account.hasSeen = true;
     renderAnnouncement();
 
-    await waitFor(() => expect(document.cookie).toContain(`${COOKIE}=1`));
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(markSeen).not.toHaveBeenCalled();
   });
 
-  it('leaves the browser to ask again when the account cannot record the dismissal', async () => {
-    markSeen.mockRejectedValueOnce(new Error('offline'));
-    renderAnnouncement();
-    await dismiss();
+  it('does not open on an answer cached before the account met it', async () => {
+    account.hasSeen = true;
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(
+      SEEN_QUERY_KEY,
+      { seen: false },
+      { updatedAt: Date.now() - 60_000 },
+    );
+    renderAnnouncement(queryClient);
 
-    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
-    expect(document.cookie).not.toContain(`${COOKIE}=`);
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it('stays closed on the welcome visit, even once the welcome is dismissed', () => {
     flags.set('new_process_admin_enabled', false);
     window.history.replaceState(null, '', '/?new=1');
-    const { rerender } = renderAnnouncement();
+    const { queryClient, rerender } = renderAnnouncement();
 
     // The welcome modal closes and takes `?new=` away; the flags load after.
     window.history.replaceState(null, '', '/');
     flags.set('new_process_admin_enabled', true);
-    rerender(announcement);
+    rerender(announcement(queryClient));
 
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.cookie).not.toContain(`${COOKIE}=`);
+    expect(askSeen).not.toHaveBeenCalled();
   });
 
-  it('stays closed without the wizard flag', () => {
-    flags.set('new_process_admin_enabled', false);
-    renderAnnouncement();
+  it('stays closed on the visit that met the policy gate, even once accepted', () => {
+    user.current = { ...user.current, tosAcceptedOn: BEFORE_POLICY_UPDATE };
+    const { queryClient, rerender } = renderAnnouncement();
 
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.cookie).not.toContain(COOKIE);
-  });
+    // Accepting refetches the account.
+    user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
+    rerender(announcement(queryClient));
 
-  it('opens for an account whose browser remembers only another account', async () => {
-    document.cookie = `${OTHER_ACCOUNT_COOKIE}=1; path=/`;
-    renderAnnouncement();
-
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(askSeen).not.toHaveBeenCalled();
   });
 
   it('stays closed when it cannot ask the account', async () => {
-    utils.client.notifications.processAnnouncementSeen.query.mockRejectedValueOnce(
-      new Error('offline'),
-    );
+    askSeen.mockRejectedValueOnce(new Error('offline'));
     renderAnnouncement();
 
-    await waitFor(() =>
-      expect(
-        utils.client.notifications.processAnnouncementSeen.query,
-      ).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens the wizard past its intro from Try it out', async () => {
+  it('opens the wizard past its intro from Try it out, and records it', async () => {
     const userEvents = userEvent.setup();
     renderAnnouncement();
 
@@ -255,6 +249,7 @@ describe('ProcessAnnouncement', () => {
 
     expect(push).toHaveBeenCalledWith('/en/decisions/new?start=type');
     expect(capture).toHaveBeenCalledWith('process_announcement_wizard_opened');
+    expect(markSeen).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem('create-process-wizard-origin')).toBe('/');
     // Left for the wizard's arrival to take away, so the page underneath
     // never shows in between.

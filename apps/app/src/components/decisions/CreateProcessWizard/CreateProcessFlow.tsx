@@ -4,11 +4,10 @@ import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import { useRecordProcessAnnouncementSeen } from '../ProcessAnnouncement/useRecordProcessAnnouncementSeen';
 import { CreateProcessWizard } from './CreateProcessWizard';
 import { EMPTY_ANSWERS, type WizardState } from './flow';
 import type { ProcessDraft } from './types';
@@ -31,13 +30,9 @@ export function CreateProcessFlow({
   const tWizard = useTranslations('decisions.createWizard');
   const router = useRouter();
   const utils = trpc.useUtils();
-  const recordAnnouncementSeen = useRecordProcessAnnouncementSeen();
   const savedProgress = useSavedWizardProgress();
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
-
-  // Opening the wizard counts as seeing its announcement.
-  useEffect(recordAnnouncementSeen, [recordAnnouncementSeen]);
 
   const createProcess = useMutation({
     mutationFn: (draft: ProcessDraft) =>

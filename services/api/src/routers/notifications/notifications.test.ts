@@ -360,6 +360,13 @@ describe('notifications.processAnnouncementSeen', () => {
     await expect(
       secondCaller.notifications.processAnnouncementSeen(),
     ).resolves.toEqual({ seen: false });
+
+    // Joins the activity the first account created.
+    await secondCaller.notifications.markProcessAnnouncementSeen();
+
+    await expect(
+      secondCaller.notifications.processAnnouncementSeen(),
+    ).resolves.toEqual({ seen: true });
   });
 
   it('stays out of the feed and the unread count', async ({
@@ -371,10 +378,6 @@ describe('notifications.processAnnouncementSeen', () => {
       onTestFinished,
     );
     const caller = await createAuthenticatedCaller(setup.userEmail);
-
-    await expect(
-      caller.notifications.processAnnouncementSeen(),
-    ).resolves.toEqual({ seen: false });
 
     await caller.notifications.markProcessAnnouncementSeen();
 
