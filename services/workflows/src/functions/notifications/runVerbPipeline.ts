@@ -11,7 +11,7 @@ import { realtime } from '@op/realtime/server';
 import type { GetStepTools } from 'inngest';
 
 export type VerbPipelineResult =
-  | { notified: true; inserted: number }
+  | { notified: true; inserted: number; activityId: string }
   | { notified: false; message: string };
 
 // The step ids and their order are part of each function's history: Inngest
@@ -101,7 +101,7 @@ export const runVerbPipeline = async <TPayload, TContext>({
   }
 
   if (fanOut.inserted > 0) {
-    await step.run('publish-notifications', () =>
+    await step.run(`${stepPrefix}publish-notifications`, () =>
       realtime.publishMany(
         getNotificationChannels({
           authUserIds: recipients.map(({ authUserId }) => authUserId),
@@ -111,5 +111,5 @@ export const runVerbPipeline = async <TPayload, TContext>({
     );
   }
 
-  return { notified: true, inserted: fanOut.inserted };
+  return { notified: true, inserted: fanOut.inserted, activityId: activity.id };
 };

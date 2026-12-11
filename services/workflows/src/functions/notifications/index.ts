@@ -21,6 +21,7 @@ export * from './handleRevisionSubmitted';
 export * from './handleProposalMerged';
 export * from './handleProposalRejected';
 export * from './handleProposalSubmitted';
+export * from './handleReviewReminderRequested';
 export * from './sendProposalCommentEmails';
 export * from './sendProposalMergedNotification';
 export * from './sendProposalRejectedNotification';
