@@ -14,9 +14,12 @@ export const resolveNotifications = async ({
   verb,
   objectType,
   objectIds,
-}: ResolveNotificationsInput): Promise<{ resolved: number }> => {
+}: ResolveNotificationsInput): Promise<{
+  resolved: number;
+  authUserIds: string[];
+}> => {
   if (objectIds.length === 0) {
-    return { resolved: 0 };
+    return { resolved: 0, authUserIds: [] };
   }
 
   const rows = await db
@@ -44,7 +47,10 @@ export const resolveNotifications = async ({
         ),
       ),
     )
-    .returning({ id: notifications.id });
+    .returning({ authUserId: notifications.authUserId });
 
-  return { resolved: rows.length };
+  return {
+    resolved: rows.length,
+    authUserIds: [...new Set(rows.map(({ authUserId }) => authUserId))],
+  };
 };

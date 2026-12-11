@@ -30,6 +30,7 @@ export interface SubmitProposalRevisionResult {
   proposalAssignmentIds: Array<string>;
   processInstanceId: string;
   proposalHistoryId: string;
+  resolvedAuthUserIds: Array<string>;
 }
 
 /**
@@ -133,7 +134,7 @@ export async function submitProposalRevision({
 
   const now = new Date().toISOString();
 
-  const { items, proposalHistoryId } = await db.transaction(async (tx) => {
+  const written = await db.transaction(async (tx) => {
     const proposalDataWithVersion = {
       ...(proposal.proposalData as Record<string, unknown>),
       collaborationDocVersionId,
@@ -204,15 +205,20 @@ export async function submitProposalRevision({
         ),
       );
 
-    await resolveNotifications({
+    const { authUserIds } = await resolveNotifications({
       db: tx,
       verb: REVISION_REQUESTED,
       objectType: 'proposalReviewRequest',
       objectIds: updatedRequests.map(({ id }) => id),
     });
 
-    return { items: updatedRequests, proposalHistoryId: historyId };
+    return {
+      items: updatedRequests,
+      proposalHistoryId: historyId,
+      resolvedAuthUserIds: authUserIds,
+    };
   });
+  const { items, proposalHistoryId, resolvedAuthUserIds } = written;
 
   waitUntil(
     trackRevisionResponseSubmitted(
@@ -232,5 +238,6 @@ export async function submitProposalRevision({
     ),
     processInstanceId: proposal.processInstanceId,
     proposalHistoryId,
+    resolvedAuthUserIds,
   };
 }

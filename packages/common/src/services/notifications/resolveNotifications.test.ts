@@ -93,7 +93,8 @@ describe.concurrent('resolveNotifications', () => {
       objectIds: [objectId],
     });
 
-    expect(result).toEqual({ resolved: 2 });
+    expect(result.resolved).toBe(2);
+    expect([...result.authUserIds].sort()).toEqual([...authUserIds].sort());
     const rows = await rowsFor(activityId);
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -164,7 +165,7 @@ describe.concurrent('resolveNotifications', () => {
     const first = await rowsFor(activityId);
     const second = await resolveNotifications(input);
 
-    expect(second).toEqual({ resolved: 0 });
+    expect(second).toEqual({ resolved: 0, authUserIds: [] });
     expect(await rowsFor(activityId)).toEqual(first);
   });
 
@@ -176,7 +177,7 @@ describe.concurrent('resolveNotifications', () => {
         objectType: 'proposalReviewRequest',
         objectIds: [],
       }),
-    ).resolves.toEqual({ resolved: 0 });
+    ).resolves.toEqual({ resolved: 0, authUserIds: [] });
   });
 
   it('leaves the rows open when the transaction rolls back', async ({
