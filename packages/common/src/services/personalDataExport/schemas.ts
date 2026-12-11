@@ -6,7 +6,6 @@ const PERSONAL_DATA_EXPORT_SECTIONS = [
   'proposals',
   'attachments',
   'customFormSubmissions',
-  'voteSubmissions',
 ] as const;
 
 const personalDataExportSectionSchema = z.enum(PERSONAL_DATA_EXPORT_SECTIONS);

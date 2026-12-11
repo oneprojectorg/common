@@ -353,7 +353,6 @@ describe.concurrent('collectPersonalData', () => {
     expect(file.posts).toEqual([]);
     expect(file.proposals).toEqual([]);
     expect(file.customFormSubmissions).toEqual([]);
-    expect(file.voteSubmissions).toEqual([]);
     expect(file.truncatedSections).toEqual([]);
   });
 
