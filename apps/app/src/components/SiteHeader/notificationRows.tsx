@@ -39,6 +39,8 @@ export const NotificationRowContent = ({
       return <ProposalRejectedRow snapshot={notification.snapshot} />;
     case 'proposal/submitted':
       return <ProposalSubmittedRow snapshot={notification.snapshot} />;
+    case 'review/reminder-requested':
+      return null;
     default:
       verb satisfies never;
       return null;

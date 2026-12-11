@@ -1,4 +1,4 @@
-import { db } from '@op/db/client';
+import { type DbClient, db as defaultDb } from '@op/db/client';
 import { proposalReviewAssignments } from '@op/db/schema';
 import { and, asc, count, inArray } from 'drizzle-orm';
 
@@ -14,10 +14,12 @@ export async function listReviewersWithOpenAssignments({
   processInstanceId,
   phaseId,
   reviewerProfileIds,
+  db = defaultDb,
 }: {
   processInstanceId: string;
   phaseId: string;
   reviewerProfileIds?: ReadonlyArray<string>;
+  db?: DbClient;
 }): Promise<Array<ReviewerWithOpenAssignments>> {
   if (reviewerProfileIds?.length === 0) {
     return [];

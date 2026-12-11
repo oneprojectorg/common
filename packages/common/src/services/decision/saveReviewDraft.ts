@@ -61,6 +61,15 @@ export async function saveReviewDraft({
     : {};
 
   const review = await db.transaction(async (tx) => {
+    // submitReview takes the same lock before it inserts. Without it, the
+    // draft insert holds the review's unique key while it waits for the
+    // assignment, and the submit waits for that key: a deadlock.
+    await tx
+      .select({ id: proposalReviewAssignments.id })
+      .from(proposalReviewAssignments)
+      .where(eq(proposalReviewAssignments.id, assignmentId))
+      .for('no key update');
+
     const [draft] = await tx
       .insert(proposalReviews)
       .values({

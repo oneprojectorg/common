@@ -9,17 +9,18 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
-import { count } from 'drizzle-orm';
+import { asc, count } from 'drizzle-orm';
 
 import { CommonError, ValidationError } from '../../utils';
 import { resolveNotifications } from '../notifications/resolveNotifications';
-import { REVISION_SUBMITTED } from '../notifications/views';
+import { REVIEW_REMINDER, REVISION_SUBMITTED } from '../notifications/views';
 import { getRubricScoringInfo } from './getRubricScoringInfo';
 import { getSubmittedReviewScore } from './listProposalsWithReviewAggregates';
 import {
   assertReviewAssignmentContext,
   assertReviewAssignmentPhaseIsCurrent,
 } from './reviewHelpers';
+import { listReviewersWithOpenAssignments } from './reviews/listReviewersWithOpenAssignments';
 import { schemaValidator } from './schemaValidator';
 import type { RubricReviewData } from './schemas/reviews';
 
@@ -68,7 +69,25 @@ export async function submitReview({
     ? { reviewedProposalHistoryId: context.currentProposalHistoryId }
     : {};
 
+  const { processInstanceId, phaseId, reviewerProfileId } = context.assignment;
+
   const written = await db.transaction(async (tx) => {
+    // A second submit by the same reviewer waits here, so its count below
+    // sees this review as complete. Not FOR UPDATE: that would also block the
+    // foreign-key checks of rows that reference an assignment.
+    await tx
+      .select({ id: proposalReviewAssignments.id })
+      .from(proposalReviewAssignments)
+      .where(
+        and(
+          eq(proposalReviewAssignments.processInstanceId, processInstanceId),
+          eq(proposalReviewAssignments.phaseId, phaseId),
+          eq(proposalReviewAssignments.reviewerProfileId, reviewerProfileId),
+        ),
+      )
+      .orderBy(asc(proposalReviewAssignments.id))
+      .for('no key update');
+
     const [submittedReview] = await tx
       .insert(proposalReviews)
       .values({
@@ -104,18 +123,38 @@ export async function submitReview({
       })
       .where(eq(proposalReviewAssignments.id, assignmentId));
 
-    const { authUserIds } = await resolveNotifications({
+    const reviewAgain = await resolveNotifications({
       db: tx,
       verb: REVISION_SUBMITTED,
       objectType: 'proposalReviewAssignment',
       objectIds: [assignmentId],
     });
 
-    return { submittedReview, resolvedAuthUserIds: authUserIds };
+    const stillOpen = await listReviewersWithOpenAssignments({
+      processInstanceId,
+      phaseId,
+      reviewerProfileIds: [reviewerProfileId],
+      db: tx,
+    });
+    const reminders =
+      stillOpen.length === 0
+        ? await resolveNotifications({
+            db: tx,
+            verb: REVIEW_REMINDER,
+            objectType: 'reviewer',
+            objectIds: [reviewerProfileId],
+            targetIds: [processInstanceId],
+          })
+        : { authUserIds: [] };
+
+    return {
+      submittedReview,
+      resolvedAuthUserIds: [
+        ...new Set([...reviewAgain.authUserIds, ...reminders.authUserIds]),
+      ],
+    };
   });
   const { submittedReview: review, resolvedAuthUserIds } = written;
-
-  const processInstanceId = context.assignment.processInstanceId;
 
   const scoredCriterionKeys = getRubricScoringInfo(context.rubricTemplate)
     .criteria.filter((criterion) => criterion.scored)
