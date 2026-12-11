@@ -1,4 +1,7 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   ProfileRelationshipType,
@@ -66,6 +69,101 @@ describe('addRelationship', () => {
           ),
         ),
     ).toEqual([]);
+  });
+});
+
+describe.concurrent('addRelationship, for a follow of a person or an org', () => {
+  const followedPayloads = (followedProfileId: string) =>
+    db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.profileFollowed.name),
+          sql`${eventOutbox.payload}->>'followedProfileId' = ${followedProfileId}`,
+        ),
+      )
+      .then((rows) => rows.map(({ payload }) => payload));
+
+  it('writes one event for a first follow of a person, and none for a repeat', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const follow = () =>
+      addRelationship({
+        targetProfileId: followed.userProfileId,
+        relationshipType: ProfileRelationshipType.FOLLOWING,
+        authUserId: follower.authUserId,
+      });
+
+    const { sourceProfileId } = await follow();
+    await follow();
+
+    expect(await followedPayloads(followed.userProfileId)).toEqual([
+      {
+        followerProfileId: sourceProfileId,
+        followedProfileId: followed.userProfileId,
+      },
+    ]);
+  });
+
+  it('writes an event for a follow of an org', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile } = await testData.createProfile({ users: { admin: 1 } });
+    const follower = await testData.createStandaloneUser();
+
+    const { sourceProfileId } = await addRelationship({
+      targetProfileId: profile.id,
+      relationshipType: ProfileRelationshipType.FOLLOWING,
+      authUserId: follower.authUserId,
+    });
+
+    expect(await followedPayloads(profile.id)).toEqual([
+      { followerProfileId: sourceProfileId, followedProfileId: profile.id },
+    ]);
+  });
+
+  it('writes no event for a like of a person', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+
+    await addRelationship({
+      targetProfileId: followed.userProfileId,
+      relationshipType: ProfileRelationshipType.LIKES,
+      authUserId: follower.authUserId,
+    });
+
+    expect(await followedPayloads(followed.userProfileId)).toEqual([]);
+  });
+
+  it('writes no event for a follow of a decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const decisionProfileId = setup.instance.profileId;
+
+    await addRelationship({
+      targetProfileId: decisionProfileId,
+      relationshipType: ProfileRelationshipType.FOLLOWING,
+      authUserId: setup.user.id,
+    });
+
+    expect(await followedPayloads(decisionProfileId)).toEqual([]);
   });
 });
 

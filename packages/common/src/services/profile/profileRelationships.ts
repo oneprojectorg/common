@@ -1,6 +1,7 @@
 import { invalidate } from '@op/cache';
 import { and, db, eq, inArray } from '@op/db/client';
 import {
+  EntityType,
   ProfileRelationshipType,
   objectsInStorage,
   profileRelationships,
@@ -13,6 +14,12 @@ import { alias } from 'drizzle-orm/pg-core';
 import { UnauthorizedError, ValidationError } from '../../utils/error';
 import { getCurrentProfileId } from '../access';
 import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
+
+const followableProfileTypes: ReadonlySet<string> = new Set([
+  EntityType.INDIVIDUAL,
+  EntityType.USER,
+  EntityType.ORG,
+]);
 
 export const addRelationship = async ({
   targetProfileId,
@@ -48,19 +55,31 @@ export const addRelationship = async ({
       if (!inserted || relationshipType !== ProfileRelationshipType.FOLLOWING) {
         return;
       }
-      const [proposal] = await tx
-        .select({ id: proposals.id })
-        .from(proposals)
-        .where(eq(proposals.profileId, targetProfileId))
+      const [target] = await tx
+        .select({ type: profiles.type, proposalId: proposals.id })
+        .from(profiles)
+        .leftJoin(proposals, eq(proposals.profileId, profiles.id))
+        .where(eq(profiles.id, targetProfileId))
         .limit(1);
-      if (proposal) {
+      if (target?.proposalId) {
         await writeOutboxEvent({
           eventName: Events.proposalFollowed.name,
           payload: {
             followerProfileId: currentProfileId,
             proposalProfileId: targetProfileId,
-            proposalId: proposal.id,
+            proposalId: target.proposalId,
             relationshipId: inserted.id,
+          },
+          db: tx,
+        });
+        return;
+      }
+      if (target && followableProfileTypes.has(target.type)) {
+        await writeOutboxEvent({
+          eventName: Events.profileFollowed.name,
+          payload: {
+            followerProfileId: currentProfileId,
+            followedProfileId: targetProfileId,
           },
           db: tx,
         });
