@@ -118,6 +118,7 @@ export function ProcessAdminPhaseTimeline({
   const isAdvanceShown = canAdvance && !isEditing && !saving.isSaving;
   const { requestAdvance, advanceConfirm } = useAdvancePhase({
     instanceId: processInstanceId,
+    decisionSlug: slug,
     currentPhaseId: currentPhase?.phaseId ?? '',
     nextPhaseId: nextPhase?.phaseId,
     currentPhaseName: currentPhase?.name ?? '',
