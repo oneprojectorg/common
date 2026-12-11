@@ -1,9 +1,10 @@
-import { markProcessAnnouncementSeen } from '@op/common';
 import {
   type CreateOrganizationResult,
   TEST_USER_DEFAULT_PASSWORD,
   createOrganization,
 } from '@op/common/testing/data';
+import { activities, notifications } from '@op/db/schema';
+import { db } from '@op/db/test';
 import type { Page } from '@playwright/test';
 import { test as base } from '@playwright/test';
 import {
@@ -112,6 +113,44 @@ function getSupabaseProjectId(): string {
   return match[1];
 }
 
+// The same rows as `markProcessAnnouncementSeen` in `@op/common`, which only a
+// server can import.
+async function markProcessAnnouncementSeen(authUserId: string) {
+  const idempotencyKey = '5c0f6a0e-8f0b-4a53-9d2e-2b7f7c1c6a41';
+
+  await db
+    .insert(activities)
+    .values({
+      idempotencyKey,
+      verb: 'processCreation/announced',
+      objectType: 'announcement',
+      snapshot: { announcement: 'processCreation' },
+    })
+    .onConflictDoNothing({ target: activities.idempotencyKey });
+
+  const activity = await db.query.activities.findFirst({
+    where: { idempotencyKey },
+    columns: { id: true },
+  });
+
+  if (!activity) {
+    throw new Error('Process announcement activity is missing');
+  }
+
+  const now = new Date().toISOString();
+
+  await db
+    .insert(notifications)
+    .values({
+      activityId: activity.id,
+      authUserId,
+      category: 'processUpdates',
+      seenAt: now,
+      readAt: now,
+    })
+    .onConflictDoNothing();
+}
+
 async function signInViaApi(user: {
   email: string;
   password: string;
@@ -151,7 +190,7 @@ async function signInViaApi(user: {
 
   // E2E forces every flag on, so without this the announcement opens over each
   // spec's first page.
-  await markProcessAnnouncementSeen({ authUserId: session.user.id });
+  await markProcessAnnouncementSeen(session.user.id);
 
   return session;
 }
