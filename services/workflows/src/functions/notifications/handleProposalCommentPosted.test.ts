@@ -41,6 +41,55 @@ describe.concurrent('handleProposalCommentPosted', () => {
     );
   });
 
+  it('resolves the recipients again for a run that saved them in the old shape', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { author, event } = await seedCommentOnMemberProposal(
+      task,
+      onTestFinished,
+    );
+
+    // A run that started before this deploy memoized the old step result.
+    await new InngestTestEngine({
+      function: handleProposalCommentPosted,
+      steps: [
+        { id: 'request-email', handler: () => ({ ids: [] }) },
+        {
+          id: 'get-recipients',
+          handler: () => [
+            { authUserId: author.authUserId, email: 'author@example.org' },
+          ],
+        },
+      ],
+    }).execute({ events: [event] });
+
+    expect(await notificationsFor(author.authUserId, event.id)).toHaveLength(1);
+  });
+
+  it('writes the activity and the notification once when the event runs twice', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { author, event } = await seedCommentOnMemberProposal(
+      task,
+      onTestFinished,
+    );
+    const run = () =>
+      new InngestTestEngine({
+        function: handleProposalCommentPosted,
+        steps: [{ id: 'request-email', handler: () => ({ ids: [] }) }],
+      }).execute({ events: [event] });
+
+    await run();
+    const { result } = await run();
+
+    expect(result).toEqual({
+      message: '0 proposal comment notification(s) recorded; email requested',
+    });
+    expect(await notificationsFor(author.authUserId, event.id)).toHaveLength(1);
+  });
+
   it('does not notify about a comment that moderation already hides', async ({
     task,
     onTestFinished,

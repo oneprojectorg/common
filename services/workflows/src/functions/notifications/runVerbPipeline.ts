@@ -1,0 +1,71 @@
+import {
+  type NotificationVerb,
+  fanOutToRecipients,
+  recordVerbActivity,
+} from '@op/common';
+import type { Activity } from '@op/db/schema';
+import type { inngest } from '@op/events';
+import type { GetStepTools } from 'inngest';
+
+export type VerbPipelineResult =
+  | { notified: true; inserted: number }
+  | { notified: false; message: string };
+
+// The step ids and their order are part of each function's history: Inngest
+// matches memoized step results by id, so a rename breaks runs in flight.
+export const runVerbPipeline = async <TPayload, TContext>({
+  step,
+  definition,
+  payload,
+  idempotencyKey,
+}: {
+  step: GetStepTools<typeof inngest>;
+  definition: NotificationVerb<TPayload, TContext>;
+  payload: TPayload;
+  idempotencyKey: string;
+}): Promise<VerbPipelineResult> => {
+  const recorded = await step.run(
+    'record-activity',
+    async (): Promise<{ activity: Activity; context: unknown } | null> =>
+      recordVerbActivity({ definition, payload, idempotencyKey }),
+  );
+
+  if (!recorded) {
+    return { notified: false, message: definition.messages.gone };
+  }
+
+  const { activity } = recorded;
+  const context = definition.contextSchema.parse(recorded.context);
+
+  const skipReason = definition.skip?.(context, payload) ?? null;
+  if (skipReason) {
+    return { notified: false, message: skipReason };
+  }
+
+  const { isSuppressed } = definition;
+  if (isSuppressed) {
+    const suppressed = await step.run('check-moderation', async () =>
+      isSuppressed(payload),
+    );
+    if (suppressed) {
+      return { notified: false, message: definition.messages.suppressed };
+    }
+  }
+
+  // Not 'get-recipients': runs from before the pipeline memoized that id with
+  // a result that has no category, so a new id makes a resumed run resolve
+  // the recipients again.
+  const recipients = await step.run('resolve-recipients', async () =>
+    definition.resolveRecipients(context, payload),
+  );
+
+  if (recipients.length === 0) {
+    return { notified: false, message: definition.messages.noRecipients };
+  }
+
+  const { inserted } = await step.run('fan-out', async () =>
+    fanOutToRecipients({ activityId: activity.id, recipients }),
+  );
+
+  return { notified: true, inserted };
+};
