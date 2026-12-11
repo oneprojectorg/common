@@ -9,9 +9,13 @@ export const NotificationRowContent = ({
 }: {
   notification: NotificationEncoded;
 }) => {
-  switch (notification.verb) {
+  const { verb } = notification;
+  switch (verb) {
     case 'proposalComment/posted':
       return <ProposalCommentRow snapshot={notification.snapshot} />;
+    default:
+      verb satisfies never;
+      return null;
   }
 };
 
