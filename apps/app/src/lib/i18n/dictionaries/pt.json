@@ -2390,7 +2390,7 @@
       "voteMethodKnapsack": "Votação por orçamento",
       "voteMethodKnapsackDescription": "Os eleitores montam um conjunto de propostas que cabe num orçamento comum.",
       "voteMethodRank": "Votação por ordem de preferência",
-      "voteMethodRankDescription": "Os eleitores ordenam as propostas da mais à menos preferida. Em breve: os resultados ainda não contam a ordem.",
+      "voteMethodRankDescription": "Os eleitores ordenam as propostas da mais à menos preferida.",
       "votesPerPerson": "Votos por pessoa",
       "votesPerPersonPlaceholder": "ex.: 5",
       "votesPerPersonDescription": "Deixe em branco para não ter limite.",

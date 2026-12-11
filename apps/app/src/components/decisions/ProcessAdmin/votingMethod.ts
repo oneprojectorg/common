@@ -66,6 +66,7 @@ export function getVotingMethodPatch({
         voting: {
           ...CLEARED_METHOD_RULES,
           maxVotesPerMember: savedRules.voting?.maxVotesPerMember,
+          ranked: method === 'rank' || undefined,
         },
       };
 }

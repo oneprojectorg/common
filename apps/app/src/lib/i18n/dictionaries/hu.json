@@ -2390,7 +2390,7 @@
       "voteMethodKnapsack": "Költségvetési szavazás",
       "voteMethodKnapsackDescription": "A szavazók javaslatcsomagot állítanak össze, amely belefér egy közös keretbe.",
       "voteMethodRank": "Rangsoroló szavazás",
-      "voteMethodRankDescription": "A szavazók a legjobban kedvelttől a legkevésbé kedveltig sorba rendezik a javaslatokat. Hamarosan: az eredmények még nem számolnak a sorrenddel.",
+      "voteMethodRankDescription": "A szavazók a legjobban kedvelttől a legkevésbé kedveltig sorba rendezik a javaslatokat.",
       "votesPerPerson": "Szavazat fejenként",
       "votesPerPersonPlaceholder": "pl. 5",
       "votesPerPersonDescription": "Hagyd üresen, ha nem akarsz korlátot.",
