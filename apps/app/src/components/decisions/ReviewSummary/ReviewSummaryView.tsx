@@ -22,6 +22,8 @@ import { LuCheck, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { DecisionSubpageHeader } from '../DecisionSubpageHeader';
 import { ProposalModerationMenu } from '../ProposalModerationMenu';
 import { ProposalPreview } from '../ProposalPreview';
@@ -69,6 +71,7 @@ export function ReviewSummaryView({
   isAdmin,
 }: ReviewSummaryViewProps) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const { user } = useRequiredUser();
   const utils = trpc.useUtils();
   const backHref = `/decisions/${decisionSlug}/current`;
@@ -366,6 +369,7 @@ export function ReviewSummaryView({
           proposalTitle={
             resolvePresentationFields({
               proposal,
+              formatAuthorName,
               defaultTitle: t('decisions.proposals.untitledProposal'),
             }).title
           }

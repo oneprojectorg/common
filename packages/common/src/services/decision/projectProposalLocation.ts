@@ -1,7 +1,9 @@
-import { isAnonymousAuthor } from './proposalAuthor';
+import {
+  type AuthorProfileUsers,
+  type AuthorPseudonymIndex,
+  encodeProposalAuthor,
+} from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
-
-type AuthorProfileUsers = Parameters<typeof isAnonymousAuthor>[0];
 
 /** The columns a pin needs. */
 export const proposalLocationColumns = {
@@ -23,8 +25,10 @@ export const proposalLocationWith = {
     with: {
       avatarImage: true,
       profileUsers: {
-        columns: {},
-        with: { authUser: { columns: { isAnonymous: true } } },
+        columns: { authUserId: true },
+        with: {
+          authUser: { columns: { isAnonymous: true } },
+        },
       },
     },
   },
@@ -36,19 +40,22 @@ export const proposalLocationWith = {
  * coordinates. Shared by both pin reads so the `Proposal` shape cannot drift.
  */
 export const projectProposalLocation = <
-  TAuthor extends { profileUsers: AuthorProfileUsers },
+  TAuthor extends { name: string | null; profileUsers: AuthorProfileUsers },
   TProfile,
->(row: {
-  id: string;
-  processInstanceId: string;
-  proposalData: unknown;
-  // Nullable on the row; the router's output schema narrows them.
-  status: string | null;
-  visibility: string | null;
-  profileId: string;
-  submittedBy: TAuthor | TAuthor[] | null | undefined;
-  profile: TProfile | TProfile[] | null | undefined;
-}) => {
+>(
+  row: {
+    id: string;
+    processInstanceId: string;
+    proposalData: unknown;
+    // Nullable on the row; the router's output schema narrows them.
+    status: string | null;
+    visibility: string | null;
+    profileId: string;
+    submittedBy: TAuthor | TAuthor[] | null | undefined;
+    profile: TProfile | TProfile[] | null | undefined;
+  },
+  pseudonyms: AuthorPseudonymIndex,
+) => {
   const proposalData = parseProposalData(row.proposalData);
   if (!proposalData.location) {
     return [];
@@ -58,10 +65,7 @@ export const projectProposalLocation = <
     ? row.submittedBy[0]
     : row.submittedBy;
   const submittedBy = rawSubmittedBy
-    ? (() => {
-        const { profileUsers, ...author } = rawSubmittedBy;
-        return { ...author, isAnonymous: isAnonymousAuthor(profileUsers) };
-      })()
+    ? encodeProposalAuthor(rawSubmittedBy, pseudonyms)
     : rawSubmittedBy;
   const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
 

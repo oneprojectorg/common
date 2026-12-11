@@ -1,10 +1,20 @@
 import { cache } from '@op/cache';
-import { type SQL, and, db, eq, inArray, isNull, ne } from '@op/db/client';
+import {
+  type SQL,
+  and,
+  db,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  notExists,
+} from '@op/db/client';
 import {
   ProposalStatus,
   Visibility,
   authUsers,
   objectsInStorage,
+  processPseudonyms,
   profileUsers,
   profiles,
   proposals,
@@ -55,6 +65,7 @@ export const listProposalSubmitters = async ({
   if (!instance?.profileId) {
     throw new UnauthorizedError('User does not have access to this process');
   }
+  const instanceProfileId = instance.profileId;
 
   await assertInstanceProfileAccess({
     user,
@@ -127,7 +138,24 @@ export const listProposalSubmitters = async ({
             objectsInStorage,
             eq(profiles.avatarImageId, objectsInStorage.id),
           )
-          .where(and(scope, eq(submitterAuthUser.isAnonymous, false)))
+          .where(
+            and(
+              scope,
+              eq(submitterAuthUser.isAnonymous, false),
+              notExists(
+                db
+                  .select({ id: processPseudonyms.id })
+                  .from(processPseudonyms)
+                  .where(
+                    and(
+                      eq(processPseudonyms.profileId, instanceProfileId),
+                      eq(processPseudonyms.authUserId, profileUsers.authUserId),
+                      eq(processPseudonyms.isAnonymous, true),
+                    ),
+                  ),
+              ),
+            ),
+          )
           .limit(PROPOSAL_SUBMITTER_FACE_PILE_MAX),
 
         // Total: every distinct submitter in scope, including anonymous

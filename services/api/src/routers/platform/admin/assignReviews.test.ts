@@ -1,4 +1,4 @@
-import { createDecisionRole } from '@op/common';
+import { createDecisionRole, setProcessVisibility } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -174,6 +174,83 @@ describe.concurrent('platform.admin.assignReviews', () => {
 
     // Dialog candidates come back too.
     expect(listing.proposals.map((p) => p.id)).toContain(proposal.id);
+  });
+
+  it('hides the profile link of an anonymous submitter in the admin listing', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, testData, instanceId, phaseId, caller, reviewer } =
+      await createSetupWithProposal(task.id, onTestFinished);
+
+    const decisionProfileId = setup.instance.profileId;
+    const submitterRole = await createDecisionRole({
+      name: 'Submitter',
+      profileId: decisionProfileId,
+      permissions: {
+        decisions: {
+          type: 'decision',
+          value: {
+            create: false,
+            read: true,
+            update: false,
+            delete: false,
+            admin: false,
+            inviteMembers: false,
+            review: false,
+            submitProposals: true,
+            vote: false,
+            developProposals: false,
+          },
+        },
+      },
+    });
+    const submitter = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [decisionProfileId],
+      roleIds: { [decisionProfileId]: submitterRole.id },
+    });
+
+    const anonymousProposal = await testData.createProposal({
+      userEmail: submitter.email,
+      processInstanceId: instanceId,
+      proposalData: { title: `Anonymous proposal ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    await setProcessVisibility({
+      user: submitter.user,
+      input: { processInstanceId: instanceId, isAnonymous: true },
+    });
+
+    await caller.assignReviews({
+      instanceId,
+      phaseId,
+      reviewerProfileId: reviewer.profileId,
+      proposalIds: [anonymousProposal.id],
+    });
+
+    const listing = await caller.listDecisionReviewAssignments({
+      instanceId,
+      phaseId,
+    });
+
+    const assignment = listing.reviewers
+      .flatMap((rollup) => rollup.assignments)
+      .find((row) => row.proposalId === anonymousProposal.id);
+    expect(assignment?.author).toMatchObject({
+      name: '',
+      slug: '',
+      participantNumber: expect.any(Number),
+    });
+
+    const candidate = listing.proposals.find(
+      (proposalRow) => proposalRow.id === anonymousProposal.id,
+    );
+    expect(candidate?.author).toMatchObject({
+      name: '',
+      slug: '',
+      participantNumber: expect.any(Number),
+    });
   });
 
   it('resolves titles from the proposal profile, not stale proposalData', async ({

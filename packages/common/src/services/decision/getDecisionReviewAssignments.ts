@@ -6,9 +6,15 @@ import { NotFoundError } from '../../utils';
 import { toAccountContact } from '../profile/schemas/accountContact';
 import { withAccountContact } from '../profile/withAccountContact';
 import { getEligibleReviewerProfileIds } from './getEligibleReviewerProfileIds';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getCategoriesByProposalIds } from './listProposalsWithReviewAggregates';
+import {
+  type AuthorProfileUsers,
+  getAuthorParticipantNumber,
+  isAnonymousAuthor,
+} from './proposalAuthor';
 import { type BudgetData, parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
 import { resolveProposalTemplates } from './resolveProposalTemplate';
@@ -17,6 +23,7 @@ import {
   type AdminDecisionReviewAssignments,
   adminDecisionReviewAssignmentsSchema,
 } from './schemas/adminDecisionInstance';
+import type { adminAuthorRefSchema } from './schemas/adminDecisionInstance';
 import type { ProposalCategoryItem } from './schemas/proposalCategory';
 
 const proposalTitleData = z.object({ title: z.string().nullish() }).partial();
@@ -48,11 +55,13 @@ interface ReviewerRollup {
     reviewState: string | null;
     submittedAt: string | null;
     categories: ProposalCategoryItem[];
-    author: { id: string; name: string | null; slug: string | null } | null;
+    author: AuthorRef | null;
     previewText: string | null;
     budget: BudgetData | null;
   }>;
 }
+
+type AuthorRef = z.infer<typeof adminAuthorRefSchema>;
 
 /**
  * Per-reviewer rollups for one phase plus the manual-assignment dialog's
@@ -104,7 +113,21 @@ export async function getDecisionReviewAssignments({
             columns: { id: true, proposalData: true, formSchemaId: true },
             with: {
               profile: { columns: { name: true } },
-              submittedBy: { columns: { id: true, name: true, slug: true } },
+              submittedBy: {
+                columns: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                },
+                with: {
+                  profileUsers: {
+                    columns: { authUserId: true },
+                    with: {
+                      authUser: { columns: { isAnonymous: true } },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -200,6 +223,63 @@ export async function getDecisionReviewAssignments({
     ),
   ]);
 
+  const assignableAuthorIds = [
+    ...new Set(
+      assignableProposals
+        .map((proposal) => proposal.authorId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const assignableAuthors =
+    assignableAuthorIds.length > 0
+      ? await db.query.profiles.findMany({
+          where: { id: { in: assignableAuthorIds } },
+          columns: { id: true },
+          with: {
+            profileUsers: {
+              columns: { authUserId: true },
+              with: { authUser: { columns: { isAnonymous: true } } },
+            },
+          },
+        })
+      : [];
+  const assignableAuthorUsersById = new Map<string, AuthorProfileUsers>(
+    assignableAuthors.map((author) => [author.id, author.profileUsers]),
+  );
+  const authorPseudonyms = await getProcessPseudonymIndex({
+    instanceProfileId: instance.profileId,
+    authors: [
+      ...assignments.map((assignment) => assignment.proposal.submittedBy),
+      ...assignableAuthors,
+    ],
+  });
+
+  const toAuthorRef = (author: {
+    id: string;
+    name: string | null;
+    slug: string | null;
+    profileUsers: AuthorProfileUsers;
+  }): AuthorRef => {
+    if (!isAnonymousAuthor(author.profileUsers, authorPseudonyms)) {
+      return {
+        id: author.id,
+        name: author.name,
+        slug: author.slug,
+        participantNumber: null,
+      };
+    }
+    const participantNumber = getAuthorParticipantNumber(
+      author.profileUsers,
+      authorPseudonyms,
+    );
+    return {
+      id: author.id,
+      name: participantNumber === null ? author.name : '',
+      slug: '',
+      participantNumber,
+    };
+  };
+
   const byReviewer = new Map<string, ReviewerRollup>();
   const cardFieldsByProposalId = new Map<
     string,
@@ -278,11 +358,7 @@ export async function getDecisionReviewAssignments({
       // Declared non-optional, but the column is nullable — an unattributed
       // proposal is null at runtime.
       author: assignment.proposal.submittedBy
-        ? {
-            id: assignment.proposal.submittedBy.id,
-            name: assignment.proposal.submittedBy.name,
-            slug: assignment.proposal.submittedBy.slug,
-          }
+        ? toAuthorRef(assignment.proposal.submittedBy)
         : null,
       previewText: cardFields.previewText,
       budget: cardFields.budget,
@@ -316,11 +392,13 @@ export async function getDecisionReviewAssignments({
         submittedByProfileId: proposal.submittedByProfileId,
         categories: categoriesByProposalId.get(proposal.id) ?? [],
         author: proposal.authorId
-          ? {
+          ? toAuthorRef({
               id: proposal.authorId,
               name: proposal.authorName,
               slug: proposal.authorSlug,
-            }
+              profileUsers:
+                assignableAuthorUsersById.get(proposal.authorId) ?? null,
+            })
           : null,
       };
     }),

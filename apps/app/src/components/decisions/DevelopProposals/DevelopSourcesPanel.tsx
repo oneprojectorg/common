@@ -52,6 +52,7 @@ import { LuCheck, LuLeaf, LuPencil } from 'react-icons/lu';
 import { Link, useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
+import { useAuthorName } from '@/components/decisions/useAuthorName';
 
 import { useOpenProposalInSheet } from '../ProposalSheet/proposalSheetState';
 import {
@@ -400,6 +401,7 @@ function SourcesTable({
   renderActions: (source: DevelopSource, title: string) => ReactNode;
 }) {
   const t = useTranslations('decisions');
+  const formatAuthorName = useAuthorName();
   const { sources, total } = sourcesPage;
 
   return (
@@ -436,7 +438,8 @@ function SourcesTable({
                 const title =
                   source.profile.name || t('proposals.untitledProposal');
                 const submitterName = source.submittedBy
-                  ? source.submittedBy.name || source.submittedBy.slug
+                  ? formatAuthorName(source.submittedBy) ||
+                    source.submittedBy.slug
                   : null;
 
                 return (

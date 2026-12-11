@@ -26,15 +26,79 @@ export const proposalAuthorRelation = {
   with: {
     avatarImage: true,
     profileUsers: {
-      columns: {},
-      with: { authUser: { columns: { isAnonymous: true } } },
+      columns: { authUserId: true },
+      with: {
+        authUser: { columns: { isAnonymous: true } },
+      },
     },
   },
 } as const;
 
-/** True when any account behind the author's profile is anonymous. */
+export type AuthorProfileUsers =
+  | Array<{
+      authUserId: string;
+      authUser: { isAnonymous: boolean } | null;
+    }>
+  | null
+  | undefined;
+
+export type AuthorPseudonymIndex = ReadonlyMap<string, number>;
+
+export const EMPTY_PSEUDONYMS: AuthorPseudonymIndex = new Map();
+
+export function getAuthorParticipantNumber(
+  profileUsers: AuthorProfileUsers,
+  pseudonyms: AuthorPseudonymIndex,
+): number | null {
+  for (const member of profileUsers ?? []) {
+    const number = pseudonyms.get(member.authUserId);
+    if (number !== undefined) {
+      return number;
+    }
+  }
+  return null;
+}
+
 export function isAnonymousAuthor(
-  profileUsers?: Array<{ authUser: { isAnonymous: boolean } | null }> | null,
+  profileUsers: AuthorProfileUsers,
+  pseudonyms: AuthorPseudonymIndex,
 ): boolean {
-  return Boolean(profileUsers?.some((pu) => pu.authUser?.isAnonymous));
+  return (
+    Boolean(profileUsers?.some((member) => member.authUser?.isAnonymous)) ||
+    getAuthorParticipantNumber(profileUsers, pseudonyms) !== null
+  );
+}
+
+const REDACTED_AUTHOR_FIELDS = {
+  slug: '',
+  city: null,
+  state: null,
+  bio: null,
+  mission: null,
+  email: null,
+  website: null,
+  avatarImage: null,
+} as const;
+
+export function encodeProposalAuthor<
+  T extends {
+    name: string | null;
+    profileUsers?: AuthorProfileUsers;
+  },
+>(row: T, pseudonyms: AuthorPseudonymIndex) {
+  const { profileUsers, ...author } = row;
+  if (!isAnonymousAuthor(profileUsers, pseudonyms)) {
+    return { ...author, isAnonymous: false, participantNumber: null };
+  }
+  const participantNumber = getAuthorParticipantNumber(
+    profileUsers,
+    pseudonyms,
+  );
+  return {
+    ...author,
+    ...REDACTED_AUTHOR_FIELDS,
+    name: participantNumber === null ? author.name : '',
+    isAnonymous: true,
+    participantNumber,
+  };
 }

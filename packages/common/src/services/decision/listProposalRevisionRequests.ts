@@ -1,6 +1,8 @@
 import type { ProposalReviewRequestState } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
+import { encodeProposalAuthor } from './proposalAuthor';
 import {
   loadProposalForReviewRead,
   proposalWithRevisionRequestsConfig,
@@ -28,12 +30,23 @@ export async function listProposalRevisionRequests({
   states?: ProposalReviewRequestState[];
   user: User;
 }) {
-  const { proposal } = await loadProposalForReviewRead({
+  const { proposal: rawProposal } = await loadProposalForReviewRead({
     proposalId,
     subject: 'revision requests',
     user,
     with: proposalWithRevisionRequestsConfig(states, phaseId),
   });
+
+  const authorPseudonyms = await getProcessPseudonymIndex({
+    instanceProfileId: rawProposal.processInstance.profile?.id,
+    authors: [rawProposal.submittedBy],
+  });
+  const proposal = {
+    ...rawProposal,
+    submittedBy: rawProposal.submittedBy
+      ? encodeProposalAuthor(rawProposal.submittedBy, authorPseudonyms)
+      : rawProposal.submittedBy,
+  };
 
   const decisionProfileSlug = proposal.processInstance.profile?.slug ?? '';
 

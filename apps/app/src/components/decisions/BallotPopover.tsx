@@ -22,6 +22,8 @@ import { LuChevronDown, LuChevronUp, LuCircleCheck, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import {
   type BallotBudget,
   formatBallotAmount,
@@ -47,11 +49,13 @@ export const BallotPopover = ({
   children: ReactNode;
 }) => {
   const t = useTranslations('decisions.proposals');
+  const formatAuthorName = useAuthorName();
   const popupRef = useRef<HTMLDivElement>(null);
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
   const getTitle = (proposal: Proposal) =>
     resolvePresentationFields({
       proposal,
+      formatAuthorName,
       defaultTitle: t('untitledProposal'),
     }).title;
 

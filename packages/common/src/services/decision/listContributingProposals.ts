@@ -7,10 +7,11 @@ import { NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { getActivelyFlaggedItemIds } from '../moderation/moderationVisibility';
 import { getCachedInstance } from './getCachedInstance';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import {
-  isAnonymousAuthor,
+  encodeProposalAuthor,
   proposalAuthorRelation,
   proposalProfileColumns,
 } from './proposalAuthor';
@@ -112,7 +113,7 @@ export async function listContributingProposals({
     instance,
   });
 
-  const [documentContentMap, flaggedIds] = await Promise.all([
+  const [documentContentMap, flaggedIds, authorPseudonyms] = await Promise.all([
     getProposalDocumentsContent(
       rows.map((row) => {
         const parsed = parseProposalData(row.proposalData);
@@ -134,6 +135,13 @@ export async function listContributingProposals({
       'proposal',
       rows.map((row) => row.id),
     ),
+
+    getProcessPseudonymIndex({
+      instanceProfileId: instance.profileId,
+      authors: rows.map((row) =>
+        Array.isArray(row.submittedBy) ? row.submittedBy[0] : row.submittedBy,
+      ),
+    }),
   ]);
 
   const byId = new Map(
@@ -142,10 +150,7 @@ export async function listContributingProposals({
         ? row.submittedBy[0]
         : row.submittedBy;
       const submittedBy = rawSubmittedBy
-        ? (() => {
-            const { profileUsers, ...author } = rawSubmittedBy;
-            return { ...author, isAnonymous: isAnonymousAuthor(profileUsers) };
-          })()
+        ? encodeProposalAuthor(rawSubmittedBy, authorPseudonyms)
         : rawSubmittedBy;
       const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
 

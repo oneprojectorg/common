@@ -31,6 +31,8 @@ import { LuLeaf } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { decisionProposalDevelopHref } from '../proposalHrefs';
 import { useReportProposalsForReviewDecoration } from '../proposalReviewDecoration';
 import { useCurrentHref } from '../useCurrentHref';
@@ -153,8 +155,9 @@ export function DevelopSourceNameCell({
   source: DevelopSource;
   children: ReactNode;
 }) {
+  const formatAuthorName = useAuthorName();
   const submitterName = source.submittedBy
-    ? source.submittedBy.name || source.submittedBy.slug
+    ? formatAuthorName(source.submittedBy) || source.submittedBy.slug
     : null;
 
   return (

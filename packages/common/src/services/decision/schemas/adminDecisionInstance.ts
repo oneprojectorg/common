@@ -40,6 +40,10 @@ export const adminProfileRefSchema = z.object({
 
 export type AdminProfileRef = z.infer<typeof adminProfileRefSchema>;
 
+export const adminAuthorRefSchema = adminProfileRefSchema.extend({
+  participantNumber: z.number().int().nullable(),
+});
+
 /**
  * Phase summary with capability flags derived from `instanceData.phases[].rules`
  * (`hasProposals` = rules.proposals.submit, `hasReviews` = `isReviewPhase`
@@ -129,7 +133,7 @@ export const adminReviewAssignmentSchema = z.object({
   reviewState: z.enum(ProposalReviewState).nullable(),
   submittedAt: z.string().nullable(),
   categories: z.array(proposalCategorySchema),
-  author: adminProfileRefSchema.nullable(),
+  author: adminAuthorRefSchema.nullable(),
   /** Plain-text body preview, resolved like the proposal list rows'; null when there is nothing to preview. */
   previewText: z.string().nullable(),
   /** Budget from the document fragments, falling back to the proposalData snapshot. */
@@ -154,7 +158,7 @@ export const adminAssignableProposalSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
   submittedByProfileId: z.string().nullable(),
-  author: adminProfileRefSchema.nullable(),
+  author: adminAuthorRefSchema.nullable(),
   categories: z.array(proposalCategorySchema),
 });
 

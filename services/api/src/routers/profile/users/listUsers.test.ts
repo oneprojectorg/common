@@ -1,4 +1,8 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import { setProcessVisibility } from '@op/common';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db, eq } from '@op/db/client';
 import { accessRoles, profileUsers } from '@op/db/schema';
@@ -864,4 +868,78 @@ describeAccessTierGating('profile.listUsers', {
       );
     },
   ),
+});
+
+describe.concurrent('profile.users.listUsers with a pseudonymous member', () => {
+  const createCaller = createCallerFactory(usersRouter);
+
+  it('shows the participant number, hides the identity, and keeps it out of search and cursors', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId],
+    });
+    const memberRow = await db.query.profileUsers.findFirst({
+      where: { profileId: instanceProfileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!memberRow) {
+      throw new Error('Test setup created no membership row');
+    }
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+
+    const before = await caller.listUsers({ profileId: instanceProfileId });
+    const realName = before.items.find(
+      (item) => item.id === memberRow.id,
+    )?.name;
+    if (!realName) {
+      throw new Error('Test setup created a member without a name');
+    }
+
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+
+    const listed = await caller.listUsers({ profileId: instanceProfileId });
+    expect(listed.items.find((item) => item.id === memberRow.id)).toMatchObject(
+      {
+        name: '',
+        email: null,
+        about: null,
+        profile: null,
+        participantNumber: visibility.participantNumber,
+      },
+    );
+
+    const searched = await caller.listUsers({
+      profileId: instanceProfileId,
+      query: realName,
+    });
+    expect(searched.items.map((item) => item.id)).not.toContain(memberRow.id);
+
+    const firstPage = await caller.listUsers({
+      profileId: instanceProfileId,
+      limit: 1,
+    });
+    const cursorText = Buffer.from(firstPage.next ?? '', 'base64').toString(
+      'utf8',
+    );
+    expect(cursorText).not.toContain(realName);
+    expect(cursorText).not.toContain(member.email);
+  });
 });
