@@ -24,7 +24,7 @@ vi.mock('@/utils/UserProvider', () => ({
   }),
 }));
 
-vi.mock('@op/hooks', () => ({ useMediaQuery: () => true }));
+vi.mock('@op/hooks', () => ({ useMediaQuery: () => false }));
 
 vi.mock('../LocaleChooser', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../LocaleChooser')>()),
