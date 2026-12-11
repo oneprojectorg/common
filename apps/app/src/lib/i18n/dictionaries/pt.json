@@ -109,6 +109,7 @@
   "removingProgress": "Excluindo...",
   "notifications": {
     "emptyState": "Está tudo em dia",
+    "finishReviewsAction": "Concluir avaliações",
     "loadError": "Não foi possível carregar as notificações",
     "markAllReadAction": "Marcar tudo como lido",
     "openLabel": "Abrir notificações",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "A equipe de avaliação concluiu que ela não poderia ser executada dentro do orçamento ou do prazo do programa.",
     "rejectionOffTopicReason": "Ela está fora do que este processo abrange.",
     "reviewAgainAction": "Avaliar novamente",
+    "reviewsFinishedSummary": "Você concluiu suas avaliações em <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, one {# avaliação restante} other {# avaliações restantes}} em <process>{processName}</process>",
     "reviseProposalAction": "Revisar proposta",
     "revisionRequestedSummary": "Alterações solicitadas em <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Você reenviou <title>{proposalTitle}</title>",

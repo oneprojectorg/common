@@ -109,6 +109,7 @@
   "removingProgress": "Waa la saarayaa...",
   "notifications": {
     "emptyState": "Wax ogeysiis cusub ma jiraan",
+    "finishReviewsAction": "Dhammee dib-u-eegisyada",
     "loadError": "Ogeysiisyada lama soo rari karin",
     "markAllReadAction": "Dhammaan calaamadee la akhriyey",
     "openLabel": "Fur ogeysiisyada",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "Kooxda dib-u-eegistu waxay ogaatay in aan lagu fulin karin miisaaniyadda ama jadwalka barnaamijka.",
     "rejectionOffTopicReason": "Waxay ka baxsan tahay waxa hawshani daboolayso.",
     "reviewAgainAction": "Mar kale dib u eeg",
+    "reviewsFinishedSummary": "Waxaad dhammaysay dib-u-eegisyadaada <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, one {# dib-u-eegis ayaa kuu hadhay} other {# dib-u-eegis ayaa kuu hadhay}} <process>{processName}</process>",
     "reviseProposalAction": "Dib u eeg soo jeedinta",
     "revisionRequestedSummary": "Isbeddel ayaa laga codsaday <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Waxaad dib u gudbisay <title>{proposalTitle}</title>",

@@ -109,6 +109,7 @@
   "removingProgress": "Eliminando...",
   "notifications": {
     "emptyState": "Estás al día",
+    "finishReviewsAction": "Terminar revisiones",
     "loadError": "No se pudieron cargar las notificaciones",
     "markAllReadAction": "Marcar todo como leído",
     "openLabel": "Abrir notificaciones",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "El equipo de revisión determinó que no podía realizarse dentro del presupuesto o el plazo del programa.",
     "rejectionOffTopicReason": "Queda fuera de lo que cubre este proceso.",
     "reviewAgainAction": "Revisar de nuevo",
+    "reviewsFinishedSummary": "Terminaste tus revisiones en <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, one {Te queda # revisión} other {Te quedan # revisiones}} en <process>{processName}</process>",
     "reviseProposalAction": "Revisar propuesta",
     "revisionRequestedSummary": "Se solicitaron cambios en <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Reenviaste <title>{proposalTitle}</title>",

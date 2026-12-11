@@ -109,6 +109,7 @@
   "removingProgress": "Suppression...",
   "notifications": {
     "emptyState": "Vous êtes à jour",
+    "finishReviewsAction": "Terminer les évaluations",
     "loadError": "Impossible de charger les notifications",
     "markAllReadAction": "Tout marquer comme lu",
     "openLabel": "Ouvrir les notifications",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "L’équipe d’évaluation a estimé qu’elle ne pouvait pas être réalisée dans le budget ou le calendrier du programme.",
     "rejectionOffTopicReason": "Elle sort du cadre de ce processus.",
     "reviewAgainAction": "Évaluer à nouveau",
+    "reviewsFinishedSummary": "Vous avez terminé vos évaluations dans <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, one {# évaluation restante} other {# évaluations restantes}} dans <process>{processName}</process>",
     "reviseProposalAction": "Réviser la proposition",
     "revisionRequestedSummary": "Modifications demandées sur <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Vous avez soumis à nouveau <title>{proposalTitle}</title>",

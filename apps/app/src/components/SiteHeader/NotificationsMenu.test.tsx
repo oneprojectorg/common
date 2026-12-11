@@ -340,6 +340,55 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a review reminder as an action until the reviews are done', async () => {
+    const reminder = (
+      index: number,
+      remainingCount: number,
+      resolvedAt: string | null,
+    ) => ({
+      ...readNotification(index),
+      verb: 'review/reminder-requested',
+      actionRequired: true,
+      resolvedAt,
+      href: `/decisions/fund-${index}/current`,
+      snapshot: {
+        processName: `Fund ${index}`,
+        decisionSlug: `fund-${index}`,
+        remainingCount,
+      },
+    });
+    listQuery.mockReturnValue([
+      {
+        items: [
+          reminder(1, 1, null),
+          reminder(2, 3, null),
+          reminder(3, 2, '2026-01-02T09:00:00.000Z'),
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const one = await screen.findByRole('link', {
+      name: /1 review left in Fund 1/,
+    });
+    expect(one.getAttribute('href')).toBe('/decisions/fund-1/current');
+    expect(one.textContent).toContain(en.notifications.finishReviewsAction);
+    expect(
+      screen.getByRole('link', { name: /3 reviews left in Fund 2/ }),
+    ).toBeTruthy();
+    const done = screen.getByRole('link', {
+      name: /You finished your reviews in Fund 3/,
+    });
+    expect(done.textContent).not.toContain(
+      en.notifications.finishReviewsAction,
+    );
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {
