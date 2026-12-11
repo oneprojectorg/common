@@ -1,10 +1,15 @@
 import { InngestTestEngine } from '@inngest/test';
-import { listNotifications, revertPhase } from '@op/common';
+import {
+  getNotificationChannels,
+  listNotifications,
+  revertPhase,
+} from '@op/common';
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
 import { Events } from '@op/events';
+import { realtime } from '@op/realtime/server';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { seedResultsNotified } from '../../../testing/resultsNotified';
 import { handlePhaseTransitioned } from './handlePhaseTransitioned';
@@ -162,5 +167,34 @@ describe.concurrent('handleResultsNotified', () => {
       authUserId: selectedAuthor.authUserId,
     });
     expect(items).toEqual([]);
+  });
+});
+
+describe('handleResultsNotified realtime', () => {
+  it("refreshes the authors' bells after their outcomes are written", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    const publishMany = vi
+      .spyOn(realtime, 'publishMany')
+      .mockResolvedValue(undefined);
+    onTestFinished(() => {
+      publishMany.mockRestore();
+      vi.unstubAllEnvs();
+    });
+    const { event, selectedAuthor, otherAuthor } = await seedResultsNotified(
+      task,
+      onTestFinished,
+    );
+
+    await run(event);
+
+    const [channels] = publishMany.mock.lastCall ?? [];
+    expect([...(channels ?? [])].sort()).toEqual(
+      getNotificationChannels({
+        authUserIds: [selectedAuthor.authUserId, otherAuthor.authUserId],
+      }).sort(),
+    );
   });
 });
