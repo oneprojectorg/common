@@ -2,6 +2,7 @@ import {
   COMMENT_POSTED,
   PROPOSAL_COMMENT_POSTED,
   PROPOSAL_MERGED,
+  PROPOSAL_REJECTED,
   REACTION_ADDED,
   REVISION_REQUESTED,
   REVISION_SUBMITTED,
@@ -9,6 +10,7 @@ import {
   postReactionSnapshotSchema,
   proposalCommentSnapshotSchema,
   proposalMergeSnapshotSchema,
+  proposalRejectionSnapshotSchema,
   revisionRequestSnapshotSchema,
   revisionSubmittedSnapshotSchema,
 } from '@op/common/client';
@@ -67,6 +69,11 @@ export const notificationEncoder = z.discriminatedUnion('verb', [
     ...notificationBase,
     verb: z.literal(PROPOSAL_MERGED),
     snapshot: proposalMergeSnapshotSchema,
+  }),
+  z.object({
+    ...notificationBase,
+    verb: z.literal(PROPOSAL_REJECTED),
+    snapshot: proposalRejectionSnapshotSchema,
   }),
 ]);
 

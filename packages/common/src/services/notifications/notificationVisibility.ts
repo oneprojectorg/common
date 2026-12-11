@@ -1,6 +1,7 @@
 import { db } from '@op/db/client';
 import {
   ProposalReviewRequestState,
+  ProposalStatus,
   activities,
   postReactions,
   posts,
@@ -52,6 +53,19 @@ const objectRules: Record<string, VisibilityRule> = {
             isNull(proposalRelationships.deletedAt),
             isNull(proposals.deletedAt),
             isNull(proposals.moderationDetachedAt),
+          ),
+        ),
+    ),
+  // An undo moves the proposal out of REJECTED.
+  proposalRejection: (id) =>
+    exists(
+      db
+        .select({ id: proposals.id })
+        .from(proposals)
+        .where(
+          and(
+            eq(proposals.id, id),
+            eq(proposals.status, ProposalStatus.REJECTED),
           ),
         ),
     ),

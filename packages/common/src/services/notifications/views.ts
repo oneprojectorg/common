@@ -1,3 +1,4 @@
+import { RejectionReason } from '@op/core/decisions';
 import { z } from 'zod';
 
 // This module is client-safe: the API encoder and the app import it through
@@ -9,6 +10,7 @@ export const REACTION_ADDED = 'post/reaction-added';
 export const REVISION_REQUESTED = 'review/revision-requested';
 export const PROPOSAL_MERGED = 'proposal/merged';
 export const REVISION_SUBMITTED = 'review/proposal-revision-submitted';
+export const PROPOSAL_REJECTED = 'proposal/rejected';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -123,6 +125,19 @@ export const proposalMergeSnapshotSchema = z.object({
 
 export type ProposalMergeSnapshot = z.infer<typeof proposalMergeSnapshotSchema>;
 
+export const proposalRejectionSnapshotSchema = z.object({
+  proposalTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string(),
+  reason: z.enum(RejectionReason),
+  noteExcerpt: z.string().nullable(),
+});
+
+export type ProposalRejectionSnapshot = z.infer<
+  typeof proposalRejectionSnapshotSchema
+>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -205,6 +220,13 @@ const notificationViews: Record<string, NotificationView> = {
             decisionSlug,
             proposalProfileId: targetProposalProfileId,
           })
+        : null,
+  ),
+  [PROPOSAL_REJECTED]: defineView(
+    proposalRejectionSnapshotSchema,
+    ({ decisionSlug, proposalProfileId }) =>
+      decisionSlug
+        ? getProposalPath({ decisionSlug, proposalProfileId })
         : null,
   ),
 };
