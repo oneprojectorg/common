@@ -74,7 +74,7 @@ test.describe('Process admin add field', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    const addField = page.getByRole('button', { name: 'Add field' });
+    const addField = page.getByRole('button', { name: 'Add a field' });
     await expect(addField).toBeEnabled({ timeout: 15_000 });
 
     const scrollbarWidth = await getClassicScrollbarWidth(page);
@@ -113,7 +113,7 @@ test.describe('Process admin add field', () => {
 
     await addField.click();
     const menu = page.getByRole('menu');
-    await menu.getByRole('menuitem', { name: 'Short text' }).click();
+    await menu.getByRole('menuitem', { name: 'Text', exact: true }).click();
     await expect(menu).toBeHidden();
     await expect
       .poll(async () => (await getScroll(addField)).isScrollable)
@@ -167,7 +167,7 @@ async function measure(page: Page, addField: Locator) {
   const addFieldBox = await addField.boundingBox();
   const bannerBox = await page.getByRole('banner').boundingBox();
   if (!addFieldBox || !bannerBox) {
-    throw new Error('The Add field button or the top bar is not on screen');
+    throw new Error('The Add a field button or the top bar is not on screen');
   }
   return { addFieldX: addFieldBox.x, bannerWidth: bannerBox.width };
 }
