@@ -4,6 +4,7 @@ import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils/error';
 import { assertProfileAdmin } from '../assert';
+import { resolveInviteNotifications } from '../notifications/resolveInviteNotifications';
 
 /**
  * Delete a pending profile invite.
@@ -31,10 +32,16 @@ export const deleteProfileInvite = async ({
   // Check if user has ADMIN access on the profile
   await assertProfileAdmin({ user, profileId: invite.profileId });
 
-  const [deleted] = await db
-    .delete(profileInvites)
-    .where(eq(profileInvites.id, inviteId))
-    .returning();
+  const deleted = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .delete(profileInvites)
+      .where(eq(profileInvites.id, inviteId))
+      .returning();
+    if (row) {
+      await resolveInviteNotifications({ db: tx, inviteIds: [inviteId] });
+    }
+    return row;
+  });
 
   if (!deleted) {
     throw new NotFoundError('Profile invite', inviteId);
