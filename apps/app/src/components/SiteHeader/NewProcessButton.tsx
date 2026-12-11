@@ -2,9 +2,8 @@
 
 import { useCreateDecision } from '@/hooks/useCreateDecision';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { useMediaQuery } from '@op/hooks';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { Button } from '@op/sense/Button';
-import { screens } from '@op/styles/constants';
 import { LuPlus } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
@@ -16,7 +15,7 @@ export const NewProcessButton = () => {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
   const createDecisionEnabled = useFeatureFlag('create_decision_process');
   const newProcessAdminEnabled = useFeatureFlag('new_process_admin_enabled');
   const { createDecision, isCreating } = useCreateDecision();
