@@ -59,7 +59,7 @@ vi.mock('@/components/SidebarNav', () => ({
 }));
 vi.mock('@/components/LocaleChooser', () => ({
   LocaleChooser: () => <div data-testid="locale-chooser" />,
-  VisitorLocaleChooser: () => <div data-testid="locale-chooser" />,
+  VisitorLocaleChooser: () => <div data-testid="visitor-locale-chooser" />,
 }));
 vi.mock('@/components/SiteHeader/UserAvatarMenu', () => ({
   UserAvatarMenu: () => <div data-testid="account-menu" />,
@@ -211,6 +211,8 @@ describe('DecisionViewChrome', () => {
       screen.getByRole('button', { name: 'Toggle updates panel' }),
     ).toBeTruthy();
     expect(screen.getByTestId('account-menu')).toBeTruthy();
+    expect(screen.getByTestId('visitor-locale-chooser')).toBeTruthy();
+    expect(screen.queryByTestId('locale-chooser')).toBeNull();
     expect(screen.getByText('Proposals')).toBeTruthy();
   });
 

@@ -154,7 +154,7 @@ async function createDecisionInReview({
 }
 
 test.describe('Locale chooser in headers', () => {
-  test('leaves the proposal reviews page to Settings for a signed-in user', async ({
+  test('stays off the proposal reviews page for a signed-in user', async ({
     authenticatedPage: page,
     org,
     supabaseAdmin,
@@ -169,6 +169,35 @@ test.describe('Locale chooser in headers', () => {
       `/en/decisions/${instance.slug}/proposal/${proposal.profileId}/reviews`,
       { waitUntil: 'domcontentloaded' },
     );
+    await expect(
+      page.getByRole('link', { name: 'Back', exact: true }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole('button', { name: LOCALE_CHOOSER_NAME }),
+    ).toHaveCount(0);
+  });
+
+  test('leaves the review page to Settings for a signed-in reviewer', async ({
+    page,
+    org,
+    supabaseAdmin,
+  }, testInfo) => {
+    const { instance, assignment, reviewer } = await createDecisionInReview({
+      org,
+      supabaseAdmin,
+      testId: `locale-signed-in-${testInfo.workerIndex}-${Date.now()}`,
+    });
+
+    await authenticateAsUser(page, {
+      email: reviewer.email,
+      password: TEST_USER_DEFAULT_PASSWORD,
+    });
+    await page.goto(`/en/decisions/${instance.slug}/reviews/${assignment.id}`, {
+      waitUntil: 'domcontentloaded',
+    });
+
     await expect(page.getByTestId('user-menu-trigger')).toBeVisible({
       timeout: 30_000,
     });
