@@ -1,8 +1,10 @@
 import {
   getUnreadNotificationCount,
+  hasSeenProcessAnnouncement,
   listNotifications,
   markAllNotificationsRead,
   markNotificationsRead,
+  markProcessAnnouncementSeen,
 } from '@op/common';
 import { PAGE_LIMIT, paginated } from '@op/common/client';
 import { z } from 'zod';
@@ -53,4 +55,20 @@ export const notificationsRouter = router({
     .mutation(({ ctx }) =>
       markAllNotificationsRead({ authUserId: ctx.user.id }),
     ),
+
+  // Throwaway API: only the rows are meant to last. A verb definition on the
+  // notification write path replaces these two.
+  processAnnouncementSeen: networkAuthenticatedProcedure()
+    .output(z.object({ seen: z.boolean() }))
+    .query(async ({ ctx }) => ({
+      seen: await hasSeenProcessAnnouncement({ authUserId: ctx.user.id }),
+    })),
+
+  markProcessAnnouncementSeen: networkAuthenticatedProcedure()
+    .output(z.object({ seen: z.boolean() }))
+    .mutation(async ({ ctx }) => {
+      await markProcessAnnouncementSeen({ authUserId: ctx.user.id });
+
+      return { seen: true };
+    }),
 });

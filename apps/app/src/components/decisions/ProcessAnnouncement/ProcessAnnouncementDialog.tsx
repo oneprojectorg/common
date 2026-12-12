@@ -40,11 +40,11 @@ import { STAGES } from './illustrations';
 interface ProcessAnnouncementDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onTryItOut: () => void;
 }
 
 interface OutroProps {
   onTryItOut: () => void;
-  /** Whether Try it out is on its way to the wizard. */
   isOpeningWizard: boolean;
 }
 
@@ -58,21 +58,13 @@ const EDGE_SWIPE_THRESHOLD_PX = 40;
 
 const PROCESS_DEMO_URL = 'https://www.youtube.com/watch?v=ORqXkFwQ4lY';
 
-/**
- * Whether the content around it is on screen. Every slide stays mounted so
- * they can cross-fade, so only the visible slide's title and description may
- * name and describe the dialog.
- */
+/** Slides stay mounted to cross-fade, so only the one on screen may name the dialog. */
 const IsShown = createContext(true);
 
-/**
- * The announcement that members can now set up their own process: an intro,
- * a slide for each stage of a process, and an outro that opens the setup
- * wizard past its intro. Arrow keys and swipes move between slides.
- */
 export function ProcessAnnouncementDialog({
   open,
   onOpenChange,
+  onTryItOut,
 }: ProcessAnnouncementDialogProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -83,6 +75,7 @@ export function ProcessAnnouncementDialog({
   // Stays open until the wizard renders, or the page underneath flashes.
   const tryItOut = () => {
     posthog.capture('process_announcement_wizard_opened');
+    onTryItOut();
     saveWizardOrigin(pathname);
     startOpeningWizard(() => router.push(WIZARD_PAST_INTRO_PATH));
   };
@@ -154,13 +147,11 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       ref={dialogRef}
       showCloseButton={false}
       onKeyDown={onKeyDown}
-      // A screen wide enough for the card but too short for it (a phone on its
-      // side) gets the whole screen instead, as a phone held upright does.
+      // A phone on its side gets the whole screen, as an upright one does.
       className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl short-wide:inset-0 short-wide:h-auto short-wide:max-h-none short-wide:max-w-none short-wide:translate-none short-wide:rounded-none short-wide:border-0"
     >
-      {/* The three views share one cell and cross-fade. On a phone on its
-          side there are two columns: a stage's picture runs down the first,
-          and its text and the footer share the second. */}
+      {/* The views share one cell and cross-fade. On a phone on its side the
+          picture takes the first column; the text and footer share the second. */}
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] short-wide:grid-cols-2">
         <View
           when={view === 'intro'}
@@ -216,10 +207,6 @@ function getView(index: number): 'intro' | 'stage' | 'outro' {
   return index === SLIDE_COUNT - 1 ? 'outro' : 'stage';
 }
 
-/**
- * Content that fades in when `when` holds and its parent is on screen, and is
- * hidden from assistive tech otherwise.
- */
 function Shown({
   when,
   className,
@@ -254,7 +241,6 @@ function View({
 }: {
   when: boolean;
   name: string;
-  /** Where it sits in the grid, when it spans more than the first cell. */
   className?: string;
   children: ReactNode;
 }) {
@@ -332,7 +318,6 @@ function IntroSlide({ onContinue }: { onContinue: () => void }) {
   );
 }
 
-/** Fanned out from the centre, outer tiles tilted further and lower. */
 const FAN_TILT = [
   '-rotate-18 translate-y-5',
   '-rotate-6',
@@ -342,7 +327,6 @@ const FAN_TILT = [
 
 function FannedStageIcons() {
   return (
-    // Hidden on a phone on its side, which has no room for it.
     <div aria-hidden className="relative flex short-wide:hidden">
       {STAGES.map(({ id, Icon }, i) => (
         <span
@@ -359,10 +343,6 @@ function FannedStageIcons() {
   );
 }
 
-/**
- * The picture's frame stays put: its colour cross-fades and the card inside
- * slides sideways, while the heading and description below fade.
- */
 function StageView({
   stage,
   onStageChange,
@@ -410,7 +390,6 @@ function StageView({
   }, [carousel, stage]);
 
   return (
-    // Picture above the text; beside it on a phone on its side.
     <div className="flex flex-1 flex-col short-wide:col-start-1 short-wide:col-end-3 short-wide:row-start-1 short-wide:row-end-3 short-wide:grid short-wide:grid-cols-subgrid short-wide:grid-rows-subgrid">
       <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 short-wide:col-start-1 short-wide:row-start-1 short-wide:row-end-3 short-wide:max-h-none short-wide:pb-3">
         {/* The carousel can't drag past its ends, so the swipes to the intro
@@ -463,8 +442,7 @@ function StageView({
         </Carousel>
       </div>
 
-      {/* Centred in whatever room is left once the picture reaches its full
-          height; with none left, it sits right under the picture. */}
+      {/* Centred in whatever room the picture leaves. */}
       <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2 short-wide:col-start-2 short-wide:row-start-1 short-wide:px-8 short-wide:text-start">
         {STAGES.map(({ id }, i) => (
           <Shown
@@ -522,8 +500,8 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
       <SlideText as="description" className="max-w-md text-base text-balance">
         {t('outroDescription')}
       </SlideText>
-      {/* Side by side on a phone on its side, to fit its height, with Try it
-          out at the end as the step forward. It stays first in focus order. */}
+      {/* Reversed on a phone on its side: Try it out sits at the end but stays
+          first in focus order. */}
       <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5 short-wide:max-w-md short-wide:flex-row-reverse">
         <Button
           className="short-wide:flex-1"
@@ -553,7 +531,6 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   );
 }
 
-/** A button-styled link that opens in a new tab and says so. */
 function ExternalLinkButton({
   href,
   children,
@@ -572,7 +549,7 @@ function ExternalLinkButton({
   );
 }
 
-/** Stays put between slides; hidden on the intro, which has its own button. */
+/** Hidden on the intro, which has its own button. */
 function SlideFooter({
   step,
   isBesidePicture,
@@ -580,7 +557,6 @@ function SlideFooter({
   onNext,
 }: {
   step: number;
-  /** Under the text in the second column, where a stage's picture has the first. */
   isBesidePicture: boolean;
   onBack: () => void;
   onNext?: () => void;

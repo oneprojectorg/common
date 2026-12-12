@@ -17,12 +17,12 @@ const makeUser = (overrides: Partial<CommonUser> = {}): CommonUser =>
 
 const eligible = {
   user: makeUser(),
-  isWizardEnabled: true,
+  isAnnouncementEnabled: true,
   isWelcome: false,
 };
 
 describe('isInLineForProcessAnnouncement', () => {
-  it('includes a member with the wizard enabled', () => {
+  it('includes a member with the announcement flag', () => {
     expect(isInLineForProcessAnnouncement(eligible)).toBe(true);
   });
 
@@ -44,9 +44,12 @@ describe('isInLineForProcessAnnouncement', () => {
     ).toBe(false);
   });
 
-  it('excludes members without the wizard flag', () => {
+  it('excludes members without the announcement flag', () => {
     expect(
-      isInLineForProcessAnnouncement({ ...eligible, isWizardEnabled: false }),
+      isInLineForProcessAnnouncement({
+        ...eligible,
+        isAnnouncementEnabled: false,
+      }),
     ).toBe(false);
   });
 

@@ -5,7 +5,7 @@ import {
   activities,
   notifications,
 } from '@op/db/schema';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 
 import {
   PAGE_LIMIT,
@@ -14,6 +14,7 @@ import {
   getCursorCondition,
 } from '../../utils';
 import { hasVisibleSource } from './notificationVisibility';
+import { PROCESS_ANNOUNCEMENT_VERB } from './processAnnouncementSeen';
 
 export interface ListNotificationsInput {
   authUserId: string;
@@ -45,6 +46,8 @@ export const listNotifications = async ({
       and(
         eq(notifications.authUserId, authUserId),
         hasVisibleSource(),
+        // A seen-marker for a modal, with nothing for the feed to render.
+        ne(activities.verb, PROCESS_ANNOUNCEMENT_VERB),
         getCursorCondition({
           column: notifications.createdAt,
           tieBreakerColumn: notifications.id,

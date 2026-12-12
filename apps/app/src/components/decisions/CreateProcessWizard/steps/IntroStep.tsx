@@ -31,7 +31,7 @@ export function IntroStep({ onStart }: { onStart: () => void }) {
   );
 }
 
-/** The rising wash behind the intro; the process announcement reuses it lower and softer. */
+/** Shared with the process announcement. */
 export function IntroBackdrop({ className }: { className?: string }) {
   return (
     <div

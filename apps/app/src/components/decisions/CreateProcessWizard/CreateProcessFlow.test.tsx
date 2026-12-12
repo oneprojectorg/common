@@ -203,7 +203,6 @@ describe('CreateProcessFlow', () => {
 describe('CreateProcessFlow entry', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
   });
 
   afterEach(cleanup);
@@ -230,13 +229,5 @@ describe('CreateProcessFlow entry', () => {
     renderEntry(true);
 
     expect(await screen.findByLabelText('Process name')).toBeTruthy();
-  });
-
-  it('remembers that the wizard was visited', async () => {
-    renderEntry();
-
-    await waitFor(() =>
-      expect(document.cookie).toContain('visited-create-process-wizard=1'),
-    );
   });
 });

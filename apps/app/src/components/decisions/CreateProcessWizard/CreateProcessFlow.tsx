@@ -4,7 +4,7 @@ import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
@@ -14,7 +14,6 @@ import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
   clearWizardProgress,
-  markWizardVisited,
   saveWizardProgress,
   takeWizardOrigin,
   useSavedWizardProgress,
@@ -35,8 +34,6 @@ export function CreateProcessFlow({
   const savedProgress = useSavedWizardProgress();
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
-
-  useEffect(markWizardVisited, []);
 
   const createProcess = useMutation({
     mutationFn: (draft: ProcessDraft) =>
