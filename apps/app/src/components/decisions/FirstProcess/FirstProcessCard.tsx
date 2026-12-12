@@ -1,6 +1,7 @@
 'use client';
 
 import type { ProcessType } from '@op/common/client';
+import { Header2 } from '@op/sense/Header';
 import {
   Item,
   ItemActions,
@@ -45,9 +46,9 @@ export function FirstProcessCard() {
     >
       <div className="mx-auto flex max-w-140 flex-col items-center text-center">
         <FannedStageIcons />
-        <h2 id={headingId} className="mt-6 font-serif text-title">
+        <Header2 id={headingId} className="mt-6 text-title font-normal">
           {t('heading')}
-        </h2>
+        </Header2>
         <p className="mt-1 text-muted-foreground">{tWizard('typeHeading')}</p>
         <ul className="mt-6 flex w-full flex-col gap-2">
           {PROCESS_TYPE_OPTIONS.map(({ type, label, description }) => (
