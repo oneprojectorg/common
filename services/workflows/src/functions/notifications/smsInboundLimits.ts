@@ -4,10 +4,6 @@ import { SMS_RATE_LIMIT_PER_NUMBER } from '@op/core/sms';
 const SMS_RATE_LIMIT_PERIOD = '1h';
 const SMS_THROTTLE_LIMIT = 200;
 const SMS_THROTTLE_PERIOD = '1h';
-// Inngest's throttle is GCRA: run starts are spaced evenly through the
-// period — 200 an hour is one start per 18 seconds — unless a burst
-// allowance lets a short exchange start at once. Ten covers a member
-// texting picks and SUBMIT back to back; past it, spacing applies.
 const SMS_THROTTLE_BURST = 10;
 
 export const smsNumberRateLimit = (numberKey: string) =>
@@ -17,10 +13,6 @@ export const smsNumberRateLimit = (numberKey: string) =>
     period: SMS_RATE_LIMIT_PERIOD,
   }) as const;
 
-// Keyed per sender: unkeyed, the throttle is one bucket for the whole
-// deployment, and 200 texts an hour across every member stalls everyone's
-// replies behind the webhook's "working on it" ack. Per sender it is a
-// burst backstop that sits above the per-sender rate limit.
 export const smsNumberThrottle = (numberKey: string) =>
   ({
     key: numberKey,
