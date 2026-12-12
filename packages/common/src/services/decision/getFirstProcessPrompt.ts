@@ -3,7 +3,8 @@ import { ProcessStatus, processInstances, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { assertUserByAuthId } from '../assert';
-import { getInstancePhases } from './schemas/instanceData';
+import { resolvePhasesForAll } from './instancePhases';
+import type { PhaseInstanceData } from './schemas/instanceData';
 
 /**
  * When the "Create your first process" prompt went out. A process the viewer is
@@ -49,6 +50,7 @@ export const getFirstProcessPrompt = async ({
       : Promise.resolve([]),
     db
       .select({
+        id: processInstances.id,
         status: processInstances.status,
         instanceData: processInstances.instanceData,
       })
@@ -73,16 +75,19 @@ export const getFirstProcessPrompt = async ({
     return { isEligible: false };
   }
 
-  const hasTakenPartSinceLaunch = memberships.some(
-    ({ status, instanceData }) =>
-      status === ProcessStatus.PUBLISHED || hasEndedAfterLaunch(instanceData),
-  );
+  if (memberships.some(({ status }) => status === ProcessStatus.PUBLISHED)) {
+    return { isEligible: false };
+  }
 
-  return { isEligible: !hasTakenPartSinceLaunch };
+  const completed = await resolvePhasesForAll({ instances: memberships });
+
+  return {
+    isEligible: !completed.some(({ phases }) => hasEndedAfterLaunch(phases)),
+  };
 };
 
-const hasEndedAfterLaunch = (instanceData: unknown): boolean => {
-  const lastEndDate = getInstancePhases(instanceData).at(-1)?.endDate;
+const hasEndedAfterLaunch = (phases: readonly PhaseInstanceData[]): boolean => {
+  const lastEndDate = phases.at(-1)?.endDate;
   if (!lastEndDate) {
     return false;
   }
