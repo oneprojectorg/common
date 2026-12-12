@@ -4,12 +4,14 @@ import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { CreateProcessWizard } from './CreateProcessWizard';
-import type { WizardState } from './flow';
+import { type WizardState, startWithType } from './flow';
+import { readLinkedType } from './typeLink';
 import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
@@ -26,6 +28,7 @@ export function CreateProcessFlow() {
   const router = useRouter();
   const utils = trpc.useUtils();
   const savedProgress = useSavedWizardProgress();
+  const searchParams = useSearchParams();
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
 
@@ -99,9 +102,12 @@ export function CreateProcessFlow() {
     return <div className="h-dvh bg-muted" />;
   }
 
+  // Saved progress wins: a reload keeps the link's type, and the answers since.
+  const linkedType = readLinkedType(searchParams);
+
   return (
     <CreateProcessWizard
-      initial={savedProgress}
+      initial={savedProgress ?? (linkedType ? startWithType(linkedType) : null)}
       onProgressChange={saveProgress}
       onExit={exit}
       onComplete={submit}

@@ -1,21 +1,29 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { match } from '@op/core';
 import { useInfiniteScroll } from '@op/hooks';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useQueryState } from 'nuqs';
-import { Fragment, Suspense } from 'react';
+import { Fragment, type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
 
 import { DecisionListItem } from '../DecisionListItem';
+import { FirstProcessCard } from '../FirstProcess/FirstProcessCard';
 
 const DecisionListItemSkeleton = () => (
   <div className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between sm:rounded-none sm:border-0">
@@ -68,11 +76,12 @@ const AllDecisionsSkeleton = () => (
 const DecisionsListSuspense = ({
   status,
   ownerProfileId,
+  emptyState,
 }: {
   status: ProcessStatus[];
   ownerProfileId?: string;
+  emptyState: ReactNode;
 }) => {
-  const t = useTranslations();
   const [{ pages }, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
     trpc.decision.listDecisionProfiles.useSuspenseInfiniteQuery(
       {
@@ -95,11 +104,7 @@ const DecisionsListSuspense = ({
   const paginatedItems = pages.flatMap((page) => page.items);
 
   if (paginatedItems.length === 0) {
-    return (
-      <div className="py-8 text-center text-muted-foreground">
-        {t('decisions.noProcessesFound')}
-      </div>
-    );
+    return emptyState;
   }
 
   return (
@@ -122,72 +127,120 @@ const DecisionsListSuspense = ({
 };
 
 const AllDecisionsTabs = () => {
-  const t = useTranslations();
+  const t = useTranslations('decisions');
   const { user } = useRequiredUser();
   const [tab, setTab] = useQueryState('tab');
+  const canCreate = useFeatureFlag('new_process_admin_enabled');
   // The creator's individual profile owns a draft, even when they act as an org.
   const ownerProfileId = user.profileId ?? undefined;
 
-  const [{ items: drafts }] =
-    trpc.decision.listDecisionProfiles.useSuspenseQuery({
-      limit: 1,
-      status: [ProcessStatus.DRAFT],
-      ownerProfileId,
-    });
+  const [[{ items: drafts }, { items: active }, firstProcessPrompt]] =
+    trpc.useSuspenseQueries((q) => [
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.DRAFT],
+        ownerProfileId,
+      }),
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.PUBLISHED],
+      }),
+      q.decision.getFirstProcessPrompt(),
+    ]);
 
   const hasDrafts = drafts.length > 0;
+  // Someone who has never run a process gets a Drafts tab that invites them to start one.
+  const showsFirstProcess =
+    !hasDrafts && canCreate && firstProcessPrompt.isEligible;
+  const hasDraftsTab = hasDrafts || showsFirstProcess;
+  // With nothing active, open on whatever the Drafts tab has to offer.
+  const defaultTab = active.length === 0 && hasDraftsTab ? 'drafts' : 'active';
   const selectedTab = match(tab, {
-    drafts: () => (hasDrafts ? 'drafts' : 'active'),
+    active: 'active',
     completed: 'completed',
-    _: 'active',
+    drafts: () => (hasDraftsTab ? 'drafts' : defaultTab),
+    _: defaultTab,
   });
 
   return (
     <Tabs
       value={selectedTab}
       onValueChange={(value) => {
-        setTab(value === 'active' ? null : value);
+        setTab(value === defaultTab ? null : String(value));
       }}
       className="gap-4"
     >
       <div className="border-b">
         <TabsList variant="line">
-          <TabsTrigger value="active">
-            {t('decisions.activeFilter')}
-          </TabsTrigger>
+          <TabsTrigger value="active">{t('activeFilter')}</TabsTrigger>
           <TabsTrigger value="completed">
-            {t('decisions.review.statusCompleted')}
+            {t('review.statusCompleted')}
           </TabsTrigger>
-          {hasDrafts && (
-            <TabsTrigger value="drafts">
-              {t('decisions.draftsFilter')}
-            </TabsTrigger>
+          {hasDraftsTab && (
+            <TabsTrigger value="drafts">{t('draftsFilter')}</TabsTrigger>
           )}
         </TabsList>
       </div>
       <TabsContent value="active">
         <Suspense fallback={<DecisionsListSkeleton />}>
-          <DecisionsListSuspense status={[ProcessStatus.PUBLISHED]} />
+          <DecisionsListSuspense
+            status={[ProcessStatus.PUBLISHED]}
+            emptyState={
+              <ProcessListEmpty
+                title={t('processList.noActiveTitle')}
+                description={t('processList.noActiveDescription')}
+              />
+            }
+          />
         </Suspense>
       </TabsContent>
       <TabsContent value="completed">
         <Suspense fallback={<DecisionsListSkeleton />}>
-          <DecisionsListSuspense status={[ProcessStatus.COMPLETED]} />
+          <DecisionsListSuspense
+            status={[ProcessStatus.COMPLETED]}
+            emptyState={
+              <ProcessListEmpty
+                title={t('processList.noCompletedTitle')}
+                description={t('processList.noCompletedDescription')}
+              />
+            }
+          />
         </Suspense>
       </TabsContent>
-      {hasDrafts && (
-        <TabsContent value="drafts">
-          <Suspense fallback={<DecisionsListSkeleton />}>
-            <DecisionsListSuspense
-              status={[ProcessStatus.DRAFT]}
-              ownerProfileId={ownerProfileId}
-            />
-          </Suspense>
+      {hasDraftsTab && (
+        <TabsContent value="drafts" className="pt-2">
+          {showsFirstProcess ? (
+            <FirstProcessCard />
+          ) : (
+            <Suspense fallback={<DecisionsListSkeleton />}>
+              <DecisionsListSuspense
+                status={[ProcessStatus.DRAFT]}
+                ownerProfileId={ownerProfileId}
+                // Not reached: the tab shows only with a draft to list.
+                emptyState={null}
+              />
+            </Suspense>
+          )}
         </TabsContent>
       )}
     </Tabs>
   );
 };
+
+const ProcessListEmpty = ({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) => (
+  <Empty className="py-12">
+    <EmptyHeader>
+      <EmptyTitle render={<h2 />}>{title}</EmptyTitle>
+      <EmptyDescription>{description}</EmptyDescription>
+    </EmptyHeader>
+  </Empty>
+);
 
 export const AllDecisions = () => {
   const t = useTranslations();
