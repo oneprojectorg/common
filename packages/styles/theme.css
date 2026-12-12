@@ -40,6 +40,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-border: var(--accent-border);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
@@ -489,6 +490,8 @@
   /* Accent */
   --accent: var(--color-teal-50);
   --accent-foreground: var(--color-teal-600);
+  /* The edge of an accent surface. */
+  --accent-border: var(--color-teal-100);
 
   /* Status: destructive / warning / success (+ muted surfaces) */
   --destructive: var(--color-red-500);
@@ -635,9 +638,52 @@
   grid-template-columns: repeat(15, minmax(0, 1fr));
 }
 
+/* Pastel washes: a decorative backdrop, from a ramp's 50 step to its 100. */
+@utility bg-wash-teal {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-teal-50),
+    var(--color-teal-100)
+  );
+}
+
+@utility bg-wash-yellow {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-yellow-50),
+    var(--color-yellow-100)
+  );
+}
+
+@utility bg-wash-red {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-red-50),
+    var(--color-red-100)
+  );
+}
+
+@utility bg-wash-green {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-green-50),
+    var(--color-green-100)
+  );
+}
+
 /* Background gradients */
 
 /* A panel that starts as the page and settles into teal: the first-process prompts. */
+/* A soft brand glow behind an illustration; blur and fade it where it's used. */
+@utility bg-glow-brand {
+  background-image: radial-gradient(
+    ellipse at 45% 50%,
+    var(--brand-green-500),
+    var(--primary) 60%,
+    transparent 75%
+  );
+}
+
 @utility bg-fade-teal {
   background-image: linear-gradient(
     to bottom,
