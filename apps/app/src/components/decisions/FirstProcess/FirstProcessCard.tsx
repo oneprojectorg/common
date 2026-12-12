@@ -177,7 +177,7 @@ function ExternalLink({
       rel="noreferrer"
       variant="link"
       size="inline"
-      className="text-sm font-normal"
+      className="text-sm font-normal underline"
     >
       {children}
       <span className="sr-only"> {t('shell.newTabHint')}</span>
