@@ -11,12 +11,14 @@ import {
   Empty,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useQueryState } from 'nuqs';
 import { Fragment, type ReactNode, Suspense } from 'react';
+import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -236,6 +238,9 @@ const ProcessListEmpty = ({
 }) => (
   <Empty className="py-12">
     <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <LuLeaf className="size-6" />
+      </EmptyMedia>
       <EmptyTitle render={<h2 />}>{title}</EmptyTitle>
       <EmptyDescription>{description}</EmptyDescription>
     </EmptyHeader>
