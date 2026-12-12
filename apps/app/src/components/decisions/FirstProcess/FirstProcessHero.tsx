@@ -3,6 +3,7 @@
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
 import { EntityType } from '@op/api/encoders';
+import { Header2 } from '@op/sense/Header';
 import { Suspense, useId } from 'react';
 import { LuArrowUpRight, LuPlay, LuPlus } from 'react-icons/lu';
 
@@ -63,9 +64,9 @@ function FirstProcessHeroSuspense() {
       className="flex flex-col items-center rounded-2xl border bg-fade-teal px-4 pt-6 pb-14 text-center sm:px-8"
     >
       <FannedProcessSamples />
-      <h2 id={headingId} className="mt-2 font-serif text-headline">
+      <Header2 id={headingId} className="mt-2 font-normal">
         {t('heading')}
-      </h2>
+      </Header2>
       <p className="mt-1 max-w-130 text-muted-foreground">
         {t('homeDescription')}
       </p>
