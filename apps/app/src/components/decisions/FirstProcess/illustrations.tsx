@@ -22,11 +22,11 @@ export function FannedProcessSamples() {
     <div
       aria-hidden
       inert
-      className="@container relative flex h-40 w-full max-w-155 items-center justify-center @md:h-52 @xl:h-65"
+      className="@container relative flex h-44 w-full max-w-155 items-center justify-center @md:h-60 @xl:h-65"
     >
       <div className="absolute inset-x-16 top-1/2 -bottom-8 rounded-full bg-glow-brand opacity-20 blur-3xl" />
       {/* Sized by the box, not the screen: the narrower it is, the smaller the cards and the more they tuck behind the middle one. */}
-      <div className="relative flex scale-75 items-center @md:scale-90 @xl:scale-100">
+      <div className="relative flex scale-70 items-center @md:scale-90 @xl:scale-100">
         <SampleTile className="z-10 translate-y-5 -rotate-8 bg-wash-yellow rtl:rotate-8">
           <ReviewSample />
         </SampleTile>
