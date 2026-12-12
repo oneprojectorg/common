@@ -26,9 +26,8 @@ const ProcessAnnouncementDialog = dynamic(
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
   const posthog = usePostHog();
-  // Both false until PostHog loads its flags.
+  // False until PostHog loads its flags.
   const isAnnouncementEnabled = useFeatureFlag('release-announce');
-  const isWizardEnabled = useFeatureFlag('new_process_admin_enabled');
   // Accepting the policies refetches the account; without this it would open
   // straight after the gate.
   const [metPolicyGate] = useState(() => shouldReacceptPolicies(user));
@@ -48,7 +47,6 @@ export const ProcessAnnouncement = () => {
         isInLineForProcessAnnouncement({
           user,
           isAnnouncementEnabled,
-          isWizardEnabled,
           isWelcome,
         }),
     });

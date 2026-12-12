@@ -135,7 +135,6 @@ describe('ProcessAnnouncement', () => {
     account.hasSeen = false;
     user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
     flags.set('release-announce', true);
-    flags.set('new_process_admin_enabled', true);
     sessionStorage.clear();
   });
 
@@ -145,7 +144,7 @@ describe('ProcessAnnouncement', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
   };
 
-  it('opens for a member with the wizard, and records it on the account once dismissed', async () => {
+  it('opens for a member with the flag, and records it on the account once dismissed', async () => {
     renderAnnouncement();
 
     expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -201,13 +200,13 @@ describe('ProcessAnnouncement', () => {
   });
 
   it('stays closed on the welcome visit, even once the welcome is dismissed', () => {
-    flags.set('new_process_admin_enabled', false);
+    flags.set('release-announce', false);
     window.history.replaceState(null, '', '/?new=1');
     const { queryClient, rerender } = renderAnnouncement();
 
     // The welcome modal closes and takes `?new=` away; the flags load after.
     window.history.replaceState(null, '', '/');
-    flags.set('new_process_admin_enabled', true);
+    flags.set('release-announce', true);
     rerender(announcement(queryClient));
 
     expect(askSeen).not.toHaveBeenCalled();
