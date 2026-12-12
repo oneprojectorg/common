@@ -63,7 +63,7 @@ function ReviewSample() {
       <span className="font-serif text-title">{t('sampleReviewTitle')}</span>
       {criteria.map(({ label, score }) => (
         <div key={label} className="flex items-center justify-between gap-3">
-          <span className="text-sm">{label}</span>
+          <span>{label}</span>
           <span className="flex gap-1.5">
             {Array.from({ length: 5 }, (_, i) => (
               <span
@@ -104,7 +104,7 @@ function SubmitSample() {
   const t = useTranslations('decisions.firstProcess');
 
   return (
-    <SampleCard className="scale-55">
+    <SampleCard className="scale-50">
       <span className="font-serif text-title">{t('sampleSubmitTitle')}</span>
       <SampleField label={t('sampleTitleLabel')}>
         {t('sampleProposalName')}
@@ -225,7 +225,7 @@ function BallotRow({ name, isPicked }: { name: string; isPicked: boolean }) {
         isPicked && 'border-accent-border bg-accent',
       )}
     >
-      <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+      <span className="min-w-0 flex-1 truncate">{name}</span>
       <span
         className={cn(
           'flex size-4.5 items-center justify-center rounded-sm',
