@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@op/sense/Button';
+import { cn } from '@op/sense/lib/utils';
 import { LuArrowRight } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -30,11 +31,15 @@ export function IntroStep({ onStart }: { onStart: () => void }) {
   );
 }
 
-export function IntroBackdrop() {
+/** The rising wash behind the intro; the process announcement reuses it lower and softer. */
+export function IntroBackdrop({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 animate-intro-wash overflow-hidden mask-t-from-15% mask-t-to-95% opacity-65 motion-reduce:animate-none"
+      className={cn(
+        'pointer-events-none absolute inset-x-0 bottom-0 h-3/5 animate-intro-wash overflow-hidden mask-t-from-15% mask-t-to-95% opacity-65 motion-reduce:animate-none',
+        className,
+      )}
     >
       <div className="absolute inset-0 bg-gradient opacity-50 blur-3xl" />
 

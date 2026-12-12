@@ -8,6 +8,7 @@ import { LuPlus } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
+import { WIZARD_PATH } from '@/components/decisions/CreateProcessWizard/entry';
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 
 // Without the new process admin, the old flow makes a draft from the first template.
@@ -40,7 +41,7 @@ export const NewProcessButton = () => {
       onClick={() => {
         if (newProcessAdminEnabled) {
           saveWizardOrigin(pathname);
-          router.push('/decisions/new');
+          router.push(WIZARD_PATH);
           return;
         }
         createDecision();

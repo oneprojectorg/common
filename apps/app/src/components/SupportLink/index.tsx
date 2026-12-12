@@ -10,7 +10,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 // Feature requests & support hub. Signed-in, non-anonymous users reach this from
 // the avatar menu; this button surfaces the same link for logged-out visitors
 // and anonymous accounts, who have no account menu to show it in.
-const SUPPORT_URL =
+export const SUPPORT_URL =
   'https://oneprojectorg.notion.site/Common-Support-Hub-a9ef0b6622538269927c01e51045638b';
 
 export const SupportLink = () => {
