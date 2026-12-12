@@ -82,7 +82,7 @@ function FirstProcessHeroSuspense() {
         </ButtonLink>
         <ButtonLink
           href="/decisions/new"
-          variant="outline"
+          variant="default"
           onClick={() => saveWizardOrigin(pathname)}
         >
           <LuPlus data-icon="inline-start" />
