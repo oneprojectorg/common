@@ -7,7 +7,6 @@ import { baseProfileEncoder } from './baseProfile';
 import { linksEncoder } from './links';
 import { locationEncoder } from './locations';
 import { organizationsEncoder } from './organizations';
-import { projectEncoder } from './projects';
 import { storageItemEncoder } from './storageItem';
 
 export { baseProfileEncoder } from './baseProfile';
@@ -26,7 +25,6 @@ const organizationMinimalEncoder = createSelectSchema(organizations)
     domain: true,
   })
   .extend({
-    projects: z.array(projectEncoder).optional(),
     links: z.array(linksEncoder).optional().default([]),
     whereWeWork: z.array(locationEncoder).optional().default([]),
     headerImage: storageItemEncoder.nullish(),

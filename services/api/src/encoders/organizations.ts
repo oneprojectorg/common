@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { baseProfileEncoder } from './baseProfile';
 import { linksEncoder } from './links';
 import { locationEncoder } from './locations';
-import { projectEncoder } from './projects';
 import { entityTermsEncoder } from './shared';
 import { storageItemEncoder } from './storageItem';
 import { taxonomyTermsEncoder } from './taxonomyTerms';
@@ -23,7 +22,6 @@ export const organizationsEncoder = createSelectSchema(organizations)
   })
   .extend({
     profile: baseProfileEncoder.optional(),
-    projects: z.array(projectEncoder).optional(),
     links: z.array(linksEncoder).prefault([]),
     whereWeWork: z.array(locationEncoder).prefault([]),
     receivingFundsTerms: z.array(taxonomyTermsEncoder).prefault([]),

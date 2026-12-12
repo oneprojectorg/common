@@ -12,7 +12,6 @@ export const getOrganizationsByProfile = async (profileId: string) => {
         with: {
           organization: {
             with: {
-              projects: true,
               links: true,
               profile: {
                 with: {

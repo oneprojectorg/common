@@ -58,7 +58,6 @@ export const listOrganizations = async ({
       ? await db.query.organizations.findMany({
           where: { id: { in: pageIds } },
           with: {
-            projects: true,
             links: true,
             profile: {
               with: {

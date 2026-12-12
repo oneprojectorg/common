@@ -886,10 +886,6 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.organizations.id,
       to: r.organizationsWhereWeWork.organizationId,
     }),
-    projects: r.many.projects({
-      from: r.organizations.id,
-      to: r.projects.organizationId,
-    }),
     links: r.many.links({
       from: r.organizations.id,
       to: r.links.organizationId,
