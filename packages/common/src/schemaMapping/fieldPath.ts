@@ -1,3 +1,5 @@
+import { isRecord } from '../utils/isRecord';
+
 export const readOwnField = ({
   data,
   path,
@@ -17,6 +19,3 @@ export const readOwnField = ({
   }
   return current;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);

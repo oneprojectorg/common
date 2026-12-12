@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { ValidationError } from '../../../utils';
+import { isRecord } from '../../../utils/isRecord';
 import type { PhaseRulesPatch } from '../schemas/types';
 
 type MergedKeys = { [key: string]: MergedKeys };
@@ -66,9 +67,6 @@ const patchRecord = (
 
   return next;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isEmptyRecord = (value: unknown): boolean =>
   isRecord(value) && Object.keys(value).length === 0;

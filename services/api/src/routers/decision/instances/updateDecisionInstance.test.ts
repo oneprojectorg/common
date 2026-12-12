@@ -176,6 +176,94 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(result.slug).toContain('decision-my-awesome-process');
   });
 
+  it('refuses to publish a draft with no description or About text', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      description: '  ',
+    });
+
+    await expect(
+      caller.decision.updateDecisionInstance({
+        instanceId,
+        overview: { body: { type: 'doc', content: [{ type: 'paragraph' }] } },
+        status: ProcessStatus.PUBLISHED,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+    const [stored] = await db
+      .select({ status: processInstances.status })
+      .from(processInstances)
+      .where(eq(processInstances.id, instanceId));
+    expect(stored?.status).toBe(ProcessStatus.DRAFT);
+  });
+
+  it('publishes a draft whose About text arrives in the same save', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      description: '',
+    });
+
+    const result = await caller.decision.updateDecisionInstance({
+      instanceId,
+      overview: {
+        body: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Grants' }] },
+          ],
+        },
+      },
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    expect(result.processInstance.status).toBe(ProcessStatus.PUBLISHED);
+  });
+
+  it('publishes a draft whose About text was saved before the launch', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      description: '',
+      overview: { body: '<p>Grants for neighbourhood projects</p>' },
+    });
+
+    const result = await caller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    expect(result.processInstance.status).toBe(ProcessStatus.PUBLISHED);
+  });
+
   it('should not update slug when renaming a published instance', async ({
     task,
     onTestFinished,

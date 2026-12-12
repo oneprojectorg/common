@@ -1,3 +1,4 @@
+import { hasViewableOverviewBody } from '@op/common/client';
 import { OPURLConfig, getTextPreview } from '@op/core';
 import type { Metadata } from 'next';
 
@@ -5,7 +6,6 @@ import { getTranslations } from '@/lib/i18n';
 
 import { DecisionOverview } from '@/components/decisions/DecisionOverview';
 import { ProcessAdminOverview } from '@/components/decisions/ProcessAdmin/ProcessAdminOverview';
-import { hasViewableOverviewBody } from '@/components/decisions/ProcessAdmin/hasViewableOverviewBody';
 import { isProcessOpen } from '@/components/decisions/ProcessAdmin/processAdminStatus';
 import { RichTextRenderer } from '@/components/decisions/RichTextRenderer';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';

@@ -142,7 +142,8 @@ const {
       mutate,
       useMutation,
       succeed: (saved: unknown) => settleLatest({ saved }),
-      fail: () => settleLatest({ error: new Error('save failed') }),
+      fail: (error: Error = new Error('save failed')) =>
+        settleLatest({ error }),
     };
   };
 
@@ -218,6 +219,8 @@ vi.mock('../useCreateProposal', () => ({
 beforeAll(dynamicImportsSettled);
 
 vi.mock('@op/api/client', () => ({
+  isTRPCClientError: (error: unknown) =>
+    error instanceof Error && 'data' in error,
   trpc: {
     useUtils: () => ({
       decision: {
@@ -3349,6 +3352,55 @@ describe('ProcessAdminOverview', () => {
       instanceId: 'instance-1',
       overview: { body: paragraphDoc('Grants') },
     });
+  });
+
+  it('says the About is missing when the server refuses a launch over it', async () => {
+    const user = userEvent.setup();
+    seed({ ...draftWithDescription, phases: [phase], description: null });
+    renderOverview();
+
+    fireEvent.change(aboutField(), { target: { value: 'Grants' } });
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await act(() =>
+      updateInstance.fail(
+        Object.assign(new Error('refused'), { data: { httpStatus: 400 } }),
+      ),
+    );
+
+    expect(toast.error).toHaveBeenCalledWith(
+      '“About the process” is required for launch.',
+    );
+  });
+
+  it('reloads the process when the server refuses a launch', async () => {
+    const user = userEvent.setup();
+    seed({ ...draftWithDescription, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    utils.invalidate.mockClear();
+    await act(() =>
+      updateInstance.fail(
+        Object.assign(new Error('refused'), { data: { httpStatus: 400 } }),
+      ),
+    );
+
+    expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG });
+  });
+
+  it('does not reload the process when a launch fails on the network', async () => {
+    const user = userEvent.setup();
+    seed({ ...draftWithDescription, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    utils.invalidate.mockClear();
+    await act(() => updateInstance.fail());
+
+    expect(utils.invalidate).not.toHaveBeenCalled();
   });
 
   it('shows the chosen visibility while it saves and the saved one when it fails', async () => {

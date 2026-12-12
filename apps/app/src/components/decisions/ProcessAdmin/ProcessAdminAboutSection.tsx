@@ -1,12 +1,12 @@
 'use client';
 
+import { hasViewableOverviewBody } from '@op/common/client';
 import dynamic from 'next/dynamic';
 import { type ReactNode, Suspense, useState } from 'react';
 
 import { useDecisionTranslation } from '../DecisionTranslationContext';
 import { ProposalHtmlContent } from '../ProposalHtmlContent';
 import { type AboutBody, ReadOnlyAbout } from './ProcessAdminAboutView';
-import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import type { ProcessAdminStatus } from './processAdminStatus';
 
 const DraftAbout = dynamic(() =>

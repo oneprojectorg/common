@@ -144,6 +144,7 @@ describe.concurrent('createInstance', () => {
 
     await caller.decision.updateDecisionInstance({
       instanceId,
+      description: 'A grant round for neighbourhood projects',
       status: ProcessStatus.PUBLISHED,
     });
     const proposal = await testData.createProposal({

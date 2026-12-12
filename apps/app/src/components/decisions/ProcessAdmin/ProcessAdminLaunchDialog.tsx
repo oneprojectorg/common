@@ -3,7 +3,7 @@
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
-import type { ProcessNoun } from '@op/common/client';
+import { type ProcessNoun, hasAboutText } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -39,6 +39,7 @@ import {
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { LaunchHandoffContext } from './useLaunchPlay';
@@ -116,6 +117,20 @@ export function ProcessAdminLaunchDialog({
       router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
       handoff?.onLaunched(saved.slug);
     },
+    // The server refuses a launch with no About text, as the Launch button does.
+    getErrorMessage: (error) => {
+      const saved = utils.decision.getDecisionBySlug.getData({ slug });
+      const isMissingAbout =
+        getHttpStatus(error) === 400 &&
+        saved !== undefined &&
+        !hasAboutText({
+          body: saved.processInstance.instanceData.overview?.body,
+          description: saved.processInstance.description,
+        });
+      return isMissingAbout
+        ? t('launchBlockedNoDescription', { section: t('aboutHeading') })
+        : undefined;
+    },
   });
   const isLive = live !== null && isHoldOver;
   const isCommitting = saveInstance.isPending || (live !== null && !isHoldOver);
@@ -146,8 +161,13 @@ export function ProcessAdminLaunchDialog({
       },
       // The form comes back once it re-renders; the button held focus before the launch.
       {
-        onError: () =>
-          requestAnimationFrame(() => launchButtonRef.current?.focus()),
+        onError: (error) => {
+          requestAnimationFrame(() => launchButtonRef.current?.focus());
+          // Another tab may have changed what blocks a launch; reload so the Launch button shows why.
+          if (getHttpStatus(error) === 400) {
+            void utils.decision.getDecisionBySlug.invalidate({ slug });
+          }
+        },
       },
     );
   };

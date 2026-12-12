@@ -96,6 +96,10 @@ export {
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
 export {
+  hasAboutText,
+  hasViewableOverviewBody,
+} from './services/decision/utils/aboutText';
+export {
   PROCESS_NOUNS,
   type ProcessNoun,
   type ProcessNounStage,
