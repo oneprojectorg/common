@@ -763,7 +763,7 @@
     "usersNavTitle": "Felhasználók",
     "peopleNavTitle": "Emberek",
     "decisionsPageTitle": "Döntési folyamatok",
-    "decisionsPageSubtitle": "Fedezzen fel új módokat a közös döntéshozatalra.",
+    "decisionsPageSubtitle": "Vegyen részt közös döntésekben, és vezessen ilyeneket.",
     "getStartedTitle": "Kezdés",
     "communityCommitmentsTitle": "Közösségi vállalások",
     "columbusAddendumTitle": "Columbusi kiegészítés",
@@ -1817,7 +1817,6 @@
     "acceptInviteSuccess": "Meghívó elfogadva",
     "declineInviteAction": "Nem szeretnék részt venni",
     "decisionsLoadError": "Nem sikerült betölteni a folyamatokat",
-    "noProcessesFound": "Nem található folyamat",
     "deleteDecisionSuccess": "A folyamatot sikeresen töröltük",
     "deleteDecisionError": "Nem sikerült törölni a folyamatot",
     "deleteDecisionTitle": "Törli a következőt: {name}?",
@@ -2548,6 +2547,20 @@
         "planStale": "A szakaszok megváltoztak, amíg döntött, ezért az áthelyezés nem történt meg. Próbálja újra."
       },
       "allowMultipleCategoriesLabel": "Több kategória kiválasztásának engedélyezése"
+    },
+    "firstProcess": {
+      "heading": "Hozza létre első folyamatát",
+      "grantDescription": "Támogatás odaítélése a pályázóknak",
+      "pbDescription": "Egy csoport dönt egy költségvetés felhasználásáról",
+      "otherDescription": "Állítson be másfajta döntéshozatali folyamatot",
+      "watchDemoAction": "Bemutató megtekintése",
+      "supportMaterialsAction": "Súgóanyagok megtekintése"
+    },
+    "processList": {
+      "noActiveTitle": "Nincs aktív folyamat",
+      "noActiveDescription": "Ha megnyílik egy folyamat, amelyben részt vesz, itt jelenik meg.",
+      "noCompletedTitle": "Nincs lezárult folyamat",
+      "noCompletedDescription": "A lezárult folyamatok és eredményeik itt jelennek meg."
     }
   },
   "loadingProgress": "Betöltés...",

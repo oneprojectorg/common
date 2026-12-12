@@ -763,7 +763,7 @@
     "usersNavTitle": "المستخدمون",
     "peopleNavTitle": "الأشخاص",
     "decisionsPageTitle": "عمليات القرار",
-    "decisionsPageSubtitle": "اكتشف طرقًا جديدة للقرار الجماعي معًا.",
+    "decisionsPageSubtitle": "شارك في القرارات الجماعية وأدِرها.",
     "getStartedTitle": "ابدأ الآن",
     "communityCommitmentsTitle": "التزامات المجتمع",
     "columbusAddendumTitle": "ملحق كولومبوس",
@@ -1817,7 +1817,6 @@
     "acceptInviteSuccess": "تم قبول الدعوة",
     "declineInviteAction": "لا أريد المشاركة",
     "decisionsLoadError": "تعذر تحميل العمليات",
-    "noProcessesFound": "لم يتم العثور على عمليات",
     "deleteDecisionSuccess": "تم حذف العملية بنجاح",
     "deleteDecisionError": "فشل حذف العملية",
     "deleteDecisionTitle": "حذف {name}؟",
@@ -2548,6 +2547,20 @@
         "planStale": "تغيّرت المراحل أثناء اتخاذك القرار، لذا لم يُطبَّق هذا النقل. حاول مرة أخرى."
       },
       "allowMultipleCategoriesLabel": "السماح باختيار أكثر من فئة"
+    },
+    "firstProcess": {
+      "heading": "أنشئ عمليتك الأولى",
+      "grantDescription": "منح التمويل للمتقدمين",
+      "pbDescription": "مجموعة تقرّر كيف تُنفق ميزانية",
+      "otherDescription": "أعدّ نوعًا مختلفًا من عمليات اتخاذ القرار",
+      "watchDemoAction": "شاهد العرض التوضيحي",
+      "supportMaterialsAction": "عرض مواد الدعم"
+    },
+    "processList": {
+      "noActiveTitle": "لا توجد عمليات نشطة",
+      "noActiveDescription": "عندما تُفتح عملية تشارك فيها، ستظهر هنا.",
+      "noCompletedTitle": "لا توجد عمليات مكتملة",
+      "noCompletedDescription": "ستظهر هنا العمليات المنتهية ونتائجها."
     }
   },
   "loadingProgress": "جارٍ التحميل...",

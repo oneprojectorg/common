@@ -763,7 +763,7 @@
     "usersNavTitle": "Users",
     "peopleNavTitle": "People",
     "decisionsPageTitle": "Decision processes",
-    "decisionsPageSubtitle": "Discover new ways to collectively decide together.",
+    "decisionsPageSubtitle": "Take part in and run collective decisions.",
     "getStartedTitle": "Get Started",
     "communityCommitmentsTitle": "Community Commitments",
     "columbusAddendumTitle": "Columbus Addendum",
@@ -1817,7 +1817,6 @@
     "acceptInviteSuccess": "Invitation accepted",
     "declineInviteAction": "I don't want to participate",
     "decisionsLoadError": "Could not load processes",
-    "noProcessesFound": "No processes found",
     "deleteDecisionSuccess": "Process deleted successfully",
     "deleteDecisionError": "Failed to delete process",
     "deleteDecisionTitle": "Delete {name}?",
@@ -2548,6 +2547,20 @@
         "planStale": "The phases changed while you were deciding, so that move wasn't applied. Try it again."
       },
       "allowMultipleCategoriesLabel": "Allow multiple categories to be selected"
+    },
+    "firstProcess": {
+      "heading": "Create your first process",
+      "grantDescription": "Awarding funds to applicants",
+      "pbDescription": "A group decides how to spend a budget",
+      "otherDescription": "Set up a different kind of decision process",
+      "watchDemoAction": "Watch the demo",
+      "supportMaterialsAction": "View support materials"
+    },
+    "processList": {
+      "noActiveTitle": "No active processes",
+      "noActiveDescription": "When a process you're part of opens, it will appear here.",
+      "noCompletedTitle": "No completed processes",
+      "noCompletedDescription": "Finished processes and their results will appear here."
     }
   },
   "loadingProgress": "Loading...",

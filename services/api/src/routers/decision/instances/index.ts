@@ -5,6 +5,7 @@ import { deleteDecisionRouter } from './deleteDecision';
 import { duplicateInstanceRouter } from './duplicateInstance';
 import { getCategoriesRouter } from './getCategories';
 import { getDecisionBySlugRouter } from './getDecisionBySlug';
+import { getFirstProcessPromptRouter } from './getFirstProcessPrompt';
 import { getInstanceRouter, getLegacyInstanceRouter } from './getInstance';
 import { getPhaseReviewProgressRouter } from './getPhaseReviewProgress';
 import { getVotingProgressRouter } from './getVotingProgress';
@@ -39,5 +40,6 @@ export const instancesRouter = mergeRouters(
   submitManualSelectionRouter,
   listDecisionProfilesRouter,
   getDecisionBySlugRouter,
+  getFirstProcessPromptRouter,
   listProposalSubmittersRouter,
 );

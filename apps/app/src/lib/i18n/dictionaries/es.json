@@ -763,7 +763,7 @@
     "usersNavTitle": "Usuarios",
     "peopleNavTitle": "Personas",
     "decisionsPageTitle": "Procesos de decisión",
-    "decisionsPageSubtitle": "Descubre nuevas formas de decidir colectivamente.",
+    "decisionsPageSubtitle": "Participa en decisiones colectivas y organízalas.",
     "getStartedTitle": "Comenzar",
     "communityCommitmentsTitle": "Compromisos de la comunidad",
     "columbusAddendumTitle": "Anexo de Columbus",
@@ -1817,7 +1817,6 @@
     "acceptInviteSuccess": "Invitación aceptada",
     "declineInviteAction": "No quiero participar",
     "decisionsLoadError": "No se pudieron cargar los procesos",
-    "noProcessesFound": "No se encontraron procesos",
     "deleteDecisionSuccess": "Proceso eliminado exitosamente",
     "deleteDecisionError": "Error al eliminar el proceso",
     "deleteDecisionTitle": "¿Eliminar {name}?",
@@ -2548,6 +2547,20 @@
         "planStale": "Las fases cambiaron mientras decidías, así que ese movimiento no se aplicó. Inténtalo de nuevo."
       },
       "allowMultipleCategoriesLabel": "Permitir seleccionar varias categorías"
+    },
+    "firstProcess": {
+      "heading": "Crea tu primer proceso",
+      "grantDescription": "Otorgar fondos a solicitantes",
+      "pbDescription": "Un grupo decide cómo gastar un presupuesto",
+      "otherDescription": "Configura otro tipo de proceso de decisión",
+      "watchDemoAction": "Ver la demostración",
+      "supportMaterialsAction": "Ver materiales de ayuda"
+    },
+    "processList": {
+      "noActiveTitle": "No hay procesos activos",
+      "noActiveDescription": "Cuando se abra un proceso del que formas parte, aparecerá aquí.",
+      "noCompletedTitle": "No hay procesos completados",
+      "noCompletedDescription": "Los procesos finalizados y sus resultados aparecerán aquí."
     }
   },
   "loadingProgress": "Cargando...",

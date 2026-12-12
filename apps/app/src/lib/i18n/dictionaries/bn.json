@@ -763,7 +763,7 @@
     "usersNavTitle": "ব্যবহারকারী",
     "peopleNavTitle": "মানুষ",
     "decisionsPageTitle": "সিদ্ধান্ত প্রক্রিয়াসমূহ",
-    "decisionsPageSubtitle": "সম্মিলিতভাবে সিদ্ধান্ত নেওয়ার নতুন উপায় আবিষ্কার করুন।",
+    "decisionsPageSubtitle": "সম্মিলিত সিদ্ধান্তে অংশ নিন এবং সেগুলো পরিচালনা করুন।",
     "getStartedTitle": "শুরু করুন",
     "communityCommitmentsTitle": "কমিউনিটির অঙ্গীকার",
     "columbusAddendumTitle": "কলম্বাস সংযোজনী",
@@ -1817,7 +1817,6 @@
     "acceptInviteSuccess": "আমন্ত্রণ গৃহীত হয়েছে",
     "declineInviteAction": "আমি অংশগ্রহণ করতে চাই না",
     "decisionsLoadError": "প্রক্রিয়াগুলো লোড করা যায়নি",
-    "noProcessesFound": "কোনো প্রক্রিয়া পাওয়া যায়নি",
     "deleteDecisionSuccess": "প্রক্রিয়া সফলভাবে মুছে ফেলা হয়েছে",
     "deleteDecisionError": "প্রক্রিয়া মুছে ফেলতে ব্যর্থ",
     "deleteDecisionTitle": "{name} মুছুন?",
@@ -2548,6 +2547,20 @@
         "planStale": "আপনি সিদ্ধান্ত নেওয়ার সময় পর্যায়গুলো বদলে গেছে, তাই সরানোটি প্রয়োগ হয়নি। আবার চেষ্টা করুন।"
       },
       "allowMultipleCategoriesLabel": "একাধিক বিভাগ নির্বাচনের অনুমতি দিন"
+    },
+    "firstProcess": {
+      "heading": "আপনার প্রথম প্রক্রিয়া তৈরি করুন",
+      "grantDescription": "আবেদনকারীদের তহবিল প্রদান",
+      "pbDescription": "একটি দল সিদ্ধান্ত নেয় বাজেট কীভাবে খরচ হবে",
+      "otherDescription": "ভিন্ন ধরনের সিদ্ধান্ত প্রক্রিয়া সেট আপ করুন",
+      "watchDemoAction": "ডেমো দেখুন",
+      "supportMaterialsAction": "সহায়তা উপকরণ দেখুন"
+    },
+    "processList": {
+      "noActiveTitle": "কোনো সক্রিয় প্রক্রিয়া নেই",
+      "noActiveDescription": "আপনি যে প্রক্রিয়ার অংশ, সেটি খুললে এখানে দেখা যাবে।",
+      "noCompletedTitle": "কোনো সম্পন্ন প্রক্রিয়া নেই",
+      "noCompletedDescription": "সম্পন্ন প্রক্রিয়া ও তাদের ফলাফল এখানে দেখা যাবে।"
     }
   },
   "loadingProgress": "লোড হচ্ছে...",

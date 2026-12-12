@@ -49,6 +49,7 @@ export * from './getEffectiveProposalForm';
 export * from './getPhaseFormSchemas';
 export * from './listDecisionProfiles';
 export * from './getDecisionBySlug';
+export * from './getFirstProcessPrompt';
 
 // Shared phase advancement core (used by transitionFromPhase and transitionMonitor)
 export * from './advancePhase';
