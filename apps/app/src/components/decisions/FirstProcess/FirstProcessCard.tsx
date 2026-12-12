@@ -141,7 +141,7 @@ function ProcessTypeOption({
     <Item
       variant="outline"
       size="xs"
-      className="gap-3 border-input bg-background px-4 text-start transition-[border-color,box-shadow] hover:border-primary hover:ring-3 hover:ring-primary/10 [a]:hover:bg-background"
+      className="gap-3 border-input bg-background px-4 text-start hover:border-primary [a]:hover:bg-accent"
       render={
         <Link
           href={wizardPathForType(type)}
