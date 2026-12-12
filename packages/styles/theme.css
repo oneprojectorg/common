@@ -691,6 +691,16 @@
 /* Background gradients */
 
 /* A panel that starts as the page and settles into teal: the first-process prompts. */
+/* A soft brand glow behind an illustration; blur and fade it where it's used. */
+@utility bg-glow-brand {
+  background-image: radial-gradient(
+    ellipse at 45% 50%,
+    var(--brand-green-500),
+    var(--primary) 60%,
+    transparent 75%
+  );
+}
+
 @utility bg-fade-teal {
   background-image: linear-gradient(
     to bottom,

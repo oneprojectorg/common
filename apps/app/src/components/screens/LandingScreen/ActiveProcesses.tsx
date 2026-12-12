@@ -7,6 +7,12 @@ import { type DecisionProfile, ProcessStatus } from '@op/api/encoders';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { getTextPreview } from '@op/core';
 import { Button } from '@op/sense/Button';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@op/sense/Empty';
 import { Header2, Header3 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
@@ -19,6 +25,7 @@ import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { useShowsFirstProcessHero } from '@/components/decisions/FirstProcess/FirstProcessHero';
 
 const MAX_HOME_PROCESSES = 3;
 
@@ -47,7 +54,7 @@ const ActiveProcessesList = () => {
   const decisions = pages.flatMap((page) => page.items);
 
   if (decisions.length === 0) {
-    return null;
+    return <NoActiveProcesses />;
   }
 
   const visible = isExpanded
@@ -105,6 +112,34 @@ const ActiveProcessesList = () => {
           <LuChevronUp />
         </Button>
       )}
+    </section>
+  );
+};
+
+// The first-process hero already speaks to someone with nothing active.
+const NoActiveProcesses = () => {
+  const t = useTranslations();
+  const showsHero = useShowsFirstProcessHero();
+
+  if (showsHero) {
+    return null;
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <Header2 className="text-label font-normal">
+        {t('shell.activeProcessesHeading')}
+      </Header2>
+      <Empty className="rounded-xl border py-12">
+        <EmptyHeader>
+          <EmptyTitle render={<h3 />}>
+            {t('decisions.processList.noActiveTitle')}
+          </EmptyTitle>
+          <EmptyDescription>
+            {t('decisions.processList.noActiveDescription')}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     </section>
   );
 };
