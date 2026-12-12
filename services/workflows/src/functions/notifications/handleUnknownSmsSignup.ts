@@ -20,6 +20,7 @@ import {
   recordPhoneSignupConsent,
   requestPhoneSignupCode,
 } from '@op/common';
+import { AUTH_SMS_OTP_LENGTH } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
@@ -52,24 +53,18 @@ const welcomeMessage = (replaying: boolean, onDecisionLine: boolean): string =>
       : `${WELCOME_BASE}\nText SHOW to see your decisions.`;
 const { smsInboundReceived } = Events;
 
-// Twilio Verify generates the signup code, not GoTrue (supabase/config.toml).
-// Its length is a setting on the Verify service in the Twilio console, six by
-// default; change this constant with that setting. A bare text of this
-// length from a number that confirmed after the webhook saw it is almost
-// always the code the running signup consumed via waitForEvent — the same
-// event also schedules this debounced run. Forwarded, it reaches the ballot
-// as a pick (PROPOSAL_CODE_PATTERN admits six digits) and earns "isn't on
-// your ballot" right after the welcome. The one text this also stops, a
-// single six-digit proposal code sent inside the confirmation gap, is
-// accepted. A multi-pick text keeps its spaces and still forwards, so a code
-// typed with a space ("482 913") forwards too.
-const VERIFY_CODE_LENGTH = 6;
-const SIGNUP_CODE_SHAPE = new RegExp(`^\\d{${VERIFY_CODE_LENGTH}}$`);
-const looksLikeConsumedSignupCode = (text: {
+const DIGITS_ONLY = /^\d+$/;
+const isBareSignupCode = (text: {
   keyword: string | null;
   body: string | null;
-}): boolean =>
-  text.keyword === null && SIGNUP_CODE_SHAPE.test(text.body?.trim() ?? '');
+}): boolean => {
+  const body = text.body?.trim() ?? '';
+  return (
+    text.keyword === null &&
+    body.length === AUTH_SMS_OTP_LENGTH &&
+    DIGITS_ONLY.test(body)
+  );
+};
 
 type ConfirmationOutcome =
   | Extract<PhoneSignupConfirmation, { status: 'confirmed' }>
@@ -182,7 +177,7 @@ export const handleUnknownSmsSignup = inngest.createFunction(
 
     if (state.status === 'confirmed') {
       if (inbound.authUserId === null) {
-        if (looksLikeConsumedSignupCode(inbound)) {
+        if (isBareSignupCode(inbound)) {
           logger.info('Confirmation-code reply not forwarded as a command');
           return { message: 'confirmation code, not forwarded' };
         }
