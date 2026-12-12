@@ -9,7 +9,6 @@ export * from './organizations';
 export * from './phaseInvitees';
 export * from './platformDashboard';
 export * from './individuals';
-export * from './projects';
 export * from './roles';
 export * from './users';
 export * from './posts';
