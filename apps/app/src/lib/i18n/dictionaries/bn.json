@@ -2218,6 +2218,7 @@
       "launchAction": "প্রক্রিয়া চালু করুন",
       "launchBlockedNoPhases": "চালু করার আগে একটি পর্যায় যোগ করুন।",
       "launchBlockedFirstPhase": "চালু করার আগে প্রথম পর্যায়ের সেটআপ শেষ করুন।",
+      "launchBlockedNoDescription": "চালু করতে “{section}” আবশ্যক।",
       "launchCheckError": "প্রথম পর্যায়টি প্রস্তুত কিনা তা আমরা যাচাই করতে পারিনি। আবার চেষ্টা করতে পৃষ্ঠাটি রিফ্রেশ করুন।",
       "launchConfirmAction": "চালু করুন",
       "launchSuccessTitle": "আপনার প্রক্রিয়া এখন চালু",

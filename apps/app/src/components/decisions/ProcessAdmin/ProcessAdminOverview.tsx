@@ -28,6 +28,7 @@ import {
   getDevelopNoun,
   getInstanceDevelopPlaceholder,
 } from '../developPlaceholder';
+import { AboutDraftProvider } from './AboutDraftContext';
 import { ProcessAdminAboutSection } from './ProcessAdminAboutSection';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminHero } from './ProcessAdminHero';
@@ -106,13 +107,15 @@ export function ProcessAdminOverview({
         ),
       }}
     >
-      <Suspense fallback={<ProcessAdminOverviewSkeleton />}>
-        <ProcessAdminOverviewSuspense
-          slug={slug}
-          isOpen={isOpen}
-          aboutSlot={aboutSlot}
-        />
-      </Suspense>
+      <AboutDraftProvider>
+        <Suspense fallback={<ProcessAdminOverviewSkeleton />}>
+          <ProcessAdminOverviewSuspense
+            slug={slug}
+            isOpen={isOpen}
+            aboutSlot={aboutSlot}
+          />
+        </Suspense>
+      </AboutDraftProvider>
     </APIErrorBoundary>
   );
 }

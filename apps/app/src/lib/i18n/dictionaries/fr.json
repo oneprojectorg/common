@@ -2218,6 +2218,7 @@
       "launchAction": "Lancer le processus",
       "launchBlockedNoPhases": "Ajoutez une phase avant le lancement.",
       "launchBlockedFirstPhase": "Terminez la configuration de la première phase avant le lancement.",
+      "launchBlockedNoDescription": "« {section} » est requis pour le lancement.",
       "launchCheckError": "Nous n'avons pas pu vérifier si la première phase est prête. Actualisez la page pour réessayer.",
       "launchConfirmAction": "Lancer",
       "launchSuccessTitle": "Votre processus est en ligne",
