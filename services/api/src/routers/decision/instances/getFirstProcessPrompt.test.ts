@@ -1,7 +1,7 @@
 import { FIRST_PROCESS_PROMPT_LAUNCH_DATE } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
-import { ProcessStatus, processInstances } from '@op/db/schema';
+import { db, eq, sql } from '@op/db/client';
+import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -46,6 +46,20 @@ async function completeInstance(instanceId: string, lastEndDate: Date) {
       instanceData: { ...instanceData, phases },
     })
     .where(eq(processInstances.id, instanceId));
+
+  // The phase rows win over the blob wherever an instance has them.
+  const lastRow = await db.query.processPhases.findFirst({
+    where: { processInstanceId: instanceId },
+    orderBy: { sortOrder: 'desc' },
+  });
+  if (lastRow) {
+    await db
+      .update(processPhases)
+      .set({
+        data: sql`${processPhases.data} || ${JSON.stringify({ endDate: lastEndDate.toISOString() })}::jsonb`,
+      })
+      .where(eq(processPhases.id, lastRow.id));
+  }
 }
 
 describe.concurrent('getFirstProcessPrompt', () => {
