@@ -11,6 +11,7 @@ import {
   Empty,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
 import { Header2, Header3 } from '@op/sense/Header';
@@ -20,7 +21,7 @@ import { cn } from '@op/sense/lib/utils';
 import { getGradientForString } from '@op/styles/constants';
 import Image from 'next/image';
 import { Suspense, useId, useState } from 'react';
-import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
+import { LuChevronDown, LuChevronUp, LuLeaf } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -132,6 +133,9 @@ const NoActiveProcesses = () => {
       </Header2>
       <Empty className="rounded-xl border py-12">
         <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuLeaf className="size-6" />
+          </EmptyMedia>
           <EmptyTitle render={<h3 />}>
             {t('decisions.processList.noActiveTitle')}
           </EmptyTitle>
