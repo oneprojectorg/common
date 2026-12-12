@@ -22,10 +22,11 @@ export function FannedProcessSamples() {
     <div
       aria-hidden
       inert
-      className="relative flex h-65 w-full max-w-155 items-center justify-center"
+      className="relative flex h-40 w-full max-w-155 items-center justify-center sm:h-65"
     >
       <div className="absolute inset-x-16 top-1/2 -bottom-8 rounded-full bg-glow-brand opacity-20 blur-3xl" />
-      <div className="relative flex items-center">
+      {/* The fan is ~500px wide: on a phone, shrink it to fit the box. */}
+      <div className="relative flex scale-60 items-center sm:scale-100">
         <SampleTile className="z-10 translate-y-5 -rotate-8 bg-wash-yellow rtl:rotate-8">
           <ReviewSample />
         </SampleTile>
