@@ -64,7 +64,7 @@ function FirstProcessHeroSuspense() {
       className="flex flex-col items-center rounded-2xl border bg-fade-teal px-4 pt-6 pb-14 text-center sm:px-8"
     >
       <FannedProcessSamples />
-      <Header2 id={headingId} className="mt-2 font-normal">
+      <Header2 id={headingId} className="mt-2">
         {t('heading')}
       </Header2>
       <p className="mt-1 max-w-130 text-muted-foreground">
