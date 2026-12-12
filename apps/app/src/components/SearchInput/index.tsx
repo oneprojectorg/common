@@ -1,4 +1,5 @@
 import { useCanLinkToProfile } from '@/hooks/useCanLinkToProfile';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { getPublicUrl } from '@/utils';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { useLocalStorage } from '@/utils/useLocalStorage';
@@ -40,17 +41,8 @@ export const SearchInput = ({ onBlur }: { onBlur?: () => void } = {}) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showResults, setShowResults] = useState<boolean>(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const isMobile = useIsMobile();
   const canLinkToProfile = useCanLinkToProfile();
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 640);
-    };
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
 
   const { data: profileResults, isFetching: isSearching } =
     trpc.profile.search.useQuery(

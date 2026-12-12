@@ -1,6 +1,6 @@
 'use client';
 
-import { useMediaQuery } from '@op/hooks';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -13,7 +13,6 @@ import {
 } from '@op/sense/DropdownMenu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@op/sense/Sheet';
 import { cn } from '@op/sense/lib/utils';
-import { screens } from '@op/styles/constants';
 import { Fragment, type ComponentProps, type ReactNode, useState } from 'react';
 import { LuEllipsis } from 'react-icons/lu';
 
@@ -81,7 +80,7 @@ export function ProposalOptionsMenu({
   /** Dialogs the caller owns (delete confirmation, say). */
   children?: ReactNode;
 }) {
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   const items = groups.flat();

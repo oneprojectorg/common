@@ -1,11 +1,12 @@
 'use client';
 
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { getPublicUrl } from '@/utils';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { trpc } from '@op/api/client';
 import { EntityType, Profile } from '@op/api/encoders';
-import { useAuthLogout, useMediaQuery } from '@op/hooks';
+import { useAuthLogout } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -26,7 +27,6 @@ import {
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Separator } from '@op/sense/Separator';
 import { cn } from '@op/sense/lib/utils';
-import { screens } from '@op/styles/constants';
 import dynamic from 'next/dynamic';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
@@ -464,7 +464,7 @@ const AvatarMenuContent = ({
 export const UserAvatarMenu = ({ className }: { className?: string }) => {
   const t = useTranslations();
   const { user } = useRequiredUser();
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);

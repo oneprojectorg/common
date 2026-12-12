@@ -1,12 +1,12 @@
 'use client';
 
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { formatCurrency } from '@/utils/formatting';
 import type {
   MoneyAmount,
   Proposal,
   SelectionCountRow,
 } from '@op/common/client';
-import { useMediaQuery } from '@op/hooks';
 import { Badge, BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import {
@@ -19,7 +19,6 @@ import {
 } from '@op/sense/Table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { cn } from '@op/sense/lib/utils';
-import { screens } from '@op/styles/constants';
 import { type ReactNode, memo, useState } from 'react';
 import { LuChevronDown, LuInfo, LuStepForward } from 'react-icons/lu';
 
@@ -109,7 +108,7 @@ export const SelectableProposalsTable = ({
   awards,
 }: SelectableProposalsTableProps) => {
   const t = useTranslations();
-  const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
+  const isBelowMd = useIsBelow('md');
   const selectedSet = new Set(selectedIds);
   const showCount = (count?.size ?? 0) > 0;
   const showBudget = showBudgetColumn && !awards && !showCount;
@@ -202,7 +201,7 @@ export const SelectableProposalsTable = ({
       : {}),
   });
 
-  if (isMobile) {
+  if (isBelowMd) {
     return (
       <ul
         className="flex flex-col gap-3"

@@ -1,8 +1,8 @@
 'use client';
 
+import { useIsMobile } from '@/hooks/useIsMobile';
 import type { SurveyInternalData } from '@op/api';
 import { trpc } from '@op/api/client';
-import { useMediaQuery } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
 import {
@@ -32,7 +32,6 @@ import {
 } from '@op/sense/Select';
 import { Textarea } from '@op/sense/Textarea';
 import { toast } from '@op/sense/Toast';
-import { screens } from '@op/styles/constants';
 import { useLocale } from 'next-intl';
 import { useMemo, useState } from 'react';
 
@@ -100,7 +99,7 @@ export const ProcessSurveyModal = ({
 }) => {
   const t = useTranslations();
   const locale = useLocale();
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`) ?? false;
+  const isMobile = useIsMobile();
 
   const [wasAdmin, setWasAdmin] = useState<string | null>(null);
   const [npsScore, setNpsScore] = useState<string | null>(null);
