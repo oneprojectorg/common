@@ -70,9 +70,11 @@ const getDecisionProfileSnapshot = (slug: string) =>
 export const getDecisionBySlug = async ({
   user,
   slug,
+  admitSignedInAccounts,
 }: {
   user: AccessUser | undefined;
   slug: string;
+  admitSignedInAccounts?: boolean;
 }): Promise<DecisionProfileItem> => {
   // The DB load is viewer-independent, so it's cached; the access check below
   // runs on every call, outside the cache, so a hit can never bypass
@@ -97,6 +99,7 @@ export const getDecisionBySlug = async ({
     assertDecisionViewAccess({
       user,
       instance,
+      admitSignedInAccounts,
       message: 'User does not have access to this process',
     }),
   ]);

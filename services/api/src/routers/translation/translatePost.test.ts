@@ -182,7 +182,7 @@ describe('translation.translatePost', () => {
     expect(result.content).toBe('[ES] Voting opens next week.');
   });
 
-  it('rejects a caller without read access to the decision', async ({
+  it('translates for a signed-in caller without a role and rejects a signed-out caller', async ({
     task,
     onTestFinished,
   }) => {
@@ -190,10 +190,10 @@ describe('translation.translatePost', () => {
     const { comment } = await createProposalComment(
       testData,
       onTestFinished,
-      'Members-only comment.',
+      'Proposal comment.',
     );
 
-    // An admin of an unrelated decision — no grant on this one.
+    // An admin of an unrelated decision, with no grant on this one.
     const outsider = await testData.createDecisionSetup({
       status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
@@ -205,7 +205,8 @@ describe('translation.translatePost', () => {
         postId: comment.id,
         targetLocale: 'es',
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
+    mockTranslateText.mockClear();
 
     const visitorCaller = createCaller(
       await createTestContextWithSession(null),

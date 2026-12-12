@@ -54,12 +54,8 @@ export const DecisionSidePanel = ({
   const close = useCallback(() => openPanel(null), [openPanel]);
 
   const canPostUpdate = access?.admin === true;
-  const canReadUpdates = canPostUpdate || access?.read === true;
+  const canEngage = access?.submitProposals === true;
   const activeTab: PanelTab = panel ?? 'updates';
-
-  if (!canReadUpdates) {
-    return null;
-  }
 
   return (
     <Sheet
@@ -89,7 +85,7 @@ export const DecisionSidePanel = ({
           decisionProfileId={decisionProfileId}
           instanceId={instanceId}
           canPostUpdate={canPostUpdate}
-          canReadUpdates={canReadUpdates}
+          canEngage={canEngage}
           activeTab={activeTab}
           onSelectTab={openPanel}
           isAddingResource={isAddingResource}
@@ -108,7 +104,7 @@ const PanelContents = ({
   decisionProfileId,
   instanceId,
   canPostUpdate,
-  canReadUpdates,
+  canEngage,
   activeTab,
   onSelectTab,
   isAddingResource,
@@ -119,7 +115,7 @@ const PanelContents = ({
   decisionProfileId: string;
   instanceId: string;
   canPostUpdate: boolean;
-  canReadUpdates: boolean;
+  canEngage: boolean;
   activeTab: PanelTab;
   onSelectTab: (tab: PanelTab) => void;
   isAddingResource: boolean;
@@ -170,7 +166,7 @@ const PanelContents = ({
             decisionProfileId={decisionProfileId}
             instanceId={instanceId}
             canPostUpdate={canPostUpdate}
-            canReadUpdates={canReadUpdates}
+            canEngage={canEngage}
           />
         ) : null}
       </TabsContent>
@@ -182,7 +178,6 @@ const PanelContents = ({
           <ResourcesTabContent
             profileId={decisionProfileId}
             canManage={canPostUpdate}
-            canRead={canReadUpdates}
             adding={isAddingResource}
             onAddingChange={onAddingResourceChange}
           />
@@ -196,12 +191,12 @@ const UpdatesTabContent = ({
   decisionProfileId,
   instanceId,
   canPostUpdate,
-  canReadUpdates,
+  canEngage,
 }: {
   decisionProfileId: string;
   instanceId: string;
   canPostUpdate: boolean;
-  canReadUpdates: boolean;
+  canEngage: boolean;
 }) => {
   const t = useTranslations();
 
@@ -215,27 +210,15 @@ const UpdatesTabContent = ({
             label={t('Post')}
           />
         ) : null}
-        {canReadUpdates ? (
-          <ErrorBoundary>
-            <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
-              <UpdatesFeed
-                decisionProfileId={decisionProfileId}
-                instanceId={instanceId}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        ) : (
-          <Empty className="border-0">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <MegaphoneIcon />
-              </EmptyMedia>
-              <EmptyDescription>
-                {t('decisions.updatesForbidden')}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
+        <ErrorBoundary>
+          <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
+            <UpdatesFeed
+              decisionProfileId={decisionProfileId}
+              instanceId={instanceId}
+              canEngage={canEngage}
+            />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </div>
   );
@@ -244,9 +227,11 @@ const UpdatesTabContent = ({
 const UpdatesFeed = ({
   decisionProfileId,
   instanceId,
+  canEngage,
 }: {
   decisionProfileId: string;
   instanceId: string;
+  canEngage: boolean;
 }) => {
   const t = useTranslations();
   const { user } = useUser();
@@ -317,6 +302,7 @@ const UpdatesFeed = ({
               user={user}
               withLinks={false}
               onLikeClick={handleLikeClick}
+              canLike={canEngage}
               onCommentClick={commentsEnabled ? handleCommentClick : undefined}
               className="sm:px-0"
             />
@@ -332,6 +318,7 @@ const UpdatesFeed = ({
       <DiscussionModalContainer
         discussionModal={discussionModal}
         onClose={handleModalClose}
+        canEngage={canEngage}
       />
     </>
   );

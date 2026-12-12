@@ -72,6 +72,7 @@ export async function getSmsVotingDecision({
   const { name, processInstance } = await getDecisionBySlug({
     user: { id: authUserId },
     slug: decisionSlug,
+    admitSignedInAccounts: false,
   });
 
   if (processInstance.status !== ProcessStatus.PUBLISHED) {

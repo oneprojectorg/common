@@ -29,6 +29,11 @@ describe('posts.listProfilePosts — proposal post access', () => {
       instanceCount: 1,
     });
     const instance = setup.instance;
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: instance.instance.id,
+      config: { isPrivate: true },
+    });
 
     const proposal = await testData.createProposal({
       userEmail: setup.userEmail,

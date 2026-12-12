@@ -369,7 +369,12 @@ describe.concurrent('posts.listProposalComments', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { target } = await createMergedProposalsWithComments(testData);
+    const { setup, target, caller } =
+      await createMergedProposalsWithComments(testData);
+    await caller.decision.updateDecisionInstance({
+      instanceId: setup.instance.instance.id,
+      config: { isPrivate: true },
+    });
 
     const otherOrg = await testData.createDecisionSetup();
     const outsider = await testData.createMemberUser({

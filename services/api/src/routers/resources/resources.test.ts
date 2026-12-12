@@ -242,7 +242,7 @@ describe('resources.createLink', () => {
 
 // resources.list coverage lives in list.test.ts.
 describe('resources.listByCollection', () => {
-  it('listByCollection rejects an outsider', async ({
+  it('listByCollection admits a signed-in outsider on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -260,7 +260,7 @@ describe('resources.listByCollection', () => {
       outsiderCaller.resources.listByCollection({
         collectionId: collection.id,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 });
 

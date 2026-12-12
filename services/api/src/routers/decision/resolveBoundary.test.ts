@@ -51,7 +51,7 @@ describeAccessTierGating('decision.resolveBoundary', {
 });
 
 describe.concurrent('decision.resolveBoundary authorization', () => {
-  it('rejects a caller who cannot read the decision', async ({
+  it('admits a signed-in caller without a role on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -68,7 +68,7 @@ describe.concurrent('decision.resolveBoundary authorization', () => {
         ...input,
         profileId: decision.instance.profileId,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   it('admits an admin of the owning organization without a decision role', async ({

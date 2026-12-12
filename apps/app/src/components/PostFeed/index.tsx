@@ -186,9 +186,11 @@ PostUrls.displayName = 'PostUrls';
 
 const PostLikeButton = ({
   post,
+  canLike = true,
   onLikeClick,
 }: {
   post: Post;
+  canLike?: boolean;
   // The optimistic layer above owns the rollback, so the button itself only
   // needs to report the click.
   onLikeClick: (postId: string) => void;
@@ -212,7 +214,7 @@ const PostLikeButton = ({
         locale,
         t,
       })}
-      canLike={userCanInteract(user)}
+      canLike={canLike && userCanInteract(user)}
       onClick={() => onLikeClick(postId)}
     />
   );
@@ -425,6 +427,7 @@ export const PostItem = ({
   user,
   withLinks,
   onLikeClick,
+  canLike = true,
   onCommentClick,
   contentFooter,
   className,
@@ -436,6 +439,8 @@ export const PostItem = ({
   user?: CommonUser;
   withLinks: boolean;
   onLikeClick: (postId: string) => Promise<unknown>;
+  /** False where the server would refuse this viewer's like. */
+  canLike?: boolean;
   onCommentClick?: (post: Post, organization: Organization | null) => void;
   /** Rendered under the post body, above the like/comment row. */
   contentFooter?: ReactNode;
@@ -489,7 +494,11 @@ export const PostItem = ({
           <PostBody post={post} />
           {contentFooter}
           <div className="-ms-2 flex items-center">
-            <PostLikeButton post={displayPost} onLikeClick={handleLikeClick} />
+            <PostLikeButton
+              post={displayPost}
+              canLike={canLike}
+              onLikeClick={handleLikeClick}
+            />
             {onCommentClick ? (
               <PostCommentButton
                 post={post}
@@ -587,6 +596,7 @@ export const PostItemOnDetailPage = ({
 export const DiscussionModalContainer = ({
   discussionModal,
   onClose,
+  canEngage,
 }: {
   discussionModal: {
     isOpen: boolean;
@@ -594,6 +604,7 @@ export const DiscussionModalContainer = ({
     organization?: Organization | null;
   };
   onClose: () => void;
+  canEngage?: boolean;
 }) => {
   if (!discussionModal.isOpen || !discussionModal.post) {
     return null;
@@ -605,6 +616,7 @@ export const DiscussionModalContainer = ({
       organization={discussionModal.organization ?? null}
       isOpen={discussionModal.isOpen}
       onClose={onClose}
+      canEngage={canEngage}
     />
   );
 };

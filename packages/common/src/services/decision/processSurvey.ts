@@ -68,6 +68,7 @@ async function authorizeSurveyAccess({
   const roles = await assertDecisionViewAccess({
     user: { id: authUserId },
     instance: processInstance,
+    admitSignedInAccounts: false,
   });
 
   return { profileId, processInstance, roles };

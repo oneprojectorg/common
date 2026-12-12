@@ -79,6 +79,7 @@ export const loadBallotScope = async ({
     assertDecisionViewAccess({
       user: { id: authUserId },
       instance,
+      admitSignedInAccounts: false,
       message: 'User does not have access to this process',
     }),
   ]);

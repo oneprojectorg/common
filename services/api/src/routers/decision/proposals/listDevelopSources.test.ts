@@ -269,7 +269,7 @@ describe.concurrent('decision.listDevelopSources', () => {
     expect(result.next).toBeNull();
   });
 
-  it('rejects a caller with no access to the instance', async ({
+  it('admits a signed-in caller without a role on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -287,7 +287,7 @@ describe.concurrent('decision.listDevelopSources', () => {
         processInstanceId,
         phaseIds: ['review'],
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   it('lists only the caller assigned proposals under assigned', async ({

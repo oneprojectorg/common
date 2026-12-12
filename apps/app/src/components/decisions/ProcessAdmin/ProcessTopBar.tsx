@@ -56,7 +56,6 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
           (phase) => phase.phaseId === process.instance.currentStateId,
         )?.slug
       : undefined;
-  const canReadUpdates = isAdmin || access?.read === true;
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background">
@@ -117,7 +116,7 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
               instance={process.instance}
             />
           ) : null}
-          {canReadUpdates ? (
+          {process ? (
             <Suspense fallback={null}>
               <DecisionUpdatesToggle />
             </Suspense>

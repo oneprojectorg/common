@@ -849,7 +849,7 @@ describe.concurrent('listProposals', () => {
     expect(result.next).toBeNull();
   });
 
-  it('should throw error when user does not have access to instance', async ({
+  it('should list proposals on an open decision for a signed-in user without a role', async ({
     task,
     onTestFinished,
   }) => {
@@ -888,15 +888,13 @@ describe.concurrent('listProposals', () => {
         ),
       );
 
-    const unauthorizedCaller = await createAuthenticatedCaller(
-      outsiderUser.email,
-    );
+    const outsiderCaller = await createAuthenticatedCaller(outsiderUser.email);
 
     await expect(
-      unauthorizedCaller.decision.listProposals({
+      outsiderCaller.decision.listProposals({
         processInstanceId: instance.instance.id,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   it('should return a plain-text previewText for legacy proposals with description', async ({

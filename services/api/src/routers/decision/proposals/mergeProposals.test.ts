@@ -1117,7 +1117,7 @@ describe.concurrent('listProposalRelationships', () => {
     expect(result.items).toMatchObject([{ proposal: { id: source.id } }]);
   });
 
-  it('rejects a caller with no access to the decision', async ({
+  it('admits a signed-in caller without a role on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -1138,7 +1138,7 @@ describe.concurrent('listProposalRelationships', () => {
       outsiderCaller.decision.listProposalRelationships({
         targetProposalId: target.id,
       }),
-    ).rejects.toThrow();
+    ).resolves.toBeDefined();
   });
 });
 

@@ -60,7 +60,7 @@ describe('resources.collections.list', () => {
     );
   });
 
-  it('rejects outsiders from listing collections on a decision instance', async ({
+  it('lets signed-in outsiders list collections on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -74,7 +74,7 @@ describe('resources.collections.list', () => {
       outsiderCaller.resources.collections.list({
         profileId: instance.profileId,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 });
 
