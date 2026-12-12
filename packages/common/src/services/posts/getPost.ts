@@ -15,6 +15,7 @@ import {
   getOrgAccessUser,
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
+import { assertDecisionProfilesViewAccess } from '../decision/assertDecisionViewAccess';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
 import {
   getItemsWithLikesAndComments,
@@ -129,12 +130,15 @@ export const getPost = async ({
     }
   }
 
+  // No policy: it still refuses a missing profile and a phase.
   await assertProfileTypeAccess({
     user: { id: authUserId },
     profileIds: profileIdsToAuthorize,
-    policies: {
-      [EntityType.DECISION]: { decisions: permission.READ },
-    },
+    policies: {},
+  });
+  await assertDecisionProfilesViewAccess({
+    user: { id: authUserId },
+    profileIds: profileIdsToAuthorize,
   });
 
   // Moderation gate: a post with an active flag is visible only to its author

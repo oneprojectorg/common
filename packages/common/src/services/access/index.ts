@@ -310,6 +310,36 @@ export const getProfileAccessRolesWithOrgFallback = async ({
 };
 
 /**
+ * Whether the caller holds `permissions` on the organization whose profile is
+ * `ownerProfileId`: the org fallback of {@link assertInstanceProfileAccess}.
+ */
+export const hasInstanceOrgFallbackAccess = async ({
+  user,
+  ownerProfileId,
+  permissions,
+}: {
+  user?: AccessUser;
+  ownerProfileId: string | null;
+  permissions: AccessZonePermissionInput;
+}): Promise<boolean> => {
+  if (!ownerProfileId) {
+    return false;
+  }
+
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.profileId, ownerProfileId));
+
+  if (!org?.id) {
+    return false;
+  }
+
+  const orgUser = await getOrgAccessUser({ user, organizationId: org.id });
+  return checkPermission(permissions, orgUser?.roles ?? []);
+};
+
+/**
  * Asserts profile-level access, falling back to org-level access if the user
  * doesn't have a profileUser role on the given profile.
  *
@@ -336,30 +366,15 @@ export const assertInstanceProfileAccess = async ({
     profileId: instance.profileId,
   });
 
-  const hasProfileAccess = checkPermission(profilePermissions, profileRoles);
-
-  if (!hasProfileAccess) {
-    if (!instance.ownerProfileId) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
-
-    const org = await db
-      .select({ id: organizations.id })
-      .from(organizations)
-      .where(eq(organizations.profileId, instance.ownerProfileId));
-
-    if (!org[0]?.id) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
-
-    const orgUser = await getOrgAccessUser({
+  if (
+    !checkPermission(profilePermissions, profileRoles) &&
+    !(await hasInstanceOrgFallbackAccess({
       user,
-      organizationId: org[0].id,
-    });
-
-    if (!checkPermission(orgFallbackPermissions, orgUser?.roles ?? [])) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
+      ownerProfileId: instance.ownerProfileId,
+      permissions: orgFallbackPermissions,
+    }))
+  ) {
+    throw new UnauthorizedError("You don't have access to do this");
   }
 
   // Profile-level roles only (empty when admitted via the org fallback).

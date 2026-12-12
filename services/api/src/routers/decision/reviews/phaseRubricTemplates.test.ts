@@ -10,7 +10,7 @@ import {
   createReviewAssignment,
   TestReviewsDataManager,
 } from '@op/common/testing';
-import { ProposalReviewState } from '@op/db/schema';
+import { ProcessStatus, ProposalReviewState } from '@op/db/schema';
 import { db } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
@@ -460,6 +460,7 @@ describe.concurrent('per-phase rubric templates', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext({
       processSchema: twoReviewPhaseSchema,
+      status: ProcessStatus.DRAFT,
     });
     const instanceId = context.instance.instance.id;
     await testData.setRubricTemplate(context, instanceRubric);

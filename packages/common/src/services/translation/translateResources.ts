@@ -6,10 +6,9 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import type { TranslatableEntry, TranslationResult } from '@op/translation';
-import { permission } from 'access-zones';
 import { asc, eq, inArray } from 'drizzle-orm';
 
-import { assertProfileAccess } from '../assert';
+import { assertResourceProfileReadAccess } from '../resources/resourceAuth';
 import type { SupportedLocale } from './locales';
 import { runTranslateBatch } from './runTranslateBatch';
 import {
@@ -48,11 +47,7 @@ export async function translateResources({
   sourceLocale: string;
   targetLocale: SupportedLocale;
 }> {
-  await assertProfileAccess({
-    user,
-    profileId,
-    permissions: { decisions: permission.READ },
-  });
+  await assertResourceProfileReadAccess({ user, profileId });
 
   // Walk profile → collections → resource-items in one ordered query, then
   // dedup by resourceId in JS (a resource can sit in more than one of the

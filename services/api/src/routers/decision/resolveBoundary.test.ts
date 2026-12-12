@@ -1,4 +1,5 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { ProcessStatus } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -55,7 +56,10 @@ describe.concurrent('decision.resolveBoundary authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const decision = await testData.createDecisionSetup({ instanceCount: 1 });
+    const decision = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+    });
     const outsider = await testData.createDecisionSetup();
     const caller = await createAuthenticatedCaller(outsider.userEmail);
 
@@ -72,7 +76,10 @@ describe.concurrent('decision.resolveBoundary authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const decision = await testData.createDecisionSetup({ instanceCount: 1 });
+    const decision = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+    });
     const caller = await createAuthenticatedCaller(decision.userEmail);
 
     await expect(
@@ -88,7 +95,10 @@ describe.concurrent('decision.resolveBoundary authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const decision = await testData.createDecisionSetup({ instanceCount: 1 });
+    const decision = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+    });
     await testData.makeDecisionPublic(decision.instance.profileId);
     const outsider = await testData.createDecisionSetup();
     const caller = await createAuthenticatedCaller(outsider.userEmail);

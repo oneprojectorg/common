@@ -1,12 +1,11 @@
-import { db } from '@op/db/client';
 import { permission } from 'access-zones';
 
-import { UnauthorizedError } from '../../utils';
-import { type AccessUser, assertInstanceProfileAccess } from '../access';
+import type { AccessUser } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 
 /**
- * Throws unless the user can read the decision whose profile is `profileId`,
- * with the same owning-organization fallback as `getInstance`.
+ * Throws unless the user can view the decision whose profile is `profileId`,
+ * as `getInstance` decides it.
  */
 export async function assertDecisionProfileReadAccess({
   user,
@@ -15,19 +14,9 @@ export async function assertDecisionProfileReadAccess({
   user: AccessUser;
   profileId: string;
 }): Promise<void> {
-  const instance = await db.query.processInstances.findFirst({
-    where: { profileId },
-    columns: { profileId: true, ownerProfileId: true },
-  });
-
-  if (!instance) {
-    throw new UnauthorizedError("You don't have access to do this");
-  }
-
-  await assertInstanceProfileAccess({
+  await assertDecisionViewAccess({
     user,
-    instance,
-    profilePermissions: { decisions: permission.READ },
+    instance: { profileId },
     orgFallbackPermissions: { decisions: permission.READ },
   });
 }

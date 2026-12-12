@@ -7,7 +7,11 @@ import {
   grantInstanceRole,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { categoryReviewers, proposalCategories } from '@op/db/schema';
+import {
+  categoryReviewers,
+  proposalCategories,
+  ProcessStatus,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -40,6 +44,7 @@ async function createStatusSetup({
   onTestFinished: OnTestFinished;
 }) {
   const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 1,
     grantAccess: true,
   });

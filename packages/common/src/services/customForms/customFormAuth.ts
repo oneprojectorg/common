@@ -9,6 +9,7 @@ import {
   assertInstanceProfileAccess,
   isUserEmailPlatformAdmin,
 } from '../access';
+import { assertDecisionViewAccess } from '../decision/assertDecisionViewAccess';
 import { getPhases } from '../decision/instancePhases';
 import { resolveInstanceAccess } from '../decision/resolveInstanceAccess';
 import { getFormRequiredCapabilities } from './utils';
@@ -124,7 +125,10 @@ export const hasFormCapabilities = async ({
 
   const instance = await db.query.processInstances.findFirst({
     where: { profileId: form.profileId },
-    columns: { profileId: true, ownerProfileId: true },
+    columns: {
+      profileId: true,
+      ownerProfileId: true,
+    },
   });
 
   if (!instance?.profileId) {
@@ -133,10 +137,9 @@ export const hasFormCapabilities = async ({
 
   let profileRoles: RoleOrGrant[];
   try {
-    profileRoles = await assertInstanceProfileAccess({
+    profileRoles = await assertDecisionViewAccess({
       user,
       instance,
-      profilePermissions: { decisions: permission.READ },
       orgFallbackPermissions: { decisions: permission.READ },
     });
   } catch (error) {

@@ -10,7 +10,8 @@ import { permission } from 'access-zones';
 
 import type { MoneyAmount } from '../../money';
 import { NotFoundError } from '../../utils';
-import { type AccessUser, assertInstanceProfileAccess } from '../access';
+import type { AccessUser } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { normalizeBudget } from './proposalDataSchema';
 import { readProposalTemplate } from './readProposalTemplate';
 import { getTemplateBudgetCurrency } from './templateBudget';
@@ -48,10 +49,9 @@ export const getResultsStats = async ({
     throw new NotFoundError('Decision profile', instanceId);
   }
 
-  await assertInstanceProfileAccess({
+  await assertDecisionViewAccess({
     user,
     instance: instance[0],
-    profilePermissions: { decisions: permission.READ },
     orgFallbackPermissions: [{ decisions: permission.READ }],
   });
 

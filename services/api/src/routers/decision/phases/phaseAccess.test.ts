@@ -514,6 +514,10 @@ describe.concurrent('access of a phase invitee', () => {
     });
     await joinDecision({ decisionProfileId, email: account.email });
     const memberEmail = await createMemberEmail();
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
 
     for (const [index, email] of [account.email, memberEmail].entries()) {
       const caller = await createAuthenticatedCaller(email);

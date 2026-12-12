@@ -11,8 +11,9 @@ import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
 import { signStorageDownloadUrlOrNull } from '../../utils/signStorageDownloadUrl';
-import { assertInstanceProfileAccess, getProfileAccessRoles } from '../access';
+import { getProfileAccessRoles } from '../access';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { generateProposalHtml } from './generateProposalHtml';
 import {
   type ProposalDocumentContent,
@@ -117,10 +118,9 @@ export const getProposal = async ({
 
   // Reuse the resolved instance-profile roles (drive the instance-admin check
   // below) instead of re-fetching them per gate.
-  const instanceRoles = await assertInstanceProfileAccess({
+  const instanceRoles = await assertDecisionViewAccess({
     user,
     instance: proposal.processInstance,
-    profilePermissions: { decisions: permission.READ },
     orgFallbackPermissions: [
       { decisions: permission.READ },
       { decisions: permission.ADMIN },

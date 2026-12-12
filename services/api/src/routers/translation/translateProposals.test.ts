@@ -9,6 +9,7 @@ import {
   contentTranslations,
   processInstances,
   proposals,
+  ProcessStatus,
 } from '@op/db/schema';
 import { like } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -103,6 +104,7 @@ describe('translation.translateProposals', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -163,6 +165,7 @@ describe('translation.translateProposals', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -212,10 +215,12 @@ describe('translation.translateProposals', () => {
     const privateData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const publicSetup = await publicData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
     const privateSetup = await privateData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -281,6 +286,7 @@ describe('translation.translateProposals', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -382,6 +388,7 @@ describe('translation.translateProposals', () => {
 
     // The title is a document fragment like the body, and it comes first.
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate: {
@@ -441,6 +448,7 @@ describe('translation.translateProposals', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate: instanceTemplate,
@@ -508,6 +516,7 @@ describe('translation.translateProposals', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate: {
@@ -570,6 +579,7 @@ describe('translation.translateProposals', () => {
     const translationData = new TestTranslationDataManager(onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -636,6 +646,7 @@ describe('translation.translateProposals', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -687,6 +698,7 @@ describe('translation.translateProposals', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -755,6 +767,7 @@ describe('translation.translateProposals across instances of one process', () =>
     // template: a public sibling must not open a private instance.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 2,
       grantAccess: true,
     });
@@ -810,6 +823,7 @@ describe('translation.translateProposals across instances of one process', () =>
     // preview must come from the proposal's own instance, not a cached sibling.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 2,
       grantAccess: true,
     });

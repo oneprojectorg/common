@@ -1,6 +1,7 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, inArray } from '@op/db/client';
 import {
+  ProcessStatus,
   resourceCollectionItems,
   resourceCollectionProfiles,
   resourceCollections,
@@ -87,6 +88,7 @@ export const setupInstance = async ({
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
+    status: ProcessStatus.PUBLISHED,
   });
   const instance = setup.instance;
   registerResourcesCleanup(onTestFinished, [instance.profileId]);

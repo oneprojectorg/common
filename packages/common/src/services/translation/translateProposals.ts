@@ -3,7 +3,7 @@ import type { User } from '@op/supabase/lib';
 import type { TranslatableEntry } from '@op/translation';
 import { permission } from 'access-zones';
 
-import { assertInstanceProfileAccess } from '../access';
+import { assertDecisionViewAccess } from '../decision/assertDecisionViewAccess';
 import { getProposalDocumentsContent } from '../decision/getProposalDocumentsContent';
 import { parseProposalData } from '../decision/proposalDataSchema';
 import { buildProposalListPreview } from '../decision/proposalListPreview';
@@ -78,21 +78,16 @@ export async function translateProposals({
   }
 
   await Promise.all(
-    [...uniqueInstances.values()].map(async (instance) => {
-      // Assert the user has decisions:READ on each unique process instance
-      await assertInstanceProfileAccess({
+    [...uniqueInstances.values()].map((instance) =>
+      assertDecisionViewAccess({
         user: user ? { id: user.id } : undefined,
         instance,
-        profilePermissions: [
-          { decisions: permission.READ },
-          { decisions: permission.ADMIN },
-        ],
         orgFallbackPermissions: [
           { decisions: permission.READ },
           { decisions: permission.ADMIN },
         ],
-      });
-    }),
+      }),
+    ),
   );
 
   // A proposal with its own form reads under it, the rest under the instance's.

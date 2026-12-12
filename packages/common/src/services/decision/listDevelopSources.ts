@@ -1,9 +1,9 @@
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
-import { assertProfileAccess, assertUserByAuthId } from '../assert';
+import { assertUserByAuthId } from '../assert';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getDevelopedProposalsBySource } from './getDevelopedProposalsBySource';
 import { listPhaseProposals } from './listPhaseProposals';
 import {
@@ -67,7 +67,7 @@ export async function listDevelopSources({
 }
 
 /**
- * Asserts decisions Read on the decision's profile; its roles decide the
+ * Asserts the caller can view the decision; its roles decide the
  * instance-admin arm.
  */
 async function getReadContext({
@@ -85,11 +85,7 @@ async function getReadContext({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const decisionRoles = await assertProfileAccess({
-    user,
-    profileId: instance.profileId,
-    permissions: { decisions: permission.READ },
-  });
+  const decisionRoles = await assertDecisionViewAccess({ user, instance });
 
   return getProposalReadContext({ user, decisionRoles });
 }

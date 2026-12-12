@@ -3,7 +3,7 @@ import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
-import { assertInstanceProfileAccess } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import type { ProposalSelection } from './schemas/selection';
 
 /**
@@ -26,7 +26,7 @@ export const getLatestSelectionForProposal = async ({
     where: { id: proposalId },
     columns: { id: true, processInstanceId: true },
     with: {
-      processInstance: true,
+      processInstance: { columns: { profileId: true } },
     },
   });
 
@@ -34,10 +34,9 @@ export const getLatestSelectionForProposal = async ({
     throw new NotFoundError('Proposal', proposalId);
   }
 
-  await assertInstanceProfileAccess({
+  await assertDecisionViewAccess({
     user,
     instance: proposal.processInstance,
-    profilePermissions: { decisions: permission.READ },
     orgFallbackPermissions: [
       { decisions: permission.READ },
       { decisions: permission.ADMIN },

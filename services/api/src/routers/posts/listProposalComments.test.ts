@@ -10,6 +10,7 @@ import {
   moderationFlags,
   postsToProfiles,
   proposals,
+  ProcessStatus,
 } from '@op/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -54,6 +55,7 @@ async function createMergedProposalsWithComments(
   testData: TestDecisionsDataManager,
 ) {
   const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 1,
     grantAccess: true,
   });
@@ -252,6 +254,7 @@ describe.concurrent('posts.listProposalComments', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
