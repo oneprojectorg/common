@@ -1489,9 +1489,9 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
-    expect(isChecked(dialog, /Listed/)).toBe(true);
+    expect(isChecked(dialog, /Open/)).toBe(true);
 
-    await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /Closed/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
 
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
@@ -1510,7 +1510,7 @@ describe('ProcessAdminOverview', () => {
     expect(document.activeElement?.textContent).toBe('Your process is live');
     expect(
       within(live).getByText(
-        "It's unlisted. Only people you share the link with can find it.",
+        "It's closed. Only admins and people invited to a phase can see it.",
       ),
     ).toBeTruthy();
     expect(within(live).queryByRole('button', { name: 'Close' })).toBeNull();
@@ -1541,9 +1541,7 @@ describe('ProcessAdminOverview', () => {
     await launchSave();
 
     expect(
-      screen.getByText(
-        "It's public. Anyone can find it in Common's processes.",
-      ),
+      screen.getByText("It's open. Anyone signed in to Common can see it."),
     ).toBeTruthy();
     expect(screen.queryByText(/Baseline saved/)).toBeNull();
   });
@@ -2032,7 +2030,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
-    await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /Closed/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await failSave();
 
@@ -2041,7 +2039,7 @@ describe('ProcessAdminOverview', () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(posthog.capture).not.toHaveBeenCalled();
     const open = screen.getByRole('dialog', { name: 'Launch process' });
-    expect(isChecked(open, /Unlisted/)).toBe(true);
+    expect(isChecked(open, /Closed/)).toBe(true);
     const confirm = within(open).getByRole('button', { name: 'Launch' });
     expect(confirm.hasAttribute('disabled')).toBe(false);
     expect(confirm.hasAttribute('aria-disabled')).toBe(false);
@@ -2105,7 +2103,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
-    expect(isChecked(dialog, /Unlisted/)).toBe(true);
+    expect(isChecked(dialog, /Closed/)).toBe(true);
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -2582,7 +2580,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(await screen.findByRole('radio', { name: /Unlisted/ }));
+    await user.click(await screen.findByRole('radio', { name: /Closed/ }));
 
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
       instanceId: 'instance-1',
@@ -3410,20 +3408,18 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(await screen.findByRole('radio', { name: /Unlisted/ }));
+    await user.click(await screen.findByRole('radio', { name: /Closed/ }));
 
     expect(
       screen
-        .getByRole('radio', { name: /Unlisted/ })
+        .getByRole('radio', { name: /Closed/ })
         .getAttribute('aria-checked'),
     ).toBe('true');
 
     await failSave();
 
     expect(
-      screen
-        .getByRole('radio', { name: /Listed/ })
-        .getAttribute('aria-checked'),
+      screen.getByRole('radio', { name: /Open/ }).getAttribute('aria-checked'),
     ).toBe('true');
   });
 
@@ -3434,28 +3430,26 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(await screen.findByRole('radio', { name: /Unlisted/ }));
+    await user.click(await screen.findByRole('radio', { name: /Closed/ }));
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(screen.getByRole('radio', { name: /Listed/ }));
+    await user.click(screen.getByRole('radio', { name: /Open/ }));
 
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
     expect(
-      screen
-        .getByRole('radio', { name: /Listed/ })
-        .getAttribute('aria-disabled'),
+      screen.getByRole('radio', { name: /Open/ }).getAttribute('aria-disabled'),
     ).toBe('true');
   });
 
-  it('makes an unlisted process public', async () => {
+  it('makes a closed process open', async () => {
     seed({ isPrivate: true });
     renderOverview();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(await screen.findByRole('radio', { name: /Listed/ }));
+    await user.click(await screen.findByRole('radio', { name: /Open/ }));
 
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
       instanceId: 'instance-1',
