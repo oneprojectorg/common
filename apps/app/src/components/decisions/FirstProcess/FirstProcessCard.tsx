@@ -46,7 +46,7 @@ export function FirstProcessCard() {
     >
       <div className="mx-auto flex max-w-140 flex-col items-center text-center">
         <FannedStageIcons />
-        <Header2 id={headingId} className="mt-6 text-title font-normal">
+        <Header2 id={headingId} className="mt-6">
           {t('heading')}
         </Header2>
         <p className="mt-1 text-muted-foreground">{tWizard('typeHeading')}</p>
@@ -151,8 +151,8 @@ function ProcessTypeOption({
       }
     >
       <ItemContent className="gap-0">
-        <ItemTitle className="font-normal">{label}</ItemTitle>
-        <ItemDescription className="text-sm">{description}</ItemDescription>
+        <ItemTitle>{label}</ItemTitle>
+        <ItemDescription>{description}</ItemDescription>
       </ItemContent>
       <ItemActions className="text-muted-foreground">
         <LuChevronRight className="size-4.5 rtl:-scale-x-100" aria-hidden />
@@ -178,7 +178,6 @@ function ExternalLink({
       rel="noreferrer"
       variant="link"
       size="inline"
-      className="text-sm font-normal underline"
     >
       {children}
       <span className="sr-only"> {t('shell.newTabHint')}</span>
