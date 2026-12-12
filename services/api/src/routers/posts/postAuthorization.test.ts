@@ -5,6 +5,9 @@ import {
   posts,
   postsToProfiles,
   ProcessStatus,
+  ProposalStatus,
+  proposals,
+  Visibility,
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -1236,6 +1239,7 @@ describe.concurrent('proposal post authorization', () => {
       userEmail: setup.userEmail,
       processInstanceId: instance.instance.id,
       proposalData: { title: 'Proposal D', description: 'desc' },
+      status: ProposalStatus.SUBMITTED,
     });
 
     const adminCaller = await createAuthenticatedCaller(setup.userEmail);
@@ -1337,6 +1341,129 @@ describe.concurrent('proposal post authorization', () => {
         profileId: proposal.profileId,
       }),
     ).rejects.toMatchObject({ cause: { name: 'AccessControlException' } });
+  });
+});
+
+describe.concurrent('proposal comment thread readability', () => {
+  const setUpProposalThreads = async (testData: TestDecisionsDataManager) => {
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance;
+    const [author, viewer] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+    ]);
+    const authorCaller = await createAuthenticatedCaller(author.email);
+
+    const createThread = async (title: string, status?: ProposalStatus) => {
+      const proposal = await testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title },
+        status,
+      });
+      const comment = await authorCaller.posts.createPost({
+        content: `Comment on ${title}`,
+        profileId: proposal.profileId,
+      });
+      const reply = await authorCaller.posts.createPost({
+        content: `Reply on ${title}`,
+        parentPostId: comment.id,
+      });
+      return { proposal, comment, reply };
+    };
+
+    const [submitted, draft, hidden] = await Promise.all([
+      createThread('Submitted thread', ProposalStatus.SUBMITTED),
+      createThread('Draft thread'),
+      createThread('Hidden thread', ProposalStatus.SUBMITTED),
+    ]);
+    await db
+      .update(proposals)
+      .set({ visibility: Visibility.HIDDEN })
+      .where(eq(proposals.id, hidden.proposal.id));
+
+    return {
+      threads: { submitted, draft, hidden },
+      authorCaller,
+      viewerCaller: await createAuthenticatedCaller(viewer.email),
+      adminCaller: await createAuthenticatedCaller(setup.userEmail),
+    };
+  };
+
+  type ThreadCaller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
+  type Thread = { comment: { id: string }; reply: { id: string } };
+
+  const expectThreadReadable = async (caller: ThreadCaller, thread: Thread) => {
+    const replies = await caller.posts.getPosts({
+      parentPostId: thread.comment.id,
+      limit: 50,
+      offset: 0,
+      includeChildren: false,
+    });
+    expect(replies.items.map((post) => post.id)).toEqual([thread.reply.id]);
+    await expect(
+      caller.posts.getPost({ postId: thread.reply.id }),
+    ).resolves.toMatchObject({ id: thread.reply.id });
+  };
+
+  const expectThreadRejected = async (caller: ThreadCaller, thread: Thread) => {
+    await expect(
+      caller.posts.getPosts({
+        parentPostId: thread.comment.id,
+        limit: 50,
+        offset: 0,
+        includeChildren: false,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      caller.posts.getPost({ postId: thread.reply.id }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  };
+
+  it("lets a member read a submitted proposal's thread but not another user's draft or a hidden proposal's", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { threads, viewerCaller } = await setUpProposalThreads(testData);
+
+    await expectThreadReadable(viewerCaller, threads.submitted);
+    await expectThreadRejected(viewerCaller, threads.draft);
+    await expectThreadRejected(viewerCaller, threads.hidden);
+  });
+
+  it('lets the author read the threads of their own draft and hidden proposals', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { threads, authorCaller } = await setUpProposalThreads(testData);
+
+    await expectThreadReadable(authorCaller, threads.draft);
+    await expectThreadReadable(authorCaller, threads.hidden);
+  });
+
+  it('lets a process admin read the threads of the proposals getProposal opens to them', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { threads, adminCaller } = await setUpProposalThreads(testData);
+
+    await expectThreadReadable(adminCaller, threads.submitted);
+    await expectThreadReadable(adminCaller, threads.hidden);
+    // A draft reaches an admin only as a developed entry, as on getProposal.
+    await expectThreadRejected(adminCaller, threads.draft);
   });
 });
 

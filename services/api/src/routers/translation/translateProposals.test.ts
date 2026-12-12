@@ -10,6 +10,8 @@ import {
   processInstances,
   proposals,
   ProcessStatus,
+  ProposalStatus,
+  Visibility,
 } from '@op/db/schema';
 import { like } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -118,6 +120,7 @@ describe('translation.translateProposals', () => {
       userEmail: setup.userEmail,
       processInstanceId: instance.instance.id,
       proposalData: { title: 'Public Batch Proposal' },
+      status: ProposalStatus.SUBMITTED,
     });
 
     const { collaborationDocId } = proposal.proposalData as {
@@ -915,6 +918,123 @@ describe('translation.translateProposals across instances of one process', () =>
     );
     expect(result.translations[notesProposal.profileId]?.preview).toBe(
       '[ES] Text from the notes field',
+    );
+  });
+});
+
+describe.concurrent('translation.translateProposals proposal readability', () => {
+  const setUpProposals = async (
+    testData: TestDecisionsDataManager,
+    onTestFinished: (fn: () => Promise<void>) => void,
+  ) => {
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance;
+    const [author, viewer] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+    ]);
+
+    const createProposal = (title: string, status?: ProposalStatus) =>
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title },
+        status,
+      });
+    const [submitted, draft, hidden] = await Promise.all([
+      createProposal('Submitted Idea', ProposalStatus.SUBMITTED),
+      createProposal('Draft Idea'),
+      createProposal('Hidden Idea', ProposalStatus.SUBMITTED),
+    ]);
+    await db
+      .update(proposals)
+      .set({ visibility: Visibility.HIDDEN })
+      .where(eq(proposals.id, hidden.id));
+
+    const profileIds = [submitted.profileId, draft.profileId, hidden.profileId];
+    onTestFinished(async () => {
+      for (const profileId of profileIds) {
+        await db
+          .delete(contentTranslations)
+          .where(like(contentTranslations.contentKey, `batch:${profileId}:%`));
+      }
+    });
+
+    const translatedIds = async (email: string) => {
+      const caller = await createAuthenticatedCaller(email);
+      const result = await caller.translation.translateProposals({
+        profileIds,
+        targetLocale: 'es',
+      });
+      return Object.keys(result.translations).sort();
+    };
+
+    return {
+      profiles: {
+        submitted: submitted.profileId,
+        draft: draft.profileId,
+        hidden: hidden.profileId,
+      },
+      translatedIds,
+      emails: {
+        author: author.email,
+        viewer: viewer.email,
+        admin: setup.userEmail,
+      },
+    };
+  };
+
+  it("should leave out another user's draft and a hidden proposal for a member", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { profiles, translatedIds, emails } = await setUpProposals(
+      testData,
+      onTestFinished,
+    );
+
+    expect(await translatedIds(emails.viewer)).toEqual([profiles.submitted]);
+  });
+
+  it("should translate the author's own draft and hidden proposals", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { profiles, translatedIds, emails } = await setUpProposals(
+      testData,
+      onTestFinished,
+    );
+
+    expect(await translatedIds(emails.author)).toEqual(
+      [profiles.submitted, profiles.draft, profiles.hidden].sort(),
+    );
+  });
+
+  it('should translate for a process admin what getProposal opens to them', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { profiles, translatedIds, emails } = await setUpProposals(
+      testData,
+      onTestFinished,
+    );
+
+    // A draft reaches an admin only as a developed entry, as on getProposal.
+    expect(await translatedIds(emails.admin)).toEqual(
+      [profiles.submitted, profiles.hidden].sort(),
     );
   });
 });

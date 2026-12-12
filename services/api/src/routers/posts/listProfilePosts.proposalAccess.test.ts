@@ -1,6 +1,6 @@
 import { createPostOnProfile } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { ProcessStatus } from '@op/db/schema';
+import { ProcessStatus, ProposalStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -34,6 +34,7 @@ describe('posts.listProfilePosts — proposal post access', () => {
       userEmail: setup.userEmail,
       processInstanceId: instance.instance.id,
       proposalData: { title: 'Confidential Proposal' },
+      status: ProposalStatus.SUBMITTED,
     });
 
     const post = await createPostOnProfile({

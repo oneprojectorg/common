@@ -17,6 +17,7 @@ import {
 } from '../access';
 import { assertDecisionProfilesViewAccess } from '../decision/assertDecisionViewAccess';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { assertPostProposalsReadAccess } from './access';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -140,6 +141,7 @@ export const getPost = async ({
     user: { id: authUserId },
     profileIds: profileIdsToAuthorize,
   });
+  await assertPostProposalsReadAccess({ user: { id: authUserId }, postId });
 
   // Moderation gate: a post with an active flag is visible only to its author
   // and admins of the entities that govern it. Returns null (same as a missing
