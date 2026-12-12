@@ -100,7 +100,6 @@ export const listProfiles = async ({
         avatarImage: true,
         organization: {
           with: {
-            projects: true,
             links: true,
             whereWeWork: {
               with: {

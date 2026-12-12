@@ -95,7 +95,6 @@ const ProfileWithData = async ({
       networkOrganization: null,
       isOfferingFunds: false,
       isReceivingFunds: false,
-      projects: [],
       posts: [],
       terms: [],
       whereWeWork: [],

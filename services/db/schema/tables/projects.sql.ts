@@ -1,4 +1,3 @@
-import { relations } from 'drizzle-orm/_relations';
 import { index, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { autoId, serviceRolePolicies, timestamps } from '../../helpers';
@@ -26,10 +25,3 @@ export const projects = pgTable(
       .concurrently(),
   ],
 );
-
-export const projectsRelations = relations(projects, ({ one }) => ({
-  organization: one(organizations, {
-    fields: [projects.organizationId],
-    references: [organizations.id],
-  }),
-}));
