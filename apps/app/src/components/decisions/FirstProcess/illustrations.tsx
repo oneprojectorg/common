@@ -19,23 +19,24 @@ import { useTranslations } from '@/lib/i18n';
  */
 export function FannedProcessSamples() {
   return (
-    <div
-      aria-hidden
-      inert
-      className="@container relative flex h-44 w-full max-w-155 items-center justify-center @md:h-60 @xl:h-65"
-    >
-      <div className="absolute inset-x-16 top-1/2 -bottom-8 rounded-full bg-glow-brand opacity-20 blur-3xl" />
-      {/* Sized by the box, not the screen: the narrower it is, the smaller the cards and the more they tuck behind the middle one. */}
-      <div className="relative flex scale-70 items-center @md:scale-90 @xl:scale-100">
-        <SampleTile className="z-10 translate-y-5 -rotate-8 bg-wash-yellow rtl:rotate-8">
-          <ReviewSample />
-        </SampleTile>
-        <SampleTile className="z-30 bg-wash-teal">
-          <SubmitSample />
-        </SampleTile>
-        <SampleTile className="z-20 translate-y-5 rotate-8 bg-wash-red rtl:-rotate-8">
-          <BallotSample />
-        </SampleTile>
+    // The container query sizes everything inside by the box's width, not
+    // the screen's: the narrower the box, the smaller the cards and the more
+    // they tuck behind the middle one. Each height leaves the tilted side
+    // cards clear of the heading below.
+    <div aria-hidden inert className="@container w-full max-w-155">
+      <div className="relative flex h-48 items-center justify-center @md:h-60 @xl:h-65">
+        <div className="absolute inset-x-16 top-1/2 -bottom-8 rounded-full bg-glow-brand opacity-20 blur-3xl" />
+        <div className="relative flex scale-70 items-center @md:scale-90 @xl:scale-100">
+          <SampleTile className="z-10 translate-y-5 -rotate-8 bg-wash-yellow rtl:rotate-8">
+            <ReviewSample />
+          </SampleTile>
+          <SampleTile className="z-30 bg-wash-teal">
+            <SubmitSample />
+          </SampleTile>
+          <SampleTile className="z-20 translate-y-5 rotate-8 bg-wash-red rtl:-rotate-8">
+            <BallotSample />
+          </SampleTile>
+        </div>
       </div>
     </div>
   );
