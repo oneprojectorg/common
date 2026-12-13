@@ -10,9 +10,11 @@ import { LuArrowUpRight, LuPlay, LuPlus } from 'react-icons/lu';
 import { usePathname, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
+import { ExternalLinkButton } from '@/components/ButtonLink/ExternalLinkButton';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
+import { WIZARD_PATH } from '../CreateProcessWizard/entry';
 import { saveWizardOrigin } from '../CreateProcessWizard/wizardProgress';
 import { FannedProcessSamples } from './illustrations';
 import { PROCESS_DEMO_URL } from './links';
@@ -71,18 +73,12 @@ function FirstProcessHeroSuspense() {
         {t('homeDescription')}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <ButtonLink
-          href={PROCESS_DEMO_URL}
-          target="_blank"
-          rel="noreferrer"
-          variant="outline"
-        >
+        <ExternalLinkButton href={PROCESS_DEMO_URL} variant="outline">
           <LuPlay data-icon="inline-start" className="rtl:-scale-x-100" />
           {t('watchDemoAction')}
-          <span className="sr-only"> {tAll('shell.newTabHint')}</span>
-        </ButtonLink>
+        </ExternalLinkButton>
         <ButtonLink
-          href="/decisions/new"
+          href={WIZARD_PATH}
           variant="default"
           onClick={() => saveWizardOrigin(pathname)}
         >
@@ -90,17 +86,14 @@ function FirstProcessHeroSuspense() {
           {tAll('shell.createDecisionAction')}
         </ButtonLink>
       </div>
-      <ButtonLink
+      <ExternalLinkButton
         href={SUPPORT_URL}
-        target="_blank"
-        rel="noreferrer"
         variant="ghost"
         className="mt-4 text-muted-foreground"
       >
         {t('supportMaterialsShortAction')}
         <LuArrowUpRight data-icon="inline-end" className="rtl:-scale-x-100" />
-        <span className="sr-only"> {tAll('shell.newTabHint')}</span>
-      </ButtonLink>
+      </ExternalLinkButton>
     </section>
   );
 }
