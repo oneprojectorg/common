@@ -155,13 +155,14 @@ describe('ProcessAnnouncement', () => {
     await dismiss();
 
     await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
+    expect(capture).toHaveBeenCalledWith('process_announcement_dismissed');
 
     cleanup();
     renderAnnouncement();
 
     await waitFor(() => expect(askSeen).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(2);
   });
 
   it('comes back on the next visit when it was never dismissed', async () => {
@@ -254,5 +255,52 @@ describe('ProcessAnnouncement', () => {
     // Left for the wizard's arrival to take away, so the page underneath
     // never shows in between.
     expect(screen.queryByRole('dialog')).not.toBeNull();
+  });
+
+  it('records when the demo video button is clicked', async () => {
+    const userEvents = userEvent.setup();
+    renderAnnouncement();
+
+    await userEvents.click(
+      await screen.findByRole('button', { name: /See what you can do/ }),
+    );
+    for (let i = 0; i < 4; i += 1) {
+      await userEvents.click(screen.getByRole('button', { name: 'Next' }));
+    }
+    await userEvents.click(
+      screen.getByRole('link', { name: /Watch the demo/ }),
+    );
+
+    expect(capture).toHaveBeenCalledWith('process_announcement_demo_clicked');
+  });
+
+  it('records when the support link is clicked', async () => {
+    const userEvents = userEvent.setup();
+    renderAnnouncement();
+
+    await userEvents.click(
+      await screen.findByRole('button', { name: /See what you can do/ }),
+    );
+    for (let i = 0; i < 4; i += 1) {
+      await userEvents.click(screen.getByRole('button', { name: 'Next' }));
+    }
+    await userEvents.click(
+      screen.getByRole('link', { name: /View support materials/ }),
+    );
+
+    expect(capture).toHaveBeenCalledWith(
+      'process_announcement_support_clicked',
+    );
+  });
+
+  it('records when the modal is dismissed', async () => {
+    renderAnnouncement();
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    await dismiss();
+
+    expect(capture).toHaveBeenCalledWith('process_announcement_dismissed');
+    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
   });
 });
