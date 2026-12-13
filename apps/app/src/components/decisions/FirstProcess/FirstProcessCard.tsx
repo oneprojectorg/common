@@ -15,7 +15,7 @@ import { LuChevronRight } from 'react-icons/lu';
 
 import { Link, usePathname, useTranslations } from '@/lib/i18n';
 
-import { ExternalLinkButton } from '@/components/ButtonLink/ExternalLinkButton';
+import { ButtonLink } from '@/components/ButtonLink';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
 import { wizardPathForType } from '../CreateProcessWizard/entry';
@@ -52,19 +52,20 @@ export function FirstProcessCard() {
           ))}
         </ul>
         <p className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
-          <ExternalLinkButton
+          <ButtonLink
+            external
             variant="link"
             size="inline"
             href={PROCESS_DEMO_URL}
           >
             {t('watchDemoAction')}
-          </ExternalLinkButton>
+          </ButtonLink>
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>
-          <ExternalLinkButton variant="link" size="inline" href={SUPPORT_URL}>
+          <ButtonLink external variant="link" size="inline" href={SUPPORT_URL}>
             {t('supportMaterialsAction')}
-          </ExternalLinkButton>
+          </ButtonLink>
         </p>
       </div>
     </section>
