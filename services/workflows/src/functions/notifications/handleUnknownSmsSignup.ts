@@ -53,19 +53,6 @@ const welcomeMessage = (replaying: boolean, onDecisionLine: boolean): string =>
       : `${WELCOME_BASE}\nText SHOW to see your decisions.`;
 const { smsInboundReceived } = Events;
 
-const DIGITS_ONLY = /^\d+$/;
-const isBareSignupCode = (text: {
-  keyword: string | null;
-  body: string | null;
-}): boolean => {
-  const body = text.body?.trim() ?? '';
-  return (
-    text.keyword === null &&
-    body.length === AUTH_SMS_OTP_LENGTH &&
-    DIGITS_ONLY.test(body)
-  );
-};
-
 type ConfirmationOutcome =
   | Extract<PhoneSignupConfirmation, { status: 'confirmed' }>
   | { status: 'timed_out' }
@@ -357,6 +344,19 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     return { message: 'account created', authUserId, replayed: replaying };
   },
 );
+
+const DIGITS_ONLY = /^\d+$/;
+const isBareSignupCode = (text: {
+  keyword: string | null;
+  body: string | null;
+}): boolean => {
+  const body = text.body?.trim() ?? '';
+  return (
+    text.keyword === null &&
+    body.length === AUTH_SMS_OTP_LENGTH &&
+    DIGITS_ONLY.test(body)
+  );
+};
 
 const confirmSignupCodeOverSms = async ({
   step,
