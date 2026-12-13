@@ -80,7 +80,7 @@ const DecisionsListSuspense = ({
   emptyState,
 }: {
   status: ProcessStatus[];
-  emptyState: ReactNode;
+  emptyState?: ReactNode;
 }) => {
   const [{ pages }, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
     trpc.decision.listDecisionProfiles.useSuspenseInfiniteQuery(
@@ -103,7 +103,7 @@ const DecisionsListSuspense = ({
   const paginatedItems = pages.flatMap((page) => page.items);
 
   if (paginatedItems.length === 0) {
-    return emptyState;
+    return emptyState ?? null;
   }
 
   return (
@@ -208,11 +208,7 @@ const AllDecisionsTabs = () => {
             <FirstProcessCard />
           ) : (
             <Suspense fallback={<DecisionsListSkeleton />}>
-              <DecisionsListSuspense
-                status={[ProcessStatus.DRAFT]}
-                // Not reached: the tab shows only with a draft to list.
-                emptyState={null}
-              />
+              <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
             </Suspense>
           )}
         </TabsContent>
