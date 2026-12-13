@@ -42,13 +42,20 @@ const listDecisionProfiles = ({
   next: null,
 });
 
+const suspenseQueries = {
+  decision: {
+    listDecisionProfiles,
+    getFirstProcessPrompt: () => ({ isEligible: false }),
+  },
+};
+
 vi.mock('@op/api/client', () => ({
   trpc: {
+    useSuspenseQueries: (
+      build: (queries: typeof suspenseQueries) => unknown[],
+    ) => [build(suspenseQueries)],
     decision: {
       listDecisionProfiles: {
-        useSuspenseQuery: (input: { status?: string[] }) => [
-          listDecisionProfiles(input),
-        ],
         useSuspenseInfiniteQuery: (input: { status?: string[] }) => [
           { pages: [listDecisionProfiles(input)] },
           { fetchNextPage: vi.fn(), hasNextPage: false },
@@ -56,6 +63,10 @@ vi.mock('@op/api/client', () => ({
       },
     },
   },
+}));
+
+vi.mock('@/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => true,
 }));
 
 vi.mock('@/utils/UserProvider', () => ({
