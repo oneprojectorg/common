@@ -16,8 +16,7 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { CreateProcessFlow } from './CreateProcessFlow';
 import { EMPTY_ANSWERS, type WizardState } from './flow';
 
-const { mutate, replace, push, toastError, searchParams } = vi.hoisted(() => ({
-  searchParams: { current: new URLSearchParams() },
+const { mutate, replace, push, toastError } = vi.hoisted(() => ({
   mutate: vi.fn(),
   replace: vi.fn(),
   push: vi.fn(),
@@ -44,7 +43,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ push, replace, refresh: vi.fn() }),
   usePathname: () => '/en/decisions/new',
-  useSearchParams: () => searchParams.current,
 }));
 
 const PROGRESS_KEY = 'create-process-wizard';
@@ -86,18 +84,16 @@ const submitButton = () =>
 describe('CreateProcessFlow', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    searchParams.current = new URLSearchParams();
     vi.clearAllMocks();
   });
 
   afterEach(cleanup);
 
   it('opens past the type question when a link picked the type', async () => {
-    searchParams.current = new URLSearchParams({ type: 'pb' });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <NextIntlClientProvider locale="en" messages={en}>
-          <CreateProcessFlow />
+          <CreateProcessFlow linkedType="pb" />
         </NextIntlClientProvider>
       </QueryClientProvider>,
     );
