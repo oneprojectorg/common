@@ -10,7 +10,6 @@ import { LuArrowUpRight, LuPlay, LuPlus } from 'react-icons/lu';
 import { usePathname, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
-import { ExternalLinkButton } from '@/components/ButtonLink/ExternalLinkButton';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
@@ -72,10 +71,10 @@ function FirstProcessHeroSuspense() {
         {t('homeDescription')}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <ExternalLinkButton href={PROCESS_DEMO_URL} variant="outline">
+        <ButtonLink external href={PROCESS_DEMO_URL} variant="outline">
           <LuPlay data-icon="inline-start" className="rtl:-scale-x-100" />
           {t('watchDemoAction')}
-        </ExternalLinkButton>
+        </ButtonLink>
         <ButtonLink
           href={WIZARD_PATH}
           variant="default"
@@ -85,14 +84,15 @@ function FirstProcessHeroSuspense() {
           {tAll('shell.createDecisionAction')}
         </ButtonLink>
       </div>
-      <ExternalLinkButton
+      <ButtonLink
+        external
         href={SUPPORT_URL}
         variant="ghost"
         className="mt-4 text-muted-foreground"
       >
         {t('supportMaterialsShortAction')}
         <LuArrowUpRight data-icon="inline-end" className="rtl:-scale-x-100" />
-      </ExternalLinkButton>
+      </ButtonLink>
     </section>
   );
 }
