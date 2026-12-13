@@ -52,7 +52,6 @@ export const getFirstProcessPrompt = async ({
       .select({
         id: processInstances.id,
         status: processInstances.status,
-        instanceData: processInstances.instanceData,
       })
       .from(processInstances)
       .innerJoin(
@@ -79,7 +78,25 @@ export const getFirstProcessPrompt = async ({
     return { isEligible: false };
   }
 
-  const completed = await resolvePhasesForAll({ instances: memberships });
+  if (memberships.length === 0) {
+    return { isEligible: true };
+  }
+
+  const completedInstances = await db
+    .select({
+      id: processInstances.id,
+      instanceData: processInstances.instanceData,
+    })
+    .from(processInstances)
+    .where(
+      inArray(
+        processInstances.id,
+        memberships.map(({ id }) => id),
+      ),
+    );
+  const completed = await resolvePhasesForAll({
+    instances: completedInstances,
+  });
 
   return {
     isEligible: !completed.some(({ phases }) => hasEndedAfterLaunch(phases)),
