@@ -1,3 +1,7 @@
+import {
+  SMS_PIPELINE_RATE_LIMIT_PER_NUMBER,
+  SMS_RATE_LIMIT_PER_NUMBER,
+} from '@op/core/sms';
 import { describe, expect, it } from 'vitest';
 
 import { smsNumberRateLimit, smsNumberThrottle } from './smsInboundLimits';
@@ -23,5 +27,14 @@ describe('smsNumberThrottle', () => {
     const throttle = smsNumberThrottle('event.data.from');
 
     expect(throttle.burst).toBeLessThanOrEqual(throttle.limit);
+  });
+});
+
+describe('smsNumberRateLimit', () => {
+  it('given the webhook reply budget, then the pipeline rate limit sits above it', () => {
+    const rateLimit = smsNumberRateLimit('event.data.from');
+
+    expect(rateLimit.limit).toBe(SMS_PIPELINE_RATE_LIMIT_PER_NUMBER);
+    expect(rateLimit.limit).toBeGreaterThan(SMS_RATE_LIMIT_PER_NUMBER);
   });
 });
