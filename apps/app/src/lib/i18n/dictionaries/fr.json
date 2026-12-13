@@ -2621,19 +2621,9 @@
       "supportMaterialsShortAction": "Ressources d'aide",
       "sampleReviewTitle": "Fonds pour les arts des jeunes",
       "sampleCriterionImpact": "Impact",
-      "sampleCriterionFeasibility": "Faisabilité",
       "sampleCriterionFit": "Adéquation",
-      "sampleReviewers": "Évaluateurs",
-      "sampleSubmitTitle": "Proposez votre idée",
-      "sampleTitleLabel": "Titre",
-      "sampleProposalName": "Des arbres d'ombrage rue Elm",
-      "sampleWhyLabel": "Pourquoi est-ce important ?",
-      "sampleWhy": "La rue Elm n'a presque pas d'ombre, et les enfants l'empruntent chaque jour pour aller à l'école.",
-      "sampleSubmit": "Envoyer",
-      "sampleBallotTitle": "Votre bulletin",
       "sampleBudgetUsed": "Budget utilisé",
-      "sampleBudgetOf": "{used} sur {total}",
-      "sampleLibraryNook": "Coin lecture à la bibliothèque"
+      "sampleBudgetOf": "{used} sur {total}"
     },
     "processList": {
       "noActiveTitle": "Aucun processus actif",

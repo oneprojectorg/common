@@ -4,11 +4,17 @@ import { Avatar, AvatarFallback, AvatarGroup } from '@op/sense/Avatar';
 import { Button } from '@op/sense/Button';
 import { SegmentedProgress } from '@op/sense/SegmentedProgress';
 import { cn } from '@op/sense/lib/utils';
-import { useLocale } from 'next-intl';
+import { useFormatter } from 'next-intl';
 import type { ReactNode } from 'react';
 import { LuCheck } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
+
+import {
+  REVIEWERS,
+  SHADE_TREES_BUDGET,
+  SampleField,
+} from '../ProcessAnnouncement/illustrations';
 
 /**
  * Three stages of a process, fanned like cards in a hand: reviewing, the
@@ -42,21 +48,15 @@ export function FannedProcessSamples() {
   );
 }
 
-/** The sample proposal's budget, shown on the ballot. */
-const SHADE_TREES_BUDGET = 42_000;
 const BALLOT_BUDGET = 100_000;
-
-const REVIEWERS = [
-  { initials: 'AL', art: 'bg-primary' },
-  { initials: 'BK', art: 'bg-chart-5' },
-  { initials: 'CL', art: 'bg-chart-1' },
-];
+const LIBRARY_NOOK_BUDGET = 25_000;
 
 function ReviewSample() {
   const t = useTranslations('decisions.firstProcess');
+  const tSample = useTranslations('decisions.processAnnouncement');
   const criteria = [
     { label: t('sampleCriterionImpact'), score: 4 },
-    { label: t('sampleCriterionFeasibility'), score: 3 },
+    { label: tSample('sampleCriterionFeasibility'), score: 3 },
     { label: t('sampleCriterionFit'), score: 5 },
   ];
 
@@ -81,7 +81,7 @@ function ReviewSample() {
       ))}
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm text-muted-foreground">
-          {t('sampleReviewers')}
+          {tSample('sampleReviewers')}
         </span>
         <AvatarGroup className="-space-x-1">
           {REVIEWERS.map(({ initials, art }) => (
@@ -103,15 +103,15 @@ function ReviewSample() {
 }
 
 function SubmitSample() {
-  const t = useTranslations('decisions.firstProcess');
+  const t = useTranslations('decisions.processAnnouncement');
 
   return (
     <SampleCard className="scale-50">
-      <span className="font-serif text-title">{t('sampleSubmitTitle')}</span>
+      <span className="font-serif text-title">{t('sampleCollectTitle')}</span>
       <SampleField label={t('sampleTitleLabel')}>
         {t('sampleProposalName')}
       </SampleField>
-      <SampleField label={t('sampleWhyLabel')} isFocused>
+      <SampleField label={t('sampleWhyLabel')} focus="self">
         <span className="py-2 leading-snug">{t('sampleWhy')}</span>
       </SampleField>
       <Button size="sm" tabIndex={-1} className="self-end">
@@ -123,21 +123,26 @@ function SubmitSample() {
 
 function BallotSample() {
   const t = useTranslations('decisions.firstProcess');
-  const locale = useLocale();
-  const libraryNookBudget = 25_000;
+  const tSample = useTranslations('decisions.processAnnouncement');
+  const format = useFormatter();
+  const money = (amount: number) =>
+    format.number(amount, {
+      style: 'currency',
+      currency: 'USD',
+      notation: 'compact',
+    });
 
   return (
     <SampleCard className="scale-60">
-      <span className="font-serif text-title">{t('sampleBallotTitle')}</span>
+      <span className="font-serif text-title">
+        {tSample('sampleBallotTitle')}
+      </span>
       <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
         <span>{t('sampleBudgetUsed')}</span>
         <span>
           {t('sampleBudgetOf', {
-            used: formatCompactCurrency(
-              SHADE_TREES_BUDGET + libraryNookBudget,
-              locale,
-            ),
-            total: formatCompactCurrency(BALLOT_BUDGET, locale),
+            used: money(SHADE_TREES_BUDGET + LIBRARY_NOOK_BUDGET),
+            total: money(BALLOT_BUDGET),
           })}
         </span>
       </div>
@@ -145,11 +150,11 @@ function BallotSample() {
         max={BALLOT_BUDGET}
         segments={[
           { id: 'shade-trees', value: SHADE_TREES_BUDGET },
-          { id: 'library-nook', value: libraryNookBudget },
+          { id: 'library-nook', value: LIBRARY_NOOK_BUDGET },
         ]}
       />
-      <BallotRow name={t('sampleProposalName')} isPicked />
-      <BallotRow name={t('sampleLibraryNook')} isPicked={false} />
+      <BallotRow name={tSample('sampleProposalName')} isPicked />
+      <BallotRow name={tSample('sampleLibraryNook')} isPicked={false} />
     </SampleCard>
   );
 }
@@ -194,31 +199,6 @@ function SampleCard({
   );
 }
 
-/** A form field's look, without a control: nothing here can be typed in. */
-function SampleField({
-  label,
-  isFocused = false,
-  children,
-}: {
-  label: string;
-  isFocused?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs font-strong">{label}</span>
-      <span
-        className={cn(
-          'flex min-h-8 items-center rounded-md border border-input px-2.5 text-sm',
-          isFocused && 'border-primary ring-3 ring-ring/20',
-        )}
-      >
-        {children}
-      </span>
-    </div>
-  );
-}
-
 function BallotRow({ name, isPicked }: { name: string; isPicked: boolean }) {
   return (
     <div
@@ -240,13 +220,4 @@ function BallotRow({ name, isPicked }: { name: string; isPicked: boolean }) {
       </span>
     </div>
   );
-}
-
-/** "$67K": the ballot's budget line is too narrow for full amounts. */
-function formatCompactCurrency(amount: number, locale: string) {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-  }).format(amount);
 }

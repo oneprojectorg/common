@@ -2621,19 +2621,9 @@
       "supportMaterialsShortAction": "مواد الدعم",
       "sampleReviewTitle": "صندوق فنون الشباب",
       "sampleCriterionImpact": "الأثر",
-      "sampleCriterionFeasibility": "الجدوى",
       "sampleCriterionFit": "الملاءمة",
-      "sampleReviewers": "المراجعون",
-      "sampleSubmitTitle": "قدّم فكرتك",
-      "sampleTitleLabel": "العنوان",
-      "sampleProposalName": "أشجار ظل في شارع إلم",
-      "sampleWhyLabel": "لماذا هذا مهم؟",
-      "sampleWhy": "شارع إلم يكاد يخلو من الظل، ويمشي فيه الأطفال إلى المدرسة كل يوم.",
-      "sampleSubmit": "إرسال",
-      "sampleBallotTitle": "ورقة اقتراعك",
       "sampleBudgetUsed": "الميزانية المستخدمة",
-      "sampleBudgetOf": "{used} من {total}",
-      "sampleLibraryNook": "ركن قراءة في المكتبة"
+      "sampleBudgetOf": "{used} من {total}"
     },
     "processList": {
       "noActiveTitle": "لا توجد عمليات نشطة",

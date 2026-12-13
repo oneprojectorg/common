@@ -2621,19 +2621,9 @@
       "supportMaterialsShortAction": "Support materials",
       "sampleReviewTitle": "Youth arts fund",
       "sampleCriterionImpact": "Impact",
-      "sampleCriterionFeasibility": "Feasibility",
       "sampleCriterionFit": "Fit",
-      "sampleReviewers": "Reviewers",
-      "sampleSubmitTitle": "Submit your idea",
-      "sampleTitleLabel": "Title",
-      "sampleProposalName": "Shade trees on Elm Street",
-      "sampleWhyLabel": "Why does it matter?",
-      "sampleWhy": "Elm Street has almost no shade, and kids walk it to school every day.",
-      "sampleSubmit": "Submit",
-      "sampleBallotTitle": "Your ballot",
       "sampleBudgetUsed": "Budget used",
-      "sampleBudgetOf": "{used} of {total}",
-      "sampleLibraryNook": "Library reading nook"
+      "sampleBudgetOf": "{used} of {total}"
     },
     "processList": {
       "noActiveTitle": "No active processes",

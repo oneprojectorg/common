@@ -2621,19 +2621,9 @@
       "supportMaterialsShortAction": "সহায়তা উপকরণ",
       "sampleReviewTitle": "যুব শিল্পকলা তহবিল",
       "sampleCriterionImpact": "প্রভাব",
-      "sampleCriterionFeasibility": "সম্ভাব্যতা",
       "sampleCriterionFit": "উপযুক্ততা",
-      "sampleReviewers": "পর্যালোচক",
-      "sampleSubmitTitle": "আপনার ধারণা জমা দিন",
-      "sampleTitleLabel": "শিরোনাম",
-      "sampleProposalName": "এলম স্ট্রিটে ছায়াদার গাছ",
-      "sampleWhyLabel": "এটি কেন গুরুত্বপূর্ণ?",
-      "sampleWhy": "এলম স্ট্রিটে প্রায় কোনো ছায়া নেই, আর শিশুরা প্রতিদিন এই পথে হেঁটে স্কুলে যায়।",
-      "sampleSubmit": "জমা দিন",
-      "sampleBallotTitle": "আপনার ব্যালট",
       "sampleBudgetUsed": "ব্যবহৃত বাজেট",
-      "sampleBudgetOf": "{total}-এর মধ্যে {used}",
-      "sampleLibraryNook": "লাইব্রেরিতে পড়ার কোণ"
+      "sampleBudgetOf": "{total}-এর মধ্যে {used}"
     },
     "processList": {
       "noActiveTitle": "কোনো সক্রিয় প্রক্রিয়া নেই",
