@@ -10,23 +10,18 @@ import {
   ItemTitle,
 } from '@op/sense/Item';
 import { cn } from '@op/sense/lib/utils';
-import { type ReactNode, useId } from 'react';
-import type { IconType } from 'react-icons';
-import {
-  LuChartColumn,
-  LuChevronRight,
-  LuFileText,
-  LuListChecks,
-  LuVote,
-} from 'react-icons/lu';
+import { useId } from 'react';
+import { LuChevronRight } from 'react-icons/lu';
 
 import { Link, usePathname, useTranslations } from '@/lib/i18n';
 
-import { ButtonLink } from '@/components/ButtonLink';
+import { ExternalLinkButton } from '@/components/ButtonLink/ExternalLinkButton';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
-import { wizardPathForType } from '../CreateProcessWizard/typeLink';
+import { wizardPathForType } from '../CreateProcessWizard/entry';
+import { TYPE_OPTIONS } from '../CreateProcessWizard/questions';
 import { saveWizardOrigin } from '../CreateProcessWizard/wizardProgress';
+import { STAGES } from '../ProcessAnnouncement/illustrations';
 import { PROCESS_DEMO_URL } from './links';
 
 /**
@@ -51,64 +46,55 @@ export function FirstProcessCard() {
         </Header2>
         <p className="mt-1 text-muted-foreground">{tWizard('typeHeading')}</p>
         <ul className="mt-6 flex w-full flex-col gap-2">
-          {PROCESS_TYPE_OPTIONS.map(({ type, label, description }) => (
-            <li key={type}>
+          {TYPE_OPTIONS.map(({ key, label }) => (
+            <li key={key}>
               <ProcessTypeOption
-                type={type}
+                type={key}
                 label={tWizard(label)}
-                description={t(description)}
+                description={t(TYPE_DESCRIPTIONS[key])}
               />
             </li>
           ))}
         </ul>
         <p className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
-          <ExternalLink href={PROCESS_DEMO_URL}>
+          <ExternalLinkButton
+            variant="link"
+            size="inline"
+            href={PROCESS_DEMO_URL}
+          >
             {t('watchDemoAction')}
-          </ExternalLink>
+          </ExternalLinkButton>
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>
-          <ExternalLink href={SUPPORT_URL}>
+          <ExternalLinkButton variant="link" size="inline" href={SUPPORT_URL}>
             {t('supportMaterialsAction')}
-          </ExternalLink>
+          </ExternalLinkButton>
         </p>
       </div>
     </section>
   );
 }
 
-const PROCESS_TYPE_OPTIONS = [
-  {
-    type: 'grant',
-    label: 'grantTypeLabel',
-    description: 'grantDescription',
-  },
-  { type: 'pb', label: 'pbTypeLabel', description: 'pbDescription' },
-  {
-    type: 'other',
-    label: 'otherTypeLabel',
-    description: 'otherDescription',
-  },
-] as const satisfies readonly {
-  type: ProcessType;
-  label: string;
-  description: string;
-}[];
+const TYPE_DESCRIPTIONS = {
+  grant: 'grantDescription',
+  pb: 'pbDescription',
+  other: 'otherDescription',
+} as const satisfies Record<ProcessType, string>;
 
-/** One stage of a process each, fanned out from the centre. */
-const STAGE_ICONS: { Icon: IconType; tilt: string }[] = [
-  { Icon: LuFileText, tilt: '-rotate-18 translate-y-3' },
-  { Icon: LuListChecks, tilt: '-rotate-6' },
-  { Icon: LuVote, tilt: 'rotate-6' },
-  { Icon: LuChartColumn, tilt: 'rotate-18 translate-y-3' },
+const FAN_TILT = [
+  '-rotate-18 translate-y-3',
+  '-rotate-6',
+  'rotate-6',
+  'rotate-18 translate-y-3',
 ];
 
 function FannedStageIcons() {
   return (
     <div aria-hidden className="flex justify-center pb-3">
-      {STAGE_ICONS.map(({ Icon, tilt }, i) => (
+      {STAGES.map(({ id, Icon }, i) => (
         <span
-          key={i}
+          key={id}
           className="-mx-0.5 animate-float motion-reduce:animate-none"
           // Staggered across the 6s bob, so the tiles never move together.
           style={{ animationDelay: `${i * 1.5}s` }}
@@ -116,7 +102,7 @@ function FannedStageIcons() {
           <span
             className={cn(
               'flex size-12 items-center justify-center rounded-xl bg-background text-primary shadow-lg ring-4 ring-background/60',
-              tilt,
+              FAN_TILT[i],
             )}
           >
             <Icon className="size-5" />
@@ -158,29 +144,5 @@ function ProcessTypeOption({
         <LuChevronRight className="size-4.5 rtl:-scale-x-100" aria-hidden />
       </ItemActions>
     </Item>
-  );
-}
-
-/** A link that opens in a new tab and says so. */
-function ExternalLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
-  const t = useTranslations();
-
-  return (
-    <ButtonLink
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      variant="link"
-      size="inline"
-    >
-      {children}
-      <span className="sr-only"> {t('shell.newTabHint')}</span>
-    </ButtonLink>
   );
 }
