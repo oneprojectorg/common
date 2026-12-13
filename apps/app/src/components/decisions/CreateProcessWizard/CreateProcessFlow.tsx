@@ -110,7 +110,6 @@ export function CreateProcessFlow({
 
   return (
     <CreateProcessWizard
-      // Saved progress wins: a reload keeps the screen and the answers it was on.
       initial={savedProgress ?? freshStart({ linkedType, skipIntro })}
       onProgressChange={saveProgress}
       onExit={exit}

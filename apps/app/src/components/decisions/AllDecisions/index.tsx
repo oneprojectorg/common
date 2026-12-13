@@ -103,7 +103,7 @@ const DecisionsListSuspense = ({
   const paginatedItems = pages.flatMap((page) => page.items);
 
   if (paginatedItems.length === 0) {
-    return emptyState ?? null;
+    return emptyState;
   }
 
   return (
@@ -144,11 +144,9 @@ const AllDecisionsTabs = () => {
     ]);
 
   const hasDrafts = drafts.length > 0;
-  // Someone who has never run a process gets a Drafts tab that invites them to start one.
   const showsFirstProcess =
     !hasDrafts && canCreate && firstProcessPrompt.isEligible;
   const hasDraftsTab = hasDrafts || showsFirstProcess;
-  // With nothing active, open on whatever the Drafts tab has to offer.
   const defaultTab = active.length === 0 && hasDraftsTab ? 'drafts' : 'active';
   const selectedTab = match(tab, {
     active: 'active',

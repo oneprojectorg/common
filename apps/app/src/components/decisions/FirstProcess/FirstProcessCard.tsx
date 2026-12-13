@@ -24,11 +24,6 @@ import { saveWizardOrigin } from '../CreateProcessWizard/wizardProgress';
 import { STAGES } from '../ProcessAnnouncement/illustrations';
 import { PROCESS_DEMO_URL } from './links';
 
-/**
- * Stands in for the process list of someone who has never run a process: one
- * way into the setup wizard per process type, each opening past the type
- * question with that type picked.
- */
 export function FirstProcessCard() {
   const t = useTranslations('decisions.firstProcess');
   const tWizard = useTranslations('decisions.createWizard');

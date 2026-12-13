@@ -8,7 +8,6 @@ export const SKIP_INTRO_START = 'type';
 
 export const WIZARD_PAST_INTRO_PATH = `${WIZARD_PATH}?start=${SKIP_INTRO_START}`;
 
-/** `?type=` opens the wizard with the process type already picked. */
 export const wizardPathForType = (type: ProcessType) =>
   `${WIZARD_PATH}?type=${type}`;
 

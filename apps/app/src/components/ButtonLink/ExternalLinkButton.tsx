@@ -5,7 +5,6 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from './index';
 
-/** A `ButtonLink` that opens in a new tab and tells screen readers so. */
 export function ExternalLinkButton({
   href,
   children,
