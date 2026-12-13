@@ -34,7 +34,6 @@ export function FirstProcessHero() {
   );
 }
 
-/** Whether the home page shows the hero. Suspends while it finds out. */
 export function useShowsFirstProcessHero() {
   const canCreate = useFeatureFlag('new_process_admin_enabled');
   // Same input as the home page's pending invites, so both share one cache entry.

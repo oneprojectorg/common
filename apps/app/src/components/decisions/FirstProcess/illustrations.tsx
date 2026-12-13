@@ -16,19 +16,10 @@ import {
   SampleField,
 } from '../ProcessAnnouncement/illustrations';
 
-/**
- * Three stages of a process, fanned like cards in a hand: reviewing, the
- * submission form, and the ballot. They are static, simplified pictures of the
- * real screens, drawn from the process announcement's illustrations. The whole
- * picture is hidden from assistive tech and inert: the heading beside it
- * carries the meaning.
- */
 export function FannedProcessSamples() {
   return (
-    // The container query sizes everything inside by the box's width, not
-    // the screen's: the narrower the box, the smaller the cards and the more
-    // they tuck behind the middle one. Each height leaves the tilted side
-    // cards clear of the heading below.
+    // Sized by the box, not the screen. Each height keeps the tilted side cards
+    // clear of the heading below.
     <div aria-hidden inert className="@container w-full max-w-155">
       <div className="relative flex h-44 items-center justify-center @xs:h-48 @md:h-60 @xl:h-65">
         <div className="absolute inset-x-16 top-1/2 -bottom-8 rounded-full bg-glow-brand opacity-20 blur-3xl" />
@@ -159,7 +150,6 @@ function BallotSample() {
   );
 }
 
-/** The pastel frame each sample sits in, tilted by its place in the fan. */
 function SampleTile({
   className,
   children,
