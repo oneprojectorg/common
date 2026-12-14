@@ -1,3 +1,4 @@
+import type { PhaseRulesPreset } from '../getPresetRules';
 import {
   DEFAULT_REVIEWS_POLICY,
   DEFAULT_REVIEWS_SCOPE,
@@ -80,6 +81,25 @@ export function getResultsDisplay(phase: {
 /** Voting happens in this phase. */
 export function isVotingPhase(phase: VotingPhase): boolean {
   return phase.rules?.voting?.submit ?? false;
+}
+
+/** A phase with more than one function takes the first match, in the order the process admin uses. */
+export function resolvePhaseKind(phase: {
+  rules?: PhaseRules;
+}): PhaseRulesPreset {
+  if (isReviewPhase(phase)) {
+    return 'review';
+  }
+  if (isSubmitPhase(phase)) {
+    return 'submissions';
+  }
+  if (isVotingPhase(phase)) {
+    return 'voting';
+  }
+  if (isDevelopPhase(phase)) {
+    return 'develop';
+  }
+  return 'results';
 }
 
 const DEFAULT_VOTER_COST_FIELD = 'budget';

@@ -1,4 +1,8 @@
-import { trackAdminSetProcess, trackAdminSetRubric } from '@op/analytics';
+import {
+  trackAdminSetProcess,
+  trackAdminSetRubric,
+  trackProcessLaunched,
+} from '@op/analytics';
 import { type TransactionType, db, eq } from '@op/db/client';
 import {
   type ProcessInstance,
@@ -38,7 +42,6 @@ import {
 } from './lockProcessInstance';
 import {
   type ProcessPhaseWithProfile,
-  phaseIdOf,
   reconcilePhases,
   toInstanceDataPhase,
 } from './phaseHelpers';
@@ -49,12 +52,14 @@ import type {
   DecisionInstanceData,
   DevelopPlaceholder,
   InstanceOverviewUpdate,
+  PhaseInstanceData,
   PhaseOverride,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
 import type { RubricTemplateSchema } from './types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 import { hasAboutText } from './utils/aboutText';
+import { resolvePhaseKind } from './utils/phaseSettings';
 
 /**
  * Updates a decision process instance.
@@ -201,10 +206,11 @@ export const updateDecisionInstance = async ({
       throw new ValidationError('Add a description before launching');
     }
 
+    const publishedPhases = isBeingPublished
+      ? await getPublishedPhases({ tx, instanceId, locked, saved })
+      : [];
     // A draft starts on its first phase, whatever its current phase still names.
-    const firstPhaseId = isBeingPublished
-      ? await getFirstPhaseId({ tx, instanceId, locked, saved })
-      : undefined;
+    const firstPhaseId = publishedPhases[0]?.phaseId;
 
     const [updatedInstance] = await tx
       .update(processInstances)
@@ -246,7 +252,7 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
-    return { ...saved, isBeingPublished };
+    return { ...saved, isBeingPublished, publishedPhases };
   });
 
   const profile = await getDecisionProfile(profileId);
@@ -254,6 +260,13 @@ export const updateDecisionInstance = async ({
   if (written.isBeingPublished) {
     await sendQueuedInvites(profileId);
     waitUntil(trackAdminSetProcess(user.id, instanceId));
+    waitUntil(
+      trackProcessLaunched(user.id, instanceId, {
+        owner_profile_id: existingInstance.ownerProfileId,
+        phase_count: written.publishedPhases.length,
+        phase_kinds: written.publishedPhases.map(resolvePhaseKind),
+      }),
+    );
   }
 
   if (rubricTemplate !== undefined) {
@@ -381,7 +394,7 @@ interface SavedInstanceData {
 }
 
 // Reuses the rows the save just wrote; reads them only when the save left phases alone.
-async function getFirstPhaseId({
+async function getPublishedPhases({
   tx,
   instanceId,
   locked,
@@ -391,17 +404,15 @@ async function getFirstPhaseId({
   instanceId: string;
   locked: LockedProcessInstance;
   saved: SavedInstanceData;
-}): Promise<string | undefined> {
+}): Promise<PhaseInstanceData[]> {
   if (saved.phases) {
-    const [first] = saved.phases;
-    return first && phaseIdOf(first);
+    return saved.phases.map(toInstanceDataPhase);
   }
 
-  const [first] = await getPhases({
+  return getPhases({
     instance: { id: instanceId, instanceData: locked.instanceData },
     db: tx,
   });
-  return first?.phaseId;
 }
 
 // Phases go to rows; instanceData keeps the phases it was created with.

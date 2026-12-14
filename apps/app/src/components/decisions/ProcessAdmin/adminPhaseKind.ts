@@ -4,9 +4,8 @@ import {
   getPhaseIndex,
   getPresetRules,
   isDevelopPhase,
-  isReviewPhase,
   isSubmitPhase,
-  isVotingPhase,
+  resolvePhaseKind,
 } from '@op/common/client';
 
 import type { ProcessAdminStatus } from './processAdminStatus';
@@ -34,20 +33,16 @@ const PRESET_BY_KIND: Record<AdminPhaseKind, PhaseRulesPreset> = {
   Results: 'results',
 };
 
+const KIND_BY_PRESET: Record<PhaseRulesPreset, AdminPhaseKind> = {
+  submissions: 'Collect',
+  review: 'Review',
+  develop: 'Develop',
+  voting: 'Vote',
+  results: 'Results',
+};
+
 export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
-  if (isReviewPhase(phase)) {
-    return 'Review';
-  }
-  if (isSubmitPhase(phase)) {
-    return 'Collect';
-  }
-  if (isVotingPhase(phase)) {
-    return 'Vote';
-  }
-  if (isDevelopPhase(phase)) {
-    return 'Develop';
-  }
-  return 'Results';
+  return KIND_BY_PRESET[resolvePhaseKind(phase)];
 }
 
 /** Submissions and Results return only for a process that lacks one, such as an older blank process. */
