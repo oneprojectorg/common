@@ -26,11 +26,14 @@ export type SmsKeyword = (typeof SMS_KEYWORDS)[number];
 
 export const SMS_COMMANDS_FEATURE_FLAG = 'sms-commands';
 
-// One inbound budget per phone number, shared by the Inngest pipeline
-// (period '1h') and the webhook's Redis window (3600 s). Each outbound
-// reply costs money, so both enforcement points use the same numbers.
 export const SMS_RATE_LIMIT_PER_NUMBER = 100;
 export const SMS_RATE_LIMIT_WINDOW_SECONDS = 60 * 60;
+
+const SMS_WEBHOOK_WINDOWS_PER_PIPELINE_HOUR = 2;
+const SMS_PIPELINE_FORWARD_ALLOWANCE = 10;
+export const SMS_PIPELINE_RATE_LIMIT_PER_NUMBER =
+  SMS_RATE_LIMIT_PER_NUMBER * SMS_WEBHOOK_WINDOWS_PER_PIPELINE_HOUR +
+  SMS_PIPELINE_FORWARD_ALLOWANCE;
 
 export const SMS_CARRIER_KEYWORD_TYPES = ['STOP', 'START', 'HELP'] as const;
 
