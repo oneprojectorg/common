@@ -285,7 +285,7 @@ export function ProcessSettingsForm({
               name="isPrivate"
               children={(field) => (
                 <ToggleRow
-                  label={t('decisions.openForLearningLabel')}
+                  label={t('decisions.openProcessLabel')}
                   description={t('decisions.processBuilder.visibilityOpenHint')}
                 >
                   <Switch

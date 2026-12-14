@@ -140,10 +140,10 @@ function DecisionOverviewContent({
   ) : null;
 
   // Header meta row: prefer the steward, fall back to the owner (same rule as
-  // DecisionListItem). "Open for learning" shows only for public processes;
-  // private processes hide the badge entirely.
+  // DecisionListItem). The "Open" badge shows only for Open processes; Closed
+  // processes hide it.
   const steward = instance.steward ?? instance.owner;
-  const isPublic = !instance.instanceData?.config?.isPrivate;
+  const isOpen = !instance.instanceData?.config?.isPrivate;
 
   // Same gate as StandardDecisionPage: the phase must accept proposals and
   // the viewer must have submit access.
@@ -164,7 +164,7 @@ function DecisionOverviewContent({
         headline={headline}
         subhead={subhead}
         steward={steward}
-        isPublic={isPublic}
+        isOpen={isOpen}
         instanceId={instanceId}
         decisionSlug={decisionSlug}
         canSubmitProposal={canSubmitProposal}
@@ -216,7 +216,7 @@ const OverviewHero = ({
   headline,
   subhead,
   steward,
-  isPublic,
+  isOpen,
   instanceId,
   decisionSlug,
   canSubmitProposal,
@@ -227,7 +227,7 @@ const OverviewHero = ({
   headline: string;
   subhead?: string;
   steward: ProcessInstance['steward'];
-  isPublic: boolean;
+  isOpen: boolean;
   instanceId: string;
   decisionSlug: string;
   canSubmitProposal: boolean;
@@ -289,7 +289,7 @@ const OverviewHero = ({
               </Header1>
             </GradientHeader>
           )}
-          {stewardName || isPublic ? (
+          {stewardName || isOpen ? (
             <div
               className={cn(
                 'flex flex-wrap items-center justify-center gap-x-2 gap-y-1',
@@ -328,7 +328,7 @@ const OverviewHero = ({
                   </span>
                 </span>
               ) : null}
-              {stewardName && isPublic ? (
+              {stewardName && isOpen ? (
                 <span
                   aria-hidden="true"
                   className={
@@ -338,10 +338,10 @@ const OverviewHero = ({
                   •
                 </span>
               ) : null}
-              {isPublic ? (
+              {isOpen ? (
                 <span className="flex items-center gap-1.5">
                   <LuBookOpen className="size-4" aria-hidden="true" />
-                  {t('decisions.openForLearningLabel')}
+                  {t('decisions.openProcessLabel')}
                 </span>
               ) : null}
             </div>
