@@ -143,7 +143,7 @@ afterEach(() => {
 });
 
 describe('handleUnknownSmsSignup', () => {
-  it('given a new number texts twice in quick succession, then each text queues its own run, one at a time', () => {
+  it('given a new number texts twice in quick succession, then neither text is dropped and their steps never run at once', () => {
     expect(handleUnknownSmsSignup.opts.debounce).toBeUndefined();
     expect(handleUnknownSmsSignup.opts.singleton).toBeUndefined();
     expect(handleUnknownSmsSignup.opts.concurrency).toEqual({
@@ -211,6 +211,42 @@ describe('handleUnknownSmsSignup', () => {
       }),
     );
     expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
+  });
+
+  it('given another run for the number created the account after this run read it as free, then the text is forwarded and no second welcome is sent', async () => {
+    const sendSms = unknownNumberWithProvider(
+      vi.fn<SendSms>().mockResolvedValue(accepted),
+    );
+    vi.mocked(getPhoneSignupState)
+      .mockResolvedValueOnce(free)
+      .mockResolvedValueOnce(confirmed(1));
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result, ctx } = await t.execute({
+      events: [
+        onLine({
+          from: FROM,
+          keyword: 'show',
+          authUserId: null,
+          messageSid: 'SM-second-text',
+        }),
+      ],
+      steps: [{ id: 'forward-confirmed-command', handler: () => ({}) }],
+    });
+
+    expect(result).toEqual({ message: 'known number, forwarded' });
+    expect(ctx.step.sendEvent).toHaveBeenCalledWith(
+      'forward-confirmed-command',
+      expect.objectContaining({
+        id: 'sms-inbound-SM-second-text-forward',
+        data: expect.objectContaining({
+          keyword: 'show',
+          authUserId: 'auth-user-1',
+        }),
+      }),
+    );
+    expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
+    expect(sendSms).not.toHaveBeenCalled();
   });
 
   it.each([
