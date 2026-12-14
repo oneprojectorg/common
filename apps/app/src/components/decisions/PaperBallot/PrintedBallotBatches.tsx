@@ -141,7 +141,7 @@ const BallotBatchRow = ({
             last: formatBallotSheetNumber(batch.lastBallotNumber),
           })}
         </p>
-        <p className="truncate text-sm text-muted-foreground">
+        <p className="text-sm wrap-anywhere text-muted-foreground">
           {batch.categoryName === null
             ? t('batchSummary', summary)
             : t.rich('batchSummaryWithCategory', {
