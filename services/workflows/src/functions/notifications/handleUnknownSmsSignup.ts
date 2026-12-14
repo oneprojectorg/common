@@ -37,7 +37,6 @@ import {
 
 const SMS_SIGNUP_FEATURE_FLAG = 'sms-signup';
 const MAX_REPLY_ATTEMPTS = 3;
-const DEBOUNCE_PERIOD = '5s';
 const REPLY_WINDOW_MS = PHONE_SIGNUP_REPLY_WINDOW_MINUTES * 60_000;
 const HELP_MESSAGE =
   "This number cannot sign you up. Text your group's decision number to get started. Reply STOP to unsubscribe. Msg&Data Rates May Apply.";
@@ -71,14 +70,9 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     id: 'handleUnknownSmsSignup',
     rateLimit: smsNumberRateLimit('event.data.from'),
     throttle: smsNumberThrottle('event.data.from'),
-    debounce: {
-      key: 'event.data.from',
-      period: DEBOUNCE_PERIOD,
-    },
-    singleton: {
-      key: 'event.data.from',
-      mode: 'skip',
-    },
+    // Queues each text instead of dropping it; a later run finds the account
+    // confirmed and forwards its text as a command.
+    concurrency: { key: 'event.data.from', limit: 1 },
   },
   // A confirmed number's texts never start this function; the webhook stamps
   // the account on the event. An event without the field still triggers it.
