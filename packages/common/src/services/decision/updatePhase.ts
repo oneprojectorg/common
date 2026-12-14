@@ -1,4 +1,4 @@
-import { trackAdminSetRubric, trackPhaseSaved } from '@op/analytics';
+import { trackPhaseSaved } from '@op/analytics';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
@@ -12,6 +12,7 @@ import {
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 
+import type { SchemaRef } from '../../schemaMapping/schema';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
@@ -223,19 +224,23 @@ const sendPhaseSaveEvents = ({
   saved: ProcessPhaseWithProfile;
   data?: PhaseDataUpdate;
 }): void => {
+  const formSchemaTypes: SchemaRef['type'][] = [];
+  if (data?.formSchemas !== undefined) {
+    formSchemaTypes.push('proposal');
+  }
+  if (data?.rubricTemplate != null) {
+    formSchemaTypes.push('review');
+  }
+
   waitUntil(
     trackPhaseSaved(user.id, processInstanceId, {
       phase_id: phaseIdOf(saved),
       phase_kind: resolvePhaseKind(saved.data),
       has_dates:
         saved.data.startDate !== undefined && saved.data.endDate !== undefined,
-      has_rubric: saved.data.rubricTemplate !== undefined,
+      form_schema_types: formSchemaTypes,
     }),
   );
-
-  if (data?.rubricTemplate != null) {
-    waitUntil(trackAdminSetRubric(user.id, processInstanceId));
-  }
 };
 
 /** Every member of the decision may review in the phase while it is current. */
