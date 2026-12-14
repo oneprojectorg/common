@@ -69,8 +69,6 @@ type SignupContext = {
   sawConsentTerms?: boolean;
 };
 
-type ConfirmedAccount = { authUserId: string; profileId?: string | null };
-
 export const handleUnknownSmsSignup = inngest.createFunction(
   {
     id: 'handleUnknownSmsSignup',
@@ -305,7 +303,7 @@ const handleConfirmedNumber = async ({
 }: {
   step: StepTools;
   inbound: InboundSms;
-  account: ConfirmedAccount;
+  account: { authUserId: string; profileId: string | null };
 }) => {
   if (inbound.authUserId !== null) {
     logger.info('Inbound SMS from a known number, skipping signup flow', {
@@ -326,7 +324,7 @@ const forwardToConfirmedAccount = async ({
 }: {
   step: StepTools;
   inbound: InboundSms;
-  account: ConfirmedAccount;
+  account: { authUserId: string };
 }) => {
   if (isBareSignupCode(inbound)) {
     logger.info('Confirmation-code reply not forwarded as a command');
@@ -338,7 +336,7 @@ const forwardToConfirmedAccount = async ({
     data: { ...inbound, code: null, authUserId: account.authUserId },
   });
   logger.info('Inbound SMS confirmed after receipt, forwarded', {
-    profileId: account.profileId,
+    authUserId: account.authUserId,
   });
   return { message: 'known number, forwarded' };
 };

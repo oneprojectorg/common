@@ -2,8 +2,13 @@ import { db, eq } from '@op/db/client';
 import { authUsers } from '@op/db/schema';
 import { logger } from '@op/logging';
 import { createSBServiceClient } from '@op/supabase/server';
+import {
+  type AuthError,
+  isAuthRetryableFetchError,
+} from '@supabase/supabase-js';
 import { z } from 'zod';
 
+import { CommonError } from '../../utils/error';
 import { type PhoneNumber, toGoTruePhoneFormat } from '../notification/schemas';
 
 export type PhoneAccountCreation =
@@ -33,14 +38,13 @@ export const createConfirmedPhoneAccount = async ({
     .where(eq(authUsers.phone, toGoTruePhoneFormat(phone)))
     .limit(1);
 
-  // A retry of the text that created the account finds its own stamp and
-  // reports `created` again, so the caller still runs the follow-ups.
-  if (
-    existing?.phoneConfirmedAt &&
-    signupStampSchema.safeParse(existing.rawAppMetaData).data
-      ?.sms_signup_message_sid !== signupMessageSid
-  ) {
-    return { status: 'already_confirmed', authUserId: existing.id };
+  if (existing?.phoneConfirmedAt) {
+    const stamp = signupStampSchema.safeParse(existing.rawAppMetaData).data;
+    // A retry of the text that created the account finds its own stamp and
+    // reports `created` again, so the caller still runs the follow-ups.
+    return stamp?.sms_signup_message_sid === signupMessageSid
+      ? { status: 'created', authUserId: existing.id }
+      : { status: 'already_confirmed', authUserId: existing.id };
   }
 
   if (existing) {
@@ -49,6 +53,7 @@ export const createConfirmedPhoneAccount = async ({
       { phone_confirm: true, app_metadata: appMetadata },
     );
     if (error || !data.user) {
+      assertGoTrueRefusal(error);
       logger.warn('GoTrue refused to confirm an existing phone account', {
         code: error?.code,
         status: error?.status,
@@ -65,6 +70,7 @@ export const createConfirmedPhoneAccount = async ({
   });
 
   if (error || !data.user) {
+    assertGoTrueRefusal(error);
     logger.warn('GoTrue refused to create a confirmed phone account', {
       code: error?.code,
       status: error?.status,
@@ -73,4 +79,17 @@ export const createConfirmedPhoneAccount = async ({
   }
 
   return { status: 'created', authUserId: data.user.id };
+};
+
+// GoTrue can commit the user and still fail the response; throwing lets the
+// caller's retry find the stamped account instead of reporting a refusal.
+const assertGoTrueRefusal = (error: AuthError | null) => {
+  if (
+    error &&
+    (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500)
+  ) {
+    throw new CommonError(
+      `GoTrue failed while creating a phone account (status ${error.status})`,
+    );
+  }
 };
