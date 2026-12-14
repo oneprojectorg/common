@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { afterAll, vi } from 'vitest';
 
 /**
  * Browser APIs that jsdom lacks and that app dependencies call on their own
@@ -27,4 +27,9 @@ if (typeof window !== 'undefined') {
       disconnect() {}
     },
   );
+
+  // `input-otp` syncs its selection on 0/10/50ms timers it never clears. Let
+  // them fire before jsdom tears down `window`, or React throws
+  // "window is not defined" as an unhandled error and fails the run.
+  afterAll(() => new Promise((resolve) => setTimeout(resolve, 100)));
 }
