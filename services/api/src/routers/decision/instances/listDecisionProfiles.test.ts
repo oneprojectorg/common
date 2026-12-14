@@ -757,7 +757,10 @@ describeDecisionAccessTierGating('listDecisionProfiles', {
 
       const caller = await callers.networkJwt(setup.userEmail);
 
-      const result = await caller.decision.listDecisionProfiles({ limit: 10 });
+      const result = await caller.decision.listDecisionProfiles({
+        limit: 10,
+        ownerProfileId: setup.organization.profileId,
+      });
       expect(result.items).toBeDefined();
     },
   ),

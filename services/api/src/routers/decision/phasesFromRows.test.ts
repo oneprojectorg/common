@@ -426,7 +426,9 @@ describe('with instanceData.phases empty', () => {
     await leaveOnlyRows(testData, instanceId);
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
-    const list = await caller.decision.listDecisionProfiles({});
+    const list = await caller.decision.listDecisionProfiles({
+      ownerProfileId: setup.organization.profileId,
+    });
     const listed = list.items.find(
       (item) => item.processInstance.id === instanceId,
     );
