@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   buildProposalRow,
   buildVoteAggregation,
-} from '../../../../testing/helpers/proposalRows';
-import { getPipelineMetadata } from './getPipelineMetadata';
-import { executeSelectionPipeline } from './pipelineEngine';
+} from '../../../../../testing/helpers/proposalRows';
+import { getPipelineMetadata } from '../getPipelineMetadata';
+import { executeSelectionPipeline } from '../pipelineEngine';
+import type { ExecutionContext } from '../types';
 import { rankedChoiceBudgetPipeline } from './rankedChoiceBudgetPipeline';
-import type { ExecutionContext } from './types';
 
 interface Seed {
   id: string;

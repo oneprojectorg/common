@@ -48,6 +48,30 @@ describe('getVotingMethodPatch', () => {
     });
   });
 
+  it('ranks the ballot for stack rank and keeps the saved votes per person', () => {
+    expect(
+      getVotingMethodPatch({
+        method: 'rank',
+        savedRules: {
+          voting: { voterBudget: 500, voterCostField: 'cost' },
+        },
+      }),
+    ).toEqual({
+      voting: {
+        maxVotesPerMember: undefined,
+        voterBudget: undefined,
+        voterCostField: undefined,
+        ranked: true,
+      },
+    });
+    expect(
+      getVotingMethodPatch({
+        method: 'rank',
+        savedRules: { voting: { submit: true, maxVotesPerMember: 3 } },
+      }).voting,
+    ).toMatchObject({ maxVotesPerMember: 3, ranked: true });
+  });
+
   it('brings back every saved setting when the saved method is picked again', () => {
     expect(
       getVotingMethodPatch({

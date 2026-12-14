@@ -1,6 +1,15 @@
-import type { SelectionPipeline } from './types';
+import { isDeepStrictEqual } from 'node:util';
 
-export const rankedChoiceBudgetPipeline: SelectionPipeline = {
+import type { PhaseRules } from '../../schemas/types';
+import { isRankedVoting } from '../../utils/phaseSettings';
+import type { SelectionPipeline } from '../types';
+
+interface RankedChoicePhase {
+  rules?: Pick<PhaseRules, 'voting'>;
+  selectionPipeline?: SelectionPipeline;
+}
+
+export const rankedChoicePipeline: SelectionPipeline = {
   version: '1.0.0',
   blocks: [
     {
@@ -38,11 +47,27 @@ export const rankedChoiceBudgetPipeline: SelectionPipeline = {
         { field: 'createdAt', order: 'asc' },
       ],
     },
-    {
-      id: 'fit-budget',
-      type: 'budget',
-      name: 'Accept proposals while the budget lasts',
-      budget: { variable: 'budget' },
-    },
   ],
 };
+
+/** Attached only to a phase with no pipeline and removed only while unchanged, so a composed pipeline stays. */
+export function getRankedChoicePipelineChange({
+  before,
+  after,
+}: {
+  before: RankedChoicePhase;
+  after: RankedChoicePhase;
+}): 'attach' | 'remove' | undefined {
+  const isRanked = isRankedVoting(after);
+
+  if (isRanked === isRankedVoting(before)) {
+    return undefined;
+  }
+  if (isRanked) {
+    return after.selectionPipeline === undefined ? 'attach' : undefined;
+  }
+
+  return isDeepStrictEqual(after.selectionPipeline, rankedChoicePipeline)
+    ? 'remove'
+    : undefined;
+}
