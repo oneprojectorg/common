@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { ProposalFilter } from '@op/api/encoders';
+import { type DecisionAccess, ProposalFilter } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   type ResultsDisplay,
@@ -45,6 +45,7 @@ import {
 } from '../ProcessSurveyModal';
 import { ProposalListSkeleton } from '../ProposalListSkeleton';
 import { ProposalsList } from '../ProposalsList';
+import { ResultsExportAction } from '../ResultsExportAction';
 import { ResultsList } from '../ResultsList';
 import { ResultsStats } from '../ResultsStats';
 
@@ -52,6 +53,8 @@ import { ResultsStats } from '../ResultsStats';
 interface ResultsPageInstance {
   name: string;
   description: string | null;
+  currentStateId?: string | null;
+  access?: DecisionAccess | null;
   process?: {
     description: string | null;
   } | null;
@@ -277,6 +280,14 @@ function ResultsPageContent({
                     decisionSlug={decisionSlug}
                     processCurrency={processCurrency}
                     display={display}
+                    action={
+                      instance.access?.admin && instance.currentStateId ? (
+                        <ResultsExportAction
+                          processInstanceId={instanceId}
+                          phaseId={instance.currentStateId}
+                        />
+                      ) : null
+                    }
                   />
                 </Suspense>
               </APIErrorBoundary>

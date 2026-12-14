@@ -21,6 +21,7 @@ import {
   EmptyTitle,
 } from '@op/sense/Empty';
 import { StatusBadge } from '@op/sense/StatusBadge';
+import type { ReactNode } from 'react';
 import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -39,6 +40,7 @@ export const ResultsList = ({
   decisionSlug,
   processCurrency,
   display,
+  action,
 }: {
   slug: string;
   instanceId: string;
@@ -47,6 +49,8 @@ export const ResultsList = ({
   /** Decision profile slug for building proposal links in the new route structure */
   decisionSlug?: string;
   display: ResultsDisplay;
+  /** A control beside the heading, shown only when there are results. Omit for none. */
+  action?: ReactNode;
 }) => {
   const t = useTranslations();
   const openInSheet = useOpenProposalInSheet();
@@ -73,6 +77,7 @@ export const ResultsList = ({
       heading={t('decisions.proposals.selectedProposalCount', {
         count: total,
       })}
+      action={action}
     >
       {isCountedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
