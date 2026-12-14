@@ -165,7 +165,7 @@ function handleMultiuse() {
   );
 
   // Add missing dependencies to root package.json and the workspace overrides
-  missingInRoot.forEach(({ dep, versions }) => {
+  const catalogEntries = missingInRoot.map(({ dep, versions }) => {
     // Choose the most common version found across workspaces, or the first one if tied.
     const mostCommonVersion = versions.reduce((a, b, _i, arr) =>
       arr.filter((v) => v === a).length >= arr.filter((v) => v === b).length
@@ -178,17 +178,19 @@ function handleMultiuse() {
       rootPackageJson.devDependencies = {};
     }
 
-    // Add the dependency to root devDependencies with the chosen version.
-    rootPackageJson.devDependencies[dep] = mostCommonVersion;
+    // The chosen version goes into the catalog; root devDependencies refer to it.
+    rootPackageJson.devDependencies[dep] = 'catalog:';
+
+    return { dep, version: mostCommonVersion };
   });
 
   // Write updated root package.json
   fs.writeFileSync(
     rootPackageJsonPath,
-    JSON.stringify(rootPackageJson, null, 2),
+    `${JSON.stringify(rootPackageJson, null, 2)}\n`,
   );
 
-  addWorkspaceOverrides(missingInRoot.map(({ dep }) => dep));
+  addWorkspaceCatalogOverrides(catalogEntries);
 
   // Print results
   console.log('Multiuse dependencies:');
@@ -202,20 +204,22 @@ function handleMultiuse() {
   });
 
   console.log(
-    '\nAdded to root package.json devDependencies and pnpm-workspace.yaml overrides:',
+    '\nAdded to root package.json devDependencies and pnpm-workspace.yaml catalog and overrides:',
   );
-  missingInRoot.forEach(({ dep }) => {
-    const addedVersion = rootPackageJson.devDependencies[dep];
-
-    console.log(`${dep}: ${addedVersion}`);
+  catalogEntries.forEach(({ dep, version }) => {
+    console.log(`${dep}: ${version}`);
   });
 }
 
-// Adds a `$dep` override for each dependency, so every workspace uses the
-// version of `dep` resolved at the root. Edits lines instead of dumping the
-// parsed YAML, because a dump drops the comments in pnpm-workspace.yaml.
-function addWorkspaceOverrides(deps: string[]) {
-  if (deps.length === 0) {
+// Puts each dependency's version in the default catalog and points its
+// override at the catalog, so every workspace uses the catalog version. An
+// existing catalog entry is kept and an existing override is replaced. Edits
+// lines instead of dumping the parsed YAML, because a dump drops the comments
+// in pnpm-workspace.yaml.
+function addWorkspaceCatalogOverrides(
+  entries: { dep: string; version: string }[],
+) {
+  if (entries.length === 0) {
     return;
   }
 
@@ -224,37 +228,93 @@ function addWorkspaceOverrides(deps: string[]) {
     .trimEnd()
     .split('\n');
 
-  if (!lines.includes('overrides:')) {
-    lines.push('overrides:');
-  }
-
-  const overridesIndex = lines.indexOf('overrides:');
-  const nextTopLevelIndex = lines.findIndex(
-    (line, index) => index > overridesIndex && /^[^\s#]/.test(line),
-  );
-  const overridesEndIndex =
-    nextTopLevelIndex === -1 ? lines.length : nextTopLevelIndex;
-  const newEntries: string[] = [];
-
-  for (const dep of deps) {
-    const entry = `  '${dep}': $${dep}`;
-    const existingIndex = lines.findIndex(
-      (line, index) =>
-        index > overridesIndex &&
-        index < overridesEndIndex &&
-        getOverrideKey(line) === dep,
-    );
-
-    if (existingIndex === -1) {
-      newEntries.push(entry);
-    } else {
-      lines[existingIndex] = entry;
+  for (const { dep, version } of entries) {
+    if (findBlockEntryIndex({ lines, block: 'catalog:', key: dep }) === -1) {
+      setBlockEntry({
+        lines,
+        block: 'catalog:',
+        key: dep,
+        entry: `  '${dep}': '${version}'`,
+      });
     }
-  }
 
-  lines.splice(overridesIndex + 1, 0, ...newEntries);
+    setBlockEntry({
+      lines,
+      block: 'overrides:',
+      key: dep,
+      entry: `  '${dep}': 'catalog:'`,
+    });
+  }
 
   fs.writeFileSync('pnpm-workspace.yaml', `${lines.join('\n')}\n`);
+}
+
+// Replaces the line for `key` in the top-level `block` mapping, or adds it at
+// the end of the block. Adds the block when it is missing.
+function setBlockEntry({
+  lines,
+  block,
+  key,
+  entry,
+}: {
+  lines: string[];
+  block: string;
+  key: string;
+  entry: string;
+}) {
+  const existingIndex = findBlockEntryIndex({ lines, block, key });
+
+  if (existingIndex !== -1) {
+    lines[existingIndex] = entry;
+
+    return;
+  }
+
+  if (!lines.includes(block)) {
+    lines.push(block);
+  }
+
+  lines.splice(getBlockEndIndex({ lines, block }), 0, entry);
+}
+
+function findBlockEntryIndex({
+  lines,
+  block,
+  key,
+}: {
+  lines: string[];
+  block: string;
+  key: string;
+}) {
+  const blockIndex = lines.indexOf(block);
+
+  if (blockIndex === -1) {
+    return -1;
+  }
+
+  const blockEndIndex = getBlockEndIndex({ lines, block });
+
+  return lines.findIndex(
+    (line, index) =>
+      index > blockIndex &&
+      index < blockEndIndex &&
+      getOverrideKey(line) === key,
+  );
+}
+
+function getBlockEndIndex({
+  lines,
+  block,
+}: {
+  lines: string[];
+  block: string;
+}) {
+  const blockIndex = lines.indexOf(block);
+  const nextTopLevelIndex = lines.findIndex(
+    (line, index) => index > blockIndex && /^[^\s#]/.test(line),
+  );
+
+  return nextTopLevelIndex === -1 ? lines.length : nextTopLevelIndex;
 }
 
 // Reads the key of an indented `key: value` line; the key can be unquoted,
