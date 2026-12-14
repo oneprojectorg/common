@@ -147,7 +147,7 @@ describe.concurrent('completeEndedDecisions', () => {
     await expect(readUpdatedAt(instanceId)).resolves.toBe(completedAt);
   });
 
-  it('given a failed final result run, then the sweep holds the decision published until a successful one lands', async ({
+  it('given a failed final result run, then the sweep reruns the results and completes the decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -167,28 +167,25 @@ describe.concurrent('completeEndedDecisions', () => {
     expect(advanced).toMatchObject({ conflict: false });
     await setPhaseEndDate(instanceId, 'final', PAST);
 
-    // What a crashed processResults run leaves behind (it stamps its own
-    // failure row and onPhaseAdvanced swallows the error).
     await db.insert(decisionProcessResults).values({
       processInstanceId: instanceId,
       success: false,
       errorMessage: 'simulated pipeline failure',
+      executedAt: new Date(Date.now() - 1000).toISOString(),
     });
 
-    const held = await completeEndedDecisions();
-    expect(held.failed).toBe(0);
-    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+    const result = await completeEndedDecisions();
 
-    // A later retry writes a successful row; the next sweep completes.
-    await db.insert(decisionProcessResults).values({
-      processInstanceId: instanceId,
-      success: true,
-      executedAt: new Date(Date.now() + 1000).toISOString(),
-    });
-
-    const completed = await completeEndedDecisions();
-    expect(completed.failed).toBe(0);
+    expect(
+      result.errors.filter((e) => e.processInstanceId === instanceId),
+    ).toEqual([]);
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+    const latest = await db.query.decisionProcessResults.findFirst({
+      where: { processInstanceId: instanceId },
+      orderBy: { executedAt: 'desc' },
+      columns: { success: true },
+    });
+    expect(latest?.success).toBe(true);
   });
 
   it('given a decision stuck in an earlier phase, then it stays published even though the last phase dates have passed', async ({

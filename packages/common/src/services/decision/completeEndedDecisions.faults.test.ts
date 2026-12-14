@@ -3,6 +3,7 @@ import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
+  decisionProcessResults,
   processInstances,
   processPhases,
 } from '@op/db/schema';
@@ -13,6 +14,7 @@ import * as decisionCache from './decisionCache';
 import * as hasPendingSelectionModule from './hasPendingSelection';
 import * as lockProcessInstanceModule from './lockProcessInstance';
 import { listPhases, phaseIdOf } from './phaseHelpers';
+import * as processResultsModule from './processResults';
 
 const HELD_SCHEMA = (id: string, name: string) => ({
   id,
@@ -159,5 +161,54 @@ describe('completeEndedDecisions fault paths', () => {
       error: 'Simulated lock failure',
     });
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+  });
+
+  it('given a failed final result run whose rerun fails too, then the sweep reports it failed, keeps it published and retries on the next run', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, finalRow } = await makeHeldEndedDecision(
+      testData,
+      'results-retry',
+      'Results Retry',
+    );
+
+    const original = processResultsModule.processResults;
+    const resultsSpy = vi
+      .spyOn(processResultsModule, 'processResults')
+      .mockImplementation(async (args) => {
+        if (args.processInstanceId === instanceId) {
+          throw new Error('Simulated results failure');
+        }
+        return original(args);
+      });
+    const holdSpy = releaseHoldForOnly(instanceId);
+    onTestFinished(() => {
+      resultsSpy.mockRestore();
+      holdSpy.mockRestore();
+    });
+    await db.insert(decisionProcessResults).values({
+      processInstanceId: instanceId,
+      success: false,
+      errorMessage: 'simulated pipeline failure',
+    });
+    await endPhase(finalRow);
+
+    const failed = await completeEndedDecisions();
+
+    expect(failed.errors).toContainEqual({
+      processInstanceId: instanceId,
+      error: 'Simulated results failure',
+    });
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+
+    resultsSpy.mockRestore();
+    const retried = await completeEndedDecisions();
+
+    expect(
+      retried.errors.filter((e) => e.processInstanceId === instanceId),
+    ).toEqual([]);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 });

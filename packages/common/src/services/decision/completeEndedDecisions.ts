@@ -6,6 +6,7 @@ import { invalidateDecisionInstance } from './decisionCache';
 import { hasPendingSelection } from './hasPendingSelection';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
 import { lockProcessInstance } from './lockProcessInstance';
+import { processResults } from './processResults';
 import { isDecisionComplete } from './utils/decisionCompletion';
 
 export interface CompleteEndedDecisionsResult {
@@ -109,18 +110,21 @@ const completeDecisionWithLock = ({
       return false;
     }
 
-    // A failed final result run leaves an unsuccessful row as its latest
-    // trace (processResults stamps its own failure row, and onPhaseAdvanced
-    // swallows the error). Completing then would make the decision terminal
-    // with no readable results, so stay published until a retry or an admin
-    // writes a successful row.
     const latestResult = await tx.query.decisionProcessResults.findFirst({
       where: { processInstanceId: instanceId },
       orderBy: { executedAt: 'desc' },
       columns: { success: true },
     });
     if (latestResult?.success === false) {
-      return false;
+      await processResults({
+        processInstanceId: instanceId,
+        tx,
+        instance: {
+          id: instanceId,
+          instanceData: locked.instanceData,
+          currentStateId,
+        },
+      });
     }
 
     const [completed] = await tx
