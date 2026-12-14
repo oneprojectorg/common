@@ -26,11 +26,7 @@ import { logger } from '@op/logging';
 import type { GetStepTools } from 'inngest';
 
 import { remainingReplyWindow } from './replyWindow';
-import {
-  SMS_THROTTLE_LIMIT,
-  SMS_THROTTLE_PERIOD,
-  smsNumberRateLimit,
-} from './smsInboundLimits';
+import { smsNumberRateLimit, smsNumberThrottle } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
   SMS_UNAVAILABLE_RESULT,
@@ -73,10 +69,7 @@ export const handleUnknownSmsSignup = inngest.createFunction(
   {
     id: 'handleUnknownSmsSignup',
     rateLimit: smsNumberRateLimit('event.data.from'),
-    throttle: {
-      limit: SMS_THROTTLE_LIMIT,
-      period: SMS_THROTTLE_PERIOD,
-    },
+    throttle: smsNumberThrottle('event.data.from'),
     debounce: {
       key: 'event.data.from',
       period: DEBOUNCE_PERIOD,
