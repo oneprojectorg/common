@@ -46,7 +46,6 @@ const listDecisionProfiles = ({
 const suspenseQueries = {
   decision: {
     listDecisionProfiles,
-    getFirstProcessPrompt: () => ({ isEligible: false }),
   },
 };
 
@@ -78,6 +77,10 @@ vi.mock('@/utils/UserProvider', () => ({
 
 vi.mock('@op/hooks', () => ({
   useInfiniteScroll: () => ({ ref: vi.fn(), shouldShowTrigger: false }),
+}));
+
+vi.mock('../FirstProcess/FirstProcessCard', () => ({
+  FirstProcessCard: () => <div>Create a process card</div>,
 }));
 
 vi.mock('../DecisionListItem', () => ({
@@ -137,5 +140,12 @@ describe('AllDecisions', () => {
         .getAttribute('aria-selected'),
     ).toBe('true');
     expect(screen.getByText('Draft Fund')).toBeTruthy();
+  });
+
+  it('offers the create card in Drafts to someone with no drafts', () => {
+    decisions = ALL_DECISIONS.filter(({ status }) => status !== 'draft');
+    renderAllDecisions('drafts');
+
+    expect(screen.getByText('Create a process card')).toBeTruthy();
   });
 });

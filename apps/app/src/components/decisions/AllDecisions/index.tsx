@@ -130,32 +130,24 @@ const AllDecisionsTabs = () => {
   const [tab, setTab] = useQueryState('tab');
   const canCreate = useFeatureFlag('new_process_admin_enabled');
 
-  const [
-    [
-      { items: drafts },
-      { items: active },
-      { items: completed },
-      firstProcessPrompt,
-    ],
-  ] = trpc.useSuspenseQueries((q) => [
-    q.decision.listDecisionProfiles({
-      limit: 1,
-      status: [ProcessStatus.DRAFT],
-    }),
-    q.decision.listDecisionProfiles({
-      limit: 1,
-      status: [ProcessStatus.PUBLISHED],
-    }),
-    q.decision.listDecisionProfiles({
-      limit: 1,
-      status: [ProcessStatus.COMPLETED],
-    }),
-    q.decision.getFirstProcessPrompt(),
-  ]);
+  const [[{ items: drafts }, { items: active }, { items: completed }]] =
+    trpc.useSuspenseQueries((q) => [
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.DRAFT],
+      }),
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.PUBLISHED],
+      }),
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.COMPLETED],
+      }),
+    ]);
 
   const hasDrafts = drafts.length > 0;
-  const showsFirstProcess =
-    !hasDrafts && canCreate && firstProcessPrompt.isEligible;
+  const showsFirstProcess = !hasDrafts && canCreate;
   const hasDraftsTab = hasDrafts || showsFirstProcess;
   const defaultTab =
     hasDraftsTab && active.length === 0 && completed.length === 0
