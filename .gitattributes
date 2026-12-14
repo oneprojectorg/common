@@ -1,0 +1,2 @@
+# Drizzle writes these; collapse them in GitHub PR diffs (each is ~460 KB).
+services/db/migrations/*/snapshot.json linguist-generated=true
