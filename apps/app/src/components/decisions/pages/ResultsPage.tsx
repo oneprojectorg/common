@@ -37,6 +37,7 @@ import {
   FinalPhaseSubmissionSuccessDialog,
   QUERY_PARAM as RESULTS_LIVE_QUERY_PARAM,
 } from '../FinalPhaseSubmissionSuccessDialog';
+import { HowResultsWereCountedButton } from '../HowResultsWereCountedButton';
 import { MyBallot, NoVoteFound } from '../MyBallot';
 import {
   ProcessSurveyModal,
@@ -217,6 +218,16 @@ function ResultsPageContent({
             hasImage={hasHeroImage}
             showTranslateLink={false}
           />
+
+          {/* Optional: the list below reports a failed results query. */}
+          <APIErrorBoundary fallbacks={{ default: () => null }}>
+            <Suspense fallback={null}>
+              <HowResultsWereCountedButton
+                instanceId={instanceId}
+                className="self-center"
+              />
+            </Suspense>
+          </APIErrorBoundary>
 
           {['cowop', 'one-project'].includes(profileSlug) ? (
             <DecisionActionBar
