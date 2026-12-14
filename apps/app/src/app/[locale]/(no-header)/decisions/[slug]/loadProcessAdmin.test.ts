@@ -19,8 +19,8 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const member = { authUserId: 'auth-user-1', isAnonymous: false };
-const guest = { authUserId: 'auth-guest-1', isAnonymous: true };
+const member = { isAnonymous: false };
+const guest = { isAnonymous: true };
 
 const decisionFor = (access?: { admin: boolean; read?: boolean }) => ({
   decisionProfile: { processInstance: { access } },

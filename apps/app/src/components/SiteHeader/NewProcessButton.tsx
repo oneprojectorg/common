@@ -22,7 +22,6 @@ export const NewProcessButton = () => {
       variant="default"
       size={isMobile ? 'icon' : 'default'}
       aria-label={isMobile ? label : undefined}
-      data-testid="create-decision-process-wizard"
       onClick={() => {
         saveWizardOrigin(pathname);
         router.push(WIZARD_PATH);

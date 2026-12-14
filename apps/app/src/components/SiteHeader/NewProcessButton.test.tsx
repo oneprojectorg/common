@@ -46,7 +46,7 @@ describe('NewProcessButton', () => {
 
   it('opens the wizard and remembers where from', async () => {
     renderButton();
-    await userEvent.click(screen.getByTestId('create-decision-process-wizard'));
+    await userEvent.click(screen.getByRole('button', { name: 'New process' }));
 
     expect(saveWizardOrigin).toHaveBeenCalledWith('/org/acme');
     expect(push).toHaveBeenCalledWith('/en/decisions/new');

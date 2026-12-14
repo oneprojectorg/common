@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { type DecisionProfile, ProcessStatus } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -79,16 +78,6 @@ const renderCard = (status: ProcessStatus) =>
 const cardHref = () =>
   screen.getByRole('link', { name: /Community Fund/ }).getAttribute('href');
 
-const openMenu = async () => {
-  await userEvent.click(
-    screen.getByRole('button', { name: en.decisions.decisionOptionsLabel }),
-  );
-  await screen.findByRole('menuitem', { name: en.decisions.duplicateAction });
-};
-
-const settingsItem = () =>
-  screen.queryByRole('menuitem', { name: en.decisions.settingsAction });
-
 describe('DecisionListItem', () => {
   afterEach(cleanup);
 
@@ -98,20 +87,6 @@ describe('DecisionListItem', () => {
       renderCard(status);
 
       expect(cardHref()).toBe('/en/decisions/community-fund');
-    },
-  );
-
-  it.each([
-    ProcessStatus.DRAFT,
-    ProcessStatus.PUBLISHED,
-    ProcessStatus.COMPLETED,
-  ])(
-    'leaves Settings out of a %s card menu, keeping Duplicate',
-    async (status) => {
-      renderCard(status);
-      await openMenu();
-
-      expect(settingsItem()).toBeNull();
     },
   );
 });

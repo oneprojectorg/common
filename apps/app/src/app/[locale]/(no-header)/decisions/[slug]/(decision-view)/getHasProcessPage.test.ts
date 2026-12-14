@@ -15,7 +15,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => ({ value: '1' }) }),
 }));
 
-const member = { authUserId: 'auth-user-1', isAnonymous: false };
+const member = { isAnonymous: false };
 
 describe('getHasProcessPage', () => {
   beforeEach(() => {
