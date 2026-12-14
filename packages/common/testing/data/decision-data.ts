@@ -348,6 +348,8 @@ export interface CreateDecisionInstanceOptions {
    * admin reorders and deletes stored phases only.
    */
   storePhaseRows?: boolean;
+  /** Marks the process Closed. Omit for an Open process. */
+  isPrivate?: boolean;
 }
 
 export interface CreateDecisionInstanceResult {
@@ -385,6 +387,7 @@ export async function createDecisionInstance(
     rubricTemplate,
     phaseSettings,
     storePhaseRows = false,
+    isPrivate,
   } = opts;
 
   const instanceSlug = slug ?? `test-instance-${randomUUID()}`;
@@ -411,6 +414,7 @@ export async function createDecisionInstance(
     templateName: schema.name,
     templateDescription: schema.description,
     rubricTemplate,
+    ...(isPrivate == null ? {} : { config: { isPrivate } }),
     phases: schema.phases.map((phase, index) => ({
       phaseId: phase.id,
       name: phase.name,

@@ -157,6 +157,7 @@ export class SmsCommandFixture {
     enrolment,
     votingRules,
     ownerIsAdmin = false,
+    isPrivate,
   }: {
     owner: FixtureAccount;
     proposalTitles: Array<string | FixtureProposal>;
@@ -166,6 +167,8 @@ export class SmsCommandFixture {
     votingRules?: FixtureVotingRules;
     /** Grant the owner the decision's admin role, as the web creator gets; the default leaves them a plain member. */
     ownerIsAdmin?: boolean;
+    /** Marks the decision Closed. Omit for an Open decision. */
+    isPrivate?: boolean;
   }) {
     const rules = { ...votingRules, ...(enrolment ? { enrolment } : {}) };
     const schema =
@@ -184,6 +187,7 @@ export class SmsCommandFixture {
       name,
       schema,
       grantAdminAccess: ownerIsAdmin,
+      isPrivate,
     });
     this.profileIds.push(profileId);
     // Cleanups run last-registered first, so this runs before the owner's account

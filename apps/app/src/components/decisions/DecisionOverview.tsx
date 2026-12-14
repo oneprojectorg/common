@@ -19,7 +19,7 @@ import { Spinner } from '@op/sense/Spinner';
 import { cn } from '@op/sense/lib/utils';
 import he from 'he';
 import type { ReactNode } from 'react';
-import { LuBookOpen, LuTriangleAlert } from 'react-icons/lu';
+import { LuGlobe, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
@@ -140,8 +140,7 @@ function DecisionOverviewContent({
   ) : null;
 
   // Header meta row: prefer the steward, fall back to the owner (same rule as
-  // DecisionListItem). The "Open" badge shows only for Open processes; Closed
-  // processes hide it.
+  // DecisionListItem).
   const steward = instance.steward ?? instance.owner;
   const isOpen = !instance.instanceData?.config?.isPrivate;
 
@@ -340,7 +339,7 @@ const OverviewHero = ({
               ) : null}
               {isOpen ? (
                 <span className="flex items-center gap-1.5">
-                  <LuBookOpen className="size-4" aria-hidden="true" />
+                  <LuGlobe className="size-4" aria-hidden="true" />
                   {t('decisions.openProcessLabel')}
                 </span>
               ) : null}

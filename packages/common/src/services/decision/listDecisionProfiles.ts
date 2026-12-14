@@ -21,7 +21,7 @@ import {
   OPEN_DECISION_VIEWER_GRANT,
   getNormalizedDirectPermissions,
   getNormalizedRoles,
-  isOpenProcessInstance,
+  openProcessInstanceCondition,
   listCurrentPhaseRoles,
 } from '../access';
 import { resolveProfilePhasesForAll } from './instancePhases';
@@ -117,7 +117,7 @@ export const listDecisionProfiles = async ({
               db
                 .select({ profileId: processInstances.profileId })
                 .from(processInstances)
-                .where(isOpenProcessInstance()),
+                .where(openProcessInstanceCondition()),
             ),
           ),
           cursorCondition,

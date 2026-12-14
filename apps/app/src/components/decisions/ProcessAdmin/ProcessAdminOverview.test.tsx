@@ -1542,7 +1542,7 @@ describe('ProcessAdminOverview', () => {
 
     expect(
       screen.getByText(
-        "It's open. Anyone signed in to Common can find it in their processes.",
+        "It's open. Anyone signed in to Common can find it in the process list.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Baseline saved/)).toBeNull();

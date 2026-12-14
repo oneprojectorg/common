@@ -22,7 +22,10 @@ import {
   resolveAccessUserIds,
 } from './cacheKeys';
 import { getCurrentPhaseRoles } from './currentPhaseAccess';
-import { getOpenDecisionViewerGrants } from './openDecisionAccess';
+import {
+  getOpenDecisionViewerGrants,
+  isOpenDecisionViewerOnly,
+} from './openDecisionAccess';
 import { memoize } from './requestCache';
 import {
   getNormalizedDirectPermissions,
@@ -51,7 +54,8 @@ const getRolesAndGrants = (
 
 export {
   OPEN_DECISION_VIEWER_GRANT,
-  isOpenProcessInstance,
+  isOpenDecisionViewerOnly,
+  openProcessInstanceCondition,
 } from './openDecisionAccess';
 
 export {
@@ -345,32 +349,50 @@ export const assertInstanceProfileAccess = async ({
 
   const hasProfileAccess = checkPermission(profilePermissions, profileRoles);
 
-  if (!hasProfileAccess) {
-    if (!instance.ownerProfileId) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
-
-    const org = await db
-      .select({ id: organizations.id })
-      .from(organizations)
-      .where(eq(organizations.profileId, instance.ownerProfileId));
-
-    if (!org[0]?.id) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
-
-    const orgUser = await getOrgAccessUser({
-      user,
-      organizationId: org[0].id,
-    });
-
-    if (!checkPermission(orgFallbackPermissions, orgUser?.roles ?? [])) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
+  // The Open-process viewer grant ranks below the org fallback, so an org
+  // admin keeps their org-level access on an Open process.
+  if (hasProfileAccess && !isOpenDecisionViewerOnly(profileRoles)) {
+    return profileRoles;
   }
 
-  // Profile-level roles only (empty when admitted via the org fallback).
+  if (
+    !hasProfileAccess &&
+    !(await hasOrgFallbackAccess({
+      user,
+      ownerProfileId: instance.ownerProfileId,
+      permissions: orgFallbackPermissions,
+    }))
+  ) {
+    throw new UnauthorizedError("You don't have access to do this");
+  }
+
+  // Profile-level roles only: empty, or the Open-process viewer grant.
   return profileRoles;
+};
+
+const hasOrgFallbackAccess = async ({
+  user,
+  ownerProfileId,
+  permissions,
+}: {
+  user?: AccessUser;
+  ownerProfileId: string | null;
+  permissions: AccessZonePermissionInput;
+}): Promise<boolean> => {
+  if (!ownerProfileId) {
+    return false;
+  }
+
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.profileId, ownerProfileId));
+  if (!org?.id) {
+    return false;
+  }
+
+  const orgUser = await getOrgAccessUser({ user, organizationId: org.id });
+  return checkPermission(permissions, orgUser?.roles ?? []);
 };
 
 // Memoized per request (keyed by authUserId): the current profile is stable

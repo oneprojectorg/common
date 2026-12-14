@@ -152,6 +152,54 @@ describe.concurrent('getDecisionBySlug', () => {
     }
   });
 
+  it('follows an admin switching a process between Open and Closed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const [process, outsiderSetup] = await Promise.all([
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: 'Switched Process',
+        status: ProcessStatus.PUBLISHED,
+      }),
+      testData.createDecisionSetup({ instanceCount: 0 }),
+    ]);
+    await testData.grantProfileAccess(
+      process.profileId,
+      setup.user.id,
+      setup.userEmail,
+    );
+    const [adminCaller, outsiderCaller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      createAuthenticatedCaller(outsiderSetup.userEmail),
+    ]);
+    const viewAsOutsider = () =>
+      outsiderCaller.decision.getDecisionBySlug({ slug: process.slug });
+
+    await expect(viewAsOutsider()).resolves.toMatchObject({
+      id: process.profileId,
+    });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: process.instance.id,
+      config: { isPrivate: true },
+    });
+    await expect(viewAsOutsider()).rejects.toMatchObject({
+      cause: { name: 'UnauthorizedError', statusCode: 403 },
+    });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: process.instance.id,
+      config: { isPrivate: false },
+    });
+    await expect(viewAsOutsider()).resolves.toMatchObject({
+      id: process.profileId,
+    });
+  });
+
   it('lets a member of a Closed process view it', async ({
     task,
     onTestFinished,
