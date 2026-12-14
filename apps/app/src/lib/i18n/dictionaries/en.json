@@ -1573,6 +1573,7 @@
       "exportPhaseDescription": "Download proposals from this phase.",
       "exportPhaseReviewsDescription": "Download proposals and their reviews from this phase.",
       "exportResultsDescription": "{count, plural, one {Download the # selected proposal.} other {Download the # selected proposals.}}",
+      "exportAllProposalsDescription": "{count, plural, one {Download the # proposal in this process.} other {Download all # proposals in this process.}}",
       "exportProposalFieldsHint": "What each proposal carries in the file, from this process’s template.",
       "exportIncludeLabel": "Include",
       "exportReviewsLabel": "Reviews",

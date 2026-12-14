@@ -30,6 +30,7 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
+import { AllProposalsExportAction } from './AllProposalsExportAction';
 import {
   FilterBarActions,
   FilterBarEnd,
@@ -407,6 +408,10 @@ const ProposalsListContent = ({
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const canExportProposals = canManageProposals && exportEnabled;
 
+  // Results are final: there `permissions` gates only the export, and the
+  // cards stay read-only.
+  const cardPermissions = phase === 'results' ? null : permissions;
+
   const { data: revisionRequestsData } =
     trpc.decision.listProposalsRevisionRequests.useQuery(
       { states: [ProposalReviewRequestState.REQUESTED] },
@@ -444,7 +449,7 @@ const ProposalsListContent = ({
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
-        permissions={permissions}
+        permissions={cardPermissions}
         hasRevisionRequest={proposalIdsWithRevisionRequest.has(proposal.id)}
         className={className}
       />
@@ -453,7 +458,7 @@ const ProposalsListContent = ({
       instanceId,
       slug,
       decisionSlug,
-      permissions,
+      cardPermissions,
       proposalIdsWithRevisionRequest,
     ],
   );
@@ -570,7 +575,7 @@ const ProposalsListContent = ({
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
-        permissions={permissions}
+        permissions={cardPermissions}
         votedProposalIds={selectedProposalIds}
         {...emptyStateProps}
         isVotingPhase={isInVotingPhase}
@@ -647,11 +652,18 @@ const ProposalsListContent = ({
           {viewSwitch}
           {canExportProposals && (
             <FilterBarActions>
-              <PhaseProposalsExportAction
-                processInstanceId={queryParams.processInstanceId}
-                phaseId={currentStateId}
-                proposalCount={totalProposalCount}
-              />
+              {phase === 'results' ? (
+                <AllProposalsExportAction
+                  processInstanceId={queryParams.processInstanceId}
+                  phaseId={currentStateId}
+                />
+              ) : (
+                <PhaseProposalsExportAction
+                  processInstanceId={queryParams.processInstanceId}
+                  phaseId={currentStateId}
+                  proposalCount={totalProposalCount}
+                />
+              )}
             </FilterBarActions>
           )}
         </ProposalsListFilterBar>

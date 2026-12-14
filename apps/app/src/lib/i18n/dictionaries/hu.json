@@ -1573,6 +1573,7 @@
       "exportPhaseDescription": "Töltse le a szakasz javaslatait.",
       "exportPhaseReviewsDescription": "Töltse le a szakasz javaslatait és azok értékeléseit.",
       "exportResultsDescription": "{count, plural, one {Töltse le a # kiválasztott javaslatot.} other {Töltse le a # kiválasztott javaslatot.}}",
+      "exportAllProposalsDescription": "{count, plural, one {Töltse le a folyamat # javaslatát.} other {Töltse le a folyamat mind a # javaslatát.}}",
       "exportProposalFieldsHint": "Amit az egyes javaslatok tartalmaznak a fájlban, a folyamat sablonja szerint.",
       "exportIncludeLabel": "Tartalmazza",
       "exportReviewsLabel": "Értékelések",

@@ -1573,6 +1573,7 @@
       "exportPhaseDescription": "Soo deji soo-jeedinnada wajigan.",
       "exportPhaseReviewsDescription": "Soo deji soo-jeedinnada wajigan iyo dib-u-eegistooda.",
       "exportResultsDescription": "{count, plural, one {Soo deji # soo-jeedin ee la doortay.} other {Soo deji # soo-jeedin ee la doortay.}}",
+      "exportAllProposalsDescription": "{count, plural, one {Soo deji # soo-jeedinta ee hannaankan.} other {Soo deji dhammaan # soo-jeedin ee hannaankan.}}",
       "exportProposalFieldsHint": "Waxa soo-jeedin kastaa ku leedahay faylka, sida ku cad qaab-dhismeedka hawshan.",
       "exportIncludeLabel": "Ku dar",
       "exportReviewsLabel": "Dib-u-eegisyada",
