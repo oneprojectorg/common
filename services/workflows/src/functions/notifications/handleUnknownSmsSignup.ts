@@ -20,6 +20,7 @@ import {
   recordPhoneSignupConsent,
   requestPhoneSignupCode,
 } from '@op/common';
+import { AUTH_SMS_OTP_LENGTH } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
@@ -163,6 +164,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
 
     if (state.status === 'confirmed') {
       if (inbound.authUserId === null) {
+        if (isBareSignupCode(inbound)) {
+          logger.info('Confirmation-code reply not forwarded as a command');
+          return { message: 'confirmation code, not forwarded' };
+        }
         // The webhook saw no account, so handleSMSCommand skipped this text;
         // the account was confirmed between receipt and this run. Forward the
         // text with the account so it is answered exactly once.
@@ -339,6 +344,19 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     return { message: 'account created', authUserId, replayed: replaying };
   },
 );
+
+const DIGITS_ONLY = /^\d+$/;
+const isBareSignupCode = (text: {
+  keyword: string | null;
+  body: string | null;
+}): boolean => {
+  const body = text.body?.trim() ?? '';
+  return (
+    text.keyword === null &&
+    body.length === AUTH_SMS_OTP_LENGTH &&
+    DIGITS_ONLY.test(body)
+  );
+};
 
 const confirmSignupCodeOverSms = async ({
   step,
