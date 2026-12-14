@@ -1,5 +1,6 @@
 import type { RubricTemplateSchema } from '@op/common';
 import {
+  completeDecisionDuring,
   createReviewAssignment,
   createRevisionRequest,
   getLatestProposalHistoryId,
@@ -313,6 +314,42 @@ describe.concurrent('submitProposalRevision', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
 
+    const request = await db.query.proposalReviewRequests.findFirst({
+      where: { assignmentId: created.assignment.id },
+    });
+    expect(request?.state).toBe(ProposalReviewRequestState.REQUESTED);
+  });
+
+  it('rejects a revision response when the decision completes while it waits on it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Raced Decision',
+      status: ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
+    });
+
+    await createRevisionRequest({
+      assignmentId: created.assignment.id,
+      requestComment: 'Please revise.',
+    });
+
+    const authorCaller = await createAuthenticatedCaller(created.author.email);
+
+    const result = await completeDecisionDuring({
+      instanceId: created.context.instance.instance.id,
+      write: () =>
+        authorCaller.decision.submitProposalRevision({
+          proposalId: created.proposal.id,
+          note: 'Answering as the decision ends.',
+        }),
+    });
+
+    expect(result).toMatchObject({
+      status: 'rejected',
+      reason: { cause: { name: 'ValidationError' } },
+    });
     const request = await db.query.proposalReviewRequests.findFirst({
       where: { assignmentId: created.assignment.id },
     });

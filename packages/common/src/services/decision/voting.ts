@@ -21,7 +21,11 @@ import {
 } from '../../utils';
 import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
-import { assertDecisionOpen, isDecisionClosed } from './assertDecisionOpen';
+import {
+  assertDecisionOpen,
+  assertDecisionOpenForWrite,
+  isDecisionClosed,
+} from './assertDecisionOpen';
 import { getBallotProposalFilter } from './getBallotProposalFilter';
 import type { ProposalCosts } from './getProposalCosts';
 import {
@@ -488,6 +492,11 @@ export const submitVote = async ({
 
     // Use transaction to create vote submission and join table entries
     const result = await db.transaction(async (tx) => {
+      await assertDecisionOpenForWrite({
+        tx,
+        instanceId: data.processInstanceId,
+      });
+
       // Create the vote submission
       const [voteSubmission] = await tx
         .insert(decisionsVoteSubmissions)

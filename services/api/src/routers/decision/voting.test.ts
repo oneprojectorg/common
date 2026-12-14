@@ -5,7 +5,10 @@ import {
   resolveVoterAddress,
 } from '@op/common';
 import type { BudgetData, VoterEnrolmentRule } from '@op/common/client';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  completeDecisionDuring,
+} from '@op/common/testing';
 import {
   createDecisionBoundary,
   ensureProposalCategoryTerms,
@@ -326,6 +329,38 @@ describe.concurrent('submitVote', () => {
     await expect(castBallot()).rejects.toMatchObject({
       cause: { name: 'ValidationError' },
     });
+  });
+
+  it('rejects a ballot when the decision completes while the ballot waits on it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    const instanceId = instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await completeDecisionDuring({
+      instanceId,
+      write: () =>
+        caller.decision.submitVote({
+          processInstanceId: instanceId,
+          selectedProposalIds: [proposals[0]!.id],
+        }),
+    });
+
+    expect(result).toMatchObject({
+      status: 'rejected',
+      reason: { cause: { name: 'ValidationError' } },
+    });
+    await expect(
+      db.query.decisionsVoteSubmissions.findMany({
+        where: { processInstanceId: instanceId },
+        columns: { id: true },
+      }),
+    ).resolves.toEqual([]);
   });
 });
 

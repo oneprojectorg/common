@@ -20,7 +20,10 @@ import {
   ValidationError,
 } from '../../utils';
 import { assertUserByAuthId } from '../assert';
-import { assertDecisionOpen } from './assertDecisionOpen';
+import {
+  assertDecisionOpen,
+  assertDecisionOpenForWrite,
+} from './assertDecisionOpen';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 
@@ -135,6 +138,11 @@ export async function submitProposalRevision({
   const now = new Date().toISOString();
 
   const { items, proposalHistoryId } = await db.transaction(async (tx) => {
+    await assertDecisionOpenForWrite({
+      tx,
+      instanceId: proposal.processInstanceId,
+    });
+
     const proposalDataWithVersion = {
       ...(proposal.proposalData as Record<string, unknown>),
       collaborationDocVersionId,

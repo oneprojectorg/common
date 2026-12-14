@@ -1,6 +1,11 @@
-import { type ProcessInstance, ProcessStatus } from '@op/db/schema';
+import { type DbClient, eq } from '@op/db/client';
+import {
+  type ProcessInstance,
+  ProcessStatus,
+  processInstances,
+} from '@op/db/schema';
 
-import { ValidationError } from '../../utils';
+import { NotFoundError, ValidationError } from '../../utils';
 
 export function assertDecisionOpen({
   status,
@@ -12,6 +17,27 @@ export function assertDecisionOpen({
       'This decision has ended and no longer accepts votes or proposals',
     );
   }
+}
+
+export async function assertDecisionOpenForWrite({
+  tx,
+  instanceId,
+}: {
+  tx: DbClient;
+  instanceId: string;
+}): Promise<void> {
+  const [instance] = await tx
+    .select({ status: processInstances.status })
+    .from(processInstances)
+    .where(eq(processInstances.id, instanceId))
+    .limit(1)
+    .for('share');
+
+  if (!instance) {
+    throw new NotFoundError('Process instance', instanceId);
+  }
+
+  assertDecisionOpen({ status: instance.status });
 }
 
 export function isDecisionClosed({
