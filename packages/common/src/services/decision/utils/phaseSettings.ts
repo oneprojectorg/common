@@ -10,7 +10,11 @@ import type {
   ReviewsPolicy,
   VoterEnrolmentRule,
 } from '../schemas/types';
-import { assertInstancePhase, getPhasesOf } from './instance';
+import {
+  type PhasedInstance,
+  assertInstancePhase,
+  getPhasesOf,
+} from './instance';
 import { type PhaseSource, getPreviousPhases } from './phaseOrder';
 
 /**
@@ -138,7 +142,36 @@ export function isRankedVoting(phase: VotingPhase): boolean {
   return phase.rules?.voting?.ranked === true;
 }
 
-/** An admin can issue external ballots, such as paper ballots, in this phase. */
+/**
+ * The phase whose voting rules a ballot of the instance follows: the current
+ * phase when it takes votes, or the phase after a develop phase when that
+ * phase takes the votes on what was developed. Null in any other phase.
+ */
+export function getBallotPhase<
+  Phase extends { phaseId: string; rules?: PhaseRules },
+>(
+  instance: PhasedInstance<Phase> & { currentStateId: string | null },
+): Phase | null {
+  const phases = getPhasesOf(instance);
+  const index = phases.findIndex(
+    (phase) => phase.phaseId === instance.currentStateId,
+  );
+  const current = phases[index];
+
+  if (!current) {
+    return null;
+  }
+
+  if (isVotingPhase(current)) {
+    return current;
+  }
+
+  const next = phases[index + 1];
+
+  return isDevelopPhase(current) && next && isVotingPhase(next) ? next : null;
+}
+
+/** An admin can issue external ballots, such as paper ballots, for the votes of this phase. */
 export function allowsExternalBallots(phase: VotingPhase): boolean {
   return phase.rules?.voting?.externalBallots === true;
 }

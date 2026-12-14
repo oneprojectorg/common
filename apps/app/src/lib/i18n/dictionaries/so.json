@@ -2754,7 +2754,7 @@
     "batchSummary": "{language}, la daabacay {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}",
     "phaseSettingLabel": "Warqadaha codbixinta",
-    "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta marxaladdaan."
+    "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta ee marxaladdaan."
   },
   "Exit": "Ka bax",
   "Change": "Beddel"

@@ -8,7 +8,11 @@ import type { InstanceWithPhases } from './instancePhases';
 import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { getInstanceCurrentPhase } from './utils/instance';
-import { getVoterBudget, getVoterCostField } from './utils/phaseSettings';
+import {
+  getBallotPhase,
+  getVoterBudget,
+  getVoterCostField,
+} from './utils/phaseSettings';
 
 export type BallotInstance = InstanceWithPhases<{
   id: string;
@@ -29,7 +33,7 @@ export async function priceBallotProposals({
   }>;
 }): Promise<ReadonlyMap<string, string | null>> {
   const unpriced = new Map(proposals.map(({ id }) => [id, null]));
-  const phase = getInstanceCurrentPhase(instance);
+  const phase = getBallotPhase(instance) ?? getInstanceCurrentPhase(instance);
 
   if (!phase) {
     return unpriced;

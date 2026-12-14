@@ -7,6 +7,7 @@ import {
   allowsExternalBallots,
   areCommentsAllowed,
   canEditProposals,
+  getBallotPhase,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
   getResultsDisplay,
@@ -203,6 +204,44 @@ describe('allowsExternalBallots', () => {
       }),
     ).toBe(false);
     expect(allowsExternalBallots({})).toBe(false);
+  });
+});
+
+describe('getBallotPhase', () => {
+  const phases: { phaseId: string; rules: PhaseRules }[] = [
+    { phaseId: 'submission', rules: { proposals: { submit: true } } },
+    { phaseId: 'develop', rules: { proposals: { develop: true } } },
+    { phaseId: 'voting', rules: { voting: { submit: true } } },
+    { phaseId: 'results', rules: {} },
+  ];
+  const at = (currentStateId: string | null) =>
+    getBallotPhase({ phases, currentStateId })?.phaseId ?? null;
+
+  it('is the current phase when it takes votes', () => {
+    expect(at('voting')).toBe('voting');
+  });
+
+  it('is the voting phase that follows a develop phase', () => {
+    expect(at('develop')).toBe('voting');
+  });
+
+  it('is null in a phase that neither votes nor develops, and with no current phase', () => {
+    expect(at('submission')).toBeNull();
+    expect(at('results')).toBeNull();
+    expect(at(null)).toBeNull();
+  });
+
+  it('is null in a develop phase that no voting phase follows directly', () => {
+    const [submission, develop, voting, results] = phases;
+
+    expect(
+      getBallotPhase({
+        phases: [submission, develop, results, voting].flatMap(
+          (phase) => phase ?? [],
+        ),
+        currentStateId: 'develop',
+      }),
+    ).toBeNull();
   });
 });
 

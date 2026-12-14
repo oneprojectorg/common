@@ -2754,7 +2754,7 @@
     "batchSummary": "{language}، طُبعت في {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>، {language}، طُبعت في {date}",
     "phaseSettingLabel": "بطاقات الاقتراع الورقية",
-    "phaseSettingHint": "يمكن للمشرفين طباعة بطاقات الاقتراع الورقية خلال هذه المرحلة."
+    "phaseSettingHint": "يمكن للمشرفين طباعة بطاقات الاقتراع الورقية لهذه المرحلة."
   },
   "Exit": "خروج",
   "Change": "تغيير"

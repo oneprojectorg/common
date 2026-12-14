@@ -48,6 +48,7 @@ export {
 export {
   allowsComments,
   allowsExternalBallots,
+  getBallotPhase,
   areCommentsAllowed,
   canEditProposals,
   collectsProposals,

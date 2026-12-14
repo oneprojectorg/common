@@ -2754,7 +2754,7 @@
     "batchSummary": "{language}, impresas el {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impresas el {date}",
     "phaseSettingLabel": "Boletas en papel",
-    "phaseSettingHint": "Los administradores pueden imprimir boletas en papel durante esta fase."
+    "phaseSettingHint": "Los administradores pueden imprimir boletas en papel para esta fase."
   },
   "Exit": "Salir",
   "Change": "Cambiar"

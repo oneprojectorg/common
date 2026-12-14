@@ -2754,7 +2754,7 @@
     "batchSummary": "{language}, imprimés le {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, imprimés le {date}",
     "phaseSettingLabel": "Bulletins papier",
-    "phaseSettingHint": "Les administrateurs peuvent imprimer des bulletins papier pendant cette phase."
+    "phaseSettingHint": "Les administrateurs peuvent imprimer des bulletins papier pour cette phase."
   },
   "Exit": "Quitter",
   "Change": "Modifier"

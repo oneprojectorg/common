@@ -26,14 +26,13 @@ import {
 import type { PhaseInstanceData } from '../schemas/instanceData';
 import { getRankPoints } from '../selectionPipeline/getRankPoints';
 import { getSelectionBudget } from '../selectionPipeline/getSelectionBudget';
-import { getInstanceCurrentPhase } from '../utils/instance';
 import {
   allowsExternalBallots,
+  getBallotPhase,
   getMaxVotesPerMember,
   getVoterBudget,
   getVoterEnrolment,
   isRankedVoting,
-  isVotingPhase,
 } from '../utils/phaseSettings';
 import { EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE } from './constants';
 import { ExternalBallotUnavailableError } from './errors';
@@ -47,10 +46,11 @@ type ExternalBallotRules =
   | { blocker: ExternalBallotBlocker }
   | {
       blocker: null;
+      /** The phase whose voting rules the ballot follows; see {@link getBallotPhase}. */
       phase: PhaseInstanceData;
       /**
-       * Names the selection the phase's ballot is drawn from: the latest
-       * transition into the phase, when it was confirmed, and how many
+       * Names the selection the ballot is drawn from: the latest transition
+       * into the current phase, when it was confirmed, and how many
        * proposals it attached. Two equal marks mean that no writer changed
        * the selection in between.
        */
@@ -83,9 +83,9 @@ export async function getExternalBallotRules({
     return { blocker: 'not_published' };
   }
 
-  const phase = getInstanceCurrentPhase(instance);
+  const phase = getBallotPhase(instance);
 
-  if (!phase || !isVotingPhase(phase)) {
+  if (!phase || !instance.currentStateId) {
     return { blocker: 'not_voting_phase' };
   }
 
@@ -93,10 +93,11 @@ export async function getExternalBallotRules({
     return { blocker: 'not_enabled' };
   }
 
-  // A phase no transition entered has no selection to confirm.
+  // A phase no transition entered has no selection to confirm. A develop
+  // phase confirms its selection when its entries are published.
   const inbound = await getInboundSelection({
     processInstanceId: instance.id,
-    phaseId: phase.phaseId,
+    phaseId: instance.currentStateId,
     db,
   });
 

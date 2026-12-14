@@ -2754,7 +2754,7 @@
     "batchSummary": "{language}, nyomtatva: {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}",
     "phaseSettingLabel": "Papír szavazólapok",
-    "phaseSettingHint": "Az adminisztrátorok ebben a szakaszban papír szavazólapokat nyomtathatnak."
+    "phaseSettingHint": "Az adminisztrátorok ehhez a szakaszhoz papír szavazólapokat nyomtathatnak."
   },
   "Exit": "Kilépés",
   "Change": "Módosítás"
