@@ -8,6 +8,21 @@ function checkGitStatus() {
   try {
     // Check for uncommitted changes
     const status = execSync('git status --porcelain').toString().trim();
+    const changedPaths = status
+      .split('\n')
+      .map((line) => line.trim().replace(/^\S+\s+/, ''));
+
+    // pnpm runs an install before `pnpm deps:override` when the lockfile does
+    // not match package.json (verifyDepsBeforeRun), and that install writes
+    // pnpm-lock.yaml.
+    if (changedPaths.length === 1 && changedPaths[0] === 'pnpm-lock.yaml') {
+      console.error('Error: pnpm-lock.yaml has uncommitted changes.');
+      console.error(
+        'If pnpm ran an install before this script, the lockfile did not match package.json.',
+        'Commit pnpm-lock.yaml, then run pnpm deps:override again.',
+      );
+      process.exit(1);
+    }
 
     if (status) {
       console.error('Error: There are uncommitted changes in the repository.');
