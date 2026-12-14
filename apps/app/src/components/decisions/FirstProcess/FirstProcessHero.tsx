@@ -2,7 +2,7 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
-import { EntityType } from '@op/api/encoders';
+import { EntityType, ProcessStatus } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import { Suspense, useId } from 'react';
 import { LuArrowUpRight, LuPlay, LuPlus } from 'react-icons/lu';
@@ -20,9 +20,9 @@ import { FannedProcessSamples } from './illustrations';
 import { PROCESS_DEMO_URL } from './links';
 
 /**
- * The home page's invitation to run a first process. It shows to someone who
- * could create one and never has, and who isn't waiting on a decision invite:
- * an invite is the more pressing thing on their home page.
+ * The home page's invitation to run a process. It shows to someone who could
+ * create one and has nothing going on: no drafts, no live processes and no
+ * decision invite, which would be the more pressing thing on their home page.
  */
 export function FirstProcessHero() {
   return (
@@ -36,16 +36,25 @@ export function FirstProcessHero() {
 
 export function useShowsFirstProcessHero() {
   const canCreate = useFeatureFlag('new_process_admin_enabled');
-  // Same input as the home page's pending invites, so both share one cache entry.
-  const [[prompt, invites]] = trpc.useSuspenseQueries((q) => [
-    q.decision.getFirstProcessPrompt(),
+  const [[drafts, active, invites]] = trpc.useSuspenseQueries((q) => [
+    q.decision.listDecisionProfiles({ limit: 1, status: [ProcessStatus.DRAFT] }),
+    q.decision.listDecisionProfiles({
+      limit: 1,
+      status: [ProcessStatus.PUBLISHED],
+    }),
+    // Same input as the home page's pending invites, so both share one cache entry.
     q.account.listUserInvites({
       entityType: EntityType.DECISION,
       pending: true,
     }),
   ]);
 
-  return canCreate && prompt.isEligible && invites.length === 0;
+  return (
+    canCreate &&
+    drafts.items.length === 0 &&
+    active.items.length === 0 &&
+    invites.length === 0
+  );
 }
 
 function FirstProcessHeroSuspense() {
