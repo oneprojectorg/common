@@ -1,21 +1,5 @@
-import {
-  SQL,
-  and,
-  db,
-  eq,
-  exists,
-  inArray,
-  isNull,
-  notInArray,
-  or,
-  sql,
-} from '@op/db/client';
-import {
-  ProposalStatus,
-  Visibility,
-  proposalCategories,
-  proposals,
-} from '@op/db/schema';
+import { SQL, and, db, eq, exists, inArray, or, sql } from '@op/db/client';
+import { Visibility, proposalCategories, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 import { count as countFn } from 'drizzle-orm';
@@ -37,6 +21,7 @@ import {
   getActivelyFlaggedItemIds,
   noActiveModerationFlag,
 } from '../moderation/moderationVisibility';
+import { getAllProposalsFilter } from './getAllProposalsFilter';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
 import { getSelectedProposalIds } from './getSelectedProposalIds';
@@ -48,12 +33,8 @@ import {
 } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { notSuperseded } from './proposalSupersession';
 import { buildProposalTitleSearchCondition } from './proposalTitleSearch';
-import {
-  excludeRejectedUnlessAsked,
-  isLikedByProfile,
-} from './proposalVisibility';
+import { isLikedByProfile } from './proposalVisibility';
 import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { AllProposalsFilter } from './schemas/proposal';
 
@@ -140,10 +121,8 @@ export const listAllProposals = async ({
   // for both the relational `RAW` alias and the plain schema table.
   const buildBaseConditions = (t: typeof proposals): SQL =>
     and(
-      eq(t.processInstanceId, processInstanceId),
+      getAllProposalsFilter({ proposalsTable: t, processInstanceId, status }),
       buildProposalTitleSearchCondition(t, input.search),
-      status ? eq(t.status, status) : undefined,
-      excludeRejectedUnlessAsked({ proposalsTable: t, status }),
       input.submittedByProfileId
         ? eq(t.submittedByProfileId, input.submittedByProfileId)
         : undefined,
@@ -168,12 +147,6 @@ export const listAllProposals = async ({
               ),
           )
         : undefined,
-      notInArray(t.status, [ProposalStatus.DRAFT, ProposalStatus.DUPLICATE]),
-      notSuperseded({ proposalId: t.id, processInstanceId }),
-      isNull(t.deletedAt),
-      // Moderation-detached (CSAM) proposals are invisible to everyone —
-      // admins included. No source of proposal-facing UI shows detached rows.
-      isNull(t.moderationDetachedAt),
       isAdmin ? undefined : eq(t.visibility, Visibility.VISIBLE),
       // Items with an active moderation flag are hidden from everyone
       // except members of the proposal's own profile (the same audience

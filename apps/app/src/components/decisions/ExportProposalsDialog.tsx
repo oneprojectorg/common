@@ -63,6 +63,8 @@ interface ExportProposalsOptionsStepProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
+  /** Shows the choice between all proposals and picked ones. */
+  canChooseProposals: boolean;
   proposalScope: ProposalExportScope;
   onProposalScopeChoiceChange: (choice: ProposalExportScopeChoice) => void;
   /** The footer's primary control: the run's action, or a step forward. */
@@ -105,6 +107,7 @@ export const ExportProposalsOptionsStep = ({
   run,
   description,
   proposalCount,
+  canChooseProposals,
   proposalScope,
   onProposalScopeChoiceChange,
   primaryAction,
@@ -125,12 +128,14 @@ export const ExportProposalsOptionsStep = ({
         </DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      <ExportScopeField
-        proposalCount={proposalCount}
-        proposalScope={proposalScope}
-        onChoiceChange={onProposalScopeChoiceChange}
-        disabled={isInProgress}
-      />
+      {canChooseProposals ? (
+        <ExportScopeField
+          proposalCount={proposalCount}
+          proposalScope={proposalScope}
+          onChoiceChange={onProposalScopeChoiceChange}
+          disabled={isInProgress}
+        />
+      ) : null}
       <ExportFormatField disabled={isInProgress} />
       {children}
       <ExportRunTruncationNotice run={run} />

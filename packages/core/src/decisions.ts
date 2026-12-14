@@ -35,10 +35,11 @@ export enum RejectionReason {
  */
 export const EXPORT_MAX_ROWS = 5_000;
 
-// The proposals an export covers: `phase`, the non-draft proposals of one
-// phase; `proposals`, listed ids from any phase. In `@op/core` because the API
-// input and the export event validate the same shape.
+// The proposals an export covers: `process`, the "All proposals" set an admin
+// sees; `phase`, the non-draft proposals of one phase; `proposals`, listed ids
+// from any phase. In `@op/core` so the API input and export event share it.
 export const proposalExportScopeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('process') }),
   z.object({
     type: z.literal('phase'),
     phaseId: z.string().min(1).max(200),

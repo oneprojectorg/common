@@ -18,27 +18,45 @@ import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
 
 interface PhaseProposalsExportActionProps {
   processInstanceId: string;
+  /** The phase whose template lists the fields, and the phase exported unless `exportScope` is `process`. */
   phaseId: string;
-  /** The phase's proposals, unfiltered: the export ignores the list's filters. */
+  /** The exported proposals, unfiltered: the export ignores the list's filters. */
   proposalCount: number;
+  /** `process`: every proposal of the "All proposals" tab, with no choice of proposals. Omit for the phase. */
+  exportScope?: 'phase' | 'process';
 }
 
 export const PhaseProposalsExportAction = ({
   processInstanceId,
   phaseId,
   proposalCount,
+  exportScope = 'phase',
 }: PhaseProposalsExportActionProps) => {
   const t = useTranslations();
   const [selection, setSelection] = useState(DEFAULT_PHASE_EXPORT_SELECTION);
-  const isEmpty = useIsPhaseExportEmpty({
+  const isProcessExport = exportScope === 'process';
+  // The process set leaves rejected proposals out, so its count alone decides.
+  const isPhaseEmpty = useIsPhaseExportEmpty({
     processInstanceId,
     phaseId,
-    isListEmpty: proposalCount === 0,
+    isListEmpty: !isProcessExport && proposalCount === 0,
   });
+  const phaseInput = getPhaseExportInput({ selection, phaseId });
   const run = useExportProposalsRun({
     processInstanceId,
-    input: getPhaseExportInput({ selection, phaseId }),
+    input: isProcessExport
+      ? { ...phaseInput, scope: { type: 'process' } }
+      : phaseInput,
   });
+
+  let isEmpty = isPhaseEmpty;
+  let description = t('decisions.proposals.exportPhaseDescription');
+  if (isProcessExport) {
+    isEmpty = proposalCount === 0;
+    description = t('decisions.proposals.exportAllProposalsDescription', {
+      count: proposalCount,
+    });
+  }
 
   return (
     <ExportProposalsDialogFlow
@@ -46,8 +64,9 @@ export const PhaseProposalsExportAction = ({
       phaseId={phaseId}
       isTriggerDisabled={isEmpty}
       run={run}
-      description={t('decisions.proposals.exportPhaseDescription')}
+      description={description}
       proposalCount={proposalCount}
+      canChooseProposals={!isProcessExport}
       proposalScope={selection.proposalScope}
       onProposalScopeChange={(proposalScope) =>
         setSelection({ ...selection, proposalScope })

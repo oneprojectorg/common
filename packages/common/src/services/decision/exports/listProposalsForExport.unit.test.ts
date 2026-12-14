@@ -12,11 +12,15 @@ vi.mock('@op/logging', () => ({
 // accumulated, which cursor it sent next, and what it reported about
 // completeness.
 vi.mock('../listProposals', () => ({ listProposals: vi.fn() }));
+vi.mock('./listAllProposalIdsForExport', () => ({
+  listAllProposalIdsForExport: vi.fn(),
+}));
 
 import { EXPORT_MAX_ROWS } from '@op/core/decisions';
 
 import { listProposals } from '../listProposals';
 import { EXPORT_PAGE_SIZE } from './constants';
+import { listAllProposalIdsForExport } from './listAllProposalIdsForExport';
 import { listProposalsForExport } from './listProposalsForExport';
 
 const PROCESS_INSTANCE_ID = '22222222-2222-4222-8222-222222222222';
@@ -279,6 +283,61 @@ describe('listProposalsForExport', () => {
         expect.stringContaining('no rows'),
         expect.objectContaining({ processInstanceId: PROCESS_INSTANCE_ID }),
       );
+    });
+  });
+
+  describe('the process scope', () => {
+    const fetchProcess = () =>
+      listProposalsForExport({
+        processInstanceId: PROCESS_INSTANCE_ID,
+        scope: { type: 'process' },
+        userId: AUTH_USER_ID,
+      });
+
+    it('reads the rows of the resolved ids only', async () => {
+      vi.mocked(listAllProposalIdsForExport).mockResolvedValue({
+        proposalIds: ['proposal-0', 'proposal-1'],
+        total: 2,
+      });
+      givenPages([{ proposals: rows(2), total: 2 }]);
+
+      const result = await fetchProcess();
+
+      expect(result).toEqual({
+        proposals: rows(2),
+        total: 2,
+        truncated: false,
+      });
+      expect(vi.mocked(listProposals).mock.calls[0]?.[0].input).toMatchObject({
+        proposalIds: ['proposal-0', 'proposal-1'],
+      });
+    });
+
+    // The pages count only the capped ids, so their total cannot show the
+    // rows past the cap.
+    it('takes the total and the truncation from the id read, not the pages', async () => {
+      vi.mocked(listAllProposalIdsForExport).mockResolvedValue({
+        proposalIds: ['proposal-0', 'proposal-1'],
+        total: 7,
+      });
+      givenPages([{ proposals: rows(2), total: 2 }]);
+
+      const result = await fetchProcess();
+
+      expect(result.total).toBe(7);
+      expect(result.truncated).toBe(true);
+    });
+
+    it('reads no pages for an empty set', async () => {
+      vi.mocked(listAllProposalIdsForExport).mockResolvedValue({
+        proposalIds: [],
+        total: 0,
+      });
+
+      const result = await fetchProcess();
+
+      expect(result).toEqual({ proposals: [], total: 0, truncated: false });
+      expect(listProposals).not.toHaveBeenCalled();
     });
   });
 });

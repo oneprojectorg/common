@@ -4,6 +4,7 @@ import { logger } from '@op/logging';
 import { listProposals } from '../listProposals';
 import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
+import { listAllProposalIdsForExport } from './listAllProposalIdsForExport';
 
 export interface ProposalsForExport {
   /** Rows to write, in the query's own `createdAt desc` order. */
@@ -40,11 +41,30 @@ export const listProposalsForExport = async ({
       userId,
     });
   }
-  return readProposalPages({
+  if (scope.type === 'proposals') {
+    return readProposalPages({
+      processInstanceId,
+      proposalIds: scope.proposalIds,
+      userId,
+    });
+  }
+
+  // The id read fixes the set, its order, `total` and `truncated`; the pages
+  // only add the row data of those ids.
+  const { proposalIds, total } = await listAllProposalIdsForExport({
     processInstanceId,
-    proposalIds: scope.proposalIds,
+  });
+  if (proposalIds.length === 0) {
+    return { proposals: [], total, truncated: false };
+  }
+
+  const { proposals } = await readProposalPages({
+    processInstanceId,
+    proposalIds,
     userId,
   });
+
+  return { proposals, total, truncated: total > proposalIds.length };
 };
 
 /**

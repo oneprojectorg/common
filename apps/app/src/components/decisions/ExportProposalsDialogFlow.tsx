@@ -33,6 +33,8 @@ interface ExportProposalsDialogFlowProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
+  /** Offers the choice between all proposals and picked ones. Omit to offer it. */
+  canChooseProposals?: boolean;
   proposalScope: ProposalExportScope;
   onProposalScopeChange: (proposalScope: ProposalExportScope) => void;
   chosenFieldKeys: ReadonlySet<string>;
@@ -52,7 +54,8 @@ export const ExportProposalsDialogFlow = ({
   run,
   description,
   proposalCount,
-  proposalScope,
+  canChooseProposals = true,
+  proposalScope: offeredProposalScope,
   onProposalScopeChange,
   chosenFieldKeys,
   onChosenFieldKeysChange,
@@ -61,6 +64,10 @@ export const ExportProposalsDialogFlow = ({
   children,
 }: ExportProposalsDialogFlowProps) => {
   const t = useTranslations();
+  // Without the choice the dialog never reaches the pick step.
+  const proposalScope: ProposalExportScope = canChooseProposals
+    ? offeredProposalScope
+    : { ...offeredProposalScope, choice: 'all' };
   const steps = useExportProposalsDialogSteps({
     isChoosingFields,
     proposalScope,
@@ -95,6 +102,7 @@ export const ExportProposalsDialogFlow = ({
               run={run}
               description={description}
               proposalCount={proposalCount}
+              canChooseProposals={canChooseProposals}
               proposalScope={proposalScope}
               onProposalScopeChoiceChange={steps.handleScopeChoiceChange}
               primaryAction={primaryAction}

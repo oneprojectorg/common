@@ -4,9 +4,9 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import type {
-  DecisionAccess,
-  InstancePhaseData,
+import {
+  type DecisionAccess,
+  type InstancePhaseData,
   ProposalFilter,
 } from '@op/api/encoders';
 import {
@@ -301,6 +301,7 @@ const ProposalsListContent = ({
   header,
   pinOffset,
   phase,
+  pinnedFilter,
   showFilterTabs = false,
   extraTab,
   filters,
@@ -413,6 +414,17 @@ const ProposalsListContent = ({
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const canExportProposals = canManageProposals && exportEnabled;
 
+  // On results only the "All proposals" tab exports, and it exports what that
+  // tab lists for the whole process.
+  let exportScope: 'phase' | 'process' | undefined = 'phase';
+  if (phase === 'results') {
+    exportScope = pinnedFilter === ProposalFilter.ALL ? 'process' : undefined;
+  }
+
+  // Results are final: there `permissions` gates only the export, and the
+  // cards stay read-only.
+  const cardPermissions = phase === 'results' ? null : permissions;
+
   const { data: revisionRequestsData } =
     trpc.decision.listProposalsRevisionRequests.useQuery(
       { states: [ProposalReviewRequestState.REQUESTED] },
@@ -450,7 +462,7 @@ const ProposalsListContent = ({
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
-        permissions={permissions}
+        permissions={cardPermissions}
         hasRevisionRequest={proposalIdsWithRevisionRequest.has(proposal.id)}
         className={className}
       />
@@ -459,7 +471,7 @@ const ProposalsListContent = ({
       instanceId,
       slug,
       decisionSlug,
-      permissions,
+      cardPermissions,
       proposalIdsWithRevisionRequest,
     ],
   );
@@ -576,7 +588,7 @@ const ProposalsListContent = ({
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
-        permissions={permissions}
+        permissions={cardPermissions}
         votedProposalIds={selectedProposalIds}
         {...emptyStateProps}
         isVotingPhase={isInVotingPhase}
@@ -651,12 +663,13 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && (
+          {canExportProposals && exportScope && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
                 phaseId={currentStateId}
                 proposalCount={totalProposalCount}
+                exportScope={exportScope}
               />
             </FilterBarActions>
           )}
