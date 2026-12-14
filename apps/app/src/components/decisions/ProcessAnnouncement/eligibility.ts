@@ -8,17 +8,11 @@ import { shouldReacceptPolicies } from '@/components/PolicyReacceptanceModal/eli
  */
 export const isInLineForProcessAnnouncement = ({
   user,
-  isAnnouncementEnabled,
   isWelcome,
 }: {
   user: CommonUser | null | undefined;
-  isAnnouncementEnabled: boolean;
   isWelcome: boolean;
 }): boolean =>
   Boolean(
-    user &&
-    !user.isAnonymous &&
-    isAnnouncementEnabled &&
-    !isWelcome &&
-    !shouldReacceptPolicies(user),
+    user && !user.isAnonymous && !isWelcome && !shouldReacceptPolicies(user),
   );

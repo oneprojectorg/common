@@ -17,32 +17,29 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProcessAnnouncement } from '.';
 
-const { account, askSeen, capture, flags, markSeen, push, user } = vi.hoisted(
-  () => {
-    // What the server holds for the signed-in account.
-    const account = { hasSeen: false };
+const { account, askSeen, capture, markSeen, push, user } = vi.hoisted(() => {
+  // What the server holds for the signed-in account.
+  const account = { hasSeen: false };
 
-    return {
-      account,
-      askSeen: vi.fn(async () => ({ seen: account.hasSeen })),
-      capture: vi.fn(),
-      flags: new Map<string, boolean>(),
-      markSeen: vi.fn(async () => {
-        account.hasSeen = true;
+  return {
+    account,
+    askSeen: vi.fn(async () => ({ seen: account.hasSeen })),
+    capture: vi.fn(),
+    markSeen: vi.fn(async () => {
+      account.hasSeen = true;
 
-        return { seen: true };
-      }),
-      push: vi.fn(),
-      user: {
-        current: {
-          isAnonymous: false,
-          tosAcceptedOn: '2026-08-01T00:00:00.000Z',
-          privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
-        },
+      return { seen: true };
+    }),
+    push: vi.fn(),
+    user: {
+      current: {
+        isAnonymous: false,
+        tosAcceptedOn: '2026-08-01T00:00:00.000Z',
+        privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
       },
-    };
-  },
-);
+    },
+  };
+});
 
 const SEEN_QUERY_KEY = ['processAnnouncementSeen'];
 
@@ -72,10 +69,6 @@ vi.mock('@op/api/client', async () => {
 
 vi.mock('@op/logging/client', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
-}));
-
-vi.mock('@/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: (key: string) => flags.get(key) ?? false,
 }));
 
 vi.mock('@/utils/UserProvider', () => ({
@@ -134,7 +127,6 @@ describe('ProcessAnnouncement', () => {
     vi.clearAllMocks();
     account.hasSeen = false;
     user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
-    flags.set('release-announce', true);
     sessionStorage.clear();
   });
 
@@ -144,7 +136,7 @@ describe('ProcessAnnouncement', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
   };
 
-  it('opens for a member with the flag, and records it on the account once dismissed', async () => {
+  it('opens for a member, and records it on the account once dismissed', async () => {
     renderAnnouncement();
 
     expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -201,13 +193,11 @@ describe('ProcessAnnouncement', () => {
   });
 
   it('stays closed on the welcome visit, even once the welcome is dismissed', () => {
-    flags.set('release-announce', false);
     window.history.replaceState(null, '', '/?new=1');
     const { queryClient, rerender } = renderAnnouncement();
 
-    // The welcome modal closes and takes `?new=` away; the flags load after.
+    // The welcome modal closes and takes `?new=` away.
     window.history.replaceState(null, '', '/');
-    flags.set('release-announce', true);
     rerender(announcement(queryClient));
 
     expect(askSeen).not.toHaveBeenCalled();
