@@ -970,7 +970,7 @@
       "requireCollaborativeProposalsLabel": "Közös javaslatok megkövetelése",
       "requireCollaborativeProposalsHint": "A javaslatokat legalább 2 résztvevőnek kell közösen jegyeznie.",
       "visibilityLabel": "Láthatóság",
-      "visibilityOpenHint": "A Commonba bejelentkezett bármely felhasználó megtalálhatja és megtekintheti ezt a folyamatot. Csak a meghívott résztvevők vehetnek részt benne.",
+      "visibilityOpenHint": "A Commonba bejelentkezett bármely felhasználó megtalálhatja és megtekintheti ezt a folyamatot. Csak a meghívott személyek vehetnek részt benne.",
       "proposalTitleLabel": "A javaslat címe",
       "categoriesSectionHint": "Határozza meg azokat a kategóriákat, amelyeket az ebben a folyamatban benyújtott javaslatoknak elő kell mozdítaniuk. A javaslattevők kiválasztják, hogy a javaslatuk mely kategóriákat támogatja.",
       "noCategoriesDefined": "Még nincsenek megadva kategóriák",

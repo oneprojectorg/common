@@ -148,7 +148,7 @@ export const hasFormCapabilities = async ({
 
   // The same rule getInstance gives the UI: admins hold the admin capabilities
   // plus the phase actions they were given, and org roles count only for a
-  // user with no role on the decision.
+  // user with no role of their own on the decision.
   const access = await resolveInstanceAccess({
     user,
     instance: {

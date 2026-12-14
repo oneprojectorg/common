@@ -228,7 +228,40 @@ describe.concurrent('getInstance', () => {
       instanceId: openProcess.instance.id,
     });
 
-    expect(result.access).toMatchObject({ read: true, admin: true });
+    expect(result.access).toMatchObject({
+      read: true,
+      update: true,
+      admin: true,
+    });
+  });
+
+  it('keeps the org-level actions of an org member with no role on an Open process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const openProcess = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Open Process',
+      status: ProcessStatus.PUBLISHED,
+    });
+    const orgMember = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+
+    const caller = await createAuthenticatedCaller(orgMember.email);
+    const result = await caller.decision.getInstance({
+      instanceId: openProcess.instance.id,
+    });
+
+    expect(result.access).toMatchObject({
+      read: true,
+      submitProposals: true,
+      vote: true,
+      admin: false,
+    });
   });
 
   it('gives a user outside the org view-only access to an Open process', async ({

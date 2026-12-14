@@ -415,13 +415,10 @@ export class TestDecisionsDataManager {
 
     const profile = await createDecisionInstance({
       processId: resolvedProcessId,
-      instanceData:
-        isPrivate == null
-          ? instanceData
-          : {
-              ...instanceData,
-              config: { ...instanceData.config, isPrivate },
-            },
+      instanceData: {
+        ...instanceData,
+        config: { ...instanceData.config, isPrivate },
+      },
       name: this.generateUniqueName(name),
       description: `Test instance ${name}`,
       ownerProfileId,

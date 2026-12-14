@@ -414,7 +414,7 @@ export async function createDecisionInstance(
     templateName: schema.name,
     templateDescription: schema.description,
     rubricTemplate,
-    ...(isPrivate == null ? {} : { config: { isPrivate } }),
+    config: { isPrivate },
     phases: schema.phases.map((phase, index) => ({
       phaseId: phase.id,
       name: phase.name,
