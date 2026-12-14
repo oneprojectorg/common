@@ -90,3 +90,6 @@ allowBuilds:
   inngest-cli: true
   protobufjs: true
   sharp: true
+permissions:
+  fallow:
+    skills: true
