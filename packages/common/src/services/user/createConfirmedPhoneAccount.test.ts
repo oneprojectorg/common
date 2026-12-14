@@ -6,8 +6,9 @@ import {
   AuthApiError,
   type AuthError,
   AuthRetryableFetchError,
+  GoTrueAdminApi,
 } from '@supabase/supabase-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { CommonError } from '../../utils/error';
 import {
@@ -17,31 +18,17 @@ import {
 } from '../notification/schemas';
 import { createConfirmedPhoneAccount } from './createConfirmedPhoneAccount';
 
-const goTrue = vi.hoisted(() => ({
-  createUserError: null as AuthError | null,
-}));
-
-vi.mock('@op/supabase/server', async (importActual) => {
-  const actual = await importActual<typeof import('@op/supabase/server')>();
-  return {
-    ...actual,
-    createSBServiceClient: () => {
-      const client = actual.createSBServiceClient();
-      const { createUserError } = goTrue;
-      if (createUserError) {
-        client.auth.admin.createUser = async () => ({
-          data: { user: null },
-          error: createUserError,
-        });
-      }
-      return client;
-    },
-  };
-});
-
-afterEach(() => {
-  goTrue.createUserError = null;
-});
+// A prototype spy, not vi.mock: the integration project shares its module
+// cache across files, so a per-file vi.mock misses a module another file loaded.
+const failCreateUser = (
+  error: AuthError,
+  onTestFinished: (fn: () => void) => void,
+) => {
+  const createUser = vi
+    .spyOn(GoTrueAdminApi.prototype, 'createUser')
+    .mockResolvedValue({ data: { user: null }, error });
+  onTestFinished(() => createUser.mockRestore());
+};
 
 const readAppMetadata = async (phone: PhoneNumber) => {
   const [row] = await db
@@ -160,8 +147,13 @@ describe('createConfirmedPhoneAccount against GoTrue', () => {
     );
   });
 
-  it('given GoTrue fails without answering, when a text asks, then it throws so the step retries', async () => {
-    goTrue.createUserError = new AuthRetryableFetchError('fetch failed', 0);
+  it('given GoTrue fails without answering, when a text asks, then it throws so the step retries', async ({
+    onTestFinished,
+  }) => {
+    failCreateUser(
+      new AuthRetryableFetchError('fetch failed', 0),
+      onTestFinished,
+    );
 
     await expect(
       createConfirmedPhoneAccount({
@@ -171,11 +163,12 @@ describe('createConfirmedPhoneAccount against GoTrue', () => {
     ).rejects.toBeInstanceOf(CommonError);
   });
 
-  it('given GoTrue refuses the account, when a text asks, then it reports the refusal', async () => {
-    goTrue.createUserError = new AuthApiError(
-      'Phone number is invalid',
-      422,
-      'validation_failed',
+  it('given GoTrue refuses the account, when a text asks, then it reports the refusal', async ({
+    onTestFinished,
+  }) => {
+    failCreateUser(
+      new AuthApiError('Phone number is invalid', 422, 'validation_failed'),
+      onTestFinished,
     );
 
     await expect(
