@@ -1,5 +1,4 @@
 import { getUser } from '@/utils/getUser';
-import { isServerFeatureEnabled } from '@op/common';
 import { cache } from 'react';
 
 import { isOldDecisionPageRequested } from './isOldDecisionPageRequested';
@@ -11,11 +10,7 @@ import { isOldDecisionPageRequested } from './isOldDecisionPageRequested';
  */
 export const getHasProcessPage = cache(async () => {
   const user = await getUser();
-  if (!user || user.isAnonymous || (await isOldDecisionPageRequested())) {
-    return false;
-  }
-  return isServerFeatureEnabled({
-    key: 'new_process_admin_enabled',
-    distinctId: user.authUserId,
-  });
+  return Boolean(
+    user && !user.isAnonymous && !(await isOldDecisionPageRequested()),
+  );
 });

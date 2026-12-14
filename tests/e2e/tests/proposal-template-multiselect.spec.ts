@@ -23,8 +23,7 @@ test.describe('Proposal template — multi-select category', () => {
     test.setTimeout(144_000);
 
     // 1. Seed a draft process from the template and open it in the builder.
-    //    The header's New process button opens the new setup wizard when
-    //    `new_process_admin_enabled` is on, which `areFeatureFlagsForcedOn()` forces in E2E builds. As in
+    //    The header's New process button opens the new setup wizard. As in
     //    the app's create flow, the creator's own profile owns the process.
     const template = await getSeededTemplate();
     const instance = await createDecisionInstance({

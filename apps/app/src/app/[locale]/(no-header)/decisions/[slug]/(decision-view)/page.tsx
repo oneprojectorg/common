@@ -66,10 +66,9 @@ export async function generateMetadata({
 }
 
 /**
- * The decision's page at /decisions/[slug]. A signed-in viewer with
- * `new_process_admin_enabled` gets the process page, which brings its own top
- * bar; everyone else gets the old overview under the layout's header and the
- * Overview / Current Phase toggle.
+ * The decision's page at /decisions/[slug]. A signed-in viewer gets the
+ * process page, which brings its own top bar; everyone else gets the old
+ * overview under the layout's header and the Overview / Current Phase toggle.
  *
  * Single fetch: everything either page renders (body, phases, headline,
  * access) comes from `loadDecision` (getDecisionBySlug, which the router
