@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { type DecisionProfile, ProcessStatus } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,12 +82,26 @@ const cardHref = () =>
 describe('DecisionListItem', () => {
   afterEach(cleanup);
 
-  it.each([ProcessStatus.DRAFT, ProcessStatus.PUBLISHED])(
-    'opens a %s process on its page',
-    (status) => {
-      renderCard(status);
+  it.each([
+    ProcessStatus.DRAFT,
+    ProcessStatus.PUBLISHED,
+    ProcessStatus.COMPLETED,
+  ])('opens a %s process on its page', (status) => {
+    renderCard(status);
 
-      expect(cardHref()).toBe('/en/decisions/community-fund');
-    },
-  );
+    expect(cardHref()).toBe('/en/decisions/community-fund');
+  });
+
+  it('offers Duplicate in the card menu to an admin', async () => {
+    renderCard(ProcessStatus.PUBLISHED);
+    await userEvent.click(
+      screen.getByRole('button', { name: en.decisions.decisionOptionsLabel }),
+    );
+
+    expect(
+      await screen.findByRole('menuitem', {
+        name: en.decisions.duplicateAction,
+      }),
+    ).toBeTruthy();
+  });
 });
