@@ -69,7 +69,7 @@ type SignupContext = {
   sawConsentTerms?: boolean;
 };
 
-type ConfirmedAccount = { authUserId: string; profileId: string | null };
+type ConfirmedAccount = { authUserId: string; profileId?: string | null };
 
 export const handleUnknownSmsSignup = inngest.createFunction(
   {
@@ -146,6 +146,7 @@ export const handleUnknownSmsSignup = inngest.createFunction(
       to,
       sendText,
       requireLine: context.requireLine === true,
+      signupMessageSid: inbound.messageSid,
     });
 
     if (account.status === 'already_confirmed') {
@@ -367,11 +368,13 @@ const resolveSignupAccount = async ({
   to,
   sendText,
   requireLine,
+  signupMessageSid,
 }: {
   step: StepTools;
   to: PhoneNumber;
   sendText: TextSender;
   requireLine: boolean;
+  signupMessageSid: string;
 }) => {
   if (!requireLine) {
     const flow = await confirmSignupCodeOverSms({ step, to, sendText });
@@ -381,18 +384,10 @@ const resolveSignupAccount = async ({
   }
 
   // Another run for this number can create the account after this run read
-  // the number as free; the re-read here turns that run's text into a forward.
-  const created = await step.run('create-account', async () => {
-    const current = await getPhoneSignupState({ phone: to });
-    if (current.status === 'confirmed') {
-      return {
-        status: 'already_confirmed' as const,
-        authUserId: current.authUserId,
-        profileId: current.profileId,
-      };
-    }
-    return createConfirmedPhoneAccount({ phone: to });
-  });
+  // the number as free; that run's text then comes back as already confirmed.
+  const created = await step.run('create-account', () =>
+    createConfirmedPhoneAccount({ phone: to, signupMessageSid }),
+  );
 
   if (created.status === 'rejected') {
     logger.warn('Could not create a confirmed phone account', {
