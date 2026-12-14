@@ -254,7 +254,7 @@ function ProcessAdminPhaseRail({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addPhaseRef = useRef<HTMLButtonElement>(null);
 
-  const developNoun = developPlaceholder?.noun ?? getDevelopNoun(undefined);
+  const developNoun = developPlaceholder?.noun ?? getDevelopNoun(null);
 
   // The rail owns the delete: the placeholder card and its dialogs unmount when the save lands.
   const deleteDevelopPlaceholder = () =>

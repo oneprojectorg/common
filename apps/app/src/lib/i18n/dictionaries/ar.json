@@ -2409,7 +2409,7 @@
       "budgetFieldInUse": "يُنفق المصوّتون في مرحلة <strong>{phase}</strong> ميزانيتهم وفق هذا الحقل. اختر طريقة تصويت أخرى لتلك المرحلة قبل حذفه.",
       "budgetFieldInUseTitle": "حقل المبلغ قيد الاستخدام",
       "resultsDisplayTitles": "{noun, select, idea {عناوين الأفكار المموَّلة} letter {عناوين خطابات النوايا المموَّلة} application {عناوين الطلبات المموَّلة} submission {عناوين التقديمات المختارة} other {عناوين المقترحات المموَّلة}}",
-      "resultsDisplayTitlesDescription": "{noun, select, idea {قائمة قصيرة بما مُوِّل.} letter {قائمة قصيرة بما مُوِّل.} application {قائمة قصيرة بما مُوِّل.} submission {قائمة قصيرة بما اختير.} other {قائمة قصيرة بما مُوِّل.}}",
+      "resultsDisplayTitlesDescription": "{noun, select, submission {قائمة قصيرة بما اختير.} other {قائمة قصيرة بما مُوِّل.}}",
       "resultsDisplayFull": "{noun, select, idea {الأفكار كاملةً كما قُدِّمت} letter {خطابات النوايا كاملةً كما قُدِّمت} application {الطلبات كاملةً كما قُدِّمت} submission {التقديمات كاملةً كما قُدِّمت} other {المقترحات كاملةً كما قُدِّمت}}",
       "resultsDisplayFullDescription": "كل ما كتبه المشاركون.",
       "phaseWindowDates": "تاريخا البدء والانتهاء",

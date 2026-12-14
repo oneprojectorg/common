@@ -2409,7 +2409,7 @@
       "budgetFieldInUse": "Los votantes de la fase <strong>{phase}</strong> gastan su presupuesto según este campo. Elige otro método de votación para esa fase antes de eliminarlo.",
       "budgetFieldInUseTitle": "El campo Monto está en uso",
       "resultsDisplayTitles": "{noun, select, idea {Títulos de las ideas financiadas} letter {Títulos de las cartas de intención financiadas} application {Títulos de las solicitudes financiadas} submission {Títulos de los envíos elegidos} other {Títulos de las propuestas financiadas}}",
-      "resultsDisplayTitlesDescription": "{noun, select, idea {Una lista breve de lo que se financió.} letter {Una lista breve de lo que se financió.} application {Una lista breve de lo que se financió.} submission {Una lista breve de lo que se eligió.} other {Una lista breve de lo que se financió.}}",
+      "resultsDisplayTitlesDescription": "{noun, select, submission {Una lista breve de lo que se eligió.} other {Una lista breve de lo que se financió.}}",
       "resultsDisplayFull": "{noun, select, idea {Ideas completas, tal como se enviaron} letter {Cartas de intención completas, tal como se enviaron} application {Solicitudes completas, tal como se enviaron} submission {Envíos completos, tal como se enviaron} other {Propuestas completas, tal como se enviaron}}",
       "resultsDisplayFullDescription": "Todo lo que escribieron los participantes.",
       "phaseWindowDates": "Fechas de inicio y fin",

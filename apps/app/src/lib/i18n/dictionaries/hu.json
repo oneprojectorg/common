@@ -2409,7 +2409,7 @@
       "budgetFieldInUse": "A(z) <strong>{phase}</strong> szakasz szavazói ezen mező alapján költik el a keretüket. Törlés előtt válassz másik szavazási módot ahhoz a szakaszhoz.",
       "budgetFieldInUseTitle": "Az Összeg mező használatban van",
       "resultsDisplayTitles": "{noun, select, idea {A támogatott ötletek címei} letter {A támogatott szándéknyilatkozatok címei} application {A támogatott pályázatok címei} submission {A kiválasztott beadványok címei} other {A támogatott javaslatok címei}}",
-      "resultsDisplayTitlesDescription": "{noun, select, idea {Rövid lista arról, mit támogattak.} letter {Rövid lista arról, mit támogattak.} application {Rövid lista arról, mit támogattak.} submission {Rövid lista arról, mit választottak ki.} other {Rövid lista arról, mit támogattak.}}",
+      "resultsDisplayTitlesDescription": "{noun, select, submission {Rövid lista arról, mit választottak ki.} other {Rövid lista arról, mit támogattak.}}",
       "resultsDisplayFull": "{noun, select, idea {A teljes ötletek, ahogy beküldték őket} letter {A teljes szándéknyilatkozatok, ahogy beküldték őket} application {A teljes pályázatok, ahogy beküldték őket} submission {A teljes beadványok, ahogy beküldték őket} other {A teljes javaslatok, ahogy beküldték őket}}",
       "resultsDisplayFullDescription": "Minden, amit a résztvevők írtak.",
       "phaseWindowDates": "Kezdő és záró dátum",

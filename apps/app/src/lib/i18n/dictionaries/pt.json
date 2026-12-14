@@ -2409,7 +2409,7 @@
       "budgetFieldInUse": "Os eleitores da fase <strong>{phase}</strong> gastam o seu orçamento com base neste campo. Escolha outro método de votação para essa fase antes de o eliminar.",
       "budgetFieldInUseTitle": "O campo Valor está em uso",
       "resultsDisplayTitles": "{noun, select, idea {Títulos das ideias financiadas} letter {Títulos das cartas de intenção financiadas} application {Títulos das candidaturas financiadas} submission {Títulos dos envios escolhidos} other {Títulos das propostas financiadas}}",
-      "resultsDisplayTitlesDescription": "{noun, select, idea {Uma lista curta do que foi financiado.} letter {Uma lista curta do que foi financiado.} application {Uma lista curta do que foi financiado.} submission {Uma lista curta do que foi escolhido.} other {Uma lista curta do que foi financiado.}}",
+      "resultsDisplayTitlesDescription": "{noun, select, submission {Uma lista curta do que foi escolhido.} other {Uma lista curta do que foi financiado.}}",
       "resultsDisplayFull": "{noun, select, idea {Ideias completas, como foram enviadas} letter {Cartas de intenção completas, como foram enviadas} application {Candidaturas completas, como foram enviadas} submission {Envios completos, como foram enviados} other {Propostas completas, como foram enviadas}}",
       "resultsDisplayFullDescription": "Tudo o que os participantes escreveram.",
       "phaseWindowDates": "Datas de início e término",

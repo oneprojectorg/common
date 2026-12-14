@@ -2409,7 +2409,7 @@
       "budgetFieldInUse": "Voters in the <strong>{phase}</strong> phase spend their budget against this field. Pick another voting method for that phase before deleting it.",
       "budgetFieldInUseTitle": "The Amount field is in use",
       "resultsDisplayTitles": "{noun, select, idea {Titles of funded ideas} letter {Titles of funded letters of intent} application {Titles of funded applications} submission {Titles of chosen submissions} other {Titles of funded proposals}}",
-      "resultsDisplayTitlesDescription": "{noun, select, idea {A short list of what was funded.} letter {A short list of what was funded.} application {A short list of what was funded.} submission {A short list of what was chosen.} other {A short list of what was funded.}}",
+      "resultsDisplayTitlesDescription": "{noun, select, submission {A short list of what was chosen.} other {A short list of what was funded.}}",
       "resultsDisplayFull": "{noun, select, idea {Full ideas, as submitted} letter {Full letters of intent, as submitted} application {Full applications, as submitted} submission {Full submissions, as submitted} other {Full proposals, as submitted}}",
       "resultsDisplayFullDescription": "Everything participants wrote.",
       "phaseWindowDates": "Start and end dates",

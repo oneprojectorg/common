@@ -1,6 +1,6 @@
 'use client';
 
-import { type ProcessNoun, getProcessNoun } from '@op/common/client';
+import type { ProcessNoun } from '@op/common/client';
 import {
   Accordion,
   AccordionContent,
@@ -13,6 +13,7 @@ import { LuCircleCheckBig } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { DevelopPlaceholderBadge } from '../../DevelopPlaceholderPhaseCard';
+import { getDevelopNoun } from '../../developPlaceholder';
 import { Callout } from '../Callout';
 import { StepHeading } from '../StepHeading';
 import { PHASE_CAPABILITIES, describeOther } from '../phases';
@@ -30,12 +31,7 @@ export function MappingStep({
   const t = useTranslations('decisions.createWizard');
   const [open, setOpen] = useState<number | null>(0);
   const recap = answers.type === 'other' ? describeOther(answers, t) : null;
-  // What a Development phase produces: proposals, applications or submissions.
-  const developedNoun = getProcessNoun({
-    type: answers.type,
-    hasDevelopment: true,
-    stage: 'developed',
-  });
+  const developedNoun = getDevelopNoun(answers.type);
 
   return (
     <div className="flex flex-col gap-6">

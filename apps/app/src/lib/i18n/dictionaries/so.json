@@ -2409,7 +2409,7 @@
       "budgetFieldInUse": "Codbixiyayaasha wejiga <strong>{phase}</strong> waxay miisaaniyaddooda ku bixiyaan goobtan. Ka hor intaadan tirtirin, u dooro hab codbixineed oo kale wejigaas.",
       "budgetFieldInUseTitle": "Goobta Qadarka lacagta waa la isticmaalayaa",
       "resultsDisplayTitles": "{noun, select, idea {Cinwaannada fikradaha la maalgeliyay} letter {Cinwaannada warqadaha ujeedada la maalgeliyay} application {Cinwaannada codsiyada la maalgeliyay} submission {Cinwaannada soo gudbinnada la doortay} other {Cinwaannada soo jeedinnada la maalgeliyay}}",
-      "resultsDisplayTitlesDescription": "{noun, select, idea {Liis gaaban oo ah waxa la maalgeliyay.} letter {Liis gaaban oo ah waxa la maalgeliyay.} application {Liis gaaban oo ah waxa la maalgeliyay.} submission {Liis gaaban oo ah waxa la doortay.} other {Liis gaaban oo ah waxa la maalgeliyay.}}",
+      "resultsDisplayTitlesDescription": "{noun, select, submission {Liis gaaban oo ah waxa la doortay.} other {Liis gaaban oo ah waxa la maalgeliyay.}}",
       "resultsDisplayFull": "{noun, select, idea {Fikradaha oo dhammaystiran, sidii loo soo gudbiyay} letter {Warqadaha ujeedada oo dhammaystiran, sidii loo soo gudbiyay} application {Codsiyada oo dhammaystiran, sidii loo soo gudbiyay} submission {Soo gudbinnada oo dhammaystiran, sidii loo soo gudbiyay} other {Soo jeedinnada oo dhammaystiran, sidii loo soo gudbiyay}}",
       "resultsDisplayFullDescription": "Wax kasta oo ka qaybgalayaashu qoreen.",
       "phaseWindowDates": "Taariikhda bilowga iyo dhammaadka",
