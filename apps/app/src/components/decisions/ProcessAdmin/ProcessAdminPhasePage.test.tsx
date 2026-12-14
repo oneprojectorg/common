@@ -70,6 +70,7 @@ interface CachedDecision {
       rubricTemplate?: RubricTemplateSchema;
       phases?: undefined;
       proposalTemplate?: ProposalTemplateSchema;
+      templateId?: string;
     };
   };
 }
@@ -107,6 +108,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       phaseFormId: string | null;
       rubricTemplate: RubricTemplateSchema | undefined;
       instanceTemplate: ProposalTemplateSchema | undefined;
+      templateId: string | undefined;
       error: Error | null;
       pending: boolean;
       submittedCounts: number[];
@@ -145,6 +147,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       phaseFormId: null,
       rubricTemplate: undefined,
       instanceTemplate: undefined,
+      templateId: undefined,
       error: null,
       pending: false,
       submittedCounts: [],
@@ -211,6 +214,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           instanceData: {
             config: query.config,
             rubricTemplate: query.rubricTemplate,
+            templateId: query.templateId,
             ...(query.instanceTemplate && {
               proposalTemplate: query.instanceTemplate,
             }),
@@ -811,6 +815,7 @@ afterEach(() => {
   query.phaseFormId = null;
   query.rubricTemplate = undefined;
   query.instanceTemplate = undefined;
+  query.templateId = undefined;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -894,6 +899,28 @@ const results = {
   rules: {},
   startDate: '2026-04-02T12:00:00.000Z',
   endDate: undefined,
+};
+
+const intake = {
+  ...review,
+  id: 'row-intake',
+  slug: 'c9d8e7f6',
+  phaseId: 'intake',
+  name: 'Submissions',
+  rules: { proposals: { submit: true } },
+  startDate: '2026-02-01T12:00:00.000Z',
+  endDate: '2026-02-20T12:00:00.000Z',
+};
+
+const develop = {
+  ...review,
+  id: 'row-develop',
+  slug: 'b7a6c5d4',
+  phaseId: 'develop',
+  name: 'Development',
+  rules: { proposals: { develop: true } },
+  startDate: '2026-02-21T12:00:00.000Z',
+  endDate: '2026-02-28T12:00:00.000Z',
 };
 
 const collect = {
@@ -3163,6 +3190,80 @@ describe('ProcessAdminPhasePage', () => {
         .getByRole('button', { name: 'Change review allocation' })
         .hasAttribute('disabled'),
     ).toBe(true);
+  });
+
+  it.each([
+    ['composed:pb', 'proposals'],
+    ['composed:grant', 'applications'],
+    ['composed:other', 'submissions'],
+  ])(
+    'names who reviews in a %s process after what it collects',
+    (templateId, entries) => {
+      query.templateId = templateId;
+      query.phases = [intake, review, vote];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('tab', { name: /^Reviewers/ }));
+
+      expect(
+        screen.getByText(`The people who read and judge the ${entries}.`),
+      ).toBeTruthy();
+    },
+  );
+
+  it('names the entries after a grant process on every review setting', () => {
+    query.templateId = 'composed:grant';
+    query.phases = [intake, { ...review, rubricTemplate: withRecommendation }];
+    renderPage('a1b2c3d4');
+
+    for (const text of [
+      'What reviewers fill in when they review an application.',
+      'Reviewers can’t see each other’s reviews on an application.',
+      'Reviewers can send an application back for changes.',
+      'Any reviewer can review any application.',
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    expect(
+      within(
+        screen.getByRole('dialog', { name: 'Review form preview' }),
+      ).getByText(
+        'This is what reviewers fill in for each application. Nothing you enter here is saved.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names the entries after a grant process in each voting method', () => {
+    query.templateId = 'composed:grant';
+    query.phases = [intake, vote];
+    renderPage('e5f6a7b8');
+
+    for (const text of [
+      'Voters select the applications they support, up to a set number of votes.',
+      'Voters build a bundle of applications that fits within a shared budget.',
+      'Voters order the applications from most to least preferred.',
+    ]) {
+      expect(screen.getByText(text, { exact: false })).toBeTruthy();
+    }
+  });
+
+  it('calls entries ideas before a PB Development phase and proposals after it', () => {
+    query.templateId = 'composed:pb';
+    query.phases = [intake, develop, review];
+    const { unmount } = renderPage(intake.slug);
+
+    expect(screen.getByRole('tab', { name: 'Idea form' })).toBeTruthy();
+
+    unmount();
+    renderPage('a1b2c3d4');
+    fireEvent.click(screen.getByRole('tab', { name: /^Reviewers/ }));
+
+    expect(
+      screen.getByText('The people who read and judge the proposals.'),
+    ).toBeTruthy();
   });
 
   it('lists the reviewers to assign by hand on the current phase set to manual', () => {

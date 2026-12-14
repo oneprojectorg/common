@@ -37,6 +37,7 @@ describe('MappingStep', () => {
     ['pb', 'Start new, linked proposals'],
     ['grant', 'Start new, linked applications'],
     ['other', 'Start new, linked submissions'],
+    [null, 'Start new, linked submissions'],
   ] as const)('names what a %s Development phase starts', (type, feature) => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>

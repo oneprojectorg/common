@@ -1888,18 +1888,28 @@ describe('ProcessAdminOverview', () => {
   });
 
   it.each([
-    ['composed:pb', 'Expected number of proposals'],
-    ['composed:grant', 'Expected number of applications'],
+    ['composed:pb', 'proposals'],
+    ['composed:grant', 'applications'],
+    ['composed:other', 'submissions'],
   ])(
     'names the expected count in a %s process after what it collects',
-    async (templateId, name) => {
+    async (templateId, entries) => {
       const user = userEvent.setup();
       seed({ ...draftWithDescription, phases: [phase], templateId });
       renderOverview();
 
       const dialog = await openLaunchDialog(user);
 
-      expect(within(dialog).getByRole('textbox', { name })).toBeTruthy();
+      expect(
+        within(dialog).getByRole('textbox', {
+          name: `Expected number of ${entries}`,
+        }),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(
+          `All ${entries} received, whether or not they move forward`,
+        ),
+      ).toBeTruthy();
     },
   );
 
