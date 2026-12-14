@@ -127,7 +127,7 @@ pnpm w:emails   # Work with services/emails
 
 - **Add dependencies**: `pnpm add <package> --filter <workspace-name>`
 - **Report unused deps**: `pnpm deps:unused` (report only; check config-used packages by hand before you remove one)
-- **Enforce version consistency**: `pnpm deps:override`
+- **Share a version**: put a version that two or more workspaces use in the `catalog:` block of `pnpm-workspace.yaml`, and refer to it with `catalog:`
 
 ## Pull Request Process
 
