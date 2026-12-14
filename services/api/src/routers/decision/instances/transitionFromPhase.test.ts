@@ -81,6 +81,7 @@ describe('transitionFromPhase', () => {
       process_id: instance.instance.id,
       from_phase_id: 'initial',
       to_phase_id: 'final',
+      to_phase_kind: 'results',
       trigger: 'manual',
     };
     expect(mockCapture).toHaveBeenCalledWith({
