@@ -85,6 +85,8 @@ interface CreateDecisionSetupOptions {
   grantAccess?: boolean;
   /** Status to assign to created instances. Defaults to DRAFT. */
   status?: ProcessStatus;
+  /** Marks created instances Closed. Omit for Open instances. */
+  isPrivate?: boolean;
   /** JSON Schema to validate proposal data against on submit/update */
   proposalTemplate?: Record<string, unknown>;
   /** Custom process schema definition. Defaults to testMinimalSchema. */
@@ -220,6 +222,7 @@ export class TestDecisionsDataManager {
       instanceCount = 0,
       grantAccess = false,
       status,
+      isPrivate,
       proposalTemplate,
       processSchema,
     } = opts || {};
@@ -308,6 +311,7 @@ export class TestDecisionsDataManager {
         name: `Instance ${i + 1}`,
         budget: 50000 * (i + 1),
         status,
+        isPrivate,
       });
 
       instances.push(instance);
