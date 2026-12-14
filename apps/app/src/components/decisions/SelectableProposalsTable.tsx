@@ -148,7 +148,7 @@ export const SelectableProposalsTable = ({
       : undefined;
   const isBelowLine = (proposal: Proposal) =>
     (count?.get(proposal.id)?.position ?? Infinity) > budgetLine;
-  const drawsBudgetLine = isCountOrder && budgetLine > 0;
+  const drawsBudgetLine = isCountOrder && showCost && budgetLine > 0;
   const aboveLine = drawsBudgetLine
     ? proposals.filter((proposal) => !isBelowLine(proposal))
     : proposals;

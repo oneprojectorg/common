@@ -211,6 +211,19 @@ describe('SelectableProposalsTable with a count that ran no budget', () => {
     ).toBeNull();
     expect(screen.queryByText('The count selected this.')).toBeNull();
   });
+
+  it('keeps the proposals the count left out in view', () => {
+    const topTwo = new Map(
+      [...rankedCount].filter(([, item]) => item.position <= 2),
+    );
+    renderTable(['garden', 'library'], { count: topTwo });
+
+    expect(screen.getByText('Mural')).toBeTruthy();
+    expect(screen.getByText('Orchard')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /below the budget line/ }),
+    ).toBeNull();
+  });
 });
 
 describe('SelectableProposalsTable without a count', () => {
