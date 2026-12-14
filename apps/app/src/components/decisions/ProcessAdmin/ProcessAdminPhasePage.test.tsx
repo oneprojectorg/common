@@ -1519,7 +1519,7 @@ describe('ProcessAdminPhasePage', () => {
       expect(rank.getAttribute('aria-disabled')).toBeNull();
       expect(
         screen.getByText(
-          'Voters order the proposals from most to least preferred.',
+          'Voters order the submissions from most to least preferred.',
         ),
       ).toBeTruthy();
 
