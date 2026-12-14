@@ -223,16 +223,48 @@ function addWorkspaceOverrides(deps: string[]) {
     .readFileSync('pnpm-workspace.yaml', 'utf8')
     .trimEnd()
     .split('\n');
-  const entries = deps.map((dep) => `  '${dep}': $${dep}`);
-  const overridesIndex = lines.indexOf('overrides:');
 
-  if (overridesIndex === -1) {
-    lines.push('overrides:', ...entries);
-  } else {
-    lines.splice(overridesIndex + 1, 0, ...entries);
+  if (!lines.includes('overrides:')) {
+    lines.push('overrides:');
   }
 
+  const overridesIndex = lines.indexOf('overrides:');
+  const nextTopLevelIndex = lines.findIndex(
+    (line, index) => index > overridesIndex && /^[^\s#]/.test(line),
+  );
+  const overridesEndIndex =
+    nextTopLevelIndex === -1 ? lines.length : nextTopLevelIndex;
+  const newEntries: string[] = [];
+
+  for (const dep of deps) {
+    const entry = `  '${dep}': $${dep}`;
+    const existingIndex = lines.findIndex(
+      (line, index) =>
+        index > overridesIndex &&
+        index < overridesEndIndex &&
+        getOverrideKey(line) === dep,
+    );
+
+    if (existingIndex === -1) {
+      newEntries.push(entry);
+    } else {
+      lines[existingIndex] = entry;
+    }
+  }
+
+  lines.splice(overridesIndex + 1, 0, ...newEntries);
+
   fs.writeFileSync('pnpm-workspace.yaml', `${lines.join('\n')}\n`);
+}
+
+// Reads the key of an indented `key: value` line; the key can be unquoted,
+// single-quoted or double-quoted.
+function getOverrideKey(line: string) {
+  const match = /^\s+(?:'([^']+)'|"([^"]+)"|([^\s'"#][^:]*)):(?:\s|$)/.exec(
+    line,
+  );
+
+  return match?.[1] ?? match?.[2] ?? match?.[3];
 }
 
 // Main script execution logic
