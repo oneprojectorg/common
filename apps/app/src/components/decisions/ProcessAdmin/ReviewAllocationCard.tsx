@@ -136,9 +136,11 @@ function ReviewAllocation({
   return (
     <SettingsCard title={t('reviewAllocationTitle')}>
       <div aria-live="polite" className="flex flex-col gap-1">
-        <p className="font-medium">{t(`reviewAllocationMode.${mode}`)}</p>
+        <p className="font-medium">
+          {t(`reviewAllocationMode.${mode}`, { noun })}
+        </p>
         <p className="text-sm text-muted-foreground">
-          {t(`reviewAllocationMode.${mode}Description`)}
+          {t(`reviewAllocationMode.${mode}Description`, { noun })}
         </p>
       </div>
       <Button
@@ -185,8 +187,10 @@ function ReviewAllocation({
                       value={option}
                     />
                   }
-                  label={t(`reviewAllocationMode.${option}`)}
-                  description={t(`reviewAllocationMode.${option}Description`)}
+                  label={t(`reviewAllocationMode.${option}`, { noun })}
+                  description={t(`reviewAllocationMode.${option}Description`, {
+                    noun,
+                  })}
                   className="rounded-xl p-4"
                 />
               ))}

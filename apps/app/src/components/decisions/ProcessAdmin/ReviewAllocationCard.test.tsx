@@ -99,6 +99,27 @@ afterEach(() => {
 });
 
 describe('ReviewAllocationCard', () => {
+  it('names every allocation choice after what the phase reviews', () => {
+    renderCard({ noun: 'application' });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Review allocation' });
+
+    for (const text of [
+      'How should applications be assigned to review?',
+      'Any reviewer can review any application.',
+      'Assign applications evenly across reviewers.',
+      'By application category',
+      'Every reviewer in an application’s category reviews it.',
+      'Each application goes to one reviewer from its category, spread evenly.',
+      'You pick the reviewers for each application yourself.',
+    ]) {
+      expect(within(dialog).getByText(text)).toBeTruthy();
+    }
+  });
+
   it('reads a phase with no policy as open to all', () => {
     renderCard();
 
