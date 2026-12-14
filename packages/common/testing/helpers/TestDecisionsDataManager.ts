@@ -352,6 +352,7 @@ export class TestDecisionsDataManager {
       name,
       budget = 50000,
       status,
+      isPrivate,
     }: {
       processId?: string;
       process?: CreatedDecisionProcess;
@@ -359,6 +360,8 @@ export class TestDecisionsDataManager {
       name: string;
       budget?: number;
       status?: ProcessStatus;
+      /** Marks the process Closed. Omit for an Open process. */
+      isPrivate?: boolean;
     },
   ): Promise<CreatedInstance> {
     this.ensureCleanupRegistered();
@@ -408,7 +411,13 @@ export class TestDecisionsDataManager {
 
     const profile = await createDecisionInstance({
       processId: resolvedProcessId,
-      instanceData,
+      instanceData:
+        isPrivate == null
+          ? instanceData
+          : {
+              ...instanceData,
+              config: { ...instanceData.config, isPrivate },
+            },
       name: this.generateUniqueName(name),
       description: `Test instance ${name}`,
       ownerProfileId,

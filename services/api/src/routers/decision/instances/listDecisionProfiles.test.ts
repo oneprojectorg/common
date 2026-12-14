@@ -41,6 +41,7 @@ describe.concurrent('listDecisionProfiles', () => {
 
     const result = await caller.decision.listDecisionProfiles({
       limit: 10,
+      ownerProfileId: setup.organization.profileId,
     });
 
     expect(result.items).toHaveLength(2);
@@ -84,6 +85,7 @@ describe.concurrent('listDecisionProfiles', () => {
     const result = await caller.decision.listDecisionProfiles({
       limit: 10,
       status: [ProcessStatus.PUBLISHED],
+      ownerProfileId: setup.organization.profileId,
     });
 
     expect(result.items).toHaveLength(1);
@@ -226,6 +228,7 @@ describe.concurrent('listDecisionProfiles', () => {
     // Get first page
     const firstPage = await caller.decision.listDecisionProfiles({
       limit: 2,
+      ownerProfileId: setup.organization.profileId,
     });
 
     expect(firstPage.items).toHaveLength(2);
@@ -235,6 +238,7 @@ describe.concurrent('listDecisionProfiles', () => {
     const secondPage = await caller.decision.listDecisionProfiles({
       limit: 2,
       cursor: firstPage.next!,
+      ownerProfileId: setup.organization.profileId,
     });
 
     expect(secondPage.items).toHaveLength(1);
@@ -258,6 +262,7 @@ describe.concurrent('listDecisionProfiles', () => {
 
     const result = await caller.decision.listDecisionProfiles({
       limit: 10,
+      ownerProfileId: setup.organization.profileId,
     });
 
     const profile = result.items[0];
@@ -307,6 +312,7 @@ describe.concurrent('listDecisionProfiles', () => {
 
     const result = await caller.decision.listDecisionProfiles({
       limit: 10,
+      ownerProfileId: setup.organization.profileId,
     });
 
     expect(result.items[0]?.processInstance.proposalCount).toBe(1);
@@ -327,6 +333,7 @@ describe.concurrent('listDecisionProfiles', () => {
 
     const result = await caller.decision.listDecisionProfiles({
       limit: 10,
+      ownerProfileId: setup.organization.profileId,
     });
 
     expect(result.items).toHaveLength(0);
@@ -364,6 +371,7 @@ describe.concurrent('listDecisionProfiles', () => {
 
     const result = await caller.decision.listDecisionProfiles({
       limit: 10,
+      ownerProfileId: setup.organization.profileId,
     });
 
     // Main user should only see the profile they have access to
@@ -425,6 +433,131 @@ describe.concurrent('listDecisionProfiles', () => {
     expect(orgMemberDrafts.items).toHaveLength(0);
   });
 
+  it('lists Open processes to a signed-in user with no access, with view-only access, and hides Closed processes and drafts', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const [openProcess, closedProcess, openDraft, outsiderSetup] =
+      await Promise.all([
+        testData.createInstanceForProcess({
+          process: setup.process,
+          user: setup.user,
+          name: 'Open Process',
+          status: ProcessStatus.PUBLISHED,
+        }),
+        testData.createInstanceForProcess({
+          process: setup.process,
+          user: setup.user,
+          name: 'Closed Process',
+          status: ProcessStatus.PUBLISHED,
+          isPrivate: true,
+        }),
+        testData.createInstanceForProcess({
+          process: setup.process,
+          user: setup.user,
+          name: 'Open Draft',
+          status: ProcessStatus.DRAFT,
+        }),
+        testData.createDecisionSetup({ instanceCount: 0 }),
+      ]);
+    await Promise.all(
+      [openProcess, closedProcess, openDraft].map((instance) =>
+        testData.grantProfileAccess(
+          instance.profileId,
+          setup.user.id,
+          setup.userEmail,
+        ),
+      ),
+    );
+
+    const [memberCaller, outsiderCaller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      createAuthenticatedCaller(outsiderSetup.userEmail),
+    ]);
+    const [memberResult, outsiderResult] = await Promise.all([
+      memberCaller.decision.listDecisionProfiles({
+        limit: 10,
+        ownerProfileId: setup.organization.profileId,
+      }),
+      outsiderCaller.decision.listDecisionProfiles({
+        limit: 10,
+        ownerProfileId: setup.organization.profileId,
+      }),
+    ]);
+
+    expect(memberResult.items.map((item) => item.id).sort()).toEqual(
+      [
+        openProcess.profileId,
+        closedProcess.profileId,
+        openDraft.profileId,
+      ].sort(),
+    );
+    expect(outsiderResult.items.map((item) => item.id)).toEqual([
+      openProcess.profileId,
+    ]);
+    expect(outsiderResult.items[0]?.processInstance.access).toMatchObject({
+      read: true,
+      admin: false,
+      update: false,
+      submitProposals: false,
+      vote: false,
+    });
+  });
+
+  it('finds Open processes but not Closed ones when a user with no access searches', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const searchTerm = `Searchable${task.id.replace(/[^a-zA-Z0-9]/g, '')}`;
+    const [openProcess, closedProcess, outsiderSetup] = await Promise.all([
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: `${searchTerm} Open`,
+        status: ProcessStatus.PUBLISHED,
+      }),
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: `${searchTerm} Closed`,
+        status: ProcessStatus.PUBLISHED,
+        isPrivate: true,
+      }),
+      testData.createDecisionSetup({ instanceCount: 0 }),
+    ]);
+    await testData.grantProfileAccess(
+      closedProcess.profileId,
+      setup.user.id,
+      setup.userEmail,
+    );
+
+    const [memberCaller, outsiderCaller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      createAuthenticatedCaller(outsiderSetup.userEmail),
+    ]);
+    const [memberResult, outsiderResult] = await Promise.all([
+      memberCaller.decision.listDecisionProfiles({
+        limit: 10,
+        search: searchTerm,
+      }),
+      outsiderCaller.decision.listDecisionProfiles({
+        limit: 10,
+        search: searchTerm,
+      }),
+    ]);
+
+    expect(memberResult.items.map((item) => item.id).sort()).toEqual(
+      [openProcess.profileId, closedProcess.profileId].sort(),
+    );
+    expect(outsiderResult.items.map((item) => item.id)).toEqual([
+      openProcess.profileId,
+    ]);
+  });
+
   it('should properly paginate through all items', async ({
     task,
     onTestFinished,
@@ -449,6 +582,7 @@ describe.concurrent('listDecisionProfiles', () => {
       const page = await caller.decision.listDecisionProfiles({
         limit: 2,
         cursor,
+        ownerProfileId: setup.organization.profileId,
       });
 
       allProfileIds.push(...page.items.map((item) => item.id));
@@ -526,6 +660,7 @@ describe.concurrent('listDecisionProfiles', () => {
         cursor,
         orderBy: 'name',
         dir: 'asc',
+        ownerProfileId: setup.organization.profileId,
       });
 
       allNames.push(...page.items.map((item) => item.name));

@@ -22,6 +22,7 @@ import {
   resolveAccessUserIds,
 } from './cacheKeys';
 import { getCurrentPhaseRoles } from './currentPhaseAccess';
+import { getOpenDecisionViewerGrants } from './openDecisionAccess';
 import { memoize } from './requestCache';
 import {
   getNormalizedDirectPermissions,
@@ -47,6 +48,11 @@ const getRolesAndGrants = (
   // An entry cached before `grants` existed has none.
   ...(profileUser.grants ?? []),
 ];
+
+export {
+  OPEN_DECISION_VIEWER_GRANT,
+  isOpenProcessInstance,
+} from './openDecisionAccess';
 
 export {
   type AccessUser,
@@ -240,7 +246,8 @@ export const getProfileAccessUser = memoize(
  * > 0` means "has at least one effective role", slightly tighter than the old
  * presence check, which also held for a row with zero effective roles.
  *
- * A member of a decision also gets what its current phase grants them.
+ * A member of a decision also gets what its current phase grants them. A
+ * signed-in caller with no grant on an Open decision gets view-only access.
  *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */
@@ -253,7 +260,7 @@ export const getProfileAccessRoles = async ({
 }): Promise<RoleOrGrant[]> => {
   const profileUser = await getProfileAccessUser({ user, profileId });
   if (!profileUser) {
-    return [];
+    return getOpenDecisionViewerGrants({ user, profileId });
   }
   const rolesAndGrants = getRolesAndGrants(profileUser);
 
