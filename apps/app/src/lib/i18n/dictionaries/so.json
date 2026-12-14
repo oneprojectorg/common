@@ -2712,6 +2712,7 @@
     "circleRule": "{count, plural, one {Hal goobo oo keliya buuxi. Isticmaal qalin madow.} other {Hal goobo tiir kasta iyo hal goobo saf kasta. Qasab ma aha inaad dhammaan # kala hormariso. Isticmaal qalin madow.}}",
     "markInstruction": "{count, plural, one {Dooro # soo jeedin. Buuxi goobada safkeeda ku taal.} other {Dooro ilaa # soo jeedimo. Buuxi goobada safka mid kasta ku taal.}}",
     "markRule": "{count, plural, one {Hal goobo oo keliya buuxi. Isticmaal qalin madow.} other {Hal goobo saf kasta. Qasab ma aha inaad dhammaan # doorato. Isticmaal qalin madow.}}",
+    "voterBudgetRule": "Doorashooyinkaagu wadar ahaan waxay ku kici karaan ilaa <bdi>{budget}</bdi>.",
     "markColumnHeading": "Cod",
     "rankOrdinal": "{rank}aad",
     "firstChoicePoints": "Doorashadaada {rank}aad waxay helaysaa {points} dhibcood",

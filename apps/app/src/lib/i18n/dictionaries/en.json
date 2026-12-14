@@ -2712,6 +2712,7 @@
     "circleRule": "{count, plural, one {Fill one circle only. Use a dark pen.} other {One circle per column and one per row. You do not have to rank #. Use a dark pen.}}",
     "markInstruction": "{count, plural, one {Choose # proposal. Fill the circle in its row.} other {Choose up to # proposals. Fill the circle in the row of each one you choose.}}",
     "markRule": "{count, plural, one {Fill one circle only. Use a dark pen.} other {One circle per row. You do not have to choose #. Use a dark pen.}}",
+    "voterBudgetRule": "Your choices can cost up to <bdi>{budget}</bdi> in total.",
     "markColumnHeading": "Vote",
     "rankOrdinal": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
     "firstChoicePoints": "Your {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} choice gets {points, plural, one {# point} other {# points}}",

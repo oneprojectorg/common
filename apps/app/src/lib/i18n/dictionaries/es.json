@@ -2712,6 +2712,7 @@
     "circleRule": "{count, plural, one {Rellena un solo círculo. Usa un bolígrafo oscuro.} other {Un círculo por columna y uno por fila. No tienes que ordenar #. Usa un bolígrafo oscuro.}}",
     "markInstruction": "{count, plural, one {Elige # propuesta. Rellena el círculo de su fila.} other {Elige hasta # propuestas. Rellena el círculo de la fila de cada una.}}",
     "markRule": "{count, plural, one {Rellena un solo círculo. Usa un bolígrafo oscuro.} other {Un círculo por fila. No tienes que elegir #. Usa un bolígrafo oscuro.}}",
+    "voterBudgetRule": "Tus elecciones pueden costar hasta <bdi>{budget}</bdi> en total.",
     "markColumnHeading": "Voto",
     "rankOrdinal": "{rank}.ª",
     "firstChoicePoints": "Tu {rank}.ª opción recibe {points, plural, one {# punto} other {# puntos}}",

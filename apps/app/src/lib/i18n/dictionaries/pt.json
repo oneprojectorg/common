@@ -2712,6 +2712,7 @@
     "circleRule": "{count, plural, one {Preencha apenas um círculo. Use uma caneta escura.} other {Um círculo por coluna e um por linha. Não é preciso ordenar #. Use uma caneta escura.}}",
     "markInstruction": "{count, plural, one {Escolha # proposta. Preencha o círculo da linha dela.} other {Escolha até # propostas. Preencha o círculo da linha de cada uma.}}",
     "markRule": "{count, plural, one {Preencha apenas um círculo. Use uma caneta escura.} other {Um círculo por linha. Não é preciso escolher #. Use uma caneta escura.}}",
+    "voterBudgetRule": "As suas escolhas podem custar até <bdi>{budget}</bdi> no total.",
     "markColumnHeading": "Voto",
     "rankOrdinal": "{rank}.ª",
     "firstChoicePoints": "A sua {rank}.ª escolha recebe {points, plural, one {# ponto} other {# pontos}}",

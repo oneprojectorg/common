@@ -29,6 +29,7 @@ const referenceContent: BallotSheetContent = {
   rankCount: 5,
   rankPoints: [5, 4, 3, 2, 1],
   budget: '$1,000,000',
+  voterBudget: null,
   proposals: REFERENCE_PROPOSALS.map(([title, cost], index) => ({
     id: `proposal-${index}`,
     // Not the row position, so a sheet that printed it would fail.
@@ -194,6 +195,32 @@ describe('BallotSheet', () => {
     });
 
     expect(container.querySelector('.ballot-sheet-scoring')).toBeNull();
+  });
+
+  it('prints the most one voter can spend when the phase sets a voter budget', () => {
+    const { container } = renderSheet({
+      content: { ...referenceContent, voterBudget: '$300,000' },
+    });
+
+    expect(screen.getAllByRole('listitem')[2]?.textContent).toBe(
+      'Your choices can cost up to $300,000 in total.',
+    );
+    // The table makes room for the line.
+    expect(
+      container.querySelector<HTMLElement>('.ballot-sheet-table')?.style.top,
+    ).toBe('370.5px');
+  });
+
+  it('narrows the rank columns of a sheet with more than eight ranks', () => {
+    const { container } = renderSheet({
+      content: { ...referenceContent, rankCount: 12, rankPoints: null },
+    });
+
+    expect(
+      container
+        .querySelector<HTMLElement>('.ballot-sheet-row')
+        ?.style.gridTemplateColumns.endsWith('repeat(12, 32px)'),
+    ).toBe(true);
   });
 
   it('prints one circle for each proposal when the ballot has no ranks', () => {

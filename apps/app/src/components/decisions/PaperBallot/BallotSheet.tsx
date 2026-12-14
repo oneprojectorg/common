@@ -23,6 +23,8 @@ import {
   BALLOT_SHEET_REGISTRATION_MARK,
   BALLOT_SHEET_TABLE,
   getBallotSheetColumnWidths,
+  getBallotSheetRankColumnPitch,
+  getBallotSheetTableOffset,
 } from './ballotSheetGeometry';
 
 export interface BallotSheetContent {
@@ -37,6 +39,8 @@ export interface BallotSheetContent {
   rankPoints: number[] | null;
   /** Formatted amount. Null omits the budget sentence. */
   budget: string | null;
+  /** Formatted amount. Null omits the rule that limits what one voter's choices cost. */
+  voterBudget: string | null;
   proposals: {
     id: string;
     shortCode: number;
@@ -63,14 +67,23 @@ export const BallotSheet = ({
 }: BallotSheetProps) => {
   const t = useTranslations('paperBallot');
   const locale = useLocale();
-  const { decisionName, categoryName, isRanked, rankCount, proposals } =
-    content;
+  const {
+    decisionName,
+    categoryName,
+    isRanked,
+    rankCount,
+    voterBudget,
+    proposals,
+  } = content;
   // A sheet without ranks has one column of circles.
   const ranks = Array.from(
     { length: isRanked ? rankCount : 1 },
     (_, index) => index + 1,
   );
   const rowStyle = getRowStyle(ranks.length);
+  const isRankNarrow =
+    getBallotSheetRankColumnPitch(ranks.length) <
+    BALLOT_SHEET_TABLE.rankColumnPitch;
 
   return (
     <PrintPage
@@ -138,11 +151,24 @@ export const BallotSheet = ({
           <li>
             {t(isRanked ? 'circleRule' : 'markRule', { count: rankCount })}
           </li>
+          {voterBudget === null ? null : (
+            <li>
+              {t.rich('voterBudgetRule', { budget: voterBudget, bdi: isolate })}
+            </li>
+          )}
         </ul>
         <BallotSheetScoring content={content} />
       </section>
 
-      <table className="ballot-sheet-table" style={TABLE_STYLE}>
+      <table
+        className="ballot-sheet-table"
+        style={{
+          ...TABLE_STYLE,
+          top:
+            BALLOT_SHEET_TABLE.headerTop +
+            getBallotSheetTableOffset(voterBudget !== null),
+        }}
+      >
         <thead>
           <tr className="ballot-sheet-header-row" style={rowStyle.header}>
             <th className="ballot-sheet-number">{t('numberColumnHeading')}</th>
@@ -151,7 +177,11 @@ export const BallotSheet = ({
               {t('costColumnHeading')}
             </th>
             {ranks.map((rank) => (
-              <th key={rank} className="ballot-sheet-rank">
+              <th
+                key={rank}
+                className="ballot-sheet-rank"
+                data-narrow={isRankNarrow || undefined}
+              >
                 {isRanked ? t('rankOrdinal', { rank }) : t('markColumnHeading')}
               </th>
             ))}
@@ -324,15 +354,12 @@ const INSTRUCTIONS_STYLE: CSSProperties = {
 };
 
 const TABLE_STYLE: CSSProperties = {
-  top: BALLOT_SHEET_TABLE.headerTop,
   insetInlineStart: BALLOT_SHEET_CONTENT.inlineStart,
   width: BALLOT_SHEET_CONTENT.width,
 };
 
-const COLUMN_WIDTHS = getBallotSheetColumnWidths();
-
 const COST_STYLE: CSSProperties = {
-  paddingInlineEnd: COLUMN_WIDTHS.costPaddingEnd,
+  paddingInlineEnd: getBallotSheetColumnWidths(1).costPaddingEnd,
 };
 
 const FOOTER_STYLE: CSSProperties = {
@@ -353,11 +380,12 @@ const SHEET_NUMBER_STYLE: CSSProperties = {
 const getRowStyle = (
   rankCount: number,
 ): { header: CSSProperties; row: CSSProperties } => {
+  const widths = getBallotSheetColumnWidths(rankCount);
   const gridTemplateColumns = [
-    `${COLUMN_WIDTHS.number}px`,
+    `${widths.number}px`,
     'minmax(0, 1fr)',
-    `${COLUMN_WIDTHS.cost}px`,
-    `repeat(${rankCount}, ${COLUMN_WIDTHS.rank}px)`,
+    `${widths.cost}px`,
+    `repeat(${rankCount}, ${widths.rank}px)`,
   ].join(' ');
 
   return {

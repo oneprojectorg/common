@@ -2712,6 +2712,7 @@
     "circleRule": "{count, plural, one {Remplissez un seul cercle. Utilisez un stylo foncé.} other {Un cercle par colonne et un par ligne. Vous n’êtes pas obligé d’en classer #. Utilisez un stylo foncé.}}",
     "markInstruction": "{count, plural, one {Choisissez # proposition. Remplissez le cercle de sa ligne.} other {Choisissez jusqu’à # propositions. Remplissez le cercle de la ligne de chacune.}}",
     "markRule": "{count, plural, one {Remplissez un seul cercle. Utilisez un stylo foncé.} other {Un cercle par ligne. Vous n’êtes pas obligé d’en choisir #. Utilisez un stylo foncé.}}",
+    "voterBudgetRule": "Vos choix peuvent coûter jusqu’à <bdi>{budget}</bdi> au total.",
     "markColumnHeading": "Vote",
     "rankOrdinal": "{rank, selectordinal, one {#er} other {#e}}",
     "firstChoicePoints": "Votre {rank, selectordinal, one {#er} other {#e}} choix reçoit {points, plural, one {# point} other {# points}}",

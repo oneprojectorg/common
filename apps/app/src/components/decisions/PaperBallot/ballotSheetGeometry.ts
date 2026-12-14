@@ -43,6 +43,8 @@ export const BALLOT_SHEET_INSTRUCTIONS = {
   borderWidth: 1,
   radius: 8,
   sampleCircleDiameter: 20,
+  /** Height of one line of the rules. */
+  ruleLineHeight: 22,
 } as const;
 
 export const BALLOT_SHEET_TABLE = {
@@ -61,9 +63,16 @@ export const BALLOT_SHEET_TABLE = {
   costWidth: 80,
   /** Distance from the end of the cost to the centre of the first circle. */
   costToFirstCircle: 40,
-  /** Distance between the centres of two consecutive rank columns. */
+  /**
+   * Distance between the centres of two consecutive rank columns, while the
+   * columns leave the title its least width.
+   */
   rankColumnPitch: 48,
-  /** Centre of the last rank column. */
+  /** The pitch does not go below this, so two circles never touch. */
+  minRankColumnPitch: 24,
+  /** The rank columns narrow before the title gets less than this. */
+  minTitleWidth: 184,
+  /** Centre of the last rank column at the full pitch. */
   lastRankColumnCenter: 728,
   /** Outer diameter of a circle, stroke included. */
   circleDiameter: 20,
@@ -106,66 +115,102 @@ export const BALLOT_SHEET_NUMBER = {
   clearSpace: 10,
 } as const;
 
+const COST_PADDING_END =
+  BALLOT_SHEET_TABLE.costToFirstCircle - BALLOT_SHEET_TABLE.rankColumnPitch / 2;
+
+/**
+ * Distance between the centres of two consecutive rank columns. Up to eight
+ * columns stand at the full pitch; more columns share the space eight take.
+ */
+export const getBallotSheetRankColumnPitch = (rankCount: number): number => {
+  const rankSpace =
+    BALLOT_SHEET_CONTENT.inlineEnd -
+    BALLOT_SHEET_TABLE.titleInlineStart -
+    BALLOT_SHEET_TABLE.minTitleWidth -
+    BALLOT_SHEET_TABLE.costWidth -
+    COST_PADDING_END;
+
+  return Math.max(
+    BALLOT_SHEET_TABLE.minRankColumnPitch,
+    Math.min(BALLOT_SHEET_TABLE.rankColumnPitch, rankSpace / rankCount),
+  );
+};
+
 /**
  * Widths of the grid columns of a table row. The proposal title takes the
  * space the other columns leave, and the last rank column ends at the
  * inline-end edge of the content area.
  */
-export const getBallotSheetColumnWidths = (): {
+export const getBallotSheetColumnWidths = (
+  rankCount: number,
+): {
   number: number;
   /** The cost and the space after it, up to the first rank column. */
   cost: number;
   /** The part of `cost` that is the space after the cost. */
   costPaddingEnd: number;
   rank: number;
-} => {
-  const costPaddingEnd =
-    BALLOT_SHEET_TABLE.costToFirstCircle -
-    BALLOT_SHEET_TABLE.rankColumnPitch / 2;
-
-  return {
-    number:
-      BALLOT_SHEET_TABLE.titleInlineStart -
-      BALLOT_SHEET_TABLE.numberInlineStart,
-    cost: BALLOT_SHEET_TABLE.costWidth + costPaddingEnd,
-    costPaddingEnd,
-    rank: BALLOT_SHEET_TABLE.rankColumnPitch,
-  };
-};
+} => ({
+  number:
+    BALLOT_SHEET_TABLE.titleInlineStart - BALLOT_SHEET_TABLE.numberInlineStart,
+  cost: BALLOT_SHEET_TABLE.costWidth + COST_PADDING_END,
+  costPaddingEnd: COST_PADDING_END,
+  rank: getBallotSheetRankColumnPitch(rankCount),
+});
 
 /** Inline centre of each rank column, first rank first. */
-export const getBallotSheetRankColumnCenters = (rankCount: number): number[] =>
-  Array.from(
+export const getBallotSheetRankColumnCenters = (
+  rankCount: number,
+): number[] => {
+  const pitch = getBallotSheetRankColumnPitch(rankCount);
+
+  return Array.from(
     { length: rankCount },
     (_, rankIndex) =>
-      BALLOT_SHEET_TABLE.lastRankColumnCenter -
-      BALLOT_SHEET_TABLE.rankColumnPitch * (rankCount - 1 - rankIndex),
+      BALLOT_SHEET_CONTENT.inlineEnd - pitch * (rankCount - rankIndex - 0.5),
   );
+};
 
 /** Inline position where the cost column ends. */
 export const getBallotSheetCostInlineEnd = (rankCount: number): number =>
-  BALLOT_SHEET_TABLE.lastRankColumnCenter -
-  BALLOT_SHEET_TABLE.rankColumnPitch * (rankCount - 1) -
-  BALLOT_SHEET_TABLE.costToFirstCircle;
+  BALLOT_SHEET_CONTENT.inlineEnd -
+  getBallotSheetRankColumnPitch(rankCount) * rankCount -
+  COST_PADDING_END;
+
+/**
+ * How far the table stands below its reference position. The voter budget
+ * rule adds one line to the instructions, and the table moves down by it.
+ */
+export const getBallotSheetTableOffset = (
+  hasVoterBudgetRule: boolean,
+): number =>
+  hasVoterBudgetRule ? BALLOT_SHEET_INSTRUCTIONS.ruleLineHeight : 0;
 
 /** Top of a proposal row; `rowIndex` is zero-based. */
-export const getBallotSheetRowTop = (rowIndex: number): number =>
-  BALLOT_SHEET_TABLE.rowsTop + BALLOT_SHEET_TABLE.rowHeight * rowIndex;
+export const getBallotSheetRowTop = (
+  rowIndex: number,
+  hasVoterBudgetRule = false,
+): number =>
+  BALLOT_SHEET_TABLE.rowsTop +
+  getBallotSheetTableOffset(hasVoterBudgetRule) +
+  BALLOT_SHEET_TABLE.rowHeight * rowIndex;
 
 /** Centre of the circle for one proposal row and one rank; both indexes are zero-based. */
 export const getBallotSheetCircleCenter = ({
   rowIndex,
   rankIndex,
   rankCount,
+  hasVoterBudgetRule = false,
 }: {
   rowIndex: number;
   rankIndex: number;
   rankCount: number;
+  hasVoterBudgetRule?: boolean;
 }): { inline: number; top: number } => ({
   inline:
-    BALLOT_SHEET_TABLE.lastRankColumnCenter -
-    BALLOT_SHEET_TABLE.rankColumnPitch * (rankCount - 1 - rankIndex),
+    BALLOT_SHEET_CONTENT.inlineEnd -
+    getBallotSheetRankColumnPitch(rankCount) * (rankCount - rankIndex - 0.5),
   top:
-    getBallotSheetRowTop(rowIndex) +
+    getBallotSheetRowTop(rowIndex, hasVoterBudgetRule) +
     (BALLOT_SHEET_TABLE.rowHeight - BALLOT_SHEET_TABLE.rowRuleWidth) / 2,
 });

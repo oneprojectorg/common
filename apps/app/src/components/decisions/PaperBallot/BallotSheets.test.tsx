@@ -13,6 +13,7 @@ const content: BallotSheetContent = {
   rankCount: 2,
   rankPoints: [2, 1],
   budget: '$1,000,000',
+  voterBudget: null,
   proposals: [
     { id: 'trees', shortCode: 1, title: 'Plant 500 street trees', cost: null },
   ],
@@ -118,7 +119,12 @@ describe('BallotSheets', () => {
       />,
     );
 
-    expect(getPageRules()).toEqual(['@page { size: 8.5in 11in; margin: 0; }']);
+    // The sheets mount after their dictionary loads.
+    await waitFor(() =>
+      expect(getPageRules()).toEqual([
+        '@page { size: 8.5in 11in; margin: 0; }',
+      ]),
+    );
 
     cleanup();
 

@@ -14,10 +14,11 @@ import {
   getBallotSheetColumnWidths,
   getBallotSheetCostInlineEnd,
   getBallotSheetRankColumnCenters,
+  getBallotSheetRankColumnPitch,
   getBallotSheetRowTop,
 } from './ballotSheetGeometry';
 
-const RANK_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
+const RANK_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 12, 16];
 
 describe('ballotSheetGeometry', () => {
   it('is a US Letter page', () => {
@@ -69,19 +70,20 @@ describe('ballotSheetGeometry', () => {
       const radius = BALLOT_SHEET_TABLE.circleDiameter / 2;
 
       expect(centers).toHaveLength(rankCount);
-      expect(centers.at(-1)).toBe(BALLOT_SHEET_TABLE.lastRankColumnCenter);
-      expect(BALLOT_SHEET_TABLE.lastRankColumnCenter + radius).toBeLessThan(
+      expect((centers.at(-1) ?? Number.NaN) + radius).toBeLessThan(
         BALLOT_SHEET_CONTENT.inlineEnd,
       );
 
       const costInlineEnd = getBallotSheetCostInlineEnd(rankCount);
 
-      expect(centers[0]).toBe(
-        costInlineEnd + BALLOT_SHEET_TABLE.costToFirstCircle,
+      expect((centers[0] ?? Number.NaN) - radius).toBeGreaterThan(
+        costInlineEnd,
       );
-      expect(costInlineEnd - BALLOT_SHEET_TABLE.costWidth).toBeGreaterThan(
-        BALLOT_SHEET_TABLE.titleInlineStart,
-      );
+      expect(
+        costInlineEnd -
+          BALLOT_SHEET_TABLE.costWidth -
+          BALLOT_SHEET_TABLE.titleInlineStart,
+      ).toBeGreaterThanOrEqual(BALLOT_SHEET_TABLE.minTitleWidth);
     },
   );
 
@@ -90,7 +92,7 @@ describe('ballotSheetGeometry', () => {
   it.each(RANK_COUNTS)(
     'puts the grid columns of %i ranks at the positions of the circles',
     (rankCount) => {
-      const widths = getBallotSheetColumnWidths();
+      const widths = getBallotSheetColumnWidths(rankCount);
       const ranksInlineStart =
         BALLOT_SHEET_CONTENT.inlineEnd - widths.rank * rankCount;
 
@@ -110,8 +112,17 @@ describe('ballotSheetGeometry', () => {
     },
   );
 
+  it('keeps the full pitch up to eight rank columns, then narrows the columns and not the title', () => {
+    expect(RANK_COUNTS.map(getBallotSheetRankColumnPitch)).toEqual([
+      48, 48, 48, 48, 48, 48, 48, 48, 32, 24,
+    ]);
+    expect(getBallotSheetRankColumnCenters(5).at(-1)).toBe(
+      BALLOT_SHEET_TABLE.lastRankColumnCenter,
+    );
+  });
+
   it('separates neighbouring circles in both directions', () => {
-    expect(BALLOT_SHEET_TABLE.rankColumnPitch).toBeGreaterThan(
+    expect(BALLOT_SHEET_TABLE.minRankColumnPitch).toBeGreaterThan(
       BALLOT_SHEET_TABLE.circleDiameter,
     );
     expect(BALLOT_SHEET_TABLE.rowHeight).toBeGreaterThan(
@@ -125,6 +136,13 @@ describe('ballotSheetGeometry', () => {
       BALLOT_SHEET_TABLE.rowsTop,
     );
     expect(getBallotSheetRowTop(BALLOT_SHEET_TABLE.maxRows)).toBeLessThan(
+      BALLOT_SHEET_FOOTER.ruleTop,
+    );
+    // The voter budget rule moves the table down by its line.
+    expect(getBallotSheetRowTop(0, true)).toBe(
+      BALLOT_SHEET_TABLE.rowsTop + BALLOT_SHEET_INSTRUCTIONS.ruleLineHeight,
+    );
+    expect(getBallotSheetRowTop(BALLOT_SHEET_TABLE.maxRows, true)).toBeLessThan(
       BALLOT_SHEET_FOOTER.ruleTop,
     );
     expect(BALLOT_SHEET_FOOTER.ruleTop).toBeLessThan(

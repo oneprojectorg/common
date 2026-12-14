@@ -150,6 +150,10 @@
   .ballot-sheet-table .ballot-sheet-rank {
     text-align: center;
   }
+  /* More than eight rank columns stand closer than a heading is wide. */
+  .ballot-sheet-table .ballot-sheet-rank[data-narrow] {
+    font-size: 11px;
+  }
   .ballot-sheet-circle {
     margin-inline: auto;
   }
