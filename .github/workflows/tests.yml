@@ -17,11 +17,12 @@ permissions:
 
 # Dev runs exist only to save the scores PRs compare against, one at a time: a
 # run in progress finishes, since its commit is some PR's merge base, and a
-# burst queued behind it collapses to the newest push. PR runs keep a group of
-# their own and are never held up from here.
+# burst queued behind it collapses to the newest push. A PR's new commit
+# cancels its older runs, so a fork run waiting for approval is always the
+# newest commit.
 concurrency:
-  group: ${{ github.event_name == 'push' && 'tests-dev-crap-scores' || format('tests-{0}', github.run_id) }}
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'push' && 'tests-dev-crap-scores' || format('tests-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
 
 jobs:
   test:
@@ -34,7 +35,9 @@ jobs:
     # Fork PRs route through the `fork-ci` environment so a maintainer must
     # approve before `secrets.TIPTAP_PRO_TOKEN` is materialised on the runner.
     # Internal PRs (and pushes) evaluate to an empty string and skip the gate.
-    environment: ${{ github.event.pull_request.head.repo.fork == true && 'fork-ci' || '' }}
+    # Compared by name: the fork flag is null once the fork is deleted, which
+    # would skip the gate.
+    environment: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && 'fork-ci' || '' }}
 
     env:
       BASE_REF: origin/${{ github.event.pull_request.base.ref }}
@@ -49,13 +52,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
@@ -63,7 +67,7 @@ jobs:
         run: corepack enable
 
       - name: Install pnpm
-        run: corepack prepare pnpm@latest --activate
+        run: corepack install
 
       # Runner config, not the checked-out .npmrc: these jobs check out the PR's
       # head, so that file is PR-authored and must not be handed the token.
@@ -80,8 +84,11 @@ jobs:
         run: |
           echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
 
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
+      # Fork runs restore but never save: dev's runs restore these caches, so a
+      # fork's code must not write one.
+      - name: Restore pnpm cache
+        id: pnpm-store
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -90,6 +97,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Save pnpm cache
+        if: (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && steps.pnpm-store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
       - name: Use CI config
         run: cp supabase/supabase-ci.toml supabase/config.toml
@@ -125,7 +139,7 @@ jobs:
       - name: Save the CRAP scores under this commit
         if: steps.record.outcome == 'success'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/crap-scores.json
           key: crap-scores-${{ github.sha }}
@@ -152,7 +166,7 @@ jobs:
       - name: Restore dev's CRAP scores
         if: always() && steps.tests.outcome == 'success' && steps.merge-base.outputs.sha != ''
         continue-on-error: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/crap-scores.json
           key: crap-scores-${{ steps.merge-base.outputs.sha }}
@@ -191,7 +205,7 @@ jobs:
       - name: Upload the report and the comment
         if: always() && github.event_name == 'pull_request_target'
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pr-metrics
           path: ${{ runner.temp }}/out
