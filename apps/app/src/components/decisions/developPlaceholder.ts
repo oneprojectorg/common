@@ -38,7 +38,6 @@ export function getInstanceDevelopPlaceholder(
     : null;
 }
 
-/** What a Development phase produces: proposals, applications or submissions. */
 export function getDevelopNoun(type: ProcessType | null): ProcessNoun {
   return getProcessNoun({
     type,

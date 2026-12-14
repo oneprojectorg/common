@@ -55,7 +55,6 @@ export function PhaseSetupBody({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
-  /** What this phase calls the thing people send in. */
   noun: ProcessNoun;
   budgetSource: VoterBudgetSource;
   isCurrentPhase: boolean;

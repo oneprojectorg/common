@@ -39,7 +39,6 @@ import {
 type ReviewProgress = 'none' | 'started' | 'unknown';
 
 type ReviewAllocationProps = {
-  /** What the phase calls the thing being reviewed. */
   noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
