@@ -1,7 +1,7 @@
 import {
-  trackAdminSetPhase,
   trackAdminSetRubric,
   trackPhaseEndDateChanged,
+  trackPhaseSaved,
 } from '@op/analytics';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
@@ -215,7 +215,7 @@ export const updatePhase = async ({
   }
 
   if (saved) {
-    trackPhaseSaved({
+    sendPhaseSaveEvents({
       user,
       processInstanceId,
       saved,
@@ -227,7 +227,7 @@ export const updatePhase = async ({
   return { phase: result.phase, profile: result.profile };
 };
 
-const trackPhaseSaved = ({
+const sendPhaseSaveEvents = ({
   user,
   processInstanceId,
   saved,
@@ -243,7 +243,7 @@ const trackPhaseSaved = ({
   const phaseId = phaseIdOf(saved);
 
   waitUntil(
-    trackAdminSetPhase(user.id, processInstanceId, {
+    trackPhaseSaved(user.id, processInstanceId, {
       phase_id: phaseId,
       phase_kind: resolvePhaseKind(saved.data),
       has_dates:

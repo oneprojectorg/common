@@ -1,4 +1,8 @@
-import { trackAdminSetProcess, trackAdminSetRubric } from '@op/analytics';
+import {
+  trackAdminSetProcess,
+  trackAdminSetRubric,
+  trackProcessLaunched,
+} from '@op/analytics';
 import { type TransactionType, db, eq } from '@op/db/client';
 import {
   type ProcessInstance,
@@ -255,8 +259,9 @@ export const updateDecisionInstance = async ({
 
   if (written.isBeingPublished) {
     await sendQueuedInvites(profileId);
+    waitUntil(trackAdminSetProcess(user.id, instanceId));
     waitUntil(
-      trackAdminSetProcess(user.id, instanceId, {
+      trackProcessLaunched(user.id, instanceId, {
         owner_profile_id: existingInstance.ownerProfileId,
         phase_count: written.publishedPhases.length,
         phase_kinds: written.publishedPhases.map(resolvePhaseKind),

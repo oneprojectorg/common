@@ -1,4 +1,4 @@
-import { trackProcessDraftCreated } from '@op/analytics';
+import { trackProcessCreated } from '@op/analytics';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 
@@ -40,7 +40,7 @@ export const createInstance = async ({
 
   if (profile.processInstance) {
     waitUntil(
-      trackProcessDraftCreated(user.id, profile.processInstance.id, {
+      trackProcessCreated(user.id, profile.processInstance.id, {
         process_type: draft.type,
         owner_profile_id: creator.ownerProfileId,
         phase_count: draft.phases.length,

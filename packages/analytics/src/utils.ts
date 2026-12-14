@@ -557,16 +557,16 @@ export async function trackAdminSetProcess(
 }
 
 /**
- * Track when a user creates a draft decision process in the creation wizard
+ * Track when a user creates a decision process in the creation wizard
  */
-export async function trackProcessDraftCreated(
+export async function trackProcessCreated(
   userId: string,
   processId: string,
   additionalProps?: Record<string, unknown>,
 ): Promise<void> {
   await trackEventWithContext(
     userId,
-    'process_draft_created',
+    'process_created',
     getDecisionCommonProperties({
       decisionInstanceId: processId,
       additionalProps,
@@ -575,16 +575,34 @@ export async function trackProcessDraftCreated(
 }
 
 /**
- * Track when an admin saves one phase of a decision process
+ * Track when one phase of a decision process is saved
  */
-export async function trackAdminSetPhase(
+export async function trackPhaseSaved(
   userId: string,
   processId: string,
   additionalProps?: Record<string, unknown>,
 ): Promise<void> {
   await trackEventWithContext(
     userId,
-    'admin_set_phase',
+    'phase_saved',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps,
+    }),
+  );
+}
+
+/**
+ * Track when a decision process is launched (DRAFT -> PUBLISHED)
+ */
+export async function trackProcessLaunched(
+  userId: string,
+  processId: string,
+  additionalProps?: Record<string, unknown>,
+): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'process_launched',
     getDecisionCommonProperties({
       decisionInstanceId: processId,
       additionalProps,
