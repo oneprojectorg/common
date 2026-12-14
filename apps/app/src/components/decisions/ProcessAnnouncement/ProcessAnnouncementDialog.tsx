@@ -491,6 +491,7 @@ function StageTrack() {
 
 function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
+  const posthog = usePostHog();
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10 short-wide:pt-12 short-wide:pb-2">
@@ -514,6 +515,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
           href={PROCESS_DEMO_URL}
           variant="outline"
           className="short-wide:flex-1"
+          onClick={() => posthog.capture('process_announcement_demo_clicked')}
         >
           {t('watchDemoAction')}
           <LuExternalLink data-icon="inline-end" aria-hidden />
@@ -524,6 +526,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         variant="link"
         size="inline"
         className="text-sm font-normal"
+        onClick={() => posthog.capture('process_announcement_support_clicked')}
       >
         {t('supportAction')}
       </ExternalLinkButton>
@@ -535,7 +538,10 @@ function ExternalLinkButton({
   href,
   children,
   ...props
-}: Pick<ComponentProps<typeof Button>, 'variant' | 'size' | 'className'> & {
+}: Pick<
+  ComponentProps<typeof Button>,
+  'variant' | 'size' | 'className' | 'onClick'
+> & {
   href: string;
   children: ReactNode;
 }) {

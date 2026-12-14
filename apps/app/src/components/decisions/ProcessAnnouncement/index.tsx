@@ -85,6 +85,7 @@ export const ProcessAnnouncement = () => {
         // Recorded on dismiss, not on open, so a reload mid-way brings it back.
         onOpenChange={(next) => {
           if (!next) {
+            posthog.capture('process_announcement_dismissed');
             setIsDismissed(true);
             recordSeen();
           }
