@@ -14,8 +14,6 @@ import {
   test,
 } from '../fixtures/index.js';
 
-// E2E builds force every feature flag on, so `new_process_admin_enabled` is on
-// here; the flag-off path is covered by the loadProcessAdmin unit test.
 test.describe('Process admin shell', () => {
   test('an admin opens the process page for their decision', async ({
     authenticatedPage,

@@ -28,7 +28,7 @@ vi.mock('@op/logging', () => ({
   },
 }));
 
-const params = { key: 'new_process_admin_enabled', distinctId: 'auth-1' };
+const params = { key: 'sample_flag', distinctId: 'auth-1' };
 
 describe('isServerFeatureEnabled', () => {
   beforeEach(() => {

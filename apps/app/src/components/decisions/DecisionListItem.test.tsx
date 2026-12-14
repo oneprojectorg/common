@@ -3,16 +3,10 @@ import { type DecisionProfile, ProcessStatus } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import { DecisionListItem } from './DecisionListItem';
-
-const { flags } = vi.hoisted(() => ({ flags: new Map<string, boolean>() }));
-
-vi.mock('@/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: (key: string) => flags.get(key) ?? false,
-}));
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -96,30 +90,12 @@ const settingsItem = () =>
   screen.queryByRole('menuitem', { name: en.decisions.settingsAction });
 
 describe('DecisionListItem', () => {
-  beforeEach(() => {
-    flags.clear();
-  });
-
   afterEach(cleanup);
 
-  it('opens a draft on the process page with the new process admin', () => {
-    flags.set('new_process_admin_enabled', true);
-    renderCard(ProcessStatus.DRAFT);
-
-    expect(cardHref()).toBe('/en/decisions/community-fund');
-  });
-
-  it('opens a draft in the old editor without it', () => {
-    renderCard(ProcessStatus.DRAFT);
-
-    expect(cardHref()).toBe('/en/decisions/community-fund/edit');
-  });
-
-  it.each([true, false])(
-    'opens a published process on its page (new process admin: %s)',
-    (isProcessPageEnabled) => {
-      flags.set('new_process_admin_enabled', isProcessPageEnabled);
-      renderCard(ProcessStatus.PUBLISHED);
+  it.each([ProcessStatus.DRAFT, ProcessStatus.PUBLISHED])(
+    'opens a %s process on its page',
+    (status) => {
+      renderCard(status);
 
       expect(cardHref()).toBe('/en/decisions/community-fund');
     },
@@ -130,22 +106,12 @@ describe('DecisionListItem', () => {
     ProcessStatus.PUBLISHED,
     ProcessStatus.COMPLETED,
   ])(
-    'leaves Settings out of a %s card menu with the new process admin, keeping Duplicate',
+    'leaves Settings out of a %s card menu, keeping Duplicate',
     async (status) => {
-      flags.set('new_process_admin_enabled', true);
       renderCard(status);
       await openMenu();
 
       expect(settingsItem()).toBeNull();
     },
   );
-
-  it('links Settings to the old editor without the new process admin', async () => {
-    renderCard(ProcessStatus.PUBLISHED);
-    await openMenu();
-
-    expect(settingsItem()?.getAttribute('href')).toBe(
-      '/en/decisions/community-fund/edit',
-    );
-  });
 });
