@@ -1,3 +1,8 @@
+import {
+  trackAdminSetPhase,
+  trackAdminSetRubric,
+  trackPhaseEndDateChanged,
+} from '@op/analytics';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
@@ -9,6 +14,7 @@ import {
   profiles,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
+import { waitUntil } from '@vercel/functions';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
@@ -38,6 +44,7 @@ import {
   getVoterBudget,
   getVoterCostField,
   isReviewPhase,
+  resolvePhaseKind,
 } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
@@ -187,7 +194,12 @@ export const updatePhase = async ({
           ? isOpenReviewPhase(before.data)
           : undefined;
 
-      return { phase, profile, wasOpenReviewWhileCurrent };
+      return {
+        phase,
+        profile,
+        wasOpenReviewWhileCurrent,
+        previousEndDate: before?.data.endDate,
+      };
     },
   });
 
@@ -202,7 +214,57 @@ export const updatePhase = async ({
     await refreshMemberReviewAssignments(decisionProfileId);
   }
 
+  if (saved) {
+    trackPhaseSaved({
+      user,
+      processInstanceId,
+      saved,
+      data,
+      previousEndDate: result.previousEndDate,
+    });
+  }
+
   return { phase: result.phase, profile: result.profile };
+};
+
+const trackPhaseSaved = ({
+  user,
+  processInstanceId,
+  saved,
+  data,
+  previousEndDate,
+}: {
+  user: User;
+  processInstanceId: string;
+  saved: ProcessPhaseWithProfile;
+  data?: PhaseDataUpdate;
+  previousEndDate?: string;
+}): void => {
+  const phaseId = phaseIdOf(saved);
+
+  waitUntil(
+    trackAdminSetPhase(user.id, processInstanceId, {
+      phase_id: phaseId,
+      phase_kind: resolvePhaseKind(saved.data),
+      has_dates:
+        saved.data.startDate !== undefined && saved.data.endDate !== undefined,
+      has_rubric: saved.data.rubricTemplate !== undefined,
+    }),
+  );
+
+  if (data?.rubricTemplate != null) {
+    waitUntil(trackAdminSetRubric(user.id, processInstanceId));
+  }
+
+  if (data?.endDate !== undefined && data.endDate !== previousEndDate) {
+    waitUntil(
+      trackPhaseEndDateChanged(user.id, processInstanceId, {
+        phase_id: phaseId,
+        previous_end_date: previousEndDate,
+        new_end_date: data.endDate,
+      }),
+    );
+  }
 };
 
 /** Every member of the decision may review in the phase while it is current. */

@@ -10,7 +10,7 @@ import type { AdvancePhaseResult } from './advancePhase';
 import { processResults } from './processResults';
 import { runGenerateReviewAssignments } from './runGenerateReviewAssignments';
 import { type PhaseInstanceData, isLastPhase } from './schemas/instanceData';
-import { isReviewPhase } from './utils/phaseSettings';
+import { isReviewPhase, resolvePhaseKind } from './utils/phaseSettings';
 
 export interface OnPhaseAdvancedInput {
   instanceId: string;
@@ -48,7 +48,7 @@ export async function onPhaseAdvanced(
     });
 
   const isResultsPhase = isLastPhase(input.toPhaseId, input.phases);
-  trackPhaseAdvanced({ input, isResultsPhase });
+  trackPhaseAdvanced({ input, targetPhase, isResultsPhase });
 
   // Held: the attachments are not in the phase until an admin confirms them,
   // and submitManualSelection generates assignments and results then.
@@ -75,9 +75,11 @@ export async function onPhaseAdvanced(
 
 function trackPhaseAdvanced({
   input,
+  targetPhase,
   isResultsPhase,
 }: {
   input: OnPhaseAdvancedInput;
+  targetPhase?: PhaseInstanceData;
   isResultsPhase: boolean;
 }): void {
   // A scheduled advance has no user, so it is attributed to the instance
@@ -86,6 +88,7 @@ function trackPhaseAdvanced({
   const phaseProperties = {
     from_phase_id: input.fromPhaseId,
     to_phase_id: input.toPhaseId,
+    to_phase_kind: targetPhase && resolvePhaseKind(targetPhase),
   };
   const distinctId = triggeredByUserId ?? input.instanceId;
   const properties = triggeredByUserId

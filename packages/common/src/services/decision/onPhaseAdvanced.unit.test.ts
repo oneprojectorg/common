@@ -36,7 +36,7 @@ function buildInput(
     toPhaseId: 'voting',
     phases: [
       { phaseId: 'submission' },
-      { phaseId: 'voting' },
+      { phaseId: 'voting', rules: { voting: { submit: true } } },
       { phaseId: 'results' },
     ],
     advanceResult: {
@@ -63,6 +63,7 @@ describe('onPhaseAdvanced analytics', () => {
       {
         from_phase_id: 'submission',
         to_phase_id: 'voting',
+        to_phase_kind: 'voting',
         trigger: 'manual',
       },
     );
@@ -78,6 +79,7 @@ describe('onPhaseAdvanced analytics', () => {
       {
         from_phase_id: 'submission',
         to_phase_id: 'voting',
+        to_phase_kind: 'voting',
         trigger: 'automatic',
         $process_person_profile: false,
       },
@@ -96,6 +98,7 @@ describe('onPhaseAdvanced analytics', () => {
     const expectedProperties = {
       from_phase_id: 'voting',
       to_phase_id: 'results',
+      to_phase_kind: 'results',
       trigger: 'manual',
     };
     expect(trackPhaseTransitionConfirmed).toHaveBeenCalledWith(

@@ -1,4 +1,6 @@
+import { trackProcessDraftCreated } from '@op/analytics';
 import type { User } from '@op/supabase/lib';
+import { waitUntil } from '@vercel/functions';
 
 import {
   blankInstanceData,
@@ -28,13 +30,26 @@ export const createInstance = async ({
       ? composeInstanceData(draft)
       : blankInstanceData(draft);
 
-  return createDecisionInstance({
+  const profile = await createDecisionInstance({
     ...creator,
     processId: null,
     instanceData,
     name: draft.name,
     phaseForms: {},
   });
+
+  if (profile.processInstance) {
+    waitUntil(
+      trackProcessDraftCreated(user.id, profile.processInstance.id, {
+        process_type: draft.type,
+        owner_profile_id: creator.ownerProfileId,
+        phase_count: draft.phases.length,
+        phase_kinds: draft.phases.map((phase) => phase.kind),
+      }),
+    );
+  }
+
+  return profile;
 };
 
 // The composed phases leave out the develop steps, so the phase at the first develop step's index is the one it goes in front of.
