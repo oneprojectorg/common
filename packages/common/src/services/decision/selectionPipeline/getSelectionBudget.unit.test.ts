@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getSelectionBudget } from './getSelectionBudget';
-import { rankedChoiceBudgetPipeline } from './rankedChoiceBudgetPipeline';
+import { rankedChoiceBudgetPipeline } from './pipelines/rankedChoiceBudgetPipeline';
 import type { Block, SelectionPipeline } from './types';
 
 const pipelineOf = (...blocks: Block[]): SelectionPipeline => ({

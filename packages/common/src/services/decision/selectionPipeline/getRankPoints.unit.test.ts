@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getRankPoints } from './getRankPoints';
-import { rankedChoiceBudgetPipeline } from './rankedChoiceBudgetPipeline';
+import { rankedChoiceBudgetPipeline } from './pipelines/rankedChoiceBudgetPipeline';
 import type { Block, ScoreBlock, SelectionPipeline } from './types';
 
 const rankPointsBlock = (
@@ -112,6 +112,31 @@ describe('getRankPoints', () => {
         operands: [
           { field: 'voteData.rankCounts.1' },
           { field: 'voteData.voteCount' },
+        ],
+      }),
+    );
+
+    expect(read(pipeline)).toBeNull();
+  });
+
+  it('returns null when the points stop adding up after the votes a sample counts', () => {
+    const pipeline = pipelineOf(
+      rankPointsBlock({
+        function: 'min',
+        arguments: [{ field: 'voteData.voteCount' }, { value: 2 }],
+      }),
+    );
+
+    expect(read(pipeline)).toBeNull();
+  });
+
+  it('returns null when a count is multiplied by a count', () => {
+    const pipeline = pipelineOf(
+      rankPointsBlock({
+        operator: 'multiply',
+        operands: [
+          { field: 'voteData.rankCounts.1' },
+          { field: 'voteData.rankCounts.1' },
         ],
       }),
     );

@@ -8,13 +8,10 @@ import {
   mergeReads,
 } from './pipelineReads';
 import { summarizeVotes } from './summarizeVotes';
-import type { Block, ScoreBlock, SelectionPipeline } from './types';
+import type { Block, Expression, ScoreBlock, SelectionPipeline } from './types';
 
 /** Where a pipeline stores the rank points that the count reads back. */
 const RANK_POINTS_SCORE_FIELD = 'metadata.rankPoints';
-
-// Sums of fractional weights differ in the last bits.
-const TOLERANCE = 1e-9;
 
 /**
  * The points one vote at each rank adds to a proposal, first rank first, as
@@ -23,7 +20,8 @@ const TOLERANCE = 1e-9;
  * Null unless that is a true statement about the pipeline: one top-level
  * block writes the rank points, it reads only the vote counts and values
  * known before the pipeline runs, and the score is the sum of the points of
- * its votes (no votes score 0, and two votes score the sum of each).
+ * its votes: the formula only adds and scales the counts, and no votes
+ * score 0.
  */
 export function getRankPoints({
   pipeline,
@@ -50,6 +48,7 @@ export function getRankPoints({
 
   if (
     isNormalized(block) ||
+    !isSumOfVoteCounts(block) ||
     !reads.fields.every(isVoteCountField) ||
     !areVariablesStatic({
       names: reads.variables,
@@ -78,22 +77,7 @@ export function getRankPoints({
   const ranks = Array.from({ length: rankCount }, (_, index) => index + 1);
   const points = ranks.map((rank) => score([rank]));
 
-  const isSumOfVotes =
-    score([]) === 0 &&
-    points.every(Number.isFinite) &&
-    ranks.every((rank, index) =>
-      ranks
-        .slice(index)
-        .every((other, offset) =>
-          isClose(
-            score([rank, other]),
-            (points[index] ?? Number.NaN) +
-              (points[index + offset] ?? Number.NaN),
-          ),
-        ),
-    );
-
-  return isSumOfVotes ? points : null;
+  return score([]) === 0 && points.every(Number.isFinite) ? points : null;
 }
 
 function writesRankPoints(
@@ -138,11 +122,55 @@ function isNormalized(block: ScoreBlock): boolean {
   );
 }
 
-function isClose(actual: number, expected: number): boolean {
-  return (
-    Number.isFinite(actual) &&
-    Number.isFinite(expected) &&
-    Math.abs(actual - expected) <=
-      TOLERANCE * Math.max(1, Math.abs(actual), Math.abs(expected))
+/**
+ * True when the formula only adds the vote counts and scales them by known
+ * values. Sampled scores cannot show this: `min(voteCount, 2)` adds up for
+ * the first two votes and stops at the third.
+ */
+function isSumOfVoteCounts(block: ScoreBlock): boolean {
+  const terms = Array.isArray(block.formula)
+    ? block.formula.map(
+        ({ field, expression }) =>
+          (typeof field === 'string' ? { field } : field) ?? expression,
+      )
+    : [block.formula];
+
+  return terms.every(
+    (term) => term === undefined || getGrowth(term) !== 'other',
   );
+}
+
+/** How an expression grows with the fields it reads. */
+function getGrowth(expression: Expression): 'constant' | 'linear' | 'other' {
+  if (getExpressionReads(expression).fields.length === 0) {
+    return 'constant';
+  }
+
+  if ('field' in expression) {
+    return 'linear';
+  }
+
+  if (!('operands' in expression)) {
+    return 'other';
+  }
+
+  const [first, ...rest] = expression.operands.map(getGrowth);
+  const growths = [first, ...rest];
+
+  switch (expression.operator) {
+    case 'add':
+    case 'subtract':
+      return growths.includes('other') ? 'other' : 'linear';
+    case 'multiply':
+      return growths.filter((growth) => growth !== 'constant').length === 1 &&
+        !growths.includes('other')
+        ? 'linear'
+        : 'other';
+    case 'divide':
+      return first === 'linear' && rest.every((growth) => growth === 'constant')
+        ? 'linear'
+        : 'other';
+    default:
+      return 'other';
+  }
 }
