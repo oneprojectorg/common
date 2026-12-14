@@ -213,13 +213,14 @@ describe('handleUnknownSmsSignup', () => {
     expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
   });
 
-  it('given another run for the number created the account after this run read it as free, then the text is forwarded and no second welcome is sent', async () => {
+  it('given another text for the number created the account first, then this text is forwarded and no second welcome is sent', async () => {
     const sendSms = unknownNumberWithProvider(
       vi.fn<SendSms>().mockResolvedValue(accepted),
     );
-    vi.mocked(getPhoneSignupState)
-      .mockResolvedValueOnce(free)
-      .mockResolvedValueOnce(confirmed(1));
+    vi.mocked(createConfirmedPhoneAccount).mockResolvedValue({
+      status: 'already_confirmed',
+      authUserId: 'auth-user-1',
+    });
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
 
     const { result, ctx } = await t.execute({
@@ -245,7 +246,10 @@ describe('handleUnknownSmsSignup', () => {
         }),
       }),
     );
-    expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
+    expect(createConfirmedPhoneAccount).toHaveBeenCalledWith({
+      phone: FROM,
+      signupMessageSid: 'SM-second-text',
+    });
     expect(sendSms).not.toHaveBeenCalled();
   });
 
@@ -373,7 +377,10 @@ describe('handleUnknownSmsSignup', () => {
       authUserId: 'auth-user-2',
       replayed: false,
     });
-    expect(createConfirmedPhoneAccount).toHaveBeenCalledWith({ phone: FROM });
+    expect(createConfirmedPhoneAccount).toHaveBeenCalledWith({
+      phone: FROM,
+      signupMessageSid: expect.any(String),
+    });
     expect(recordPhoneSignupConsent).toHaveBeenCalledWith({
       authUserId: 'auth-user-2',
     });
