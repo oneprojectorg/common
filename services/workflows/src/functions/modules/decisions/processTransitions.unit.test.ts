@@ -1,6 +1,10 @@
 import { InngestTestEngine } from '@inngest/test';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@op/analytics', () => ({
+  flushAnalytics: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('@op/common', () => ({
   processDecisionsTransitions: vi.fn(async () => ({
     processed: 2,
