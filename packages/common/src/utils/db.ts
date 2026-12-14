@@ -102,6 +102,7 @@ export function getCursorCondition({
   )!;
 }
 
+/** Prefix match against a stored `tsvector` column, as `searchProfiles` does. */
 export const constructTextSearch = ({
   column,
   query,
@@ -109,4 +110,4 @@ export const constructTextSearch = ({
   column: PgColumn;
   query: string;
 }) =>
-  sql`to_tsvector('english', ${column}) @@to_tsquery('english', ${query.trim().replaceAll(' ', '\\ ') + ':*'})`;
+  sql`(${column} @@ to_tsquery('english', websearch_to_tsquery('english', ${query})::text || ':*') or ${column} @@ to_tsquery('simple', websearch_to_tsquery('english', ${query})::text || ':*'))`;
