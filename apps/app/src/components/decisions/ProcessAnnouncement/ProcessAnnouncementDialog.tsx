@@ -28,7 +28,7 @@ import { LuArrowRight, LuExternalLink } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
-import { ButtonLink } from '@/components/ButtonLink';
+import { ExternalLinkButton } from '@/components/ButtonLink/ExternalLinkButton';
 import { DialogCloseButton } from '@/components/DialogCloseButton';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
@@ -510,8 +510,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         >
           {t('tryItOutAction')}
         </Button>
-        <ButtonLink
-          external
+        <ExternalLinkButton
           href={PROCESS_DEMO_URL}
           variant="outline"
           className="short-wide:flex-1"
@@ -519,10 +518,9 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         >
           {t('watchDemoAction')}
           <LuExternalLink data-icon="inline-end" aria-hidden />
-        </ButtonLink>
+        </ExternalLinkButton>
       </div>
-      <ButtonLink
-        external
+      <ExternalLinkButton
         href={SUPPORT_URL}
         variant="link"
         size="inline"
@@ -530,7 +528,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         onClick={() => posthog.capture('process_announcement_support_clicked')}
       >
         {t('supportAction')}
-      </ButtonLink>
+      </ExternalLinkButton>
     </div>
   );
 }
