@@ -137,7 +137,7 @@ describe.concurrent('listProfileRecipients', () => {
     );
   });
 
-  it('returns one recipient when the same account holds two member rows', async ({
+  it('refuses a second member row for one account, so the account gets one recipient', async ({
     task,
     onTestFinished,
   }) => {
@@ -146,13 +146,20 @@ describe.concurrent('listProfileRecipients', () => {
     const member = await testData.createMemberUser({
       organization: setup.organization,
     });
-    for (const email of [`old-${member.email}`, `newer-${member.email}`]) {
-      await writeStaleSnapshot({
+    await writeStaleSnapshot({
+      profileId: setup.instance.profileId,
+      authUserId: member.authUserId,
+      email: `old-${member.email}`,
+    });
+    await expect(
+      writeStaleSnapshot({
         profileId: setup.instance.profileId,
         authUserId: member.authUserId,
-        email,
-      });
-    }
+        email: `newer-${member.email}`,
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint_name: 'profile_users_profile_auth_user_uniq' },
+    });
 
     const recipients = await listProfileRecipients({
       id: setup.instance.profileId,
@@ -235,7 +242,7 @@ describe.concurrent('listProfileRecipients', () => {
 });
 
 describe.concurrent('listMemberProfileRecipientsByProfile', () => {
-  it('dedupes within a profile but keeps one person on two profiles under both', async ({
+  it('dedupes repeated profile ids but keeps one person on two profiles under both', async ({
     task,
     onTestFinished,
   }) => {
@@ -250,11 +257,7 @@ describe.concurrent('listMemberProfileRecipientsByProfile', () => {
     const member = await testData.createMemberUser({
       organization: setup.organization,
     });
-    for (const profileId of [
-      first.profileId,
-      first.profileId,
-      second.profileId,
-    ]) {
+    for (const profileId of [first.profileId, second.profileId]) {
       await writeStaleSnapshot({
         profileId,
         authUserId: member.authUserId,

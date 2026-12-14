@@ -102,7 +102,7 @@ export const acceptProposalInvite = async ({
     metadata: null,
   };
 
-  const { profileUser, phaseProfileIds } = await db.transaction(async (tx) => {
+  const accepted = await db.transaction(async (tx) => {
     const now = new Date().toISOString();
     const userValues = {
       authUserId: user.id,
@@ -123,10 +123,15 @@ export const acceptProposalInvite = async ({
         .insert(profileUsers)
         .values({ ...userValues, profileId: invite.profileId })
         .returning(),
+      // A concurrent accept can add the decision membership after the check
+      // above. The unique index keeps its row, and this accept skips the grant.
       decisionProfileIdToAdd
         ? tx
             .insert(profileUsers)
             .values({ ...userValues, profileId: decisionProfileIdToAdd })
+            .onConflictDoNothing({
+              target: [profileUsers.profileId, profileUsers.authUserId],
+            })
             .returning()
         : null,
     ]);
@@ -137,11 +142,6 @@ export const acceptProposalInvite = async ({
     }
 
     const decisionProfileUser = decisionUser?.[0];
-    if (decisionProfileIdToAdd && !decisionProfileUser) {
-      throw new CommonError(
-        'Failed to create profile user for decision process',
-      );
-    }
 
     await Promise.all([
       grantInviteAccess({
@@ -160,18 +160,19 @@ export const acceptProposalInvite = async ({
 
     return {
       profileUser: proposalProfileUser,
-      phaseProfileIds:
-        decisionProfileIdToAdd && decisionProfileUser
-          ? await acceptPhaseInvites({
-              tx,
-              decisionProfileId: decisionProfileIdToAdd,
-              authUserId: user.id,
-              email,
-              acceptedOn: now,
-            })
-          : [],
+      joinedDecisionProfileId: decisionProfileUser?.profileId ?? null,
+      phaseProfileIds: decisionProfileUser
+        ? await acceptPhaseInvites({
+            tx,
+            decisionProfileId: decisionProfileUser.profileId,
+            authUserId: user.id,
+            email,
+            acceptedOn: now,
+          })
+        : [],
     };
   });
+  const { profileUser, joinedDecisionProfileId, phaseProfileIds } = accepted;
 
   // A signed-in invitee may have cached effective access from the decision's
   // GLOBAL_USER_PUBLIC grant. Accepting creates personal memberships without
@@ -181,10 +182,10 @@ export const acceptProposalInvite = async ({
       authUserId: user.id,
       profileId: invite.profileId,
     }),
-    decisionProfileIdToAdd
+    joinedDecisionProfileId
       ? invalidateProfileUserAccessCache({
           authUserId: user.id,
-          profileId: decisionProfileIdToAdd,
+          profileId: joinedDecisionProfileId,
         })
       : null,
     ...phaseProfileIds.map((profileId) =>
@@ -193,9 +194,9 @@ export const acceptProposalInvite = async ({
   ]);
 
   // Only the decision-profile grant is relevant to decision-side consumers.
-  if (decisionProfileIdToAdd) {
+  if (joinedDecisionProfileId) {
     emitDecisionMemberRolesChanged({
-      decisionProfileId: decisionProfileIdToAdd,
+      decisionProfileId: joinedDecisionProfileId,
       authUserId: user.id,
       addedRoleIds: decisionGrant.accessRoleId
         ? [decisionGrant.accessRoleId]
@@ -204,5 +205,5 @@ export const acceptProposalInvite = async ({
     });
   }
 
-  return { profileUser, joinedDecisionProfileId: decisionProfileIdToAdd };
+  return { profileUser, joinedDecisionProfileId };
 };
