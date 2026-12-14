@@ -61,6 +61,7 @@ describe.concurrent('getExternalBallotPreview', () => {
       rankCount: 2,
       rankPoints: [5, 4],
       budget: '$500,000',
+      voterBudget: null,
     });
     expect(
       preview.proposals.map(({ shortCode, title, cost }) => [
@@ -118,6 +119,27 @@ describe.concurrent('getExternalBallotPreview', () => {
     });
 
     expect(preview).toMatchObject({ rankPoints: [5, 4, 3], budget: null });
+  });
+
+  it('states the most one voter can spend when the phase sets a voter budget', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+      voterBudget: 300_000,
+      budget: 500_000,
+    });
+
+    const preview = await adminCaller.decision.getExternalBallotPreview({
+      processInstanceId: instanceId,
+    });
+
+    expect(preview).toMatchObject({
+      budget: '$500,000',
+      voterBudget: '$300,000',
+    });
   });
 
   it('refuses a voting phase that does not allow external ballots', async ({

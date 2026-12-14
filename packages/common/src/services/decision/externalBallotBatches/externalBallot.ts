@@ -30,6 +30,7 @@ import { getInstanceCurrentPhase } from '../utils/instance';
 import {
   allowsExternalBallots,
   getMaxVotesPerMember,
+  getVoterBudget,
   getVoterEnrolment,
   isRankedVoting,
   isVotingPhase,
@@ -216,6 +217,12 @@ export async function getExternalBallot({
     pipeline: phase.selectionPipeline,
     settings,
   });
+  const voterBudgetAmount = getVoterBudget(phase);
+  const [budget, voterBudget] = await Promise.all(
+    [budgetAmount, voterBudgetAmount].map((amount) =>
+      amount == null ? null : formatBallotAmount({ instance, phase, amount }),
+    ),
+  );
 
   return {
     phaseId: phase.phaseId,
@@ -233,10 +240,8 @@ export async function getExternalBallot({
             rankCount,
           })
         : null,
-      budget:
-        budgetAmount === null
-          ? null
-          : await formatBallotAmount({ instance, phase, amount: budgetAmount }),
+      budget: budget ?? null,
+      voterBudget: voterBudget ?? null,
       proposals: proposals.map(({ id, code, title, cost }) => ({
         id,
         shortCode: code,

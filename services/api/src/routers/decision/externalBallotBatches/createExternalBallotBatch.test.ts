@@ -132,6 +132,7 @@ describe.concurrent('createExternalBallotBatch', () => {
       rankCount: 3,
       rankPoints: [5, 4, 3],
       budget: '$1,000,000',
+      voterBudget: null,
       proposals: [
         {
           id: proposals[0]?.id,

@@ -17,6 +17,8 @@ export const externalBallotBatchSnapshotSchema = z.object({
   rankPoints: z.array(z.number()).nullable(),
   /** The budget the ballot states, formatted; null when it states none. */
   budget: z.string().nullable(),
+  /** The most one voter's choices may cost in total, formatted; null when the phase sets no such limit. */
+  voterBudget: z.string().nullable(),
   /** The proposals on the ballot, in order. */
   proposals: z.array(
     z.object({

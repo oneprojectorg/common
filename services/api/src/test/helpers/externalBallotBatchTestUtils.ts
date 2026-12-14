@@ -31,6 +31,8 @@ interface BallotSchemaOptions {
   externalBallots?: boolean;
   /** Null leaves the voting phase without a cap. */
   maxVotesPerMember?: number | null;
+  /** The most one voter's choices may cost in total, in USD. */
+  voterBudget?: number;
   /** True holds the selection into the voting phase for an admin's approval. */
   needsApproval?: boolean;
   enrolment?: VoterEnrolmentRule;
@@ -62,6 +64,7 @@ export function buildBallotSchema({
   ranked = true,
   externalBallots = true,
   maxVotesPerMember = 5,
+  voterBudget,
   needsApproval = false,
   enrolment,
   rankedChoiceBudget = true,
@@ -91,6 +94,7 @@ export function buildBallotSchema({
               ranked,
               externalBallots,
               ...(maxVotesPerMember !== null && { maxVotesPerMember }),
+              ...(voterBudget !== undefined && { voterBudget }),
               ...(enrolment && { enrolment }),
             },
           },
