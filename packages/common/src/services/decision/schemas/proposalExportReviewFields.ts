@@ -31,13 +31,22 @@ export const proposalExportFieldKeysSchema = z
   .max(200)
   .optional();
 
-// Absent: the current phase's non-draft proposals. Present: the listed ids of the instance, from any phase.
-export const proposalExportProposalIdsSchema = z
-  .array(z.uuid())
-  .min(1)
-  .max(EXPORT_MAX_ROWS)
-  .optional();
+// The proposals an export covers. `phase`: each non-draft proposal in that
+// phase of the instance. `proposals`: the listed ids of the instance, from any
+// phase.
+export const proposalExportScopeSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('phase'),
+    phaseId: z.string().min(1).max(200),
+  }),
+  z.object({
+    type: z.literal('proposals'),
+    proposalIds: z.array(z.uuid()).min(1).max(EXPORT_MAX_ROWS),
+  }),
+]);
 
 export type ProposalExportReviewField = z.infer<
   typeof proposalExportReviewFieldSchema
 >;
+
+export type ProposalExportScope = z.infer<typeof proposalExportScopeSchema>;

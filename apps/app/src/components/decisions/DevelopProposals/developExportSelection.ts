@@ -34,11 +34,13 @@ export const DEFAULT_DEVELOP_EXPORT_SELECTION: DevelopExportSelection = {
  */
 export function getDevelopExportInput({
   selection,
+  phaseId,
 }: {
   selection: DevelopExportSelection;
+  phaseId: string;
 }): ExportProposalsRunInput {
   const input: ExportProposalsRunInput = {
-    ...getProposalScopeInput(selection.proposalScope),
+    ...getProposalScopeInput({ scope: selection.proposalScope, phaseId }),
     proposalFields: getExportedProposalFieldKeys({
       choice: selection.proposalFieldsChoice,
       chosenKeys: selection.chosenProposalFieldKeys,

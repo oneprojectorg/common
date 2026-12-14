@@ -46,6 +46,7 @@ const givenPages = (
 const fetch = () =>
   listProposalsForExport({
     processInstanceId: PROCESS_INSTANCE_ID,
+    scope: { type: 'phase', phaseId: 'submission' },
     userId: AUTH_USER_ID,
   });
 
@@ -119,6 +120,31 @@ describe('listProposalsForExport', () => {
         user: { id: AUTH_USER_ID },
       }),
     );
+  });
+
+  it('reads the phase of a phase scope and only the ids of a proposals scope', async () => {
+    const readInput = async (
+      scope: Parameters<typeof listProposalsForExport>[0]['scope'],
+    ) => {
+      givenPages([{ proposals: rows(1), total: 1 }]);
+      await listProposalsForExport({
+        processInstanceId: PROCESS_INSTANCE_ID,
+        scope,
+        userId: AUTH_USER_ID,
+      });
+      return vi.mocked(listProposals).mock.calls[0]?.[0].input;
+    };
+
+    const phaseRead = await readInput({ type: 'phase', phaseId: 'submission' });
+    expect(phaseRead).toMatchObject({ phaseId: 'submission' });
+    expect(phaseRead).not.toHaveProperty('proposalIds');
+
+    const idsRead = await readInput({
+      type: 'proposals',
+      proposalIds: ['proposal-0'],
+    });
+    expect(idsRead).toMatchObject({ proposalIds: ['proposal-0'] });
+    expect(idsRead).not.toHaveProperty('phaseId');
   });
 
   describe('page boundaries', () => {

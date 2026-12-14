@@ -36,11 +36,12 @@ export const ReviewProposalsExportAction = ({
   );
   const isEmpty = useIsPhaseExportEmpty({
     processInstanceId,
+    phaseId,
     isListEmpty: proposalCount === 0,
   });
   const run = useExportProposalsRun({
     processInstanceId,
-    input: getReviewPhaseExportInput({ selection }),
+    input: getReviewPhaseExportInput({ selection, phaseId }),
   });
   const isRunInProgress = isExportRunInProgress(run);
 

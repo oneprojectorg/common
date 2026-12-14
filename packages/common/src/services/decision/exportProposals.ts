@@ -6,11 +6,16 @@ import { permission } from 'access-zones';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 
-import { NotFoundError } from '../../utils';
+import { NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { seedExportRecord } from '../exports';
 import { exportStatusCacheKey } from './exports';
-import type { ProposalExportReviewField } from './schemas/proposalExportReviewFields';
+import { getPhases } from './instancePhases';
+import { isLegacyInstanceData } from './isLegacyInstance';
+import type {
+  ProposalExportReviewField,
+  ProposalExportScope,
+} from './schemas/proposalExportReviewFields';
 
 type EventReviewField = NonNullable<
   z.infer<typeof Events.proposalExportRequested.schema>['reviewFields']
@@ -28,8 +33,7 @@ type ReviewFieldOfInputAndEvent = [
 
 export interface ExportProposalsInput {
   processInstanceId: string;
-  /** Ids of the instance's proposals to export, from any phase. Absent: the current phase's proposals. */
-  proposalIds?: string[];
+  scope: ProposalExportScope;
   format: 'csv';
   /** Rubric fields the file adds as columns. Absent: every rubric field. */
   reviewFields?: ProposalExportReviewField[];
@@ -60,7 +64,9 @@ export const exportProposals = async ({
   // as two lookups until we choose which error those callers see.
   const result = await db
     .select({
+      id: processInstances.id,
       profileId: processInstances.profileId,
+      instanceData: processInstances.instanceData,
     })
     .from(processInstances)
     .where(eq(processInstances.id, processInstanceId))
@@ -70,7 +76,8 @@ export const exportProposals = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const { profileId } = result[0];
+  const instance = result[0];
+  const { profileId } = instance;
 
   if (!profileId) {
     throw new NotFoundError('Decision profile', processInstanceId);
@@ -82,6 +89,8 @@ export const exportProposals = async ({
     profileId,
     permissions: [{ decisions: permission.ADMIN }],
   });
+
+  await assertExportScopeInInstance({ instance, scope: input.scope });
 
   const exportId = randomUUID();
 
@@ -104,7 +113,7 @@ export const exportProposals = async ({
     data: {
       exportId,
       processInstanceId: input.processInstanceId,
-      proposalIds: input.proposalIds,
+      scope: input.scope,
       userId: user.id,
       format: input.format,
       reviewFields: input.reviewFields satisfies
@@ -119,4 +128,27 @@ export const exportProposals = async ({
   return {
     exportId,
   };
+};
+
+// `listProposals` reads an unknown phase id as an unreached phase and returns
+// no rows, so without this check the admin gets an empty file. A legacy
+// instance has no phase scoping: `listProposals` ignores the phase id there.
+const assertExportScopeInInstance = async ({
+  instance,
+  scope,
+}: {
+  instance: { id: string; instanceData: unknown };
+  scope: ProposalExportScope;
+}) => {
+  if (scope.type !== 'phase' || isLegacyInstanceData(instance.instanceData)) {
+    return;
+  }
+
+  const phases = await getPhases({ instance });
+  if (!phases.some((phase) => phase.phaseId === scope.phaseId)) {
+    throw new ValidationError(
+      'The phase to export is not a phase of this process',
+      { phaseId: 'Not a phase of this process' },
+    );
+  }
 };

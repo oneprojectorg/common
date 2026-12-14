@@ -9,13 +9,16 @@ import { ProposalStatus } from '@op/api/encoders';
  */
 export function useIsPhaseExportEmpty({
   processInstanceId,
+  phaseId,
   isListEmpty,
 }: {
   processInstanceId: string;
+  /** The phase the export reads. */
+  phaseId: string;
   isListEmpty: boolean;
 }): boolean {
   const { data: rejectedData, isError } = trpc.decision.listProposals.useQuery(
-    { processInstanceId, status: ProposalStatus.REJECTED, limit: 1 },
+    { processInstanceId, phaseId, status: ProposalStatus.REJECTED, limit: 1 },
     {
       enabled: isListEmpty,
       staleTime: 30 * 1000,

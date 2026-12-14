@@ -32,11 +32,12 @@ export const PhaseProposalsExportAction = ({
   const [selection, setSelection] = useState(DEFAULT_PHASE_EXPORT_SELECTION);
   const isEmpty = useIsPhaseExportEmpty({
     processInstanceId,
+    phaseId,
     isListEmpty: proposalCount === 0,
   });
   const run = useExportProposalsRun({
     processInstanceId,
-    input: getPhaseExportInput({ selection }),
+    input: getPhaseExportInput({ selection, phaseId }),
   });
 
   return (

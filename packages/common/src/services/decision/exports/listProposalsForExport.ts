@@ -1,6 +1,7 @@
 import { logger } from '@op/logging';
 
 import { listProposals } from '../listProposals';
+import type { ProposalExportScope } from '../schemas/proposalExportReviewFields';
 import { EXPORT_MAX_ROWS, EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
 
@@ -46,12 +47,11 @@ export interface ProposalsForExport {
  */
 export const listProposalsForExport = async ({
   processInstanceId,
-  proposalIds,
+  scope,
   userId,
 }: {
   processInstanceId: string;
-  /** Ids of the instance's proposals to export, from any phase. Absent: the current phase's proposals. */
-  proposalIds?: string[];
+  scope: ProposalExportScope;
   /** Auth-user id of the admin who requested the export. */
   userId: string;
 }): Promise<ProposalsForExport> => {
@@ -67,7 +67,7 @@ export const listProposalsForExport = async ({
         // The filters this deliberately omits are documented at the call site
         // in the export workflow — that set defines what an export covers.
         processInstanceId,
-        proposalIds,
+        ...getListProposalsScope(scope),
         limit: EXPORT_PAGE_SIZE,
         cursor,
         skipAccessCheck: true,
@@ -136,4 +136,13 @@ export const listProposalsForExport = async ({
   }
 
   return { proposals, total, truncated };
+};
+
+const getListProposalsScope = (
+  scope: ProposalExportScope,
+): { phaseId: string } | { proposalIds: string[] } => {
+  if (scope.type === 'phase') {
+    return { phaseId: scope.phaseId };
+  }
+  return { proposalIds: scope.proposalIds };
 };

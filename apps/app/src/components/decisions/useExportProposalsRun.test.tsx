@@ -68,6 +68,7 @@ vi.mock('@op/sense/Toast', () => ({ toast: { error: toastError } }));
 vi.mock('@op/logging/client', () => ({ logger: { error: vi.fn() } }));
 
 const reviewsInput: ExportProposalsRunInput = {
+  scope: { type: 'phase', phaseId: 'review' },
   proposalFields: ['title'],
   includeReviews: true,
 };
@@ -110,7 +111,11 @@ describe('useExportProposalsRun', () => {
     const { getRun, rerenderWith } = renderRun();
 
     startRun(getRun());
-    rerenderWith({ proposalFields: ['title'], includeReviews: true });
+    rerenderWith({
+      scope: { type: 'phase', phaseId: 'review' },
+      proposalFields: ['title'],
+      includeReviews: true,
+    });
 
     expect(mutate).toHaveBeenCalledWith({
       processInstanceId: 'instance-1',
@@ -126,7 +131,11 @@ describe('useExportProposalsRun', () => {
     startRun(getRun());
     expect(getRun().status).toBe('completed');
 
-    rerenderWith({ proposalFields: ['title'], reviewFields: [] });
+    rerenderWith({
+      scope: { type: 'phase', phaseId: 'review' },
+      proposalFields: ['title'],
+      reviewFields: [],
+    });
 
     expect(getRun().status).toBe('idle');
   });

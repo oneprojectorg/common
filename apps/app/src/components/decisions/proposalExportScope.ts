@@ -12,11 +12,15 @@ export const DEFAULT_PROPOSAL_EXPORT_SCOPE: ProposalExportScope = {
   pickedIds: new Set(),
 };
 
-export function getProposalScopeInput(
-  scope: ProposalExportScope,
-): Pick<ExportProposalsRunInput, 'proposalIds'> {
+export function getProposalScopeInput({
+  scope,
+  phaseId,
+}: {
+  scope: ProposalExportScope;
+  phaseId: string;
+}): Pick<ExportProposalsRunInput, 'scope'> {
   if (scope.choice === 'all') {
-    return {};
+    return { scope: { type: 'phase', phaseId } };
   }
-  return { proposalIds: [...scope.pickedIds] };
+  return { scope: { type: 'proposals', proposalIds: [...scope.pickedIds] } };
 }
