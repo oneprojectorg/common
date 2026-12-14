@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
@@ -26,8 +25,6 @@ const ProcessAnnouncementDialog = dynamic(
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
   const posthog = usePostHog();
-  // False until PostHog loads its flags.
-  const isAnnouncementEnabled = useFeatureFlag('release-announce');
   // Accepting the policies refetches the account; without this it would open
   // straight after the gate.
   const [metPolicyGate] = useState(() => shouldReacceptPolicies(user));
@@ -43,12 +40,7 @@ export const ProcessAnnouncement = () => {
   const { data, dataUpdatedAt } =
     trpc.notifications.processAnnouncementSeen.useQuery(undefined, {
       enabled:
-        !metPolicyGate &&
-        isInLineForProcessAnnouncement({
-          user,
-          isAnnouncementEnabled,
-          isWelcome,
-        }),
+        !metPolicyGate && isInLineForProcessAnnouncement({ user, isWelcome }),
     });
   const { mutate: recordSeen } =
     trpc.notifications.markProcessAnnouncementSeen.useMutation({
