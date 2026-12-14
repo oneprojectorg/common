@@ -1,8 +1,4 @@
-import {
-  trackAdminSetRubric,
-  trackPhaseEndDateChanged,
-  trackPhaseSaved,
-} from '@op/analytics';
+import { trackAdminSetRubric, trackPhaseSaved } from '@op/analytics';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
@@ -194,12 +190,7 @@ export const updatePhase = async ({
           ? isOpenReviewPhase(before.data)
           : undefined;
 
-      return {
-        phase,
-        profile,
-        wasOpenReviewWhileCurrent,
-        previousEndDate: before?.data.endDate,
-      };
+      return { phase, profile, wasOpenReviewWhileCurrent };
     },
   });
 
@@ -215,13 +206,7 @@ export const updatePhase = async ({
   }
 
   if (saved) {
-    sendPhaseSaveEvents({
-      user,
-      processInstanceId,
-      saved,
-      data,
-      previousEndDate: result.previousEndDate,
-    });
+    sendPhaseSaveEvents({ user, processInstanceId, saved, data });
   }
 
   return { phase: result.phase, profile: result.profile };
@@ -232,19 +217,15 @@ const sendPhaseSaveEvents = ({
   processInstanceId,
   saved,
   data,
-  previousEndDate,
 }: {
   user: User;
   processInstanceId: string;
   saved: ProcessPhaseWithProfile;
   data?: PhaseDataUpdate;
-  previousEndDate?: string;
 }): void => {
-  const phaseId = phaseIdOf(saved);
-
   waitUntil(
     trackPhaseSaved(user.id, processInstanceId, {
-      phase_id: phaseId,
+      phase_id: phaseIdOf(saved),
       phase_kind: resolvePhaseKind(saved.data),
       has_dates:
         saved.data.startDate !== undefined && saved.data.endDate !== undefined,
@@ -254,16 +235,6 @@ const sendPhaseSaveEvents = ({
 
   if (data?.rubricTemplate != null) {
     waitUntil(trackAdminSetRubric(user.id, processInstanceId));
-  }
-
-  if (data?.endDate !== undefined && data.endDate !== previousEndDate) {
-    waitUntil(
-      trackPhaseEndDateChanged(user.id, processInstanceId, {
-        phase_id: phaseId,
-        previous_end_date: previousEndDate,
-        new_end_date: data.endDate,
-      }),
-    );
   }
 };
 

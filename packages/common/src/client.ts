@@ -63,6 +63,7 @@ export {
   isReviewPhase,
   isSubmitPhase,
   isVotingPhase,
+  resolvePhaseKind,
   resolveReviewPhaseId,
   resolveReviewSettings,
   type ReviewSettings,
