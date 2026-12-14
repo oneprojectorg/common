@@ -143,6 +143,15 @@ afterEach(() => {
 });
 
 describe('handleUnknownSmsSignup', () => {
+  it('given a new number texts twice in quick succession, then each text queues its own run, one at a time', () => {
+    expect(handleUnknownSmsSignup.opts.debounce).toBeUndefined();
+    expect(handleUnknownSmsSignup.opts.singleton).toBeUndefined();
+    expect(handleUnknownSmsSignup.opts.concurrency).toEqual({
+      key: 'event.data.from',
+      limit: 1,
+    });
+  });
+
   it('skips the signup flow entirely when the feature flag is disabled', async () => {
     vi.mocked(isServerFeatureEnabled).mockResolvedValue(false);
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
