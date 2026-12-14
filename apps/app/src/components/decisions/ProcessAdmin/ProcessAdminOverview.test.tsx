@@ -1894,7 +1894,7 @@ describe('ProcessAdminOverview', () => {
     'names the expected count in a %s process after what it collects',
     async (templateId, name) => {
       const user = userEvent.setup();
-      seed({ status: ProcessStatus.DRAFT, phases: [phase], templateId });
+      seed({ ...draftWithDescription, phases: [phase], templateId });
       renderOverview();
 
       const dialog = await openLaunchDialog(user);

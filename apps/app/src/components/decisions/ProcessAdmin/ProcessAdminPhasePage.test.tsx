@@ -3182,7 +3182,7 @@ describe('ProcessAdminPhasePage', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText('The people who read and judge the proposals.'),
+      screen.getByText('The people who read and judge the submissions.'),
     ).toBeTruthy();
   });
 
@@ -3220,7 +3220,7 @@ describe('ProcessAdminPhasePage', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText('The people who read and judge the proposals.'),
+      screen.getByText('The people who read and judge the submissions.'),
     ).toBeTruthy();
   });
 
