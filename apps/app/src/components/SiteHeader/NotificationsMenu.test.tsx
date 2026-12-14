@@ -91,6 +91,7 @@ const readNotification = (index: number) => ({
     targetId: `proposal-${index}`,
     createdAt: '2026-01-01T11:00:00.000Z',
   },
+  actor: null,
 });
 
 const renderMenu = () =>
@@ -1070,6 +1071,35 @@ describe('NotificationsMenu', () => {
         name: /Shade trees was merged into your proposal Riverside greening/,
       }),
     ).toBeTruthy();
+  });
+
+  it('shows the actor avatar on a row that names its actor', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            actor: {
+              id: 'actor-1',
+              name: 'Grace',
+              avatarImage: { id: 'image-1', name: 'avatars/grace.png' },
+            },
+          },
+          readNotification(2),
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const [withActor, withoutActor] = await screen.findAllByRole('listitem');
+    const avatar = withActor!.querySelector('[data-slot="avatar"]');
+    expect(avatar?.textContent).toBe('G');
+    expect(withoutActor!.querySelector('[data-slot="avatar"]')).toBeNull();
   });
 
   it('renders the row without a link when the server sends no address', async () => {

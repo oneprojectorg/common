@@ -37,6 +37,7 @@ export const toNotificationItem = (
     verb: activity.verb,
     snapshot: read.snapshot,
     href: read.href,
+    actor: view?.namesActor ? row.actor : null,
     activity: {
       id: activity.id,
       actorId: activity.actorId,

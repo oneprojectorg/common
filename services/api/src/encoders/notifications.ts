@@ -51,6 +51,13 @@ export const notificationActivityEncoder = z.object({
   createdAt: z.string().nullable(),
 });
 
+// Present only when the row names its actor; see NotificationView.namesActor.
+export const notificationActorEncoder = z.object({
+  id: z.string(),
+  name: z.string(),
+  avatarImage: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+
 const notificationBase = {
   id: z.string(),
   category: z.enum(notificationCategories),
@@ -61,6 +68,7 @@ const notificationBase = {
   createdAt: z.string().nullable(),
   href: z.string().nullable(),
   activity: notificationActivityEncoder,
+  actor: notificationActorEncoder.nullable(),
 };
 
 export const notificationEncoder = z.discriminatedUnion('verb', [

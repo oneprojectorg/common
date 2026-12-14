@@ -317,12 +317,18 @@ export interface NotificationView {
   read: (
     snapshot: unknown,
   ) => { snapshot: unknown; href: string | null } | null;
+  // The row's text names the actor, so showing the actor's avatar reveals
+  // nothing more. A row that hides its actor (a reviewer, a flagger, an admin)
+  // must not carry the actor.
+  namesActor: boolean;
 }
 
 const defineView = <TSnapshot>(
   schema: z.ZodType<TSnapshot>,
   buildHref: (snapshot: TSnapshot) => string | null,
+  { namesActor = false }: { namesActor?: boolean } = {},
 ): NotificationView => ({
+  namesActor,
   read: (raw) => {
     const parsed = schema.safeParse(raw);
     return parsed.success
@@ -338,6 +344,7 @@ const notificationViews: Record<string, NotificationView> = {
       decisionSlug
         ? getProposalPath({ decisionSlug, proposalProfileId })
         : null,
+    { namesActor: true },
   ),
   [COMMENT_POSTED]: defineView(
     postCommentSnapshotSchema,
@@ -348,8 +355,11 @@ const notificationViews: Record<string, NotificationView> = {
         decisionSlug,
         proposalProfileId: null,
       }),
+    { namesActor: true },
   ),
-  [REACTION_ADDED]: defineView(postReactionSnapshotSchema, getPostLinkPath),
+  [REACTION_ADDED]: defineView(postReactionSnapshotSchema, getPostLinkPath, {
+    namesActor: true,
+  }),
   [REVISION_REQUESTED]: defineView(
     revisionRequestSnapshotSchema,
     ({ decisionSlug, proposalProfileId }) =>
@@ -363,6 +373,7 @@ const notificationViews: Record<string, NotificationView> = {
       decisionSlug
         ? getReviewAssignmentPath({ decisionSlug, assignmentId })
         : null,
+    { namesActor: true },
   ),
   [PROPOSAL_MERGED]: defineView(
     proposalMergeSnapshotSchema,
@@ -396,6 +407,7 @@ const notificationViews: Record<string, NotificationView> = {
   [DECISION_UPDATE_POSTED]: defineView(
     decisionUpdateSnapshotSchema,
     ({ decisionSlug }) => getDecisionUpdatesPath({ decisionSlug }),
+    { namesActor: true },
   ),
   [PHASE_TRANSITIONED]: defineView(
     phaseTransitionSnapshotSchema,
@@ -420,16 +432,21 @@ const notificationViews: Record<string, NotificationView> = {
   [DECISION_JOINED]: defineView(
     decisionJoinSnapshotSchema,
     ({ decisionSlug }) => getDecisionPath({ decisionSlug }),
+    { namesActor: true },
   ),
   [PROFILE_FOLLOWED]: defineView(
     profileFollowSnapshotSchema,
     ({ followerSlug }) => `/profile/${followerSlug}`,
+    { namesActor: true },
   ),
-  [PROFILE_INVITED]: defineView(profileInviteSnapshotSchema, () => null),
+  [PROFILE_INVITED]: defineView(profileInviteSnapshotSchema, () => null, {
+    namesActor: true,
+  }),
   [PROPOSAL_FOLLOWED]: defineView(
     proposalFollowSnapshotSchema,
     ({ decisionSlug, proposalProfileId }) =>
       getProposalPath({ decisionSlug, proposalProfileId }),
+    { namesActor: true },
   ),
   [PROPOSAL_RESULT_ANNOUNCED]: defineView(
     proposalResultSnapshotSchema,

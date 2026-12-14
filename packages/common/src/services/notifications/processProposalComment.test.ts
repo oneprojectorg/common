@@ -8,6 +8,8 @@ import {
   eventOutbox,
   notificationDeliveries,
   notifications,
+  objectsInStorage,
+  profiles,
 } from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq, sql } from 'drizzle-orm';
@@ -273,6 +275,90 @@ describe('listNotifications visibility', () => {
     });
 
     expect(items.map((item) => item.activityId)).toEqual([activity!.id]);
+  });
+});
+
+describe('listNotifications actor', () => {
+  it('returns the actor profile as it is now, not as it was at the event', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const userData = new TestProfileUserDataManager(task.id, onFinished);
+    const recipient = await userData.createStandaloneUser();
+    const actor = await userData.createStandaloneUser();
+    const activity = await recordActivity({
+      idempotencyKey: randomUUID(),
+      verb: 'test/unregistered',
+      draft: {
+        actorId: actor.userProfileId,
+        objectType: 'unregistered',
+        objectId: randomUUID(),
+        targetType: null,
+        targetId: null,
+        snapshot: {},
+      },
+    });
+    onFinished(async () => {
+      await db.delete(activities).where(eq(activities.id, activity!.id));
+    });
+    await fanOutNotifications({
+      activityId: activity!.id,
+      authUserIds: [recipient.authUserId],
+      category: 'processUpdates',
+    });
+
+    const [avatar] = await db
+      .insert(objectsInStorage)
+      .values({ bucketId: 'assets', name: `notification-actor/${task.id}` })
+      .returning();
+    await db
+      .update(profiles)
+      .set({ name: 'Renamed Actor', avatarImageId: avatar!.id })
+      .where(eq(profiles.id, actor.userProfileId));
+
+    const { items } = await listNotifications({
+      authUserId: recipient.authUserId,
+    });
+
+    expect(items[0]?.actor).toEqual({
+      id: actor.userProfileId,
+      name: 'Renamed Actor',
+      avatarImage: { id: avatar!.id, name: `notification-actor/${task.id}` },
+    });
+  });
+
+  it('returns a null actor when the activity has none', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const userData = new TestProfileUserDataManager(task.id, onFinished);
+    const recipient = await userData.createStandaloneUser();
+    const activity = await recordActivity({
+      idempotencyKey: randomUUID(),
+      verb: 'test/unregistered',
+      draft: {
+        actorId: null,
+        objectType: 'unregistered',
+        objectId: randomUUID(),
+        targetType: null,
+        targetId: null,
+        snapshot: {},
+      },
+    });
+    onFinished(async () => {
+      await db.delete(activities).where(eq(activities.id, activity!.id));
+    });
+    await fanOutNotifications({
+      activityId: activity!.id,
+      authUserIds: [recipient.authUserId],
+      category: 'processUpdates',
+    });
+
+    const { items } = await listNotifications({
+      authUserId: recipient.authUserId,
+    });
+
+    expect(items[0]?.actor).toBeNull();
   });
 });
 

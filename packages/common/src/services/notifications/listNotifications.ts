@@ -4,6 +4,8 @@ import {
   type Notification,
   activities,
   notifications,
+  objectsInStorage,
+  profiles,
 } from '@op/db/schema';
 import { and, desc, eq, ne } from 'drizzle-orm';
 
@@ -22,7 +24,17 @@ export interface ListNotificationsInput {
   cursor?: string | null;
 }
 
-export type NotificationListItem = Notification & { activity: Activity };
+export interface NotificationActor {
+  id: string;
+  name: string;
+  avatarImage: { id: string; name: string } | null;
+}
+
+// The actor is read live, so a renamed actor or a new avatar shows on old rows.
+export type NotificationListItem = Notification & {
+  activity: Activity;
+  actor: NotificationActor | null;
+};
 
 type NotificationCursor = { value: string; id: string };
 
@@ -39,9 +51,18 @@ export const listNotifications = async ({
     : undefined;
 
   const rows = await db
-    .select({ notification: notifications, activity: activities })
+    .select({
+      notification: notifications,
+      activity: activities,
+      actorId: profiles.id,
+      actorName: profiles.name,
+      avatarId: objectsInStorage.id,
+      avatarName: objectsInStorage.name,
+    })
     .from(notifications)
     .innerJoin(activities, eq(notifications.activityId, activities.id))
+    .leftJoin(profiles, eq(profiles.id, activities.actorId))
+    .leftJoin(objectsInStorage, eq(objectsInStorage.id, profiles.avatarImageId))
     .where(
       and(
         eq(notifications.authUserId, authUserId),
@@ -70,10 +91,30 @@ export const listNotifications = async ({
       : null;
 
   return {
-    items: page.map(({ notification, activity }) => ({
-      ...notification,
-      activity,
-    })),
+    items: page.map(
+      ({
+        notification,
+        activity,
+        actorId,
+        actorName,
+        avatarId,
+        avatarName,
+      }) => ({
+        ...notification,
+        activity,
+        actor:
+          actorId && actorName
+            ? {
+                id: actorId,
+                name: actorName,
+                avatarImage:
+                  avatarId && avatarName
+                    ? { id: avatarId, name: avatarName }
+                    : null,
+              }
+            : null,
+      }),
+    ),
     next,
   };
 };

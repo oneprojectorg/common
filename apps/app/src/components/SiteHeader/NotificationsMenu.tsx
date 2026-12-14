@@ -1,6 +1,7 @@
 'use client';
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { getPublicUrl } from '@/utils';
 import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
 import { useRelativeTime } from '@op/hooks';
@@ -11,6 +12,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@op/sense/Popover';
+import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useState } from 'react';
 import { LuBell } from 'react-icons/lu';
@@ -156,6 +158,7 @@ const NotificationRow = ({
             : 'mt-2 size-2 flex-none rounded-full bg-primary'
         }
       />
+      <NotificationMedia actor={notification.actor} />
       <span className="flex min-w-0 flex-col gap-1">
         <NotificationRowContent notification={notification} />
         <span className="text-label text-muted-foreground">{relativeTime}</span>
@@ -181,6 +184,33 @@ const NotificationRow = ({
         {content}
       </Link>
     </li>
+  );
+};
+
+// The row text already names the actor, so the avatar stays decorative.
+const NotificationMedia = ({
+  actor,
+}: {
+  actor: NotificationEncoded['actor'];
+}) => {
+  if (!actor) {
+    return (
+      <span
+        aria-hidden
+        className="flex size-8 flex-none items-center justify-center rounded-md border border-border"
+      >
+        <LuBell className="size-4 text-muted-foreground" />
+      </span>
+    );
+  }
+
+  return (
+    <ProfileAvatar
+      name={actor.name}
+      src={getPublicUrl(actor.avatarImage?.name)}
+      alt=""
+      className="flex-none"
+    />
   );
 };
 
