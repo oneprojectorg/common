@@ -2,6 +2,7 @@ import type { ProcessInstance } from '@op/api/encoders';
 import {
   type PhasePlaceholderState,
   type ProcessNoun,
+  type ProcessType,
   getDevelopPlaceholder,
   getProcessNoun,
   getProcessType,
@@ -30,15 +31,16 @@ export function getInstanceDevelopPlaceholder(
   });
 
   return placeholder
-    ? { ...placeholder, noun: getDevelopNoun(instance.instanceData) }
+    ? {
+        ...placeholder,
+        noun: getDevelopNoun(getProcessType(instance.instanceData?.templateId)),
+      }
     : null;
 }
 
-export function getDevelopNoun(
-  instanceData: { templateId?: string } | undefined,
-): ProcessNoun {
+export function getDevelopNoun(type: ProcessType | null): ProcessNoun {
   return getProcessNoun({
-    type: getProcessType(instanceData?.templateId),
+    type,
     hasDevelopment: true,
     stage: 'developed',
   });

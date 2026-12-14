@@ -8,6 +8,7 @@ import {
   getVoterBudgetUnit,
   getVoterCostField,
   readProposalTemplate,
+  type ProcessNoun,
 } from '@op/common/client';
 import { NumberField } from '@op/sense/NumberField';
 import { OptionBox } from '@op/sense/OptionBox';
@@ -46,6 +47,7 @@ type VoterBudgetFieldProps = {
 
 export function PhaseVotingSetup({
   labelledBy,
+  noun,
   budgetSource,
   rules,
   savedRules,
@@ -55,6 +57,7 @@ export function PhaseVotingSetup({
   onRulesChange,
 }: {
   labelledBy: string;
+  noun: ProcessNoun;
   budgetSource: VoterBudgetSource;
   rules: PhaseRules;
   savedRules: PhaseRules;
@@ -134,7 +137,7 @@ export function PhaseVotingSetup({
               htmlFor={`${id}-${option}`}
               control={<RadioGroupItem id={`${id}-${option}`} value={option} />}
               label={t(METHOD_COPY[option].label)}
-              description={t(METHOD_COPY[option].description)}
+              description={t(METHOD_COPY[option].description, { noun })}
               className="rounded-xl border-0 bg-transparent p-4 has-data-checked:bg-transparent"
             />
             {option === method ? (
