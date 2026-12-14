@@ -716,12 +716,6 @@ vi.mock('@op/sense/Toast', () => ({ toast }));
 vi.mock('@op/logging/client', () => ({ logger }));
 vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
-const featureFlags = vi.hoisted(() => ({ paperBallots: false }));
-vi.mock('@/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: (key: string) =>
-    key === 'paper-ballots' && featureFlags.paperBallots,
-}));
-
 // The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -801,7 +795,6 @@ afterEach(() => {
   featureFlags.off.clear();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   usePhaseListChangeStore.setState({ changed: {} });
-  featureFlags.paperBallots = false;
   query.phases = [];
   query.invitees = {};
   query.accounts = {};
@@ -2728,7 +2721,6 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('offers a voting phase paper ballots and saves the rule', () => {
-    featureFlags.paperBallots = true;
     query.phases = [review, vote];
     renderPage('e5f6a7b8');
 
@@ -2747,13 +2739,14 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('offers no paper ballots while the flag is off, or on a phase that takes no votes', () => {
+    featureFlags.off.add('paper-ballots');
     query.phases = [review, vote];
     renderPage('e5f6a7b8');
 
     expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
 
     cleanup();
-    featureFlags.paperBallots = true;
+    featureFlags.off.clear();
     renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
@@ -3091,6 +3084,8 @@ describe('ProcessAdminPhasePage', () => {
       phase: { ...vote, phaseId: 'results', name: 'Results', rules: {} },
     },
   ])('offers a $kind phase only the invite-only option', ({ phase }) => {
+    // With the flag on, a voting phase also offers paper ballots.
+    featureFlags.off.add('paper-ballots');
     query.phases = [phase];
     renderPage('e5f6a7b8');
 

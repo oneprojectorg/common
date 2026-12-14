@@ -28,6 +28,7 @@ export const snapshot: ExternalBallotBatchSnapshotEncoded = {
   rankCount: 2,
   rankPoints: [2, 1],
   budget: '$1,000,000',
+  voterBudget: null,
   proposals: [
     {
       id: '5d8c3b2a-7e1f-4c69-8a0d-2b4e6f8a1c35',
