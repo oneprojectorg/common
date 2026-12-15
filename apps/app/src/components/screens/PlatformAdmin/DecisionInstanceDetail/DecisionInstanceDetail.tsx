@@ -363,7 +363,7 @@ const ConfigurationCard = ({
   const rawConfig = JSON.stringify(instanceData, null, 2);
 
   const settings: Array<{ label: string; value: string | boolean }> = [
-    { label: t('admin.privateProcessLabel'), value: config.isPrivate },
+    { label: t('admin.closedProcessLabel'), value: config.isPrivate },
     { label: t('admin.hideBudgetLabel'), value: config.hideBudget },
     {
       label: t('decisions.processBuilder.proposalTemplateHeading'),

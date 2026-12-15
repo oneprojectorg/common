@@ -199,10 +199,12 @@ describe('phase invitees, against a model', () => {
       };
 
       // Published, so the process moves through its phases as it does live.
+      // Closed, so access comes only from the invites and roles under test.
       const instanceId = firstPhase.processInstanceId;
       await adminCaller.decision.updateDecisionInstance({
         instanceId,
         status: ProcessStatus.PUBLISHED,
+        config: { isPrivate: true },
       });
       const stateIds = (await loadPhaseRows(instanceId)).map(
         (row) => row.data.phaseId ?? row.slug,

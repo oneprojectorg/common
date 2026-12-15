@@ -101,7 +101,7 @@ describe.concurrent('getSmsDecisionDescription', () => {
     ).rejects.toMatchObject({ name: 'NotFoundError' });
   });
 
-  it('given a published decision the caller is not a member of, when they ask for it by slug, then the lookup is refused', async ({
+  it('given an Open published decision the caller is not a member of, when they ask for it by slug, then they get its description', async ({
     task,
     onTestFinished,
   }) => {
@@ -109,6 +109,28 @@ describe.concurrent('getSmsDecisionDescription', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       status: ProcessStatus.PUBLISHED,
+    });
+    const outsider = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+
+    await expect(
+      getSmsDecisionDescription({
+        authUserId: outsider.authUserId,
+        decisionSlug: setup.instance.slug,
+      }),
+    ).resolves.toMatchObject({ slug: setup.instance.slug });
+  });
+
+  it('given a Closed published decision the caller is not a member of, when they ask for it by slug, then the lookup is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+      isPrivate: true,
     });
     const outsider = await testData.createMemberUser({
       organization: setup.organization,

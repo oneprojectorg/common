@@ -464,6 +464,7 @@ describe('handleSMSCommand against the database', () => {
     const outsiderPhone = parsePhoneNumber(NUMBERS.outsider);
     await fixture.createPhoneOnlyAccount(outsiderPhone);
     const { slug } = await fixture.createVotingInstance({
+      isPrivate: true,
       owner,
       proposalTitles: ['Fund the park'],
     });
@@ -840,6 +841,7 @@ describe('handleSMSCommand on a decision line', () => {
       parsePhoneNumber(NUMBERS.linePrivateOwner),
     );
     const { instanceId, slug } = await fixture.createVotingInstance({
+      isPrivate: true,
       owner,
       name: `Private Line Funding ${task.id}`,
       proposalTitles: ['Crosswalk lighting'],
@@ -971,12 +973,14 @@ describe('handleSMSCommand registration over SMS', () => {
       line,
       name,
       withRule = true,
+      isPrivate,
     }: {
       phone: string | null;
       member?: Awaited<ReturnType<SmsCommandFixture['createPhoneOnlyAccount']>>;
       line: string | null;
       name: string;
       withRule?: boolean;
+      isPrivate?: boolean;
     },
   ) => {
     const member =
@@ -986,6 +990,7 @@ describe('handleSMSCommand registration over SMS', () => {
       await fixture.createVotingInstance({
         owner: member,
         name,
+        isPrivate,
         proposalTitles: ['Crosswalk lighting'],
         ...(withRule
           ? { enrolment: { attestation: ATTESTATION, boundary: true } }
@@ -1404,6 +1409,7 @@ describe('handleSMSCommand registration over SMS', () => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
     const name = `Agree Removed ${task.id}`;
     const { member, instanceId } = await seed(fixture, {
+      isPrivate: true,
       phone: NUMBERS.agreeRemoved,
       line: LINES.agreeRemoved,
       name,
@@ -2058,11 +2064,13 @@ describe('handleSMSCommand building and casting the ballot', () => {
       line,
       name,
       enrolment,
+      isPrivate,
     }: {
       phone: string;
       line: string;
       name: string;
       enrolment?: { attestation: string; boundary: boolean };
+      isPrivate?: boolean;
     },
   ) => {
     const member = await fixture.createPhoneOnlyAccount(
@@ -2072,6 +2080,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
       await fixture.createVotingInstance({
         owner: member,
         name,
+        isPrivate,
         proposalTitles: PROPOSALS,
         votingRules: {
           voterBudget: 1_000_000,
@@ -2134,6 +2143,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
     const name = `Pick Stranger ${task.id}`;
     await seed(fixture, {
+      isPrivate: true,
       phone: NUMBERS.pickOwnerOnly,
       line: LINES.pickStrangerEnrolment,
       name,
@@ -2868,6 +2878,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
       parsePhoneNumber(NUMBERS.pickStranger),
     );
     const { instanceId } = await fixture.createVotingInstance({
+      isPrivate: true,
       owner,
       name: `Private Picks ${task.id}`,
       proposalTitles: PROPOSALS,
@@ -3158,6 +3169,7 @@ describe('handleSMSCommand browsing: access and decision choice', () => {
       parsePhoneNumber(NUMBERS.infoStranger),
     );
     const { instanceId } = await fixture.createVotingInstance({
+      isPrivate: true,
       owner,
       name: `Private Line ${task.id}`,
       proposalTitles: PROPOSALS,

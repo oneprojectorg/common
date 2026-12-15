@@ -1,5 +1,7 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { grantInstanceProfileAdminRole } from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
+import { ROLES } from '@op/db/seedData/accessControl';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -202,6 +204,94 @@ describe.concurrent('getInstance', () => {
         instanceId: '00000000-0000-4000-8000-000000000000',
       }),
     ).rejects.toMatchObject({ cause: { statusCode: 404 } });
+  });
+
+  it('keeps the org-level access of an org admin with no role on an Open process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const openProcess = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Open Process',
+      status: ProcessStatus.PUBLISHED,
+    });
+    const orgAdmin = await testData.createMemberUser({
+      organization: setup.organization,
+      orgRoleId: ROLES.ADMIN.id,
+    });
+
+    const caller = await createAuthenticatedCaller(orgAdmin.email);
+    const result = await caller.decision.getInstance({
+      instanceId: openProcess.instance.id,
+    });
+
+    expect(result.access).toMatchObject({
+      read: true,
+      update: true,
+      admin: true,
+    });
+  });
+
+  it('keeps the org-level actions of an org member with no role on an Open process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const openProcess = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Open Process',
+      status: ProcessStatus.PUBLISHED,
+    });
+    const orgMember = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+
+    const caller = await createAuthenticatedCaller(orgMember.email);
+    const result = await caller.decision.getInstance({
+      instanceId: openProcess.instance.id,
+    });
+
+    expect(result.access).toMatchObject({
+      read: true,
+      submitProposals: true,
+      vote: true,
+      admin: false,
+    });
+  });
+
+  it('gives a user outside the org view-only access to an Open process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const [setup, outsiderSetup] = await Promise.all([
+      testData.createDecisionSetup({ instanceCount: 0 }),
+      testData.createDecisionSetup({ instanceCount: 0 }),
+    ]);
+    const openProcess = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Open Process',
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    const caller = await createAuthenticatedCaller(outsiderSetup.userEmail);
+    const result = await caller.decision.getInstance({
+      instanceId: openProcess.instance.id,
+    });
+
+    expect(result.access).toMatchObject({
+      read: true,
+      admin: false,
+      update: false,
+      submitProposals: false,
+      vote: false,
+    });
   });
 
   it('should return FORBIDDEN for a user with no access to the instance', async ({

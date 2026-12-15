@@ -1,10 +1,11 @@
 import type { ProposalTemplateSchema, SelectionPipeline } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { processPhases } from '@op/db/schema';
+import { ProcessStatus, processPhases } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { createGatingCallers } from '../../../test/helpers/gating/callers';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -84,6 +85,174 @@ describe.concurrent('getDecisionBySlug', () => {
     ).rejects.toMatchObject({
       cause: { name: 'UnauthorizedError', statusCode: 403 },
     });
+  });
+
+  it('lets a signed-in user with no access view an Open process, with view-only access', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const [openProcess, outsiderSetup] = await Promise.all([
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: 'Open Process',
+        status: ProcessStatus.PUBLISHED,
+      }),
+      testData.createDecisionSetup({ instanceCount: 0 }),
+    ]);
+
+    const caller = await createAuthenticatedCaller(outsiderSetup.userEmail);
+    const result = await caller.decision.getDecisionBySlug({
+      slug: openProcess.slug,
+    });
+
+    expect(result.id).toBe(openProcess.profileId);
+    expect(result.processInstance.access).toMatchObject({
+      read: true,
+      admin: false,
+      update: false,
+      submitProposals: false,
+      vote: false,
+    });
+  });
+
+  it('denies a signed-in user with no access to a Closed process or an Open draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const [closedProcess, openDraft, outsiderSetup] = await Promise.all([
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: 'Closed Process',
+        status: ProcessStatus.PUBLISHED,
+        isPrivate: true,
+      }),
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: 'Open Draft',
+        status: ProcessStatus.DRAFT,
+      }),
+      testData.createDecisionSetup({ instanceCount: 0 }),
+    ]);
+
+    const caller = await createAuthenticatedCaller(outsiderSetup.userEmail);
+
+    for (const slug of [closedProcess.slug, openDraft.slug]) {
+      await expect(
+        caller.decision.getDecisionBySlug({ slug }),
+      ).rejects.toMatchObject({
+        cause: { name: 'UnauthorizedError', statusCode: 403 },
+      });
+    }
+  });
+
+  it('follows an admin switching a process between Open and Closed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const [process, outsiderSetup] = await Promise.all([
+      testData.createInstanceForProcess({
+        process: setup.process,
+        user: setup.user,
+        name: 'Switched Process',
+        status: ProcessStatus.PUBLISHED,
+      }),
+      testData.createDecisionSetup({ instanceCount: 0 }),
+    ]);
+    await testData.grantProfileAccess(
+      process.profileId,
+      setup.user.id,
+      setup.userEmail,
+    );
+    const [adminCaller, outsiderCaller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      createAuthenticatedCaller(outsiderSetup.userEmail),
+    ]);
+    const viewAsOutsider = () =>
+      outsiderCaller.decision.getDecisionBySlug({ slug: process.slug });
+
+    await expect(viewAsOutsider()).resolves.toMatchObject({
+      id: process.profileId,
+    });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: process.instance.id,
+      config: { isPrivate: true },
+    });
+    await expect(viewAsOutsider()).rejects.toMatchObject({
+      cause: { name: 'UnauthorizedError', statusCode: 403 },
+    });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: process.instance.id,
+      config: { isPrivate: false },
+    });
+    await expect(viewAsOutsider()).resolves.toMatchObject({
+      id: process.profileId,
+    });
+  });
+
+  it('lets a member of a Closed process view it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const closedProcess = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Closed Process',
+      status: ProcessStatus.PUBLISHED,
+      isPrivate: true,
+    });
+    await testData.grantProfileAccess(
+      closedProcess.profileId,
+      setup.user.id,
+      setup.userEmail,
+    );
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getDecisionBySlug({
+      slug: closedProcess.slug,
+    });
+
+    expect(result.id).toBe(closedProcess.profileId);
+  });
+
+  it('denies an Open process to callers who are not signed in to an account', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const openProcess = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Open Process',
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    const callers = createGatingCallers(onTestFinished);
+    const [anonymousCaller, noJwtCaller] = await Promise.all([
+      callers.anonJwt(),
+      callers.noJwt(),
+    ]);
+
+    for (const caller of [anonymousCaller, noJwtCaller]) {
+      await expect(
+        caller.decision.getDecisionBySlug({ slug: openProcess.slug }),
+      ).rejects.toMatchObject({
+        cause: { name: 'UnauthorizedError', statusCode: 403 },
+      });
+    }
   });
 
   it('should throw error for non-existent slug', async ({

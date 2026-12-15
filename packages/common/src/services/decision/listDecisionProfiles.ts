@@ -1,4 +1,4 @@
-import { and, db, eq, inArray } from '@op/db/client';
+import { and, db, eq, inArray, or } from '@op/db/client';
 import {
   EntityType,
   ProcessStatus,
@@ -18,8 +18,10 @@ import {
   getCursorCondition,
 } from '../../utils';
 import {
+  OPEN_DECISION_VIEWER_GRANT,
   getNormalizedDirectPermissions,
   getNormalizedRoles,
+  openProcessInstanceCondition,
   listCurrentPhaseRoles,
 } from '../access';
 import { resolveProfilePhasesForAll } from './instancePhases';
@@ -102,12 +104,21 @@ export const listDecisionProfiles = async ({
         return and(
           eq(table.type, EntityType.DECISION),
           inArray(table.id, processInstanceSubquery),
-          inArray(
-            table.id,
-            db
-              .select({ profileId: profileUsers.profileId })
-              .from(profileUsers)
-              .where(eq(profileUsers.authUserId, user.id)),
+          or(
+            inArray(
+              table.id,
+              db
+                .select({ profileId: profileUsers.profileId })
+                .from(profileUsers)
+                .where(eq(profileUsers.authUserId, user.id)),
+            ),
+            inArray(
+              table.id,
+              db
+                .select({ profileId: processInstances.profileId })
+                .from(processInstances)
+                .where(openProcessInstanceCondition()),
+            ),
           ),
           cursorCondition,
           searchCondition,
@@ -203,7 +214,7 @@ export const listDecisionProfiles = async ({
       );
       const participantCount = uniqueParticipants.size;
 
-      // Compute decision access from the joined profileUser roles
+      // A row without the caller's profileUser is only listed when it is Open.
       const profileUser = profile.profileUsers?.[0];
       const roles = profileUser
         ? [
@@ -211,7 +222,7 @@ export const listDecisionProfiles = async ({
             ...getNormalizedDirectPermissions(profileUser.zonePermissions),
             ...(phaseRolesByProfileId.get(profile.id) ?? []),
           ]
-        : [];
+        : [OPEN_DECISION_VIEWER_GRANT];
       const collapsed = collapseRoles(roles);
       const access = fromDecisionBitField(collapsed.decisions ?? 0);
 

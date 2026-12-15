@@ -4,7 +4,11 @@ import { checkPermission, collapseRoles, permission } from 'access-zones';
 import type { RoleOrGrant } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
-import { type AccessUser, getOrgAccessUser } from '../access';
+import {
+  type AccessUser,
+  getOrgAccessUser,
+  isOpenDecisionViewerOnly,
+} from '../access';
 import type { DecisionRolePermissions } from './permissions';
 import { fromDecisionBitField } from './permissions';
 
@@ -33,7 +37,7 @@ export const resolveInstanceAccess = async ({
   instance: { profileId: string; ownerProfileId: string | null };
   profileRoles: RoleOrGrant[];
 }): Promise<DecisionRolePermissions> => {
-  if (profileRoles.length > 0) {
+  if (profileRoles.length > 0 && !isOpenDecisionViewerOnly(profileRoles)) {
     const access = fromDecisionBitField(getRolesDecisionBits(profileRoles));
     // Profile admins manage the decision, but take the actions of a phase only
     // when their role or the phase gives them.
@@ -53,12 +57,18 @@ export const resolveInstanceAccess = async ({
     if (org?.id) {
       const orgUser = await getOrgAccessUser({ user, organizationId: org.id });
       if (orgUser) {
-        return fromDecisionBitField(getRolesDecisionBits(orgUser.roles));
+        return fromDecisionBitField(
+          getRolesDecisionBits([...orgUser.roles, ...profileRoles]),
+        );
       }
     }
   }
 
+  if (profileRoles.length > 0) {
+    return fromDecisionBitField(getRolesDecisionBits(profileRoles));
+  }
+
   // This should be unreachable: assertInstanceProfileAccess guarantees the user
-  // has either a profile or org role before resolveInstanceAccess is called.
+  // has a profile role, an org role or the Open-process viewer grant.
   throw new UnauthorizedError("You don't have access to do this");
 };

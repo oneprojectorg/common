@@ -22,6 +22,10 @@ import {
   resolveAccessUserIds,
 } from './cacheKeys';
 import { getCurrentPhaseRoles } from './currentPhaseAccess';
+import {
+  getOpenDecisionViewerGrants,
+  isOpenDecisionViewerOnly,
+} from './openDecisionAccess';
 import { memoize } from './requestCache';
 import {
   getNormalizedDirectPermissions,
@@ -47,6 +51,12 @@ const getRolesAndGrants = (
   // An entry cached before `grants` existed has none.
   ...(profileUser.grants ?? []),
 ];
+
+export {
+  OPEN_DECISION_VIEWER_GRANT,
+  isOpenDecisionViewerOnly,
+  openProcessInstanceCondition,
+} from './openDecisionAccess';
 
 export {
   type AccessUser,
@@ -240,7 +250,8 @@ export const getProfileAccessUser = memoize(
  * > 0` means "has at least one effective role", slightly tighter than the old
  * presence check, which also held for a row with zero effective roles.
  *
- * A member of a decision also gets what its current phase grants them.
+ * A member of a decision also gets what its current phase grants them. A
+ * signed-in caller with no grant on an Open decision gets view-only access.
  *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */
@@ -253,7 +264,7 @@ export const getProfileAccessRoles = async ({
 }): Promise<RoleOrGrant[]> => {
   const profileUser = await getProfileAccessUser({ user, profileId });
   if (!profileUser) {
-    return [];
+    return getOpenDecisionViewerGrants({ user, profileId });
   }
   const rolesAndGrants = getRolesAndGrants(profileUser);
 
@@ -338,32 +349,50 @@ export const assertInstanceProfileAccess = async ({
 
   const hasProfileAccess = checkPermission(profilePermissions, profileRoles);
 
-  if (!hasProfileAccess) {
-    if (!instance.ownerProfileId) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
-
-    const org = await db
-      .select({ id: organizations.id })
-      .from(organizations)
-      .where(eq(organizations.profileId, instance.ownerProfileId));
-
-    if (!org[0]?.id) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
-
-    const orgUser = await getOrgAccessUser({
-      user,
-      organizationId: org[0].id,
-    });
-
-    if (!checkPermission(orgFallbackPermissions, orgUser?.roles ?? [])) {
-      throw new UnauthorizedError("You don't have access to do this");
-    }
+  // The Open-process viewer grant ranks below the org fallback, so an org
+  // admin keeps their org-level access on an Open process.
+  if (hasProfileAccess && !isOpenDecisionViewerOnly(profileRoles)) {
+    return profileRoles;
   }
 
-  // Profile-level roles only (empty when admitted via the org fallback).
+  if (
+    !hasProfileAccess &&
+    !(await hasOrgFallbackAccess({
+      user,
+      ownerProfileId: instance.ownerProfileId,
+      permissions: orgFallbackPermissions,
+    }))
+  ) {
+    throw new UnauthorizedError("You don't have access to do this");
+  }
+
+  // Profile-level roles only: empty, or the Open-process viewer grant.
   return profileRoles;
+};
+
+const hasOrgFallbackAccess = async ({
+  user,
+  ownerProfileId,
+  permissions,
+}: {
+  user?: AccessUser;
+  ownerProfileId: string | null;
+  permissions: AccessZonePermissionInput;
+}): Promise<boolean> => {
+  if (!ownerProfileId) {
+    return false;
+  }
+
+  const [org] = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.profileId, ownerProfileId));
+  if (!org?.id) {
+    return false;
+  }
+
+  const orgUser = await getOrgAccessUser({ user, organizationId: org.id });
+  return checkPermission(permissions, orgUser?.roles ?? []);
 };
 
 // Memoized per request (keyed by authUserId): the current profile is stable
