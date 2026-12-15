@@ -136,6 +136,7 @@
     "unseenCountLabel": "{count} nuevas",
     "openLabelWithCount": "Abrir notificaciones, {count} nuevas",
     "unreadRowLabel": "No leída.",
+    "groupedSubject": "{name} y {count, plural, one {# persona más} other {# personas más}}",
     "proposalCommentDescription": "Comentó en <title>{proposalTitle}</title>",
     "postCommentDescription": "Comentó en tu publicación",
     "postLikedDescription": "Le gustó tu publicación",

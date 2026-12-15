@@ -45,7 +45,9 @@ export const NotificationItems = ({
           variant={variant}
           onOpen={() => {
             if (!notification.readAt) {
-              markRead.mutate({ ids: [notification.id] });
+              markRead.mutate({
+                ids: notification.group?.ids ?? [notification.id],
+              });
             }
             onNavigate?.();
           }}
@@ -84,6 +86,7 @@ export const NotificationRow = ({
       <NotificationMedia
         actor={notification.actor}
         subjectImage={notification.subjectImage}
+        faces={notification.group?.faces ?? []}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {!notification.readAt && (
@@ -144,10 +147,33 @@ export const NotificationRow = ({
 const NotificationMedia = ({
   actor,
   subjectImage,
+  faces,
 }: {
   actor: NotificationEncoded['actor'];
   subjectImage: NotificationEncoded['subjectImage'];
+  faces: NonNullable<NotificationEncoded['group']>['faces'];
 }) => {
+  const [newest, next] = faces;
+  if (newest && next) {
+    // Two faces overlap on the diagonal inside the single avatar's slot.
+    return (
+      <span aria-hidden className="relative size-8 flex-none self-center">
+        {[newest, next].map((face, index) => (
+          <ProfileAvatar
+            key={face.id}
+            name={face.name}
+            {...getAvatarImageProps(getPublicUrl(face.avatarImage?.name))}
+            alt=""
+            className={cn(
+              'absolute size-5.5 ring-2 ring-background',
+              index === 0 ? 'start-0 top-0 z-10' : 'end-0 bottom-0',
+            )}
+          />
+        ))}
+      </span>
+    );
+  }
+
   if (!actor && subjectImage) {
     const shape = subjectImage.kind === 'cover' ? 'rounded-sm' : 'rounded-full';
 

@@ -136,6 +136,7 @@
     "unseenCountLabel": "{count}টি নতুন",
     "openLabelWithCount": "বিজ্ঞপ্তি খুলুন, {count}টি নতুন",
     "unreadRowLabel": "অপঠিত।",
+    "groupedSubject": "{name} এবং আরও {count, plural, other {# জন}}",
     "proposalCommentDescription": "<title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "postCommentDescription": "আপনার পোস্টে মন্তব্য করেছেন",
     "postLikedDescription": "আপনার পোস্ট পছন্দ করেছেন",

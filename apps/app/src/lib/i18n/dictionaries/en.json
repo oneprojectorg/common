@@ -136,6 +136,7 @@
     "unseenCountLabel": "{count} new",
     "openLabelWithCount": "Open notifications, {count} new",
     "unreadRowLabel": "Unread.",
+    "groupedSubject": "{name} and {count, plural, one {# other} other {# others}}",
     "proposalCommentDescription": "Commented on <title>{proposalTitle}</title>",
     "postCommentDescription": "Commented on your post",
     "postLikedDescription": "Liked your post",

@@ -136,6 +136,7 @@
     "unseenCountLabel": "{count} új",
     "openLabelWithCount": "Értesítések megnyitása, {count} új",
     "unreadRowLabel": "Olvasatlan.",
+    "groupedSubject": "{name} és még {count, plural, other {# személy}}",
     "proposalCommentDescription": "Hozzászólt ehhez: <title>{proposalTitle}</title>",
     "postCommentDescription": "Hozzászólt a bejegyzéséhez",
     "postLikedDescription": "Kedvelte a bejegyzését",

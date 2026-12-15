@@ -136,6 +136,7 @@
     "unseenCountLabel": "{count} cusub",
     "openLabelWithCount": "Fur ogeysiisyada, {count} cusub",
     "unreadRowLabel": "Aan la akhrin.",
+    "groupedSubject": "{name} iyo {count, plural, one {# kale} other {# kale}}",
     "proposalCommentDescription": "Faallo ayuu ka bixiyay <title>{proposalTitle}</title>",
     "postCommentDescription": "Faallo ayuu ka bixiyay qoraalkaaga",
     "postLikedDescription": "Wuxuu jeclaystay qoraalkaaga",
