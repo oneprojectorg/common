@@ -14,6 +14,7 @@ import { count } from 'drizzle-orm';
 import { CommonError, ValidationError } from '../../utils';
 import { getRubricScoringInfo } from './getRubricScoringInfo';
 import { getSubmittedReviewScore } from './listProposalsWithReviewAggregates';
+import { keepReviewFormSchemaId } from './review/keepReviewFormSchemaId';
 import {
   assertReviewAssignmentContext,
   assertReviewAssignmentPhaseIsCurrent,
@@ -71,6 +72,7 @@ export async function submitReview({
         reviewData,
         overallComment: overallComment ?? null,
         submittedAt,
+        formSchemaId: context.phaseReviewFormSchemaId,
         ...reviewedHistoryValues,
       })
       .onConflictDoUpdate({
@@ -81,6 +83,7 @@ export async function submitReview({
           overallComment: overallComment ?? null,
           submittedAt,
           ...reviewedHistoryValues,
+          formSchemaId: keepReviewFormSchemaId,
         },
       })
       .returning();

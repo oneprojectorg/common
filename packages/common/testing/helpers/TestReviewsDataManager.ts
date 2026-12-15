@@ -1,6 +1,5 @@
 import { db } from '@op/db/client';
 import {
-  ProcessPhaseFormSchemaType,
   ProposalRelationshipType,
   ProposalReviewAssignmentStatus,
   ProposalReviewState,
@@ -8,7 +7,6 @@ import {
   formSchemas,
   objectsInStorage,
   processInstances,
-  processPhaseFormSchemas,
   proposalAttachments,
   proposalRelationships,
 } from '@op/db/schema';
@@ -33,7 +31,11 @@ import {
 } from '../data/review-data';
 import { supabaseTestAdminClient } from '../supabase';
 import { TestDecisionsDataManager } from './TestDecisionsDataManager';
-import { loadPhaseRows, syncPhaseRows } from './phaseRowFixtures';
+import {
+  loadPhaseRows,
+  setPhaseReviewForm,
+  syncPhaseRows,
+} from './phaseRowFixtures';
 
 type DecisionProcessSchema = NonNullable<
   Parameters<TestDecisionsDataManager['createDecisionSetup']>[0]
@@ -369,7 +371,7 @@ export class TestReviewsDataManager {
     await syncPhaseRows(instanceId, phases);
   }
 
-  /** Saves a phase rubric as a form row and a `review` link, as `updatePhase` stores it. */
+  /** Saves a phase rubric as a form row and a `review` link that replaces the current one. Returns the form row id. */
   async setPhaseRubricForm(
     instanceId: string,
     phaseId: string,
@@ -392,12 +394,9 @@ export class TestReviewsDataManager {
     if (!form) {
       throw new Error('Form schema insert returned no row');
     }
-    await db.insert(processPhaseFormSchemas).values({
-      processPhaseId: row.id,
-      formSchemaId: form.id,
-      type: ProcessPhaseFormSchemaType.REVIEW,
-    });
+    await setPhaseReviewForm({ processPhaseId: row.id, formSchemaId: form.id });
     await invalidateDecisionInstance(instanceId);
+    return form.id;
   }
 
   /** Creates a single review assignment and the minimum related data it needs. */
