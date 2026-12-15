@@ -144,6 +144,19 @@ describe('NotificationsMenu', () => {
     ).toBeTruthy();
   });
 
+  it('explains an empty inbox', async () => {
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(await screen.findByText(en.notifications.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(en.notifications.emptyDescription)).toBeTruthy();
+  });
+
   it('names the panel with its title', async () => {
     listQuery.mockReturnValue([{ items: [] }]);
     unreadCountQuery.mockReturnValue([{ count: 0 }]);
