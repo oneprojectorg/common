@@ -4,8 +4,9 @@ import type { User } from '@op/supabase/lib';
 
 import { CommonError, NotFoundError } from '../../utils';
 import {
+  RUBRIC_FORM_SCHEMA_NAME,
   insertCollectingPhaseForm,
-  insertPhaseRubricForm,
+  insertFormSchema,
   toPhaseFormSchemaLinks,
 } from './phaseFormSchemas';
 import {
@@ -65,11 +66,14 @@ export const createPhase = async ({
         phase: phaseData,
         template: instanceTemplate,
       });
-      const reviewFormSchemaId = await insertPhaseRubricForm({
-        tx,
-        processInstanceId,
-        phase: { rubricTemplate },
-      });
+      const reviewFormSchemaId = rubricTemplate
+        ? await insertFormSchema({
+            tx,
+            processInstanceId,
+            name: RUBRIC_FORM_SCHEMA_NAME,
+            schema: rubricTemplate,
+          })
+        : undefined;
 
       return insertPhase({
         tx,

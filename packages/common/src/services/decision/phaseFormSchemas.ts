@@ -103,34 +103,6 @@ export const insertCollectingPhaseForm = async ({
 };
 
 /**
- * Creates the rubric form row of a phase that holds its own rubric and has no
- * review form yet. Returns undefined when the phase gets no row.
- */
-export const insertPhaseRubricForm = async ({
-  tx,
-  processInstanceId,
-  phase,
-}: {
-  tx: TransactionType;
-  processInstanceId: string;
-  phase: Pick<PhaseInstanceData, 'rubricTemplate' | 'formSchemas'>;
-}): Promise<string | undefined> => {
-  if (
-    !phase.rubricTemplate ||
-    getPhaseFormSchemaId({ phase, type: 'review' }) !== null
-  ) {
-    return undefined;
-  }
-
-  return insertFormSchema({
-    tx,
-    processInstanceId,
-    name: RUBRIC_FORM_SCHEMA_NAME,
-    schema: phase.rubricTemplate,
-  });
-};
-
-/**
  * Gives each listed phase that collects proposals a form row, and moves the
  * own rubric of each phase into a rubric form row. A phase with a
  * form in `formByPhaseId` gets that form whatever its rules, so a copy that
@@ -166,11 +138,16 @@ export const attachPhaseForms = async ({
             instanceTemplate,
           })
         : undefined;
-    const reviewFormSchemaId = await insertPhaseRubricForm({
-      tx,
-      processInstanceId,
-      phase,
-    });
+    const reviewFormSchemaId =
+      phase.rubricTemplate &&
+      getPhaseFormSchemaId({ phase, type: 'review' }) === null
+        ? await insertFormSchema({
+            tx,
+            processInstanceId,
+            name: RUBRIC_FORM_SCHEMA_NAME,
+            schema: phase.rubricTemplate,
+          })
+        : undefined;
 
     const added = toPhaseFormSchemaLinks({
       proposal: proposalFormSchemaId,
