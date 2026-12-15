@@ -18,6 +18,7 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
+import { needsAction } from './notificationReadState';
 import { hasVisibleSource } from './notificationVisibility';
 import { PROCESS_ANNOUNCEMENT_VERB } from './processAnnouncementSeen';
 
@@ -28,7 +29,7 @@ export interface ListNotificationsInput {
   filter?: NotificationListFilter;
 }
 
-export type NotificationListFilter = 'all' | 'unread';
+export type NotificationListFilter = 'all' | 'unread' | 'action';
 
 export interface NotificationActor {
   id: string;
@@ -120,7 +121,7 @@ export const listNotifications = async ({
         hasVisibleSource(),
         // A seen-marker for a modal, with nothing for the feed to render.
         ne(activities.verb, PROCESS_ANNOUNCEMENT_VERB),
-        filter === 'unread' ? isNull(notifications.readAt) : undefined,
+        getFilterCondition(filter),
         getCursorCondition({
           column: notifications.createdAt,
           tieBreakerColumn: notifications.id,
@@ -178,4 +179,18 @@ export const listNotifications = async ({
     ),
     next,
   };
+};
+
+const getFilterCondition = (filter: NotificationListFilter) => {
+  switch (filter) {
+    case 'unread':
+      return isNull(notifications.readAt);
+    case 'action':
+      return needsAction();
+    case 'all':
+      return undefined;
+    default:
+      filter satisfies never;
+      return undefined;
+  }
 };
