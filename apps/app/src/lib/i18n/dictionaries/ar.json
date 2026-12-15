@@ -108,6 +108,7 @@
   "startTypingPlaceholder": "ابدأ الكتابة...",
   "removingProgress": "جارٍ الإزالة...",
   "notifications": {
+    "decisionUpdatePostedSummary": "نشر <name>{authorName}</name> تحديثًا في <process>{processName}</process>",
     "emptyState": "لا توجد إشعارات جديدة",
     "finishReviewsAction": "إنهاء المراجعات",
     "loadError": "تعذر تحميل الإشعارات",
