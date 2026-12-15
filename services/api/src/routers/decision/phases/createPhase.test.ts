@@ -610,6 +610,49 @@ describe.concurrent('createPhase', () => {
       ]);
     });
 
+    it('gives a phase created with a rubric a rubric row and a review link next to its proposal form, and keeps the rubric in its data', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 2,
+        data: {
+          rules: { proposals: { submit: true } },
+          rubricTemplate: RUBRIC_TEMPLATE,
+        },
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const rows = await loadFormRows(instanceId);
+      const rubricRow = rows.find(({ name }) => name === 'Rubric');
+      const proposalRow = rows.find(({ name }) => name === 'Proposal');
+      expect(rows).toHaveLength(2);
+      expect(rubricRow?.schema).toEqual(RUBRIC_TEMPLATE);
+      expect(await loadPhaseFormLinks(added.id)).toEqual(
+        expect.arrayContaining([
+          {
+            formSchemaId: proposalRow?.id,
+            type: ProcessPhaseFormSchemaType.PROPOSAL,
+          },
+          {
+            formSchemaId: rubricRow?.id,
+            type: ProcessPhaseFormSchemaType.REVIEW,
+          },
+        ]),
+      );
+      expect(await loadPhaseFormLinks(added.id)).toHaveLength(2);
+      expect(await loadPhaseData(added.id)).toMatchObject({
+        rubricTemplate: RUBRIC_TEMPLATE,
+      });
+    });
+
     it('gives a phase that collects no proposals no row', async ({
       task,
       onTestFinished,
@@ -951,6 +994,13 @@ const expectRejectedAndNothingWritten = async (
   ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
 
   await expectNoProfileNamed(name);
+};
+
+const RUBRIC_TEMPLATE = {
+  type: 'object' as const,
+  properties: {
+    score: { type: 'integer' as const, minimum: 1, maximum: 5 },
+  },
 };
 
 const loadFormRows = (processInstanceId: string) =>

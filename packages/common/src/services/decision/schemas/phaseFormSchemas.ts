@@ -5,9 +5,10 @@ import { z } from 'zod';
 import { schemaRefSchema } from '../../../schemaMapping/schema';
 import { instancePhaseRefSchema } from './instance';
 import { proposalSchema } from './proposal';
+import { rubricTemplateSchema } from './reviews';
 
 export const getPhaseFormSchemasInputSchema = instancePhaseRefSchema.extend({
-  type: schemaRefSchema.shape.type.extract(['proposal']),
+  type: schemaRefSchema.shape.type,
 });
 
 export type GetPhaseFormSchemasInput = z.infer<
@@ -16,7 +17,7 @@ export type GetPhaseFormSchemasInput = z.infer<
 
 const formSchemaRowSchema = createSelectSchema(formSchemas);
 
-export const phaseFormSchemaInputSchema = z.object({
+const phaseFormSchemaEntrySchema = z.object({
   id: formSchemaRowSchema.shape.id.optional(),
   name: z
     .string()
@@ -24,7 +25,18 @@ export const phaseFormSchemaInputSchema = z.object({
     .min(1)
     .pipe(formSchemaRowSchema.shape.name)
     .optional(),
-  schema: proposalSchema.shape.proposalTemplate.unwrap().unwrap(),
 });
+
+export const phaseFormSchemaInputSchema = z.union([
+  phaseFormSchemaEntrySchema.extend({
+    // Absent means a proposal form.
+    type: schemaRefSchema.shape.type.extract(['proposal']).default('proposal'),
+    schema: proposalSchema.shape.proposalTemplate.unwrap().unwrap(),
+  }),
+  phaseFormSchemaEntrySchema.extend({
+    type: schemaRefSchema.shape.type.extract(['review']),
+    schema: rubricTemplateSchema,
+  }),
+]);
 
 export type PhaseFormSchemaInput = z.infer<typeof phaseFormSchemaInputSchema>;

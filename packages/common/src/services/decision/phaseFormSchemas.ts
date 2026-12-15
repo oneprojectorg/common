@@ -12,6 +12,7 @@ import { collectsProposals } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
+export const RUBRIC_FORM_SCHEMA_NAME = 'Rubric';
 
 export type CopiedForm = { name: string; schema: ProposalTemplateSchema };
 
@@ -102,7 +103,36 @@ export const insertCollectingPhaseForm = async ({
 };
 
 /**
- * Gives each listed phase that collects proposals a form row. A phase with a
+ * Creates the rubric form row of a phase that holds its own rubric and has no
+ * review form yet. Returns undefined when the phase gets no row.
+ */
+export const insertPhaseRubricForm = async ({
+  tx,
+  processInstanceId,
+  phase,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phase: Pick<PhaseInstanceData, 'rubricTemplate' | 'formSchemas'>;
+}): Promise<string | undefined> => {
+  if (
+    !phase.rubricTemplate ||
+    getPhaseFormSchemaId({ phase, type: 'review' }) !== null
+  ) {
+    return undefined;
+  }
+
+  return insertFormSchema({
+    tx,
+    processInstanceId,
+    name: RUBRIC_FORM_SCHEMA_NAME,
+    schema: phase.rubricTemplate,
+  });
+};
+
+/**
+ * Gives each listed phase that collects proposals a form row, and each phase
+ * that holds its own rubric a rubric form row. A phase with a
  * form in `formByPhaseId` gets that form whatever its rules, so a copy that
  * drops the phase's rules keeps its questions.
  */
@@ -126,30 +156,70 @@ export const attachPhaseForms = async ({
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
     const listed = phaseIds?.has(phase.phaseId) ?? true;
-    if (!listed || getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null) {
-      withForms.push(phase);
-      continue;
-    }
+    const proposalFormSchemaId =
+      listed && getPhaseFormSchemaId({ phase, type: 'proposal' }) === null
+        ? await insertProposalForm({
+            tx,
+            processInstanceId,
+            phase,
+            form: formByPhaseId?.get(phase.phaseId),
+            instanceTemplate,
+          })
+        : undefined;
+    const reviewFormSchemaId = await insertPhaseRubricForm({
+      tx,
+      processInstanceId,
+      phase,
+    });
 
-    const form = formByPhaseId?.get(phase.phaseId);
-    const formSchemaId = form
-      ? await insertFormSchema({
-          tx,
-          processInstanceId,
-          name: form.name,
-          schema: form.schema,
-        })
-      : await insertCollectingPhaseForm({
-          tx,
-          processInstanceId,
-          phase,
-          template: instanceTemplate,
-        });
+    const added = toPhaseFormSchemaLinks({
+      proposal: proposalFormSchemaId,
+      review: reviewFormSchemaId,
+    });
     withForms.push(
-      formSchemaId
-        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
+      added.length > 0
+        ? { ...phase, formSchemas: [...(phase.formSchemas ?? []), ...added] }
         : phase,
     );
   }
   return withForms;
 };
+
+/** The links of the form rows a phase was just given, by type. */
+export const toPhaseFormSchemaLinks = ({
+  proposal,
+  review,
+}: {
+  proposal?: string;
+  review?: string;
+}): PhaseFormSchemaLink[] => [
+  ...(proposal ? [{ id: proposal, type: 'proposal' as const }] : []),
+  ...(review ? [{ id: review, type: 'review' as const }] : []),
+];
+
+const insertProposalForm = async ({
+  tx,
+  processInstanceId,
+  phase,
+  form,
+  instanceTemplate,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phase: PhaseInstanceData;
+  form?: CopiedForm;
+  instanceTemplate: ProposalTemplateSchema | null;
+}): Promise<string | undefined> =>
+  form
+    ? insertFormSchema({
+        tx,
+        processInstanceId,
+        name: form.name,
+        schema: form.schema,
+      })
+    : insertCollectingPhaseForm({
+        tx,
+        processInstanceId,
+        phase,
+        template: instanceTemplate,
+      });

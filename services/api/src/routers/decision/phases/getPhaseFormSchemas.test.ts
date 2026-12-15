@@ -1,4 +1,7 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestReviewsDataManager,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { processInstances } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +13,7 @@ import {
   insertFormSchema,
   insertPhaseFormLink,
   instanceTemplate,
+  loadPhaseFormLinks,
   setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
   setStalePhaseFormKey,
@@ -19,6 +23,7 @@ import {
   describeDecisionAccessTierGating,
   expectPassesAccessTierGate,
 } from '../../../test/helpers/gating/decision';
+import { loadPhaseRows } from '../../../test/helpers/phaseTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -26,6 +31,13 @@ import {
 import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
+
+const RUBRIC_TEMPLATE = {
+  type: 'object' as const,
+  properties: {
+    score: { type: 'integer' as const, minimum: 1, maximum: 5 },
+  },
+};
 
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
@@ -382,7 +394,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 
-  it('rejects a form schema type other than proposal', async ({
+  it("returns the phase's rubric form row for type review", async ({
     task,
     onTestFinished,
   }) => {
@@ -392,17 +404,63 @@ describe.concurrent('getPhaseFormSchemas', () => {
       grantAccess: true,
       proposalTemplate: instanceTemplate,
     });
+    const processInstanceId = setup.instance.instance.id;
+    const [initial] = await loadPhaseRows(processInstanceId);
+    if (!initial) {
+      throw new Error('Expected the template phase rows');
+    }
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { rubricTemplate: RUBRIC_TEMPLATE },
+    });
+    const [link] = await loadPhaseFormLinks(initial.id);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'review',
+      }),
+    ).toEqual({
+      formSchemas: [
+        {
+          id: link?.formSchemaId,
+          name: 'Rubric',
+          type: 'review',
+          schema: RUBRIC_TEMPLATE,
+        },
+      ],
+    });
+  });
+
+  it('returns no rubric form for a phase whose rubric is only in its data', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    await reviewsData.setPhaseRubricTemplate(
+      processInstanceId,
+      'initial',
+      RUBRIC_TEMPLATE,
+    );
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    await expect(
-      caller.decision.getPhaseFormSchemas({
-        processInstanceId: setup.instance.instance.id,
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
         phaseId: 'initial',
-        // @ts-expect-error review form schemas are not served yet
         type: 'review',
       }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).toEqual({ formSchemas: [] });
   });
 
   it('returns FORBIDDEN for a user with no access to the instance', async ({
