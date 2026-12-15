@@ -4,19 +4,13 @@ import {
   db,
   desc,
   eq,
-  exists,
   inArray,
   isNull,
   notInArray,
   or,
   sql,
 } from '@op/db/client';
-import {
-  ProposalStatus,
-  Visibility,
-  proposalCategories,
-  proposals,
-} from '@op/db/schema';
+import { ProposalStatus, Visibility, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 import { count as countFn } from 'drizzle-orm';
@@ -42,6 +36,7 @@ import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
 import { getSelectedProposalIds } from './getSelectedProposalIds';
 import { ballotRankPosition, getVoterBallot } from './getVoterBallot';
+import { hasAnyCategory } from './phaseProposalQuery';
 import {
   isAnonymousAuthor,
   proposalAuthorRelation,
@@ -157,17 +152,7 @@ export const listAllProposals = async ({
           : sql`false`
         : undefined,
       categoryFilterIds.length > 0
-        ? exists(
-            db
-              .select({ id: proposalCategories.proposalId })
-              .from(proposalCategories)
-              .where(
-                and(
-                  eq(proposalCategories.proposalId, t.id),
-                  inArray(proposalCategories.taxonomyTermId, categoryFilterIds),
-                ),
-              ),
-          )
+        ? hasAnyCategory({ proposalsTable: t, categoryIds: categoryFilterIds })
         : undefined,
       isAdmin ? undefined : eq(t.visibility, Visibility.VISIBLE),
       // Items with an active moderation flag are hidden from everyone

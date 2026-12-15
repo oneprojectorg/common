@@ -2,6 +2,7 @@ import {
   PAGE_LIMIT,
   PROCESS_NAME_MAX_LENGTH,
   PROCESS_NAME_MIN_LENGTH,
+  proposalCategoryIdsSchema,
   proposalSearchSchema,
   PROPOSAL_TITLE_MAX_LENGTH,
   RESULTS_DISPLAYS,
@@ -882,8 +883,7 @@ export const proposalFilterSchema = instanceOptionalPhaseRefSchema.extend({
   submittedByProfileId: z.uuid().optional(),
   status: z.enum(ProposalStatus).optional(),
   categoryId: z.string().optional(),
-  /** Proposals in any of these categories; combines with `categoryId`. */
-  categoryIds: z.array(z.uuid()).max(50).optional(),
+  categoryIds: proposalCategoryIdsSchema,
   search: proposalSearchSchema,
   dir: z.enum(['asc', 'desc']).optional(),
   /**
@@ -920,7 +920,7 @@ export const proposalLocationsFilterSchema =
     submittedByProfileId: z.uuid().optional(),
     status: z.enum(ProposalStatus).optional(),
     categoryId: z.string().optional(),
-    categoryIds: z.array(z.uuid()).max(50).optional(),
+    categoryIds: proposalCategoryIdsSchema,
     search: proposalSearchSchema,
     votedByProfileId: z.uuid().optional(),
     likedByProfileId: z.uuid().optional(),
