@@ -609,7 +609,7 @@ export function changeFieldType(
  * fills the Address/Latitude/Longitude columns from `proposalData.location`,
  * it lists `location` in `OVERRIDABLE_FIELD_KEYS` so a live edit can override
  * the stored snapshot, and it excludes `location` from the per-field columns
- * because those three dedicated ones already cover it.
+ * because those dedicated ones already cover it.
  *
  * So the key has to follow the type, both ways. A field retyped *to* location
  * that kept its generated id would export blank Address/Lat/Lng — the export

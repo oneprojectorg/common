@@ -17,6 +17,9 @@ import type { XFormatPropertySchema } from './types';
  */
 export const PROPOSAL_TITLE_MAX_LENGTH = 200;
 
+/** For a template whose location `note` property sets no `maxLength`. */
+export const LOCATION_NOTE_DEFAULT_MAX_LENGTH = 140;
+
 const categoryValueSchema = z
   .union([z.string(), z.array(z.string()), z.null()])
   .nullish()
@@ -60,6 +63,7 @@ export const locationValueSchema = z
     placeId: z.string().optional(),
     placeLat: z.number().min(-90).max(90).optional(),
     placeLng: z.number().min(-180).max(180).optional(),
+    note: z.string().optional(),
   })
   .nullish();
 
