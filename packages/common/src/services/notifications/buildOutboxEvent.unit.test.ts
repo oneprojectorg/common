@@ -112,6 +112,27 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a proposal/merged row', () => {
+    const id = randomUUID();
+    const payload = {
+      relationshipId: randomUUID(),
+      actorAuthUserId: randomUUID(),
+      sourceProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.proposalMerged.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.proposalMerged.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({
