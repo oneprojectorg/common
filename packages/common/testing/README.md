@@ -210,6 +210,32 @@ it('should handle real-time subscriptions', async () => {
 });
 ```
 
+## Property-Based Tests
+
+A property test states a rule that holds for every input. [fast-check](https://fast-check.dev/) generates the inputs and shrinks a failing input to a minimal one.
+
+- Write each property as `fc.assert(fc.property(...))` inside an `it`. Use `fc.asyncProperty` and `await` when the property calls the database.
+- Put a property in the test file of the module it covers. It follows the naming rule above.
+- Put an arbitrary (generator) that more than one file uses in `testing/arbitraries/`. Inside `@op/common`, import it by relative path; other workspaces import `@op/common/testing/arbitraries`. Production code never imports fast-check.
+- Add a property that parses the arbitrary's output with the module's zod schema, so the arbitrary cannot drift from the schema.
+- Build valid values directly. Use constrained arbitraries, `.map` and `.chain`; avoid `.filter` and `fc.pre`.
+- Draw keys and values from a small pool, so that generated paths, data and repeats collide.
+- Check the distribution with `fc.sample` before you trust a property: a property that sees only empty results proves little.
+- Prove that each property can fail: break the code on purpose, run the property, then restore the code.
+
+### Settings
+
+`unitSetup.ts` and `setup.ts` call `configureFastCheck()` from `@op/vitest-config/fast-check`. Two environment variables change the fast-check defaults:
+
+| Variable      | Effect                                                     |
+| ------------- | ---------------------------------------------------------- |
+| `FC_NUM_RUNS` | Sets the number of runs for a property with no `numRuns`   |
+| `FC_SEED`     | Replays the seed that a failure message prints             |
+
+```bash
+FC_SEED=<seed> pnpm w:common test:unit -t "<test name>"
+```
+
 ## Best Practices
 
 ### Test Isolation

@@ -1,4 +1,7 @@
+import { configureFastCheck } from '@op/vitest-config/fast-check';
 import { vi } from 'vitest';
+
+configureFastCheck();
 
 // The unit project shares one worker across files (`isolate: false`). Without
 // this reset, a module that an earlier file loaded keeps that file's mocks, and
