@@ -5,7 +5,6 @@ import { list } from '../../../utils/pagination';
 import { allProposalsListItemSchema } from './proposal';
 
 export const listContributingProposalsInputSchema = z.object({
-  /** The target of every `merged` or `developed` edge listed. */
   proposalId: z.uuid(),
 });
 

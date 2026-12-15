@@ -23,11 +23,7 @@ import { useProposal } from './Proposal/proposalContext';
 import { ProposalCardView, ProposalRestrictionBadge } from './ProposalCard';
 import { useOpenProposalInSheet } from './ProposalSheet/proposalSheetState';
 
-/**
- * The proposals merged into this one or that it was developed from, listed
- * above the comments. Both record a link rather than moving content, so nothing
- * else on the proposal shows what fed into it.
- */
+/** The proposals merged into this one or that it was developed from. */
 export function ContributingIdeas() {
   const { proposal, decisionRoot } = useProposal();
 

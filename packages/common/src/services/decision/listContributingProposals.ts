@@ -25,8 +25,7 @@ import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { ListContributingProposalsInput } from './schemas/contributingProposals';
 
 /**
- * The proposals merged into `proposalId` or that it was developed from, as
- * "Contributing ideas" cards.
+ * The merged and developed sources of `proposalId`, as "Contributing ideas" cards.
  *
  * Separate from `listProposalRelationships`, which reads the same edges: that
  * one backs the "Merged into …" notice on every superseded proposal's page and
@@ -184,7 +183,7 @@ export async function listContributingProposals({
 
   return {
     queriedProposal,
-    // Edge order lives on the edge, not on the proposal rows. Reapplied in JS
+    // The order lives on the edge, not on the proposal rows. Reapplied in JS
     // because the set is unpaginated and already in memory.
     items: contributingEdges.flatMap((edge) => {
       const row = byId.get(edge.sourceProposalId);
