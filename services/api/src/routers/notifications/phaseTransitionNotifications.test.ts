@@ -13,6 +13,7 @@ import {
   activities,
   eventOutbox,
   notifications,
+  objectsInStorage,
   profiles,
 } from '@op/db/schema';
 import { Events } from '@op/events';
@@ -133,6 +134,7 @@ async function seedPhaseMove(
 
   return {
     instanceId,
+    decisionProfileId: setup.instance.profileId,
     phaseActivityId: phase!.activity.id,
     decisionPath: `/decisions/${decision!.slug}`,
     proposalPath: `/decisions/${decision!.slug}/proposal/${proposal.profileId}`,
@@ -192,6 +194,33 @@ describe('notifications for phase moves', () => {
         ),
       );
     expect(memberRow?.category).toBe('processUpdates');
+  });
+
+  it('shows the decision cover as it is now on both rows', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { authorCaller, decisionProfileId } = await seedPhaseMove(
+      task,
+      onTestFinished,
+    );
+    const coverName = `notification-cover/${task.id}`;
+    const [cover] = await db
+      .insert(objectsInStorage)
+      .values({ bucketId: 'assets', name: coverName })
+      .returning();
+    await db
+      .update(profiles)
+      .set({ headerImageId: cover!.id })
+      .where(eq(profiles.id, decisionProfileId));
+
+    const { items } = await authorCaller.notifications.list({});
+
+    expect(items.map(({ subjectImage }) => subjectImage)).toEqual([
+      { kind: 'cover', image: { id: cover!.id, name: coverName } },
+      { kind: 'cover', image: { id: cover!.id, name: coverName } },
+    ]);
+    expect(items.map(({ actor }) => actor)).toEqual([null, null]);
   });
 
   it('leaves out both rows once the move is reverted', async ({

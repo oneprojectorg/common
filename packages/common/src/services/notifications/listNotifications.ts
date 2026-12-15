@@ -5,9 +5,12 @@ import {
   activities,
   notifications,
   objectsInStorage,
+  processInstances,
   profiles,
+  proposals,
 } from '@op/db/schema';
-import { and, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import {
   PAGE_LIMIT,
@@ -33,11 +36,24 @@ export interface NotificationActor {
   avatarImage: { id: string; name: string } | null;
 }
 
-// The actor is read live, so a renamed actor or a new avatar shows on old rows.
+export interface NotificationSubjectImage {
+  kind: 'cover' | 'logo';
+  image: { id: string; name: string };
+}
+
+// The actor and the subject image are read live, so a renamed actor, a new
+// avatar or a new cover shows on old rows.
 export type NotificationListItem = Notification & {
   activity: Activity;
   actor: NotificationActor | null;
+  subjectImage: NotificationSubjectImage | null;
 };
+
+// A decision, process instance or proposal target shows the decision's cover.
+// A profile target shows the profile's logo.
+const PROFILE_TARGET = 'profile';
+const subjectProfiles = alias(profiles, 'subject_profiles');
+const subjectImages = alias(objectsInStorage, 'subject_images');
 
 type NotificationCursor = { value: string; id: string };
 
@@ -62,11 +78,42 @@ export const listNotifications = async ({
       actorName: profiles.name,
       avatarId: objectsInStorage.id,
       avatarName: objectsInStorage.name,
+      subjectImageId: subjectImages.id,
+      subjectImageName: subjectImages.name,
     })
     .from(notifications)
     .innerJoin(activities, eq(notifications.activityId, activities.id))
     .leftJoin(profiles, eq(profiles.id, activities.actorId))
     .leftJoin(objectsInStorage, eq(objectsInStorage.id, profiles.avatarImageId))
+    .leftJoin(
+      proposals,
+      and(
+        eq(activities.targetType, 'proposal'),
+        eq(proposals.id, activities.targetId),
+      ),
+    )
+    // An equality on one coalesced key keeps each join a primary-key lookup.
+    .leftJoin(
+      processInstances,
+      eq(
+        processInstances.id,
+        sql`coalesce(${proposals.processInstanceId}, case when ${activities.targetType} = 'processInstance' then ${activities.targetId} end)`,
+      ),
+    )
+    .leftJoin(
+      subjectProfiles,
+      eq(
+        subjectProfiles.id,
+        sql`coalesce(${processInstances.profileId}, case when ${activities.targetType} in ('decision', ${PROFILE_TARGET}) then ${activities.targetId} end)`,
+      ),
+    )
+    .leftJoin(
+      subjectImages,
+      eq(
+        subjectImages.id,
+        sql`case when ${activities.targetType} = ${PROFILE_TARGET} then ${subjectProfiles.avatarImageId} else ${subjectProfiles.headerImageId} end`,
+      ),
+    )
     .where(
       and(
         eq(notifications.authUserId, authUserId),
@@ -104,6 +151,8 @@ export const listNotifications = async ({
         actorName,
         avatarId,
         avatarName,
+        subjectImageId,
+        subjectImageName,
       }) => ({
         ...notification,
         activity,
@@ -116,6 +165,13 @@ export const listNotifications = async ({
                   avatarId && avatarName
                     ? { id: avatarId, name: avatarName }
                     : null,
+              }
+            : null,
+        subjectImage:
+          subjectImageId && subjectImageName
+            ? {
+                kind: activity.targetType === PROFILE_TARGET ? 'logo' : 'cover',
+                image: { id: subjectImageId, name: subjectImageName },
               }
             : null,
       }),

@@ -38,6 +38,7 @@ export const toNotificationItem = (
     snapshot: read.snapshot,
     href: read.href,
     actor: view?.namesActor ? row.actor : null,
+    subjectImage: view?.namesActor ? null : row.subjectImage,
     activity: {
       id: activity.id,
       actorId: activity.actorId,

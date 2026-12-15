@@ -58,6 +58,13 @@ export const notificationActorEncoder = z.object({
   avatarImage: z.object({ id: z.string(), name: z.string() }).nullable(),
 });
 
+// Present only when the row does not name its actor. A decision's cover or a
+// profile's logo stands in for the actor's avatar.
+export const notificationSubjectImageEncoder = z.object({
+  kind: z.enum(['cover', 'logo']),
+  image: z.object({ id: z.string(), name: z.string() }),
+});
+
 const notificationBase = {
   id: z.string(),
   category: z.enum(notificationCategories),
@@ -69,6 +76,7 @@ const notificationBase = {
   href: z.string().nullable(),
   activity: notificationActivityEncoder,
   actor: notificationActorEncoder.nullable(),
+  subjectImage: notificationSubjectImageEncoder.nullable(),
 };
 
 export const notificationEncoder = z.discriminatedUnion('verb', [

@@ -4,15 +4,19 @@ import {
 } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
+  EntityType,
+  ProcessStatus,
   activities,
   eventOutbox,
   notificationDeliveries,
   notifications,
   objectsInStorage,
+  processInstances,
   profiles,
+  proposals,
 } from '@op/db/schema';
 import { Events } from '@op/events';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -359,6 +363,181 @@ describe('listNotifications actor', () => {
     });
 
     expect(items[0]?.actor).toBeNull();
+  });
+});
+
+const seedSubject = async (
+  task: { id: string },
+  onFinished: (fn: () => void | Promise<void>) => void,
+) => {
+  const userData = new TestProfileUserDataManager(task.id, onFinished);
+  const recipient = await userData.createStandaloneUser();
+  const [cover] = await db
+    .insert(objectsInStorage)
+    .values({ bucketId: 'assets', name: `notification-cover/${task.id}` })
+    .returning();
+  const [decisionProfile] = await db
+    .insert(profiles)
+    .values({
+      type: EntityType.DECISION,
+      name: 'Neighbourhood Fund',
+      slug: `notification-decision-${randomUUID()}`,
+      headerImageId: cover!.id,
+    })
+    .returning();
+  const [proposalProfile] = await db
+    .insert(profiles)
+    .values({
+      type: EntityType.PROPOSAL,
+      name: 'Shade trees',
+      slug: `notification-proposal-${randomUUID()}`,
+    })
+    .returning();
+  const [instance] = await db
+    .insert(processInstances)
+    .values({
+      name: 'Neighbourhood Fund',
+      instanceData: {},
+      ownerProfileId: recipient.userProfileId,
+      profileId: decisionProfile!.id,
+      status: ProcessStatus.PUBLISHED,
+    })
+    .returning();
+  const [proposal] = await db
+    .insert(proposals)
+    .values({
+      processInstanceId: instance!.id,
+      proposalData: {},
+      submittedByProfileId: recipient.userProfileId,
+      profileId: proposalProfile!.id,
+    })
+    .returning();
+  const newCoverName = `notification-cover-new/${task.id}`;
+  const [newCover] = await db
+    .insert(objectsInStorage)
+    .values({ bucketId: 'assets', name: newCoverName })
+    .returning();
+  const activityIds: string[] = [];
+
+  onFinished(async () => {
+    await db.delete(activities).where(inArray(activities.id, activityIds));
+    await db.delete(proposals).where(eq(proposals.id, proposal!.id));
+    await db
+      .delete(processInstances)
+      .where(eq(processInstances.id, instance!.id));
+    await db
+      .delete(profiles)
+      .where(inArray(profiles.id, [decisionProfile!.id, proposalProfile!.id]));
+  });
+
+  const notify = async (target: { type: string; id: string }) => {
+    const activity = await recordActivity({
+      idempotencyKey: randomUUID(),
+      verb: 'test/unregistered',
+      draft: {
+        actorId: null,
+        objectType: 'unregistered',
+        objectId: randomUUID(),
+        targetType: target.type,
+        targetId: target.id,
+        snapshot: {},
+      },
+    });
+    activityIds.push(activity!.id);
+    await fanOutNotifications({
+      activityId: activity!.id,
+      authUserIds: [recipient.authUserId],
+      category: 'processUpdates',
+    });
+  };
+
+  const changeCover = () =>
+    db
+      .update(profiles)
+      .set({ headerImageId: newCover!.id })
+      .where(eq(profiles.id, decisionProfile!.id));
+
+  return {
+    recipient,
+    decisionProfile: decisionProfile!,
+    instance: instance!,
+    proposal: proposal!,
+    newCover: { id: newCover!.id, name: newCoverName },
+    notify,
+    changeCover,
+  };
+};
+
+describe('listNotifications subject image', () => {
+  type Seeded = Awaited<ReturnType<typeof seedSubject>>;
+
+  it.for([
+    {
+      targetType: 'decision',
+      getTargetId: (seeded: Seeded) => seeded.decisionProfile.id,
+    },
+    {
+      targetType: 'processInstance',
+      getTargetId: (seeded: Seeded) => seeded.instance.id,
+    },
+    {
+      targetType: 'proposal',
+      getTargetId: (seeded: Seeded) => seeded.proposal.id,
+    },
+  ])(
+    'returns the current cover of the decision behind a $targetType target',
+    async (
+      { targetType, getTargetId },
+      { task, onTestFinished: onFinished },
+    ) => {
+      const seeded = await seedSubject(task, onFinished);
+      await seeded.notify({ type: targetType, id: getTargetId(seeded) });
+      await seeded.changeCover();
+
+      const { items } = await listNotifications({
+        authUserId: seeded.recipient.authUserId,
+      });
+
+      expect(items[0]?.subjectImage).toEqual({
+        kind: 'cover',
+        image: seeded.newCover,
+      });
+    },
+  );
+
+  it('returns the current logo of a profile target', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const seeded = await seedSubject(task, onFinished);
+    await seeded.notify({ type: 'profile', id: seeded.decisionProfile.id });
+    await db
+      .update(profiles)
+      .set({ avatarImageId: seeded.newCover.id })
+      .where(eq(profiles.id, seeded.decisionProfile.id));
+
+    const { items } = await listNotifications({
+      authUserId: seeded.recipient.authUserId,
+    });
+
+    expect(items[0]?.subjectImage).toEqual({
+      kind: 'logo',
+      image: seeded.newCover,
+    });
+  });
+
+  it('returns no subject image when the target has no image', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const seeded = await seedSubject(task, onFinished);
+    await seeded.notify({ type: 'profile', id: seeded.decisionProfile.id });
+
+    const { items } = await listNotifications({
+      authUserId: seeded.recipient.authUserId,
+    });
+
+    expect(items[0]?.subjectImage).toBeNull();
   });
 });
 

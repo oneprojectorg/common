@@ -110,6 +110,7 @@ const readNotification = (index: number) => ({
     createdAt: '2026-01-01T11:00:00.000Z',
   },
   actor: null,
+  subjectImage: null,
 });
 
 const getRowLines = (row: HTMLElement) => {
@@ -1466,6 +1467,47 @@ describe('NotificationsMenu', () => {
     const avatar = withActor!.querySelector('[data-slot="avatar"]');
     expect(avatar?.textContent).toBe('G');
     expect(withoutActor!.querySelector('[data-slot="avatar"]')).toBeNull();
+  });
+
+  it('shows the decision cover or the profile logo on a row with no actor', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            subjectImage: {
+              kind: 'cover',
+              image: { id: 'image-1', name: 'covers/fund.png' },
+            },
+          },
+          {
+            ...readNotification(2),
+            subjectImage: {
+              kind: 'logo',
+              image: { id: 'image-2', name: 'logos/org.png' },
+            },
+          },
+          readNotification(3),
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const [withCover, withLogo, withNeither] =
+      await screen.findAllByRole('listitem');
+    const cover = withCover!.querySelector('[data-slot="avatar"]');
+    const logo = withLogo!.querySelector('[data-slot="avatar"]');
+    expect(cover?.className).toContain('rounded-sm');
+    expect(cover?.getAttribute('aria-hidden')).toBe('true');
+    expect(logo?.className).toContain('rounded-full');
+    expect(logo?.getAttribute('aria-hidden')).toBe('true');
+    expect(withNeither!.querySelector('[data-slot="avatar"]')).toBeNull();
+    expect(withNeither!.querySelector('[aria-hidden] svg')).toBeTruthy();
   });
 
   it('renders the row without a link when the server sends no address', async () => {
