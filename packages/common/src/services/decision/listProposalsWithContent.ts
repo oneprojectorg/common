@@ -1,3 +1,4 @@
+import { EXPORT_MAX_ROWS, proposalExportScopeSchema } from '@op/core/decisions';
 import { db, eq } from '@op/db/client';
 import { processInstances } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
@@ -7,6 +8,7 @@ import { z } from 'zod';
 import { NotFoundError } from '../../utils';
 import { type Paginated, paginationInput } from '../../utils/pagination';
 import { assertProfileAccess } from '../assert';
+import { getProposalExportScopeFilter } from './exports/getProposalExportScopeFilter';
 import { generateProposalHtml } from './generateProposalHtml';
 import type { ProposalDocumentContent } from './getProposalDocumentsContent';
 import { listProposals } from './listProposals';
@@ -15,12 +17,11 @@ import {
   type ProposalAttachment,
   proposalAttachmentSchema,
 } from './schemas/proposal';
-import { proposalExportProposalIdsSchema } from './schemas/proposalExportReviewFields';
 
 export const listProposalsWithContentInputSchema = z
   .object({
     processInstanceId: z.uuid(),
-    proposalIds: proposalExportProposalIdsSchema,
+    scope: proposalExportScopeSchema,
   })
   .extend(paginationInput('lg').shape);
 
@@ -29,9 +30,9 @@ export type ListProposalsWithContentInput = z.infer<
 >;
 
 /**
- * The proposals an export covers, each with its body as HTML and its
- * attachments, for an admin to read in full. Without `proposalIds` it lists
- * the current phase's non-draft proposals, as the CSV export does.
+ * The proposals an export scope covers, each with its body as HTML and its
+ * attachments, for an admin to read in full. The scope reads the same
+ * proposals as the CSV export.
  */
 export const listProposalsWithContent = async ({
   input,
@@ -56,12 +57,21 @@ export const listProposalsWithContent = async ({
     permissions: [{ decisions: permission.ADMIN }],
   });
 
+  // The `process` scope reads at most as many ids as a CSV export, and the
+  // cursor then pages through them.
+  const { phaseId, proposalIds } = await getProposalExportScopeFilter({
+    processInstanceId: input.processInstanceId,
+    scope: input.scope,
+    limit: EXPORT_MAX_ROWS,
+  });
+
   // The admin check above stands in for the list's own, so the list covers
   // the same proposals as the CSV export.
   const page = await listProposals({
     input: {
       processInstanceId: input.processInstanceId,
-      proposalIds: input.proposalIds,
+      phaseId,
+      proposalIds,
       limit: input.limit,
       cursor: input.cursor,
       skipAccessCheck: true,
