@@ -71,7 +71,7 @@ function FirstProcessHeroSuspense() {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex animate-rise-in flex-col items-center rounded-2xl border bg-fade-teal px-4 pt-6 pb-14 text-center motion-reduce:animate-none sm:px-8"
+      className="flex flex-col items-center rounded-2xl border bg-fade-teal px-4 pt-6 pb-14 text-center sm:px-8"
     >
       <FannedProcessSamples />
       <Header2 id={headingId} className="mt-2">

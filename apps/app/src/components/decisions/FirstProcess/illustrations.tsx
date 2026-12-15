@@ -24,13 +24,19 @@ export function FannedProcessSamples() {
       <div className="relative flex h-44 items-center justify-center @xs:h-48 @md:h-60 @xl:h-65">
         <div className="absolute inset-x-16 top-1/2 -bottom-8 rounded-full bg-glow-brand opacity-20 blur-3xl" />
         <div className="relative flex scale-60 items-center @xs:scale-70 @md:scale-90 @xl:scale-100">
-          <SampleTile className="z-10 translate-y-5 -rotate-8 bg-wash-yellow rtl:rotate-8">
+          <SampleTile
+            enterDelay={130}
+            className="z-10 translate-y-5 -rotate-8 bg-wash-yellow rtl:rotate-8"
+          >
             <ReviewSample />
           </SampleTile>
-          <SampleTile className="z-30 bg-wash-teal">
+          <SampleTile enterDelay={0} className="z-30 bg-wash-teal">
             <SubmitSample />
           </SampleTile>
-          <SampleTile className="z-20 translate-y-5 rotate-8 bg-wash-red rtl:-rotate-8">
+          <SampleTile
+            enterDelay={230}
+            className="z-20 translate-y-5 rotate-8 bg-wash-red rtl:-rotate-8"
+          >
             <BallotSample />
           </SampleTile>
         </div>
@@ -151,16 +157,19 @@ function BallotSample() {
 }
 
 function SampleTile({
+  enterDelay,
   className,
   children,
 }: {
+  enterDelay: number;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div
+      style={{ animationDelay: `${enterDelay}ms` }}
       className={cn(
-        'relative -mx-10 flex h-44 w-50 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-background shadow-xl @md:-mx-8 @xl:-mx-6',
+        'relative -mx-10 flex h-44 w-50 shrink-0 animate-rise-in items-center justify-center overflow-hidden rounded-2xl border-4 border-background shadow-xl motion-reduce:animate-none @md:-mx-8 @xl:-mx-6',
         className,
       )}
     >
