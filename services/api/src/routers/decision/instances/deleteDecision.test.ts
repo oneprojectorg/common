@@ -1,5 +1,10 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
+import {
+  createProposalReview,
+  TestDecisionsDataManager,
+  TestReviewsDataManager,
+} from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { proposalReviews } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -353,5 +358,41 @@ describe.concurrent('deleteDecision: form schema rows', () => {
     expect(deletedInstance).toBeUndefined();
     expect(deletedRow).toBeUndefined();
     expect(deletedProposal).toBeUndefined();
+  });
+
+  it('given a row that a review was written under, when the decision is deleted, then the instance, the row and the review are gone', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
+    const { context, assignment } = await reviewsData.createReviewAssignment();
+    const processInstanceId = context.instance.instance.id;
+    const caller = await createAuthenticatedCaller(
+      context.defaultReviewer.email,
+    );
+
+    const row = await insertFormSchema({
+      processInstanceId,
+      name: 'Rubric',
+      schema: entrySchema,
+    });
+    const review = await createProposalReview({ assignmentId: assignment.id });
+    const [stampedReview] = await db
+      .update(proposalReviews)
+      .set({ formSchemaId: row.id })
+      .where(eq(proposalReviews.id, review.id))
+      .returning({ formSchemaId: proposalReviews.formSchemaId });
+    expect(stampedReview?.formSchemaId).toBe(row.id);
+
+    await caller.decision.deleteDecision({ instanceId: processInstanceId });
+
+    const [deletedInstance, deletedRow, deletedReview] = await Promise.all([
+      db.query.processInstances.findFirst({ where: { id: processInstanceId } }),
+      db.query.formSchemas.findFirst({ where: { id: row.id } }),
+      db.query.proposalReviews.findFirst({ where: { id: review.id } }),
+    ]);
+    expect(deletedInstance).toBeUndefined();
+    expect(deletedRow).toBeUndefined();
+    expect(deletedReview).toBeUndefined();
   });
 });

@@ -646,6 +646,10 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.proposalReviewAssignments.id,
       optional: false,
     }),
+    formSchema: r.one.formSchemas({
+      from: r.proposalReviews.formSchemaId,
+      to: r.formSchemas.id,
+    }),
   },
 
   // Category reviewer scope relations (all FKs NOT NULL).
