@@ -2,6 +2,7 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { getPublicUrl } from '@/utils';
+import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
 import { useRelativeTime } from '@op/hooks';
@@ -211,7 +212,7 @@ const NotificationMedia = ({
   return (
     <ProfileAvatar
       name={actor.name}
-      src={getPublicUrl(actor.avatarImage?.name)}
+      {...getAvatarImageProps(getPublicUrl(actor.avatarImage?.name))}
       alt=""
       className="flex-none"
     />
