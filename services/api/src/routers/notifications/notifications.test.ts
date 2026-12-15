@@ -432,6 +432,11 @@ describe('getNotificationChannelsForSource', () => {
 async function seedReplyNotification(
   task: { id: string },
   onFinished: (fn: () => void | Promise<void>) => void,
+  {
+    parentKind = 'decisionUpdate',
+  }: {
+    parentKind?: 'decisionUpdate' | 'proposalComment';
+  } = {},
 ) {
   const testData = new TestDecisionsDataManager(task.id, onFinished);
   const setup = await testData.createDecisionSetup({
@@ -442,10 +447,19 @@ async function seedReplyNotification(
     organization: setup.organization,
     instanceProfileIds: [setup.instance.profileId],
   });
+  const proposal =
+    parentKind === 'proposalComment'
+      ? await testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId: setup.instance.instance.id,
+          proposalData: { title: 'Shade trees' },
+        })
+      : null;
   const parent = await createPost({
     content: 'We are planting trees on Saturday',
     attachmentIds: [],
-    profileId: setup.instance.profileId,
+    profileId: proposal ? proposal.profileId : setup.instance.profileId,
+    proposalId: proposal?.id,
     authUserId: setup.user.id,
   });
   const reply = await createPost({
@@ -479,7 +493,7 @@ async function seedReplyNotification(
     category: 'proposalsAndComments',
   });
 
-  return { setup, parentPostId: parent.id };
+  return { setup, proposal, parentPostId: parent.id };
 }
 
 describe('notifications for replies', () => {
@@ -500,6 +514,26 @@ describe('notifications for replies', () => {
     });
     expect(items[0]!.href).toBe(
       `/decisions/${setup.instance.slug}?panel=updates`,
+    );
+  });
+
+  it('returns a reply to a proposal comment that links to the proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, proposal } = await seedReplyNotification(
+      task,
+      onTestFinished,
+      { parentKind: 'proposalComment' },
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toHaveLength(1);
+    expect(items[0]!.verb).toBe(Events.commentPosted.name);
+    expect(items[0]!.href).toBe(
+      `/decisions/${setup.instance.slug}/proposal/${proposal!.profileId}`,
     );
   });
 
