@@ -5,6 +5,7 @@ import { getPublicUrl } from '@/utils';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
+import { PAGE_LIMIT } from '@op/common/client';
 import { useRelativeTime } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
@@ -22,7 +23,7 @@ import {
 } from '@op/sense/Popover';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { LuBell, LuBellOff } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
@@ -32,12 +33,28 @@ import { NotificationRowContent } from './notificationRows';
 
 // Realtime refreshes the bell; this poll only covers a broadcast missed while
 // the socket was reconnecting, since Supabase Realtime does not replay.
-const UNREAD_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const UNSEEN_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const RECENT_FALLBACK_LIMIT = 5;
 
 export const NotificationsMenu = () => {
   const t = useTranslations('notifications');
   const [isOpen, setIsOpen] = useState(false);
   const isEnabled = useFeatureFlag('activity-app-notifications-ui');
+  const utils = trpc.useUtils();
+  const { data } = trpc.notifications.unseenCount.useQuery(undefined, {
+    enabled: isEnabled,
+    refetchInterval: UNSEEN_POLL_INTERVAL_MS,
+  });
+  const markSeen = trpc.notifications.markSeen.useMutation();
+  const unseenCount = data?.count ?? 0;
+
+  // Also covers a count that lands while the popover is already open.
+  useEffect(() => {
+    if (isOpen && unseenCount > 0) {
+      utils.notifications.unseenCount.setData(undefined, { count: 0 });
+      markSeen.mutate();
+    }
+  }, [isOpen, unseenCount, utils, markSeen.mutate]);
 
   if (!isEnabled) {
     return null;
@@ -50,13 +67,17 @@ export const NotificationsMenu = () => {
           <Button
             variant="outline"
             size="icon"
-            aria-label={t('openLabel')}
+            aria-label={
+              unseenCount > 0
+                ? t('openLabelWithCount', { count: unseenCount })
+                : t('openLabel')
+            }
             className="relative"
           />
         }
       >
         <LuBell className="size-4 text-muted-foreground" />
-        <UnreadBadge />
+        <UnseenBadge count={unseenCount} />
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -78,19 +99,15 @@ export const NotificationsMenu = () => {
   );
 };
 
-const UnreadBadge = () => {
+const UnseenBadge = ({ count }: { count: number }) => {
   const t = useTranslations('notifications');
-  const { data } = trpc.notifications.unreadCount.useQuery(undefined, {
-    refetchInterval: UNREAD_POLL_INTERVAL_MS,
-  });
-  const count = data?.count ?? 0;
 
   return (
     <span aria-live="polite">
       {count > 0 && (
         <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-label text-primary-foreground">
           <span aria-hidden>{count > 9 ? '9+' : count}</span>
-          <span className="sr-only">{t('unreadCountLabel', { count })}</span>
+          <span className="sr-only">{t('unseenCountLabel', { count })}</span>
         </span>
       )}
     </span>
@@ -99,7 +116,14 @@ const UnreadBadge = () => {
 
 const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
   const t = useTranslations('notifications');
-  const [{ items }] = trpc.notifications.list.useSuspenseQuery({ limit: 10 });
+  const [unread] = trpc.notifications.list.useSuspenseQuery({
+    filter: 'unread',
+    limit: PAGE_LIMIT.lg,
+  });
+  const [recent] = trpc.notifications.list.useSuspenseQuery({
+    limit: RECENT_FALLBACK_LIMIT,
+  });
+  const items = unread.items.length > 0 ? unread.items : recent.items;
   const [{ count: unreadCount }] =
     trpc.notifications.unreadCount.useSuspenseQuery();
 

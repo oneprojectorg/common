@@ -154,7 +154,8 @@
     "revisionRequestedSummary": "Modifications demandées sur <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Vous avez soumis à nouveau <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> a soumis à nouveau <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} non lues",
+    "unseenCountLabel": "{count} nouvelles",
+    "openLabelWithCount": "Ouvrir les notifications, {count} nouvelles",
     "unreadRowLabel": "Non lue."
   },
   "onboarding": {

@@ -673,6 +673,26 @@ describe('notifications read state', () => {
   });
 });
 
+describe('notifications.list unread filter', () => {
+  it('returns only the rows the caller has not read', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.notifications.markRead({ ids: [notificationIds[0]!] });
+
+    const page = await caller.notifications.list({ filter: 'unread' });
+
+    expect(page.items.map(({ id }) => id)).toEqual(
+      notificationIds.slice(1).reverse(),
+    );
+  });
+});
+
 describe('notifications seen state', () => {
   it('counts unseen, marks seen without reading, and scopes writes to the caller', async ({
     task,

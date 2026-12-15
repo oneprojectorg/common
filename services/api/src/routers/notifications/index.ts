@@ -22,6 +22,7 @@ export const notificationsRouter = router({
       z.object({
         limit: z.number().int().min(1).max(PAGE_LIMIT.max).optional(),
         cursor: z.string().nullish(),
+        filter: z.enum(['all', 'unread']).optional(),
       }),
     )
     .output(paginated(notificationEncoder))
@@ -33,6 +34,7 @@ export const notificationsRouter = router({
         authUserId: ctx.user.id,
         limit: input.limit ?? PAGE_LIMIT.md,
         cursor: input.cursor,
+        filter: input.filter,
       });
 
       return {

@@ -154,7 +154,8 @@
     "revisionRequestedSummary": "Módosítást kértek: <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Ön újra beküldte: <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> újra beküldte: <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} olvasatlan",
+    "unseenCountLabel": "{count} új",
+    "openLabelWithCount": "Értesítések megnyitása, {count} új",
     "unreadRowLabel": "Olvasatlan."
   },
   "onboarding": {
