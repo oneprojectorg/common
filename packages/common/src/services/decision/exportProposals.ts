@@ -87,8 +87,8 @@ export const exportProposals = async ({
     permissions: [{ decisions: permission.ADMIN }],
   });
 
-  // `listProposals` reads an unknown phase id as an unreached phase and returns
-  // no rows, so without this check the admin gets an empty file.
+  // `listProposals` returns no rows for an unknown phase, so the admin would
+  // get an empty file.
   const { scope } = input;
   if (scope.type === 'phase') {
     const phases = await getPhases({ instance });

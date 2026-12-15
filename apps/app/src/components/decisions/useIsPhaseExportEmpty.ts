@@ -13,7 +13,6 @@ export function useIsPhaseExportEmpty({
   isListEmpty,
 }: {
   processInstanceId: string;
-  /** The phase the export reads. */
   phaseId: string;
   isListEmpty: boolean;
 }): boolean {

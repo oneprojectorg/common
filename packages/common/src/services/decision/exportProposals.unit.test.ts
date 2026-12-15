@@ -117,8 +117,6 @@ describe('exportProposals request', () => {
 });
 
 describe('exportProposals scope', () => {
-  // `listProposals` reads an unknown phase as unreached and returns no rows,
-  // so the request must fail before the job writes an empty file.
   it('rejects a phase that is not a phase of the process and starts no job', async () => {
     await expect(
       exportProposals({
