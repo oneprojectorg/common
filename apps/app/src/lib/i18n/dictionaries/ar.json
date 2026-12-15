@@ -1572,7 +1572,7 @@
       "exportFieldLockedDescription": "{type}. مُضمَّن دائمًا.",
       "exportPhaseDescription": "نزّل مقترحات هذه المرحلة.",
       "exportPhaseReviewsDescription": "نزّل مقترحات هذه المرحلة ومراجعاتها.",
-      "exportAllProposalsDescription": "{count, plural, zero {نزّل مقترحات هذه العملية.} one {نزّل المقترح الوحيد في هذه العملية.} two {نزّل المقترحين في هذه العملية.} few {نزّل المقترحات الـ# كلها في هذه العملية.} many {نزّل المقترحات الـ# كلها في هذه العملية.} other {نزّل المقترحات الـ# كلها في هذه العملية.}}",
+      "exportProcessDescription": "نزّل مقترحات هذه العملية.",
       "exportProposalFieldsHint": "ما يتضمنه كل مقترح في الملف، وفق قالب هذه العملية.",
       "exportIncludeLabel": "تضمين",
       "exportReviewsLabel": "المراجعات",

@@ -1572,7 +1572,7 @@
       "exportFieldLockedDescription": "{type}. Always included.",
       "exportPhaseDescription": "Download proposals from this phase.",
       "exportPhaseReviewsDescription": "Download proposals and their reviews from this phase.",
-      "exportAllProposalsDescription": "{count, plural, one {Download the # proposal in this process.} other {Download all # proposals in this process.}}",
+      "exportProcessDescription": "Download proposals from this process.",
       "exportProposalFieldsHint": "What each proposal carries in the file, from this process’s template.",
       "exportIncludeLabel": "Include",
       "exportReviewsLabel": "Reviews",

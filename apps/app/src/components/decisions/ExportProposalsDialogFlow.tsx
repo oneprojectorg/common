@@ -16,7 +16,10 @@ import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSu
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
 import { ExportProposalsReviewStepSuspense } from './ExportProposalsReviewStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
-import type { ProposalExportScope } from './proposals/proposalExportScope';
+import type {
+  ProposalExportAllScope,
+  ProposalExportScope,
+} from './proposals/proposalExportScope';
 import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
 import {
   type ExportProposalsRunState,
@@ -33,7 +36,8 @@ interface ExportProposalsDialogFlowProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
-  canChooseProposals?: boolean;
+  /** What the pick step lists. */
+  exportScope?: ProposalExportAllScope;
   proposalScope: ProposalExportScope;
   onProposalScopeChange: (proposalScope: ProposalExportScope) => void;
   chosenFieldKeys: ReadonlySet<string>;
@@ -53,8 +57,8 @@ export const ExportProposalsDialogFlow = ({
   run,
   description,
   proposalCount,
-  canChooseProposals = true,
-  proposalScope: offeredProposalScope,
+  exportScope = 'phase',
+  proposalScope,
   onProposalScopeChange,
   chosenFieldKeys,
   onChosenFieldKeysChange,
@@ -63,10 +67,6 @@ export const ExportProposalsDialogFlow = ({
   children,
 }: ExportProposalsDialogFlowProps) => {
   const t = useTranslations();
-  // Without the choice the dialog never reaches the pick step.
-  const proposalScope: ProposalExportScope = canChooseProposals
-    ? offeredProposalScope
-    : { ...offeredProposalScope, choice: 'all' };
   const steps = useExportProposalsDialogSteps({
     isChoosingFields,
     proposalScope,
@@ -101,7 +101,6 @@ export const ExportProposalsDialogFlow = ({
               run={run}
               description={description}
               proposalCount={proposalCount}
-              canChooseProposals={canChooseProposals}
               proposalScope={proposalScope}
               onProposalScopeChoiceChange={steps.handleScopeChoiceChange}
               primaryAction={primaryAction}
@@ -123,6 +122,7 @@ export const ExportProposalsDialogFlow = ({
           {steps.step === 'pick' && proposalCount != null ? (
             <ExportProposalsPickStepSuspense
               processInstanceId={processInstanceId}
+              exportScope={exportScope}
               proposalCount={proposalCount}
               pickedIds={proposalScope.pickedIds}
               onPickedIdsChange={steps.handlePickedIdsChange}

@@ -10,8 +10,8 @@ import {
   DEFAULT_PHASE_EXPORT_SELECTION,
   getPhaseExportInput,
 } from './phaseExportSelection';
+import type { ProposalExportAllScope } from './proposals/proposalExportScope';
 import {
-  type ExportProposalsRunInput,
   isExportRunInProgress,
   useExportProposalsRun,
 } from './useExportProposalsRun';
@@ -23,8 +23,7 @@ interface PhaseProposalsExportActionProps {
   phaseId: string;
   /** The exported proposals, unfiltered: the export ignores the list's filters. */
   proposalCount: number;
-  /** The dialog chooses `proposals` itself. */
-  exportScope?: Exclude<ExportProposalsRunInput['scope']['type'], 'proposals'>;
+  exportScope?: ProposalExportAllScope;
 }
 
 export const PhaseProposalsExportAction = ({
@@ -42,21 +41,16 @@ export const PhaseProposalsExportAction = ({
     phaseId,
     isListEmpty: !isProcessExport && proposalCount === 0,
   });
-  const phaseInput = getPhaseExportInput({ selection, phaseId });
   const run = useExportProposalsRun({
     processInstanceId,
-    input: isProcessExport
-      ? { ...phaseInput, scope: { type: 'process' } }
-      : phaseInput,
+    input: getPhaseExportInput({ selection, phaseId, exportScope }),
   });
 
   let isEmpty = isPhaseEmpty;
   let description = t('decisions.proposals.exportPhaseDescription');
   if (isProcessExport) {
     isEmpty = proposalCount === 0;
-    description = t('decisions.proposals.exportAllProposalsDescription', {
-      count: proposalCount,
-    });
+    description = t('decisions.proposals.exportProcessDescription');
   }
 
   return (
@@ -67,7 +61,7 @@ export const PhaseProposalsExportAction = ({
       run={run}
       description={description}
       proposalCount={proposalCount}
-      canChooseProposals={!isProcessExport}
+      exportScope={exportScope}
       proposalScope={selection.proposalScope}
       onProposalScopeChange={(proposalScope) =>
         setSelection({ ...selection, proposalScope })

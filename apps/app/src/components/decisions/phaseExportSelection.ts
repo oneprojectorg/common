@@ -5,6 +5,7 @@ import {
 } from './proposalExportFields';
 import {
   DEFAULT_PROPOSAL_EXPORT_SCOPE,
+  type ProposalExportAllScope,
   type ProposalExportScope,
   getProposalScopeInput,
 } from './proposals/proposalExportScope';
@@ -34,12 +35,18 @@ export const DEFAULT_REVIEW_PHASE_EXPORT_SELECTION: ReviewPhaseExportSelection =
 export function getPhaseExportInput({
   selection,
   phaseId,
+  exportScope,
 }: {
   selection: PhaseExportSelection;
   phaseId: string;
+  exportScope?: ProposalExportAllScope;
 }): ExportProposalsRunInput {
   return {
-    ...getProposalScopeInput({ scope: selection.proposalScope, phaseId }),
+    ...getProposalScopeInput({
+      scope: selection.proposalScope,
+      phaseId,
+      exportScope,
+    }),
     proposalFields: getChosenProposalFields(selection),
     reviewFields: [],
   };

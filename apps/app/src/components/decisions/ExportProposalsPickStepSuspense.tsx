@@ -50,12 +50,15 @@ import { SearchField } from '@/components/SearchField';
 import { CategoryFilterSelect } from './CategoryFilterSelect';
 import { focusIfFocusWasLost } from './ExportProposalsDialog';
 import { ALL_CATEGORIES } from './proposalFilterQuery';
+import type { ProposalExportAllScope } from './proposals/proposalExportScope';
 import { resolvePresentationFields } from './selection/proposalPresentation';
 import { SEARCH_DEBOUNCE_MS } from './useSearchParam';
 
 interface ExportProposalsPickStepSuspenseProps {
   processInstanceId: string;
-  /** Proposals in the phase with no filter. */
+  /** `process` lists the "All proposals" set, `phase` the current phase. */
+  exportScope: ProposalExportAllScope;
+  /** Proposals in the exported set with no filter. */
   proposalCount: number;
   pickedIds: ReadonlySet<string>;
   onPickedIdsChange: (pickedIds: ReadonlySet<string>) => void;
@@ -66,12 +69,37 @@ interface ExportProposalsPickStepSuspenseProps {
   primaryAction: ReactNode;
 }
 
+interface PickListFilterInput {
+  processInstanceId: string;
+  categoryId: string | undefined;
+  search: string | undefined;
+}
+
+interface PickListProps {
+  titleId: string;
+  /** The search and category controls. */
+  filters: ReactNode;
+  pickedIds: ReadonlySet<string>;
+  onPickedIdsChange: (pickedIds: ReadonlySet<string>) => void;
+  disabled: boolean;
+}
+
+interface PickListSourceProps extends PickListProps {
+  filterInput: PickListFilterInput;
+}
+
 type ShownPickState = 'all' | 'some' | 'none';
 
 const COLUMN_COUNT = 4;
 
+const PICK_LIST_QUERY_OPTIONS = {
+  getNextPageParam: nextCursor,
+  staleTime: 30 * 1000,
+};
+
 export const ExportProposalsPickStepSuspense = ({
   processInstanceId,
+  exportScope,
   proposalCount,
   pickedIds,
   onPickedIdsChange,
@@ -89,38 +117,8 @@ export const ExportProposalsPickStepSuspense = ({
   const [categoryId, setCategoryId] = useState(ALL_CATEGORIES);
   const appliedCategoryId = useDeferredValue(categoryId);
 
+  // Starts the categories read in parallel with the list.
   trpc.decision.getCategories.usePrefetchQuery({ processInstanceId });
-  const [paginatedData, query] =
-    trpc.decision.listProposals.useSuspenseInfiniteQuery(
-      {
-        processInstanceId,
-        status: ProposalStatus.SUBMITTED,
-        dir: 'desc',
-        limit: PAGE_LIMIT.max,
-        categoryId:
-          appliedCategoryId === ALL_CATEGORIES ? undefined : appliedCategoryId,
-        search: appliedSearch || undefined,
-      },
-      { getNextPageParam: nextCursor, staleTime: 30 * 1000 },
-    );
-  const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
-    processInstanceId,
-  });
-
-  const { fetchNextPage } = query;
-  const loadNextPage = useCallback(() => {
-    fetchNextPage();
-  }, [fetchNextPage]);
-  const { ref: infiniteScrollRef, shouldShowTrigger } =
-    useInfiniteScroll<HTMLTableRowElement>(loadNextPage, {
-      hasNextPage: query.hasNextPage,
-      isFetchingNextPage: query.isFetchingNextPage,
-    });
-
-  const proposals = paginatedData.pages.flatMap((page) => page.items);
-  const matchCount = paginatedData.pages[0]?.total ?? 0;
-  const shownIds = proposals.map((proposal) => proposal.id);
-  const shownPickState = getShownPickState({ shownIds, pickedIds });
 
   const handleSearchChange = (nextSearch: string) => {
     setSearch(nextSearch);
@@ -132,8 +130,33 @@ export const ExportProposalsPickStepSuspense = ({
     onFilterChange();
   };
 
-  const handleProposalToggle = (id: string) => {
-    onPickedIdsChange(togglePicked({ id, pickedIds }));
+  const listProps: PickListSourceProps = {
+    filterInput: {
+      processInstanceId,
+      categoryId:
+        appliedCategoryId === ALL_CATEGORIES ? undefined : appliedCategoryId,
+      search: appliedSearch || undefined,
+    },
+    titleId,
+    filters: (
+      <>
+        <SearchField
+          value={search}
+          onChange={handleSearchChange}
+          isPending={appliedSearch !== debouncedSearch}
+          label={t('decisions.proposals.exportPickSearchLabel')}
+          maxLength={SEARCH_MAX_LENGTH}
+        />
+        <PickCategoryFilter
+          processInstanceId={processInstanceId}
+          categoryId={categoryId}
+          onCategoryChange={handleCategoryChange}
+        />
+      </>
+    ),
+    pickedIds,
+    onPickedIdsChange,
+    disabled,
   };
 
   return (
@@ -151,6 +174,115 @@ export const ExportProposalsPickStepSuspense = ({
           {t('decisions.proposals.exportPickDescription')}
         </DialogDescription>
       </DialogHeader>
+      {exportScope === 'process' ? (
+        <ProcessPickList {...listProps} />
+      ) : (
+        <PhasePickList {...listProps} />
+      )}
+      <DialogFooter className="bg-popover px-0 pt-4 pb-0">
+        <div className="flex items-center gap-2 sm:me-auto">
+          <p
+            aria-live="polite"
+            className={cn(
+              'text-base tabular-nums',
+              hasPickError ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {hasPickError
+              ? t('decisions.proposals.exportPickRequiredError')
+              : t('decisions.proposals.exportPickSelectedCount', {
+                  picked: pickedIds.size,
+                  total: proposalCount,
+                })}
+          </p>
+          {pickedIds.size > 0 ? (
+            <Button
+              variant="link"
+              size="inline"
+              disabled={disabled}
+              onClick={() => onPickedIdsChange(new Set())}
+            >
+              {t('Clear')}
+            </Button>
+          ) : null}
+        </div>
+        <Button variant="ghost" onClick={onBack}>
+          {t('Back')}
+        </Button>
+        {primaryAction}
+      </DialogFooter>
+    </>
+  );
+};
+
+/** The submitted proposals of the current phase. */
+const PhasePickList = ({ filterInput, ...listProps }: PickListSourceProps) => {
+  const [paginatedData, query] =
+    trpc.decision.listProposals.useSuspenseInfiniteQuery(
+      {
+        ...filterInput,
+        status: ProposalStatus.SUBMITTED,
+        dir: 'desc',
+        limit: PAGE_LIMIT.max,
+      },
+      PICK_LIST_QUERY_OPTIONS,
+    );
+
+  return <PickList {...listProps} pages={paginatedData.pages} paging={query} />;
+};
+
+/** The "All proposals" tab's set. */
+const ProcessPickList = ({
+  filterInput,
+  ...listProps
+}: PickListSourceProps) => {
+  const [paginatedData, query] =
+    trpc.decision.listAllProposals.useSuspenseInfiniteQuery(
+      { ...filterInput, dir: 'desc', limit: PAGE_LIMIT.max },
+      PICK_LIST_QUERY_OPTIONS,
+    );
+
+  return <PickList {...listProps} pages={paginatedData.pages} paging={query} />;
+};
+
+const PickList = ({
+  titleId,
+  filters,
+  pickedIds,
+  onPickedIdsChange,
+  disabled,
+  pages,
+  paging,
+}: PickListProps & {
+  pages: ReadonlyArray<{ items: Proposal[]; total: number }>;
+  paging: {
+    fetchNextPage: () => unknown;
+    hasNextPage: boolean;
+    isFetchingNextPage: boolean;
+  };
+}) => {
+  const t = useTranslations();
+  const { fetchNextPage } = paging;
+  const loadNextPage = useCallback(() => {
+    fetchNextPage();
+  }, [fetchNextPage]);
+  const { ref: infiniteScrollRef, shouldShowTrigger } =
+    useInfiniteScroll<HTMLTableRowElement>(loadNextPage, {
+      hasNextPage: paging.hasNextPage,
+      isFetchingNextPage: paging.isFetchingNextPage,
+    });
+
+  const proposals = pages.flatMap((page) => page.items);
+  const matchCount = pages[0]?.total ?? 0;
+  const shownIds = proposals.map((proposal) => proposal.id);
+  const shownPickState = getShownPickState({ shownIds, pickedIds });
+
+  const handleProposalToggle = (id: string) => {
+    onPickedIdsChange(togglePicked({ id, pickedIds }));
+  };
+
+  return (
+    <>
       <div className="flex flex-wrap items-center gap-3">
         <p
           aria-live="polite"
@@ -160,18 +292,7 @@ export const ExportProposalsPickStepSuspense = ({
             count: matchCount,
           })}
         </p>
-        <SearchField
-          value={search}
-          onChange={handleSearchChange}
-          isPending={appliedSearch !== debouncedSearch}
-          label={t('decisions.proposals.exportPickSearchLabel')}
-          maxLength={SEARCH_MAX_LENGTH}
-        />
-        <CategoryFilterSelect
-          categories={categories}
-          selectedCategory={categoryId}
-          onSelectCategory={handleCategoryChange}
-        />
+        {filters}
       </div>
       <Table
         aria-labelledby={titleId}
@@ -241,39 +362,29 @@ export const ExportProposalsPickStepSuspense = ({
           ) : null}
         </TableBody>
       </Table>
-      <DialogFooter className="bg-popover px-0 pt-4 pb-0">
-        <div className="flex items-center gap-2 sm:me-auto">
-          <p
-            aria-live="polite"
-            className={cn(
-              'text-base tabular-nums',
-              hasPickError ? 'text-destructive' : 'text-muted-foreground',
-            )}
-          >
-            {hasPickError
-              ? t('decisions.proposals.exportPickRequiredError')
-              : t('decisions.proposals.exportPickSelectedCount', {
-                  picked: pickedIds.size,
-                  total: proposalCount,
-                })}
-          </p>
-          {pickedIds.size > 0 ? (
-            <Button
-              variant="link"
-              size="inline"
-              disabled={disabled}
-              onClick={() => onPickedIdsChange(new Set())}
-            >
-              {t('Clear')}
-            </Button>
-          ) : null}
-        </div>
-        <Button variant="ghost" onClick={onBack}>
-          {t('Back')}
-        </Button>
-        {primaryAction}
-      </DialogFooter>
     </>
+  );
+};
+
+const PickCategoryFilter = ({
+  processInstanceId,
+  categoryId,
+  onCategoryChange,
+}: {
+  processInstanceId: string;
+  categoryId: string;
+  onCategoryChange: (categoryId: string) => void;
+}) => {
+  const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
+    processInstanceId,
+  });
+
+  return (
+    <CategoryFilterSelect
+      categories={categories}
+      selectedCategory={categoryId}
+      onSelectCategory={onCategoryChange}
+    />
   );
 };
 

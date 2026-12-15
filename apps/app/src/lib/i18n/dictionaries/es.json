@@ -1572,7 +1572,7 @@
       "exportFieldLockedDescription": "{type}. Siempre se incluye.",
       "exportPhaseDescription": "Descarga las propuestas de esta fase.",
       "exportPhaseReviewsDescription": "Descarga las propuestas de esta fase y sus revisiones.",
-      "exportAllProposalsDescription": "{count, plural, one {Descarga la # propuesta de este proceso.} other {Descarga las # propuestas de este proceso.}}",
+      "exportProcessDescription": "Descarga las propuestas de este proceso.",
       "exportProposalFieldsHint": "Lo que cada propuesta incluye en el archivo, según la plantilla de este proceso.",
       "exportIncludeLabel": "Incluir",
       "exportReviewsLabel": "Revisiones",
