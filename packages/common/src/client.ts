@@ -121,6 +121,8 @@ export {
   proposalAccessSchema,
   proposalAttachmentSchema,
   proposalSchema,
+  proposalWithSourcesSchema,
+  type ProposalWithSources,
   reviewedProposalVersionSchema,
   proposalListSchema,
   proposalLocationsSchema,

@@ -59,6 +59,8 @@ export function DevelopAdminExportAction({
       proposalScope: selection.proposalScope,
       scope: getProposalScopeInput({ scope: selection.proposalScope, phaseId })
         .scope,
+      includeSources: selection.includeSources,
+      includeReviews: selection.includeReviews,
       proposalCount: proposalsCount?.total,
     });
   const isRunInProgress = isExportRunInProgress(run);
@@ -67,15 +69,12 @@ export function DevelopAdminExportAction({
     return null;
   }
 
-  let includedExtraLabels: string[] | undefined;
-  if (!isPdf) {
-    includedExtraLabels = [];
-    if (selection.includeSources) {
-      includedExtraLabels.push(t('decisions.develop.exportSourcesLabel'));
-    }
-    if (selection.includeReviews) {
-      includedExtraLabels.push(t('decisions.proposals.exportReviewsLabel'));
-    }
+  const includedExtraLabels: string[] = [];
+  if (selection.includeSources) {
+    includedExtraLabels.push(t('decisions.develop.exportSourcesLabel'));
+  }
+  if (selection.includeReviews) {
+    includedExtraLabels.push(t('decisions.proposals.exportReviewsLabel'));
   }
 
   return (
@@ -103,26 +102,24 @@ export function DevelopAdminExportAction({
         onFormatChange={setFormat}
         notice={isPdfOverLimit ? <PdfExportLimitNotice /> : null}
       >
-        {/* The print view has no layout for contributing proposals or reviews. */}
+        <DevelopExportIncludeFields
+          selection={selection}
+          onSelectionChange={setSelection}
+          disabled={isRunInProgress}
+        />
+        {/* A PDF prints each proposal in full. */}
         {isPdf ? null : (
-          <>
-            <DevelopExportIncludeFields
-              selection={selection}
-              onSelectionChange={setSelection}
-              disabled={isRunInProgress}
-            />
-            <ExportProposalDetailsFieldSuspense
-              processInstanceId={processInstanceId}
-              phaseId={phaseId}
-              value={selection.proposalFieldsChoice}
-              onValueChange={(proposalFieldsChoice) =>
-                setSelection({ ...selection, proposalFieldsChoice })
-              }
-              chosenKeys={selection.chosenProposalFieldKeys}
-              hint={t('decisions.proposals.exportProposalFieldsHint')}
-              disabled={isRunInProgress}
-            />
-          </>
+          <ExportProposalDetailsFieldSuspense
+            processInstanceId={processInstanceId}
+            phaseId={phaseId}
+            value={selection.proposalFieldsChoice}
+            onValueChange={(proposalFieldsChoice) =>
+              setSelection({ ...selection, proposalFieldsChoice })
+            }
+            chosenKeys={selection.chosenProposalFieldKeys}
+            hint={t('decisions.proposals.exportProposalFieldsHint')}
+            disabled={isRunInProgress}
+          />
         )}
       </ExportProposalsDialogFlow>
       {print.proposals ? (

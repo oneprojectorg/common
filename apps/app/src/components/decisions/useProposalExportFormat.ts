@@ -19,6 +19,8 @@ export function useProposalExportFormat({
   csvRun,
   proposalScope,
   scope,
+  includeSources,
+  includeReviews,
   proposalCount,
 }: {
   processInstanceId: string;
@@ -26,6 +28,10 @@ export function useProposalExportFormat({
   proposalScope: ProposalExportScope;
   /** The scope input of the CSV export, which the PDF prints too. */
   scope: ExportProposalsRunInput['scope'];
+  /** The PDF prints the sources of each proposal, as the CSV holds them. */
+  includeSources?: boolean;
+  /** The PDF prints the reviews of each source, as the CSV holds them. */
+  includeReviews?: boolean;
   /** The proposals of the `all` choice. Omit while unknown. */
   proposalCount?: number;
 }) {
@@ -34,6 +40,8 @@ export function useProposalExportFormat({
   const print = usePrintProposalsRun({
     processInstanceId,
     scope,
+    includeSources,
+    includeReviews,
     isOverLimit: isOverPdfLimit,
   });
   const isPdf = format === 'pdf';

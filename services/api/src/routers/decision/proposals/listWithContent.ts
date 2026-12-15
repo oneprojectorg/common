@@ -3,14 +3,14 @@ import {
   listProposalsWithContent,
   listProposalsWithContentInputSchema,
 } from '@op/common';
-import { paginated, proposalSchema } from '@op/common/client';
+import { paginated, proposalWithSourcesSchema } from '@op/common/client';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
 
 export const listProposalsWithContentRouter = router({
   listProposalsWithContent: networkAuthenticatedProcedure()
     .input(listProposalsWithContentInputSchema)
-    .output(paginated(proposalSchema))
+    .output(paginated(proposalWithSourcesSchema))
     .query(async ({ ctx, input }) => {
       const result = await listProposalsWithContent({ input, user: ctx.user });
 
