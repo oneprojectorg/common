@@ -1,4 +1,3 @@
-/** Every category a list filter asks for, from the single and the many-category input, without repeats. */
 export const getCategoryFilterIds = ({
   categoryId,
   categoryIds,
