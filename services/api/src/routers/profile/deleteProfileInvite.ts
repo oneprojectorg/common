@@ -1,4 +1,8 @@
-import { Channels, deleteProfileInvite } from '@op/common';
+import {
+  Channels,
+  deleteProfileInvite,
+  getNotificationChannels,
+} from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -13,7 +17,11 @@ export const deleteProfileInviteRouter = router({
         user: ctx.user,
       });
 
-      ctx.registerMutationChannels([Channels.profileMembers(result.profileId)]);
+      // The invitee's bell, not the admin's: the revoke resolves their row.
+      ctx.registerMutationChannels([
+        Channels.profileMembers(result.profileId),
+        ...getNotificationChannels({ authUserIds: result.resolvedAuthUserIds }),
+      ]);
 
       return { id: result.id };
     }),
