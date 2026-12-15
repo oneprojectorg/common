@@ -119,6 +119,7 @@
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "reviseProposalAction": "Dib u eeg soo jeedinta",
     "revisionRequestedSummary": "Isbeddel ayaa laga codsaday <title>{proposalTitle}</title>",
+    "revisionResubmittedSummary": "Waxaad dib u gudbisay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },
   "onboarding": {

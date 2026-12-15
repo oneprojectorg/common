@@ -119,6 +119,7 @@
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "reviseProposalAction": "Javaslat átdolgozása",
     "revisionRequestedSummary": "Módosítást kértek: <title>{proposalTitle}</title>",
+    "revisionResubmittedSummary": "Ön újra beküldte: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },
   "onboarding": {
