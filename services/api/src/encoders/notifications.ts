@@ -4,6 +4,7 @@ import {
   DECISION_UPDATE_POSTED,
   PHASE_TRANSITIONED,
   PROPOSAL_ADVANCED,
+  PROFILE_INVITED,
   PROPOSAL_COMMENT_POSTED,
   PROPOSAL_RESULT_ANNOUNCED,
   PROPOSAL_MERGED,
@@ -22,6 +23,7 @@ import {
   resultsAnnouncementSnapshotSchema,
   postCommentSnapshotSchema,
   postReactionSnapshotSchema,
+  profileInviteSnapshotSchema,
   proposalCommentSnapshotSchema,
   proposalMergeSnapshotSchema,
   proposalRejectionSnapshotSchema,
@@ -130,6 +132,11 @@ export const notificationEncoder = z.discriminatedUnion('verb', [
     ...notificationBase,
     verb: z.literal(CONTENT_FLAGGED),
     snapshot: contentFlaggedSnapshotSchema,
+  }),
+  z.object({
+    ...notificationBase,
+    verb: z.literal(PROFILE_INVITED),
+    snapshot: profileInviteSnapshotSchema,
   }),
 ]);
 

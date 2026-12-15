@@ -6,13 +6,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../lib/i18n/dictionaries/en.json';
 import { NotificationsMenu } from './NotificationsMenu';
 
-const { listQuery, unreadCountQuery, unreadCountBadgeQuery, markReadMutate } =
-  vi.hoisted(() => ({
-    listQuery: vi.fn(),
-    unreadCountQuery: vi.fn(),
-    unreadCountBadgeQuery: vi.fn(),
-    markReadMutate: vi.fn(),
-  }));
+const {
+  listQuery,
+  unreadCountQuery,
+  unreadCountBadgeQuery,
+  markReadMutate,
+  acceptInviteMutate,
+  declineInviteMutate,
+  invalidateDecisionProfiles,
+} = vi.hoisted(() => ({
+  listQuery: vi.fn(),
+  unreadCountQuery: vi.fn(),
+  unreadCountBadgeQuery: vi.fn(),
+  markReadMutate: vi.fn(),
+  acceptInviteMutate: vi.fn(),
+  declineInviteMutate: vi.fn(),
+  invalidateDecisionProfiles: vi.fn(),
+}));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
 vi.mock('@/lib/i18n', async (importOriginal) => ({
@@ -21,6 +31,21 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 }));
 vi.mock('@op/api/client', () => ({
   trpc: {
+    useUtils: () => ({
+      notifications: { invalidate: vi.fn() },
+      account: { listUserInvites: { invalidate: vi.fn() } },
+      decision: {
+        listDecisionProfiles: { invalidate: invalidateDecisionProfiles },
+      },
+    }),
+    profile: {
+      acceptInvite: {
+        useMutation: () => ({ mutate: acceptInviteMutate, isPending: false }),
+      },
+      declineInvite: {
+        useMutation: () => ({ mutate: declineInviteMutate, isPending: false }),
+      },
+    },
     notifications: {
       list: { useSuspenseQuery: listQuery },
       unreadCount: {
@@ -716,6 +741,79 @@ describe('NotificationsMenu', () => {
     expect(
       await screen.findByText(/Your account was flagged and is hidden/),
     ).toBeTruthy();
+  });
+
+  const inviteNotification = (resolvedAt: string | null) => ({
+    ...readNotification(1),
+    verb: 'profile/invited',
+    category: 'relationshipRequests',
+    actionRequired: true,
+    resolvedAt,
+    href: null,
+    snapshot: {
+      inviteId: '5f1c3a52-6d0e-4b7a-9c1f-2a8e4d6b7c90',
+      inviterName: 'Ada',
+      profileName: 'Neighbourhood Fund',
+    },
+  });
+
+  it('answers a pending invite from its row', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect((await screen.findByRole('listitem')).textContent).toContain(
+      'Ada invited you to join Neighbourhood Fund',
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.Accept }));
+    fireEvent.click(screen.getByRole('button', { name: en.Decline }));
+
+    expect(acceptInviteMutate).toHaveBeenCalledWith(
+      { inviteId: '5f1c3a52-6d0e-4b7a-9c1f-2a8e4d6b7c90' },
+      expect.anything(),
+    );
+    expect(declineInviteMutate).toHaveBeenCalledWith(
+      { inviteId: '5f1c3a52-6d0e-4b7a-9c1f-2a8e4d6b7c90' },
+      expect.anything(),
+    );
+  });
+
+  it('refreshes the decision list once an invite is accepted', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+    acceptInviteMutate.mockImplementationOnce(
+      (_input: unknown, options: { onSuccess: () => void }) =>
+        options.onSuccess(),
+    );
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: en.Accept }));
+
+    expect(invalidateDecisionProfiles).toHaveBeenCalled();
+  });
+
+  it('offers no answer once the invite is resolved', async () => {
+    listQuery.mockReturnValue([
+      { items: [inviteNotification('2026-01-02T09:00:00.000Z')] },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect((await screen.findByRole('listitem')).textContent).toContain(
+      'Ada invited you to join Neighbourhood Fund',
+    );
+    expect(screen.queryByRole('button', { name: en.Accept })).toBeNull();
   });
 
   it('renders a submission with the proposal and the decision', async () => {
