@@ -136,6 +136,7 @@
     "unseenCountLabel": "{count} جديدة",
     "openLabelWithCount": "فتح الإشعارات، {count} جديدة",
     "unreadRowLabel": "غير مقروءة.",
+    "groupedSubject": "{name} و{count, plural, one {شخص آخر} other {# آخرين}}",
     "proposalCommentDescription": "علّق على <title>{proposalTitle}</title>",
     "postCommentDescription": "علّق على منشورك",
     "postLikedDescription": "أُعجب بمنشورك",

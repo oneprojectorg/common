@@ -30,11 +30,26 @@ export const NotificationRowContent = ({
   const { verb } = notification;
   switch (verb) {
     case 'proposalComment/posted':
-      return <ProposalCommentRow snapshot={notification.snapshot} />;
+      return (
+        <ProposalCommentRow
+          snapshot={notification.snapshot}
+          group={notification.group}
+        />
+      );
     case 'comment/posted':
-      return <PostCommentRow snapshot={notification.snapshot} />;
+      return (
+        <PostCommentRow
+          snapshot={notification.snapshot}
+          group={notification.group}
+        />
+      );
     case 'post/reaction-added':
-      return <PostReactionRow snapshot={notification.snapshot} />;
+      return (
+        <PostReactionRow
+          snapshot={notification.snapshot}
+          group={notification.group}
+        />
+      );
     case 'review/revision-requested':
       return (
         <RevisionRequestRow
@@ -95,17 +110,19 @@ export const NotificationRowContent = ({
 
 const ProposalCommentRow = ({
   snapshot,
+  group,
 }: {
   snapshot: Extract<
     NotificationEncoded,
     { verb: 'proposalComment/posted' }
   >['snapshot'];
+  group: NotificationEncoded['group'];
 }) => {
   const t = useTranslations('notifications');
 
   return (
     <RowText
-      subject={snapshot.commenterName}
+      subject={useGroupSubject(snapshot.commenterName, group)}
       description={t.rich('proposalCommentDescription', {
         proposalTitle: snapshot.proposalTitle,
         title: emphasize,
@@ -116,17 +133,19 @@ const ProposalCommentRow = ({
 
 const PostCommentRow = ({
   snapshot,
+  group,
 }: {
   snapshot: Extract<
     NotificationEncoded,
     { verb: 'comment/posted' }
   >['snapshot'];
+  group: NotificationEncoded['group'];
 }) => {
   const t = useTranslations('notifications');
 
   return (
     <RowText
-      subject={snapshot.commenterName}
+      subject={useGroupSubject(snapshot.commenterName, group)}
       description={t('postCommentDescription')}
     />
   );
@@ -134,17 +153,19 @@ const PostCommentRow = ({
 
 const PostReactionRow = ({
   snapshot,
+  group,
 }: {
   snapshot: Extract<
     NotificationEncoded,
     { verb: 'post/reaction-added' }
   >['snapshot'];
+  group: NotificationEncoded['group'];
 }) => {
   const t = useTranslations('notifications');
 
   return (
     <RowText
-      subject={snapshot.reactorName}
+      subject={useGroupSubject(snapshot.reactorName, group)}
       description={t(
         snapshot.reactionType === 'like'
           ? 'postLikedDescription'
@@ -708,3 +729,14 @@ const RowActions = ({ children }: { children: ReactNode }) => {
 const emphasize = (chunks: ReactNode) => (
   <bdi className="font-medium">{chunks}</bdi>
 );
+
+// The newest actor's name stands for the group, as in "Noah Park and 2 others".
+const useGroupSubject = (
+  name: string,
+  group: NotificationEncoded['group'],
+): string => {
+  const t = useTranslations('notifications');
+  const others = (group?.actorCount ?? 1) - 1;
+
+  return others > 0 ? t('groupedSubject', { name, count: others }) : name;
+};
