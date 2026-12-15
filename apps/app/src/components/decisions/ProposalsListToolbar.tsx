@@ -29,6 +29,7 @@ import {
   SheetTrigger,
 } from '@op/sense/Sheet';
 import { cn } from '@op/sense/lib/utils';
+import { skipToken } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { LuArrowUpDown, LuListFilter, LuSearch } from 'react-icons/lu';
 
@@ -183,11 +184,8 @@ const FilterSheet = ({
   // Not suspense: the counts are decoration, and the sheet must open (and stay
   // usable) before they land or if they fail.
   const { data: counts } = trpc.decision.getProposalFilterCounts.useQuery(
-    countsFilter ?? { processInstanceId: '' },
-    {
-      enabled: isOpen && countsFilter !== null,
-      placeholderData: (previous) => previous,
-    },
+    isOpen && countsFilter ? countsFilter : skipToken,
+    { placeholderData: (previous) => previous },
   );
 
   const statusCounts: Record<string, number | null | undefined> =

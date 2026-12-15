@@ -504,16 +504,12 @@ const ProposalsListContent = ({
 
   // The list's filters minus pagination: the map pins and the filter counts
   // must narrow exactly as the list does.
-  const listFilter = {
-    processInstanceId: queryParams.processInstanceId,
-    categoryIds: queryParams.categoryIds,
-    search: queryParams.search,
-    submittedByProfileId: queryParams.submittedByProfileId,
-    votedByProfileId: queryParams.votedByProfileId,
-    likedByProfileId: queryParams.likedByProfileId,
-    status: queryParams.status,
-    notAdvanced: queryParams.notAdvanced,
-  };
+  const {
+    dir: _dir,
+    limit: _limit,
+    phase: _phase,
+    ...listFilter
+  } = queryParams;
 
   // One sentinel definition for both views — map mode renders it inside the
   // list column (via listFooter), grid mode below the grid. Only the loading
@@ -581,8 +577,7 @@ const ProposalsListContent = ({
               hrefFor={hrefFor}
               mapView={mapView}
               // Pins come from a dedicated all-locations query (not the loaded
-              // list pages) so the map isn't capped by the page size. Strip the
-              // list-only pagination fields from the filter.
+              // list pages) so the map isn't capped by the page size.
               locationFilter={listFilter}
               listFooter={cardColumnFooter}
               emptyState={<NoProposalsFound {...emptyStateProps} />}
