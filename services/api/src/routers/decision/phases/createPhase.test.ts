@@ -610,7 +610,7 @@ describe.concurrent('createPhase', () => {
       ]);
     });
 
-    it('gives a phase created with a rubric a rubric row and a review link next to its proposal form, and keeps the rubric in its data', async ({
+    it('gives a phase created with a rubric a rubric row and a review link next to its proposal form, and no rubric in its data', async ({
       task,
       onTestFinished,
     }) => {
@@ -648,9 +648,13 @@ describe.concurrent('createPhase', () => {
         ]),
       );
       expect(await loadPhaseFormLinks(added.id)).toHaveLength(2);
-      expect(await loadPhaseData(added.id)).toMatchObject({
-        rubricTemplate: RUBRIC_TEMPLATE,
-      });
+      expect(await loadPhaseData(added.id)).not.toHaveProperty(
+        'rubricTemplate',
+      );
+      const loaded = (await loadPhaseRows(instanceId)).find(
+        ({ id }) => id === added.id,
+      );
+      expect(loaded?.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
     });
 
     it('gives a phase that collects no proposals no row', async ({

@@ -44,8 +44,13 @@ export const createPhase = async ({
   await assertDecisionAdmin({ user, decisionProfileId: instance.profileId });
 
   // A phase form is a `decision_form_schemas` row, never a caller's template.
-  const { proposalTemplate: _proposalTemplate, ...phaseData } = data ?? {};
-  assertPhaseSchemasCompile(phaseData);
+  // The rubric goes to a form row of its own, not to the phase data.
+  const {
+    proposalTemplate: _proposalTemplate,
+    rubricTemplate,
+    ...phaseData
+  } = data ?? {};
+  assertPhaseSchemasCompile({ ...phaseData, rubricTemplate });
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
   assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
 
@@ -63,7 +68,7 @@ export const createPhase = async ({
       const reviewFormSchemaId = await insertPhaseRubricForm({
         tx,
         processInstanceId,
-        phase: phaseData,
+        phase: { rubricTemplate },
       });
 
       return insertPhase({

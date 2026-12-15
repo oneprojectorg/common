@@ -15,7 +15,7 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
-import { attachPhaseForms } from './phaseFormSchemas';
+import { attachPhaseForms, withoutPhaseRubric } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
 import { resolveInstanceTemplate } from './resolveProposalTemplate';
 import type { DecisionInstanceData } from './schemas/instanceData';
@@ -83,7 +83,13 @@ export const createDecisionInstance = async ({
         name,
         description,
         // TODO: leave phases out once instanceData.phases is dropped.
-        instanceData,
+        // With phase forms, each phase rubric is a form row and not stored here.
+        instanceData: phaseForms
+          ? {
+              ...instanceData,
+              phases: instanceData.phases.map(withoutPhaseRubric),
+            }
+          : instanceData,
         currentStateId: instanceData.phases[0]?.phaseId ?? null,
         ownerProfileId,
         stewardProfileId,

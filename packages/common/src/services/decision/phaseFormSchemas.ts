@@ -131,8 +131,8 @@ export const insertPhaseRubricForm = async ({
 };
 
 /**
- * Gives each listed phase that collects proposals a form row, and each phase
- * that holds its own rubric a rubric form row. A phase with a
+ * Gives each listed phase that collects proposals a form row, and moves the
+ * own rubric of each phase into a rubric form row. A phase with a
  * form in `formByPhaseId` gets that form whatever its rules, so a copy that
  * drops the phase's rules keeps its questions.
  */
@@ -176,14 +176,24 @@ export const attachPhaseForms = async ({
       proposal: proposalFormSchemaId,
       review: reviewFormSchemaId,
     });
+    const rowPhase = reviewFormSchemaId ? withoutPhaseRubric(phase) : phase;
     withForms.push(
       added.length > 0
-        ? { ...phase, formSchemas: [...(phase.formSchemas ?? []), ...added] }
-        : phase,
+        ? {
+            ...rowPhase,
+            formSchemas: [...(phase.formSchemas ?? []), ...added],
+          }
+        : rowPhase,
     );
   }
   return withForms;
 };
+
+/** The phase without its own rubric, which a form row holds in its place. */
+export const withoutPhaseRubric = ({
+  rubricTemplate: _rubricTemplate,
+  ...phase
+}: PhaseInstanceData): PhaseInstanceData => phase;
 
 /** The links of the form rows a phase was just given, by type. */
 export const toPhaseFormSchemaLinks = ({

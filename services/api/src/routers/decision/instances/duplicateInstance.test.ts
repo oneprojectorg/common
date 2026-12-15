@@ -22,6 +22,7 @@ import {
   instanceTemplate,
   loadPhaseFormLinks,
   setStalePhaseFormKey,
+  setStalePhaseRubric,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -322,11 +323,24 @@ describe.concurrent('duplicateInstance', () => {
     });
 
     it.for([
-      { label: 'phases are included', excluded: {} },
-      { label: 'phases are not included', excluded: { phases: false } },
+      {
+        label: 'a form row, with phases included',
+        source: 'row' as const,
+        excluded: {},
+      },
+      {
+        label: 'a form row, with phases not included',
+        source: 'row' as const,
+        excluded: { phases: false },
+      },
+      {
+        label: 'the phase data only',
+        source: 'blob' as const,
+        excluded: {},
+      },
     ])(
-      "gives the copy of a phase rubric a form row and review link of its own, and leaves the source's rows alone, when $label",
-      async ({ excluded }, { task, onTestFinished }) => {
+      "copies a phase rubric the source holds in $label into a form row and review link of the copy's own, and leaves the source alone",
+      async ({ source, excluded }, { task, onTestFinished }) => {
         const { created, caller, testData } = await setupSourceWithForms(
           task,
           onTestFinished,
@@ -336,10 +350,18 @@ describe.concurrent('duplicateInstance', () => {
         if (!sourceFirst) {
           throw new Error('The source has no phase rows');
         }
-        await caller.decision.updatePhase({
-          phaseId: sourceFirst.id,
-          data: { rubricTemplate: PHASE_RUBRIC },
-        });
+        if (source === 'row') {
+          await caller.decision.updatePhase({
+            phaseId: sourceFirst.id,
+            data: { rubricTemplate: PHASE_RUBRIC },
+          });
+        } else {
+          await setStalePhaseRubric({
+            instanceId,
+            phaseId: sourceFirst.data.phaseId ?? sourceFirst.slug,
+            rubricTemplate: PHASE_RUBRIC,
+          });
+        }
         const sourceForms = await loadForms(instanceId);
         const sourceLinks = await loadPhaseFormLinks(sourceFirst.id);
 
@@ -362,9 +384,19 @@ describe.concurrent('duplicateInstance', () => {
         expect(
           copyForms.find(({ id }) => id === reviewLinks[0]?.id),
         ).toMatchObject({ name: 'Rubric', schema: PHASE_RUBRIC });
+        expect(copyFirst?.data.rubricTemplate).toEqual(PHASE_RUBRIC);
         expect(
           copySecond?.formSchemas.filter(({ type }) => type === 'review'),
         ).toEqual([]);
+        const storedCopyFirst = await db.query.processPhases.findFirst({
+          where: { id: copyFirst?.id },
+          columns: { data: true },
+        });
+        expect(storedCopyFirst?.data).not.toHaveProperty('rubricTemplate');
+        const { instanceData: copyData } = await loadInstanceData(
+          duplicate.processInstance.id,
+        );
+        expect(JSON.stringify(copyData)).not.toContain('Viability');
         const sourceIds = sourceForms.map(({ id }) => id);
         for (const { id } of copyForms) {
           expect(sourceIds).not.toContain(id);
@@ -839,12 +871,10 @@ describe.concurrent('duplicateInstance', () => {
     });
     testData.trackProfileForCleanup(fullCopy.id);
 
-    const fullInstance = await db.query.processInstances.findFirst({
-      where: { id: fullCopy.processInstance.id },
-    });
-    const fullData = fullInstance!.instanceData as DecisionInstanceData;
+    const fullPhases = await loadPhaseRows(fullCopy.processInstance.id);
     expect(
-      fullData.phases.find((p) => p.phaseId === 'submission')?.rubricTemplate,
+      fullPhases.find((p) => (p.data.phaseId ?? p.slug) === 'submission')?.data
+        .rubricTemplate,
     ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
 
     // Minimal-phase branch: identity-only phases still carry the rubric.
@@ -855,17 +885,13 @@ describe.concurrent('duplicateInstance', () => {
     });
     testData.trackProfileForCleanup(minimalCopy.id);
 
-    const minimalInstance = await db.query.processInstances.findFirst({
-      where: { id: minimalCopy.processInstance.id },
-    });
-    const minimalData = minimalInstance!.instanceData as DecisionInstanceData;
-    const minimalPhase = minimalData.phases.find(
-      (p) => p.phaseId === 'submission',
-    );
-    expect(minimalPhase?.rubricTemplate).toMatchObject({
+    const minimalPhase = (
+      await loadPhaseRows(minimalCopy.processInstance.id)
+    ).find((p) => (p.data.phaseId ?? p.slug) === 'submission');
+    expect(minimalPhase?.data.rubricTemplate).toMatchObject({
       properties: { viability: { title: 'Viability' } },
     });
-    expect(minimalPhase?.rules).toBeUndefined();
+    expect(minimalPhase?.data.rules).toBeUndefined();
   });
 
   it('should not copy phase-level rubric templates when include.reviewRubric is false', async ({
