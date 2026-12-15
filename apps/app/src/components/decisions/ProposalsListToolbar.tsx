@@ -101,7 +101,6 @@ const ExpandingSearch = ({
 }) => {
   const t = useTranslations('decisions.proposals');
   const [isExpanded, setIsExpanded] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   if (!isExpanded && !value) {
@@ -120,10 +119,9 @@ const ExpandingSearch = ({
 
   return (
     <div
-      ref={containerRef}
       className="w-full sm:w-64"
       onBlur={(event) => {
-        if (!value && !containerRef.current?.contains(event.relatedTarget)) {
+        if (!value && !event.currentTarget.contains(event.relatedTarget)) {
           setIsExpanded(false);
         }
       }}

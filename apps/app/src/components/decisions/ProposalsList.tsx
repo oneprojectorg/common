@@ -4,9 +4,9 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import {
-  type DecisionAccess,
-  type InstancePhaseData,
+import type {
+  DecisionAccess,
+  InstancePhaseData,
   ProposalFilter,
 } from '@op/api/encoders';
 import {
@@ -48,7 +48,6 @@ import { ProposalsFeedView } from './ProposalsFeedView';
 import {
   MyProposalsHeader,
   ProposalsListHeader,
-  ProposalsViewSwitch,
 } from './ProposalsFilterBarParts';
 import { NoProposalsFound, ProposalsGrid } from './ProposalsGrid';
 import {
@@ -65,7 +64,6 @@ import {
   VotingBallotProvider,
 } from './VotingBallotProvider';
 import { VotingProposalCard } from './VotingProposalCard';
-import { ALL_CATEGORIES } from './proposalFilterQuery';
 import { proposalHref } from './proposalHrefs';
 import { useReportProposalsForReviewDecoration } from './proposalReviewDecoration';
 import {
@@ -338,6 +336,8 @@ const ProposalsListContent = ({
     hasActiveFilter,
     canClearFilters,
     clearFilters,
+    activeFilterCount,
+    clearSheetFilters,
   } = filters;
   const isInReviewPhase = !!currentPhase && isReviewPhase(currentPhase);
   const isInVotingPhase = !!currentPhase && isVotingPhase(currentPhase);
@@ -639,33 +639,18 @@ const ProposalsListContent = ({
         label: t('decisions.proposals.filterProposalsLabel'),
       };
 
-  const isLeadingFilterActive = tabsOwnAudience
-    ? proposalStatus !== 'all'
-    : proposalFilter !== ProposalFilter.ALL;
-  const activeFilterCount =
-    Number(isLeadingFilterActive) + Number(selectedCategory !== ALL_CATEGORIES);
-
-  // Resets only what the filter sheet holds; the search stays.
-  const clearSheetFilters = () => {
-    setSelectedCategory(ALL_CATEGORIES);
-    if (tabsOwnAudience) {
-      setStatusFilter('all');
-    } else {
-      setProposalFilter(ProposalFilter.ALL);
-    }
-  };
-
   const customHeader = header?.(total);
 
   const viewSwitch =
     availableViews.length > 1 ? (
-      <ProposalsViewSwitch
-        view={{
-          value: effectiveView,
-          views: availableViews,
-          onChange: handleViewChange,
-        }}
-      />
+      // Desktop-only: below `sm` the floating `MobileViewSwitch` takes its place.
+      <div className="hidden sm:flex">
+        <ProposalViewToggle
+          value={effectiveView}
+          views={availableViews}
+          onChange={handleViewChange}
+        />
+      </div>
     ) : null;
 
   const mobileViewSwitch = hasMapView ? (
@@ -709,16 +694,7 @@ const ProposalsListContent = ({
               exportScope={canExportProcess ? 'process' : 'phase'}
             />
           )}
-          {availableViews.length > 1 && (
-            // Desktop-only: below `sm` the floating `MobileViewSwitch` takes its place.
-            <div className="hidden sm:flex">
-              <ProposalViewToggle
-                value={effectiveView}
-                views={availableViews}
-                onChange={handleViewChange}
-              />
-            </div>
-          )}
+          {viewSwitch}
         </ProposalsListToolbar>
       )}
 
