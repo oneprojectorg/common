@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ExportProposalDetailsFieldSuspense } from './ExportProposalDetailsFieldSuspense';
 import { ExportProposalsDialogFlow } from './ExportProposalsDialogFlow';
+import { PdfExportLimitNotice } from './PdfExportLimitNotice';
 import { ProposalsPrint } from './ProposalsPrint';
 import {
   DEFAULT_PHASE_EXPORT_SELECTION,
@@ -22,12 +22,7 @@ import {
   useExportProposalsRun,
 } from './useExportProposalsRun';
 import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
-import {
-  PDF_EXPORT_MAX_PROPOSALS,
-  type ProposalExportFormat,
-  isOverPdfExportLimit,
-  usePrintProposalsRun,
-} from './usePrintProposalsRun';
+import { useProposalExportFormat } from './useProposalExportFormat';
 
 interface PhaseProposalsExportActionProps {
   processInstanceId: string;
@@ -46,7 +41,6 @@ export const PhaseProposalsExportAction = ({
 }: PhaseProposalsExportActionProps) => {
   const t = useTranslations();
   const [selection, setSelection] = useState(DEFAULT_PHASE_EXPORT_SELECTION);
-  const [format, setFormat] = useState<ProposalExportFormat>('csv');
   const isProcessExport = exportScope === 'process';
   // The process set leaves rejected proposals out, so its count alone decides.
   const isPhaseEmpty = useIsPhaseExportEmpty({
@@ -58,21 +52,18 @@ export const PhaseProposalsExportAction = ({
     processInstanceId,
     input: getPhaseExportInput({ selection, phaseId, exportScope }),
   });
-  const isOverPdfLimit = isOverPdfExportLimit({
-    proposalScope: selection.proposalScope,
-    proposalCount,
-  });
-  const print = usePrintProposalsRun({
-    processInstanceId,
-    scope: getProposalScopeInput({
-      scope: selection.proposalScope,
-      phaseId,
-      exportScope,
-    }).scope,
-    isOverLimit: isOverPdfLimit,
-  });
-  const isPdf = format === 'pdf';
-  const run = isPdf ? print.run : csvRun;
+  const { format, setFormat, isPdf, run, isPdfOverLimit, print } =
+    useProposalExportFormat({
+      processInstanceId,
+      csvRun,
+      proposalScope: selection.proposalScope,
+      scope: getProposalScopeInput({
+        scope: selection.proposalScope,
+        phaseId,
+        exportScope,
+      }).scope,
+      proposalCount,
+    });
 
   let isEmpty = isPhaseEmpty;
   let description = t('decisions.proposals.exportPhaseDescription');
@@ -106,7 +97,7 @@ export const PhaseProposalsExportAction = ({
         })}
         format={format}
         onFormatChange={setFormat}
-        notice={isPdf && isOverPdfLimit ? <PdfExportLimitNotice /> : null}
+        notice={isPdfOverLimit ? <PdfExportLimitNotice /> : null}
       >
         {isPdf ? null : (
           <ExportProposalDetailsFieldSuspense
@@ -130,21 +121,5 @@ export const PhaseProposalsExportAction = ({
         />
       ) : null}
     </>
-  );
-};
-
-const PdfExportLimitNotice = () => {
-  const t = useTranslations();
-
-  return (
-    <p
-      className="flex items-center gap-1 text-label text-warning-muted-foreground"
-      aria-live="polite"
-    >
-      <LuTriangleAlert aria-hidden />
-      {t('decisions.proposals.exportPdfLimitNotice', {
-        max: PDF_EXPORT_MAX_PROPOSALS,
-      })}
-    </p>
   );
 };
