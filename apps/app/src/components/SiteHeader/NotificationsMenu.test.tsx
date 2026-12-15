@@ -422,6 +422,71 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a phase move with the decision and both phases', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'decision/phase-transitioned',
+            href: '/decisions/neighbourhood-fund',
+            snapshot: {
+              processName: 'Neighbourhood Fund',
+              fromPhaseName: 'Proposals',
+              toPhaseName: 'Voting',
+              decisionSlug: 'neighbourhood-fund',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Neighbourhood Fund moved from Proposals to Voting/,
+    });
+    expect(row.getAttribute('href')).toBe('/decisions/neighbourhood-fund');
+  });
+
+  it('renders an advance with the proposal, the phase and the decision', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/advanced',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              phaseName: 'Voting',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Shade trees advanced to Voting in Neighbourhood Fund/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {

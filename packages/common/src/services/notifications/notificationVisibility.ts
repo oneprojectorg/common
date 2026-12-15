@@ -4,12 +4,14 @@ import {
   ProcessStatus,
   ProposalStatus,
   activities,
+  decisionTransitionProposals,
   postReactions,
   posts,
   processInstances,
   proposalRelationships,
   proposalReviewRequests,
   proposals,
+  stateTransitionHistory,
 } from '@op/db/schema';
 import {
   type Column,
@@ -80,6 +82,22 @@ const objectRules: Record<string, VisibilityRule> = {
         .where(
           and(eq(proposals.id, id), ne(proposals.status, ProposalStatus.DRAFT)),
         ),
+    ),
+  // A revert deletes the transition, and its attachments with it.
+  phaseTransition: (id) =>
+    exists(
+      db
+        .select({ id: stateTransitionHistory.id })
+        .from(stateTransitionHistory)
+        .where(eq(stateTransitionHistory.id, id)),
+    ),
+  // An admin who changes the selection deletes the proposal's attachment.
+  proposalAdvance: (id) =>
+    exists(
+      db
+        .select({ id: decisionTransitionProposals.id })
+        .from(decisionTransitionProposals)
+        .where(eq(decisionTransitionProposals.id, id)),
     ),
   // A withdrawn request leaves nothing to confirm.
   proposalReviewRequest: (id) =>

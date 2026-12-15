@@ -41,6 +41,10 @@ export const NotificationRowContent = ({
       return <ProposalSubmittedRow snapshot={notification.snapshot} />;
     case 'decision/update-posted':
       return <DecisionUpdatePostedRow snapshot={notification.snapshot} />;
+    case 'decision/phase-transitioned':
+      return <PhaseTransitionedRow snapshot={notification.snapshot} />;
+    case 'proposal/advanced':
+      return <ProposalAdvancedRow snapshot={notification.snapshot} />;
     case 'review/reminder-requested':
       return (
         <ReviewReminderRow
@@ -359,6 +363,54 @@ const DecisionUpdatePostedRow = ({
       </span>
       <Excerpt text={snapshot.updateExcerpt} />
     </>
+  );
+};
+
+const PhaseTransitionedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'decision/phase-transitioned' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <span className="text-label">
+      {t.rich('phaseTransitionedSummary', {
+        processName: snapshot.processName,
+        fromPhaseName: snapshot.fromPhaseName,
+        toPhaseName: snapshot.toPhaseName,
+        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        from: (chunks) => <bdi>{chunks}</bdi>,
+        to: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
+  );
+};
+
+const ProposalAdvancedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'proposal/advanced' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <span className="text-label">
+      {t.rich('proposalAdvancedSummary', {
+        proposalTitle: snapshot.proposalTitle,
+        phaseName: snapshot.phaseName,
+        processName: snapshot.processName,
+        title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        phase: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
   );
 };
 

@@ -14,6 +14,8 @@ export const PROPOSAL_REJECTED = 'proposal/rejected';
 export const PROPOSAL_SUBMITTED = 'proposal/submitted';
 export const REVIEW_REMINDER = 'review/reminder-requested';
 export const DECISION_UPDATE_POSTED = 'decision/update-posted';
+export const PHASE_TRANSITIONED = 'decision/phase-transitioned';
+export const PROPOSAL_ADVANCED = 'proposal/advanced';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -59,6 +61,12 @@ export const getPostPath = ({
   organizationSlug: string;
   postId: string;
 }): string => `/profile/${organizationSlug}/posts/${postId}`;
+
+export const getDecisionPath = ({
+  decisionSlug,
+}: {
+  decisionSlug: string;
+}): string => `/decisions/${decisionSlug}`;
 
 export const getDecisionUpdatesPath = ({
   decisionSlug,
@@ -179,6 +187,29 @@ export type DecisionUpdateSnapshot = z.infer<
   typeof decisionUpdateSnapshotSchema
 >;
 
+export const phaseTransitionSnapshotSchema = z.object({
+  processName: z.string(),
+  fromPhaseName: z.string(),
+  toPhaseName: z.string(),
+  decisionSlug: z.string(),
+});
+
+export type PhaseTransitionSnapshot = z.infer<
+  typeof phaseTransitionSnapshotSchema
+>;
+
+export const proposalAdvanceSnapshotSchema = z.object({
+  proposalTitle: z.string(),
+  phaseName: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string(),
+  proposalProfileId: z.string(),
+});
+
+export type ProposalAdvanceSnapshot = z.infer<
+  typeof proposalAdvanceSnapshotSchema
+>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -285,6 +316,15 @@ const notificationViews: Record<string, NotificationView> = {
   [DECISION_UPDATE_POSTED]: defineView(
     decisionUpdateSnapshotSchema,
     ({ decisionSlug }) => getDecisionUpdatesPath({ decisionSlug }),
+  ),
+  [PHASE_TRANSITIONED]: defineView(
+    phaseTransitionSnapshotSchema,
+    ({ decisionSlug }) => getDecisionPath({ decisionSlug }),
+  ),
+  [PROPOSAL_ADVANCED]: defineView(
+    proposalAdvanceSnapshotSchema,
+    ({ decisionSlug, proposalProfileId }) =>
+      getProposalPath({ decisionSlug, proposalProfileId }),
   ),
 };
 
