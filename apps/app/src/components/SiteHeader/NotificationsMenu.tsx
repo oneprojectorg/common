@@ -237,12 +237,14 @@ const NotificationRow = ({
         }
       />
       <NotificationMedia actor={notification.actor} />
-      <span className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         {!notification.readAt && (
           <span className="sr-only">{t('unreadRowLabel')}</span>
         )}
         <NotificationRowContent notification={notification} />
-        <span className="text-label text-muted-foreground">{relativeTime}</span>
+      </div>
+      <span className="flex-none self-start text-label text-muted-foreground">
+        {relativeTime}
       </span>
     </>
   );
