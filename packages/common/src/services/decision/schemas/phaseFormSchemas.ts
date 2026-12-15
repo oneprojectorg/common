@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { schemaRefSchema } from '../../../schemaMapping/schema';
 import { instancePhaseRefSchema } from './instance';
-import { proposalSchema } from './proposal';
+import { proposalTemplateSchema } from './proposal';
 import { rubricTemplateSchema } from './reviews';
 
 export const getPhaseFormSchemasInputSchema = instancePhaseRefSchema.extend({
@@ -27,16 +27,20 @@ const phaseFormSchemaEntrySchema = z.object({
     .optional(),
 });
 
-export const phaseFormSchemaInputSchema = z.union([
-  phaseFormSchemaEntrySchema.extend({
-    // Absent means a proposal form.
-    type: schemaRefSchema.shape.type.extract(['proposal']).default('proposal'),
-    schema: proposalSchema.shape.proposalTemplate.unwrap().unwrap(),
-  }),
-  phaseFormSchemaEntrySchema.extend({
-    type: schemaRefSchema.shape.type.extract(['review']),
-    schema: rubricTemplateSchema,
-  }),
+const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
+  // Absent means a proposal form.
+  type: z.literal('proposal').default('proposal'),
+  schema: proposalTemplateSchema,
+});
+
+const reviewFormEntrySchema = phaseFormSchemaEntrySchema.extend({
+  type: z.literal('review'),
+  schema: rubricTemplateSchema,
+});
+
+export const phaseFormSchemaInputSchema = z.discriminatedUnion('type', [
+  proposalFormEntrySchema,
+  reviewFormEntrySchema,
 ]);
 
 export type PhaseFormSchemaInput = z.infer<typeof phaseFormSchemaInputSchema>;
