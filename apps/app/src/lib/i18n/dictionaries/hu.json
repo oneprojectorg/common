@@ -123,6 +123,8 @@
     "postFlaggedSummary": "A bejegyzésedet megjelölték, és el van rejtve",
     "postLikedSummary": "<name>{reactorName}</name> kedvelte a bejegyzését",
     "postReactedSummary": "<name>{reactorName}</name> reagált a bejegyzésére",
+    "profileFollowedOrgSummary": "<name>{followerName}</name> követni kezdte ezt: <org>{orgName}</org>",
+    "profileFollowedSummary": "<name>{followerName}</name> követni kezdett",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> meghívott, hogy csatlakozz ehhez: <profile>{profileName}</profile>",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> továbbjutott ide: <phase>{phaseName}</phase> (<process>{processName}</process>)",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",

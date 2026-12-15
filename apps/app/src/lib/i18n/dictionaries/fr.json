@@ -123,6 +123,8 @@
     "postFlaggedSummary": "Votre publication a été signalée et est masquée",
     "postLikedSummary": "<name>{reactorName}</name> a aimé votre publication",
     "postReactedSummary": "<name>{reactorName}</name> a réagi à votre publication",
+    "profileFollowedOrgSummary": "<name>{followerName}</name> suit <org>{orgName}</org>",
+    "profileFollowedSummary": "<name>{followerName}</name> vous suit",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> vous a invité à rejoindre <profile>{profileName}</profile>",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> est passée à <phase>{phaseName}</phase> dans <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> a commenté <title>{proposalTitle}</title>",

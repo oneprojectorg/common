@@ -22,6 +22,7 @@ import {
   PROPOSAL_MERGED,
   PROFILE_INVITED,
   PROPOSAL_FOLLOWED,
+  PROFILE_FOLLOWED,
 } from './views';
 
 const snapshot = {
@@ -571,5 +572,39 @@ describe('proposal followed notification view', () => {
 
   it('rejects a follow with no proposal title', () => {
     expect(read({ ...followSnapshot, proposalTitle: undefined })).toBeNull();
+  });
+});
+
+describe('profile followed notification view', () => {
+  const read = (snapshot: Record<string, unknown>) =>
+    getNotificationView(PROFILE_FOLLOWED)?.read(snapshot);
+  const followSnapshot = {
+    followerName: 'Ada',
+    followerSlug: 'ada',
+    followedOrgName: null,
+  };
+
+  it('keys the follow view on the event name the pipeline records', () => {
+    expect(PROFILE_FOLLOWED).toBe(Events.profileFollowed.name);
+  });
+
+  it('links a follow of a person to the follower', () => {
+    expect(read(followSnapshot)).toEqual({
+      snapshot: followSnapshot,
+      href: '/profile/ada',
+    });
+  });
+
+  it('reads a follow of an org with the org name', () => {
+    const orgSnapshot = { ...followSnapshot, followedOrgName: 'Tree Trust' };
+
+    expect(read(orgSnapshot)).toEqual({
+      snapshot: orgSnapshot,
+      href: '/profile/ada',
+    });
+  });
+
+  it('rejects a follow with no follower slug', () => {
+    expect(read({ ...followSnapshot, followerSlug: undefined })).toBeNull();
   });
 });
