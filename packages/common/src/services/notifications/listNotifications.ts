@@ -9,7 +9,7 @@ import {
   profiles,
   proposals,
 } from '@op/db/schema';
-import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import {
@@ -18,6 +18,7 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
+import { notificationGroupKey } from './notificationGroups';
 import { needsAction } from './notificationReadState';
 import { hasVisibleSource } from './notificationVisibility';
 import { PROCESS_ANNOUNCEMENT_VERB } from './processAnnouncementSeen';
@@ -42,13 +43,24 @@ export interface NotificationSubjectImage {
   image: { id: string; name: string };
 }
 
+// The rows of a group, newest first: ids[0] is the row the list shows.
+// actorCount counts distinct actors; faces holds the newest two.
+export interface NotificationGroup {
+  ids: string[];
+  actorCount: number;
+  faces: NotificationActor[];
+}
+
 // The actor and the subject image are read live, so a renamed actor, a new
 // avatar or a new cover shows on old rows.
 export type NotificationListItem = Notification & {
   activity: Activity;
   actor: NotificationActor | null;
   subjectImage: NotificationSubjectImage | null;
+  group: NotificationGroup | null;
 };
+
+const GROUP_FACES = 2;
 
 // A decision, process instance or proposal target shows the decision's cover.
 // A profile target shows the profile's logo.
@@ -71,8 +83,40 @@ export const listNotifications = async ({
     ? decodeCursor<NotificationCursor>(cursor)
     : undefined;
 
+  const newestFirst = sql`order by ${notifications.createdAt} desc, ${notifications.id} desc`;
+  const groups = db.$with('notification_groups').as(
+    db
+      .select({
+        leadId:
+          sql<string>`(array_agg(${notifications.id} ${newestFirst}))[1]`.as(
+            'lead_id',
+          ),
+        ids: sql<string[]>`array_agg(${notifications.id} ${newestFirst})`.as(
+          'ids',
+        ),
+        actorIds: sql<
+          Array<string | null>
+        >`array_agg(${activities.actorId} ${newestFirst})`.as('actor_ids'),
+      })
+      .from(notifications)
+      .innerJoin(activities, eq(notifications.activityId, activities.id))
+      .where(
+        and(
+          eq(notifications.authUserId, authUserId),
+          hasVisibleSource(),
+          // A seen-marker for a modal, with nothing for the feed to render.
+          ne(activities.verb, PROCESS_ANNOUNCEMENT_VERB),
+          getFilterCondition(filter),
+        ),
+      )
+      .groupBy(notificationGroupKey()),
+  );
+
   const rows = await db
+    .with(groups)
     .select({
+      groupIds: groups.ids,
+      groupActorIds: groups.actorIds,
       notification: notifications,
       activity: activities,
       actorId: profiles.id,
@@ -82,7 +126,8 @@ export const listNotifications = async ({
       subjectImageId: subjectImages.id,
       subjectImageName: subjectImages.name,
     })
-    .from(notifications)
+    .from(groups)
+    .innerJoin(notifications, eq(notifications.id, groups.leadId))
     .innerJoin(activities, eq(notifications.activityId, activities.id))
     .leftJoin(profiles, eq(profiles.id, activities.actorId))
     .leftJoin(objectsInStorage, eq(objectsInStorage.id, profiles.avatarImageId))
@@ -117,11 +162,6 @@ export const listNotifications = async ({
     )
     .where(
       and(
-        eq(notifications.authUserId, authUserId),
-        hasVisibleSource(),
-        // A seen-marker for a modal, with nothing for the feed to render.
-        ne(activities.verb, PROCESS_ANNOUNCEMENT_VERB),
-        getFilterCondition(filter),
         getCursorCondition({
           column: notifications.createdAt,
           tieBreakerColumn: notifications.id,
@@ -143,9 +183,20 @@ export const listNotifications = async ({
         })
       : null;
 
+  const faceIdsByLead = new Map(
+    page.map(({ notification, groupIds, groupActorIds }) => [
+      notification.id,
+      groupIds.length > 1 ? distinctActorIds(groupActorIds) : [],
+    ]),
+  );
+  const faces = await getFaces(
+    [...faceIdsByLead.values()].flatMap((ids) => ids.slice(0, GROUP_FACES)),
+  );
+
   return {
     items: page.map(
       ({
+        groupIds,
         notification,
         activity,
         actorId,
@@ -154,31 +205,79 @@ export const listNotifications = async ({
         avatarName,
         subjectImageId,
         subjectImageName,
-      }) => ({
-        ...notification,
-        activity,
-        actor:
-          actorId && actorName
-            ? {
-                id: actorId,
-                name: actorName,
-                avatarImage:
-                  avatarId && avatarName
-                    ? { id: avatarId, name: avatarName }
-                    : null,
-              }
-            : null,
-        subjectImage:
-          subjectImageId && subjectImageName
-            ? {
-                kind: activity.targetType === PROFILE_TARGET ? 'logo' : 'cover',
-                image: { id: subjectImageId, name: subjectImageName },
-              }
-            : null,
-      }),
+      }) => {
+        const actorIds = faceIdsByLead.get(notification.id) ?? [];
+        return {
+          ...notification,
+          activity,
+          group:
+            groupIds.length > 1
+              ? {
+                  ids: groupIds,
+                  actorCount: actorIds.length,
+                  faces: actorIds
+                    .slice(0, GROUP_FACES)
+                    .flatMap((id) => faces.get(id) ?? []),
+                }
+              : null,
+          actor:
+            actorId && actorName
+              ? {
+                  id: actorId,
+                  name: actorName,
+                  avatarImage:
+                    avatarId && avatarName
+                      ? { id: avatarId, name: avatarName }
+                      : null,
+                }
+              : null,
+          subjectImage:
+            subjectImageId && subjectImageName
+              ? {
+                  kind:
+                    activity.targetType === PROFILE_TARGET ? 'logo' : 'cover',
+                  image: { id: subjectImageId, name: subjectImageName },
+                }
+              : null,
+        };
+      },
     ),
     next,
   };
+};
+
+const distinctActorIds = (actorIds: Array<string | null>): string[] => [
+  ...new Set(actorIds.flatMap((id) => (id ? [id] : []))),
+];
+
+const getFaces = async (
+  profileIds: string[],
+): Promise<Map<string, NotificationActor>> => {
+  if (profileIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db
+    .select({
+      id: profiles.id,
+      name: profiles.name,
+      avatarId: objectsInStorage.id,
+      avatarName: objectsInStorage.name,
+    })
+    .from(profiles)
+    .leftJoin(objectsInStorage, eq(objectsInStorage.id, profiles.avatarImageId))
+    .where(inArray(profiles.id, profileIds));
+
+  return new Map(
+    rows.map(({ id, name, avatarId, avatarName }) => [
+      id,
+      {
+        id,
+        name,
+        avatarImage:
+          avatarId && avatarName ? { id: avatarId, name: avatarName } : null,
+      },
+    ]),
+  );
 };
 
 const getFilterCondition = (filter: NotificationListFilter) => {

@@ -66,6 +66,14 @@ export const notificationSubjectImageEncoder = z.object({
   image: z.object({ id: z.string(), name: z.string() }),
 });
 
+// Rows of one verb on one target that collapse into one list row. faces is
+// empty when the row does not name its actor.
+export const notificationGroupEncoder = z.object({
+  ids: z.array(z.string()),
+  actorCount: z.number().int(),
+  faces: z.array(notificationActorEncoder),
+});
+
 const notificationBase = {
   id: z.string(),
   category: z.enum(notificationCategories),
@@ -78,6 +86,7 @@ const notificationBase = {
   activity: notificationActivityEncoder,
   actor: notificationActorEncoder.nullable(),
   subjectImage: notificationSubjectImageEncoder.nullable(),
+  group: notificationGroupEncoder.nullable(),
 };
 
 export const notificationEncoder = z.discriminatedUnion('verb', [
