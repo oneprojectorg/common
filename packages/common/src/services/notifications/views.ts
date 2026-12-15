@@ -48,6 +48,8 @@ export const postCommentSnapshotSchema = z.object({
   parentPostId: z.string(),
   organizationSlug: z.string().nullable(),
   decisionSlug: z.string().nullable(),
+  // Rows recorded before replies carried the proposal have no such field.
+  proposalProfileId: z.string().nullish(),
   threadPostId: z.string(),
 });
 
@@ -81,11 +83,16 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [COMMENT_POSTED]: defineView(
     postCommentSnapshotSchema,
-    ({ organizationSlug, decisionSlug, threadPostId }) => {
+    ({ organizationSlug, decisionSlug, proposalProfileId, threadPostId }) => {
       if (organizationSlug) {
         return getPostPath({ organizationSlug, postId: threadPostId });
       }
-      return decisionSlug ? getDecisionUpdatesPath({ decisionSlug }) : null;
+      if (!decisionSlug) {
+        return null;
+      }
+      return proposalProfileId
+        ? getProposalPath({ decisionSlug, proposalProfileId })
+        : getDecisionUpdatesPath({ decisionSlug });
     },
   ),
 };

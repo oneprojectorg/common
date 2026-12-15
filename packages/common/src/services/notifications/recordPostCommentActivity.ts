@@ -4,10 +4,11 @@ import {
   organizations,
   posts,
   postsToOrganizations,
+  postsToProfiles,
   profiles,
 } from '@op/db/schema';
 import { Events } from '@op/events';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
@@ -38,6 +39,7 @@ const postCommentContextSchema = z.object({
     .object({ profileId: z.string(), slug: z.string() })
     .nullable(),
   decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string().nullable(),
   threadPostId: z.string(),
 });
 
@@ -50,54 +52,69 @@ export const getPostCommentContext = async ({
   parentPostId,
   authorProfileId,
 }: PostCommentPayload): Promise<PostCommentContext | null> => {
-  const [commenter, comment, parent, legacyOrganization] = await Promise.all([
-    db
-      .select({ id: profiles.id, type: profiles.type, name: profiles.name })
-      .from(profiles)
-      .where(eq(profiles.id, authorProfileId))
-      .limit(1)
-      .then((rows) => rows[0] ?? null),
-    db
-      .select({ content: posts.content })
-      .from(posts)
-      .where(eq(posts.id, postId))
-      .limit(1)
-      .then((rows) => rows[0] ?? null),
-    db
-      .select({
-        content: posts.content,
-        rootPostId: posts.rootPostId,
-        authorId: profiles.id,
-        authorType: profiles.type,
-        rootProfileId: rootProfiles.id,
-        rootProfileType: rootProfiles.type,
-        rootProfileSlug: rootProfiles.slug,
-      })
-      .from(posts)
-      .leftJoin(profiles, eq(profiles.id, posts.profileId))
-      .leftJoin(rootProfiles, eq(rootProfiles.id, posts.rootProfileId))
-      .where(eq(posts.id, parentPostId))
-      .limit(1)
-      .then((rows) => rows[0] ?? null),
-    db
-      .select({ profileId: profiles.id, slug: profiles.slug })
-      .from(postsToOrganizations)
-      .innerJoin(
-        organizations,
-        eq(organizations.id, postsToOrganizations.organizationId),
-      )
-      .innerJoin(profiles, eq(profiles.id, organizations.profileId))
-      // A legacy org-feed thread keeps its organization row on the root post;
-      // a reply's parent can be a comment, which has none.
-      .where(
-        eq(
-          postsToOrganizations.postId,
-          sql`(select coalesce(${posts.rootPostId}, ${posts.id}) from ${posts} where ${posts.id} = ${parentPostId})`,
-        ),
-      )
-      .limit(1)
-      .then((rows) => rows[0] ?? null),
-  ]);
+  const [commenter, comment, parent, legacyOrganization, proposal] =
+    await Promise.all([
+      db
+        .select({ id: profiles.id, type: profiles.type, name: profiles.name })
+        .from(profiles)
+        .where(eq(profiles.id, authorProfileId))
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
+      db
+        .select({ content: posts.content })
+        .from(posts)
+        .where(eq(posts.id, postId))
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
+      db
+        .select({
+          content: posts.content,
+          rootPostId: posts.rootPostId,
+          authorId: profiles.id,
+          authorType: profiles.type,
+          rootProfileId: rootProfiles.id,
+          rootProfileType: rootProfiles.type,
+          rootProfileSlug: rootProfiles.slug,
+        })
+        .from(posts)
+        .leftJoin(profiles, eq(profiles.id, posts.profileId))
+        .leftJoin(rootProfiles, eq(rootProfiles.id, posts.rootProfileId))
+        .where(eq(posts.id, parentPostId))
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
+      db
+        .select({ profileId: profiles.id, slug: profiles.slug })
+        .from(postsToOrganizations)
+        .innerJoin(
+          organizations,
+          eq(organizations.id, postsToOrganizations.organizationId),
+        )
+        .innerJoin(profiles, eq(profiles.id, organizations.profileId))
+        // A legacy org-feed thread keeps its organization row on the root post;
+        // a reply's parent can be a comment, which has none.
+        .where(
+          eq(
+            postsToOrganizations.postId,
+            sql`(select coalesce(${posts.rootPostId}, ${posts.id}) from ${posts} where ${posts.id} = ${parentPostId})`,
+          ),
+        )
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
+      // A reply inherits its parent's profile links, so a proposal comment
+      // thread links every post in it to the proposal profile.
+      db
+        .select({ profileId: profiles.id })
+        .from(postsToProfiles)
+        .innerJoin(profiles, eq(profiles.id, postsToProfiles.profileId))
+        .where(
+          and(
+            eq(postsToProfiles.postId, parentPostId),
+            eq(profiles.type, EntityType.PROPOSAL),
+          ),
+        )
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
+    ]);
 
   if (!commenter || !comment || !parent) {
     return null;
@@ -122,6 +139,7 @@ export const getPostCommentContext = async ({
       parent.rootProfileType === EntityType.DECISION
         ? parent.rootProfileSlug
         : null,
+    proposalProfileId: proposal?.profileId ?? null,
     threadPostId: parent.rootPostId ?? parentPostId,
   };
 };
@@ -143,6 +161,7 @@ export const postCommentPostedVerb = defineVerb({
       parentPostId,
       organizationSlug: context.parentOrganization?.slug ?? null,
       decisionSlug: context.decisionSlug,
+      proposalProfileId: context.proposalProfileId,
       threadPostId: context.threadPostId,
     } satisfies PostCommentSnapshot,
   }),
