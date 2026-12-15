@@ -91,8 +91,8 @@ function FannedStageIcons() {
         <span
           key={id}
           className="-mx-0.5 animate-float motion-reduce:animate-none"
-          // Staggered across the 6s bob, so the tiles never move together.
-          style={{ animationDelay: `${i * 1.5}s` }}
+          // Negative delays start each tile mid-bob, so none sits still on load.
+          style={{ animationDelay: `-${i * 1.5}s` }}
         >
           <span
             className={cn(
@@ -123,7 +123,7 @@ function ProcessTypeOption({
     <Item
       variant="outline"
       size="xs"
-      className="gap-3 border-input bg-background px-4 text-start hover:border-primary [a]:hover:bg-accent"
+      className="gap-3 border-input bg-background px-4 text-start hover:border-primary motion-safe:active:scale-99 [a]:transition [a]:hover:bg-accent"
       render={
         <Link
           href={wizardPathForType(type)}
@@ -135,7 +135,7 @@ function ProcessTypeOption({
         <ItemTitle>{label}</ItemTitle>
         <ItemDescription>{description}</ItemDescription>
       </ItemContent>
-      <ItemActions className="text-muted-foreground">
+      <ItemActions className="text-muted-foreground transition-transform group-hover/item:translate-x-0.5 motion-reduce:transition-none rtl:group-hover/item:-translate-x-0.5">
         <LuChevronRight className="size-4.5 rtl:-scale-x-100" aria-hidden />
       </ItemActions>
     </Item>
