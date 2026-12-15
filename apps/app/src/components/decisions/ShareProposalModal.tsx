@@ -349,10 +349,6 @@ function ShareProposalModalContent({
       setPendingInvites([]);
       setSearchQuery('');
       onOpenChange(false);
-      utils.profile.listUsers.invalidate({ profileId: proposalProfileId });
-      utils.profile.listProfileInvites.invalidate({
-        profileId: proposalProfileId,
-      });
     } catch (error) {
       const message =
         error instanceof Error ? error.message : t('org.inviteSendError');

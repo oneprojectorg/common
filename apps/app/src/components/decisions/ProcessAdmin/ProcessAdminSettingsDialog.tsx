@@ -2,10 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstance } from '@op/api/encoders';
-import {
-  PROCESS_NAME_MAX_LENGTH,
-  PROCESS_NAME_MIN_LENGTH,
-} from '@op/common/client';
+import { PROCESS_NAME_MIN_LENGTH } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -15,21 +12,26 @@ import {
   DialogTrigger,
 } from '@op/sense/Dialog';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@op/sense/Field';
-import { Input } from '@op/sense/Input';
-import { OptionBox } from '@op/sense/OptionBox';
-import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@op/sense/InputGroup';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { toast } from '@op/sense/Toast';
 import { Suspense, useId, useState } from 'react';
-import { LuCopy, LuGlobe, LuLink, LuSettings } from 'react-icons/lu';
+import { LuCopy, LuGlobe, LuSettings } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
 
+import { PROCESS_NAME_INPUT_MAX_LENGTH } from '../processName';
 import { ProcessAdminStewardSelect } from './ProcessAdminSteward';
+import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { ProcessAdminsPanel } from './ProcessAdminsPanel';
+import { getProcessUrl } from './getProcessUrl';
 import { useSaveInstance } from './useSaveInstance';
 
 const SECTIONS = ['details', 'admins', 'visibility'] as const;
@@ -71,9 +73,17 @@ export function ProcessAdminSettingsDialog({
         }
       }}
     >
-      <DialogTrigger render={<Button variant="outline" />}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            aria-label={t('settingsAction')}
+            className="max-md:size-11 max-md:px-0"
+          />
+        }
+      >
         <LuSettings className="size-4" aria-hidden />
-        {t('settingsAction')}
+        <span className="max-md:hidden">{t('settingsAction')}</span>
       </DialogTrigger>
       <DialogContent className="gap-0 p-0 sm:max-w-160">
         <DialogHeader className="border-b px-6 py-4">
@@ -170,10 +180,7 @@ function DetailsSection({
     );
   };
 
-  const processUrl =
-    typeof window === 'undefined'
-      ? `/decisions/${slug}`
-      : `${window.location.origin}/decisions/${slug}`;
+  const processUrl = getProcessUrl(slug);
 
   const copyLink = async () => {
     try {
@@ -188,34 +195,40 @@ function DetailsSection({
     <div className="flex flex-col gap-6">
       <Field>
         <FieldLabel htmlFor={nameId}>{t('processNameLabel')}</FieldLabel>
-        <Input
-          id={nameId}
-          value={draft}
-          maxLength={PROCESS_NAME_MAX_LENGTH}
-          autoFocus
-          dir="auto"
-          aria-invalid={isTooShort || undefined}
-          aria-describedby={isTooShort ? `${counterId} ${errorId}` : counterId}
-          onChange={(event) => {
-            const { value } = event.target;
-            setEdit((current) => ({
-              value,
-              nameAtStart: current?.nameAtStart ?? shownName,
-            }));
-          }}
-          onBlur={commitName}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              commitName();
+        <InputGroup>
+          <InputGroupInput
+            id={nameId}
+            value={draft}
+            maxLength={PROCESS_NAME_INPUT_MAX_LENGTH}
+            autoFocus
+            dir="auto"
+            aria-invalid={isTooShort || undefined}
+            aria-describedby={
+              isTooShort ? `${counterId} ${errorId}` : counterId
             }
-          }}
-        />
-        <CharacterCounter
-          id={counterId}
-          count={draft.length}
-          max={PROCESS_NAME_MAX_LENGTH}
-        />
+            onChange={(event) => {
+              const { value } = event.target;
+              setEdit((current) => ({
+                value,
+                nameAtStart: current?.nameAtStart ?? shownName,
+              }));
+            }}
+            onBlur={commitName}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                commitName();
+              }
+            }}
+          />
+          <InputGroupAddon align="inline-end">
+            <CharacterCounter
+              id={counterId}
+              count={draft.length}
+              max={PROCESS_NAME_INPUT_MAX_LENGTH}
+            />
+          </InputGroupAddon>
+        </InputGroup>
         {isTooShort ? (
           <FieldError id={errorId}>
             {t('processNameTooShort', { min: PROCESS_NAME_MIN_LENGTH })}
@@ -229,7 +242,7 @@ function DetailsSection({
       </APIErrorBoundary>
       <div className="flex flex-col gap-2">
         <FieldTitle>{t('processLinkLabel')}</FieldTitle>
-        <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+        <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
           <LuGlobe
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden
@@ -257,7 +270,6 @@ function VisibilitySection({
   isPrivate: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const optionId = useId();
   const shownPrivate = saveInstance.isPending
     ? (saveInstance.variables.config?.isPrivate ?? isPrivate)
     : isPrivate;
@@ -267,51 +279,17 @@ function VisibilitySection({
       <p className="text-sm text-muted-foreground">
         {t('visibilityDescription')}
       </p>
-      <RadioGroup
-        value={shownPrivate ? 'unlisted' : 'public'}
-        aria-label={t('visibilitySection')}
+      <ProcessAdminVisibilityOptions
+        isPrivate={shownPrivate}
         // Locked while a save runs, so the last save to finish cannot beat the last choice.
         disabled={saveInstance.isPending}
-        className="gap-3"
-        onValueChange={(value) => {
+        onChange={(nextIsPrivate) => {
           saveInstance.mutate({
             instanceId,
-            config: { isPrivate: value === 'unlisted' },
+            config: { isPrivate: nextIsPrivate },
           });
         }}
-      >
-        {[
-          {
-            value: 'public',
-            Icon: LuGlobe,
-            label: t('visibilityPublic'),
-            hint: t('visibilityPublicHint'),
-          },
-          {
-            value: 'unlisted',
-            Icon: LuLink,
-            label: t('visibilityUnlisted'),
-            hint: t('visibilityUnlistedHint'),
-          },
-        ].map(({ value, Icon, label, hint }) => (
-          <OptionBox
-            key={value}
-            htmlFor={`${optionId}-${value}`}
-            control={
-              <RadioGroupItem id={`${optionId}-${value}`} value={value} />
-            }
-            controlPlacement="end"
-            label={
-              <span className="flex items-center gap-2">
-                <Icon className="size-4" aria-hidden />
-                {label}
-              </span>
-            }
-            description={hint}
-            className="rounded-xl p-4"
-          />
-        ))}
-      </RadioGroup>
+      />
     </div>
   );
 }

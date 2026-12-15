@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { getPresetRules } from '../getPresetRules';
 import type { PhaseRules } from '../schemas/types';
 import {
   allowsComments,
+  allowsExternalBallots,
   areCommentsAllowed,
   canEditProposals,
   getPhaseReviewSettings,
@@ -18,6 +20,7 @@ import {
   isRankedVoting,
   isReviewPhase,
   isVotingPhase,
+  resolvePhaseKind,
   resolveReviewPhaseId,
   resolveReviewSettings,
 } from './phaseSettings';
@@ -96,6 +99,32 @@ describe('isVotingPhase', () => {
   });
 });
 
+describe('resolvePhaseKind', () => {
+  it.each(['submissions', 'review', 'voting', 'results', 'develop'] as const)(
+    'resolves a phase set up from the %s preset to that kind',
+    (preset) => {
+      expect(resolvePhaseKind({ rules: getPresetRules(preset) })).toBe(preset);
+    },
+  );
+
+  it('takes review over submissions, and submissions over voting, for a phase with several functions', () => {
+    expect(
+      resolvePhaseKind({
+        rules: { reviews: { submit: true }, proposals: { submit: true } },
+      }),
+    ).toBe('review');
+    expect(
+      resolvePhaseKind({
+        rules: { proposals: { submit: true }, voting: { submit: true } },
+      }),
+    ).toBe('submissions');
+  });
+
+  it('resolves a phase with no rules to results', () => {
+    expect(resolvePhaseKind({})).toBe('results');
+  });
+});
+
 describe('getVoterBudget', () => {
   it('reads a positive cap', () => {
     expect(getVoterBudget({ rules: { voting: { voterBudget: 5000 } } })).toBe(
@@ -156,6 +185,24 @@ describe('isRankedVoting', () => {
     expect(isRankedVoting({ rules: unrankedVoting })).toBe(false);
     expect(isRankedVoting({ rules: {} })).toBe(false);
     expect(isRankedVoting({})).toBe(false);
+  });
+});
+
+describe('allowsExternalBallots', () => {
+  it('is true only when the rule says so', () => {
+    expect(
+      allowsExternalBallots({ rules: { voting: { externalBallots: true } } }),
+    ).toBe(true);
+    expect(
+      allowsExternalBallots({ rules: { voting: { externalBallots: false } } }),
+    ).toBe(false);
+    // A ranked phase does not allow them by itself.
+    expect(
+      allowsExternalBallots({
+        rules: { voting: { submit: true, ranked: true } },
+      }),
+    ).toBe(false);
+    expect(allowsExternalBallots({})).toBe(false);
   });
 });
 

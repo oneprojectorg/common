@@ -30,6 +30,7 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
+  requestOldDecisionPage,
   test as base,
 } from '../fixtures/index.js';
 
@@ -251,6 +252,7 @@ test.describe('UGC translation coverage', () => {
 
     // The overview has always offered the button. Assert it first so a
     // detection regression shows up here rather than on the review screen.
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'domcontentloaded',
     });
@@ -483,6 +485,7 @@ test.describe('UGC translation coverage', () => {
 
     const page = await signIn(author);
 
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}?panel=updates`, {
       waitUntil: 'domcontentloaded',
     });
@@ -494,7 +497,7 @@ test.describe('UGC translation coverage', () => {
 
     // The update is its own authored object: its link sits under the author
     // row, inside the panel.
-    const panel = page.getByRole('dialog', { name: 'Decision updates panel' });
+    const panel = page.getByRole('dialog', { name: 'Process updates panel' });
     await expect(
       panel.getByRole('button', { name: SEE_TRANSLATION }),
     ).toBeVisible();

@@ -3,6 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { PhaseRules } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,7 @@ import {
 type ReviewProgress = 'none' | 'started' | 'unknown';
 
 type ReviewAllocationProps = {
+  noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
   /** The process-wide review settings older decisions keep; a policy the phase leaves unset falls back to them. */
@@ -105,6 +107,7 @@ function CurrentPhaseReviewAllocationSuspense({
 }
 
 function ReviewAllocation({
+  noun,
   rules,
   savedRules,
   reviewsConfig,
@@ -133,9 +136,11 @@ function ReviewAllocation({
   return (
     <SettingsCard title={t('reviewAllocationTitle')}>
       <div aria-live="polite" className="flex flex-col gap-1">
-        <p className="font-medium">{t(`reviewAllocationMode.${mode}`)}</p>
+        <p className="font-medium">
+          {t(`reviewAllocationMode.${mode}`, { noun })}
+        </p>
         <p className="text-sm text-muted-foreground">
-          {t(`reviewAllocationMode.${mode}Description`)}
+          {t(`reviewAllocationMode.${mode}Description`, { noun })}
         </p>
       </div>
       <Button
@@ -157,7 +162,7 @@ function ReviewAllocation({
           </DialogHeader>
           <div className="flex flex-col gap-3 px-6 py-4">
             <p id={questionId} className="text-muted-foreground">
-              {t('reviewAllocationQuestion')}
+              {t('reviewAllocationQuestion', { noun })}
             </p>
             <RadioGroup
               value={choice}
@@ -182,8 +187,10 @@ function ReviewAllocation({
                       value={option}
                     />
                   }
-                  label={t(`reviewAllocationMode.${option}`)}
-                  description={t(`reviewAllocationMode.${option}Description`)}
+                  label={t(`reviewAllocationMode.${option}`, { noun })}
+                  description={t(`reviewAllocationMode.${option}Description`, {
+                    noun,
+                  })}
                   className="rounded-xl p-4"
                 />
               ))}

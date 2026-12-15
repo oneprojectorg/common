@@ -1,9 +1,16 @@
 'use client';
 
 import type { PhaseRules } from '@op/api/encoders';
-import { type ResultsDisplay, getResultsDisplay } from '@op/common/client';
+import {
+  type ProcessNoun,
+  type ProposalTemplateSchema,
+  type ResultsDisplay,
+  getResultsDisplay,
+  resolveReviewSettings,
+} from '@op/common/client';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -15,21 +22,55 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import type { CategorySettings } from '../proposalTemplate';
+import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
+import type { FieldDeleteBlock } from './AdminFieldCard';
+import { PhaseFormEditor } from './PhaseFormEditor';
+import type { ReviewsConfig } from './PhaseOptionsCard';
+import { PhaseRubricEditor } from './PhaseRubricEditor';
+import { PhaseRubricPreview } from './PhaseRubricPreview';
+import { PhaseVotingSetup, type VoterBudgetSource } from './PhaseVotingSetup';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
+  processInstanceId,
   kind,
+  noun,
+  budgetSource,
+  isCurrentPhase,
   rules,
   savedRules,
+  form,
+  budgetDeleteBlock,
+  categorySettings,
   disabled,
+  saveAttempt,
   onRulesChange,
+  onFormChange,
+  rubric,
+  savedRubric,
+  onRubricChange,
+  reviewsConfig,
 }: {
+  processInstanceId: string;
   kind: AdminPhaseKind;
+  noun: ProcessNoun;
+  budgetSource: VoterBudgetSource;
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
+  form: ProposalTemplateSchema | undefined;
+  budgetDeleteBlock?: FieldDeleteBlock;
+  categorySettings: CategorySettings;
   disabled: boolean;
+  saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
+  onFormChange: (form: ProposalTemplateSchema) => void;
+  rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
+  onRubricChange: (update: RubricUpdate) => void;
+  reviewsConfig: ReviewsConfig;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const titleId = useId();
@@ -37,17 +78,51 @@ export function PhaseSetupBody({
   return (
     <Card className="shadow-none">
       <CardHeader>
-        <CardTitle id={titleId}>{t(`phaseBodyTitle${kind}`)}</CardTitle>
-        <CardDescription>{t(`phaseBodyDescription${kind}`)}</CardDescription>
+        <CardTitle id={titleId}>
+          {t(`phaseBodyTitle${kind}`, { noun })}
+        </CardTitle>
+        <CardDescription>
+          {t(`phaseBodyDescription${kind}`, { noun })}
+        </CardDescription>
+        {kind === 'Review' ? (
+          <CardAction>
+            <PhaseRubricPreview
+              noun={noun}
+              rubric={rubric}
+              anonymousFeedback={
+                resolveReviewSettings(
+                  {
+                    config: reviewsConfig,
+                    phases: [{ phaseId: 'phase', rules }],
+                  },
+                  'phase',
+                ).anonymousFeedback
+              }
+              isLocked={disabled}
+            />
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent>
         <PhaseSetupContent
+          processInstanceId={processInstanceId}
           kind={kind}
+          noun={noun}
           titleId={titleId}
+          budgetSource={budgetSource}
+          isCurrentPhase={isCurrentPhase}
           rules={rules}
           savedRules={savedRules}
+          form={form}
+          budgetDeleteBlock={budgetDeleteBlock}
+          categorySettings={categorySettings}
           disabled={disabled}
+          saveAttempt={saveAttempt}
           onRulesChange={onRulesChange}
+          onFormChange={onFormChange}
+          rubric={rubric}
+          savedRubric={savedRubric}
+          onRubricChange={onRubricChange}
         />
       </CardContent>
     </Card>
@@ -55,25 +130,50 @@ export function PhaseSetupBody({
 }
 
 function PhaseSetupContent({
+  processInstanceId,
   kind,
+  noun,
   titleId,
+  budgetSource,
+  isCurrentPhase,
   rules,
   savedRules,
+  form,
+  budgetDeleteBlock,
+  categorySettings,
   disabled,
+  saveAttempt,
   onRulesChange,
+  onFormChange,
+  rubric,
+  savedRubric,
+  onRubricChange,
 }: {
+  processInstanceId: string;
   kind: AdminPhaseKind;
+  noun: ProcessNoun;
   titleId: string;
+  budgetSource: VoterBudgetSource;
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
+  form: ProposalTemplateSchema | undefined;
+  budgetDeleteBlock?: FieldDeleteBlock;
+  categorySettings: CategorySettings;
   disabled: boolean;
+  saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
+  onFormChange: (form: ProposalTemplateSchema) => void;
+  rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
+  onRubricChange: (update: RubricUpdate) => void;
 }) {
   switch (kind) {
     case 'Results':
       return (
         <ResultsDisplayField
           labelledBy={titleId}
+          noun={noun}
           rules={rules}
           savedRules={savedRules}
           disabled={disabled}
@@ -81,16 +181,44 @@ function PhaseSetupContent({
         />
       );
     case 'Vote':
-      return <PhaseVotingSetup />;
-    case 'Collect':
-    case 'Develop':
+      return (
+        <PhaseVotingSetup
+          labelledBy={titleId}
+          noun={noun}
+          budgetSource={budgetSource}
+          rules={rules}
+          savedRules={savedRules}
+          isUnderWay={isCurrentPhase}
+          disabled={disabled}
+          saveAttempt={saveAttempt}
+          onRulesChange={onRulesChange}
+        />
+      );
     case 'Review':
+      return (
+        <PhaseRubricEditor
+          processInstanceId={processInstanceId}
+          rubric={rubric}
+          savedRubric={savedRubric}
+          disabled={disabled}
+          saveAttempt={saveAttempt}
+          onChange={onRubricChange}
+        />
+      );
+    case 'Collect':
+      return (
+        <PhaseFormEditor
+          form={form}
+          budgetDeleteBlock={budgetDeleteBlock}
+          categorySettings={categorySettings}
+          disabled={disabled}
+          saveAttempt={saveAttempt}
+          onFormChange={onFormChange}
+        />
+      );
+    case 'Develop':
       return <SetupComingLater />;
   }
-}
-
-function PhaseVotingSetup() {
-  return <SetupComingLater />;
 }
 
 function SetupComingLater() {
@@ -99,6 +227,7 @@ function SetupComingLater() {
   return (
     <AdminEmptyState
       title={t('phaseSetupLaterTitle')}
+      titleClassName="font-sans text-base font-strong"
       description={t('phaseSetupLaterDescription')}
     />
   );
@@ -119,12 +248,14 @@ const RESULTS_DISPLAY_OPTIONS = [
 
 function ResultsDisplayField({
   labelledBy,
+  noun,
   rules,
   savedRules,
   disabled,
   onRulesChange,
 }: {
   labelledBy: string;
+  noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
   disabled: boolean;
@@ -164,8 +295,8 @@ function ResultsDisplayField({
           control={
             <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
           }
-          label={t(option.label)}
-          description={t(option.description)}
+          label={t(option.label, { noun })}
+          description={t(option.description, { noun })}
           className="rounded-xl p-4"
         />
       ))}

@@ -1,4 +1,5 @@
 import { isValid, parse } from 'date-fns';
+import { dateMatchModifiers } from 'react-day-picker';
 import type { DayPickerProps, Locale } from 'react-day-picker';
 
 import { toLatinDigits } from './digits';
@@ -30,6 +31,11 @@ export function getPickerDateFormatter(
     numberingSystem: numerals ?? 'latn',
     calendar: 'gregory',
   });
+}
+
+/** The days strictly between two days, in either order, as a DayPicker matcher. */
+export function getDaysBetween(a: Date, b: Date) {
+  return a < b ? { after: a, before: b } : { after: b, before: a };
 }
 
 export function isValidDate(date: Date | undefined): date is Date {
@@ -71,4 +77,18 @@ export function getDateBounds(
     return { after: maxDate };
   }
   return undefined;
+}
+
+/** Whether the calendar from `getDateBounds` lets this day be picked. */
+export function isWithinDateBounds({
+  day,
+  minDate,
+  maxDate,
+}: {
+  day: Date;
+  minDate: Date | undefined;
+  maxDate: Date | undefined;
+}) {
+  const bounds = getDateBounds(minDate, maxDate);
+  return !bounds || !dateMatchModifiers(day, bounds);
 }

@@ -13,7 +13,8 @@ import { getPhases } from './instancePhases';
  */
 const DECISION_CACHE_KEYS = [
   'instance:v2',
-  'categories',
+  // Versioned because the cached payload now carries the phase forms.
+  'categories:v2',
   // Versioned because the cached payload shape changed in ADR-0003; old
   // entries expire on their own.
   'submitters:v2',
@@ -48,12 +49,7 @@ export const invalidateDecisionInstance = async (instanceId: string) => {
       type: 'decision',
       paramsList: [
         ...DECISION_CACHE_KEYS.map((suffix) => [instanceId, suffix]),
-        ...phases.map((phase) =>
-          getProposalSubmittersCacheParams({
-            processInstanceId: instanceId,
-            phaseId: phase.phaseId,
-          }),
-        ),
+        ...getPhaseSubmittersCacheParams({ instanceId, phases }),
       ],
     }),
     slug
@@ -61,6 +57,40 @@ export const invalidateDecisionInstance = async (instanceId: string) => {
       : Promise.resolve(),
   ]);
 };
+
+/**
+ * Invalidate only the participation face-pile of every phase, for a change
+ * that shows there and nowhere else in the decision, such as a submitter's
+ * name or avatar.
+ */
+export const invalidateProposalSubmitters = async (instanceId: string) => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: instanceId },
+  });
+  const phases = instance ? await getPhases({ instance }) : [];
+
+  await invalidateMultiple({
+    type: 'decision',
+    paramsList: [
+      getProposalSubmittersCacheParams({ processInstanceId: instanceId }),
+      ...getPhaseSubmittersCacheParams({ instanceId, phases }),
+    ],
+  });
+};
+
+const getPhaseSubmittersCacheParams = ({
+  instanceId,
+  phases,
+}: {
+  instanceId: string;
+  phases: { phaseId: string }[];
+}) =>
+  phases.map((phase) =>
+    getProposalSubmittersCacheParams({
+      processInstanceId: instanceId,
+      phaseId: phase.phaseId,
+    }),
+  );
 
 /** The current phase keeps the key it had before phases were requestable. */
 export const getProposalSubmittersCacheParams = ({

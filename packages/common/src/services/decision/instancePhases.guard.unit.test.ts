@@ -23,6 +23,7 @@ const PHASE_HELPERS =
 const BLOB_READS = [
   /instanceData\??\.phases/,
   /getInstancePhases\(/,
+  /getBlobPhases\(/,
   // A blob handed to a helper that reads its phases.
   new RegExp(`\\b(?:${PHASE_HELPERS})\\(\\s*[\\w.?]*[iI]nstanceData\\s*[,)]`),
 ];
@@ -42,6 +43,8 @@ const ALLOWED: Record<string, string> = {
     "reads the client's wire instanceData",
   'services/api/src/test/helpers/phaseTestUtils.ts':
     'test helper: asserts writers leave the blob as created',
+  'services/api/src/test/helpers/formSchemaTestUtils.ts':
+    'test helper: points a phase at a form schema row, as a setup script does',
 };
 
 describe('phase reads', () => {

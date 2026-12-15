@@ -20,7 +20,7 @@ import {
   createTestContextWithSession,
 } from '../supabase-utils';
 
-type OnTestFinished = (fn: () => void | Promise<void>) => void;
+export type OnTestFinished = (fn: () => void | Promise<void>) => void;
 
 const createCaller = createCallerFactory(appRouter);
 
@@ -77,6 +77,7 @@ export async function setupPhase(
 
   return {
     phase,
+    decisionProfileId: setup.instance.profileId,
     adminEmail: setup.userEmail,
     adminCaller,
     trackProfileForCleanup: (profileId: string) =>

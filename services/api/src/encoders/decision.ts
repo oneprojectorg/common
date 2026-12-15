@@ -6,9 +6,13 @@ import {
   PROPOSAL_TITLE_MAX_LENGTH,
   RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
+  REVIEWS_SCOPES,
   checkpointVersionSchema,
+  developPlaceholderSchema,
+  getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
+  phaseFormSchemaInputSchema,
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
@@ -18,6 +22,7 @@ import {
 import type { JSONContent, PhaseSettingsSchema } from '@op/common/client';
 import type {
   PhaseRules as CommonPhaseRules,
+  PhaseRulesPatch as CommonPhaseRulesPatch,
   ProposalTemplateSchema,
   SelectionPipeline,
 } from '@op/common/src/services/decision';
@@ -27,6 +32,7 @@ import {
   ProposalStatus,
   Visibility,
   decisionProcesses,
+  formSchemas,
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
@@ -92,6 +98,7 @@ const phaseRulesEncoder = z.object({
       voterBudget: z.number().finite().positive().optional(),
       voterCostField: z.string().trim().min(1).optional(),
       ranked: z.boolean().optional(),
+      externalBallots: z.boolean().optional(),
       enrolment: z
         .object({
           attestation: z.string().trim().min(1),
@@ -113,6 +120,59 @@ const phaseRulesEncoder = z.object({
     .object({ display: z.enum(RESULTS_DISPLAYS).optional() })
     .optional(),
 }) satisfies z.ZodType<CommonPhaseRules>;
+
+const removable = <Schema extends z.ZodType>(schema: Schema) =>
+  schema.nullable().optional();
+
+const phaseRulesPatchEncoder = z.object({
+  proposals: removable(
+    z.object({
+      submit: removable(z.boolean()),
+      edit: removable(z.boolean()),
+      review: removable(z.boolean()),
+      develop: removable(z.boolean()),
+      defaults: removable(z.object({ hidden: removable(z.boolean()) })),
+    }),
+  ),
+  voting: removable(
+    z.object({
+      submit: removable(z.boolean()),
+      edit: removable(z.boolean()),
+      maxVotesPerMember: removable(z.number().int().positive()),
+      voterBudget: removable(z.number().finite().positive()),
+      voterCostField: removable(z.string().trim().min(1)),
+      ranked: removable(z.boolean()),
+      externalBallots: removable(z.boolean()),
+      enrolment: removable(
+        z.object({
+          attestation: z.string().trim().min(1),
+          boundary: z.boolean().optional(),
+        }),
+      ),
+    }),
+  ),
+  comments: removable(z.object({ submit: removable(z.boolean()) })),
+  advancement: removable(
+    z.object({
+      method: removable(z.enum(['date', 'manual'])),
+      endDate: removable(z.string()),
+      needsApproval: removable(z.boolean()),
+    }),
+  ),
+  reviews: removable(
+    z.object({
+      submit: removable(z.boolean()),
+      scope: removable(z.enum(REVIEWS_SCOPES)),
+      policy: removable(z.enum(REVIEWS_POLICIES)),
+      allowRevisions: removable(z.boolean()),
+      anonymousFeedback: removable(z.boolean()),
+      openReviews: removable(z.boolean()),
+    }),
+  ),
+  results: removable(
+    z.object({ display: removable(z.enum(RESULTS_DISPLAYS)) }),
+  ),
+}) satisfies z.ZodType<CommonPhaseRulesPatch>;
 
 /** Selection pipeline block encoder */
 const selectionPipelineBlockEncoder = z.object({
@@ -173,6 +233,9 @@ const processConfigEncoder = z.object({
   organizeByCategories: z.boolean().optional(),
   requireCollaborativeProposals: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
+  /** Absent keeps the stored target; `null` removes it. */
+  expectedParticipants: z.number().int().nonnegative().nullable().optional(),
+  expectedProposals: z.number().int().nonnegative().nullable().optional(),
   reviewsPolicy: reviewsPolicyEncoder.optional(),
   reviewsAllowRevisions: z.boolean().optional(),
   reviewsAnonymousFeedback: z.boolean().optional(),
@@ -257,6 +320,8 @@ export const instancePhaseDataEncoder = z.object({
   // Phase-specific rubric; resolve via getPhaseRubricTemplate (instance-level
   // rubricTemplate is the fallback)
   rubricTemplate: rubricTemplateSchema.optional(),
+  // Absent means the phase is open to every participant.
+  inviteOnly: z.boolean().optional(),
 });
 
 /**
@@ -347,6 +412,7 @@ const instanceDataWithSchemaEncoder = z.object({
   phases: z.array(instancePhaseDataEncoder).optional(),
   proposalTemplate: jsonSchemaEncoder.optional(),
   rubricTemplate: rubricTemplateSchema.optional(),
+  developPlaceholder: developPlaceholderSchema.optional().catch(undefined),
 });
 
 /** Decision access permissions encoder */
@@ -590,19 +656,38 @@ export const createInstanceFromTemplateInputSchema = z.object({
 });
 
 /** Input schema for phase overrides with datetime validation */
-const instancePhaseDataInputEncoder = instancePhaseDataEncoder.extend({
-  name: phaseNameInputSchema.optional(),
-  startDate: z.string().datetime({ offset: true }).optional(),
-  endDate: z.string().datetime({ offset: true }).optional(),
-  // Overrides the read-path encoder: `''` is rejected here rather than decoded
-  // as absent, and `null` is the explicit "clear this headline".
-  headline: phaseHeadlineInputEncoder,
-  // `null` clears the phase-level rubric; omitted leaves it unchanged.
-  rubricTemplate: rubricTemplateSchema.nullable().optional(),
-});
+const instancePhaseDataInputEncoder = instancePhaseDataEncoder
+  // Only updatePhase sets it: a save of whole phases would write back a stale flag.
+  .omit({ inviteOnly: true })
+  .extend({
+    name: phaseNameInputSchema.optional(),
+    startDate: z.string().datetime({ offset: true }).optional(),
+    endDate: z.string().datetime({ offset: true }).optional(),
+    // Overrides the read-path encoder: `''` is rejected here rather than decoded
+    // as absent, and `null` is the explicit "clear this headline".
+    headline: phaseHeadlineInputEncoder,
+    // `null` clears the phase-level rubric; omitted leaves it unchanged.
+    rubricTemplate: rubricTemplateSchema.nullable().optional(),
+  });
 
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const phaseFormSchemaEncoder = z.object({
+  // Null when the schema comes from the instance or process, not a row.
+  id: createSelectSchema(formSchemas).shape.id.nullable(),
+  name: createSelectSchema(formSchemas).shape.name.nullable(),
+  type: getPhaseFormSchemasInputSchema.shape.type,
+  schema: z.custom<ProposalTemplateSchema>(isJsonObject),
+});
+
+export const phaseFormSchemasEncoder = z.object({
+  formSchemas: z.array(phaseFormSchemaEncoder),
+});
+
+export const effectiveProposalFormEncoder = z.object({
+  formSchema: phaseFormSchemaEncoder.nullable(),
+});
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.
 export const phaseDataEncoder = instancePhaseDataEncoder
@@ -611,6 +696,14 @@ export const phaseDataEncoder = instancePhaseDataEncoder
     selectionPipeline: z.custom<SelectionPipeline>(isJsonObject).optional(),
     proposalTemplate: z.custom<ProposalTemplateSchema>(isJsonObject).optional(),
   });
+
+export const updatedPhaseEncoder = z.object({
+  id: z.string(),
+  profileId: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  data: phaseDataEncoder,
+});
 
 /** A phase with the id the phase endpoints take and its profile slug; both `null` while the decision still reads instanceData.phases. */
 const phaseEncoder = phaseDataEncoder.extend({
@@ -637,21 +730,18 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
   .extend({
     settingsSchema: z.custom<PhaseSettingsSchema>(isJsonObject).optional(),
     selectionPipeline: selectionPipelineSchema.optional(),
-    proposalTemplate: z
-      .custom<ProposalTemplateSchema>(isJsonObject)
-      .nullable()
-      .optional(),
   });
+
+export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
+  formSchemas: z.array(phaseFormSchemaInputSchema).optional(),
+  rulesPatch: phaseRulesPatchEncoder.optional(),
+  inviteOnly: instancePhaseDataEncoder.shape.inviteOnly,
+});
 
 // A new phase has nothing to clear, so `null` is dropped here.
 export const createPhaseDataInputEncoder = phaseDataInputEncoder.extend({
   headline: phaseHeadlineInputEncoder.transform((value) => value ?? undefined),
   rubricTemplate: rubricTemplateSchema
-    .nullable()
-    .optional()
-    .transform((value) => value ?? undefined),
-  proposalTemplate: z
-    .custom<ProposalTemplateSchema>(isJsonObject)
     .nullable()
     .optional()
     .transform((value) => value ?? undefined),
@@ -673,6 +763,8 @@ export const updateDecisionInstanceInputSchema = z.object({
   proposalTemplate: jsonSchemaEncoder.optional(),
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate: rubricTemplateSchema.optional(),
+  /** Where the develop placeholder sits; `null` removes it. Absent keeps it as stored. */
+  developPlaceholder: developPlaceholderSchema.nullable().optional(),
 });
 
 export const updateInstanceInputSchema = createInstanceInputSchema
@@ -904,15 +996,20 @@ export type BoundaryShape = z.infer<typeof boundaryShapeEncoder>;
 
 // Type exports
 export type ProcessInstance = z.infer<typeof processInstanceWithSchemaEncoder>;
+export type ProcessInstanceWithPhases = z.infer<
+  typeof processInstanceWithPhasesEncoder
+>;
 export type DecisionProcess = z.infer<typeof decisionProcessWithSchemaEncoder>;
 export type DecisionProfile = z.infer<typeof decisionProfileWithSchemaEncoder>;
 export type DecisionProfileList = z.infer<
   typeof decisionProfileWithSchemaListEncoder
 >;
 export type PhaseRules = z.infer<typeof phaseRulesEncoder>;
+export type PhaseRulesPatch = z.infer<typeof phaseRulesPatchEncoder>;
 export type PhaseDefinition = z.infer<typeof phaseDefinitionEncoder>;
 export type InstancePhaseData = z.infer<typeof instancePhaseDataEncoder>;
 export type DecisionPhase = z.infer<typeof phaseEncoder>;
+export type UpdatedPhase = z.infer<typeof updatedPhaseEncoder>;
 export type InstanceData = z.infer<typeof instanceDataWithSchemaEncoder>;
 
 // Re-export shared types from @op/common so consumers can import from either package

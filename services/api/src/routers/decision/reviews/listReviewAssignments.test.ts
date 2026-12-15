@@ -1,7 +1,8 @@
-import { mockCollab } from '@op/collab/testing';
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
+import { mockCollab, textFragment } from '@op/collab/testing';
+import {
+  type DecisionSchemaDefinition,
+  type RubricTemplateSchema,
+  parseProposalData,
 } from '@op/common';
 import {
   closeOpenProposalHistory,
@@ -26,6 +27,11 @@ import { eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import {
+  attachFormSchema,
+  entrySchema,
+  insertFormSchema,
+} from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -303,6 +309,19 @@ async function createCoverageFixture(testData: TestReviewsDataManager) {
   return { context, reviewer, instanceId, zero, one, two };
 }
 
+/** Seeds a fragment per field of both forms, so only the template picks which one is read. */
+function seedFragmentsForBothForms(proposalData: unknown) {
+  const { collaborationDocId } = parseProposalData(proposalData);
+  if (!collaborationDocId) {
+    throw new Error('Proposal has no collaboration document');
+  }
+  mockCollab.setDocFragmentResponses(collaborationDocId, {
+    title: textFragment('Community Garden Expansion'),
+    summary: textFragment('Text from the summary field'),
+    ballotDescription: textFragment('Text from the ballot description'),
+  });
+}
+
 describe.concurrent('listReviewAssignments pagination', () => {
   for (const sort of ['newest', 'oldest'] as const) {
     it(`pages the ${sort} sort without duplicating, skipping or reordering a row`, async ({
@@ -501,6 +520,53 @@ describe.concurrent('listReviewAssignments', () => {
         },
       },
     });
+  });
+
+  it('reads each proposal under its own form: the form row when it has one, else the instance template', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const context = await createReviewPhaseContext(testData);
+    const onForm = await testData.createReviewAssignment({
+      context,
+      title: 'On the form',
+    });
+    const onInstance = await testData.createReviewAssignment({
+      context,
+      reviewer: onForm.reviewer,
+      title: 'On the instance template',
+    });
+    const entryForm = await insertFormSchema({
+      processInstanceId: context.instance.instance.id,
+      name: 'Ballot entry',
+      schema: entrySchema,
+    });
+    await attachFormSchema(onForm.proposal.id, entryForm.id);
+    seedFragmentsForBothForms(onForm.proposal.proposalData);
+    seedFragmentsForBothForms(onInstance.proposal.proposalData);
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      onForm.reviewer.email,
+    );
+    const result = await reviewerCaller.decision.listReviewAssignments({
+      processInstanceId: context.instance.instance.id,
+      phaseId: REVIEW_PHASE,
+    });
+
+    const proposalOf = (proposalId: string) =>
+      result.items.find((item) => item.assignment.proposal.id === proposalId)
+        ?.assignment.proposal;
+    const listedOnForm = proposalOf(onForm.proposal.id);
+    const listedOnInstance = proposalOf(onInstance.proposal.id);
+
+    expect(listedOnForm?.proposalTemplate).toEqual(entrySchema);
+    expect(listedOnForm?.htmlContent).toHaveProperty('ballotDescription');
+    expect(listedOnForm?.htmlContent).not.toHaveProperty('summary');
+    expect(listedOnInstance?.proposalTemplate).not.toEqual(entrySchema);
+    expect(listedOnInstance?.htmlContent).not.toHaveProperty(
+      'ballotDescription',
+    );
   });
 
   it("derives isReviewOutOfDate from the review's version anchor: false, true after an edit, false after a re-affirm", async ({

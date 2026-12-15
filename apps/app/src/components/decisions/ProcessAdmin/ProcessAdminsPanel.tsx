@@ -281,7 +281,7 @@ function AdminsList({
           <span key={id}>{t.rich('removingAdminStatus', { name, bdi })} </span>
         ))}
       </p>
-      <AdminPicker
+      <PersonOrEmailPicker
         inputRef={pickerInputRef}
         takenEmails={takenEmails}
         onPick={(option) => void handlePick(option)}
@@ -380,7 +380,7 @@ const compareMembers = (a: ProfileUser, b: ProfileUser) =>
   inServerOrder(a.name ?? '', b.name ?? '') ||
   inServerOrder(a.email ?? '', b.email ?? '');
 
-function AdminPicker({
+export function PersonOrEmailPicker({
   inputRef,
   takenEmails,
   onPick,

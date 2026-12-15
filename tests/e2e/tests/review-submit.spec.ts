@@ -6,6 +6,7 @@ import {
   createDecisionInstance,
   createReviewScenario,
   getSeededTemplate,
+  grantInstanceReviewerRole,
   reviseProposal,
 } from '@op/common/testing/data';
 import { processInstances } from '@op/db/schema';
@@ -207,6 +208,12 @@ test.describe('Review Submit', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: REVIEW_SCHEMA,
+    });
+    // The default Admin role holds no phase actions.
+    await grantInstanceReviewerRole({
+      instanceProfileId: instance.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
     });
 
     // Inject rubricTemplate and set current phase to "review"

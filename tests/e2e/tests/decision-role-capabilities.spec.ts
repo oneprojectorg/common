@@ -11,6 +11,7 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
+  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -101,6 +102,7 @@ test.describe('Decision Role Capabilities', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
 
+    await requestOldDecisionPage(memberPage);
     await memberPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });
@@ -129,11 +131,12 @@ test.describe('Decision Role Capabilities', () => {
       schema: reviewPhaseSchema,
     });
 
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });
 
-    // Even though admin has submitProposals permission, phase rules block the button
+    // Phase rules block the button whatever the viewer's role allows
     await expect(
       authenticatedPage.getByRole('button', { name: 'Start a proposal' }),
     ).not.toBeVisible();

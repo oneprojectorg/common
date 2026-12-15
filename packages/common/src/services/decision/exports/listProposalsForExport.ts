@@ -1,7 +1,9 @@
+import { EXPORT_MAX_ROWS, type ProposalExportScope } from '@op/core/decisions';
 import { logger } from '@op/logging';
 
+import { listAllProposalIds } from '../listAllProposals';
 import { listProposals } from '../listProposals';
-import { EXPORT_MAX_ROWS, EXPORT_PAGE_SIZE } from './constants';
+import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
 
 export interface ProposalsForExport {
@@ -21,6 +23,46 @@ export interface ProposalsForExport {
    */
   truncated: boolean;
 }
+
+export const listProposalsForExport = async ({
+  processInstanceId,
+  scope,
+  userId,
+}: {
+  processInstanceId: string;
+  scope: ProposalExportScope;
+  /** Auth-user id of the admin who requested the export. */
+  userId: string;
+}): Promise<ProposalsForExport> => {
+  if (scope.type === 'phase') {
+    return readProposalPages({
+      processInstanceId,
+      phaseId: scope.phaseId,
+      userId,
+    });
+  }
+  if (scope.type === 'proposals') {
+    return readProposalPages({
+      processInstanceId,
+      proposalIds: scope.proposalIds,
+      userId,
+    });
+  }
+
+  // `listProposals` cannot list across phases, so read the ids with the
+  // "All proposals" filter, then load those rows.
+  const { proposalIds, total } = await listAllProposalIds({
+    processInstanceId,
+    limit: EXPORT_MAX_ROWS,
+  });
+  const { proposals } = await readProposalPages({
+    processInstanceId,
+    proposalIds,
+    userId,
+  });
+
+  return { proposals, total, truncated: total > proposalIds.length };
+};
 
 /**
  * Read every proposal in an instance for export, paging until exhausted.
@@ -44,12 +86,15 @@ export interface ProposalsForExport {
  * anyone adding one has to reject `'votes'` explicitly; a silent single-page
  * export is the exact defect this function exists to remove.
  */
-export const listProposalsForExport = async ({
+const readProposalPages = async ({
   processInstanceId,
+  phaseId,
+  proposalIds,
   userId,
 }: {
   processInstanceId: string;
-  /** Auth-user id of the admin who requested the export. */
+  phaseId?: string;
+  proposalIds?: string[];
   userId: string;
 }): Promise<ProposalsForExport> => {
   const proposals: ProposalForExport[] = [];
@@ -64,6 +109,8 @@ export const listProposalsForExport = async ({
         // The filters this deliberately omits are documented at the call site
         // in the export workflow — that set defines what an export covers.
         processInstanceId,
+        phaseId,
+        proposalIds,
         limit: EXPORT_PAGE_SIZE,
         cursor,
         skipAccessCheck: true,

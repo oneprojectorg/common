@@ -17,13 +17,16 @@ import {
   VoterNotEnrolledError,
 } from '../../../utils';
 import { getIndividualProfileId } from '../../access';
-import { ensureBallotDraft, findBallotDraft } from '../ballotDraft';
+import { ensureBallotDraft, findBallotDraftWithPicks } from '../ballotDraft';
 import { ensureChatSession } from '../chatSession';
-import { getFieldUnit, isAtMost, sumAmounts } from '../fieldUnit';
+import { isAtMost, sumAmounts } from '../fieldUnit';
 import { getBallotProposalFilter } from '../getBallotProposalFilter';
-import { getProposalCosts } from '../getProposalCosts';
+import {
+  getAmountsInUnit,
+  getProposalCostsByForm,
+} from '../getProposalCostsByForm';
 import type { InstanceWithPhases } from '../instancePhases';
-import { resolveProposalTemplate } from '../resolveProposalTemplate';
+import { resolveVoterBudgetUnit } from '../resolveVoterBudgetUnit';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import {
   getVoterBudget,
@@ -65,13 +68,17 @@ const getPricing = async (
   }>,
 ) => {
   const phase = getInstanceCurrentPhase(instance);
-  const budget = phase ? getVoterBudget(phase) : undefined;
-  const voterCostField = phase ? getVoterCostField(phase) : 'budget';
-  const proposalTemplate = await resolveProposalTemplate(
-    instance.instanceData,
-    instance.processId,
-  );
-  const unit = getFieldUnit(proposalTemplate?.properties?.[voterCostField]);
+  if (!phase) {
+    throw new ValidationError('Voting is not open for this decision');
+  }
+
+  const budget = getVoterBudget(phase);
+  const voterCostField = getVoterCostField(phase);
+  const unit = await resolveVoterBudgetUnit({
+    instance,
+    phaseId: phase.phaseId,
+    voterCostField,
+  });
   if (budget !== undefined && !unit) {
     throw new BallotCostError(
       `Voting is misconfigured: "${voterCostField}" is not a priced field on the proposal template, so no ballot can be cast. Ask an admin to correct the decision.`,
@@ -81,10 +88,11 @@ const getPricing = async (
   return {
     budget: budget ?? null,
     voterCostField,
-    proposalTemplate,
+    instanceData: instance.instanceData,
+    processId: instance.processId,
     unit,
-    ranked: phase ? isRankedVoting(phase) : false,
-    maxPicks: phase?.rules?.voting?.maxVotesPerMember ?? null,
+    ranked: isRankedVoting(phase),
+    maxPicks: phase.rules?.voting?.maxVotesPerMember ?? null,
   };
 };
 
@@ -93,6 +101,7 @@ interface PickRow {
   code: number | null;
   title: string;
   proposalData: unknown;
+  formSchemaId: string | null;
 }
 
 const orderRows = <Row extends { id: string }>({
@@ -117,6 +126,7 @@ const getPickRows = async (ids: string[]): Promise<PickRow[]> => {
       code: proposals.shortCode,
       title: profiles.name,
       proposalData: proposals.proposalData,
+      formSchemaId: proposals.formSchemaId,
     })
     .from(proposals)
     .innerJoin(profiles, eq(profiles.id, proposals.profileId))
@@ -163,22 +173,27 @@ const savePicks = async (draftId: string, picks: string[]): Promise<void> => {
   `);
 };
 
-const getDraftPicks = async ({
-  draft,
-  extraRows = [],
-}: {
-  draft: { id: string };
-  extraRows?: readonly PickRow[];
-}) => {
+const readDraftPickIds = async (draftId: string): Promise<string[]> => {
   const pickRows = await db
     .select({ proposalId: decisionsVoteDraftProposals.proposalId })
     .from(decisionsVoteDraftProposals)
-    .where(eq(decisionsVoteDraftProposals.voteDraftId, draft.id))
+    .where(eq(decisionsVoteDraftProposals.voteDraftId, draftId))
     .orderBy(
       asc(decisionsVoteDraftProposals.rank),
       asc(decisionsVoteDraftProposals.createdAt),
     );
-  const stored = pickRows.map((row) => row.proposalId);
+  return pickRows.map((row) => row.proposalId);
+};
+
+const getDraftPicks = async ({
+  draft,
+  stored,
+  extraRows = [],
+}: {
+  draft: { id: string };
+  stored: string[];
+  extraRows?: readonly PickRow[];
+}) => {
   const storedRows = await getPickRows(stored);
   const storedIds = new Set(storedRows.map((row) => row.id));
   const rows = [
@@ -193,18 +208,36 @@ const getDraftPicks = async ({
 };
 
 const priceRows = async (
-  rows: ReadonlyArray<{ id: string; proposalData: unknown }>,
+  rows: ReadonlyArray<{
+    id: string;
+    proposalData: unknown;
+    formSchemaId: string | null;
+  }>,
   pricing: Awaited<ReturnType<typeof getPricing>>,
-): Promise<ReadonlyMap<string, number | null>> =>
-  pricing.unit && rows.length > 0
-    ? getProposalCosts({
-        proposals: [...rows],
-        proposalTemplate: pricing.proposalTemplate,
-        voterCostField: pricing.voterCostField,
-        unit: pricing.unit,
-        unreadable: pricing.budget === null ? 'null' : 'throw',
-      })
-    : new Map(rows.map(({ id }) => [id, null]));
+): Promise<ReadonlyMap<string, number | null>> => {
+  const { unit, voterCostField } = pricing;
+
+  if (!unit || rows.length === 0) {
+    return new Map(rows.map(({ id }) => [id, null]));
+  }
+
+  const unreadable = pricing.budget === null ? 'null' : 'throw';
+  const costs = await getProposalCostsByForm({
+    instanceData: pricing.instanceData,
+    processId: pricing.processId,
+    proposals: rows,
+    voterCostField,
+    unreadable,
+  });
+
+  return getAmountsInUnit({
+    proposals: rows,
+    costs,
+    unit,
+    voterCostField,
+    unreadable,
+  });
+};
 
 const summarize = (
   scope: { decisionName: string; termLabel: string | null },
@@ -303,6 +336,7 @@ export async function addSmsBallotPicks({
             code: proposals.shortCode,
             title: profiles.name,
             proposalData: proposals.proposalData,
+            formSchemaId: proposals.formSchemaId,
           })
           .from(proposals)
           .innerJoin(profiles, eq(profiles.id, proposals.profileId))
@@ -319,6 +353,7 @@ export async function addSmsBallotPicks({
   }));
   const { picks: kept, rows } = await getDraftPicks({
     draft,
+    stored: await readDraftPickIds(draft.id),
     extraRows: candidateRows,
   });
   const costs = await priceRows(rows, pricing);
@@ -389,15 +424,18 @@ export type SmsPickChange =
 
 const getPickContext = async (key: BallotKey) => {
   const scope = await loadBallotScope(key);
-  const [pricing, draft] = await Promise.all([
+  // One relational read returns the draft with its ordered pick ids, where
+  // findBallotDraft plus a pick select paid two roundtrips.
+  const [pricing, found] = await Promise.all([
     getPricing(scope.instance),
-    findBallotDraft({
+    findBallotDraftWithPicks({
       processInstanceId: key.instanceId,
       authUserId: key.authUserId,
     }),
   ]);
-  const { picks, rows } = draft
-    ? await getDraftPicks({ draft })
+  const draft = found?.draft ?? null;
+  const { picks, rows } = found
+    ? await getDraftPicks({ draft: found.draft, stored: found.pickIds })
     : { picks: [], rows: [] };
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
@@ -525,7 +563,10 @@ export async function submitSmsBallot({
     processInstanceId: instanceId,
     authUserId,
   });
-  const { picks } = await getDraftPicks({ draft });
+  const { picks } = await getDraftPicks({
+    draft,
+    stored: await readDraftPickIds(draft.id),
+  });
 
   if (picks.length === 0) {
     return { status: 'empty' };

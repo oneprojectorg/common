@@ -1,9 +1,13 @@
+import { trackSmsEvent } from '@op/analytics/sms';
 import {
   findDecisionPhoneNumber,
   getGeocoder,
   getPhoneSignupState,
+  getUserLocale,
   isServerFeatureEnabled,
   parsePhoneNumber,
+  prepareSmsCommand,
+  translateSmsPrepared,
 } from '@op/common';
 import { assertNever } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
@@ -17,6 +21,7 @@ import {
   freeText,
   info,
   infoHelp,
+  language,
   list,
   more,
   move,
@@ -26,11 +31,7 @@ import {
   submit,
   vote,
 } from './smsCommandHandlers';
-import {
-  SMS_THROTTLE_LIMIT,
-  SMS_THROTTLE_PERIOD,
-  smsNumberRateLimit,
-} from './smsInboundLimits';
+import { smsNumberRateLimit, smsNumberThrottle } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
   SMS_UNAVAILABLE_RESULT,
@@ -44,10 +45,7 @@ export const handleSMSCommand = inngest.createFunction(
   {
     id: 'handleSMSCommand',
     rateLimit: smsNumberRateLimit('event.data.from'),
-    throttle: {
-      limit: SMS_THROTTLE_LIMIT,
-      period: SMS_THROTTLE_PERIOD,
-    },
+    throttle: smsNumberThrottle('event.data.from'),
     concurrency: { key: 'event.data.from', limit: 1 },
   },
   { event: smsInboundReceived.name },
@@ -58,6 +56,7 @@ export const handleSMSCommand = inngest.createFunction(
       keyword,
       argument,
       body,
+      messageSid,
       authUserId: accountAtReceipt,
     } = smsInboundReceived.schema.parse(event.data);
 
@@ -69,7 +68,7 @@ export const handleSMSCommand = inngest.createFunction(
         distinctId: 'server',
       });
       if (!flagEnabled || !to) {
-        return { flagEnabled, account: null, line: null };
+        return { flagEnabled, account: null, line: null, prepared: null };
       }
       // The webhook resolves the account once at receipt. An event recorded
       // before the field existed falls back to a live read.
@@ -85,9 +84,45 @@ export const handleSMSCommand = inngest.createFunction(
             ? state.authUserId
             : null
           : accountAtReceipt;
+      const chatLine = found
+        ? { id: found.id, slug: found.slug, instanceId: found.instanceId }
+        : null;
+      // The reply language. A missing users row degrades to English rather
+      // than failing the whole command.
+      const locale = accountId
+        ? await getUserLocale({ authUserId: accountId }).catch(
+            () => 'en' as const,
+          )
+        : 'en';
+      const read = accountId
+        ? await prepareSmsCommand({
+            keyword,
+            argument,
+            body,
+            account: { authUserId: accountId },
+            line: chatLine,
+          })
+        : null;
+      const prepared = read
+        ? await translateSmsPrepared({ prepared: read, locale })
+        : null;
+      if (accountId) {
+        // Captured inside the step to spare a boundary; the dedupe uuid keeps
+        // the count at one per inbound text when the step itself retries.
+        await trackSmsEvent({
+          distinctId: accountId,
+          event: 'sms_command_parsed',
+          properties: {
+            keyword: keyword ?? 'free_text',
+            has_argument: argument !== null,
+            decision: chatLine?.slug ?? null,
+          },
+          dedupeKey: `${messageSid}:sms_command_parsed`,
+        });
+      }
       return {
         flagEnabled,
-        account: accountId ? { authUserId: accountId } : null,
+        account: accountId ? { authUserId: accountId, locale } : null,
         line: found
           ? {
               id: found.id,
@@ -96,6 +131,7 @@ export const handleSMSCommand = inngest.createFunction(
               instanceId: found.instanceId,
             }
           : null,
+        prepared,
       };
     });
 
@@ -123,6 +159,7 @@ export const handleSMSCommand = inngest.createFunction(
       from: line ? parsePhoneNumber(line.phone) : undefined,
       purpose: 'answer an SMS command',
       context: { keyword, onLine: line !== null },
+      distinctId: account.authUserId,
     });
 
     if (!text) {
@@ -151,6 +188,9 @@ export const handleSMSCommand = inngest.createFunction(
         : null,
       deliver,
       geocode: getGeocoder(),
+      // An event replayed against a resolve-context memoized before the
+      // field existed carries no prepared reads.
+      prepared: resolved.prepared ?? null,
     };
 
     switch (keyword) {
@@ -170,6 +210,8 @@ export const handleSMSCommand = inngest.createFunction(
         return info(context);
       case 'info-help':
         return infoHelp(context);
+      case 'language':
+        return language(context);
       case 'list':
         return list(context);
       case 'done':

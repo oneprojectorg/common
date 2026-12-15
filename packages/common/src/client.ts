@@ -8,6 +8,15 @@ export * from './services/decision/schemas/developSources';
 export * from './services/decision/schemas/processCategory';
 export * from './services/decision/schemas/proposalExportReviewFields';
 export {
+  getProposalExportFields,
+  getTemplateFieldKey,
+  toCustomFieldKey,
+  type ProposalExportField,
+  type ProposalExportFixedFieldKey,
+  type ProposalExportFixedFieldType,
+  type ProposalExportLinkFieldKey,
+} from './services/decision/exports/getProposalExportFields';
+export {
   phaseIdSchema,
   instanceRefSchema,
   instancePhaseRefSchema,
@@ -16,12 +25,32 @@ export {
   type InstancePhaseRef,
   type InstanceOptionalPhaseRef,
 } from './services/decision/schemas/instance';
+export {
+  getPhaseFormSchemasInputSchema,
+  phaseFormSchemaInputSchema,
+  type GetPhaseFormSchemasInput,
+  type PhaseFormSchemaInput,
+} from './services/decision/schemas/phaseFormSchemas';
+export {
+  addPhaseInviteeInputSchema,
+  copyPhaseInviteesInputSchema,
+  listPhaseInviteesInputSchema,
+  phaseInviteeCountsInputSchema,
+  phaseInviteeCountsSchema,
+  phaseInviteeRefInputSchema,
+  phaseInviteeSchema,
+  phaseInviteesInputSchema,
+  sentPhaseInvitesSchema,
+  PHASE_INVITEE_ADDS_PER_MINUTE,
+} from './services/decision/schemas/phaseInvitees';
 // Re-exported from the decision utils so client components can resolve
 // phase-level settings without pulling in the server-only utils barrel.
 export {
   allowsComments,
+  allowsExternalBallots,
   areCommentsAllowed,
   canEditProposals,
+  collectsProposals,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
   getResultsDisplay,
@@ -35,6 +64,7 @@ export {
   isReviewPhase,
   isSubmitPhase,
   isVotingPhase,
+  resolvePhaseKind,
   resolveReviewPhaseId,
   resolveReviewSettings,
   type ReviewSettings,
@@ -49,14 +79,41 @@ export {
   STARTED_PHASES_LOCKED,
   getPhaseIndex,
   getPreviousPhases,
+  getStartedPhasesChange,
   isPhaseAtOrBefore,
 } from './services/decision/utils/phaseOrder';
+export {
+  getDevelopPlaceholder,
+  type PhasePlaceholderState,
+} from './services/decision/utils/getDevelopPlaceholder';
+export {
+  getLockedPhaseIds,
+  isPhaseDated,
+  reflowPhaseDates,
+} from './services/decision/utils/phaseReorder';
 export {
   getPhaseProposalTemplate,
   getPhaseRubricTemplate,
   resolvePhaseTemplate,
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
+export {
+  hasAboutText,
+  hasViewableOverviewBody,
+} from './services/decision/utils/aboutText';
+export {
+  PROCESS_NOUNS,
+  type ProcessNoun,
+  type ProcessNounStage,
+  getInstanceProcessNoun,
+  getProcessNoun,
+  getProcessType,
+} from './services/decision/utils/processNoun';
+export {
+  type ProposalFieldIssue,
+  getProposalFieldIssues,
+  isProposalFormValid,
+} from './services/decision/utils/proposalFormValidity';
 export {
   attachmentSchema,
   documentContentSchema,
@@ -270,11 +327,13 @@ export {
   formatUnitAmount,
   getFieldUnit,
   getUnitLabel,
+  getVoterBudgetUnit,
   isAtMost,
   isSameUnit,
   getFieldAmount,
   sumAmounts,
 } from './services/decision/fieldUnit';
+export { readProposalTemplate } from './services/decision/readProposalTemplate';
 export { assembleProposalData } from './services/decision/assembleProposalData';
 export { relaxLocationCategoryRequirement } from './services/decision/relaxLocationCategoryRequirement';
 export {
@@ -338,12 +397,14 @@ export {
   RESULTS_DISPLAYS,
   phaseReviewSettingsSchema,
   type PhaseReviewSettings,
+  type PhaseRulesSectionPatch,
   type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,
   type VoterEnrolmentRule,
 } from './services/decision/schemas/types';
 export {
+  developPlaceholderSchema,
   isLastPhase,
   type PhaseSettingsSchema,
 } from './services/decision/schemas/instanceData';
@@ -384,6 +445,19 @@ export {
   listProposalCommentsSchema,
   type ListProposalCommentsInput,
 } from './services/posts/schemas';
+
+export {
+  EXTERNAL_BALLOT_BLOCKERS,
+  externalBallotBatchSummarySchema,
+  externalBallotOptionsSchema,
+  createExternalBallotBatchInputSchema,
+  createdExternalBallotBatchSchema,
+  getExternalBallotOptionsInputSchema,
+  getExternalBallotPreviewInputSchema,
+  listExternalBallotBatchesInputSchema,
+  type ExternalBallotBlocker,
+} from './services/decision/externalBallotBatches/schemas';
+export { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './services/decision/externalBallotBatches/constants';
 
 // Translation constants (no server dependencies)
 import { SUPPORTED_LOCALES } from './services/translation/locales';

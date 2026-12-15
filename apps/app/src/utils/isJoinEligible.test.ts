@@ -14,6 +14,7 @@ const makeUser = (overrides: Partial<CommonUser>): CommonUser => ({
   tos: null,
   privacy: null,
   createdAt: new Date().toISOString(),
+  locale: null,
   isAnonymous: false,
   isNetworkMember: false,
   ...overrides,

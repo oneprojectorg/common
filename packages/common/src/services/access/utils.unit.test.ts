@@ -1,6 +1,16 @@
+import {
+  type NormalizedRole,
+  checkPermission,
+  collapseRoles,
+} from 'access-zones';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { getNormalizedRoles, pickEffectivePermissionRows } from './utils';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  pickEffectivePermissionRows,
+} from './utils';
 
 type Row = {
   accessZoneId: string;
@@ -176,5 +186,125 @@ describe('getNormalizedRoles', () => {
     expect(
       getNormalizedRoles([{ accessRole: { id: 'role-2', name: 'Empty' } }]),
     ).toEqual([{ id: 'role-2', name: 'Empty', access: {} }]);
+  });
+});
+
+describe('getNormalizedDirectPermissions', () => {
+  const zoneName = fc.constantFrom('profile', 'decisions', 'admin');
+  // A row that grants nothing is its own case, and a plain integer is almost
+  // never 0.
+  const bitfield = fc.oneof(
+    { weight: 1, arbitrary: fc.constant(0) },
+    { weight: 4, arbitrary: fc.integer({ min: 0, max: 2 ** 31 - 1 }) },
+  );
+  const directRows = fc.array(
+    fc.record({
+      permission: bitfield,
+      accessZone: fc.record({ name: zoneName }),
+    }),
+  );
+  const roles = fc.array(
+    fc.record({
+      id: fc.uuid(),
+      name: fc.string(),
+      access: fc.dictionary(zoneName, bitfield),
+    }),
+  );
+
+  const unionOfBits = (
+    memberRoles: NormalizedRole[],
+    rows: Array<{ permission: number; accessZone: { name: string } }>,
+  ): Record<string, number> => {
+    const bits: Record<string, number> = {};
+    for (const role of memberRoles) {
+      for (const [zone, permission] of Object.entries(role.access)) {
+        bits[zone] = (bits[zone] ?? 0) | permission;
+      }
+    }
+    for (const row of rows) {
+      bits[row.accessZone.name] =
+        (bits[row.accessZone.name] ?? 0) | row.permission;
+    }
+    return bits;
+  };
+
+  const withoutEmptyZones = (bits: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(bits).filter(([, permission]) => permission !== 0),
+    );
+
+  it('folds rows for several zones into one grant with no id or name', () => {
+    expect(
+      getNormalizedDirectPermissions([
+        { permission: 64, accessZone: { name: 'decisions' } },
+        { permission: 2, accessZone: { name: 'profile' } },
+        { permission: 0, accessZone: { name: 'admin' } },
+      ]),
+    ).toEqual([{ access: { decisions: 64, profile: 2 } }]);
+  });
+
+  it('returns one entry holding the union of the bits per zone, and none when no row grants a bit', () => {
+    fc.assert(
+      fc.property(directRows, (rows) => {
+        const granted = withoutEmptyZones(unionOfBits([], rows));
+        const entries = getNormalizedDirectPermissions(rows);
+
+        expect(entries).toHaveLength(Object.keys(granted).length > 0 ? 1 : 0);
+        expect(entries.every((entry) => !('id' in entry))).toBe(true);
+        expect(collapseRoles(entries)).toEqual(granted);
+      }),
+      // Rows that all grant nothing come up in about 1 run in 40.
+      { numRuns: 300 },
+    );
+  });
+
+  it('lets a member do exactly what the bits of their roles and direct rows cover', () => {
+    fc.assert(
+      fc.property(
+        roles,
+        directRows,
+        fc.dictionary(zoneName, bitfield),
+        (memberRoles, rows, needed) => {
+          const held = unionOfBits(memberRoles, rows);
+          const isCovered = Object.entries(needed).every(
+            ([zone, bits]) => ((held[zone] ?? 0) & bits) === bits,
+          );
+
+          expect(
+            checkPermission(needed, [
+              ...memberRoles,
+              ...getNormalizedDirectPermissions(rows),
+            ]),
+          ).toBe(isCovered);
+        },
+      ),
+    );
+  });
+
+  it('never takes away what the roles of the member grant', () => {
+    fc.assert(
+      fc.property(
+        roles,
+        directRows,
+        fc.dictionary(zoneName, bitfield),
+        (memberRoles, rows, mask) => {
+          const roleBits = unionOfBits(memberRoles, []);
+          const needed = Object.fromEntries(
+            Object.entries(roleBits).map(([zone, bits]) => [
+              zone,
+              bits & (mask[zone] ?? bits),
+            ]),
+          );
+
+          expect(checkPermission(needed, memberRoles)).toBe(true);
+          expect(
+            checkPermission(needed, [
+              ...memberRoles,
+              ...getNormalizedDirectPermissions(rows),
+            ]),
+          ).toBe(true);
+        },
+      ),
+    );
   });
 });

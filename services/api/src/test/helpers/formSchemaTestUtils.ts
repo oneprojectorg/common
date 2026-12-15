@@ -1,9 +1,18 @@
 import { mockCollab } from '@op/collab/testing';
-import { db, eq } from '@op/db/client';
-import { formSchemas, proposals } from '@op/db/schema';
+import { type ProposalTemplateSchema, getInstancePhases } from '@op/common';
+import { loadPhaseRows, setPhaseProposalForm } from '@op/common/testing';
+import { db, eq, sql } from '@op/db/client';
+import {
+  ProcessPhaseFormSchemaType,
+  formSchemas,
+  processInstances,
+  processPhaseFormSchemas,
+  processPhases,
+  proposals,
+} from '@op/db/schema';
 
 /** The instance template: requires a summary, knows nothing of a ballot description. */
-export const instanceTemplate = {
+export const instanceTemplate: ProposalTemplateSchema = {
   type: 'object',
   required: ['title', 'summary'],
   'x-field-order': ['title', 'summary'],
@@ -14,7 +23,7 @@ export const instanceTemplate = {
 };
 
 /** A form schema row's schema: requires a ballot description, has no summary. */
-export const entrySchema = {
+export const entrySchema: ProposalTemplateSchema = {
   type: 'object',
   required: ['title', 'ballotDescription'],
   'x-field-order': ['title', 'ballotDescription'],
@@ -41,6 +50,121 @@ export async function insertFormSchema(values: {
   }
   return row;
 }
+
+export const loadPhaseFormLinks = (processPhaseId: string) =>
+  db.query.processPhaseFormSchemas.findMany({
+    where: { processPhaseId },
+    columns: { formSchemaId: true, type: true },
+  });
+
+/** Links one more proposal form to a phase and keeps its other links. */
+export const insertPhaseFormLink = async ({
+  instanceId,
+  phaseId,
+  formSchemaId,
+}: {
+  instanceId: string;
+  phaseId: string;
+  formSchemaId: string;
+}) => {
+  await db.insert(processPhaseFormSchemas).values({
+    processPhaseId: await getPhaseRowId({ instanceId, phaseId }),
+    formSchemaId,
+    type: ProcessPhaseFormSchemaType.PROPOSAL,
+  });
+};
+
+/** Writes a `formSchemaId` key into a phase row's data, as rows written before the link table hold it. */
+export const setStalePhaseFormKey = async ({
+  instanceId,
+  phaseId,
+  formSchemaId,
+}: {
+  instanceId: string;
+  phaseId: string;
+  formSchemaId: string;
+}) => {
+  await db
+    .update(processPhases)
+    .set({
+      data: sql`${processPhases.data} || ${JSON.stringify({ formSchemaId })}::jsonb`,
+    })
+    .where(eq(processPhases.id, await getPhaseRowId({ instanceId, phaseId })));
+};
+
+const getPhaseRowId = async ({
+  instanceId,
+  phaseId,
+}: {
+  instanceId: string;
+  phaseId: string;
+}) => {
+  const row = (await loadPhaseRows(instanceId)).find(
+    ({ data, slug }) => (data.phaseId ?? slug) === phaseId,
+  );
+  if (!row) {
+    throw new Error(`Instance ${instanceId} has no row for phase ${phaseId}`);
+  }
+  return row.id;
+};
+
+/** Links a form schema row to the instance's current phase as its proposal form, as a setup script does. */
+export const setCurrentPhaseFormSchema = async (
+  instanceId: string,
+  formSchemaId: string,
+) => {
+  const { currentStateId } = await loadCurrentPhase(instanceId);
+  await setPhaseFormSchema({
+    instanceId,
+    phaseId: currentStateId,
+    formSchemaId,
+  });
+};
+
+/** Links a form schema row to a phase as its proposal form, in place of its current one. */
+export const setPhaseFormSchema = async ({
+  instanceId,
+  phaseId,
+  formSchemaId,
+}: {
+  instanceId: string;
+  phaseId: string;
+  formSchemaId: string;
+}) => {
+  await setPhaseProposalForm({
+    processPhaseId: await getPhaseRowId({ instanceId, phaseId }),
+    formSchemaId,
+  });
+};
+
+/** Points the current blob phase of a decision with no phase rows at a form, as data written before the link table holds it. */
+export const setCurrentBlobPhaseFormSchema = async (
+  instanceId: string,
+  formSchemaId: string,
+) => {
+  const { instanceData, currentStateId } = await loadCurrentPhase(instanceId);
+  const phases = getInstancePhases(instanceData).map((phase) =>
+    phase.phaseId === currentStateId ? { ...phase, formSchemaId } : phase,
+  );
+  await db
+    .update(processInstances)
+    .set({ instanceData: { ...instanceData, phases } })
+    .where(eq(processInstances.id, instanceId));
+};
+
+const loadCurrentPhase = async (instanceId: string) => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: instanceId },
+    columns: { instanceData: true, currentStateId: true },
+  });
+  if (!instance?.instanceData || !instance.currentStateId) {
+    throw new Error(`Instance ${instanceId} has no current phase`);
+  }
+  return {
+    instanceData: instance.instanceData,
+    currentStateId: instance.currentStateId,
+  };
+};
 
 /** Points a proposal at a form schema row, as a manual insert would. */
 export async function attachFormSchema(

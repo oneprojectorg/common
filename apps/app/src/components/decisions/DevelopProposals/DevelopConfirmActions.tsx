@@ -25,9 +25,11 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, Suspense, useEffect, useState } from 'react';
-import { LuCircleCheck, LuX } from 'react-icons/lu';
+import { LuCircleCheck } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
+
+import { DialogCloseButton } from '@/components/DialogCloseButton';
 
 import { type DevelopSourcesInput, isSourceAdvancing } from './developSources';
 import { getHttpStatus } from './getHttpStatus';
@@ -359,26 +361,6 @@ function ConfirmSelectionsDescription({
         notAdvancedCount: sources.length - advancingCount,
       })}
     </DialogDescription>
-  );
-}
-
-/** The built-in close button's label is not translated, so this one replaces it. */
-function DialogCloseButton() {
-  const t = useTranslations();
-
-  return (
-    <DialogClose
-      render={
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('Close')}
-          className="fixed end-4 top-4 z-20 opacity-70 hover:bg-transparent hover:opacity-100 sm:absolute"
-        />
-      }
-    >
-      <LuX aria-hidden />
-    </DialogClose>
   );
 }
 

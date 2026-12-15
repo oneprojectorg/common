@@ -8,6 +8,7 @@ import {
   assertUploadedStorageObject,
 } from '../../utils/storage';
 import { getStorageObjectByPath } from '../../utils/storageObject';
+import { invalidateProfileCaches } from './invalidateProfileCaches';
 import {
   type ProfileImageType,
   assertProfileImageAccess,
@@ -94,6 +95,8 @@ export async function saveProfileImage({
         .where(eq(users.authUserId, user.id));
     }
   });
+
+  await invalidateProfileCaches({ profileId });
 
   return { storagePath, hadPreviousImage };
 }

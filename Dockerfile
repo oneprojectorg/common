@@ -15,9 +15,6 @@ RUN apt-get update && apt-get install -y \
     xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-# Enable corepack and install the exact pnpm version used in the monorepo
-RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
-
 # Install Supabase CLI via the official binary (npm global install is not supported)
 # NOTE: The supabase service container requires Docker socket passthrough so
 # the CLI can manage its own Docker containers. In docker-compose.yml, add:
@@ -41,6 +38,11 @@ WORKDIR /app
 # ── Dependency layer (cached until lockfile or package.json files change) ──
 # Copy root manifests and lockfile
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY docker/npmrc ./docker/
+
+# Install the pnpm version that package.json#packageManager pins. Corepack
+# 0.34.0 and older cannot run pnpm 12, so the install does not use Corepack.
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 
 # Copy all workspace package.json files so pnpm can resolve the workspace graph
 COPY apps/app/package.json ./apps/app/
@@ -65,8 +67,9 @@ COPY services/translation/package.json ./services/translation/
 COPY services/workflows/package.json ./services/workflows/
 COPY tests/e2e/package.json ./tests/e2e/
 
-# pnpm >= 10.34.2 drops the ${...} credential from a repo .npmrc unless trusted.
-ENV NPM_CONFIG_USERCONFIG=/app/.npmrc
+# pnpm expands ${TIPTAP_PRO_TOKEN} only in user config, never in the project .npmrc.
+# At runtime the repo bind mount (.:/app) supplies the same file.
+ENV NPM_CONFIG_USERCONFIG=/app/docker/npmrc
 
 # Install all workspace dependencies using the frozen lockfile.
 # TIPTAP_PRO_TOKEN is passed as a build secret (mounted at /run/secrets/tiptap_token)

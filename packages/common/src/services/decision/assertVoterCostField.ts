@@ -1,35 +1,51 @@
-import { ValidationError } from '../../utils';
-import { getFieldUnit } from './fieldUnit';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
-import type { DecisionInstanceData } from './schemas/instanceData';
-import { getVoterCostField, getVoterBudget } from './utils/phaseSettings';
+import type { DbClient } from '@op/db/client';
 
-// Every phase with a voter budget must charge from a template field that has a unit.
-export async function assertVoterCostField({
-  instanceData,
-  processId,
-}: {
+import { ValidationError } from '../../utils';
+import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
+import type { DecisionInstanceData } from './schemas/instanceData';
+import { getVoterBudget, getVoterCostField } from './utils/phaseSettings';
+
+type VoterBudgetInstance = {
   instanceData: DecisionInstanceData;
   processId: string | null;
-}): Promise<void> {
-  const capped = instanceData.phases.filter(
-    (phase) => getVoterBudget(phase) !== undefined,
-  );
+};
 
-  if (capped.length === 0) {
+// Every phase with a voter budget must charge from a template field that has a unit.
+export async function assertVoterCostField(
+  instance: VoterBudgetInstance,
+): Promise<void> {
+  await Promise.all(
+    instance.instanceData.phases.map((phase) =>
+      assertPhaseVoterCostField({ ...instance, phaseId: phase.phaseId }),
+    ),
+  );
+}
+
+export async function assertPhaseVoterCostField({
+  instanceData,
+  processId,
+  phaseId,
+  db,
+}: VoterBudgetInstance & { phaseId: string; db?: DbClient }): Promise<void> {
+  const phase = instanceData.phases.find(
+    (candidate) => candidate.phaseId === phaseId,
+  );
+  if (!phase || getVoterBudget(phase) === undefined) {
     return;
   }
 
-  const template = await resolveProposalTemplate(instanceData, processId);
+  const voterCostField = getVoterCostField(phase);
+  const unit = await resolveVoterBudgetUnit({
+    instance: { instanceData, processId, phases: instanceData.phases },
+    phaseId,
+    voterCostField,
+    db,
+  });
 
-  for (const phase of capped) {
-    const voterCostField = getVoterCostField(phase);
-
-    if (!getFieldUnit(template?.properties?.[voterCostField])) {
-      throw new ValidationError(
-        `A voter budget charges from "${voterCostField}", which is not a money field or a numeric field with a unit on the proposal template.`,
-        { voterCostField: 'Must name a priced field on the proposal template' },
-      );
-    }
+  if (!unit) {
+    throw new ValidationError(
+      `A voter budget charges from "${voterCostField}", which is not a money field or a numeric field with a unit on the proposal template.`,
+      { voterCostField: 'Must name a priced field on the proposal template' },
+    );
   }
 }

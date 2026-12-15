@@ -19,7 +19,7 @@ import {
 } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
 import { normalizeBudget } from './proposalDataSchema';
-import { readProposalTemplate } from './resolveProposalTemplate';
+import { readProposalTemplate } from './readProposalTemplate';
 import {
   type ResultNotificationMessages,
   type ResultNotificationOutcome,

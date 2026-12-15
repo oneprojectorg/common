@@ -19,7 +19,6 @@ import { links } from './links.sql';
 import { locations } from './locations.sql';
 import { organizationUsers } from './organizationUsers.sql';
 import { profiles } from './profiles.sql';
-import { projects } from './projects.sql';
 import { organizationRelationships } from './relationships.sql';
 import { taxonomyTerms } from './taxonomies.sql';
 
@@ -72,7 +71,6 @@ export const organizations = pgTable(
 export const organizationsRelations = relations(
   organizations,
   ({ many, one }) => ({
-    projects: many(projects),
     links: many(links),
     profile: one(profiles, {
       fields: [organizations.profileId],

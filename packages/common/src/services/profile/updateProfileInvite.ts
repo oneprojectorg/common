@@ -1,4 +1,4 @@
-import { and, db, eq, isNull } from '@op/db/client';
+import { and, db, eq, isNull, sql } from '@op/db/client';
 import { profileInvites } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
@@ -8,6 +8,7 @@ import { assertProfileAdmin } from '../assert';
 /**
  * Update a pending profile invite's role.
  * Only admins of the profile can update invites.
+ * Assigning a role clears `metadata.permissions`.
  */
 export const updateProfileInvite = async ({
   inviteId,
@@ -53,7 +54,10 @@ export const updateProfileInvite = async ({
   // Update the invite
   const [updated] = await db
     .update(profileInvites)
-    .set({ accessRoleId })
+    .set({
+      accessRoleId,
+      metadata: sql`nullif(coalesce(${profileInvites.metadata}, '{}'::jsonb) - 'permissions', '{}'::jsonb)`,
+    })
     .where(
       and(eq(profileInvites.id, inviteId), isNull(profileInvites.acceptedOn)),
     )

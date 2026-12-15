@@ -88,6 +88,20 @@ export async function findVoterEnrolment({
   return (await findRow(processInstanceId, profileId)) ?? null;
 }
 
+export async function findVoterEnrolmentWithTerm({
+  processInstanceId,
+  authUserId,
+}: EnrolmentKey): Promise<
+  (DecisionVoterEnrolment & { taxonomyTerm: { label: string } | null }) | null
+> {
+  const profileId = await getIndividualProfileId(authUserId);
+  const row = await db.query.decisionVoterEnrolments.findFirst({
+    where: { processInstanceId, profileId },
+    with: { taxonomyTerm: { columns: { label: true } } },
+  });
+  return row ?? null;
+}
+
 export async function startVoterEnrolment({
   processInstanceId,
   authUserId,

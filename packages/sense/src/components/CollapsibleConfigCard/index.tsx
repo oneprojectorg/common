@@ -79,8 +79,9 @@ function CollapsibleConfigCard({
   const headerContent = (
     <>
       <span
+        dir="auto"
         className={cn(
-          'truncate text-base font-strong',
+          'truncate text-base font-strong ltr:text-left rtl:text-right',
           !locked && isCollapsible && 'group-hover/config-card:underline',
         )}
       >

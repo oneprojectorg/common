@@ -24,6 +24,8 @@ export default defineConfig({
           environment: 'node',
           globals: true,
           setupFiles: ['./testing/unitSetup.ts'],
+          // A new worker for each file cost more than the tests themselves.
+          isolate: false,
         },
       },
       {

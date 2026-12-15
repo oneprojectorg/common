@@ -43,10 +43,18 @@ export {
 export type { ProfileUser } from './tables/profileUsers.sql';
 
 export {
+  profileUserPermissionsOnAccessZones,
+  type ProfileUserPermissionOnAccessZone,
+} from './tables/profileUserPermissions.sql';
+
+export {
   profileInvites,
   profileInvitesRelations,
 } from './tables/profileInvites.sql';
-export type { ProfileInvite } from './tables/profileInvites.sql';
+export type {
+  ProfileInvite,
+  ProfileInviteMetadata,
+} from './tables/profileInvites.sql';
 
 export {
   posts,
@@ -113,7 +121,7 @@ export {
   profilesRelations,
 } from './tables/profiles.sql';
 export type { Profile } from './tables/profiles.sql';
-export { projects, projectsRelations } from './tables/projects.sql';
+export { projects } from './tables/projects.sql';
 export {
   organizationRelationships,
   organizationRelationshipsRelations,
@@ -122,7 +130,11 @@ export {
   ProfileRelationshipType,
   profileRelationshipTypeEnum,
 } from './tables/relationships.sql';
-export { users, usersRelations } from './tables/users.sql';
+export {
+  notificationCategories,
+  users,
+  usersRelations,
+} from './tables/users.sql';
 export type {
   CommonUser,
   NotificationCategory,
@@ -160,6 +172,12 @@ export type { Proposal, ProposalCategory } from './tables/proposals.sql';
 
 export { formSchemas } from './tables/formSchemas.sql';
 export type { FormSchema } from './tables/formSchemas.sql';
+export {
+  ProcessPhaseFormSchemaType,
+  processPhaseFormSchemaTypeEnum,
+  processPhaseFormSchemas,
+} from './tables/processPhaseFormSchemas.sql';
+export type { ProcessPhaseFormSchema } from './tables/processPhaseFormSchemas.sql';
 
 export {
   proposalRelationships,
@@ -226,6 +244,11 @@ export { decisionChatSessions } from './tables/decisionChatSessions.sql';
 export type { DecisionChatSession } from './tables/decisionChatSessions.sql';
 export { decisionVoterEnrolments } from './tables/decisionVoterEnrolments.sql';
 export type { DecisionVoterEnrolment } from './tables/decisionVoterEnrolments.sql';
+export { decisionExternalBallotBatches } from './tables/decisionExternalBallotBatches.sql';
+export type {
+  ExternalBallotBatch,
+  ExternalBallotBatchSnapshot,
+} from './tables/decisionExternalBallotBatches.sql';
 export { decisionsVoteDrafts } from './tables/decisions_vote_drafts.sql';
 export type { DecisionsVoteDraft } from './tables/decisions_vote_drafts.sql';
 export { decisionsVoteDraftProposals } from './tables/decisions_vote_draft_proposals.sql';
@@ -298,3 +321,15 @@ export {
   contentTranslations,
   type ContentTranslation,
 } from './tables/contentTranslations.sql';
+
+export { eventOutbox } from './tables/eventOutbox.sql';
+export type { EventOutbox, NewEventOutbox } from './tables/eventOutbox.sql';
+export { activities } from './tables/activities.sql';
+export type { Activity, NewActivity } from './tables/activities.sql';
+export { notifications } from './tables/notifications.sql';
+export type { NewNotification, Notification } from './tables/notifications.sql';
+export { notificationDeliveries } from './tables/notificationDeliveries.sql';
+export type {
+  NewNotificationDelivery,
+  NotificationDelivery,
+} from './tables/notificationDeliveries.sql';

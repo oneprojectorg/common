@@ -1,6 +1,11 @@
 import { db } from '@op/db/client';
-import { processInstances } from '@op/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import {
+  ProcessPhaseFormSchemaType,
+  processInstances,
+  processPhaseFormSchemas,
+  processPhases,
+} from '@op/db/schema';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { getInstancePhases } from '../../src';
 import {
@@ -10,6 +15,47 @@ import {
 
 export const loadPhaseRows = (processInstanceId: string) =>
   listPhases({ db, processInstanceId });
+
+/** Reads the `formSchemaId` key each phase row stores in its data, in phase order; readers drop the key, so only a raw read sees it. */
+export const loadStoredPhaseFormKeys = async (
+  processInstanceId: string,
+): Promise<(string | null)[]> => {
+  const rows = await db
+    .select({
+      formSchemaId: sql<
+        string | null
+      >`${processPhases.data} ->> 'formSchemaId'`,
+    })
+    .from(processPhases)
+    .where(eq(processPhases.processInstanceId, processInstanceId))
+    .orderBy(processPhases.sortOrder);
+  return rows.map(({ formSchemaId }) => formSchemaId);
+};
+
+/** Replaces the proposal form link of a phase row. */
+export const setPhaseProposalForm = async ({
+  processPhaseId,
+  formSchemaId,
+}: {
+  processPhaseId: string;
+  formSchemaId: string;
+}): Promise<void> => {
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(processPhaseFormSchemas)
+      .where(
+        and(
+          eq(processPhaseFormSchemas.processPhaseId, processPhaseId),
+          eq(processPhaseFormSchemas.type, ProcessPhaseFormSchemaType.PROPOSAL),
+        ),
+      );
+    await tx.insert(processPhaseFormSchemas).values({
+      processPhaseId,
+      formSchemaId,
+      type: ProcessPhaseFormSchemaType.PROPOSAL,
+    });
+  });
+};
 
 // TODO: remove when instanceData.phases is dropped.
 export const emptyBlobPhases = (instanceId: string) =>

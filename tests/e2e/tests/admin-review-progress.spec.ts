@@ -73,8 +73,7 @@ test.describe('Admin review progress', () => {
     const template = await getSeededTemplate();
 
     // No admin access from the factory: the whole point of the test is a role
-    // whose decisions bitfield omits REVIEW, and the seeded global Admin role
-    // carries the profile ADMIN bit that would bypass it.
+    // whose decisions bitfield omits REVIEW.
     const instance = await createDecisionInstance({
       processId: template.id,
       ownerProfileId: org.organizationProfile.id,

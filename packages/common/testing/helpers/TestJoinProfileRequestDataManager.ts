@@ -8,7 +8,7 @@ import {
 } from '@op/db/schema';
 import { inArray } from 'drizzle-orm';
 
-import { supabaseTestAdminClient } from '../supabase';
+import { deleteTestAuthUser } from '../supabase';
 
 /**
  * Test Join Profile Request Data Manager
@@ -155,7 +155,7 @@ export class TestJoinProfileRequestDataManager {
         await db.delete(profiles).where(eq(profiles.id, userRecord.profileId));
       }
 
-      await supabaseTestAdminClient?.auth.admin.deleteUser(authUserId);
+      await deleteTestAuthUser(authUserId);
     }
   }
 }

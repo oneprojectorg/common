@@ -7,10 +7,13 @@ vi.mock('@op/common/src/services/profile/utils');
 // A spy here, not in a test file: a per-file vi.mock misses modules an earlier file cached.
 vi.mock('@op/common/src/services/decision/onPhaseAdvanced', { spy: true });
 vi.mock('@op/analytics/client', async () => {
-  const { mockGetAllFlags } = await import('./mocks/posthog');
+  const { mockAlias, mockCapture, mockFlush, mockGetAllFlags } =
+    await import('./mocks/posthog');
   return {
     default: () => ({
-      capture() {},
+      capture: mockCapture,
+      alias: mockAlias,
+      flush: mockFlush,
       identify() {},
       getAllFlags: mockGetAllFlags,
       async shutdown() {},
@@ -31,10 +34,17 @@ vi.mock('next/server', () => ({
     delete: vi.fn(),
   }),
 }));
-vi.mock(
-  '@op/logging',
-  async () => (await import('./mocks/logging')).loggingMock,
-);
+vi.mock('@op/logging', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@op/logging')>();
+  const { loggingMock } = await import('./mocks/logging');
+  return {
+    ...loggingMock,
+    extractTraceContext: actual.extractTraceContext,
+    injectTraceContext: actual.injectTraceContext,
+    markSpanFailed: actual.markSpanFailed,
+    withSpan: actual.withSpan,
+  };
+});
 
 // Test environment configuration for isolated test Supabase instance
 // These values are defined in testing/vitest.ts and injected via process.env
@@ -59,6 +69,8 @@ const mockPlatformAdminEmails = {
     return email.toLowerCase().endsWith('@oneproject.org');
   },
 };
+
+vi.mock('@op/cache', async () => (await import('./mocks/cache')).cacheMock());
 
 // Mock the event system to avoid Inngest API calls in tests
 vi.mock('@op/events', async () =>

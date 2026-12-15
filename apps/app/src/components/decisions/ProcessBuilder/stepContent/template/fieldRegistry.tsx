@@ -21,6 +21,8 @@ import { FieldConfigText } from './FieldConfigText';
 export interface FieldConfigProps {
   field: FieldView;
   fieldSchema: XFormatPropertySchema;
+  /** Left out by the old builder, where the config checks its values as they are typed. */
+  saveTimeErrors?: { shown: readonly TranslationKey[] | undefined };
   onUpdateJsonSchema: (updates: Partial<XFormatPropertySchema>) => void;
 }
 

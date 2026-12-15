@@ -1,0 +1,62 @@
+import { invalidate } from '@op/cache';
+import { db, eq } from '@op/db/client';
+import { users } from '@op/db/schema';
+
+import { NotFoundError, ValidationError } from '../../utils/error';
+import {
+  type SupportedLocale,
+  isSupportedLocale,
+} from '../translation/locales';
+
+const DEFAULT_LOCALE: SupportedLocale = 'en';
+
+export const getUserLocale = async ({
+  authUserId,
+}: {
+  authUserId: string;
+}): Promise<SupportedLocale> => {
+  const row = await db.query.users.findFirst({
+    where: { authUserId },
+    columns: { locale: true },
+  });
+
+  if (!row) {
+    throw new NotFoundError('User');
+  }
+
+  // The column is varchar, so a value stored before a locale was dropped from
+  // SUPPORTED_LOCALES can be out of the union; degrade it to the default.
+  // Note the asymmetry: userEncoder serves null ("not chosen") so account
+  // reads let the client negotiate, while server-side callers of this op
+  // (emails, SMS) need a concrete locale and get 'en'.
+  return row.locale && isSupportedLocale(row.locale)
+    ? row.locale
+    : DEFAULT_LOCALE;
+};
+
+export const setUserLocale = async ({
+  authUserId,
+  locale,
+}: {
+  authUserId: string;
+  locale: string;
+}): Promise<SupportedLocale> => {
+  if (!isSupportedLocale(locale)) {
+    throw new ValidationError(`Unsupported locale: ${locale}`);
+  }
+
+  const [updated] = await db
+    .update(users)
+    .set({ locale })
+    .where(eq(users.authUserId, authUserId))
+    .returning({ locale: users.locale });
+
+  if (!updated) {
+    throw new NotFoundError('User');
+  }
+
+  // getMyAccount serves the users row from the user cache.
+  await invalidate({ type: 'user', params: [authUserId] });
+
+  return locale;
+};

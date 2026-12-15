@@ -1,0 +1,37 @@
+'use client';
+
+import {
+  type ReactNode,
+  type RefObject,
+  createContext,
+  use,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+type AboutDraft = {
+  /** Whether the draft About editor holds text; undefined until the admin edits it. */
+  hasText: boolean | undefined;
+  setHasText: (hasText: boolean | undefined) => void;
+  /** Sends an About edit still waiting out its save delay. */
+  flushRef: RefObject<(() => void) | null>;
+};
+
+const AboutDraftContext = createContext<AboutDraft | null>(null);
+
+export function AboutDraftProvider({ children }: { children: ReactNode }) {
+  const [hasText, setHasText] = useState<boolean>();
+  const flushRef = useRef<(() => void) | null>(null);
+  const value = useMemo(() => ({ hasText, setHasText, flushRef }), [hasText]);
+
+  return <AboutDraftContext value={value}>{children}</AboutDraftContext>;
+}
+
+export function useAboutDraft() {
+  const aboutDraft = use(AboutDraftContext);
+  if (!aboutDraft) {
+    throw new Error('useAboutDraft must be used inside AboutDraftProvider');
+  }
+  return aboutDraft;
+}

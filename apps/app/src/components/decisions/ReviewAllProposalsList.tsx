@@ -11,7 +11,6 @@ import { Suspense, useMemo } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { CategoryFilterSelect } from './CategoryFilterSelect';
-import { ExportProposalsButton } from './ExportProposalsButton';
 import {
   FilterBarActions,
   FilterBarEnd,
@@ -35,6 +34,7 @@ import {
   useProposalsLoaderRenderProps,
 } from './ProposalsList';
 import { ProposalsLoadError } from './ProposalsLoadError';
+import { ReviewProposalsExportAction } from './ReviewProposalsExportAction';
 import { StickyFilterBar } from './StickyFilterBar';
 import {
   ProposalReviewDecorationProvider,
@@ -101,6 +101,7 @@ export function ReviewAllProposalsList({
         <Suspense fallback={<ReviewAllProposalsSkeleton />}>
           <ReviewAllProposalsLoader
             processInstanceId={processInstanceId}
+            phaseId={currentPhase.phaseId}
             decisionSlug={decisionSlug}
             canExport={Boolean(access?.admin)}
             opensInSheet={Boolean(access?.admin)}
@@ -123,6 +124,7 @@ function ReviewAllProposalsSkeleton() {
 
 interface ReviewAllProposalsLoaderProps {
   processInstanceId: string;
+  phaseId: string;
   decisionSlug: string;
   canExport: boolean;
   opensInSheet: boolean;
@@ -176,6 +178,7 @@ function ReviewAllProposalsLoader(props: ReviewAllProposalsLoaderProps) {
 
 function ReviewAllProposalsContent({
   processInstanceId,
+  phaseId,
   decisionSlug,
   canExport,
   opensInSheet,
@@ -268,9 +271,10 @@ function ReviewAllProposalsContent({
           />
           {canExport && exportEnabled && (
             <FilterBarActions>
-              <ExportProposalsButton
+              <ReviewProposalsExportAction
                 processInstanceId={processInstanceId}
-                isListEmpty={totalProposalCount === 0}
+                phaseId={phaseId}
+                proposalCount={totalProposalCount}
               />
             </FilterBarActions>
           )}

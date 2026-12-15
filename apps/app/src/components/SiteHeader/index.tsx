@@ -13,9 +13,10 @@ import { Link, useTranslations } from '@/lib/i18n';
 
 import { CommonLogo } from '../CommonLogo';
 import ErrorBoundary from '../ErrorBoundary';
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SearchInput } from '../SearchInput';
-import { CreateMenu } from './CreateMenu';
+import { NewProcessButton } from './NewProcessButton';
+import { NotificationsMenu } from './NotificationsMenu';
 import { UserAvatarMenu } from './UserAvatarMenu';
 
 export { UserAvatarMenu };
@@ -51,15 +52,16 @@ export const HeaderUserMenu = ({ className }: { className?: string }) => {
 
 /**
  * Right-side header actions. Creating and the account menu are authed
- * features; signed-out visitors only get the locale chooser.
+ * features; signed-out and anonymous visitors get the locale chooser.
  */
 const HeaderActions = () => {
   const { user } = useUser();
 
   return (
     <ClientOnly>
-      {user && <CreateMenu />}
-      <LocaleChooser />
+      {user && <NewProcessButton />}
+      {user && !user.isAnonymous && <NotificationsMenu />}
+      <VisitorLocaleChooser />
       {user && <HeaderAccountMenu />}
     </ClientOnly>
   );

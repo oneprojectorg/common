@@ -23,6 +23,9 @@ export const getOrganizationRouter = router({
         type: 'organization',
         params: [slug],
         fetch: () => getOrganization({ slug }),
+        options: {
+          skipMemCache: true,
+        },
       });
 
       return organizationsWithProfileEncoder.parse(result);

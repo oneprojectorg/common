@@ -1,25 +1,54 @@
 import {
-  SMS_COMMAND_ACK_MESSAGE,
+  captureSmsEvent,
+  captureSmsSignupAlias,
+  flushSmsAnalytics,
+  smsAnalyticsDistinctId,
+} from '@op/analytics/sms';
+import { incrementWithStatus } from '@op/cache';
+import {
+  composeSmsCommandListReply,
+  composeSmsCommandReply,
   extractSmsCode,
+  findDecisionPhoneNumber,
   getPhoneSignupState,
+  getUserLocale,
   isCarrierKeyword,
   isServerFeatureEnabled,
   parseCarrierKeyword,
   parseProposalCodes,
   parseSmsCommand,
   parseTwilioInboundMessage,
+  prepareSmsCommand,
+  type SupportedLocale,
   safeParsePhoneNumber,
+  smsCommandAckMessage,
   verifyTwilioWebhookSignature,
 } from '@op/common';
-import { SMS_COMMANDS_FEATURE_FLAG, type SmsKeyword } from '@op/core/sms';
+import {
+  SMS_COMMANDS_FEATURE_FLAG,
+  SMS_RATE_LIMIT_PER_NUMBER,
+  SMS_RATE_LIMIT_WINDOW_SECONDS,
+  type SmsKeyword,
+} from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
+import { waitUntil } from '@vercel/functions';
 
 const EMPTY_TWIML = '<Response></Response>';
-// Every command reply, the quick help's included, crosses several Inngest
-// invocations and arrives seconds later; the help exemption is deliberate.
-const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
-const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
+// Command replies arrive seconds later through Inngest; these two are fixed
+// text, so they skip the ack.
+const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'info-help',
+  'language',
+]);
+
+const TRANSLATED_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'list',
+  'done',
+  'proposals',
+  'more',
+  'info',
+]);
 
 export interface TwilioInboundWebhookRequest {
   rawBody: string;
@@ -76,49 +105,318 @@ export const handleTwilioInboundWebhookRequest = async ({
       messageSid: message.messageSid,
       carrierKeyword,
     });
+    const decision = (await resolveDecisionLine(message.to))?.slug ?? null;
+    // The account is not resolved on this branch, so the sender stays a
+    // pseudonym and known_sender stays null.
+    const distinctId = smsAnalyticsDistinctId(message.from);
+    captureSmsEvent({
+      distinctId,
+      event: 'sms_inbound_received',
+      properties: {
+        decision,
+        known_sender: null,
+        carrier_keyword: carrierKeyword,
+      },
+      dedupeKey: `${message.messageSid}:sms_inbound_received`,
+    });
+    if (carrierKeyword === 'STOP') {
+      captureSmsEvent({
+        distinctId,
+        event: 'sms_opt_out',
+        properties: { decision },
+        dedupeKey: `${message.messageSid}:sms_opt_out`,
+      });
+    }
+    scheduleSmsAnalyticsFlush();
     return { status: 200, body: EMPTY_TWIML };
   }
 
   const { keyword, argument } = parseSmsCommand(message.body);
-  const authUserId = await resolveInboundAccount(message.from);
+  const [line, authUserId] = await Promise.all([
+    resolveDecisionLine(message.to),
+    resolveInboundAccount(message.from),
+  ]);
+  const decision = line?.slug ?? null;
 
-  await inngest.send({
-    id: `sms-inbound-${message.messageSid}`,
-    name: Events.smsInboundReceived.name,
-    data: {
-      from: message.from,
-      messageSid: message.messageSid,
-      code: extractSmsCode(message.body),
-      keyword,
-      argument,
-      to: message.to || null,
-      body: message.body,
-      ...(authUserId !== undefined ? { authUserId } : {}),
+  const phoneDistinctId = smsAnalyticsDistinctId(message.from);
+  if (typeof authUserId === 'string') {
+    // An existing confirmed account never runs SMS signup, so the merge that
+    // signup performs happens here: replies, receipts and opt-outs captured
+    // under the phone pseudonym join the account's person.
+    captureSmsSignupAlias({ authUserId, phoneDistinctId });
+  }
+  captureSmsEvent({
+    distinctId: typeof authUserId === 'string' ? authUserId : phoneDistinctId,
+    event: 'sms_inbound_received',
+    properties: {
+      decision,
+      known_sender: authUserId === undefined ? null : authUserId !== null,
+      carrier_keyword: null,
     },
+    dedupeKey: `${message.messageSid}:sms_inbound_received`,
   });
 
-  logger.info('Twilio inbound message received', {
-    messageSid: message.messageSid,
-  });
+  try {
+    // Every TwiML the webhook sends is an outbound message Twilio bills, so
+    // one budget covers the synchronous replies and the acknowledgments. Over
+    // budget the webhook goes quiet; the event still goes to the pipeline,
+    // whose own limiter drops the excess.
+    const withinBudget =
+      typeof authUserId === 'string' && (await allowWebhookReply(message.from));
+    // Only a member within budget can get TwiML, so only they need the
+    // reply language. A missing users row degrades to English.
+    const locale =
+      typeof authUserId === 'string' && withinBudget
+        ? await getUserLocale({ authUserId }).catch(() => 'en' as const)
+        : ('en' as const);
 
-  const slowCommand =
-    keyword !== null
-      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
-      : parseProposalCodes(message.body) !== null;
-  // When the kill switch is off or unreadable, the pipeline sends nothing, so
-  // no ack goes out. The cached read can lag a switch-off by its 60s TTL.
-  const acknowledge =
-    typeof authUserId === 'string' &&
-    slowCommand &&
-    (await isServerFeatureEnabled({
+    // A read-only command is answered here, from the webhook, as TwiML:
+    // the reply reaches the member in one HTTP exchange instead of a
+    // chain of Inngest invocations. The pipeline still answers every
+    // mutation, and every message this path returns null for.
+    const syncReply =
+      typeof authUserId === 'string' && withinBudget && line !== undefined
+        ? await answerReadCommand({
+            keyword,
+            argument,
+            body: message.body,
+            line,
+            authUserId,
+            locale,
+          })
+        : null;
+
+    if (syncReply !== null) {
+      logger.info('Twilio inbound message answered from the webhook', {
+        messageSid: message.messageSid,
+        keyword,
+      });
+      // The pipeline never runs for this message, so its parse and reply
+      // captures happen here. The reply status says TwiML was returned, not
+      // that Twilio delivered it; the dedupe uuid absorbs Twilio retries.
+      captureSmsEvent({
+        distinctId: typeof authUserId === 'string' ? authUserId : null,
+        event: 'sms_command_parsed',
+        properties: {
+          keyword: keyword ?? 'free_text',
+          has_argument: argument !== null,
+          decision,
+        },
+        dedupeKey: `${message.messageSid}:sms_command_parsed`,
+      });
+      captureSmsEvent({
+        distinctId: typeof authUserId === 'string' ? authUserId : null,
+        event: 'sms_reply_sent',
+        properties: {
+          purpose: 'answer an SMS command',
+          status: 'twiml_returned',
+          retryable: null,
+          reason: null,
+          provider_message_id: null,
+        },
+        dedupeKey: `${message.messageSid}:sms_reply_sent`,
+      });
+      return { status: 200, body: syncReply };
+    }
+
+    await inngest.send({
+      id: `sms-inbound-${message.messageSid}`,
+      name: Events.smsInboundReceived.name,
+      data: {
+        from: message.from,
+        messageSid: message.messageSid,
+        code: extractSmsCode(message.body),
+        keyword,
+        argument,
+        to: message.to || null,
+        body: message.body,
+        ...(authUserId !== undefined ? { authUserId } : {}),
+      },
+    });
+
+    logger.info('Twilio inbound message received', {
+      messageSid: message.messageSid,
+    });
+
+    const slowCommand =
+      keyword !== null
+        ? !ACK_EXEMPT_KEYWORDS.has(keyword)
+        : parseProposalCodes(message.body) !== null;
+    // When the kill switch is off or unreadable, the pipeline sends nothing,
+    // so no ack goes out. The cached read can lag a switch-off by its 60s TTL.
+    const acknowledge =
+      typeof authUserId === 'string' &&
+      withinBudget &&
+      slowCommand &&
+      (await isServerFeatureEnabled({
+        key: SMS_COMMANDS_FEATURE_FLAG,
+        distinctId: 'server',
+      }));
+
+    return {
+      status: 200,
+      body: acknowledge ? toTwiml([smsCommandAckMessage(locale)]) : EMPTY_TWIML,
+    };
+  } finally {
+    scheduleSmsAnalyticsFlush();
+  }
+};
+
+const scheduleSmsAnalyticsFlush = (): void => {
+  try {
+    waitUntil(flushSmsAnalytics());
+  } catch {}
+};
+
+// The keywords whose replies write nothing, so the webhook can answer
+// them without the pipeline. Texted proposal codes are picks; free text
+// without codes is an address or help, and only help is read-only.
+// Deliberately absent, because their writes must stay behind the
+// pipeline's per-sender queue and per-MessageSid event id:
+// - PROPOSALS and MORE retarget the chat session and advance its page
+//   cursor (a synchronous browse could land ahead of queued picks and
+//   steer them to the wrong decision; a Twilio retry could advance the
+//   cursor twice and skip a page).
+// - LIST and DONE summarize the draft through getDraftPicks, whose
+//   cleanup rewrites the draft when a picked proposal was deleted, and
+//   that rewrite can erase a concurrently queued pick.
+const READ_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'show',
+  'info',
+  'info-help',
+]);
+
+const escapeXml = (text: string): string =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+const toTwiml = (bodies: string[]): string =>
+  `<Response>${bodies
+    .map((body) => `<Message>${escapeXml(body)}</Message>`)
+    .join('')}</Response>`;
+
+// true while the sender's fixed window holds budget. `disabled` means this
+// deployment runs no Redis (local, tests), where an unmetered sync reply
+// costs nothing; a Redis that answers strangely fails closed, back to the
+// pipeline and its own limiter, so no reply is lost.
+const allowWebhookReply = async (from: string): Promise<boolean> => {
+  const counted = await incrementWithStatus({
+    key: `sms-webhook-rate/${from}`,
+    ttlSeconds: SMS_RATE_LIMIT_WINDOW_SECONDS,
+  });
+  if (counted.status === 'disabled') {
+    return true;
+  }
+  if (counted.status !== 'ok') {
+    return false;
+  }
+  if (counted.count === SMS_RATE_LIMIT_PER_NUMBER + 1) {
+    // Logged once per window; the number itself is personal data.
+    logger.warn('Webhook SMS replies rate limited for a number');
+  }
+  return counted.count <= SMS_RATE_LIMIT_PER_NUMBER;
+};
+
+// null sends the message through the Inngest pipeline instead.
+const answerReadCommand = async ({
+  keyword,
+  argument,
+  body,
+  line: foundLine,
+  authUserId,
+  locale,
+}: {
+  keyword: SmsKeyword | null;
+  argument: string | null;
+  body: string;
+  line: DecisionLine;
+  authUserId: string;
+  locale: SupportedLocale;
+}): Promise<string | null> => {
+  const readOnly =
+    keyword === null
+      ? parseProposalCodes(body) === null
+      : READ_KEYWORDS.has(keyword);
+  if (!readOnly) {
+    return null;
+  }
+  if (locale !== 'en' && keyword !== null && TRANSLATED_KEYWORDS.has(keyword)) {
+    // Member content needs a provider call to translate; the pipeline
+    // makes it, outside Twilio's request timeout.
+    return null;
+  }
+  try {
+    const enabled = await isServerFeatureEnabled({
       key: SMS_COMMANDS_FEATURE_FLAG,
       distinctId: 'server',
-    }));
+    });
+    if (!enabled) {
+      return null;
+    }
+    if (keyword === 'info-help') {
+      return toTwiml(composeSmsCommandListReply(locale).bodies);
+    }
+    const line = foundLine
+      ? {
+          id: foundLine.id,
+          slug: foundLine.slug,
+          instanceId: foundLine.instanceId,
+        }
+      : null;
+    const prepared = await prepareSmsCommand({
+      keyword,
+      argument,
+      body,
+      account: { authUserId },
+      line,
+    });
+    if (!prepared) {
+      return null;
+    }
+    const composed = composeSmsCommandReply({
+      keyword,
+      argument,
+      line,
+      prepared,
+      locale,
+    });
+    if (!composed) {
+      return null;
+    }
+    if (composed.cursor) {
+      // A reply that moves the page cursor is not read-only; only the
+      // pipeline may write session state (see READ_KEYWORDS).
+      return null;
+    }
+    return toTwiml(composed.bodies);
+  } catch (error) {
+    logger.error('Webhook SMS reply failed, falling back to the pipeline', {
+      error,
+    });
+    return null;
+  }
+};
 
-  return {
-    status: 200,
-    body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
-  };
+type DecisionLine = Awaited<ReturnType<typeof findDecisionPhoneNumber>> | null;
+
+const resolveDecisionLine = async (
+  to: string,
+): Promise<DecisionLine | undefined> => {
+  if (!to) {
+    return null;
+  }
+  try {
+    return await findDecisionPhoneNumber({ phone: to });
+  } catch (error) {
+    logger.error('Could not resolve the decision line for an inbound SMS', {
+      error,
+    });
+    return undefined;
+  }
 };
 
 const resolveInboundAccount = async (

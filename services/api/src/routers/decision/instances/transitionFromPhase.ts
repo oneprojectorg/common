@@ -44,6 +44,7 @@ export const transitionFromPhaseRouter = router({
         trackManualTransitionConfirmed(ctx, input.instanceId, {
           from_phase_id: result.previousPhaseId,
           to_phase_id: result.currentPhaseId,
+          to_phase_kind: result.currentPhaseKind,
         }),
       );
 

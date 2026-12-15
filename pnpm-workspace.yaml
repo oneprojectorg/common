@@ -10,16 +10,16 @@ packages:
 catalog:
   next: 16.4.6
   zod: ^4.6.7
-  access-zones: 1.1.0
+  access-zones: 1.2.0
   drizzle-orm: 1.0.0-beta.11-05230d9
   drizzle-zod: 1.0.0-beta.11-05230d9
   '@supabase/ssr': 0.5.2
   '@supabase/supabase-js': 2.49.3
   supabase: 3.2.0
-  vitest: ^4.1.11
+  vitest: ^5.1.2
   # The coverage provider's peerDeps demand an exact vitest match, so the two
   # move in lockstep. Bump both together.
-  '@vitest/coverage-istanbul': ^4.1.11
+  '@vitest/coverage-istanbul': ^5.1.2
   '@tiptap/core': ^3.30.5
   '@tiptap/pm': ^3.30.5
   '@tiptap/react': ^3.30.5
@@ -46,3 +46,75 @@ catalog:
   # Peer of extension-collaboration(-caret); declared so the lockfile can't
   # keep an older auto-installed copy below the range they require.
   '@tiptap/y-tiptap': ^3.3.1
+  '@tanstack/query-sync-storage-persister': 5.66.11
+  '@tanstack/react-query': 5.66.11
+  '@tanstack/react-query-persist-client': 5.66.11
+  '@trpc/client': 11.8.1
+  '@trpc/react-query': 11.8.1
+  '@trpc/server': 11.8.1
+  '@types/react': 19.0.10
+  '@types/react-dom': 19.0.4
+  '@types/three': ^0.174.0
+  concurrently: ^9.2.5
+  cookie: ^1.0.2
+  cross-env: ^7.0.3
+  dotenv: ^16.4.7
+  js-yaml: ^4.1.0
+  motion: 12.4.7
+  postcss: ^8.5.3
+  react: ^19.0.1
+  react-dom: ^19.0.1
+  react-resizable-panels: ^4.11.2
+  server-only: ^0.0.1
+  superjson: ^2.2.2
+  tsx: ^4.19.3
+  turbo: ^2.9.1
+  typescript: 7.0.2
+  zustand: ^5.0.3
+overrides:
+  '@opentelemetry/sdk-metrics': ^2.2.0
+  '@supabase/ssr': 'catalog:'
+  '@supabase/supabase-js': 'catalog:'
+  '@tanstack/query-sync-storage-persister': 'catalog:'
+  '@tanstack/react-query': 'catalog:'
+  '@tanstack/react-query-persist-client': 'catalog:'
+  '@trpc/client': 'catalog:'
+  '@trpc/react-query': 'catalog:'
+  '@trpc/server': 'catalog:'
+  '@types/pg': 8.11.11
+  '@types/react': 'catalog:'
+  '@types/react-dom': 'catalog:'
+  '@types/three': 'catalog:'
+  axios: ^1.21.1
+  concurrently: 'catalog:'
+  cookie: 'catalog:'
+  cross-env: 'catalog:'
+  dotenv: 'catalog:'
+  js-yaml: 'catalog:'
+  motion: 'catalog:'
+  nanoid@<3.3.18: 3.3.18
+  postcss: 'catalog:'
+  react: 'catalog:'
+  react-dom: 'catalog:'
+  react-resizable-panels: 'catalog:'
+  server-only: 'catalog:'
+  supabase: 'catalog:'
+  superjson: 'catalog:'
+  tsx: 'catalog:'
+  turbo: 'catalog:'
+  typescript: 'catalog:'
+  undici: 5.27.1
+  zustand: 'catalog:'
+allowBuilds:
+  '@parcel/watcher': true
+  '@posthog/cli': true
+  '@swc/core': true
+  '@tailwindcss/oxide': true
+  core-js: true
+  esbuild: true
+  inngest-cli: true
+  protobufjs: true
+  sharp: true
+permissions:
+  fallow:
+    skills: true

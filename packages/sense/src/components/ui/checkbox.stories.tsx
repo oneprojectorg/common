@@ -1,4 +1,10 @@
 import { Checkbox } from '@op/sense/Checkbox';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Label } from '@op/sense/Label';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
@@ -32,15 +38,21 @@ export const Checked: Story = {
 
 export const WithDescription: Story = {
   render: () => (
-    <div className="flex items-start gap-2">
-      <Checkbox id="checkbox-notifications" defaultChecked className="mt-1" />
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="checkbox-notifications">Enable notifications</Label>
-        <p className="text-sm text-muted-foreground">
+    <Field orientation="horizontal" className="max-w-sm">
+      <Checkbox
+        id="checkbox-notifications"
+        aria-describedby="checkbox-notifications-description"
+        defaultChecked
+      />
+      <FieldContent>
+        <FieldLabel htmlFor="checkbox-notifications">
+          Enable notifications
+        </FieldLabel>
+        <FieldDescription id="checkbox-notifications-description">
           You can enable or disable notifications at any time.
-        </p>
-      </div>
-    </div>
+        </FieldDescription>
+      </FieldContent>
+    </Field>
   ),
 };
 
@@ -57,6 +69,15 @@ export const Disabled: Story = {
           Email me about product updates
         </Label>
       </div>
+    </div>
+  ),
+};
+
+export const Indeterminate: Story = {
+  render: () => (
+    <div className="flex items-center gap-2">
+      <Checkbox id="checkbox-indeterminate" indeterminate />
+      <Label htmlFor="checkbox-indeterminate">Select all shown</Label>
     </div>
   ),
 };

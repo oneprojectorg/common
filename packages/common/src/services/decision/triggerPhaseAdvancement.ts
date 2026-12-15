@@ -12,8 +12,10 @@ import {
 } from '../../utils';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
 import { advancePhase } from './advancePhase';
+import type { PhaseRulesPreset } from './getPresetRules';
 import { getPhases } from './instancePhases';
 import { onPhaseAdvanced } from './onPhaseAdvanced';
+import { resolvePhaseKind } from './utils/phaseSettings';
 
 export interface TriggerPhaseAdvancementInput {
   instanceId: string;
@@ -29,6 +31,7 @@ export interface TriggerPhaseAdvancementInput {
 
 export interface TriggerPhaseAdvancementResult {
   currentPhaseId: string;
+  currentPhaseKind: PhaseRulesPreset;
   previousPhaseId: string;
 }
 
@@ -101,7 +104,8 @@ export async function triggerPhaseAdvancement({
     throw new ValidationError('Already on final phase');
   }
 
-  const toPhaseId = phases[currentPhaseIndex + 1]!.phaseId;
+  const toPhase = phases[currentPhaseIndex + 1]!;
+  const toPhaseId = toPhase.phaseId;
 
   const advanceResult = await db.transaction(async (tx) => {
     const result = await advancePhase({
@@ -129,10 +133,12 @@ export async function triggerPhaseAdvancement({
     toPhaseId,
     phases: advanceResult.phases,
     advanceResult,
+    triggeredByUserId: user.id,
   });
 
   return {
     currentPhaseId: toPhaseId,
+    currentPhaseKind: resolvePhaseKind(toPhase),
     previousPhaseId: fromPhaseId,
   };
 }

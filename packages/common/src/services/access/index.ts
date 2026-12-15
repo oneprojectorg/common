@@ -1,8 +1,13 @@
 import { cache, invalidate } from '@op/cache';
 import { db, eq } from '@op/db/client';
-import { organizations, users } from '@op/db/schema';
+import { EntityType, organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
-import type { AccessZonePermissionInput, NormalizedRole } from 'access-zones';
+import type {
+  AccessGrant,
+  AccessZonePermissionInput,
+  NormalizedRole,
+  RoleOrGrant,
+} from 'access-zones';
 import { checkPermission } from 'access-zones';
 import { z } from 'zod';
 
@@ -16,17 +21,32 @@ import {
   profileUserCacheKey,
   resolveAccessUserIds,
 } from './cacheKeys';
+import { getCurrentPhaseRoles } from './currentPhaseAccess';
 import { memoize } from './requestCache';
-import { getNormalizedRoles, zonePermissionsWhere } from './utils';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  zonePermissionsWhere,
+} from './utils';
 
 export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
   roles: NormalizedRole[];
 };
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
+  authUserId: string;
   roles: NormalizedRole[];
+  grants: AccessGrant[];
   profile: ProfileMinimal;
 };
+
+const getRolesAndGrants = (
+  profileUser: ProfileUserWithNormalizedRoles,
+): RoleOrGrant[] => [
+  ...profileUser.roles,
+  // An entry cached before `grants` existed has none.
+  ...(profileUser.grants ?? []),
+];
 
 export {
   type AccessUser,
@@ -40,23 +60,32 @@ export {
  * Collapse the grant rows matched for a caller (their own ∪ the public
  * {@link GLOBAL_USER_PUBLIC} grant) into a single access record: prefer the
  * caller's own row for identity fields, but union the roles across every
- * matched row. `rows` must be non-empty.
+ * matched row, plus the permissions granted to each row directly. `rows` must
+ * be non-empty.
  */
-const mergeGrantRows = <
+export const mergeGrantRows = <
   TRow extends {
     authUserId: string;
     roles: Parameters<typeof getNormalizedRoles>[0];
+    zonePermissions?: Parameters<typeof getNormalizedDirectPermissions>[0];
   },
 >(
   rows: TRow[],
   user?: AccessUser,
   profileId?: string,
-): { baseRow: TRow; normalizedRoles: NormalizedRole[] } => {
+): {
+  baseRow: TRow;
+  normalizedRoles: NormalizedRole[];
+  directGrants: AccessGrant[];
+} => {
   const ownRow = rows.find((row) => row.authUserId === user?.id);
   return {
     baseRow: ownRow ?? rows[0]!,
     normalizedRoles: rows.flatMap((row) =>
       getNormalizedRoles(row.roles, { profileId }),
+    ),
+    directGrants: rows.flatMap((row) =>
+      getNormalizedDirectPermissions(row.zonePermissions ?? []),
     ),
   };
 };
@@ -164,6 +193,9 @@ export const getProfileAccessUser = memoize(
               },
             },
           },
+          zonePermissions: {
+            with: { accessZone: { columns: { name: true } } },
+          },
         },
       });
 
@@ -171,17 +203,22 @@ export const getProfileAccessUser = memoize(
         return undefined;
       }
 
-      const { baseRow, normalizedRoles } = mergeGrantRows(
+      const { baseRow, normalizedRoles, directGrants } = mergeGrantRows(
         profileUserRows,
         user,
         profileId,
       );
 
-      const { roles: _, ...profileUserWithoutRoles } = baseRow;
+      const {
+        roles: _,
+        zonePermissions: __,
+        ...profileUserWithoutRoles
+      } = baseRow;
       return {
         ...profileUserWithoutRoles,
         profile: baseRow.profile,
         roles: normalizedRoles,
+        grants: directGrants,
       };
     };
 
@@ -203,6 +240,8 @@ export const getProfileAccessUser = memoize(
  * > 0` means "has at least one effective role", slightly tighter than the old
  * presence check, which also held for a row with zero effective roles.
  *
+ * A member of a decision also gets what its current phase grants them.
+ *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */
 export const getProfileAccessRoles = async ({
@@ -211,8 +250,27 @@ export const getProfileAccessRoles = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> =>
-  (await getProfileAccessUser({ user, profileId }))?.roles ?? [];
+}): Promise<RoleOrGrant[]> => {
+  const profileUser = await getProfileAccessUser({ user, profileId });
+  if (!profileUser) {
+    return [];
+  }
+  const rolesAndGrants = getRolesAndGrants(profileUser);
+
+  // Saves the query: only a decision has phases, and the public grant makes
+  // nobody a member.
+  if (
+    profileUser.profile.type !== EntityType.DECISION ||
+    profileUser.authUserId !== user?.id
+  ) {
+    return rolesAndGrants;
+  }
+
+  return [
+    ...rolesAndGrants,
+    ...(await getCurrentPhaseRoles({ user, profileId })),
+  ];
+};
 
 /**
  * Resolve the caller's normalized roles on a profile, falling back to their
@@ -233,10 +291,10 @@ export const getProfileAccessRolesWithOrgFallback = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> => {
+}): Promise<RoleOrGrant[]> => {
   const profileUser = await getProfileAccessUser({ user, profileId });
   if (profileUser) {
-    return profileUser.roles;
+    return getRolesAndGrants(profileUser);
   }
 
   const [org] = await db
@@ -268,7 +326,7 @@ export const assertInstanceProfileAccess = async ({
   instance: { profileId: string | null; ownerProfileId: string | null };
   profilePermissions: AccessZonePermissionInput;
   orgFallbackPermissions: AccessZonePermissionInput;
-}): Promise<NormalizedRole[]> => {
+}): Promise<RoleOrGrant[]> => {
   if (!instance.profileId) {
     throw new UnauthorizedError("You don't have access to do this");
   }
@@ -516,6 +574,7 @@ export const invalidateProfileUserAccessCache = async ({
 };
 
 export * from './assertProfileTypeAccess';
+export * from './currentPhaseAccess';
 export * from './getRoles';
 export * from './permissions';
 export * from './requestCache';
@@ -523,3 +582,4 @@ export * from './utils';
 export * from './platformAdmin';
 export * from './staff';
 export * from './memberProfileIds';
+export * from './updateProfileUserPermissions';

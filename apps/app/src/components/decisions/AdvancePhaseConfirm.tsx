@@ -19,11 +19,15 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 
 interface AdvancePhaseConfirmProps {
   instanceId?: string;
+  /** Decision slug the admin lands on after the advance. Omit to stay on the current page. */
+  decisionSlug?: string;
   /** Phase the process is currently in (the one being advanced out of). */
   currentPhaseId: string;
   /** Translated names used in the confirmation copy. */
   currentPhaseName: string;
   nextPhaseName: string;
+  /** A placeholder step this advance skips. Omit when it skips none. */
+  skippedPhaseName?: string;
   isOpen: boolean;
   onClose: () => void;
   /** Called when the dialog closes without the advance being initiated. */
@@ -32,15 +36,17 @@ interface AdvancePhaseConfirmProps {
 
 /**
  * Confirmation AlertDialog for the admin "advance to the next phase" flow: owns
- * the `transitionFromPhase` mutation and the toast + refresh on success. Loaded
+ * the `transitionFromPhase` mutation and the toast + navigation on success. Loaded
  * lazily by useAdvancePhase on the first advance request, so this chunk never
  * ships to the non-admin viewers who make up nearly all decision-page traffic.
  */
 export function AdvancePhaseConfirm({
   instanceId,
+  decisionSlug,
   currentPhaseId,
   currentPhaseName,
   nextPhaseName,
+  skippedPhaseName,
   isOpen,
   onClose,
   onDismissWithoutAdvance,
@@ -54,7 +60,18 @@ export function AdvancePhaseConfirm({
     onSuccess: () => {
       advanceInitiatedRef.current = false;
       onClose();
-      toast.success(t('decisions.processBuilder.advancePhaseSuccess'));
+      toast.success(t('decisions.processBuilder.advancePhaseSuccess'), {
+        description: skippedPhaseName
+          ? t('decisions.processBuilder.advancePhaseSkippedSuccess', {
+              skippedPhase: skippedPhaseName,
+            })
+          : undefined,
+      });
+      // The current phase page shows the admin the selections the new phase
+      // needs. The refresh also refetches the shared layout, which a push keeps.
+      if (decisionSlug) {
+        router.push(`/decisions/${decisionSlug}/current`);
+      }
       router.refresh();
     },
     onError: (error) => {
@@ -91,10 +108,17 @@ export function AdvancePhaseConfirm({
   const title = t('decisions.processBuilder.advancePhaseTitle', {
     phaseName: nextPhaseName,
   });
-  const body = t('decisions.processBuilder.advancePhaseDescription', {
-    currentPhase: currentPhaseName,
-    nextPhase: nextPhaseName,
-  });
+  const body = skippedPhaseName
+    ? t.rich('decisions.processBuilder.advancePhaseSkipDescription', {
+        skippedPhase: skippedPhaseName,
+        currentPhase: currentPhaseName,
+        nextPhase: nextPhaseName,
+        bdi: (chunks) => <bdi>{chunks}</bdi>,
+      })
+    : t('decisions.processBuilder.advancePhaseDescription', {
+        currentPhase: currentPhaseName,
+        nextPhase: nextPhaseName,
+      });
 
   return (
     <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>

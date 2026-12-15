@@ -9,10 +9,10 @@ import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
 
 import ErrorBoundary from '../ErrorBoundary';
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SearchInput } from '../SearchInput';
 import { UserAvatarMenu } from '../SiteHeader';
-import { CreateMenu } from '../SiteHeader/CreateMenu';
+import { NewProcessButton } from '../SiteHeader/NewProcessButton';
 
 export const PostDetailHeader = () => {
   const t = useTranslations();
@@ -38,8 +38,8 @@ export const PostDetailHeader = () => {
 
       <div className="flex items-center justify-end gap-2">
         <ClientOnly>
-          <CreateMenu />
-          <LocaleChooser />
+          <NewProcessButton />
+          <VisitorLocaleChooser />
           <ErrorBoundary
             fallback={
               <div className="size-8 rounded-full border bg-white shadow" />

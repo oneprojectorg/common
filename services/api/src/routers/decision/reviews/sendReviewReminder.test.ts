@@ -29,58 +29,59 @@ const message = 'Hi {{firstName}}, you have {{proposalsLeft}} left.';
 
 describe('decision.sendReviewReminder', () => {
   // Reads the shared `event.send` mock, which a concurrent sibling would clear.
-  it.sequential('enqueues one event with the unique reviewer ids for a decisions admin', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestReviewsDataManager(task.id, onTestFinished);
-    const context = await testData.createContext();
-    const reviewer = await testData.createInstanceReviewerWithRole(context);
-    const processInstanceId = context.instance.instance.id;
-    await testData.setCurrentPhase(processInstanceId, 'review');
+  it(
+    'enqueues one event with the unique reviewer ids for a decisions admin',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestReviewsDataManager(task.id, onTestFinished);
+      const context = await testData.createContext();
+      const reviewer = await testData.createInstanceReviewerWithRole(context);
+      const processInstanceId = context.instance.instance.id;
+      await testData.setCurrentPhase(processInstanceId, 'review');
 
-    const adminCaller = await createAuthenticatedCaller(
-      context.defaultReviewer.email,
-    );
-
-    const result = await adminCaller.decision.sendReviewReminder({
-      processInstanceId,
-      phaseId: 'review',
-      reviewerProfileIds: [
-        reviewer.profileId,
-        context.defaultReviewer.profileId,
-        reviewer.profileId,
-      ],
-      message: `  ${message}  `,
-    });
-
-    const sent = vi
-      .mocked(event.send)
-      .mock.calls.flatMap(([payload]) =>
-        Array.isArray(payload) ? payload : [payload],
-      )
-      .filter(
-        (payload) =>
-          payload.name === Events.reviewReminderRequested.name &&
-          payload.data.batchId === result.batchId,
+      const adminCaller = await createAuthenticatedCaller(
+        context.defaultReviewer.email,
       );
 
-    expect(sent).toEqual([
-      {
-        name: Events.reviewReminderRequested.name,
-        data: {
-          batchId: result.batchId,
-          processInstanceId,
-          phaseId: 'review',
-          reviewerProfileIds: [
-            reviewer.profileId,
-            context.defaultReviewer.profileId,
-          ],
-          message,
+      const result = await adminCaller.decision.sendReviewReminder({
+        processInstanceId,
+        phaseId: 'review',
+        reviewerProfileIds: [
+          reviewer.profileId,
+          context.defaultReviewer.profileId,
+          reviewer.profileId,
+        ],
+        message: `  ${message}  `,
+      });
+
+      const sent = vi
+        .mocked(event.send)
+        .mock.calls.flatMap(([payload]) =>
+          Array.isArray(payload) ? payload : [payload],
+        )
+        .filter(
+          (payload) =>
+            payload.name === Events.reviewReminderRequested.name &&
+            payload.data.batchId === result.batchId,
+        );
+
+      expect(sent).toEqual([
+        {
+          name: Events.reviewReminderRequested.name,
+          data: {
+            batchId: result.batchId,
+            processInstanceId,
+            phaseId: 'review',
+            reviewerProfileIds: [
+              reviewer.profileId,
+              context.defaultReviewer.profileId,
+            ],
+            message,
+          },
         },
-      },
-    ]);
-  });
+      ]);
+    },
+  );
 });
 
 describe.concurrent('decision.sendReviewReminder access', () => {

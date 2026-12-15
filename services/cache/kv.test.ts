@@ -10,6 +10,8 @@ type FakeRedis = {
   // accepts commands. `tryGetFromRedis` gates on `isReady`.
   isReady: boolean;
   on: Mock;
+  once: Mock;
+  off: Mock;
   connect: Mock;
   get: Mock<(key: string) => Promise<string | null>>;
   setEx: Mock<(key: string, ttl: number, data: string) => Promise<unknown>>;
@@ -35,6 +37,8 @@ const fakeRedis: FakeRedis = {
   isOpen: true,
   isReady: true,
   on: vi.fn(),
+  once: vi.fn(),
+  off: vi.fn(),
   connect: vi.fn(),
   get: vi.fn<(key: string) => Promise<string | null>>(),
   setEx: vi.fn<(key: string, ttl: number, data: string) => Promise<unknown>>(),
@@ -90,6 +94,7 @@ const {
   expireIfEqualsWithStatus,
   get,
   getWithStatus,
+  incrementWithStatus,
   set,
   setIfAbsentWithStatus,
   setWithStatus,
@@ -396,12 +401,17 @@ describe('get()', () => {
 
 describe('getWithStatus()', () => {
   beforeEach(() => {
+    fakeRedis.isOpen = true;
     fakeRedis.isReady = true;
     fakeRedis.get.mockReset();
+    fakeRedis.once.mockReset();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
   });
 
   it('reports a hit with the parsed value', async () => {
@@ -432,9 +442,20 @@ describe('getWithStatus()', () => {
   // A client that never became ready means this deployment has no working
   // cache. That supports no claim about one key, so it answers as a miss and
   // the caller degrades instead of reporting an error for every read.
-  it('reports a miss when the client is not ready', async () => {
+  it('reports a miss when a connecting client is not ready within the wait', async () => {
+    vi.useFakeTimers();
+    fakeRedis.isReady = false;
+    const result = getWithStatus('k');
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(result).resolves.toEqual({ status: 'miss' });
+    expect(fakeRedis.get).not.toHaveBeenCalled();
+  });
+
+  it('reports a miss at once, without waiting, when the client has closed', async () => {
+    fakeRedis.isOpen = false;
     fakeRedis.isReady = false;
     await expect(getWithStatus('k')).resolves.toEqual({ status: 'miss' });
+    expect(fakeRedis.once).not.toHaveBeenCalled();
     expect(fakeRedis.get).not.toHaveBeenCalled();
   });
 });
@@ -471,11 +492,37 @@ describe('set()', () => {
 
 describe('setWithStatus()', () => {
   beforeEach(() => {
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
     fakeRedis.setEx.mockReset();
+    fakeRedis.once.mockReset();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
+  });
+
+  it('sends the write once a connecting client becomes ready', async () => {
+    fakeRedis.isReady = false;
+    fakeRedis.setEx.mockResolvedValue('OK');
+    const readyListeners: Array<() => void> = [];
+    fakeRedis.once.mockImplementation((event: string, listener: () => void) => {
+      if (event === 'ready') {
+        readyListeners.push(listener);
+      }
+    });
+
+    const result = setWithStatus('k', { a: 1 }, 60);
+    expect(readyListeners).toHaveLength(1);
+    expect(fakeRedis.setEx).not.toHaveBeenCalled();
+
+    fakeRedis.isReady = true;
+    readyListeners.forEach((listener) => listener());
+
+    await expect(result).resolves.toEqual({ status: 'ok' });
+    expect(fakeRedis.setEx).toHaveBeenCalledWith('k', 60, '{"a":1}');
   });
 
   it('reports ok once setEx resolves', async () => {
@@ -565,6 +612,75 @@ describe('deleteIfEqualsWithStatus()', () => {
     fakeRedis.eval.mockRejectedValue(new Error('connection refused'));
 
     await expect(release()).resolves.toEqual({ status: 'error' });
+  });
+});
+
+describe('incrementWithStatus()', () => {
+  beforeEach(() => {
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
+    fakeRedis.eval.mockReset();
+    fakeRedis.once.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
+  });
+
+  const count = () => incrementWithStatus({ key: 'k', ttlSeconds: 3600 });
+
+  it('increments and sets the window ttl in one script, reporting the count', async () => {
+    fakeRedis.eval.mockResolvedValue(3);
+
+    await expect(count()).resolves.toEqual({ status: 'ok', count: 3 });
+    // The script text is the counter's contract: one INCR, the expiry set
+    // only on the window's first increment, the running count returned. A
+    // script that stopped incrementing, never set the expiry, or restarted
+    // it on every message would fail here.
+    expect(fakeRedis.eval).toHaveBeenCalledWith(
+      "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count",
+      {
+        keys: ['k'],
+        arguments: ['3600'],
+      },
+    );
+  });
+
+  // A configured client in an outage must read as a failed count, never as
+  // "no limit": allowWebhookReply fails closed on `error` and open on
+  // `disabled`, which is reserved for a deployment with no Redis at all.
+  it('reports an error when a connecting client is not ready within the wait', async () => {
+    vi.useFakeTimers();
+    fakeRedis.isReady = false;
+
+    const result = count();
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    await expect(result).resolves.toEqual({ status: 'error' });
+    expect(fakeRedis.eval).not.toHaveBeenCalled();
+  });
+
+  it('reports an error at once, without waiting, when the client has closed', async () => {
+    fakeRedis.isOpen = false;
+    fakeRedis.isReady = false;
+
+    await expect(count()).resolves.toEqual({ status: 'error' });
+    expect(fakeRedis.once).not.toHaveBeenCalled();
+    expect(fakeRedis.eval).not.toHaveBeenCalled();
+  });
+
+  it('reports a timeout when the script is too slow', async () => {
+    fakeRedis.eval.mockImplementation(() => new Promise(() => {}));
+
+    await expect(count()).resolves.toEqual({ status: 'timeout' });
+  });
+
+  it('reports an error when the script rejects with a non-abort error', async () => {
+    fakeRedis.eval.mockRejectedValue(new Error('connection refused'));
+
+    await expect(count()).resolves.toEqual({ status: 'error' });
   });
 });
 

@@ -26,6 +26,8 @@ interface EditableTextProps extends Omit<
   editHint?: string;
   /** Names the same button while editing. */
   doneLabel?: string;
+  /** Shown beside the check while editing, and describes the field. */
+  saveHint?: string;
   /** The element around the text. Style it with `className`: the text and the field take the same type. */
   as?: EditableTextTag;
   /** Sizes the pencil and the check; they default to `size-4`. */
@@ -39,6 +41,8 @@ interface EditableTextProps extends Omit<
   /** Centres the text and the field, for a title on a centred page; `start` follows the page direction. */
   align?: 'start' | 'center';
   maxLength?: number;
+  /** Renders a count beside the check while editing; put `id` on it, and the field is described by it. */
+  renderCounter?: (counter: { id: string; count: number }) => React.ReactNode;
 }
 
 /** One line of text edited in place, such as a title. One button opens the edit and then commits it; Enter also commits, Escape or a blank value reverts. */
@@ -48,6 +52,7 @@ function EditableText({
   label,
   editHint = 'Edit',
   doneLabel = 'Done',
+  saveHint = 'Press Enter to save',
   as: Tag = 'p',
   iconClassName,
   placeholder,
@@ -55,6 +60,7 @@ function EditableText({
   wrap = false,
   align = 'start',
   maxLength,
+  renderCounter,
   className,
   ...props
 }: EditableTextProps) {
@@ -62,6 +68,8 @@ function EditableText({
   const [draft, setDraft] = React.useState(value);
   const fieldRef = React.useRef<FieldElement | null>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const counterId = React.useId();
+  const hintId = React.useId();
 
   // Disabling mid-edit closes it, so re-enabling does not reopen a stale draft.
   if (disabled && isEditing) {
@@ -95,12 +103,20 @@ function EditableText({
 
   const isBlank = value.trim() === '';
   const shownText = isBlank ? (placeholder ?? label) : value;
+  const isCentered = align === 'center';
+  // The pencil's slot is mirrored at the start when centred and kept empty while editing, so the text never moves.
   const boxClassName = cn(
-    'relative -mx-2 flex w-fit max-w-full gap-2 rounded-lg px-2 py-1',
+    'relative -mx-2 flex w-fit max-w-full gap-1 rounded-lg py-1',
+    isCentered && !disabled ? 'ps-8' : 'ps-2',
+    isEditing ? 'pe-8' : 'pe-2',
     wrap ? 'items-start' : 'items-center',
+    isEditing && 'flex-col items-stretch',
+    wrap && isEditing && 'w-full',
     className,
   );
-  const isCentered = align === 'center';
+  const fieldAlignClassName = isCentered
+    ? 'text-center'
+    : 'ltr:text-left rtl:text-right';
   const text = (
     <DisplayText
       muted={isBlank}
@@ -121,10 +137,15 @@ function EditableText({
   }
 
   const Icon = isEditing ? LuCheck : LuPencil;
+  const counter =
+    isEditing && renderCounter
+      ? renderCounter({ id: counterId, count: draft.length })
+      : null;
   const fieldProps = {
     ref: setFieldRef,
     value: draft,
     'aria-label': label,
+    'aria-describedby': counter ? `${hintId} ${counterId}` : hintId,
     placeholder,
     maxLength,
     onChange: (event: React.ChangeEvent<FieldElement>) =>
@@ -196,7 +217,7 @@ function EditableText({
             unstyled
             rows={1}
             enterKeyHint="done"
-            className={cn('overflow-hidden', isCentered && 'text-center')}
+            className={cn('overflow-hidden', fieldAlignClassName)}
             {...fieldProps}
           />
         ) : (
@@ -207,10 +228,7 @@ function EditableText({
               // No intrinsic width, or the grid would take the field's default 20 characters over the mirror.
               size={1}
               enterKeyHint="done"
-              className={cn(
-                'col-start-1 row-start-1',
-                isCentered && 'text-center',
-              )}
+              className={cn('col-start-1 row-start-1', fieldAlignClassName)}
               {...fieldProps}
             />
             <span
@@ -222,8 +240,15 @@ function EditableText({
           </span>
         )}
       </Tag>
-      {/* One line tall, so the button centres on the first line of wrapped text. */}
-      <span className="flex h-lh shrink-0 items-center">
+      {/* At rest one line tall, so the button centres on the first line of wrapped text; while editing a row below the field. */}
+      <span
+        className={cn(
+          'flex shrink-0 items-center',
+          isEditing
+            ? cn(EDIT_ROW_CLASSNAME, isCentered && 'justify-center')
+            : 'h-lh',
+        )}
+      >
         <Button
           ref={buttonRef}
           variant="bare"
@@ -235,8 +260,13 @@ function EditableText({
           }
           onClick={isEditing ? commitAndFocus : open}
         >
-          <Icon aria-hidden className={cn('size-4', iconClassName)} />
+          <Icon
+            aria-hidden
+            className={cn('size-4 opacity-60', iconClassName)}
+          />
         </Button>
+        {isEditing ? <span id={hintId}>{saveHint}</span> : null}
+        {counter}
       </span>
     </div>
   );
@@ -246,6 +276,9 @@ function EditableText({
 const REST_BOX_CLASSNAME =
   'transition-colors has-hover:bg-primary/10 has-focus-visible:bg-primary/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 motion-reduce:transition-none';
 const BUTTON_CLASSNAME = '-m-1 rounded-sm p-1';
+// Sets its own type, so the row does not take the title's.
+const EDIT_ROW_CLASSNAME =
+  'gap-3 font-sans text-sm font-normal tracking-normal';
 const REST_BUTTON_CLASSNAME =
   'static focus-visible:ring-0 after:absolute after:inset-0';
 function DisplayText({

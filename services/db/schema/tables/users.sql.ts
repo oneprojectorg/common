@@ -21,11 +21,13 @@ import { objectsInStorage } from './storage.sql';
 
 export type NotificationChannel = 'email' | 'sms';
 
-export type NotificationCategory =
-  | 'proposalsAndComments'
-  | 'thingsYouFollow'
-  | 'processUpdates'
-  | 'relationshipRequests';
+export const notificationCategories = [
+  'proposalsAndComments',
+  'thingsYouFollow',
+  'processUpdates',
+  'relationshipRequests',
+] as const;
+export type NotificationCategory = (typeof notificationCategories)[number];
 
 export type StoredNotificationPreferences = Partial<
   Record<NotificationCategory, Partial<Record<NotificationChannel, boolean>>>
@@ -68,6 +70,11 @@ export const users = pgTable(
     // Used for measuring when a user completed onboarding
     onboardedAt: timestamp({ withTimezone: true, mode: 'string' }),
     notificationPreferences: jsonb().$type<StoredNotificationPreferences>(),
+    // Null until the user picks a language; readers resolve null to 'en'.
+    // Deliberately a plain varchar: the SupportedLocale union lives in
+    // @op/common/locales, which this package cannot import (@op/common
+    // depends on @op/db). The service ops and userEncoder narrow it.
+    locale: varchar({ length: 35 }),
     ...timestamps,
   },
   (table) => [

@@ -2,6 +2,7 @@ import {
   TestReviewsDataManager,
   createProposalReview,
 } from '@op/common/testing';
+import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -81,10 +82,12 @@ describe.concurrent('listProposalExportRows', () => {
       phaseId,
       state,
       topic,
+      submittedAt = null,
     }: {
       phaseId: string;
       state: ProposalReviewState;
       topic: string;
+      submittedAt?: string | null;
     }) => {
       const { assignment, proposal } = await testData.createReviewAssignment({
         context,
@@ -93,6 +96,7 @@ describe.concurrent('listProposalExportRows', () => {
       await createProposalReview({
         assignmentId: assignment.id,
         state,
+        submittedAt,
         reviewData: { answers: { feasible: 'yes', topic }, rationales: {} },
       });
       return proposal;
@@ -102,11 +106,13 @@ describe.concurrent('listProposalExportRows', () => {
       phaseId: 'review',
       state: ProposalReviewState.SUBMITTED,
       topic: 'Roads',
+      submittedAt: '2026-02-01T10:00:00.000Z',
     });
     const olderSource = await createWithReview({
       phaseId: 'voting',
       state: ProposalReviewState.SUBMITTED,
       topic: 'Parks',
+      submittedAt: '2026-02-02T10:00:00.000Z',
     });
     const newerSource = await createWithReview({
       phaseId: 'review',
@@ -117,6 +123,7 @@ describe.concurrent('listProposalExportRows', () => {
       phaseId: 'review',
       state: ProposalReviewState.SUBMITTED,
       topic: 'Schools',
+      submittedAt: '2026-02-03T10:00:00.000Z',
     });
 
     // Inserted out of edge order, so the test fails if nothing sorts.
@@ -147,14 +154,30 @@ describe.concurrent('listProposalExportRows', () => {
         reviewFields,
       });
 
-    return { listRows, developed, olderSource, newerSource };
+    const reviewer = await db.query.profiles.findFirst({
+      where: { id: context.defaultReviewer.profileId },
+      columns: { name: true },
+    });
+    if (!reviewer) {
+      throw new Error('The default reviewer has no profile');
+    }
+
+    return {
+      testData,
+      instanceId,
+      listRows,
+      developed,
+      olderSource,
+      newerSource,
+      reviewerName: reviewer.name,
+    };
   };
 
-  it('gives a developed proposal its own submitted reviews and its live sources oldest edge first, each with its own submitted reviews', async ({
+  it('gives a developed proposal its own submitted reviews and its live sources oldest edge first, each with its own submitted reviews, reviewer name and submit time', async ({
     task,
     onTestFinished,
   }) => {
-    const { listRows, developed, olderSource, newerSource } =
+    const { listRows, developed, olderSource, newerSource, reviewerName } =
       await createDevelopedProposal({ task, onTestFinished });
 
     const result = await listRows();
@@ -167,30 +190,79 @@ describe.concurrent('listProposalExportRows', () => {
       {
         proposal: toProposalForExport(developed),
         reviews: [
-          { phaseId: 'review', answers: { feasible: 'yes', topic: 'Roads' } },
+          {
+            phaseId: 'review',
+            answers: { feasible: 'yes', topic: 'Roads' },
+            reviewerName,
+            submittedAt: '2026-02-01T10:00:00.000Z',
+          },
         ],
         hasSubmittedReview: true,
         sources: [
           {
-            id: olderSource.id,
-            profileId: olderSource.profileId,
+            proposal: expect.objectContaining({
+              id: olderSource.id,
+              profileId: olderSource.profileId,
+            }),
             reviews: [
               {
                 phaseId: 'voting',
                 answers: { feasible: 'yes', topic: 'Parks' },
+                reviewerName,
+                submittedAt: '2026-02-02T10:00:00.000Z',
               },
             ],
             hasSubmittedReview: true,
           },
           {
-            id: newerSource.id,
-            profileId: newerSource.profileId,
+            proposal: expect.objectContaining({
+              id: newerSource.id,
+              profileId: newerSource.profileId,
+            }),
             reviews: [],
             hasSubmittedReview: false,
           },
         ],
       },
     ]);
+  });
+
+  it('reads each source as a full proposal, also when the instance has moved on from the phase it was listed in', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, developed, olderSource, newerSource } =
+      await createDevelopedProposal({ task, onTestFinished });
+    await testData.setCurrentPhase(instanceId, 'voting');
+
+    const result = await listProposalExportRows({
+      processInstanceId: instanceId,
+      proposals: [toProposalForExport(developed)],
+    });
+
+    expect(
+      result.rows.flatMap((row) =>
+        row.sources.map((source) => ({
+          id: source.proposal.id,
+          profileId: source.proposal.profileId,
+          title: source.proposal.profile?.name,
+          status: source.proposal.status,
+          hasSubmitter: Boolean(source.proposal.submittedBy?.name),
+          hasTemplate: Boolean(source.proposal.proposalTemplate),
+          hasProposalData: Boolean(source.proposal.proposalData),
+        })),
+      ),
+    ).toEqual(
+      [olderSource, newerSource].map((source) => ({
+        id: source.id,
+        profileId: source.profileId,
+        title: 'Community Garden Expansion',
+        status: 'submitted',
+        hasSubmitter: true,
+        hasTemplate: true,
+        hasProposalData: true,
+      })),
+    );
   });
 
   it('gives a developed proposal no entry for a taken-down source, so neither its link nor its answers are exported', async ({
@@ -204,7 +276,9 @@ describe.concurrent('listProposalExportRows', () => {
     const result = await listRows();
 
     expect(
-      result.rows.flatMap((row) => row.sources.map((source) => source.id)),
+      result.rows.flatMap((row) =>
+        row.sources.map((source) => source.proposal.id),
+      ),
     ).toEqual([newerSource.id]);
     expect(listReviewPhaseIds(result)).toEqual([['review'], []]);
   });

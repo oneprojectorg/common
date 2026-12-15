@@ -5,7 +5,6 @@ import type { Organization } from '@op/api/encoders';
 import { EntityType } from '@op/api/encoders';
 import { formatToUrl } from '@op/common/validation';
 import { Button } from '@op/sense/Button';
-import { SkeletonText } from '@op/sense/Skeleton';
 import {
   Tooltip,
   TooltipContent,
@@ -14,15 +13,15 @@ import {
 } from '@op/sense/Tooltip';
 import { LuHandCoins, LuInfo } from 'react-icons/lu';
 
-import { ProfileSummary } from '../ProfileSummary';
 import { AddRelationshipModal } from './AddRelationshipModal';
 import { FollowButton } from './FollowButton';
+import { InviteMembersButton } from './InviteMembersButton';
 import { InviteToOrganizationButton } from './InviteToOrganizationButton';
 import { RequestMembershipButton } from './RequestMembershipButton';
 import { UpdateOrganizationModal } from './UpdateOrganizationModal';
 import { UpdateUserProfileModal } from './UpdateProfile';
 
-const ProfileInteractions = ({ profile }: { profile: Organization }) => {
+export const ProfileInteractions = ({ profile }: { profile: Organization }) => {
   const { user } = useRequiredUser();
   const { isReceivingFunds, isOfferingFunds, links } = profile;
 
@@ -79,7 +78,10 @@ const ProfileInteractions = ({ profile }: { profile: Organization }) => {
       <div className="flex flex-wrap gap-3 sm:h-fit sm:max-w-fit sm:justify-end sm:gap-4 sm:py-2">
         {isViewingOwnProfile ? (
           isOrganizationProfile ? (
-            <UpdateOrganizationModal organization={profile} />
+            <>
+              <InviteMembersButton />
+              <UpdateOrganizationModal organization={profile} />
+            </>
           ) : (
             <UpdateUserProfileModal profile={profile.profile} />
           )
@@ -164,30 +166,5 @@ const ProfileInteractions = ({ profile }: { profile: Organization }) => {
           : null}
       </div>
     </TooltipProvider>
-  );
-};
-
-export const ProfileDetails = ({
-  organization,
-}: {
-  organization: Organization;
-}) => {
-  return (
-    <div className="flex w-full flex-col gap-3 px-4 sm:flex-row sm:justify-between sm:px-6">
-      <ProfileSummary profile={organization} />
-      <ProfileInteractions profile={organization} />
-    </div>
-  );
-};
-
-export const ProfileDetailsSkeleton = () => {
-  return (
-    <div className="flex w-full flex-col gap-3 px-4">
-      <SkeletonText lines={4} className="gap-3" />
-      <SkeletonText lines={4} className="gap-3" />
-      <div className="flex gap-4" />
-
-      <SkeletonText lines={4} className="gap-3" />
-    </div>
   );
 };

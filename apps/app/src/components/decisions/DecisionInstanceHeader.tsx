@@ -2,11 +2,8 @@
 
 import { useUser } from '@/utils/UserProvider';
 import { userCanInteract } from '@/utils/userCanInteract';
-import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
-import { MegaphoneIcon } from '@op/sense/icons';
 import { cn } from '@op/sense/lib/utils';
-import { useQueryState } from 'nuqs';
 import { type ReactNode, Suspense } from 'react';
 import { LuArrowLeft, LuSettings } from 'react-icons/lu';
 
@@ -14,10 +11,10 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SupportLink } from '../SupportLink';
+import { DecisionUpdatesToggle } from './DecisionUpdatesToggle';
 import { JoinOrUserMenu } from './JoinAccountModal';
-import { panelStateParser } from './panelState';
 
 export const DecisionInstanceHeader = ({
   backTo,
@@ -130,14 +127,13 @@ export const DecisionInstanceHeader = ({
               </span>
             </ButtonLink>
           )}
-          <Suspense fallback={null}>
-            <DecisionUpdatesToggle
-              ariaLabel={t('decisions.toggleUpdatesPanelLabel')}
-              canReadUpdates={canReadUpdates}
-            />
-          </Suspense>
+          {canReadUpdates ? (
+            <Suspense fallback={null}>
+              <DecisionUpdatesToggle />
+            </Suspense>
+          ) : null}
           <SupportLink />
-          <LocaleChooser />
+          <VisitorLocaleChooser />
           <JoinOrUserMenu canJoin={canJoin} />
         </div>
       </div>
@@ -166,32 +162,3 @@ const DecisionTitle = ({
     <bdi>{title}</bdi>
   </Header2>
 );
-
-const DecisionUpdatesToggle = ({
-  ariaLabel,
-  canReadUpdates,
-}: {
-  ariaLabel: string;
-  canReadUpdates: boolean;
-}) => {
-  const [panel, setPanel] = useQueryState('panel', panelStateParser);
-
-  if (!canReadUpdates) {
-    return null;
-  }
-
-  const isOpen = panel !== null;
-
-  return (
-    <Button
-      variant="outline"
-      size="icon"
-      onClick={() => setPanel(isOpen ? null : 'updates')}
-      aria-label={ariaLabel}
-      aria-pressed={isOpen}
-      className={isOpen ? 'bg-accent text-primary' : 'text-foreground'}
-    >
-      <MegaphoneIcon className="size-4 stroke-[1.5]" />
-    </Button>
-  );
-};

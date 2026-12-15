@@ -30,46 +30,49 @@ export function ChoiceScreen({ screen, answers, onAnswer }: ChoiceScreenProps) {
   const value = chosenOption(screen, answers);
 
   return (
-    <div className="flex flex-col gap-6">
-      <StepHeading
-        title={t(screen.heading(answers))}
-        description={description ? t(description) : undefined}
-      />
-      <RadioGroup
-        aria-labelledby={STEP_HEADING_ID}
-        value={value}
-        onValueChange={(next) => {
-          // The reducer settles a key that was not offered back to null.
-          if (typeof next === 'string') {
-            onAnswer(chooseOption(screen, next, answers));
-          }
-        }}
-        className="gap-2.5"
-      >
-        {screen.options(answers).map((option) => {
-          const id = `${screen.id}-${option.key}`;
+    // The notice sits outside the gap, so its empty live region adds no space.
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-6">
+        <StepHeading
+          title={t(screen.heading(answers))}
+          description={description ? t(description) : undefined}
+        />
+        <RadioGroup
+          aria-labelledby={STEP_HEADING_ID}
+          value={value}
+          onValueChange={(next) => {
+            // The reducer settles a key that was not offered back to null.
+            if (typeof next === 'string') {
+              onAnswer(chooseOption(screen, next, answers));
+            }
+          }}
+          className="gap-2.5"
+        >
+          {screen.options(answers).map((option) => {
+            const id = `${screen.id}-${option.key}`;
 
-          return (
-            <div key={option.key} className="flex flex-col gap-2">
-              <OptionBox
-                htmlFor={id}
-                control={<RadioGroupItem id={id} value={option.key} />}
-                label={t(option.label)}
-                description={
-                  option.description ? t(option.description) : undefined
-                }
-                className="bg-background"
-              />
-              {/* A sibling of the box, which is a `<label>`. */}
-              {screen.id === 'subject' &&
-              option.key === 'else' &&
-              value === 'else' ? (
-                <SubjectElseField answers={answers} onAnswer={onAnswer} />
-              ) : null}
-            </div>
-          );
-        })}
-      </RadioGroup>
+            return (
+              <div key={option.key} className="flex flex-col gap-2">
+                <OptionBox
+                  htmlFor={id}
+                  control={<RadioGroupItem id={id} value={option.key} />}
+                  label={t(option.label)}
+                  description={
+                    option.description ? t(option.description) : undefined
+                  }
+                  className="bg-background"
+                />
+                {/* A sibling of the box, which is a `<label>`. */}
+                {screen.id === 'subject' &&
+                option.key === 'else' &&
+                value === 'else' ? (
+                  <SubjectElseField answers={answers} onAnswer={onAnswer} />
+                ) : null}
+              </div>
+            );
+          })}
+        </RadioGroup>
+      </div>
       {screen.id === 'cadence' ? <CadenceNotice answers={answers} /> : null}
     </div>
   );
@@ -104,7 +107,9 @@ function CadenceNotice({ answers }: { answers: WizardAnswers }) {
   return (
     <div aria-live="polite">
       {answers.cadence === 'ongoing' ? (
-        <Callout icon={LuInfo}>{t('cadenceOngoingCallout')}</Callout>
+        <div className="pt-6">
+          <Callout icon={LuInfo}>{t('cadenceOngoingCallout')}</Callout>
+        </div>
       ) : null}
     </div>
   );

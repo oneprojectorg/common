@@ -1,7 +1,7 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { ProcessStatus, ProposalStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { getBallotProposalByCode } from './getBallotProposalByCode';
@@ -120,6 +120,186 @@ const seedVotingDecision = async (
   }
   return { setup, instanceId, submitted };
 };
+
+const entryVotingSchema: DecisionSchemaDefinition = {
+  ...votingSchema,
+  id: 'sms-ballot-entry-reads',
+  phases: [
+    {
+      id: 'submission',
+      name: 'Submission',
+      rules: {
+        proposals: { submit: true },
+        voting: { submit: false },
+        advancement: { method: 'manual', needsApproval: false },
+      },
+      selectionPipeline: {
+        version: '1.0.0',
+        blocks: [{ id: 'all', type: 'limit', count: 10 }],
+      },
+    },
+    {
+      id: 'voting',
+      name: 'Voting',
+      rules: {
+        proposals: { submit: false },
+        voting: {
+          submit: true,
+          voterBudget: 1_000_000,
+          voterCostField: 'cost',
+        },
+      },
+    },
+  ],
+};
+
+// The entries' form: its cost field and body field are not on the instance template.
+const entryForm = {
+  type: 'object',
+  required: ['title'],
+  'x-field-order': ['title', 'cost', 'entryDescription'],
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+    cost: {
+      type: 'object',
+      title: 'Cost',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'USD' },
+      },
+    },
+    entryDescription: {
+      type: 'string',
+      title: 'Entry description',
+      'x-format': 'long-text',
+    },
+  },
+};
+
+const dotsEntryForm = {
+  ...entryForm,
+  properties: {
+    ...entryForm.properties,
+    cost: {
+      type: 'number',
+      title: 'Cost',
+      'x-unit': { kind: 'custom', label: 'dots' },
+    },
+  },
+};
+
+// The voting phase's form, which sets the unit of the voter budget.
+const votingForm = {
+  type: 'object',
+  required: ['title'],
+  properties: {
+    title: entryForm.properties.title,
+    cost: entryForm.properties.cost,
+  },
+};
+
+const uncappedEntryVotingSchema: DecisionSchemaDefinition = {
+  ...entryVotingSchema,
+  id: 'sms-ballot-entry-reads-uncapped',
+  phases: [
+    entryVotingSchema.phases[0],
+    {
+      id: 'voting',
+      name: 'Voting',
+      rules: {
+        proposals: { submit: false },
+        voting: { submit: true, voterCostField: 'cost' },
+      },
+    },
+  ],
+};
+
+/**
+ * A voting phase that charges from `cost`, holding one submitted proposal per
+ * item, each written under `entryForm` (or `dotsEntryForm` when `inDots`).
+ * No phase names either form.
+ */
+const seedEntryVoting = async (
+  testData: TestDecisionsDataManager,
+  items: ReadonlyArray<{
+    title: string;
+    cost: number;
+    description: string;
+    inDots?: boolean;
+  }>,
+  processSchema: DecisionSchemaDefinition = entryVotingSchema,
+) => {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+    status: ProcessStatus.PUBLISHED,
+    processSchema,
+    proposalTemplate,
+  });
+  const instanceId = setup.instance.instance.id;
+  const [form, dotsForm, phaseForm] = await Promise.all(
+    [entryForm, dotsEntryForm, votingForm].map((schema) =>
+      testData.createFormSchema({
+        processInstanceId: instanceId,
+        name: 'Ballot entry',
+        schema,
+      }),
+    ),
+  );
+  if (!form || !dotsForm || !phaseForm) {
+    throw new Error('A ballot form was not created');
+  }
+  await testData.setPhaseFormSchemaId({
+    instanceId,
+    phaseId: 'voting',
+    formSchemaId: phaseForm.id,
+  });
+  for (const { title, cost, description, inDots } of items) {
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title },
+      status: ProposalStatus.SUBMITTED,
+      formSchemaId: inDots ? dotsForm.id : form.id,
+    });
+    const { collaborationDocId } = parseProposalData(proposal.proposalData);
+    if (!collaborationDocId) {
+      throw new Error(
+        `Proposal ${proposal.id} was created without a collaboration document`,
+      );
+    }
+    mockCollab.setDocFragmentResponses(collaborationDocId, {
+      title: textFragment(title),
+      cost: textFragment(
+        inDots
+          ? String(cost)
+          : JSON.stringify({ amount: cost, currency: 'USD' }),
+      ),
+      entryDescription: textFragment(description),
+    });
+  }
+  await testData.advancePhase({
+    instanceId,
+    fromPhaseId: 'submission',
+    toPhaseId: 'voting',
+  });
+  return { instanceId };
+};
+
+const mixedUnitEntries = [
+  {
+    title: 'Crosswalk lighting',
+    cost: 85_000,
+    description: 'Lights at the crossing.',
+  },
+  {
+    title: 'Bench repair',
+    cost: 3,
+    description: 'New slats.',
+    inDots: true,
+  },
+];
 
 describe.concurrent('listBallotProposals', () => {
   it('given three submitted proposals in a voting phase, when the ballot is listed, then they come back in code order with their titles and costs', async ({
@@ -251,6 +431,75 @@ describe.concurrent('listBallotProposals', () => {
 
     expect(page.items.map(({ title }) => title)).toEqual(['Kept']);
   });
+
+  it('given entries whose rows name a form their voting phase does not, when the ballot is listed, then each cost comes from the form on the row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEntryVoting(testData, [
+      {
+        title: 'Crosswalk lighting',
+        cost: 85_000,
+        description: 'Lights at the crossing.',
+      },
+      {
+        title: 'Tree planting',
+        cost: 150_000,
+        description: 'Shade on the main street.',
+      },
+    ]);
+
+    const page = await listBallotProposals({
+      instance: await readInstance(instanceId),
+      limit: 10,
+    });
+
+    expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
+      ['Crosswalk lighting', '$85,000'],
+      ['Tree planting', '$150,000'],
+    ]);
+  });
+
+  it('given a budget in USD, when the ballot is listed, then an entry whose form prices its cost in dots shows no cost', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEntryVoting(testData, mixedUnitEntries);
+
+    const page = await listBallotProposals({
+      instance: await readInstance(instanceId),
+      limit: 10,
+    });
+
+    expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
+      ['Crosswalk lighting', '$85,000'],
+      ['Bench repair', null],
+    ]);
+  });
+
+  it('given no voter budget, when the ballot is listed, then each entry shows its cost in its own unit', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEntryVoting(
+      testData,
+      mixedUnitEntries,
+      uncappedEntryVotingSchema,
+    );
+
+    const page = await listBallotProposals({
+      instance: await readInstance(instanceId),
+      limit: 10,
+    });
+
+    expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
+      ['Crosswalk lighting', '$85,000'],
+      ['Bench repair', '3 dots'],
+    ]);
+  });
 });
 
 describe.concurrent('getBallotProposalByCode', () => {
@@ -329,5 +578,31 @@ describe.concurrent('getBallotProposalByCode', () => {
         code: 101,
       }),
     ).resolves.toBeNull();
+  });
+
+  it('given an entry written under a form the instance template does not match, when its code is looked up, then its cost and summary come from that form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEntryVoting(testData, [
+      {
+        title: 'Crosswalk lighting',
+        cost: 85_000,
+        description: 'Lights at the crossing.',
+      },
+    ]);
+
+    const proposal = await getBallotProposalByCode({
+      instance: await readInstance(instanceId),
+      code: 101,
+    });
+
+    expect(proposal).toMatchObject({
+      code: 101,
+      title: 'Crosswalk lighting',
+      cost: '$85,000',
+      summary: 'Lights at the crossing.',
+    });
   });
 });

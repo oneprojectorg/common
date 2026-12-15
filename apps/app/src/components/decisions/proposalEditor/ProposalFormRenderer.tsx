@@ -5,6 +5,7 @@ import {
   PROPOSAL_TITLE_MAX_LENGTH,
   formatProposalCategories,
   getLocationNoteMaxLength,
+  getMoneyFieldCurrency,
   isDistrictCategoryLabel,
   parseCategoryFragmentValue,
   parseSchemaOptions,
@@ -261,6 +262,7 @@ function renderField(
         maxAmount={schema.maximum}
         initialValue={key === 'budget' ? draft.budget : null}
         onChange={(value) => onFieldChange(key, value)}
+        currency={getMoneyFieldCurrency(schema)}
       />
     );
   }

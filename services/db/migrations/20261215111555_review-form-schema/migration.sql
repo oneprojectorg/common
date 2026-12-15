@@ -1,0 +1,3 @@
+ALTER TABLE "decision_proposal_reviews" ADD COLUMN "form_schema_id" uuid;--> statement-breakpoint
+CREATE INDEX "proposal_reviews_form_schema_idx" ON "decision_proposal_reviews" ("form_schema_id");--> statement-breakpoint
+ALTER TABLE "decision_proposal_reviews" ADD CONSTRAINT "decision_proposal_reviews_wGEdrYhswe6d_fkey" FOREIGN KEY ("form_schema_id") REFERENCES "decision_form_schemas"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

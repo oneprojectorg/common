@@ -1,16 +1,25 @@
 import { exportProposals } from '@op/common';
-import { proposalExportReviewFieldsSchema } from '@op/common/client';
+import {
+  proposalExportIncludeReviewsSchema,
+  proposalExportFieldKeysSchema,
+  proposalExportIncludeSourcesSchema,
+  proposalExportReviewFieldsSchema,
+} from '@op/common/client';
+import { proposalExportScopeSchema } from '@op/core/decisions';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
 
-// No filters: what an export covers is fixed by the job — every non-draft
-// proposal in the instance's current phase — rather than by whatever the
+// No list filters: `scope` alone sets what an export covers, not whatever the
 // requester happened to have on screen.
 const exportInputSchema = z.object({
   processInstanceId: z.string().uuid(),
+  scope: proposalExportScopeSchema,
   format: z.enum(['csv']).default('csv'),
   reviewFields: proposalExportReviewFieldsSchema,
+  includeReviews: proposalExportIncludeReviewsSchema,
+  includeSources: proposalExportIncludeSourcesSchema,
+  proposalFields: proposalExportFieldKeysSchema,
 });
 
 const exportOutputSchema = z.object({
@@ -27,8 +36,12 @@ export const exportProposalsRouter = router({
       const { exportId } = await exportProposals({
         input: {
           processInstanceId: input.processInstanceId,
+          scope: input.scope,
           format: input.format,
           reviewFields: input.reviewFields,
+          includeReviews: input.includeReviews,
+          includeSources: input.includeSources,
+          proposalFields: input.proposalFields,
         },
         user,
       });

@@ -3,18 +3,30 @@ import {
   SMS_MAX_BODY_LENGTH,
   affirmVoterAttestation,
   findVoterEnrolment,
+  formatSmsDecisionInfo,
+  formatSmsHelp,
+  formatSmsLanguageConfirmation,
+  formatSmsLanguageMenu,
+  getUserLocale,
   parsePhoneNumber,
   removeDecisionPublicAccess,
   resolveVoterAddress,
+  setUserLocale,
   submitVote,
 } from '@op/common';
+import { TestTranslationDataManager } from '@op/common/testing';
+import { mockCollab } from '@op/common/testing/mocks/collab';
+import { mockTranslateText } from '@op/common/testing/mocks/deepl';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { SMS_KEYWORDS } from '@op/core/sms';
-import { and, asc, db, eq } from '@op/db/client';
+import { and, asc, db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
+  contentTranslations,
   decisionsVoteDraftProposals,
   processInstances,
   profileUsers,
+  proposals,
 } from '@op/db/schema';
 import { Events, inngest } from '@op/events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +40,6 @@ import {
 import { SmsCommandFixture } from '../../../testing/smsCommandFixture';
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
 import { handleSMSCommand } from './handleSMSCommand';
-import { formatSmsHelp } from './smsReply';
 
 const NUMBERS = {
   member: '+15005550090',
@@ -36,6 +47,25 @@ const NUMBERS = {
   submitting: '+15005550093',
   stranger: '+15005550094',
   chatter: '+15005550095',
+  langPick: '+15005550107',
+  langAlready: '+15005550108',
+  langSame: '+15005550110',
+  langEnrol: '+15005550109',
+  langMenu: '+15005550110',
+  langSwitchEnrol: '+15005550111',
+  showEs: '+15005550112',
+  helpEs: '+15005550113',
+  contentBrowse: '+15005550114',
+  contentInfo: '+15005550115',
+  contentVote: '+15005550116',
+  contentFailOpen: '+15005550117',
+  contentPick: '+15005550118',
+  showFr: '+15005550119',
+  showPt: '+15005550120',
+  showAr: '+15005550121',
+  showBn: '+15005550122',
+  showSo: '+15005550123',
+  showHu: '+15005550125',
   bareInfo: '+15005550097',
   infoHelp: '+15005550038',
   owner: '+15005550098',
@@ -90,6 +120,7 @@ const NUMBERS = {
   pickUnenrolled: '+15005550049',
   pickLimit: '+15005550050',
   pickOtherLine: '+15005550051',
+  pickBrowsedSubmit: '+15005550124',
   pickClosed: '+15005550052',
   pickRetry: '+15005550053',
   pickAfterList: '+15005550031',
@@ -121,6 +152,8 @@ const LINES = {
   agreeRemoved: '+16145550181',
   agreeClosed: '+16145550188',
   pickStrangerEnrolment: '+16145550182',
+  langEnrol: '+16145550200',
+  langSwitchEnrol: '+16145550201',
   enrolStart: '+16145550133',
   enrolAddress: '+16145550134',
   enrolNotFound: '+16145550135',
@@ -153,6 +186,7 @@ const LINES = {
   pickLimit: '+16145550161',
   pickOtherLineA: '+16145550195',
   pickOtherLineB: '+16145550196',
+  pickBrowsedSubmit: '+16145550200',
   pickClosed: '+16145550197',
   pickRetry: '+16145550198',
   pickAfterList: '+16145550176',
@@ -174,6 +208,11 @@ const LINES = {
   pickDeleted: '+16145550171',
   pickMisconfigured: '+16145550172',
   pickRepriced: '+16145550173',
+  contentBrowse: '+16145550202',
+  contentInfo: '+16145550203',
+  contentVote: '+16145550204',
+  contentFailOpen: '+16145550205',
+  contentPick: '+16145550206',
 } as const;
 
 beforeEach(() => {
@@ -209,6 +248,106 @@ describe('handleSMSCommand against the database', () => {
     expect(result).toEqual({ message: 'decision sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
       `Park Funding ${task.id} (${slug}): Voting phase, voting open, 2 proposals.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
+    ]);
+  });
+
+  it('given a member whose language is Spanish texts SHOW with a slug, then the description arrives in Spanish', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.showEs);
+    const member = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: member.authUserId, locale: 'es' });
+    const { instanceProfileId, slug } = await fixture.createVotingInstance({
+      owner: member,
+      name: `Fondos del Parque ${task.id}`,
+      proposalTitles: [{ title: 'Cruce peatonal', budget: 85_000 }],
+    });
+    await fixture.addMember(instanceProfileId, member);
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({ from: phone, keyword: 'show', argument: slug }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'decision sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      `Fondos del Parque ${task.id} (${slug}): fase Voting, votacion abierta, 1 propuesta.\nEnvia VOTE ${slug} para registrarte, o PROPOSALS ${slug} para explorar.`,
+    ]);
+  });
+
+  it.for([
+    ['fr', NUMBERS.showFr],
+    ['pt', NUMBERS.showPt],
+    ['ar', NUMBERS.showAr],
+    ['bn', NUMBERS.showBn],
+    ['so', NUMBERS.showSo],
+    ['hu', NUMBERS.showHu],
+  ] as const)(
+    'given a member whose language is %s texts SHOW with a slug, then the description arrives in that language',
+    async ([locale, number], { task, onTestFinished }) => {
+      const fixture = new SmsCommandFixture(task.id, onTestFinished);
+      const phone = parsePhoneNumber(number);
+      const member = await fixture.createPhoneOnlyAccount(phone);
+      await setUserLocale({ authUserId: member.authUserId, locale });
+      const name = `Park Funding ${locale} ${task.id}`;
+      const { instanceProfileId, slug } = await fixture.createVotingInstance({
+        owner: member,
+        name,
+        proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+      });
+      await fixture.addMember(instanceProfileId, member);
+      const t = new InngestTestEngine({ function: handleSMSCommand });
+
+      const { result } = await t.execute({
+        events: [
+          smsInboundEvent({ from: phone, keyword: 'show', argument: slug }),
+        ],
+      });
+
+      const expected = formatSmsDecisionInfo({
+        locale,
+        name,
+        slug,
+        phaseName: 'Voting',
+        votingOpen: true,
+        proposalCount: 1,
+      });
+      expect(result).toEqual({ message: 'decision sent' });
+      expect(recordedSms.map((sms) => sms.body)).toEqual([expected]);
+      expect(expected).not.toBe(
+        formatSmsDecisionInfo({
+          locale: 'en',
+          name,
+          slug,
+          phaseName: 'Voting',
+          votingOpen: true,
+          proposalCount: 1,
+        }),
+      );
+    },
+  );
+
+  it('given a member whose language is Spanish texts something empty, then the help arrives in Spanish', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.helpEs);
+    const member = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: member.authUserId, locale: 'es' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, keyword: null, argument: null })],
+    });
+
+    expect(result).toEqual({ message: 'help sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      'No entendimos tu mensaje. Envia SHOW para ver tus decisiones, o SHOW y el nombre de una decision, por ejemplo SHOW columbus.\nResponde STOP para darte de baja.',
     ]);
   });
 
@@ -360,7 +499,124 @@ describe('handleSMSCommand against the database', () => {
     });
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsHelp({ onLine: false, locale: 'en' }),
+    ]);
+  });
+
+  it('given a member with no language texts a menu digit, then the locale is stored and the confirmation arrives in that language', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langPick);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '3',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsLanguageConfirmation('ar'),
+    ]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('ar');
+  });
+
+  it('given a member who already chose a language, when they text another menu digit, then the language switches and the confirmation arrives in the new language', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langAlready);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: account.authUserId, locale: 'ar' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '2',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsLanguageConfirmation('es'),
+    ]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('es');
+  });
+
+  it('given a member with a stored language, when they text LANGUAGE, then the numbered menu with 1 for English arrives and their choice stays', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langMenu);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: account.authUserId, locale: 'es' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({ from: phone, keyword: 'language', argument: null }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'language menu sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsLanguageMenu('es'),
+    ]);
+    expect(recordedSms[0]?.body).toContain('1 English');
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('es');
+  });
+
+  it('given a member who already chose a language, when they text the digit of that same language, then the confirmation arrives again and the language stays', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langSame);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: account.authUserId, locale: 'ar' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '3',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsLanguageConfirmation('ar'),
+    ]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('ar');
   });
 
   it('given a member of no decision texts SHOW alone, then they are told they are in no decision yet', async ({
@@ -775,6 +1031,95 @@ describe('handleSMSCommand registration over SMS', () => {
     expect(recordedSms.map((sms) => sms.body)).toEqual([
       `Welcome to ${name}.\nTwo quick steps to register: your address, then a short affirmation. No ID needed.\nWhat's your address?`,
     ]);
+    await expect(
+      findVoterEnrolment({
+        processInstanceId: instanceId,
+        authUserId: member.authUserId,
+      }),
+    ).resolves.toMatchObject({
+      taxonomyTermId: null,
+      enrolledAt: null,
+    });
+  });
+
+  it('given a member with no language was asked for an address, when they text a menu digit, then the language wins and the enrolment still waits for the address', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Enrol Language ${task.id}`;
+    const { member, instanceId } = await seed(fixture, {
+      phone: NUMBERS.langEnrol,
+      line: LINES.langEnrol,
+      name,
+    });
+    await run(
+      smsInboundEvent({
+        from: NUMBERS.langEnrol,
+        to: LINES.langEnrol,
+        keyword: 'vote',
+      }),
+    );
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.langEnrol,
+        to: LINES.langEnrol,
+        body: '2',
+        messageSid: `SM-${task.id}-language`,
+      }),
+    );
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageConfirmation('es'));
+    await expect(
+      getUserLocale({ authUserId: member.authUserId }),
+    ).resolves.toBe('es');
+    await expect(
+      findVoterEnrolment({
+        processInstanceId: instanceId,
+        authUserId: member.authUserId,
+      }),
+    ).resolves.toMatchObject({
+      taxonomyTermId: null,
+      enrolledAt: null,
+    });
+  });
+
+  it('given a member who already chose a language was asked for an address, when they text a menu digit, then the language switches and the enrolment still waits for the address', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Enrol Language Switch ${task.id}`;
+    const { member, instanceId } = await seed(fixture, {
+      phone: NUMBERS.langSwitchEnrol,
+      line: LINES.langSwitchEnrol,
+      name,
+    });
+    await setUserLocale({ authUserId: member.authUserId, locale: 'ar' });
+    await run(
+      smsInboundEvent({
+        from: NUMBERS.langSwitchEnrol,
+        to: LINES.langSwitchEnrol,
+        keyword: 'vote',
+      }),
+    );
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.langSwitchEnrol,
+        to: LINES.langSwitchEnrol,
+        body: '2',
+        messageSid: `SM-${task.id}-language-switch`,
+      }),
+    );
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageConfirmation('es'));
+    await expect(
+      getUserLocale({ authUserId: member.authUserId }),
+    ).resolves.toBe('es');
     await expect(
       findVoterEnrolment({
         processInstanceId: instanceId,
@@ -1231,7 +1576,9 @@ describe('handleSMSCommand registration over SMS', () => {
     );
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsHelp({ onLine: false, locale: 'en' }),
+    ]);
   });
 
   it("given a member texts free text to a decision's line, then the help reply names the ballot commands", async ({
@@ -1255,7 +1602,9 @@ describe('handleSMSCommand registration over SMS', () => {
     );
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(true)]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsHelp({ onLine: true, locale: 'en' }),
+    ]);
   });
 
   it('given a member texts VOTE alone to the shared number, then they are asked for a decision name', async ({
@@ -1991,12 +2340,13 @@ describe('handleSMSCommand building and casting the ballot', () => {
     onTestFinished,
   }) => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
-    const { instanceId } = await seed(fixture, {
+    const { member, instanceId } = await seed(fixture, {
       phone: NUMBERS.pickSubmit,
       line: LINES.pickSubmit,
       name: `Pick Submit ${task.id}`,
     });
     await text(NUMBERS.pickSubmit, LINES.pickSubmit, '102 101');
+    mockCapture.mockClear();
 
     const { result } = await keyword(
       NUMBERS.pickSubmit,
@@ -2005,6 +2355,16 @@ describe('handleSMSCommand building and casting the ballot', () => {
     );
 
     expect(result).toEqual({ message: 'ballot submitted' });
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        distinctId: member.authUserId,
+        event: 'sms_vote_recorded',
+        properties: expect.objectContaining({
+          keyword: 'submit',
+          decision_instance_id: instanceId,
+        }),
+      }),
+    );
     expect(inngest.send).toHaveBeenCalledWith(
       expect.objectContaining({
         name: Events.voteSubmitted.name,
@@ -2040,6 +2400,62 @@ describe('handleSMSCommand building and casting the ballot', () => {
     expect(again).toEqual({ message: 'ballot already submitted' });
     expect(recordedSms.at(-1)?.body).toBe(
       'Your ballot is already in. One ballot per person. Text SHOW to see your other decisions.',
+    );
+    expect(
+      mockCapture.mock.calls.filter(
+        ([call]) => call.event === 'sms_vote_recorded',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("given a ballot browsed by slug on another decision's line, when the member texts SUBMIT, then the vote event names the browsed decision", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const { member } = await seed(fixture, {
+      phone: NUMBERS.pickBrowsedSubmit,
+      line: LINES.pickBrowsedSubmit,
+      name: `Line Decision ${task.id}`,
+    });
+    const browsed = await fixture.createVotingInstance({
+      owner: member,
+      name: `Browsed Decision ${task.id}`,
+      proposalTitles: PROPOSALS,
+      votingRules: {
+        voterBudget: 1_000_000,
+        maxVotesPerMember: 10,
+        ranked: true,
+      },
+    });
+    await fixture.addMember(browsed.instanceProfileId, member);
+    await run(
+      smsInboundEvent({
+        from: NUMBERS.pickBrowsedSubmit,
+        to: LINES.pickBrowsedSubmit,
+        keyword: 'proposals',
+        argument: browsed.slug,
+        messageSid: `SM-${task.id}-browse-other`,
+      }),
+    );
+    await text(NUMBERS.pickBrowsedSubmit, LINES.pickBrowsedSubmit, '103');
+    mockCapture.mockClear();
+
+    const { result } = await keyword(
+      NUMBERS.pickBrowsedSubmit,
+      LINES.pickBrowsedSubmit,
+      'submit',
+    );
+
+    expect(result).toEqual({ message: 'ballot submitted' });
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'sms_vote_recorded',
+        properties: expect.objectContaining({
+          decision: browsed.slug,
+          decision_instance_id: browsed.instanceId,
+        }),
+      }),
     );
   });
 
@@ -3001,5 +3417,379 @@ describe('handleSMSCommand with a pick limit', () => {
     expect(recordedSms.at(-1)?.body).toBe(
       '"Bike lane" was not added: your ballot already holds the most picks allowed (1). REMOVE one to add another.',
     );
+  });
+});
+
+describe('handleSMSCommand analytics', () => {
+  const run = (event: ReturnType<typeof smsInboundEvent>) =>
+    new InngestTestEngine({ function: handleSMSCommand }).execute({
+      events: [event],
+    });
+
+  beforeEach(() => {
+    mockCapture.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('given a member texts SHOW with a slug, then the parse and the reply are captured without the phone number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', 'test-sms-analytics-secret');
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550301');
+    const member = await fixture.createPhoneOnlyAccount(phone);
+    const { instanceProfileId, slug } = await fixture.createVotingInstance({
+      owner: member,
+      name: `Analytics Show ${task.id}`,
+      proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+    });
+    await fixture.addMember(instanceProfileId, member);
+
+    const { result } = await run(
+      smsInboundEvent({ from: phone, keyword: 'show', argument: slug }),
+    );
+
+    expect(result).toEqual({ message: 'decision sent' });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: member.authUserId,
+      event: 'sms_command_parsed',
+      properties: { keyword: 'show', has_argument: true, decision: null },
+      // The capture runs inside the resolve-context step; the dedupe uuid
+      // keeps the count at one per inbound text when the step retries.
+      uuid: expect.any(String),
+    });
+    // The reply goes to a known account, so it joins the member's person
+    // rather than the phone pseudonym.
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: member.authUserId,
+      event: 'sms_reply_sent',
+      properties: {
+        purpose: 'answer an SMS command',
+        status: 'accepted',
+        retryable: null,
+        reason: null,
+        provider_message_id: 'recorded-1',
+      },
+    });
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550301');
+  });
+
+  it('given no HMAC secret, when a member texts, then the parse and the reply are both captured under the account', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550302');
+    const member = await fixture.createPhoneOnlyAccount(phone);
+
+    const { result } = await run(
+      smsInboundEvent({ from: phone, keyword: 'info-help' }),
+    );
+
+    expect(result).toEqual({ message: 'command list sent' });
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        distinctId: member.authUserId,
+        event: 'sms_command_parsed',
+      }),
+    );
+    // The account id needs no pseudonym, so the reply event survives the
+    // missing secret.
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        distinctId: member.authUserId,
+        event: 'sms_reply_sent',
+      }),
+    );
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550302');
+  });
+
+  it('given free text, then the parse is captured as free_text', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550303');
+    const member = await fixture.createPhoneOnlyAccount(phone);
+
+    await run(smsInboundEvent({ from: phone, body: 'hello there' }));
+
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: member.authUserId,
+      event: 'sms_command_parsed',
+      properties: { keyword: 'free_text', has_argument: false, decision: null },
+      uuid: expect.any(String),
+    });
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('hello there');
+  });
+});
+
+describe('handleSMSCommand translating member content', () => {
+  const run = (event: ReturnType<typeof smsInboundEvent>) =>
+    new InngestTestEngine({ function: handleSMSCommand }).execute({
+      events: [event],
+    });
+
+  const proposalIdsByTitle = async (
+    instanceId: string,
+  ): Promise<Map<string, string>> => {
+    const rows = await db
+      .select({ id: proposals.id, proposalData: proposals.proposalData })
+      .from(proposals)
+      .where(eq(proposals.processInstanceId, instanceId));
+    return new Map(
+      rows.map((row) => [
+        (row.proposalData as { title?: string }).title ?? '',
+        row.id,
+      ]),
+    );
+  };
+
+  const cleanupTranslations = (
+    onTestFinished: (fn: () => Promise<void>) => void,
+    keys: string[],
+  ) => {
+    onTestFinished(async () => {
+      await db
+        .delete(contentTranslations)
+        .where(inArray(contentTranslations.contentKey, keys));
+    });
+  };
+
+  const seedSpanishMember = async (
+    fixture: SmsCommandFixture,
+    {
+      phone,
+      line,
+      name,
+      proposalTitles,
+      enrolment,
+    }: {
+      phone: string;
+      line: string;
+      name: string;
+      proposalTitles: Array<{ title: string; budget: number }>;
+      enrolment?: { attestation: string; boundary: boolean };
+    },
+  ) => {
+    const member = await fixture.createPhoneOnlyAccount(
+      parsePhoneNumber(phone),
+    );
+    await setUserLocale({ authUserId: member.authUserId, locale: 'es' });
+    const { instanceId, instanceProfileId } =
+      await fixture.createVotingInstance({
+        owner: member,
+        name,
+        proposalTitles,
+        ...(enrolment ? { enrolment } : {}),
+      });
+    await fixture.addMember(instanceProfileId, member);
+    await fixture.bindLine(instanceId, parsePhoneNumber(line));
+    return { member, instanceId };
+  };
+
+  beforeEach(() => {
+    mockTranslateText.mockClear();
+  });
+
+  it('given a Spanish member texts PROPOSALS, then the proposal titles arrive translated and land in the cache', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Contenido Browse ${task.id}`;
+    const { instanceId } = await seedSpanishMember(fixture, {
+      phone: NUMBERS.contentBrowse,
+      line: LINES.contentBrowse,
+      name,
+      proposalTitles: [
+        { title: 'Crosswalk lighting', budget: 85_000 },
+        { title: 'Bike lane', budget: 310_000 },
+      ],
+    });
+    const ids = await proposalIdsByTitle(instanceId);
+    const keys = [
+      `proposal:${ids.get('Crosswalk lighting')}:title`,
+      `proposal:${ids.get('Bike lane')}:title`,
+    ];
+    cleanupTranslations(onTestFinished, keys);
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.contentBrowse,
+        to: LINES.contentBrowse,
+        keyword: 'proposals',
+      }),
+    );
+
+    expect(result).toEqual({ message: 'ballot page sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      `${name} tiene 2 propuestas. Primeras 2:\n101 [ES] Crosswalk lighting ($85,000)\n102 [ES] Bike lane ($310,000)\nEnvia el numero de una propuesta para agregarla a tu boleta, o INFO y un numero para detalles.`,
+    ]);
+    const rows = await db
+      .select()
+      .from(contentTranslations)
+      .where(inArray(contentTranslations.contentKey, keys));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('given a Spanish member texts INFO with a cached translation, then the title and summary arrive from the cache without a provider call', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Contenido Info ${task.id}`;
+    const { instanceId } = await seedSpanishMember(fixture, {
+      phone: NUMBERS.contentInfo,
+      line: LINES.contentInfo,
+      name,
+      proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+    });
+    const ids = await proposalIdsByTitle(instanceId);
+    const proposalId = ids.get('Crosswalk lighting');
+    const description = 'A lit crosswalk for the school.';
+    const [row] = await db
+      .select({ proposalData: proposals.proposalData })
+      .from(proposals)
+      .where(eq(proposals.id, proposalId!));
+    const { collaborationDocId } = row!.proposalData as {
+      collaborationDocId: string;
+    };
+    mockCollab.setDocFragments(collaborationDocId, {
+      title: 'Crosswalk lighting',
+      budget: JSON.stringify({ amount: 85_000, currency: 'USD' }),
+      summary: description,
+    });
+    const manager = new TestTranslationDataManager(onTestFinished);
+    await manager.seedTranslation({
+      contentKey: `proposal:${proposalId}:title`,
+      sourceText: 'Crosswalk lighting',
+      translatedText: '[ES-CACHED] Cruce peatonal',
+      sourceLocale: 'en',
+      targetLocale: 'ES',
+    });
+    await manager.seedTranslation({
+      contentKey: `proposal:${proposalId}:summary`,
+      sourceText: description,
+      translatedText: '[ES-CACHED] Un cruce iluminado para la escuela.',
+      sourceLocale: 'en',
+      targetLocale: 'ES',
+    });
+    mockTranslateText.mockClear();
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.contentInfo,
+        to: LINES.contentInfo,
+        keyword: 'info',
+        argument: '101',
+      }),
+    );
+
+    expect(result).toEqual({ message: 'proposal info sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      `101 "[ES-CACHED] Cruce peatonal" ($85,000)\n[ES-CACHED] Un cruce iluminado para la escuela.\nEnvia 101 para agregarla a tu boleta.`,
+    ]);
+    expect(mockTranslateText).not.toHaveBeenCalled();
+  });
+
+  it('given a Spanish member texts VOTE to a decision with an attestation, then the attestation arrives translated', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Contenido Vote ${task.id}`;
+    const attestation = 'I affirm that I live here.';
+    const { instanceId } = await seedSpanishMember(fixture, {
+      phone: NUMBERS.contentVote,
+      line: LINES.contentVote,
+      name,
+      proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+      enrolment: { attestation, boundary: false },
+    });
+    cleanupTranslations(onTestFinished, [
+      `enrolment:${instanceId}:attestation`,
+    ]);
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.contentVote,
+        to: LINES.contentVote,
+        keyword: 'vote',
+      }),
+    );
+
+    expect(result).toEqual({ message: 'attestation sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      `Direccion encontrada.\nResponde AGREE para registrarte en ${name}:\n"[ES] ${attestation}"`,
+    ]);
+  });
+
+  it('given a Spanish member texts a proposal number, then the added pick arrives with its translated title', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Contenido Pick ${task.id}`;
+    const { instanceId } = await seedSpanishMember(fixture, {
+      phone: NUMBERS.contentPick,
+      line: LINES.contentPick,
+      name,
+      proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+    });
+    const ids = await proposalIdsByTitle(instanceId);
+    cleanupTranslations(onTestFinished, [
+      `proposal:${ids.get('Crosswalk lighting')}:title`,
+    ]);
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.contentPick,
+        to: LINES.contentPick,
+        body: '101',
+      }),
+    );
+
+    expect(result).toEqual({ message: 'picks added' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      `Seleccion 1: "[ES] Crosswalk lighting" ($85,000).\nPara agregar otra seleccion, envia su numero. Envia PROPOSALS para explorar, LIST para ver tu boleta, o DONE para revisar.`,
+    ]);
+  });
+
+  it('given the translation provider is down, then the Spanish member still gets the page with the source titles', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Contenido Down ${task.id}`;
+    await seedSpanishMember(fixture, {
+      phone: NUMBERS.contentFailOpen,
+      line: LINES.contentFailOpen,
+      name,
+      proposalTitles: [
+        { title: 'Crosswalk lighting', budget: 85_000 },
+        { title: 'Bike lane', budget: 310_000 },
+      ],
+    });
+    mockTranslateText.mockImplementationOnce(() => {
+      throw new Error('deepl down');
+    });
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.contentFailOpen,
+        to: LINES.contentFailOpen,
+        keyword: 'proposals',
+      }),
+    );
+
+    expect(result).toEqual({ message: 'ballot page sent' });
+    expect(recordedSms).toHaveLength(1);
+    expect(recordedSms[0]!.body).toContain('101 Crosswalk lighting ($85,000)');
+    expect(recordedSms[0]!.body).not.toContain('[ES]');
   });
 });

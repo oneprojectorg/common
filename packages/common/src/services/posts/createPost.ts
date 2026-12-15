@@ -1,5 +1,5 @@
 import { invalidate } from '@op/cache';
-import { db } from '@op/db/client';
+import { type TransactionType, db } from '@op/db/client';
 import { attachments, posts, postsToProfiles } from '@op/db/schema';
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 
 import { CommonError } from '../../utils';
 import { getCurrentProfileId } from '../access';
+import { writeOutboxEvent } from '../notifications';
 import { assertPostWriteAccess } from './access';
 import { resolvePostRoots } from './resolvePostRoots';
 
@@ -63,24 +64,18 @@ export const createPost = async (input: CreatePostServiceInput) => {
           .where(eq(postsToProfiles.postId, parentPostId))
       : [];
 
+  let postKind: 'comment' | 'proposalComment' | 'decisionUpdate' | undefined;
+  if (parentPostId) {
+    postKind = 'comment';
+  } else if (proposalId && targetProfileId) {
+    postKind = 'proposalComment';
+  } else if (targetProfileId) {
+    postKind = 'decisionUpdate';
+  }
+
   const newPost = await db.transaction(async (tx) => {
-    const allStorageObjects =
-      attachmentIds.length > 0
-        ? await tx.query.objectsInStorage.findMany({
-            where: { id: { in: attachmentIds } },
-          })
-        : [];
-
     if (parentPostId) {
-      const parentPost = await tx
-        .select({ id: posts.id })
-        .from(posts)
-        .where(eq(posts.id, parentPostId))
-        .limit(1);
-
-      if (parentPost.length === 0) {
-        throw new CommonError('Parent post not found');
-      }
+      await assertParentPostExists(tx, parentPostId);
     }
 
     const [newPost] = await tx
@@ -98,55 +93,32 @@ export const createPost = async (input: CreatePostServiceInput) => {
       throw new CommonError('Failed to create post');
     }
 
-    if (targetProfileId) {
-      await tx.insert(postsToProfiles).values({
-        postId: newPost.id,
-        profileId: targetProfileId,
+    await linkPostToProfiles(tx, {
+      postId: newPost.id,
+      targetProfileId,
+      parentPostId,
+      parentProfiles,
+    });
+    await insertPostAttachments(tx, {
+      postId: newPost.id,
+      profileId,
+      attachmentIds,
+    });
+
+    if (postKind === 'proposalComment') {
+      await writeOutboxEvent({
+        eventName: Events.proposalCommentPosted.name,
+        payload: {
+          postId: newPost.id,
+          proposalId: proposalId!,
+          authorProfileId: profileId,
+        },
+        db: tx,
       });
-    } else if (parentPostId) {
-      // Auth is pinned on rootProfileId above, so postsToProfiles is now a
-      // pure feed/discovery index. Inherit every parent association.
-      if (parentProfiles.length > 0) {
-        await tx.insert(postsToProfiles).values(
-          parentProfiles.map(({ profileId }) => ({
-            postId: newPost.id,
-            profileId,
-          })),
-        );
-      }
-    } else {
-      throw new CommonError('Failed to create post');
-    }
-
-    if (allStorageObjects.length > 0) {
-      const attachmentValues = allStorageObjects.map((storageObject) => ({
-        postId: newPost.id,
-        storageObjectId: storageObject.id,
-        profileId,
-        fileName:
-          storageObject?.name
-            ?.split('/')
-            .slice(-1)[0]
-            ?.split('_')
-            .slice(1)
-            .join('_') ?? '',
-        mimeType: (storageObject.metadata as { mimetype: string }).mimetype,
-      }));
-
-      await tx.insert(attachments).values(attachmentValues);
     }
 
     return newPost;
   });
-
-  let postKind: 'comment' | 'proposalComment' | 'decisionUpdate' | undefined;
-  if (parentPostId) {
-    postKind = 'comment';
-  } else if (proposalId && targetProfileId) {
-    postKind = 'proposalComment';
-  } else if (targetProfileId) {
-    postKind = 'decisionUpdate';
-  }
 
   waitUntil(
     (async () => {
@@ -173,16 +145,6 @@ export const createPost = async (input: CreatePostServiceInput) => {
               data: {
                 postId: newPost.id,
                 parentPostId: parentPostId!,
-                authorProfileId: profileId,
-              },
-            });
-            break;
-          case 'proposalComment':
-            await event.send({
-              name: Events.proposalCommentPosted.name,
-              data: {
-                postId: newPost.id,
-                proposalId: proposalId!,
                 authorProfileId: profileId,
               },
             });
@@ -218,4 +180,91 @@ export const createPost = async (input: CreatePostServiceInput) => {
     likeUsers: [],
     commentCount: 0,
   };
+};
+
+const assertParentPostExists = async (
+  tx: TransactionType,
+  parentPostId: string,
+) => {
+  const parentPost = await tx
+    .select({ id: posts.id })
+    .from(posts)
+    .where(eq(posts.id, parentPostId))
+    .limit(1);
+
+  if (parentPost.length === 0) {
+    throw new CommonError('Parent post not found');
+  }
+};
+
+const linkPostToProfiles = async (
+  tx: TransactionType,
+  {
+    postId,
+    targetProfileId,
+    parentPostId,
+    parentProfiles,
+  }: {
+    postId: string;
+    targetProfileId?: string;
+    parentPostId?: string;
+    parentProfiles: Array<{ profileId: string }>;
+  },
+) => {
+  if (targetProfileId) {
+    await tx.insert(postsToProfiles).values({
+      postId,
+      profileId: targetProfileId,
+    });
+    return;
+  }
+
+  if (!parentPostId) {
+    throw new CommonError('Failed to create post');
+  }
+
+  // Auth is pinned on rootProfileId above, so postsToProfiles is now a
+  // pure feed/discovery index. Inherit every parent association.
+  if (parentProfiles.length > 0) {
+    await tx
+      .insert(postsToProfiles)
+      .values(parentProfiles.map(({ profileId }) => ({ postId, profileId })));
+  }
+};
+
+const insertPostAttachments = async (
+  tx: TransactionType,
+  {
+    postId,
+    profileId,
+    attachmentIds,
+  }: { postId: string; profileId: string; attachmentIds: string[] },
+) => {
+  if (attachmentIds.length === 0) {
+    return;
+  }
+
+  const storageObjects = await tx.query.objectsInStorage.findMany({
+    where: { id: { in: attachmentIds } },
+  });
+
+  if (storageObjects.length === 0) {
+    return;
+  }
+
+  await tx.insert(attachments).values(
+    storageObjects.map((storageObject) => ({
+      postId,
+      storageObjectId: storageObject.id,
+      profileId,
+      fileName:
+        storageObject?.name
+          ?.split('/')
+          .slice(-1)[0]
+          ?.split('_')
+          .slice(1)
+          .join('_') ?? '',
+      mimeType: (storageObject.metadata as { mimetype: string }).mimetype,
+    })),
+  );
 };

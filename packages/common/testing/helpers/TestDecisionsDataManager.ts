@@ -4,6 +4,7 @@ import type { ProcessStatus } from '@op/db/schema';
 import {
   ProposalStatus,
   decisionProcesses,
+  formSchemas,
   locations,
   processInstances,
   processPhases,
@@ -31,6 +32,7 @@ import {
   getTemplate,
   joinOrganization,
 } from '../../src';
+import { phaseIdOf } from '../../src/services/decision/phaseHelpers';
 import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
 import {
   claimShortCode,
@@ -39,9 +41,17 @@ import {
   testMinimalSchema,
 } from '../data/decision-data';
 import { readProfileIdForAuthUser } from '../data/test-data';
-import { createTestUser, supabaseTestAdminClient } from '../supabase';
+import {
+  createTestUser,
+  deleteTestAuthUser,
+  supabaseTestAdminClient,
+} from '../supabase';
 import { advanceInstancePhase } from './advanceInstancePhase';
-import { emptyBlobPhases } from './phaseRowFixtures';
+import {
+  emptyBlobPhases,
+  loadPhaseRows,
+  setPhaseProposalForm,
+} from './phaseRowFixtures';
 
 // Fixture schemas are literals written straight to `process_schema` (jsonb), so
 // this mirrors the looser shape the api decision encoders decode them into.
@@ -632,6 +642,9 @@ export class TestDecisionsDataManager {
    * propagate TipTap fetch failures, so tests that aren't exercising the
    * doc-unavailable path should seed a fetchable doc — mirroring production,
    * where a proposal's collaboration document always exists.
+   *
+   * Set `formSchemaId` to write the row under that form whatever its phase
+   * sets.
    */
   async createProposal({
     userEmail,
@@ -640,6 +653,7 @@ export class TestDecisionsDataManager {
     status,
     createdAt,
     seedCollabDoc = false,
+    formSchemaId,
   }: {
     userEmail: string;
     processInstanceId: string;
@@ -654,6 +668,7 @@ export class TestDecisionsDataManager {
     status?: ProposalStatus;
     createdAt?: Date;
     seedCollabDoc?: boolean;
+    formSchemaId?: string;
   }) {
     this.ensureCleanupRegistered();
 
@@ -697,7 +712,7 @@ export class TestDecisionsDataManager {
       }
     }
 
-    if (nonDefaultStatus || legacyProposalData || createdAt) {
+    if (nonDefaultStatus || legacyProposalData || createdAt || formSchemaId) {
       const shortCode = nonDefaultStatus
         ? await claimShortCode(processInstanceId)
         : undefined;
@@ -707,6 +722,7 @@ export class TestDecisionsDataManager {
           ...(nonDefaultStatus ? { status: nonDefaultStatus, shortCode } : {}),
           ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
           ...(legacyProposalData ? { proposalData: legacyProposalData } : {}),
+          ...(formSchemaId ? { formSchemaId } : {}),
         })
         .where(eq(proposals.id, proposal.id));
       return {
@@ -714,10 +730,54 @@ export class TestDecisionsDataManager {
         ...(nonDefaultStatus ? { status: nonDefaultStatus, shortCode } : {}),
         ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
         ...(legacyProposalData ? { proposalData: legacyProposalData } : {}),
+        ...(formSchemaId ? { formSchemaId } : {}),
       };
     }
 
     return proposal;
+  }
+
+  /**
+   * Inserts a `decision_form_schemas` row, which has no service write path.
+   * Deleting the instance in cleanup cascades to it.
+   */
+  async createFormSchema({
+    processInstanceId,
+    name,
+    schema,
+  }: {
+    processInstanceId: string;
+    name: string;
+    schema: Record<string, unknown>;
+  }) {
+    const [row] = await db
+      .insert(formSchemas)
+      .values({ processInstanceId, name, schema })
+      .returning();
+    if (!row) {
+      throw new Error('Form schema insert returned no row');
+    }
+    return row;
+  }
+
+  /**
+   * Links `formSchemaId` to `phaseId` as its proposal form, as the setup script does.
+   */
+  async setPhaseFormSchemaId({
+    instanceId,
+    phaseId,
+    formSchemaId,
+  }: {
+    instanceId: string;
+    phaseId: string;
+    formSchemaId: string;
+  }): Promise<void> {
+    const rows = await loadPhaseRows(instanceId);
+    const row = rows.find((phase) => phaseIdOf(phase) === phaseId);
+    if (!row) {
+      throw new Error(`Phase ${phaseId} is not on instance ${instanceId}`);
+    }
+    await setPhaseProposalForm({ processPhaseId: row.id, formSchemaId });
   }
 
   /**
@@ -867,9 +927,7 @@ export class TestDecisionsDataManager {
     // 3. Delete auth users by exact IDs
     if (this.createdAuthUserIds.length > 0) {
       const deleteResults = await Promise.allSettled(
-        this.createdAuthUserIds.map((userId) =>
-          supabaseTestAdminClient.auth.admin.deleteUser(userId),
-        ),
+        this.createdAuthUserIds.map((userId) => deleteTestAuthUser(userId)),
       );
 
       const failures = deleteResults.filter((r) => r.status === 'rejected');

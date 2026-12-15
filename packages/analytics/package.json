@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./sms": "./src/sms.ts",
     "./utils": "./src/utils.ts",
     "./client-utils": "./src/client-utils.ts"
   },

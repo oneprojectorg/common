@@ -1,5 +1,6 @@
 import { and, db, eq, inArray, isNull } from '@op/db/client';
 import {
+  type Proposal,
   ProposalReviewState,
   ProposalStatus,
   proposalCategories,
@@ -21,7 +22,10 @@ import {
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import {
+  type ProposalTemplateInstance,
+  resolveProposalTemplates,
+} from './resolveProposalTemplate';
 import { isReviewOutOfDate } from './review/staleness';
 import { assertCanReadPhaseReviews } from './reviewHelpers';
 import { instanceOptionalPhaseRefSchema } from './schemas/instance';
@@ -31,7 +35,7 @@ import {
   type ProposalsWithReviewAggregatesList,
   proposalsWithReviewAggregatesListSchema,
 } from './schemas/reviews';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
+import type { RubricTemplateSchema } from './types';
 import { getPhaseRubricTemplate } from './utils/phaseTemplates';
 
 // ── Input schema ───────────────────────────────────────────────────────
@@ -94,9 +98,8 @@ export async function listProposalsWithReviewAggregates(
   // Filtered mode gates on the raw `phaseId`, not the effective one: a reviewer
   // must name the phase. The gate races the phase lookup, which never throws.
   if ('proposalIds' in input) {
-    const [phaseProposalIds, proposalTemplate] = await Promise.all([
+    const [phaseProposalIds] = await Promise.all([
       getProposalIdsForPhase({ instance, phaseId }),
-      resolveProposalTemplate(instance.instanceData, instance.processId),
       assertCanReadPhaseReviews({ instance, phaseId: input.phaseId, user }),
     ]);
 
@@ -107,7 +110,7 @@ export async function listProposalsWithReviewAggregates(
       phaseId,
       scoredCriterionKeys,
       rubricTemplate,
-      proposalTemplate,
+      instance,
     });
   }
 
@@ -115,9 +118,8 @@ export async function listProposalsWithReviewAggregates(
     throw new UnauthorizedError("You don't have access to do this");
   }
 
-  const [phaseProposalIds, proposalTemplate, roles] = await Promise.all([
+  const [phaseProposalIds, roles] = await Promise.all([
     getProposalIdsForPhase({ instance, phaseId }),
-    resolveProposalTemplate(instance.instanceData, instance.processId),
     assertProfileAccess({
       user,
       profileId: instance.profileId,
@@ -135,7 +137,7 @@ export async function listProposalsWithReviewAggregates(
     phaseProposalIds,
     scoredCriterionKeys,
     rubricTemplate,
-    proposalTemplate,
+    instance,
   });
 }
 
@@ -148,7 +150,7 @@ async function listProposalsFiltered({
   phaseId,
   scoredCriterionKeys,
   rubricTemplate,
-  proposalTemplate,
+  instance,
 }: {
   proposalIds: string[];
   phaseProposalIds: string[];
@@ -156,7 +158,7 @@ async function listProposalsFiltered({
   phaseId: string | undefined;
   scoredCriterionKeys: string[];
   rubricTemplate: RubricTemplateSchema | null;
-  proposalTemplate: ProposalTemplateSchema | null;
+  instance: ProposalTemplateInstance;
 }): Promise<ProposalsWithReviewAggregatesList> {
   const phaseProposalIdSet = new Set(phaseProposalIds);
   const filteredProposalIds = proposalIds.filter((id) =>
@@ -187,7 +189,7 @@ async function listProposalsFiltered({
     ]);
   const proposalsFull = await withSubmittedSystemFields({
     proposals: storedProposals,
-    proposalTemplate,
+    instance,
   });
 
   const items = proposalsFull.map((proposal) => ({
@@ -216,7 +218,7 @@ async function listPhaseProposalsWithAggregates({
   phaseProposalIds,
   scoredCriterionKeys,
   rubricTemplate,
-  proposalTemplate,
+  instance,
 }: {
   processInstanceId: string;
   phaseId: string | undefined;
@@ -224,7 +226,7 @@ async function listPhaseProposalsWithAggregates({
   phaseProposalIds: string[];
   scoredCriterionKeys: string[];
   rubricTemplate: RubricTemplateSchema | null;
-  proposalTemplate: ProposalTemplateSchema | null;
+  instance: ProposalTemplateInstance;
 }): Promise<ProposalsWithReviewAggregatesList> {
   if (phaseProposalIds.length === 0) {
     return { items: [], rubricTemplate };
@@ -252,7 +254,7 @@ async function listPhaseProposalsWithAggregates({
   const rowProposalIds = storedRows.map((p) => p.id);
   const [rows, categoriesByProposalId, currentHistoryIdByProposal] =
     await Promise.all([
-      withSubmittedSystemFields({ proposals: storedRows, proposalTemplate }),
+      withSubmittedSystemFields({ proposals: storedRows, instance }),
       getCategoriesByProposalIds(rowProposalIds),
       getCurrentProposalHistoryIds({ proposalIds: rowProposalIds }),
     ]);
@@ -283,19 +285,20 @@ async function listPhaseProposalsWithAggregates({
  * default.
  */
 async function withSubmittedSystemFields<
-  T extends { id: string; status: string | null; proposalData: unknown },
+  T extends Pick<Proposal, 'id' | 'status' | 'proposalData' | 'formSchemaId'>,
 >({
   proposals,
-  proposalTemplate,
+  instance,
 }: {
   proposals: T[];
-  proposalTemplate: ProposalTemplateSchema | null;
+  instance: ProposalTemplateInstance;
 }): Promise<T[]> {
+  const templateFor = await resolveProposalTemplates({ proposals, instance });
   const documentContentMap = await getProposalDocumentsContent(
     proposals.map((proposal) => ({
       id: proposal.id,
       proposalData: proposal.proposalData,
-      proposalTemplate,
+      proposalTemplate: templateFor(proposal.id),
       collaborationDocVersionId:
         proposal.status === ProposalStatus.DRAFT
           ? undefined
@@ -309,7 +312,7 @@ async function withSubmittedSystemFields<
     const parsed = parseProposalData(proposal.proposalData);
     const { systemFieldOverrides } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate,
+      proposalTemplate: templateFor(proposal.id),
       existingBudget: parsed.budget,
     });
     return {

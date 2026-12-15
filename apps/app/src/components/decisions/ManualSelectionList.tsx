@@ -78,16 +78,31 @@ export const ManualSelectionList = ({
   const categoryId =
     selectedCategory === ALL_CATEGORIES ? undefined : selectedCategory;
 
-  const [[{ items: categories }, instance]] = trpc.useSuspenseQueries((q) => [
-    q.decision.getCategories({ processInstanceId: instanceId }),
-    q.decision.getInstance({ instanceId }),
-  ]);
+  const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
 
   // The selection list is only mounted once a phase exists; throw if it
   // doesn't so localStorage doesn't bucket unrelated sessions under ''.
   if (!instance.currentStateId) {
     throw new Error('ManualSelectionList: instance has no currentStateId');
   }
+
+  const phases = instance.instanceData?.phases ?? [];
+  const currentPhaseIndex = phases.findIndex(
+    (p) => p.phaseId === instance.currentStateId,
+  );
+  // Candidates come from the previous phase, so its form and merge targets apply.
+  const previousPhaseId = phases[currentPhaseIndex - 1]?.phaseId;
+  const formPhaseId = previousPhaseId ?? instance.currentStateId;
+
+  const [[{ items: categories }, { formSchema }]] = trpc.useSuspenseQueries(
+    (q) => [
+      q.decision.getCategories({ processInstanceId: instanceId }),
+      q.decision.getEffectiveProposalForm({
+        processInstanceId: instanceId,
+        phaseId: formPhaseId,
+      }),
+    ],
+  );
 
   // Non-suspense + placeholderData so category/sort changes don't blank
   // the table while the server re-fetches.
@@ -129,14 +144,8 @@ export const ManualSelectionList = ({
   const [, setAwardDraft] = awardDraft;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-  // No budget key in the instance's proposal template means the process
-  // collects no budgets, so the column would only ever show "—".
-  const showBudget = templateCollectsBudget(
-    instance.instanceData?.proposalTemplate,
-  );
-  const processCurrency = getTemplateBudgetCurrency(
-    instance.instanceData?.proposalTemplate,
-  );
+  const showBudget = templateCollectsBudget(formSchema?.schema);
+  const processCurrency = getTemplateBudgetCurrency(formSchema?.schema);
   const awardsAmounts = isFinalPhase && showBudget;
   const processBudget = getProcessBudget({
     phases: instance.instanceData?.phases,
@@ -354,13 +363,7 @@ export const ManualSelectionList = ({
     awardsAmounts && categoryId
       ? confirmIds.filter((id) => !listedIds.has(id)).length
       : 0;
-  const phases = instance.instanceData?.phases ?? [];
-  const currentPhaseIndex = phases.findIndex(
-    (p) => p.phaseId === instance.currentStateId,
-  );
   const currentPhaseName = phases[currentPhaseIndex]?.name ?? '';
-  // Candidates come from the previous phase, so merge targets do too.
-  const previousPhaseId = phases[currentPhaseIndex - 1]?.phaseId;
 
   const footer = (
     <SelectionFooter

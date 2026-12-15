@@ -12,6 +12,8 @@ import { AdminOverviewBar } from '@/components/decisions/AdminOverviewBar';
 import { DecisionInstanceHeader } from '@/components/decisions/DecisionInstanceHeader';
 import { DecisionStepperBar } from '@/components/decisions/DecisionStepperBar';
 
+import type { DevelopPlaceholderState } from './developPlaceholder';
+import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
 
 interface DecisionHeaderBaseProps {
@@ -59,14 +61,6 @@ type DecisionHeaderProps =
  * results hero); the header bar itself renders on white.
  */
 export function DecisionHeader(props: DecisionHeaderProps) {
-  const { instanceId } = props;
-
-  useTrackPageView(
-    'process_viewed',
-    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
-    [instanceId],
-  );
-
   if (props.useLegacy) {
     return <LegacyDecisionHeaderContent {...props} />;
   }
@@ -93,11 +87,13 @@ function DecisionHeaderView({
   title,
   phases,
   currentStateId,
+  developPlaceholder,
   heroImagePath,
 }: StandardDecisionHeaderProps & {
   title: string;
   phases: ProcessPhase[];
   currentStateId: string;
+  developPlaceholder: DevelopPlaceholderState | null;
   /**
    * Public process (viewer can submit proposals without an account): the
    * header offers "Join" (account claim) instead of "Log in" to logged-out
@@ -141,6 +137,7 @@ function DecisionHeaderView({
           currentStateId={currentStateId}
           instanceId={instanceId}
           isAdmin={isAdmin}
+          developPlaceholder={developPlaceholder}
         />
       ) : null}
     </>
@@ -167,6 +164,7 @@ function DecisionHeaderContent(props: StandardDecisionHeaderProps) {
       }
       phases={toProcessPhases(instance.instanceData?.phases)}
       currentStateId={instance.currentStateId || ''}
+      developPlaceholder={getInstanceDevelopPlaceholder(instance)}
       heroImagePath={instance.instanceData?.overview?.heroImage}
     />
   );
@@ -192,6 +190,7 @@ function DecisionHeaderFromProps(
       }
       phases={toProcessPhases(instance.instanceData?.phases)}
       currentStateId={instance.currentStateId || ''}
+      developPlaceholder={getInstanceDevelopPlaceholder(instance)}
       heroImagePath={instance.instanceData?.overview?.heroImage}
     />
   );
@@ -204,6 +203,12 @@ function LegacyDecisionHeaderContent({
   slug,
   profileName,
 }: LegacyDecisionHeaderProps) {
+  useTrackPageView(
+    'process_viewed',
+    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
+    [instanceId],
+  );
+
   const [instance] = trpc.decision.getLegacyInstance.useSuspenseQuery({
     instanceId,
   });

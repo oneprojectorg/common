@@ -297,7 +297,7 @@ describe.concurrent('profile.decisionRoles', () => {
     );
   });
 
-  it('should give Develop Proposals to the default Admin role only', async ({
+  it('gives the default Admin role the admin permissions and none of the phase actions', async ({
     task,
     onTestFinished,
   }) => {
@@ -323,7 +323,18 @@ describe.concurrent('profile.decisionRoles', () => {
       caller.getDecisionRole({ roleId: participant.id, profileId: profile.id }),
     ]);
 
-    expect(adminPermissions.developProposals).toBe(true);
+    expect(adminPermissions).toEqual({
+      create: true,
+      read: true,
+      update: true,
+      delete: true,
+      admin: true,
+      inviteMembers: true,
+      review: false,
+      submitProposals: false,
+      vote: false,
+      developProposals: false,
+    });
     expect(participantPermissions.developProposals).toBe(false);
   });
 

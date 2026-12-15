@@ -18,6 +18,7 @@ import {
 } from '../../src/services/decision';
 import {
   createInstanceMember as coreCreateInstanceMember,
+  grantInstanceReviewerRole,
   testSimpleVotingSchema,
 } from '../data/decision-data';
 import {
@@ -103,10 +104,18 @@ export class TestReviewsDataManager {
       throw new Error(`No user profile found for auth user ${setup.user.id}`);
     }
 
-    await configureProcessReviews({
-      processId: setup.process.id,
-      settings: defaultReviewSettings,
-    });
+    await Promise.all([
+      grantInstanceReviewerRole({
+        instanceProfileId: instance.profileId,
+        authUserId: setup.user.id,
+        email: setup.userEmail,
+        roleName: 'Creator Reviewer',
+      }),
+      configureProcessReviews({
+        processId: setup.process.id,
+        settings: defaultReviewSettings,
+      }),
+    ]);
 
     return {
       organization: setup.organization,

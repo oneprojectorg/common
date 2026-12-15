@@ -9,7 +9,7 @@ import { useTranslations } from '@/lib/i18n';
 import { useRouter } from '@/lib/i18n/routing';
 
 import { ButtonLink } from '../ButtonLink';
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 import { JoinAccountModal, JoinOrUserMenu } from './JoinAccountModal';
 import { ProposalAdminMenu } from './ProposalAdminMenu';
 import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
@@ -122,7 +122,7 @@ export function ProposalViewLayout({
               backHref={backHref}
             />
           ) : null}
-          <LocaleChooser />
+          <VisitorLocaleChooser />
           {/* Outside the sm-only cluster: Join stays visible on mobile (the
               avatar keeps its desktop-only treatment via userMenuClassName). */}
           <JoinOrUserMenu

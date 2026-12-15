@@ -1,3 +1,9 @@
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Label } from '@op/sense/Label';
 import { Switch } from '@op/sense/Switch';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -46,15 +52,19 @@ export const Sizes: Story = {
 
 export const WithDescription: Story = {
   render: () => (
-    <div className="flex items-start gap-3">
-      <Switch id="switch-notifications" defaultChecked />
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="switch-notifications">Notifications</Label>
-        <p className="text-sm text-muted-foreground">
+    <Field orientation="horizontal" className="max-w-sm gap-4">
+      <FieldContent>
+        <FieldLabel htmlFor="switch-notifications">Notifications</FieldLabel>
+        <FieldDescription id="switch-notifications-description">
           Receive emails about new decisions and comments.
-        </p>
-      </div>
-    </div>
+        </FieldDescription>
+      </FieldContent>
+      <Switch
+        id="switch-notifications"
+        aria-describedby="switch-notifications-description"
+        defaultChecked
+      />
+    </Field>
   ),
 };
 

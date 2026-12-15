@@ -21,7 +21,7 @@ import {
 } from '../listBallotProposals';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import { getVoterEnrolment, isVotingPhase } from '../utils/phaseSettings';
-import { findVoterEnrolment, isVoterEnrolled } from '../voterEnrolment';
+import { findVoterEnrolmentWithTerm, isVoterEnrolled } from '../voterEnrolment';
 
 export { SMS_BALLOT_PAGE_SIZE } from '../../sms/formatSmsBallotBrowse';
 import { SMS_BALLOT_PAGE_SIZE } from '../../sms/formatSmsBallotBrowse';
@@ -41,6 +41,18 @@ export const loadBallotScope = async ({
   authUserId: string;
   instanceId: string;
 }) => {
+  // Started before the instance read: it depends only on the arguments,
+  // and its term relation replaces a separate label query, so the scope
+  // costs two waves of roundtrips instead of four.
+  const enrolmentRead = findVoterEnrolmentWithTerm({
+    processInstanceId: instanceId,
+    authUserId,
+  });
+  // The read can reject while the instance query below is still pending, or
+  // after that query itself threw, and a rejection nobody has observed by
+  // the end of its tick kills the worker. This marks it observed at once;
+  // the Promise.all below still receives the real result or error.
+  enrolmentRead.catch(() => undefined);
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
     columns: {
@@ -63,7 +75,7 @@ export const loadBallotScope = async ({
   }
 
   const [enrolment, resolved] = await Promise.all([
-    findVoterEnrolment({ processInstanceId: instanceId, authUserId }),
+    enrolmentRead,
     resolvePhases({ instance }),
     assertProfileAccess({
       user: { id: authUserId },
@@ -88,21 +100,13 @@ export const loadBallotScope = async ({
     throw new VoterNotEnrolledError();
   }
 
-  const taxonomyTermId = isVoterEnrolled(enrolment)
-    ? (enrolment?.taxonomyTermId ?? null)
-    : null;
-  const term = taxonomyTermId
-    ? await db.query.taxonomyTerms.findFirst({
-        where: { id: taxonomyTermId },
-        columns: { label: true },
-      })
-    : null;
+  const enrolled = isVoterEnrolled(enrolment);
 
   return {
     instance: resolved,
     decisionName: instance.profile.name,
-    taxonomyTermId,
-    termLabel: term?.label ?? null,
+    taxonomyTermId: enrolled ? (enrolment?.taxonomyTermId ?? null) : null,
+    termLabel: enrolled ? (enrolment?.taxonomyTerm?.label ?? null) : null,
   };
 };
 

@@ -38,29 +38,25 @@ export const AddResourcePanel = ({
         </Button>
       </div>
       <div className="shrink-0 px-4 py-2 sm:px-6">
-        {/* TODO(sense-migration): the retired ButtonGroup styled the aria-pressed
-            selected state; @op/sense ButtonGroup is visual grouping only, so the
-            selected look is driven manually via `variant`. Consider migrating to
-            @op/sense/ToggleGroup for true segmented-toggle semantics. */}
         <ToggleGroup
           className="w-full"
           aria-label={t('resources.typeLabel')}
           spacing={0}
-          defaultValue={['link']}
+          value={[selectedResourceType]}
+          onValueChange={(value) => {
+            const [next] = value;
+            if (next === 'link' || next === 'document') {
+              setSelectedResourceType(next);
+            }
+          }}
         >
-          <ToggleGroupItem
-            variant={'outline'}
-            value="link"
-            onClick={() => setSelectedResourceType('link')}
-            className="flex-1"
-          >
+          <ToggleGroupItem variant={'outline'} value="link" className="flex-1">
             <LuLink className="size-4" />
             {t('resources.typeLink')}
           </ToggleGroupItem>
           <ToggleGroupItem
             variant={'outline'}
             value="document"
-            onClick={() => setSelectedResourceType('document')}
             className="flex-1"
           >
             <LuFile className="size-4" />

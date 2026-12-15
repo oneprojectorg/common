@@ -1,6 +1,10 @@
 import { InngestTestEngine } from '@inngest/test';
+import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   type PhoneNumber,
+  SMS_MAX_BODY_LENGTH,
+  countSmsSegments,
+  formatSmsLanguageMenu,
   parsePhoneNumber,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   requestPhoneSignupCode,
@@ -9,9 +13,10 @@ import {
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { createDecisionPhoneNumber } from '@op/common/testing/data';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
+import { mockAlias, mockCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import { authUsers, users } from '@op/db/schema';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recordedSms, resetRecordedSms } from '../../../testing/mocks/sms';
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
@@ -163,9 +168,44 @@ describe('handleUnknownSmsSignup against the database', () => {
     });
     expect(recordedSms.map((message) => [message.to, message.from])).toEqual([
       [phone, line],
+      [phone, line],
     ]);
     expect(recordedSms[0]?.body).toContain('Terms of Service');
     expect(recordedSms[0]?.body).toContain('Text VOTE to register');
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu('en'));
+    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu('en'));
+    // The welcome must stay GSM-7: one menu character appended to it would
+    // re-encode the whole text as UCS-2 and bill extra segments.
+    expect(countSmsSegments(recordedSms[0]?.body ?? '')).toBeLessThanOrEqual(2);
+    for (const message of recordedSms) {
+      expect(message.body.length).toBeLessThanOrEqual(SMS_MAX_BODY_LENGTH);
+    }
+  });
+
+  it('given SMS commands are disabled, when a stranger signs up on a line, then the welcome carries no language menu', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550016');
+    testData.cleanupByPhoneOnFinish(phone);
+    const line = await createBoundLine(task.id, onTestFinished);
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, to: line })],
+      steps: [
+        {
+          id: 'record-signup-consent',
+          handler: () => ({ profileId: null, commandsEnabled: false }),
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({ message: 'account created' });
+    expect(recordedSms).toHaveLength(1);
+    expect(recordedSms[0]?.body).toContain('Terms of Service');
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu('en'));
   });
 
   it('given a stranger texts VOTE to a bound line, then the welcome comes from that line and the command replays', async ({
@@ -195,9 +235,11 @@ describe('handleUnknownSmsSignup against the database', () => {
     });
     expect(recordedSms.map((message) => [message.to, message.from])).toEqual([
       [phone, line],
+      [phone, line],
     ]);
     expect(recordedSms[0]?.body).not.toContain('Text VOTE to register');
     expect(recordedSms[0]?.body).toContain('Terms of Service');
+    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu('en'));
   });
 
   it('given a lapsed unconfirmed signup, when the number texts a line, then the existing account is confirmed instead of recreated', async ({
@@ -226,7 +268,7 @@ describe('handleUnknownSmsSignup against the database', () => {
       authUserId,
       replayed: false,
     });
-    expect(recordedSms.map((message) => message.to)).toEqual([phone]);
+    expect(recordedSms.map((message) => message.to)).toEqual([phone, phone]);
   });
 
   it('given a code was texted moments ago and not yet confirmed, when the number texts again, then nothing is sent and no new code is requested', async ({
@@ -295,10 +337,9 @@ describe('handleUnknownSmsSignup against the database', () => {
     const authUser = await readAuthUser(phone);
     expect(authUser?.phoneConfirmedAt).not.toBeNull();
     expect(result).toMatchObject({ authUserId: authUser?.id });
-    expect(recordedSms.map((message) => message.to)).toEqual([phone]);
-    expect(recordedSms.at(-1)?.body).toContain(
-      'Text SHOW to see your decisions.',
-    );
+    expect(recordedSms.map((message) => message.to)).toEqual([phone, phone]);
+    expect(recordedSms[0]?.body).toContain('Text SHOW to see your decisions.');
+    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageMenu('en'));
   });
 
   it('given a confirmed account, when its number texts, then the flow skips it and sends nothing', async ({
@@ -357,5 +398,47 @@ describe('handleUnknownSmsSignup against the database', () => {
 
     expect(result).toEqual({ message: 'invalid phone number' });
     expect(recordedSms).toEqual([]);
+  });
+
+  it('given a stranger signs up over a decision line, then the funnel is captured under a pseudonym and stitched to the new account', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', 'test-sms-analytics-secret');
+    mockCapture.mockClear();
+    mockAlias.mockClear();
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const { phone } = claimNumber('+15005550007', testData);
+    const line = await createBoundLine(task.id, onTestFinished);
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, to: line })],
+    });
+
+    expect(result).toMatchObject({ message: 'account created' });
+    const authUser = await readAuthUser(phone);
+    const pseudonym = smsAnalyticsDistinctId(phone);
+    expect(pseudonym).toMatch(/^sms:/);
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: pseudonym,
+      event: 'sms_signup_started',
+      properties: { decision: expect.any(String) },
+    });
+    expect(mockAlias).toHaveBeenCalledWith({
+      distinctId: authUser?.id,
+      alias: pseudonym,
+    });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: authUser?.id,
+      event: 'sms_signup_completed',
+      properties: { decision: expect.any(String) },
+    });
+    const captured = JSON.stringify([
+      mockCapture.mock.calls,
+      mockAlias.mock.calls,
+    ]);
+    expect(captured).not.toContain('5005550007');
+    vi.unstubAllEnvs();
   });
 });

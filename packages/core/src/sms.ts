@@ -4,6 +4,7 @@ export const SMS_BARE_KEYWORDS = [
   'list',
   'done',
   'submit',
+  'language',
   'info-help',
 ] as const;
 
@@ -24,6 +25,15 @@ export const SMS_KEYWORDS = [
 export type SmsKeyword = (typeof SMS_KEYWORDS)[number];
 
 export const SMS_COMMANDS_FEATURE_FLAG = 'sms-commands';
+
+export const SMS_RATE_LIMIT_PER_NUMBER = 100;
+export const SMS_RATE_LIMIT_WINDOW_SECONDS = 60 * 60;
+
+const SMS_WEBHOOK_WINDOWS_PER_PIPELINE_HOUR = 2;
+const SMS_PIPELINE_FORWARD_ALLOWANCE = 10;
+export const SMS_PIPELINE_RATE_LIMIT_PER_NUMBER =
+  SMS_RATE_LIMIT_PER_NUMBER * SMS_WEBHOOK_WINDOWS_PER_PIPELINE_HOUR +
+  SMS_PIPELINE_FORWARD_ALLOWANCE;
 
 export const SMS_CARRIER_KEYWORD_TYPES = ['STOP', 'START', 'HELP'] as const;
 

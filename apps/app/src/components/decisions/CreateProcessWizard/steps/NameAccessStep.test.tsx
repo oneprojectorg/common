@@ -53,6 +53,16 @@ describe('NameAccessStep', () => {
     expect(input.getAttribute('aria-describedby')).toBe('process-name-error');
   });
 
+  it('shows the character counter only near the limit', () => {
+    renderStep('a'.repeat(39));
+    expect(screen.queryByText('39/50')).toBeNull();
+
+    cleanup();
+    const { input } = renderStep('a'.repeat(40));
+    expect(screen.queryByText('40/50')).not.toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBe('process-name-count');
+  });
+
   it('keeps a long enough name error-free after blur', async () => {
     const { input } = renderStep('Neighborhood Grants');
 

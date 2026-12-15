@@ -2,7 +2,7 @@ import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
 import { z } from 'zod';
 
-import { NotFoundError } from '../../../utils';
+import { NotFoundError, ValidationError } from '../../../utils';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import { getPhases } from '../instancePhases';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
@@ -25,6 +25,9 @@ export interface ReviewPhaseForExport {
 export interface SubmittedReviewAnswers {
   phaseId: string;
   answers: RubricReviewData['answers'];
+  reviewerName: string;
+  /** ISO time the review was submitted. */
+  submittedAt: string;
 }
 
 interface ReviewAnswersForExport {
@@ -123,17 +126,29 @@ export const listReviewAnswersForExport = async ({
         proposalId: { in: proposalIds },
       },
     },
-    columns: { reviewData: true },
-    with: { assignment: { columns: { proposalId: true, phaseId: true } } },
+    columns: { id: true, reviewData: true, submittedAt: true },
+    with: {
+      assignment: {
+        columns: { proposalId: true, phaseId: true },
+        with: { reviewer: { columns: { name: true } } },
+      },
+    },
     orderBy: { submittedAt: 'asc', id: 'asc' },
   });
 
   const reviewsByProposalId = new Map<string, SubmittedReviewAnswers[]>();
   for (const row of rows) {
+    if (!row.submittedAt) {
+      throw new ValidationError(
+        `Submitted review ${row.id} has no submit time`,
+      );
+    }
     const reviews = reviewsByProposalId.get(row.assignment.proposalId) ?? [];
     reviews.push({
       phaseId: row.assignment.phaseId,
       answers: rubricReviewDataSchema.parse(row.reviewData).answers,
+      reviewerName: row.assignment.reviewer.name,
+      submittedAt: new Date(row.submittedAt).toISOString(),
     });
     reviewsByProposalId.set(row.assignment.proposalId, reviews);
   }

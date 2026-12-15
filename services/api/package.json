@@ -66,6 +66,7 @@
     "@op/vitest-config": "workspace:*",
     "@types/jsonwebtoken": "^9.0.10",
     "@vitest/coverage-istanbul": "catalog:",
+    "fast-check": "^4.11.0",
     "jsonwebtoken": "^9.0.2",
     "typescript": "7.0.2",
     "vitest": "catalog:"

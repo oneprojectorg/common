@@ -17,9 +17,14 @@ export const removeUserRouter = router({
         user,
       });
 
-      ctx.registerMutationChannels([
-        Channels.profileMembers(removedUser.profileId),
-      ]);
+      ctx.registerMutationChannels(
+        [
+          ...new Set([
+            removedUser.profileId,
+            ...removedUser.removedFromProfileIds,
+          ]),
+        ].map((id) => Channels.profileMembers(id)),
+      );
 
       return removedUser;
     }),

@@ -3,8 +3,9 @@
  */
 import type { JSONContent } from '@tiptap/core';
 import type { JSONSchema7 } from 'json-schema';
+import { z } from 'zod';
 
-import type { SchemaMapping } from '../../../schemaMapping';
+import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
@@ -48,6 +49,18 @@ export function getInstancePhases(
   return Array.isArray(phases) ? phases : [];
 }
 
+// Blob phases written before the link table hold their proposal form as `formSchemaId`.
+type BlobPhase = PhaseInstanceData & { formSchemaId?: string };
+
+/** A blob phase has no row, so no link: its pointer becomes its `formSchemas`. */
+export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
+  getInstancePhases(instanceData).map(
+    ({ formSchemaId, ...phase }: BlobPhase): PhaseInstanceData =>
+      formSchemaId
+        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
+        : phase,
+  );
+
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
 
 export const assertSettingsMatchSchema = ({
@@ -70,6 +83,8 @@ export const assertSettingsMatchSchema = ({
   }
 };
 
+export type PhaseFormSchemaLink = { id: string; type: SchemaRef['type'] };
+
 export interface PhaseInstanceData {
   phaseId: string;
   name?: string;
@@ -87,15 +102,17 @@ export interface PhaseInstanceData {
   /** Phase-specific form; resolve via `getPhaseProposalTemplate`, never directly. */
   proposalTemplate?: ProposalTemplateSchema;
   /**
-   * Form row a proposal created in this phase is written under; the develop
-   * prefill targets it, not `proposalTemplate`. Only a setup script writes it.
+   * The forms new data can be created under in this phase, from the link
+   * table. The phase loader sets it; it is never stored in phase data. Read
+   * it through `getPhaseFormSchemaId`.
    */
-  formSchemaId?: string;
+  formSchemas?: PhaseFormSchemaLink[];
   /**
    * Develop prefill mappings (ADR 0022); read only through
    * `getDevelopPrefillMappings`. Set by a setup script, not the API.
    */
   developPrefillMappings?: SchemaMapping[];
+  inviteOnly?: boolean;
 }
 
 /** Public-facing overview content (headline, short description, rich text body) */
@@ -128,6 +145,13 @@ export interface InstanceOverviewUpdate extends Omit<
   headline?: string | null;
 }
 
+/** Where the not-yet-built develop step shows in the timeline: in front of `beforePhaseId`. */
+export const developPlaceholderSchema = z.object({
+  beforePhaseId: z.string().min(1),
+});
+
+export type DevelopPlaceholder = z.infer<typeof developPlaceholderSchema>;
+
 /**
  * Instance data stored in processInstances table for new DecisionSchemaDefinition-based instances.
  * This structure must match instanceDataWithSchemaEncoder in the API encoders.
@@ -145,6 +169,7 @@ export interface DecisionInstanceData {
   proposalTemplate?: ProposalTemplateSchema;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: RubricTemplateSchema;
+  developPlaceholder?: DevelopPlaceholder;
 }
 
 export interface PhaseOverride {

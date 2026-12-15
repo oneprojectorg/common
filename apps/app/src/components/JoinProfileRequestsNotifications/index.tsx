@@ -42,7 +42,6 @@ const JoinProfileRequestsNotificationsSuspense = ({
   targetProfileId: string;
 }) => {
   const t = useTranslations();
-  const utils = trpc.useUtils();
 
   const [{ items: requests }] = trpc.profile.listJoinRequests.useSuspenseQuery({
     targetProfileId,
@@ -57,7 +56,6 @@ const JoinProfileRequestsNotificationsSuspense = ({
           ? t('profile.joinRequestAcceptedToast')
           : t('profile.joinRequestDeclinedToast'),
       );
-      utils.profile.listJoinRequests.invalidate();
     },
     onError: () => {
       toast.error(t('profile.joinRequestUpdateError'));

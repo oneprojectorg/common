@@ -12,6 +12,15 @@ export { translateRevisionNote } from './translateRevisionNote';
 export { translateRevisionRequest } from './translateRevisionRequest';
 export type { RevisionRequestTranslation } from './translateRevisionRequest';
 export { translateResources } from './translateResources';
+export {
+  translateSmsAttestation,
+  translateSmsBallotPage,
+  translateSmsBallotSummary,
+  translateSmsPrepared,
+  translateSmsProposalInfo,
+  translateSmsProposalTitles,
+  translateSmsTexts,
+} from './translateSmsContent';
 export type { ResourceTranslation } from './translateResources';
 export type {
   TranslatedFieldValue,

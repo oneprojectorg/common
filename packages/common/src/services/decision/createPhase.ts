@@ -3,14 +3,17 @@ import type { ProcessPhase, Profile } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { CommonError, NotFoundError } from '../../utils';
+import { insertCollectingPhaseForm } from './phaseFormSchemas';
 import {
   type PhaseData,
   assertDecisionAdmin,
+  assertPhaseEndsOnOrAfterStart,
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   insertPhase,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
+import { resolveInstanceTemplate } from './resolveProposalTemplate';
 
 export const createPhase = async ({
   user,
@@ -27,7 +30,7 @@ export const createPhase = async ({
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
-    columns: { profileId: true },
+    columns: { profileId: true, instanceData: true, processId: true },
   });
 
   if (!instance) {
@@ -36,20 +39,35 @@ export const createPhase = async ({
 
   await assertDecisionAdmin({ user, decisionProfileId: instance.profileId });
 
-  const phaseData = data ?? {};
+  // A phase form is a `decision_form_schemas` row, never a caller's template.
+  const { proposalTemplate: _proposalTemplate, ...phaseData } = data ?? {};
   assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
+  assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
+
+  const instanceTemplate = await resolveInstanceTemplate(instance);
 
   const { result: created, phases } = await writePhasesWithLock({
     processInstanceId,
-    write: (tx) =>
-      insertPhase({
+    write: async (tx) => {
+      const formSchemaId = await insertCollectingPhaseForm({
+        tx,
+        processInstanceId,
+        phase: phaseData,
+        template: instanceTemplate,
+      });
+
+      return insertPhase({
         tx,
         processInstanceId,
         name,
         sortOrder,
         data: phaseData,
-      }),
+        formSchemas: formSchemaId
+          ? [{ id: formSchemaId, type: 'proposal' }]
+          : [],
+      });
+    },
   });
   const placed = phases.find(({ id }) => id === created.phase.id);
   if (!placed) {

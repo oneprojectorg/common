@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  SMS_BALLOT_UNAVAILABLE_MESSAGE,
-  SMS_BROWSE_END_MESSAGE,
-  SMS_BROWSE_LAST_FOOTER,
   formatSmsBallotPageHeading,
   formatSmsBallotScope,
   formatSmsProposalNotOnBallot,
   formatSmsRegisterFirst,
+  formatSmsBallotUnavailable,
+  formatSmsBrowseEnd,
+  formatSmsBrowseLastFooter,
 } from './formatSmsBallotBrowse';
 import { formatSmsProposalPage } from './formatSmsProposals';
 
@@ -19,6 +19,7 @@ describe('formatSmsBallotPageHeading', () => {
         total: 35,
         count: 5,
         continued: false,
+        locale: 'en',
       }),
     ).toBe('District 5 has 35 proposals. First 5:');
   });
@@ -30,6 +31,7 @@ describe('formatSmsBallotPageHeading', () => {
         total: 35,
         count: 3,
         continued: true,
+        locale: 'en',
       }),
     ).toBe('Next 3:');
   });
@@ -41,6 +43,7 @@ describe('formatSmsBallotPageHeading', () => {
         total: 1,
         count: 1,
         continued: false,
+        locale: 'en',
       }),
     ).toBe('Park Funding has 1 proposal. First 1:');
   });
@@ -65,6 +68,7 @@ describe('a browse page', () => {
           { code: 214, title: 'Fifth Ave crosswalk lighting', cost: '$85,000' },
         ],
         hasMore: true,
+        locale: 'en',
         heading: 'District 5 has 35 proposals. First 1:',
         footer:
           "Text a proposal's number to add it to your ballot. Reply MORE for the next 5, or INFO and a number for details.",
@@ -77,25 +81,33 @@ describe('a browse page', () => {
 
 describe('browse refusals', () => {
   it('given a member who must register first, then the text names the decision and VOTE', () => {
-    expect(formatSmsRegisterFirst('Park Funding')).toBe(
+    expect(
+      formatSmsRegisterFirst({ decisionName: 'Park Funding', locale: 'en' }),
+    ).toBe(
       'Text VOTE to register for Park Funding before browsing its proposals.',
     );
   });
 
   it('given a code that is not on the ballot, then the text repeats the code and points at PROPOSALS', () => {
-    expect(formatSmsProposalNotOnBallot(999)).toBe(
+    expect(formatSmsProposalNotOnBallot({ code: 999, locale: 'en' })).toBe(
       'No proposal with number 999 is on your ballot. Text PROPOSALS to browse the ballot.',
     );
   });
 
   it('given the shared number, then the PROPOSALS hint carries the decision slug', () => {
-    expect(formatSmsProposalNotOnBallot(999, 'park-funding')).toBe(
+    expect(
+      formatSmsProposalNotOnBallot({
+        code: 999,
+        slug: 'park-funding',
+        locale: 'en',
+      }),
+    ).toBe(
       'No proposal with number 999 is on your ballot. Text PROPOSALS park-funding to browse the ballot.',
     );
   });
 
   it('given a decision the member cannot read, then the text points at SHOW', () => {
-    expect(SMS_BALLOT_UNAVAILABLE_MESSAGE).toBe(
+    expect(formatSmsBallotUnavailable('en')).toBe(
       'That decision is not available to you. Text SHOW to list your decisions.',
     );
   });
@@ -103,10 +115,10 @@ describe('browse refusals', () => {
 
 describe('browse footers', () => {
   it('then the last page and the end of the browse both name picking as the next step', () => {
-    expect(SMS_BROWSE_LAST_FOOTER).toBe(
+    expect(formatSmsBrowseLastFooter('en')).toBe(
       "Text a proposal's number to add it to your ballot, or INFO and a number for details.",
     );
-    expect(SMS_BROWSE_END_MESSAGE).toBe(
+    expect(formatSmsBrowseEnd('en')).toBe(
       "That was the last page. Text a proposal's number to add it, or PROPOSALS to start again.",
     );
   });
@@ -114,7 +126,13 @@ describe('browse footers', () => {
 
 describe('formatSmsRegisterFirst on the shared number', () => {
   it('given the slug the member typed, then the text tells them to text VOTE with it', () => {
-    expect(formatSmsRegisterFirst('Park Funding', 'park-funding')).toBe(
+    expect(
+      formatSmsRegisterFirst({
+        decisionName: 'Park Funding',
+        slug: 'park-funding',
+        locale: 'en',
+      }),
+    ).toBe(
       'Text VOTE park-funding to register for Park Funding before browsing its proposals.',
     );
   });

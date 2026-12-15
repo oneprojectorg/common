@@ -6,7 +6,7 @@ import {
 } from '@op/sense/RichTextEditor';
 import { cn } from '@op/sense/lib/utils';
 import type { Editor } from '@tiptap/react';
-import { forwardRef, useMemo, useRef, useState } from 'react';
+import { type ReactNode, forwardRef, useMemo, useRef, useState } from 'react';
 
 import { RichTextEditorToolbar } from './RichTextEditorToolbar';
 import {
@@ -64,16 +64,7 @@ export const RichTextEditorWithToolbar = forwardRef<
     };
 
     return (
-      // Field container: rings via focus-within so the whole box (toolbar +
-      // editable) shows the standard sense focus. The data-slot suppresses the
-      // editable's own ring (see @op/sense baseEditorStyles).
-      <div
-        data-slot="rich-text-editor-field"
-        className={cn(
-          'transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-          className,
-        )}
-      >
+      <RichTextEditorField className={className}>
         {showToolbar && toolbarPosition === 'top' && (
           <RichTextEditorToolbar editor={editor} />
         )}
@@ -95,9 +86,34 @@ export const RichTextEditorWithToolbar = forwardRef<
             className="border-t border-b-0 border-input"
           />
         )}
-      </div>
+      </RichTextEditorField>
     );
   },
 );
 
 RichTextEditorWithToolbar.displayName = 'RichTextEditorWithToolbar';
+
+/**
+ * Field container: rings via focus-within so the whole box (toolbar +
+ * editable) shows the standard sense focus. The data-slot suppresses the
+ * editable's own ring (see @op/sense baseEditorStyles).
+ */
+export function RichTextEditorField({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-slot="rich-text-editor-field"
+      className={cn(
+        'transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}

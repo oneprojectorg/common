@@ -222,10 +222,16 @@ test.describe('Proposals CSV export', () => {
     ).toHaveCount(0);
 
     const exportButton = authenticatedPage.getByRole('button', {
-      name: 'Export all',
+      name: 'Export',
+      exact: true,
     });
     await expect(exportButton).toBeEnabled();
     await exportButton.click();
+    // The trigger opens the options dialog; its footer action starts the run.
+    await authenticatedPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Export', exact: true })
+      .click();
 
     // The transient Preparing.../Generating... labels are deliberately not
     // asserted: a run that settles quickly can pass through both before
@@ -318,7 +324,8 @@ test.describe('Proposals CSV export', () => {
   }) => {
     const { instance, slug } = await createProcessAndInstance({ org });
     const exportButton = authenticatedPage.getByRole('button', {
-      name: 'Export all',
+      name: 'Export',
+      exact: true,
     });
     const rejectedCounted = () =>
       authenticatedPage.waitForResponse(

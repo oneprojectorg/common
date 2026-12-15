@@ -21,7 +21,7 @@ import {
   getProposalReadContext,
   isProposalReadable,
 } from './proposalVisibility';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { ListContributingProposalsInput } from './schemas/contributingProposals';
 
 /**
@@ -58,7 +58,7 @@ export async function listContributingProposals({
 
   const readContext = getProposalReadContext({ user, decisionRoles });
 
-  const [pinnedIsReadable, rows, proposalTemplate] = await Promise.all([
+  const [pinnedIsReadable, rows] = await Promise.all([
     db
       .select({ id: proposals.id })
       .from(proposals)
@@ -84,12 +84,6 @@ export async function listContributingProposals({
             profile: { columns: proposalProfileColumns },
           },
         }),
-    instance
-      ? resolveProposalTemplate(
-          instance.instanceData as Record<string, unknown> | null,
-          instance.processId,
-        )
-      : null,
   ]);
 
   // `NotFoundError`, never `Unauthorized`, so a restricted proposal's existence
@@ -113,6 +107,11 @@ export async function listContributingProposals({
     throw new NotFoundError('Decision instance', proposal.processInstanceId);
   }
 
+  const templateFor = await resolveProposalTemplates({
+    proposals: rows,
+    instance,
+  });
+
   const [documentContentMap, flaggedIds] = await Promise.all([
     getProposalDocumentsContent(
       rows.map((row) => {
@@ -120,7 +119,7 @@ export async function listContributingProposals({
         return {
           id: row.id,
           proposalData: row.proposalData,
-          proposalTemplate,
+          proposalTemplate: templateFor(row.id),
           collaborationDocVersionId:
             row.status === ProposalStatus.DRAFT
               ? undefined
@@ -151,6 +150,7 @@ export async function listContributingProposals({
       const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
 
       const parsedProposalData = parseProposalData(row.proposalData);
+      const proposalTemplate = templateFor(row.id);
       const { previewText, systemFieldOverrides } = buildProposalListPreview({
         documentContent: documentContentMap.get(row.id),
         proposalTemplate,

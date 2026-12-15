@@ -1,7 +1,7 @@
 import { type DbClient, db } from '@op/db/client';
 import type { CustomForm } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { type NormalizedRole, permission } from 'access-zones';
+import { type RoleOrGrant, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
 import {
@@ -131,7 +131,7 @@ export const hasFormCapabilities = async ({
     return false;
   }
 
-  let profileRoles: NormalizedRole[];
+  let profileRoles: RoleOrGrant[];
   try {
     profileRoles = await assertInstanceProfileAccess({
       user,
@@ -146,8 +146,9 @@ export const hasFormCapabilities = async ({
     throw error;
   }
 
-  // The same rule getInstance gives the UI: admins hold every capability, and
-  // org roles count only for a user with no role on the decision.
+  // The same rule getInstance gives the UI: admins hold the admin capabilities
+  // plus the phase actions they were given, and org roles count only for a
+  // user with no role on the decision.
   const access = await resolveInstanceAccess({
     user,
     instance: {

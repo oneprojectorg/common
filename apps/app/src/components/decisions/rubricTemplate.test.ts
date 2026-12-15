@@ -1,6 +1,7 @@
 import type { XFormatPropertySchema } from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
+import { compileRubricSchema } from './forms/rubric';
 import type {
   RubricCriterionType,
   RubricTemplateSchema,
@@ -11,17 +12,24 @@ import {
   changeCriterionType,
   createCriterionJsonSchema,
   createEmptyRubricTemplate,
+  enableOverallRecommendation,
   getCriteria,
   getCriterion,
   getCriterionErrors,
   getCriterionOptions,
+  getCriterionOrder,
+  getCriterionScoreLabels,
   getCriterionType,
+  getCriterionTypeSettings,
   getSelectedOptionValues,
   inferCriterionType,
+  countCriteriaWithErrors,
   reorderCriteria,
   setCriterionRequired,
+  setRatingMaximum,
   setSelectOptions,
   updateCriterionDescription,
+  updateScoreLabel,
   withYesNoDefaults,
 } from './rubricTemplate';
 
@@ -531,5 +539,231 @@ describe('multi_select', () => {
     expect(getSelectedOptionValues(undefined)).toEqual([]);
     expect(getSelectedOptionValues('parks')).toEqual([]);
     expect(getSelectedOptionValues([1, null, 'parks'])).toEqual(['parks']);
+  });
+});
+
+describe('countCriteriaWithErrors', () => {
+  it('accepts a rubric whose every field is named', () => {
+    const template = addCriterion(
+      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
+      'b',
+      'single_select',
+      'Fit',
+      ['Strong', 'Weak'],
+    );
+
+    expect(countCriteriaWithErrors(template)).toBe(0);
+  });
+
+  it('refuses a rubric with a field that has no name', () => {
+    const template = addCriterion(
+      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
+      'b',
+      'yes_no',
+      '  ',
+    );
+
+    expect(countCriteriaWithErrors(template)).toBe(1);
+  });
+
+  it('refuses a rubric with a choice list of fewer than two choices', () => {
+    const template = addCriterion(
+      createEmptyRubricTemplate(),
+      'a',
+      'single_select',
+      'Fit',
+      ['Strong'],
+    );
+
+    expect(countCriteriaWithErrors(template)).toBe(1);
+  });
+
+  it('counts each broken field once, and the overall recommendation with them', () => {
+    const template = enableOverallRecommendation(
+      addCriterion(
+        addCriterion(createEmptyRubricTemplate(), 'a', 'yes_no', ''),
+        'b',
+        'single_select',
+        '',
+        ['Strong', ' '],
+      ),
+      ' ',
+    );
+
+    expect(countCriteriaWithErrors(template)).toBe(3);
+  });
+});
+
+describe('enableOverallRecommendation', () => {
+  it('puts the recommendation last for reviewers when the rubric has no field order', () => {
+    const { 'x-field-order': _order, ...unordered } = addCriterion(
+      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'A'),
+      'b',
+      'yes_no',
+      'B',
+    );
+
+    const template = enableOverallRecommendation(unordered, 'Overall');
+
+    expect(compileRubricSchema(template).map(({ key }) => key)).toEqual([
+      'a',
+      'b',
+      '__overall_recommendation',
+    ]);
+  });
+});
+
+describe('reorderCriteria', () => {
+  it('keeps criteria left out of the new order, and the recommendation last', () => {
+    const template = enableOverallRecommendation(
+      addCriterion(
+        addCriterion(
+          addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'A'),
+          'b',
+          'yes_no',
+          'B',
+        ),
+        'legacy',
+        'long_text',
+        'Legacy',
+      ),
+      'Overall',
+    );
+
+    const reordered = reorderCriteria(template, ['b', 'a']);
+
+    expect(getCriterionOrder(reordered)).toEqual([
+      'b',
+      'a',
+      'legacy',
+      '__overall_recommendation',
+    ]);
+  });
+});
+
+describe('setRatingMaximum', () => {
+  const rated = () => {
+    const template = addCriterion(
+      createEmptyRubricTemplate(),
+      'r',
+      'scored',
+      'Feasible',
+    );
+    return updateScoreLabel(
+      updateScoreLabel(template, 'r', 1, 'Not feasible'),
+      'r',
+      5,
+      'Ready to build',
+    );
+  };
+
+  it('moves the top label to the new top when the scale grows', () => {
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(rated(), 'r', 7),
+      'r',
+    );
+
+    expect(labels).toHaveLength(7);
+    expect(labels[0]).toBe('Not feasible');
+    expect(labels[4]).toBe('');
+    expect(labels[6]).toBe('Ready to build');
+  });
+
+  it('moves the top label down when the scale shrinks', () => {
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(rated(), 'r', 3),
+      'r',
+    );
+
+    expect(labels).toEqual(['Not feasible', '', 'Ready to build']);
+  });
+
+  it('takes every saved label again when the scale returns to its saved maximum', () => {
+    const saved = [2, 3, 4].reduce(
+      (template, score) =>
+        updateScoreLabel(template, 'r', score, `Score ${score}`),
+      rated(),
+    );
+
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(setRatingMaximum(saved, 'r', 3), 'r', 5, saved),
+      'r',
+    );
+
+    expect(labels).toEqual([
+      'Not feasible',
+      'Score 2',
+      'Score 3',
+      'Score 4',
+      'Ready to build',
+    ]);
+  });
+
+  it('keeps only the end labels at a maximum other than the saved one', () => {
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(
+        updateScoreLabel(rated(), 'r', 3, 'Maybe'),
+        'r',
+        3,
+        rated(),
+      ),
+      'r',
+    );
+
+    expect(labels).toEqual(['Not feasible', '', 'Ready to build']);
+  });
+
+  it('resizes as usual a rating the saved rubric does not have', () => {
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(rated(), 'r', 3, createEmptyRubricTemplate()),
+      'r',
+    );
+
+    expect(labels).toEqual(['Not feasible', '', 'Ready to build']);
+  });
+});
+
+describe('getCriterionTypeSettings', () => {
+  it("gives a rating's scale and labels", () => {
+    const template = setRatingMaximum(
+      templateWithCriterion('scored'),
+      'crit1',
+      3,
+    );
+
+    expect(getCriterionTypeSettings(template, 'crit1', 'scored')).toEqual({
+      maximum: 3,
+      oneOf: [
+        { const: 1, title: '' },
+        { const: 2, title: '' },
+        { const: 3, title: '' },
+      ],
+    });
+  });
+
+  it("gives a choice's options", () => {
+    const template = setSelectOptions(
+      templateWithCriterion('single_select'),
+      'crit1',
+      [{ value: 'a', title: 'Alpha' }],
+    );
+
+    expect(
+      getCriterionTypeSettings(template, 'crit1', 'single_select'),
+    ).toEqual({ oneOf: [{ const: 'a', title: 'Alpha' }] });
+  });
+
+  it('gives nothing when the criterion has another type or none of its own settings', () => {
+    const template = templateWithCriterion('long_text');
+
+    expect(getCriterionTypeSettings(template, 'crit1', 'scored')).toBe(
+      undefined,
+    );
+    expect(getCriterionTypeSettings(template, 'crit1', 'long_text')).toBe(
+      undefined,
+    );
+    expect(getCriterionTypeSettings(template, 'missing', 'scored')).toBe(
+      undefined,
+    );
   });
 });

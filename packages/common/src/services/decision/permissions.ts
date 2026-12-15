@@ -21,6 +21,17 @@ export const decisionPermission = {
   DEVELOP_PROPOSALS: 0b1_0000_00000,
 } as const;
 
+/**
+ * The decisions bits a member's row on a phase may add to what they hold on
+ * the decision. Every reader of a phase row masks with it.
+ */
+export const PHASE_INVITEE_PERMISSION_MASK =
+  permission.READ |
+  decisionPermission.REVIEW |
+  decisionPermission.SUBMIT_PROPOSALS |
+  decisionPermission.DEVELOP_PROPOSALS |
+  decisionPermission.VOTE;
+
 export type DecisionRolePermissions = {
   delete: boolean;
   update: boolean;

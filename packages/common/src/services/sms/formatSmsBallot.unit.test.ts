@@ -28,6 +28,7 @@ describe('formatSmsPicksAdded', () => {
         ],
         remaining: '$915,000',
         firstPick: true,
+        locale: 'en',
       }),
     ).toEqual([
       [
@@ -57,6 +58,7 @@ describe('formatSmsPicksAdded', () => {
         ],
         remaining: '$525,000',
         firstPick: false,
+        locale: 'en',
       }),
     ).toEqual([
       [
@@ -74,6 +76,7 @@ describe('formatSmsPicksAdded', () => {
         picks: [{ position: 1, code: 106, title: 'Tree planting', cost: null }],
         remaining: null,
         firstPick: false,
+        locale: 'en',
       }),
     ).toEqual([
       'Pick 1: "Tree planting".\nText another number, PROPOSALS to browse, or DONE to review.',
@@ -88,6 +91,7 @@ describe('formatSmsPickOverBudget', () => {
         title: 'Main St resurfacing',
         cost: '$600,000',
         remaining: '$525,000',
+        locale: 'en',
       }),
     ).toEqual([
       [
@@ -128,6 +132,7 @@ describe('formatSmsBallot', () => {
         allocated: '$475,000',
         unspent: '$525,000',
         review: true,
+        locale: 'en',
       }),
     ).toEqual([
       [
@@ -150,6 +155,7 @@ describe('formatSmsBallot', () => {
         allocated: '$85,000',
         unspent: '$915,000',
         review: false,
+        locale: 'en',
       }),
     ).toEqual([
       'Your Park Funding ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a number to add.',
@@ -166,6 +172,7 @@ describe('formatSmsBallot', () => {
         allocated: null,
         unspent: null,
         review: false,
+        locale: 'en',
       }),
     ).toEqual([
       'Your District 5 ballot:\n1. Uncoded project.\nText DONE to review, or a number to add.',
@@ -180,6 +187,7 @@ describe('formatSmsBallot', () => {
         allocated: null,
         unspent: null,
         review: true,
+        locale: 'en',
       }),
     ).toEqual([
       'Your ballot is empty. Text a number from your guide, or PROPOSALS to browse.',
@@ -190,55 +198,74 @@ describe('formatSmsBallot', () => {
 describe('pick changes', () => {
   it('given a removed pick, then the text names it, what is left and what to do next', () => {
     expect(
-      formatSmsPickRemoved({ title: 'Tree planting', remaining: '$1,000,000' }),
+      formatSmsPickRemoved({
+        title: 'Tree planting',
+        remaining: '$1,000,000',
+        locale: 'en',
+      }),
     ).toBe(
       'Removed "Tree planting". $1,000,000 left. Text a number to add, or DONE to review.',
     );
     expect(
-      formatSmsPickRemoved({ title: 'Tree planting', remaining: null }),
+      formatSmsPickRemoved({
+        title: 'Tree planting',
+        remaining: null,
+        locale: 'en',
+      }),
     ).toBe('Removed "Tree planting". Text a number to add, or DONE to review.');
   });
 
   it('given a moved or repeated pick, then the text names its position and points at LIST', () => {
-    expect(formatSmsPickMoved({ title: 'Bike lane', position: 1 })).toBe(
-      '"Bike lane" is now pick 1. Text LIST to see the new order.',
-    );
-    expect(formatSmsPickDuplicate({ title: 'Bike lane', position: 2 })).toBe(
-      '"Bike lane" is already pick 2. Text LIST to see your ballot.',
-    );
+    expect(
+      formatSmsPickMoved({ title: 'Bike lane', position: 1, locale: 'en' }),
+    ).toBe('"Bike lane" is now pick 1. Text LIST to see the new order.');
+    expect(
+      formatSmsPickDuplicate({ title: 'Bike lane', position: 2, locale: 'en' }),
+    ).toBe('"Bike lane" is already pick 2. Text LIST to see your ballot.');
   });
 });
 
 describe('submit replies', () => {
   it('given the shared number, then each submit reply points at SHOW for the other decisions', () => {
-    expect(formatSmsBallotSubmitted(false)).toBe(
+    expect(formatSmsBallotSubmitted({ onLine: false, locale: 'en' })).toBe(
       'Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW to see your other decisions.',
     );
-    expect(formatSmsBallotAlreadySubmitted(false)).toBe(
+    expect(
+      formatSmsBallotAlreadySubmitted({ onLine: false, locale: 'en' }),
+    ).toBe(
       'Your ballot is already in. One ballot per person. Text SHOW to see your other decisions.',
     );
   });
 
   it("given the decision's own line where SHOW describes this decision, then the hint promises its status instead", () => {
-    expect(formatSmsBallotSubmitted(true)).toBe(
+    expect(formatSmsBallotSubmitted({ onLine: true, locale: 'en' })).toBe(
       "Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW for this decision's status.",
     );
-    expect(formatSmsBallotAlreadySubmitted(true)).toBe(
+    expect(
+      formatSmsBallotAlreadySubmitted({ onLine: true, locale: 'en' }),
+    ).toBe(
       "Your ballot is already in. One ballot per person. Text SHOW for this decision's status.",
     );
   });
 
   it('given an empty SUBMIT, then the hint carries the slug on the shared number and drops it on the line', () => {
-    expect(formatSmsBallotEmptySubmit(null)).toBe(
+    expect(formatSmsBallotEmptySubmit({ slug: null, locale: 'en' })).toBe(
       'Your ballot is empty. Text PROPOSALS to browse, then a number to pick.',
     );
-    expect(formatSmsBallotEmptySubmit('park-funding')).toBe(
+    expect(
+      formatSmsBallotEmptySubmit({ slug: 'park-funding', locale: 'en' }),
+    ).toBe(
       'Your ballot is empty. Text PROPOSALS park-funding to browse, then a number to pick.',
     );
   });
 
   it('given a refused ballot, then the reason is followed by a review hint', () => {
-    expect(formatSmsBallotRefused('voting closed while you were picking')).toBe(
+    expect(
+      formatSmsBallotRefused({
+        reason: 'voting closed while you were picking',
+        locale: 'en',
+      }),
+    ).toBe(
       'Your ballot was not cast: voting closed while you were picking\nText DONE to review your ballot.',
     );
   });
@@ -246,7 +273,7 @@ describe('submit replies', () => {
 
 describe('formatSmsNotOnYourBallot', () => {
   it('given a code that is not a pick, then the text repeats the code and points at LIST', () => {
-    expect(formatSmsNotOnYourBallot(999)).toBe(
+    expect(formatSmsNotOnYourBallot({ code: 999, locale: 'en' })).toBe(
       'No pick with number 999 is on your ballot. Text LIST to see your picks.',
     );
   });
@@ -262,6 +289,7 @@ describe('formatSmsBallot on an unranked phase', () => {
         unspent: null,
         review: true,
         ranked: false,
+        locale: 'en',
       }),
     ).toEqual([
       'Your District 5 ballot:\n1. 106 Tree planting.\nReply SUBMIT to cast your ballot.',

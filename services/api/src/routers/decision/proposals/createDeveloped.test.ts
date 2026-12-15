@@ -33,7 +33,6 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { db, eq } from '@op/db/test';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -41,6 +40,8 @@ import {
   attachFormSchema,
   insertFormSchema,
   seedCollabFragments,
+  setPhaseFormSchema,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   createIsolatedSession,
@@ -69,7 +70,10 @@ const readDevelopedSourceIds = async (targetProposalId: string) => {
 /** Writes setup-script fields on the develop phase ("final"). */
 const configureDevelopPhase = async (
   instanceId: string,
-  fields: Partial<PhaseInstanceData>,
+  {
+    formSchemaId,
+    ...fields
+  }: Partial<PhaseInstanceData> & { formSchemaId?: string },
 ) => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
@@ -87,6 +91,9 @@ const configureDevelopPhase = async (
     .set({ instanceData: { ...instanceData, phases } })
     .where(eq(processInstances.id, instanceId));
   await syncPhaseRows(instanceId, phases);
+  if (formSchemaId) {
+    await setPhaseFormSchema({ instanceId, phaseId: 'final', formSchemaId });
+  }
 };
 
 const sourceFormSchema = {
@@ -131,6 +138,22 @@ const prefillEntrySchema = {
   },
 };
 
+const euroEntrySchema = {
+  ...prefillEntrySchema,
+  properties: {
+    ...prefillEntrySchema.properties,
+    budget: {
+      type: 'object',
+      title: 'Budget',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'EUR' },
+      },
+    },
+  },
+};
+
 const budgetTemplate: ProposalTemplateSchema = {
   type: 'object',
   properties: { budget: { type: 'object', 'x-format': 'money' } },
@@ -154,10 +177,12 @@ const configurePrefill = async ({
   instanceId,
   sourceId,
   summary,
+  entrySchema = prefillEntrySchema,
 }: {
   instanceId: string;
   sourceId: string;
   summary: string;
+  entrySchema?: Record<string, unknown>;
 }) => {
   const [sourceRow, entryRow] = await Promise.all([
     insertFormSchema({
@@ -168,7 +193,7 @@ const configurePrefill = async ({
     insertFormSchema({
       processInstanceId: instanceId,
       name: 'Ballot entry',
-      schema: prefillEntrySchema,
+      schema: entrySchema,
     }),
   ]);
   await attachFormSchema(sourceId, sourceRow.id);
@@ -747,7 +772,7 @@ describe.concurrent('createDevelopedProposal', () => {
     });
   });
 
-  it('keeps the copied budget fragment over the value it would write', async ({
+  it('writes the budget in the entry form currency instead of copying the source fragment', async ({
     task,
     onTestFinished,
   }) => {
@@ -759,12 +784,7 @@ describe.concurrent('createDevelopedProposal', () => {
       instanceId,
       sourceId: source.id,
       summary: 'Plant trees along the river.',
-    });
-    // Key order differs from the written `{ amount, currency }`.
-    const sourceBudget = '{"currency":"USD","amount":500}';
-    await seedCollabFragments(source.id, {
-      title: SOURCE_TITLE,
-      budget: sourceBudget,
+      entrySchema: euroEntrySchema,
     });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -776,10 +796,10 @@ describe.concurrent('createDevelopedProposal', () => {
     testData.trackProfileForCleanup(draft.profileId);
 
     await expect(readProposalData(draft.id)).resolves.toMatchObject({
-      budget: { amount: 500, currency: 'USD' },
+      budget: { amount: 500, currency: 'EUR' },
     });
     await expect(readEntryDocument(draft.id)).resolves.toMatchObject({
-      budget: textFragment(sourceBudget),
+      budget: textFragment('{"amount":500,"currency":"EUR"}'),
     });
   });
 
@@ -1122,7 +1142,7 @@ describe.concurrent('createDevelopedProposal', () => {
     await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
-  it('fails the create on the foreign key when the develop phase form row is missing', async ({
+  it('writes the draft with no form row when the develop phase row holds only a leftover pointer', async ({
     task,
     onTestFinished,
   }) => {
@@ -1130,26 +1150,26 @@ describe.concurrent('createDevelopedProposal', () => {
     const { setup, instanceId, source } = await createDevelopPhaseSetup({
       testData,
     });
-    const missingId = randomUUID();
-    await configureDevelopPhase(instanceId, { formSchemaId: missingId });
+    const entryRow = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Ballot entry',
+      schema: prefillEntrySchema,
+    });
+    await setStalePhaseFormKey({
+      instanceId,
+      phaseId: 'final',
+      formSchemaId: entryRow.id,
+    });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    await expect(
-      caller.decision.createDevelopedProposal({
-        processInstanceId: instanceId,
-        sourceProposalIds: [source.id],
-        proposalData: { title: 'Refused' },
-      }),
-    ).rejects.toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
-      // Postgres foreign key violation on `proposals.form_schema_id`.
-      cause: { cause: { code: '23503' } },
+    const draft = await caller.decision.createDevelopedProposal({
+      processInstanceId: instanceId,
+      sourceProposalIds: [source.id],
+      proposalData: { title: 'Leftover pointer' },
     });
-    const instanceProposals = await db.query.proposals.findMany({
-      where: { processInstanceId: instanceId },
-      columns: { id: true },
-    });
-    expect(instanceProposals).toEqual([{ id: source.id }]);
+    testData.trackProfileForCleanup(draft.profileId);
+
+    await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
   describe('with the sum of review costs', () => {

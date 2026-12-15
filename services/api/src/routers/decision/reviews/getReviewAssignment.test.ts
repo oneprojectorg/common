@@ -1,5 +1,5 @@
-import { mockCollab } from '@op/collab/testing';
-import type { RubricTemplateSchema } from '@op/common';
+import { mockCollab, textFragment } from '@op/collab/testing';
+import { type RubricTemplateSchema, parseProposalData } from '@op/common';
 import {
   createProposalReview,
   createRevisionRequest,
@@ -14,6 +14,11 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import {
+  attachFormSchema,
+  entrySchema,
+  insertFormSchema,
+} from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -60,6 +65,19 @@ function seedMockCollab(collaborationDocId: string) {
         content: [{ type: 'text', text: 'Community garden proposal content' }],
       },
     ],
+  });
+}
+
+/** Seeds a fragment per field of both forms, so only the template picks which one is read. */
+function seedFragmentsForBothForms(proposalData: unknown) {
+  const { collaborationDocId } = parseProposalData(proposalData);
+  if (!collaborationDocId) {
+    throw new Error('Proposal has no collaboration document');
+  }
+  mockCollab.setDocFragmentResponses(collaborationDocId, {
+    title: textFragment('Community Garden Expansion'),
+    summary: textFragment('Text from the summary field'),
+    ballotDescription: textFragment('Text from the ballot description'),
   });
 }
 
@@ -156,6 +174,35 @@ describe.concurrent('getReviewAssignment', () => {
       assignmentId: created.assignment.id,
     });
     expect(reaffirmed.isReviewOutOfDate).toBe(false);
+  });
+
+  it('reads a proposal with its own form under that form, not the instance template', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Community Garden Expansion',
+    });
+    const entryForm = await insertFormSchema({
+      processInstanceId: created.context.instance.instance.id,
+      name: 'Ballot entry',
+      schema: entrySchema,
+    });
+    await attachFormSchema(created.proposal.id, entryForm.id);
+    seedFragmentsForBothForms(created.proposal.proposalData);
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    const result = await reviewerCaller.decision.getReviewAssignment({
+      assignmentId: created.assignment.id,
+    });
+
+    const { proposal } = result.assignment;
+    expect(proposal.proposalTemplate).toEqual(entrySchema);
+    expect(proposal.htmlContent).toHaveProperty('ballotDescription');
+    expect(proposal.htmlContent).not.toHaveProperty('summary');
   });
 
   it('returns the reviewer assignment with rubric and saved draft', async ({

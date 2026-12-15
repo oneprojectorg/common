@@ -3,6 +3,7 @@ import {
   TestDecisionsDataManager,
   fourPhaseDateSchema,
 } from '@op/common/testing';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { and, db, eq, isNull } from '@op/db/client';
 import {
   ProcessStatus,
@@ -155,6 +156,7 @@ async function createPublishedInstanceWithDueTransitions(
   await caller.decision.updateDecisionInstance({
     instanceId,
     phases,
+    description: 'A test process',
     status: ProcessStatus.PUBLISHED,
   });
 
@@ -271,6 +273,31 @@ describe('processDecisionsTransitions', () => {
     // All 3 transitions (submission→review, review→voting, voting→results) were due
     // so the instance should have advanced to the final state
     expect(instance!.currentStateId).toBe('results');
+
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: instanceId,
+      event: 'phase_transition_confirmed',
+      properties: {
+        process_id: instanceId,
+        from_phase_id: 'submission',
+        to_phase_id: 'review',
+        to_phase_kind: 'results',
+        trigger: 'automatic',
+        $process_person_profile: false,
+      },
+    });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: instanceId,
+      event: 'results_phase_reached',
+      properties: {
+        process_id: instanceId,
+        from_phase_id: 'voting',
+        to_phase_id: 'results',
+        to_phase_kind: 'results',
+        trigger: 'automatic',
+        $process_person_profile: false,
+      },
+    });
 
     // Verify updatedAt was set by the monitor
     expect(instance!.updatedAt).toBeDefined();
@@ -746,6 +773,7 @@ describe('processDecisionsTransitions', () => {
     await caller2.decision.updateDecisionInstance({
       instanceId: badInstanceId,
       phases: badPhases,
+      description: 'A test process',
       status: ProcessStatus.PUBLISHED,
     });
 

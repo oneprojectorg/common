@@ -1,3 +1,9 @@
+import {
+  createDecisionInstance,
+  getSeededTemplate,
+} from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
+
 import { expect, test, waitForAutoSave } from '../fixtures/index.js';
 
 // Wider viewport so the participant preview panel (xl:block >= 1280px) is visible.
@@ -12,14 +18,23 @@ test.describe('Proposal template — multi-select category', () => {
   // incomplete dot — an error the user could not fix from the editor.
   test('multi-select category does not flag the Proposal Template section as incomplete', async ({
     authenticatedPage: page,
+    org,
   }) => {
     test.setTimeout(144_000);
 
-    // 1. Create a draft process from the seeded template.
-    await page.goto('/en/');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await page.getByTestId('create-decision-process').click();
-    await page.waitForURL(/\/decisions\/[^/]+\/edit/, { timeout: 12_000 });
+    // 1. Seed a draft process from the template and open it in the builder.
+    //    The header's New process button opens the new setup wizard. As in
+    //    the app's create flow, the creator's own profile owns the process.
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.adminUser.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+      status: ProcessStatus.DRAFT,
+    });
+    await page.goto(`/en/decisions/${instance.slug}/edit`);
     await expect(
       page.getByRole('heading', { name: 'Process Settings' }),
     ).toBeVisible({

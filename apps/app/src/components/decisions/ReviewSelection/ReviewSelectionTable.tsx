@@ -1,12 +1,12 @@
 'use client';
 
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { formatCurrency } from '@/utils/formatting';
 import {
   type ProposalWithAggregates,
   RECOMMENDATION_OPTION,
   type RecommendationValue,
 } from '@op/common/client';
-import { useMediaQuery } from '@op/hooks';
 import { Badge } from '@op/sense/Badge';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusDot, type StatusDotIntent } from '@op/sense/StatusDot';
@@ -20,7 +20,6 @@ import {
   TableRowHeader,
 } from '@op/sense/Table';
 import { cn } from '@op/sense/lib/utils';
-import { screens } from '@op/styles/constants';
 import { LuRefreshCcw } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
@@ -62,10 +61,10 @@ export function ReviewSelectionTable({
   awards?: ProposalAwards;
 }) {
   const t = useTranslations();
-  const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
+  const isBelowMd = useIsBelow('md');
   const showBudget = showBudgetColumn && !awards;
 
-  if (isMobile) {
+  if (isBelowMd) {
     return (
       <ul
         className="flex flex-col gap-3"
@@ -99,7 +98,7 @@ export function ReviewSelectionTable({
             {t('decisions.proposals.proposalLabel')}
           </TableHead>
           {showBudget ? (
-            <TableHead scope="col">{t('decisions.budgetLabel')}</TableHead>
+            <TableHead scope="col">{t('decisions.amountLabel')}</TableHead>
           ) : null}
           <TableHead scope="col">{t('decisions.categoryLabel')}</TableHead>
           <TableHead scope="col">

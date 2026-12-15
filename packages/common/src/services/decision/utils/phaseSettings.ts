@@ -1,3 +1,4 @@
+import type { PhaseRulesPreset } from '../getPresetRules';
 import {
   DEFAULT_REVIEWS_POLICY,
   DEFAULT_REVIEWS_SCOPE,
@@ -52,6 +53,10 @@ export function isDevelopPhase(phase: { rules?: PhaseRules }): boolean {
   return phase.rules?.proposals?.develop ?? false;
 }
 
+export function collectsProposals(phase: { rules?: PhaseRules }): boolean {
+  return isSubmitPhase(phase) || isDevelopPhase(phase);
+}
+
 /** Reviews in this phase are readable by other reviewers and by later phases. */
 export function hasOpenReviews(phase: { rules?: ReviewPhaseRules }): boolean {
   return phase.rules?.reviews?.openReviews ?? false;
@@ -76,6 +81,25 @@ export function getResultsDisplay(phase: {
 /** Voting happens in this phase. */
 export function isVotingPhase(phase: VotingPhase): boolean {
   return phase.rules?.voting?.submit ?? false;
+}
+
+/** A phase with more than one function takes the first match, in the order the process admin uses. */
+export function resolvePhaseKind(phase: {
+  rules?: PhaseRules;
+}): PhaseRulesPreset {
+  if (isReviewPhase(phase)) {
+    return 'review';
+  }
+  if (isSubmitPhase(phase)) {
+    return 'submissions';
+  }
+  if (isVotingPhase(phase)) {
+    return 'voting';
+  }
+  if (isDevelopPhase(phase)) {
+    return 'develop';
+  }
+  return 'results';
 }
 
 const DEFAULT_VOTER_COST_FIELD = 'budget';
@@ -112,6 +136,22 @@ export function getVoterEnrolment(
 
 export function isRankedVoting(phase: VotingPhase): boolean {
   return phase.rules?.voting?.ranked === true;
+}
+
+/** An admin can issue external ballots, such as paper ballots, in this phase. */
+export function allowsExternalBallots(phase: VotingPhase): boolean {
+  return phase.rules?.voting?.externalBallots === true;
+}
+
+// Invalid values mean no cap, as for `getVoterBudget`.
+export function getMaxVotesPerMember(phase: VotingPhase): number | undefined {
+  const maxVotesPerMember = phase.rules?.voting?.maxVotesPerMember;
+
+  return typeof maxVotesPerMember === 'number' &&
+    Number.isInteger(maxVotesPerMember) &&
+    maxVotesPerMember > 0
+    ? maxVotesPerMember
+    : undefined;
 }
 
 /**

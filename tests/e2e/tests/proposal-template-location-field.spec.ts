@@ -1,3 +1,9 @@
+import {
+  createDecisionInstance,
+  getSeededTemplate,
+} from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
+
 import { expect, test, waitForAutoSave } from '../fixtures/index.js';
 
 // Wider viewport so the participant preview panel (xl:block >= 1280px) is visible.
@@ -10,14 +16,23 @@ test.describe('Proposal template — location field', () => {
   // to from an existing field.
   test('a field can be switched to Location, and only one at a time', async ({
     authenticatedPage: page,
+    org,
   }) => {
     test.setTimeout(144_000);
 
-    // 1. Create a draft process from the seeded template.
-    await page.goto('/en/');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await page.getByTestId('create-decision-process').click();
-    await page.waitForURL(/\/decisions\/[^/]+\/edit/, { timeout: 12_000 });
+    // 1. Seed a draft process from the template and open it in the builder.
+    //    The header's New process button opens the new setup wizard. As in
+    //    the app's create flow, the creator's own profile owns the process.
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.adminUser.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+      status: ProcessStatus.DRAFT,
+    });
+    await page.goto(`/en/decisions/${instance.slug}/edit`);
     await expect(
       page.getByRole('heading', { name: 'Process Settings' }),
     ).toBeVisible({ timeout: 36_000 });
@@ -60,7 +75,9 @@ test.describe('Proposal template — location field', () => {
     //    field is a real location field and not just a relabelled text one.
     //    (The card keeps its "Short text" name; retyping preserves the label
     //    the author can edit.)
-    await expect(page.getByText('Map view')).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByText('Starting view')).toBeVisible({
+      timeout: 12_000,
+    });
 
     // 6. The location card keeps the same header row as every other field —
     //    field name and type side by side. It used to drop its Type select

@@ -3,18 +3,10 @@ import { phaseNameInputSchema } from '@op/common/client';
 import { z } from 'zod';
 
 import {
-  phaseDataEncoder,
-  phaseDataInputEncoder,
+  updatePhaseDataInputEncoder,
+  updatedPhaseEncoder,
 } from '../../../encoders/decision';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
-
-const updatePhaseOutputSchema = z.object({
-  id: z.string(),
-  profileId: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  data: phaseDataEncoder,
-});
 
 export const updatePhaseRouter = router({
   updatePhase: authenticatedConfirmedProcedure()
@@ -23,14 +15,14 @@ export const updatePhaseRouter = router({
         .object({
           phaseId: z.uuid(),
           name: phaseNameInputSchema.optional(),
-          data: phaseDataInputEncoder.optional(),
+          data: updatePhaseDataInputEncoder.optional(),
         })
         .refine(
           (input) => input.name !== undefined || input.data !== undefined,
           { message: 'Provide a name, data, or both' },
         ),
     )
-    .output(updatePhaseOutputSchema)
+    .output(updatedPhaseEncoder)
     .mutation(async ({ ctx, input }) => {
       const { phase, profile } = await updatePhase({
         user: ctx.user,
@@ -43,7 +35,7 @@ export const updatePhaseRouter = router({
         Channels.decisionInstance(phase.processInstanceId),
       ]);
 
-      return updatePhaseOutputSchema.parse({
+      return updatedPhaseEncoder.parse({
         id: phase.id,
         profileId: profile.id,
         name: profile.name,

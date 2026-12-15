@@ -1,4 +1,4 @@
-import { RejectionReason } from '@op/core/decisions';
+import { RejectionReason, proposalExportScopeSchema } from '@op/core/decisions';
 import { SMS_KEYWORDS } from '@op/core/sms';
 import { z } from 'zod';
 
@@ -20,6 +20,12 @@ const proposalExportReviewFieldSchema = z.object({
   key: z.string().min(1).max(200),
   phaseId: z.string().min(1).max(200).optional(),
 });
+
+// Mirrors `proposalExportFieldKeysSchema` in `@op/common`.
+const proposalExportFieldKeysSchema = z
+  .array(z.string().min(1).max(200))
+  .max(200)
+  .optional();
 
 export const Events = {
   // Carries only the item ref: the workflow resolves the item's current text
@@ -58,9 +64,13 @@ export const Events = {
     schema: z.object({
       exportId: z.string().uuid(),
       processInstanceId: z.string().uuid(),
+      scope: proposalExportScopeSchema,
       userId: z.string().uuid(),
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
+      includeReviews: z.boolean().optional(),
+      includeSources: z.boolean().optional(),
+      proposalFields: proposalExportFieldKeysSchema,
     }),
   },
   personalDataExportRequested: {
@@ -218,6 +228,14 @@ export const Events = {
   },
   proposalCommentPosted: {
     name: 'proposalComment/posted' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      proposalId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+    }),
+  },
+  proposalCommentNotified: {
+    name: 'proposalComment/notified' as const,
     schema: z.object({
       postId: z.string().uuid(),
       proposalId: z.string().uuid(),

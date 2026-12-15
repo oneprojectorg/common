@@ -1,5 +1,6 @@
 // App-specific RichTextEditor with toolbar (non-collaborative)
 export {
+  RichTextEditorField,
   RichTextEditorWithToolbar,
   type RichTextEditorWithToolbarProps,
 } from './RichTextEditorWithToolbar';

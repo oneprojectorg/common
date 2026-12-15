@@ -2,6 +2,7 @@ import {
   SQL,
   and,
   db,
+  desc,
   eq,
   exists,
   inArray,
@@ -140,10 +141,8 @@ export const listAllProposals = async ({
   // for both the relational `RAW` alias and the plain schema table.
   const buildBaseConditions = (t: typeof proposals): SQL =>
     and(
-      eq(t.processInstanceId, processInstanceId),
+      getAllProposalsFilter({ proposalsTable: t, processInstanceId, status }),
       buildProposalTitleSearchCondition(t, input.search),
-      status ? eq(t.status, status) : undefined,
-      excludeRejectedUnlessAsked({ proposalsTable: t, status }),
       input.submittedByProfileId
         ? eq(t.submittedByProfileId, input.submittedByProfileId)
         : undefined,
@@ -168,12 +167,6 @@ export const listAllProposals = async ({
               ),
           )
         : undefined,
-      notInArray(t.status, [ProposalStatus.DRAFT, ProposalStatus.DUPLICATE]),
-      notSuperseded({ proposalId: t.id, processInstanceId }),
-      isNull(t.deletedAt),
-      // Moderation-detached (CSAM) proposals are invisible to everyone —
-      // admins included. No source of proposal-facing UI shows detached rows.
-      isNull(t.moderationDetachedAt),
       isAdmin ? undefined : eq(t.visibility, Visibility.VISIBLE),
       // Items with an active moderation flag are hidden from everyone
       // except members of the proposal's own profile (the same audience
@@ -338,3 +331,61 @@ export const listAllProposals = async ({
 
   return { items, total, next };
 };
+
+/**
+ * Ids of the "All proposals" set as an admin sees it, newest first and capped
+ * at `limit`. `total` counts the whole set. The process-wide export reads it.
+ */
+export const listAllProposalIds = async ({
+  processInstanceId,
+  limit,
+}: {
+  processInstanceId: string;
+  limit: number;
+}): Promise<{ proposalIds: string[]; total: number }> => {
+  // The window count runs before LIMIT, so it counts every matching row.
+  const rows = await db
+    .select({
+      id: proposals.id,
+      total: sql<number>`count(*) over()`.mapWith(Number),
+    })
+    .from(proposals)
+    .where(
+      getAllProposalsFilter({ proposalsTable: proposals, processInstanceId }),
+    )
+    .orderBy(desc(proposals.createdAt), desc(proposals.id))
+    .limit(limit);
+
+  return {
+    proposalIds: rows.map((row) => row.id),
+    total: rows[0]?.total ?? 0,
+  };
+};
+
+/**
+ * The "All proposals" set before the optional filters and the non-admin
+ * visibility rules.
+ */
+const getAllProposalsFilter = ({
+  proposalsTable,
+  processInstanceId,
+  status,
+}: {
+  proposalsTable: typeof proposals;
+  processInstanceId: string;
+  status?: ProposalStatus;
+}): SQL =>
+  and(
+    eq(proposalsTable.processInstanceId, processInstanceId),
+    status ? eq(proposalsTable.status, status) : undefined,
+    excludeRejectedUnlessAsked({ proposalsTable, status }),
+    notInArray(proposalsTable.status, [
+      ProposalStatus.DRAFT,
+      ProposalStatus.DUPLICATE,
+    ]),
+    notSuperseded({ proposalId: proposalsTable.id, processInstanceId }),
+    isNull(proposalsTable.deletedAt),
+    // Moderation-detached (CSAM) proposals are invisible to everyone —
+    // admins included. No source of proposal-facing UI shows detached rows.
+    isNull(proposalsTable.moderationDetachedAt),
+  )!;

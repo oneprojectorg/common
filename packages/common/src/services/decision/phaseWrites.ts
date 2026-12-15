@@ -1,4 +1,4 @@
-import { type TransactionType, db, eq } from '@op/db/client';
+import { type TransactionType, db, eq, sql } from '@op/db/client';
 import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 
 import { invalidateDecisionInstance } from './decisionCache';
@@ -8,16 +8,20 @@ import {
 } from './lockProcessInstance';
 import {
   type ProcessPhaseWithProfile,
+  assertPhaseRowDates,
   assertPhaseRowInvariants,
   assertStartedPhasesKept,
   listPhases,
   phaseIdOf,
   reconcilePhases,
 } from './phaseHelpers';
-import { getInstancePhases } from './schemas/instanceData';
+import { type DevelopPlaceholder, getBlobPhases } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 
-type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
+type StoredPhases = Pick<
+  LockedProcessInstance,
+  'status' | 'currentStateId' | 'instanceData' | 'processId'
+> & {
   phases: ProcessPhaseWithProfile[];
 };
 
@@ -78,6 +82,8 @@ export const writePhasesInTx = async <T>({
     phases: before,
     status: locked.status,
     currentStateId: locked.currentStateId,
+    instanceData: locked.instanceData,
+    processId: locked.processId,
   });
 
   const listed = await listPhases({ db: tx, processInstanceId });
@@ -86,6 +92,7 @@ export const writePhasesInTx = async <T>({
     previousPhaseIds: before.map(phaseIdOf),
     instance: locked,
   });
+  assertPhaseRowDates({ rows: listed, previousRows: before });
   const phases = await renumberPhases({
     tx,
     rows: listed,
@@ -114,6 +121,26 @@ export const writePhasesInTx = async <T>({
   }
 
   return { result, phases };
+};
+
+/** Sets or, when `developPlaceholder` is absent, clears the field, leaving the rest of `instanceData` as stored. */
+export const writeDevelopPlaceholder = async ({
+  tx,
+  processInstanceId,
+  developPlaceholder,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  developPlaceholder?: DevelopPlaceholder;
+}): Promise<void> => {
+  await tx
+    .update(processInstances)
+    .set({
+      instanceData: developPlaceholder
+        ? sql`${processInstances.instanceData} || ${JSON.stringify({ developPlaceholder })}::jsonb`
+        : sql`${processInstances.instanceData} - 'developPlaceholder'`,
+    })
+    .where(eq(processInstances.id, processInstanceId));
 };
 
 // A draft has not started, so its current phase is whichever phase is first.
@@ -183,7 +210,7 @@ const listPhasesForWrite = async ({
   instanceData: unknown;
 }): Promise<ProcessPhaseWithProfile[]> => {
   const phases = await listPhases({ db: tx, processInstanceId });
-  const blobPhases = getInstancePhases(instanceData);
+  const blobPhases = getBlobPhases(instanceData);
   if (phases.length > 0 || blobPhases.length === 0) {
     return phases;
   }

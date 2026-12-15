@@ -121,6 +121,20 @@ const ballotForm = {
   },
 } as const;
 
+const euroBallotForm = {
+  ...ballotForm,
+  properties: {
+    ...ballotForm.properties,
+    budget: {
+      ...moneyField,
+      properties: {
+        ...moneyField.properties,
+        currency: { type: 'string', default: 'EUR' },
+      },
+    },
+  },
+};
+
 const entryForm = {
   type: 'object',
   'x-field-order': ['title', 'ballotDescription'],
@@ -203,7 +217,7 @@ const insertFormSchema = async (values: {
   return row;
 };
 
-/** `ballotFormSchema: null` gives the develop phase no `formSchemaId` row. */
+/** `ballotFormSchema: null` gives the develop phase no linked form. */
 const seedDevelopDecision = async (
   testData: TestDecisionsDataManager,
   {
@@ -231,10 +245,7 @@ const seedDevelopDecision = async (
   const phaseTemplates: Record<string, object> = {
     [FEASIBILITY]: { rubricTemplate: feasibilityRubric },
     [EQUITY]: { rubricTemplate: equityRubric },
-    [BALLOT]: {
-      proposalTemplate: ballotForm,
-      ...(ballotFormRow ? { formSchemaId: ballotFormRow.id } : {}),
-    },
+    [BALLOT]: { proposalTemplate: ballotForm },
   };
   const { instanceData } = instance.instance;
   await db
@@ -251,6 +262,13 @@ const seedDevelopDecision = async (
     })
     .where(eq(processInstances.id, instance.instance.id));
   await syncPhaseRows(instance.instance.id);
+  if (ballotFormRow) {
+    await testData.setPhaseFormSchemaId({
+      instanceId: instance.instance.id,
+      phaseId: BALLOT,
+      formSchemaId: ballotFormRow.id,
+    });
+  }
 
   const adminUser = await db.query.users.findFirst({
     where: { authUserId: setup.user.id },
@@ -1063,21 +1081,55 @@ describe.concurrent('getDevelopPrefill', () => {
         currency: DEFAULT_MONEY_CURRENCY,
       });
     });
+
+    it('given a target form whose budget is in euros, when the prefill is built, then the cost total is in euros', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { setup, instanceId, createSubmittedProposal, createReview } =
+        await seedDevelopDecision(testData, {
+          ballotFormSchema: euroBallotForm,
+        });
+      const garden = await createSubmittedProposal({ title: 'Garden' });
+      const review = await createReview({
+        proposalId: garden.id,
+        phaseId: FEASIBILITY,
+        reviewData: answers({ design: 10, construction: 20, contingency: 5 }),
+      });
+
+      const result = await getDevelopPrefill({
+        instanceId,
+        inputs: [
+          { type: 'proposal', phaseId: SUBMISSION, id: garden.id },
+          { type: 'review', id: review.id },
+        ],
+        target: { type: 'proposal', phaseId: BALLOT },
+        mappings: costTotalMappings,
+        user: setup.user,
+      });
+
+      expect(result.data.budget).toStrictEqual({
+        amount: 35,
+        currency: 'EUR',
+      });
+    });
   });
 
-  it('given a copy rule whose budget is not a number, when the prefill is built, then the budget is copied unchanged', async ({
+  it('given a target form whose budget is in euros, when a dollar cost is copied into its budget, then the amount is kept in euros', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { setup, instanceId, createSubmittedProposal, createReview } =
-      await seedDevelopDecision(testData);
+      await seedDevelopDecision(testData, { ballotFormSchema: euroBallotForm });
     const proposal = await createSubmittedProposal({ title: 'Bike lanes' });
-    const copiedBudget = { amount: 20000, currency: 'EUR', note: 'estimate' };
     const review = await createReview({
       proposalId: proposal.id,
       phaseId: FEASIBILITY,
-      reviewData: { cost_construction: copiedBudget },
+      reviewData: {
+        cost_construction: { amount: 20000, currency: 'USD', note: 'estimate' },
+      },
     });
 
     const result = await getDevelopPrefill({
@@ -1091,6 +1143,9 @@ describe.concurrent('getDevelopPrefill', () => {
       user: setup.user,
     });
 
-    expect(result.data.budget).toStrictEqual(copiedBudget);
+    expect(result.data.budget).toStrictEqual({
+      amount: 20000,
+      currency: 'EUR',
+    });
   });
 });

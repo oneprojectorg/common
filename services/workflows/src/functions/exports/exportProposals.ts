@@ -25,8 +25,17 @@ export const exportProposals = inngest.createFunction(
   { event: proposalExportRequested.name },
   async ({ event, step }) => {
     // Validate event data
-    const { exportId, processInstanceId, userId, format, reviewFields } =
-      proposalExportRequested.schema.parse(event.data);
+    const {
+      exportId,
+      processInstanceId,
+      scope,
+      userId,
+      format,
+      reviewFields,
+      includeReviews,
+      includeSources,
+      proposalFields,
+    } = proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
       step,
@@ -56,11 +65,12 @@ export const exportProposals = inngest.createFunction(
             }
             const appUrl = OPURLConfig('APP').ENV_URL;
 
-            // Unfiltered on purpose: every non-draft proposal in the current
-            // phase, so every admin gets the same file.
+            // No list filters on purpose: the same scope gives every admin the
+            // same file.
             const { proposals, total, truncated } =
               await listProposalsForExport({
                 processInstanceId,
+                scope,
                 userId,
               });
 
@@ -77,6 +87,9 @@ export const exportProposals = inngest.createFunction(
                 rows,
                 reviewPhases,
                 includePhasesWithoutReviews,
+                includeReviews,
+                includeSources,
+                proposalFields,
                 getProposalUrl: (proposalProfileId) =>
                   `${proposalUrlPrefix}/${proposalProfileId}`,
                 getProposalReviewsUrl: (proposalProfileId) =>

@@ -98,14 +98,25 @@ function mergeConfig(
   existing: ProcessConfig | undefined,
   config: ProcessConfig,
 ): ProcessConfig {
-  return {
+  const merged: ProcessConfig = {
     ...existing,
     ...config,
     ...(config.categories
       ? { categories: getNormalizedCategories(config) }
       : {}),
   };
+  for (const key of CLEARABLE_CONFIG_KEYS) {
+    if (merged[key] === null) {
+      delete merged[key];
+    }
+  }
+  return merged;
 }
+
+const CLEARABLE_CONFIG_KEYS = [
+  'expectedParticipants',
+  'expectedProposals',
+] as const;
 
 // `null` clears the headline; so does a legacy `''` on the stored row.
 function mergeOverview(
