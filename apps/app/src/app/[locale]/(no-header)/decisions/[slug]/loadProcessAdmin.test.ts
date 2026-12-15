@@ -17,7 +17,15 @@ vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('FORBIDDEN');
   },
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
 }));
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ 'x-pathname': PHASE_PATH }),
+}));
+
+const PHASE_PATH = '/en/decisions/budget/phase/review';
 
 const member = { isAnonymous: false };
 const guest = { isAnonymous: true };
@@ -41,18 +49,24 @@ describe('the phase editor', () => {
     await expect(loadProcessAdmin('budget')).resolves.toBe(decision);
   });
 
-  it('forbids a visitor without a session', async () => {
+  it('sends a visitor without a session to login', async () => {
     mocks.getUser.mockResolvedValue(null);
     mocks.loadDecision.mockResolvedValue(decisionFor(admin));
 
-    await expect(loadProcessAdmin('budget')).rejects.toThrow('FORBIDDEN');
+    await expect(loadProcessAdmin('budget')).rejects.toThrow(
+      new Error(`REDIRECT /login?redirect=${encodeURIComponent(PHASE_PATH)}`),
+    );
   });
 
-  it('forbids a guest', async () => {
+  it('sends a guest to login in link mode', async () => {
     mocks.getUser.mockResolvedValue(guest);
     mocks.loadDecision.mockResolvedValue(decisionFor(reader));
 
-    await expect(loadProcessAdmin('budget')).rejects.toThrow('FORBIDDEN');
+    await expect(loadProcessAdmin('budget')).rejects.toThrow(
+      new Error(
+        `REDIRECT /login?link=1&redirect=${encodeURIComponent(PHASE_PATH)}`,
+      ),
+    );
   });
 
   it('passes a decision load failure through', async () => {
