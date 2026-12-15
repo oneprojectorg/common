@@ -16,7 +16,7 @@ import {
 } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { getMergedSourceProposalIds } from './proposalSupersession';
+import { getContributingSourceEdges } from './proposalSupersession';
 import {
   getProposalReadContext,
   isProposalReadable,
@@ -25,7 +25,8 @@ import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { ListContributingProposalsInput } from './schemas/contributingProposals';
 
 /**
- * The proposals merged into `proposalId`, as "Contributing ideas" cards.
+ * The proposals merged into `proposalId` or that it was developed from, as
+ * "Contributing ideas" cards.
  *
  * Separate from `listProposalRelationships`, which reads the same edges: that
  * one backs the "Merged into …" notice on every superseded proposal's page and
@@ -43,7 +44,7 @@ export async function listContributingProposals({
   // receives the rows read alongside it. Profile-level grants only — no org
   // fallback, matching `mergeProposals`. `ADMIN` isn't listed alongside `READ`
   // because the seeded decisions Admin role already carries `read`.
-  const [decisionRoles, instance, contributingIds] = await Promise.all([
+  const [decisionRoles, instance, contributingEdges] = await Promise.all([
     assertProfileAccess({
       user,
       profileId: proposal.instance.profileId,
@@ -53,10 +54,13 @@ export async function listContributingProposals({
     // almost certainly been read already, so this is a hit. A miss costs the
     // wider snapshot, which is the price of not forking the cache key.
     getCachedInstance(proposal.processInstanceId),
-    getMergedSourceProposalIds({ targetProposalId: proposalId }),
+    getContributingSourceEdges({ targetProposalId: proposalId }),
   ]);
 
   const readContext = getProposalReadContext({ user, decisionRoles });
+  const contributingIds = contributingEdges.map(
+    (edge) => edge.sourceProposalId,
+  );
 
   const [pinnedIsReadable, rows] = await Promise.all([
     db
@@ -180,10 +184,11 @@ export async function listContributingProposals({
 
   return {
     queriedProposal,
-    // Merge order lives on the edge, not on the proposal rows. Reapplied in JS
+    // Edge order lives on the edge, not on the proposal rows. Reapplied in JS
     // because the set is unpaginated and already in memory.
-    items: contributingIds
-      .map((id) => byId.get(id))
-      .filter((row) => row !== undefined),
+    items: contributingEdges.flatMap((edge) => {
+      const row = byId.get(edge.sourceProposalId);
+      return row ? [{ ...row, relationshipType: edge.relationshipType }] : [];
+    }),
   };
 }

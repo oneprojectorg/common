@@ -1533,6 +1533,7 @@
       "contributingIdeasHeading": "Idées contributrices",
       "contributingIdeasLoadError": "Les idées contributrices n'ont pas pu être chargées",
       "contributingIdeasHint": "Ces idées de participants ont été fusionnées avec cette proposition.",
+      "contributingIdeasDevelopedHint": "Cette proposition a été élaborée à partir de ces idées de participants.",
       "copyLinkAction": "Copier le lien",
       "copyLinkError": "Échec de la copie du lien",
       "copyLinkSuccess": "Lien copié dans le presse-papiers",

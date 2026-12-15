@@ -1533,6 +1533,7 @@
       "contributingIdeasHeading": "অবদানকারী ধারণা",
       "contributingIdeasLoadError": "অবদানকারী ধারণাগুলি লোড করা যায়নি",
       "contributingIdeasHint": "অংশগ্রহণকারীদের এই ধারণাগুলি এই প্রস্তাবের সঙ্গে একত্র করা হয়েছে।",
+      "contributingIdeasDevelopedHint": "এই প্রস্তাবটি অংশগ্রহণকারীদের এই ধারণাগুলি থেকে তৈরি করা হয়েছে।",
       "copyLinkAction": "লিংক কপি করুন",
       "copyLinkError": "লিংক কপি করতে ব্যর্থ",
       "copyLinkSuccess": "লিংক ক্লিপবোর্ডে কপি হয়েছে",
