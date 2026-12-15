@@ -4,10 +4,11 @@ import {
   TestProfileUserDataManager,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { EntityType, profileInvites } from '@op/db/schema';
+import { EntityType, eventOutbox, profileInvites } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { Events, event } from '@op/events';
 import { checkPermission } from 'access-zones';
+import { and, eq, sql } from 'drizzle-orm';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -829,5 +830,131 @@ describe.concurrent('profile.acceptInvite accepts at once', () => {
       where: { id: { in: [decisionInvite.id, proposalInvite.id] } },
     });
     expect(invites.map((invite) => invite.acceptedOn)).not.toContain(null);
+  });
+});
+
+describe.concurrent('profile.acceptInvite decision/joined event', () => {
+  const createCaller = createCallerFactory(profileRouter);
+
+  const joinedPayloads = (inviteId: string) =>
+    db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.decisionJoined.name),
+          sql`${eventOutbox.payload}->>'inviteId' = ${inviteId}`,
+        ),
+      )
+      .then((rows) => rows.map(({ payload }) => payload));
+
+  const seedInvites = async (
+    task: { id: string },
+    onTestFinished: (fn: () => void | Promise<void>) => void,
+  ) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await decisionData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const decisionProfileId = setup.instance.profileId;
+    const { profile, adminUser } = await testData.createProfile({
+      users: { admin: 1 },
+      type: EntityType.ORG,
+    });
+    const invitee = await testData.createStandaloneUser();
+    testData.trackProfileInvite(invitee.email, decisionProfileId);
+    testData.trackProfileInvite(invitee.email, profile.id);
+    const [decisionInvite, organizationInvite] = await db
+      .insert(profileInvites)
+      .values([
+        {
+          email: invitee.email,
+          profileId: decisionProfileId,
+          profileEntityType: EntityType.DECISION,
+          accessRoleId: ROLES.MEMBER.id,
+          invitedBy: setup.organization.profileId,
+        },
+        {
+          email: invitee.email,
+          profileId: profile.id,
+          profileEntityType: EntityType.ORG,
+          accessRoleId: ROLES.MEMBER.id,
+          invitedBy: adminUser.userProfileId,
+        },
+      ])
+      .returning();
+    if (!decisionInvite || !organizationInvite) {
+      throw new Error('Failed to create invites');
+    }
+    const { session } = await createIsolatedSession(invitee.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+
+    return {
+      caller,
+      decisionProfileId,
+      decisionInvite,
+      organizationInvite,
+      invitee,
+    };
+  };
+
+  it('writes one event when a person accepts an invite to a decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, decisionProfileId, decisionInvite, invitee } =
+      await seedInvites(task, onTestFinished);
+
+    await caller.acceptInvite({ inviteId: decisionInvite.id });
+
+    expect(await joinedPayloads(decisionInvite.id)).toEqual([
+      {
+        decisionProfileId,
+        joinedProfileId: invitee.userProfileId,
+        inviteId: decisionInvite.id,
+      },
+    ]);
+  });
+
+  it('writes no event when a person accepts an invite to an org', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, organizationInvite } = await seedInvites(
+      task,
+      onTestFinished,
+    );
+
+    await caller.acceptInvite({ inviteId: organizationInvite.id });
+
+    expect(await joinedPayloads(organizationInvite.id)).toEqual([]);
+  });
+
+  it('writes no event when a member accepts a stale invite to the decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, decisionProfileId, decisionInvite, invitee } =
+      await seedInvites(task, onTestFinished);
+    await caller.acceptInvite({ inviteId: decisionInvite.id });
+    const [staleInvite] = await db
+      .insert(profileInvites)
+      .values({
+        email: invitee.email,
+        profileId: decisionProfileId,
+        profileEntityType: EntityType.DECISION,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: decisionProfileId,
+      })
+      .returning();
+    if (!staleInvite) {
+      throw new Error('Failed to create the stale invite');
+    }
+
+    await caller.acceptInvite({ inviteId: staleInvite.id });
+
+    expect(await joinedPayloads(staleInvite.id)).toEqual([]);
   });
 });
