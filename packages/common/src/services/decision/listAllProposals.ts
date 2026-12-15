@@ -2,6 +2,7 @@ import {
   SQL,
   and,
   db,
+  desc,
   eq,
   exists,
   inArray,
@@ -332,10 +333,40 @@ export const listAllProposals = async ({
 };
 
 /**
- * The "All proposals" set before the optional filters and the non-admin
- * visibility rules. The process-wide export reads the same set.
+ * Ids of the "All proposals" set as an admin sees it, newest first and capped
+ * at `limit`. `total` counts the whole set. The process-wide export reads it.
  */
-export const getAllProposalsFilter = ({
+export const listAllProposalIds = async ({
+  processInstanceId,
+  limit,
+}: {
+  processInstanceId: string;
+  limit: number;
+}): Promise<{ proposalIds: string[]; total: number }> => {
+  // The window count runs before LIMIT, so it counts every matching row.
+  const rows = await db
+    .select({
+      id: proposals.id,
+      total: sql<number>`count(*) over()`.mapWith(Number),
+    })
+    .from(proposals)
+    .where(
+      getAllProposalsFilter({ proposalsTable: proposals, processInstanceId }),
+    )
+    .orderBy(desc(proposals.createdAt), desc(proposals.id))
+    .limit(limit);
+
+  return {
+    proposalIds: rows.map((row) => row.id),
+    total: rows[0]?.total ?? 0,
+  };
+};
+
+/**
+ * The "All proposals" set before the optional filters and the non-admin
+ * visibility rules.
+ */
+const getAllProposalsFilter = ({
   proposalsTable,
   processInstanceId,
   status,

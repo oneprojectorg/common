@@ -164,7 +164,17 @@ describe.concurrent('listProposalsForExport', () => {
         create('Deleted', ProposalStatus.SUBMITTED),
         create('Draft', ProposalStatus.DRAFT),
       ]);
+    // Distinct creation times make the newest-first order checkable.
+    const kept = [first, second, third, hidden];
     await Promise.all([
+      ...kept.map((proposal, index) =>
+        db
+          .update(proposals)
+          .set({
+            createdAt: new Date(Date.UTC(2000, 0, index + 1)).toISOString(),
+          })
+          .where(eq(proposals.id, proposal.id)),
+      ),
       db
         .update(proposals)
         .set({ visibility: Visibility.HIDDEN })
@@ -197,9 +207,7 @@ describe.concurrent('listProposalsForExport', () => {
     ]);
 
     const processIds = processExport.proposals.map((proposal) => proposal.id);
-    expect([...processIds].sort()).toEqual(
-      [first.id, second.id, third.id, hidden.id].sort(),
-    );
+    expect(processIds).toEqual(kept.map((proposal) => proposal.id).reverse());
     expect(processIds).not.toContain(rejected.id);
     expect(processIds).not.toContain(deleted.id);
     expect(processIds).not.toContain(draft.id);

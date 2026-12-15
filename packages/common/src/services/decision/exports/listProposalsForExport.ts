@@ -1,9 +1,7 @@
 import { EXPORT_MAX_ROWS, type ProposalExportScope } from '@op/core/decisions';
-import { db, desc, sql } from '@op/db/client';
-import { proposals as proposalsTable } from '@op/db/schema';
 import { logger } from '@op/logging';
 
-import { getAllProposalsFilter } from '../listAllProposals';
+import { listAllProposalIds } from '../listAllProposals';
 import { listProposals } from '../listProposals';
 import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
@@ -55,6 +53,7 @@ export const listProposalsForExport = async ({
   // "All proposals" filter, then load those rows.
   const { proposalIds, total } = await listAllProposalIds({
     processInstanceId,
+    limit: EXPORT_MAX_ROWS,
   });
   const { proposals } = await readProposalPages({
     processInstanceId,
@@ -63,32 +62,6 @@ export const listProposalsForExport = async ({
   });
 
   return { proposals, total, truncated: total > proposalIds.length };
-};
-
-/**
- * Ids of the "All proposals" set as an admin sees it, newest first and capped
- * at {@link EXPORT_MAX_ROWS}. `total` counts the whole set.
- */
-const listAllProposalIds = async ({
-  processInstanceId,
-}: {
-  processInstanceId: string;
-}): Promise<{ proposalIds: string[]; total: number }> => {
-  // The window count runs before LIMIT, so it counts every matching row.
-  const rows = await db
-    .select({
-      id: proposalsTable.id,
-      total: sql<number>`count(*) over()`.mapWith(Number),
-    })
-    .from(proposalsTable)
-    .where(getAllProposalsFilter({ proposalsTable, processInstanceId }))
-    .orderBy(desc(proposalsTable.createdAt), desc(proposalsTable.id))
-    .limit(EXPORT_MAX_ROWS);
-
-  return {
-    proposalIds: rows.map((row) => row.id),
-    total: rows[0]?.total ?? 0,
-  };
 };
 
 /**
