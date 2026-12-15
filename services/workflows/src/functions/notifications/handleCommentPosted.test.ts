@@ -1,9 +1,10 @@
 import { InngestTestEngine } from '@inngest/test';
-import { createAutomatedFlag } from '@op/common';
+import { createAutomatedFlag, getNotificationChannels } from '@op/common';
 import { db } from '@op/db/client';
 import { moderationFlags } from '@op/db/schema';
+import { realtime } from '@op/realtime/server';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   replyTo,
@@ -155,5 +156,38 @@ describe.concurrent('handleCommentPosted', () => {
 
     expect(result).toEqual({ message: 'No recipients' });
     expect(await notificationsFor(admin.authUserId, event.id)).toEqual([]);
+  });
+});
+
+describe('handleCommentPosted realtime', () => {
+  it("refreshes the parent author's bell after the notification is written", async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    const publishMany = vi
+      .spyOn(realtime, 'publishMany')
+      .mockResolvedValue(undefined);
+    onTestFinished(() => {
+      publishMany.mockRestore();
+      vi.unstubAllEnvs();
+    });
+    const { author, member, parentPostId } = await seedDecisionUpdate(
+      task,
+      onTestFinished,
+    );
+    const { event } = await replyTo({
+      parentPostId,
+      authUserId: member.authUserId,
+      content: 'Count me in',
+      onTestFinished,
+    });
+
+    await run(event);
+
+    expect(publishMany).toHaveBeenCalledWith(
+      getNotificationChannels({ authUserIds: [author.id] }),
+      { mutationId: expect.any(String) },
+    );
   });
 });

@@ -1,10 +1,12 @@
 import {
   type NotificationVerb,
   fanOutToRecipients,
+  getNotificationChannels,
   recordVerbActivity,
 } from '@op/common';
 import type { Activity } from '@op/db/schema';
 import type { inngest } from '@op/events';
+import { realtime } from '@op/realtime/server';
 import type { GetStepTools } from 'inngest';
 
 export type VerbPipelineResult =
@@ -66,6 +68,17 @@ export const runVerbPipeline = async <TPayload, TContext>({
   const { inserted } = await step.run('fan-out', async () =>
     fanOutToRecipients({ activityId: activity.id, recipients }),
   );
+
+  if (inserted > 0) {
+    await step.run('publish-notifications', () =>
+      realtime.publishMany(
+        getNotificationChannels({
+          authUserIds: recipients.map(({ authUserId }) => authUserId),
+        }),
+        { mutationId: crypto.randomUUID() },
+      ),
+    );
+  }
 
   return { notified: true, inserted };
 };
