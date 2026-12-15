@@ -9,11 +9,11 @@ import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
 export const EXTERNAL_BALLOT_BLOCKERS = [
   /** The decision is a draft, or it is completed or cancelled. */
   'not_published',
-  /** The current phase takes no votes. */
+  /** Neither the current phase nor a later one takes votes. */
   'not_voting_phase',
-  /** The phase does not set `voting.externalBallots`. */
+  /** The current phase does not set `voting.externalBallots`. */
   'not_enabled',
-  /** The selection into the voting phase awaits an admin's confirmation. */
+  /** The selection into the current phase awaits an admin's confirmation. */
   'selection_unconfirmed',
   /** The ballot, or the chosen category of it, has no proposals. */
   'no_proposals',

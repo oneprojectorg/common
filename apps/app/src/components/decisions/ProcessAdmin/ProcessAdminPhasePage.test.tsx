@@ -2738,7 +2738,22 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('offers no paper ballots while the flag is off, or on a phase that takes no votes', () => {
+  it('offers a phase before a vote paper ballots and saves the rule on that phase', () => {
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Paper ballots' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { voting: { externalBallots: true } } },
+      },
+    ]);
+  });
+
+  it('offers no paper ballots while the flag is off, or on a phase with no vote in it or after it', () => {
     featureFlags.off.add('paper-ballots');
     query.phases = [review, vote];
     renderPage('e5f6a7b8');
@@ -2747,6 +2762,7 @@ describe('ProcessAdminPhasePage', () => {
 
     cleanup();
     featureFlags.off.clear();
+    query.phases = [vote, review];
     renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
@@ -3102,8 +3118,9 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
+    // Invite only, four review options and paper ballots for the vote that follows.
     const options = screen.getAllByRole('switch');
-    expect(options).toHaveLength(5);
+    expect(options).toHaveLength(6);
     for (const option of options) {
       expect(option.hasAttribute('data-disabled')).toBe(true);
       fireEvent.click(option);

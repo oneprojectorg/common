@@ -144,8 +144,8 @@ export function isRankedVoting(phase: VotingPhase): boolean {
 
 /**
  * The phase whose voting rules a ballot of the instance follows: the current
- * phase when it takes votes, or the phase after a develop phase when that
- * phase takes the votes on what was developed. Null in any other phase.
+ * phase when it takes votes, or else the next phase that does. Null when no
+ * vote is left to print a ballot for.
  */
 export function getBallotPhase<
   Phase extends { phaseId: string; rules?: PhaseRules },
@@ -156,22 +156,15 @@ export function getBallotPhase<
   const index = phases.findIndex(
     (phase) => phase.phaseId === instance.currentStateId,
   );
-  const current = phases[index];
 
-  if (!current) {
+  if (index === -1) {
     return null;
   }
 
-  if (isVotingPhase(current)) {
-    return current;
-  }
-
-  const next = phases[index + 1];
-
-  return isDevelopPhase(current) && next && isVotingPhase(next) ? next : null;
+  return phases.slice(index).find(isVotingPhase) ?? null;
 }
 
-/** An admin can issue external ballots, such as paper ballots, for the votes of this phase. */
+/** An admin can issue external ballots, such as paper ballots, while this phase is current. */
 export function allowsExternalBallots(phase: VotingPhase): boolean {
   return phase.rules?.voting?.externalBallots === true;
 }

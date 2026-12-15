@@ -221,27 +221,15 @@ describe('getBallotPhase', () => {
     expect(at('voting')).toBe('voting');
   });
 
-  it('is the voting phase that follows a develop phase', () => {
+  it('is the next phase that takes votes, from any earlier phase', () => {
     expect(at('develop')).toBe('voting');
+    expect(at('submission')).toBe('voting');
   });
 
-  it('is null in a phase that neither votes nor develops, and with no current phase', () => {
-    expect(at('submission')).toBeNull();
+  it('is null after the last vote, and with no current phase', () => {
     expect(at('results')).toBeNull();
     expect(at(null)).toBeNull();
-  });
-
-  it('is null in a develop phase that no voting phase follows directly', () => {
-    const [submission, develop, voting, results] = phases;
-
-    expect(
-      getBallotPhase({
-        phases: [submission, develop, results, voting].flatMap(
-          (phase) => phase ?? [],
-        ),
-        currentStateId: 'develop',
-      }),
-    ).toBeNull();
+    expect(at('unknown')).toBeNull();
   });
 });
 

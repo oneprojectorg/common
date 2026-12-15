@@ -16,10 +16,14 @@ vi.mock('@/hooks/useFeatureFlag', () => ({
 
 const onVotingChange = vi.fn();
 
-const renderSetting = (rules: PhaseRules | undefined) =>
+const renderSetting = (rules: PhaseRules | undefined, hasLaterVote = false) =>
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-      <PaperBallotsPhaseSetting rules={rules} onVotingChange={onVotingChange} />
+      <PaperBallotsPhaseSetting
+        rules={rules}
+        hasLaterVote={hasLaterVote}
+        onVotingChange={onVotingChange}
+      />
     </NextIntlClientProvider>,
   );
 
@@ -67,7 +71,15 @@ describe('PaperBallotsPhaseSetting', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('renders nothing on a phase that takes no votes', () => {
+  it('offers paper ballots on a phase that takes no votes when a later phase does', () => {
+    renderSetting({ proposals: { submit: true } }, true);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Paper ballots' }));
+
+    expect(onVotingChange).toHaveBeenCalledWith({ externalBallots: true });
+  });
+
+  it('renders nothing on a phase with no vote in it or after it', () => {
     const { container } = renderSetting({ proposals: { submit: true } });
 
     expect(container.textContent).toBe('');

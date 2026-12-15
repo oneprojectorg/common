@@ -10,14 +10,18 @@ import { useTranslations } from '@/lib/i18n';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 /**
- * The switch that lets admins print paper ballots in a voting phase. It
- * renders nothing while the flag is off or the phase takes no votes.
+ * The switch that lets admins print paper ballots in a phase. It renders
+ * nothing while the flag is off, or when neither the phase nor a later one
+ * takes votes.
  */
 export const PaperBallotsPhaseSetting = ({
   rules,
+  hasLaterVote,
   onVotingChange,
 }: {
   rules: PhaseRules | undefined;
+  /** A phase after this one takes votes. */
+  hasLaterVote: boolean;
   /** Called with the voting rules of the phase, changed for the new state. */
   onVotingChange: (voting: NonNullable<PhaseRules['voting']>) => void;
 }) => {
@@ -25,7 +29,7 @@ export const PaperBallotsPhaseSetting = ({
   const isEnabled = useFeatureFlag('paper-ballots');
   const phase = { rules };
 
-  if (!isEnabled || !isVotingPhase(phase)) {
+  if (!isEnabled || !(isVotingPhase(phase) || hasLaterVote)) {
     return null;
   }
 

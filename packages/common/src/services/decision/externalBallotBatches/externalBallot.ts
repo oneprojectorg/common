@@ -26,6 +26,7 @@ import {
 import type { PhaseInstanceData } from '../schemas/instanceData';
 import { getRankPoints } from '../selectionPipeline/getRankPoints';
 import { getSelectionBudget } from '../selectionPipeline/getSelectionBudget';
+import { getInstanceCurrentPhase } from '../utils/instance';
 import {
   allowsExternalBallots,
   getBallotPhase,
@@ -83,21 +84,28 @@ export async function getExternalBallotRules({
     return { blocker: 'not_published' };
   }
 
-  const phase = getBallotPhase(instance);
+  const currentPhase = getInstanceCurrentPhase(instance);
 
-  if (!phase || !instance.currentStateId) {
+  if (!currentPhase) {
     return { blocker: 'not_voting_phase' };
   }
 
-  if (!allowsExternalBallots(phase)) {
+  // The current phase turns printing on, also when it takes no votes itself.
+  if (!allowsExternalBallots(currentPhase)) {
     return { blocker: 'not_enabled' };
+  }
+
+  const phase = getBallotPhase(instance);
+
+  if (!phase) {
+    return { blocker: 'not_voting_phase' };
   }
 
   // A phase no transition entered has no selection to confirm. A develop
   // phase confirms its selection when its entries are published.
   const inbound = await getInboundSelection({
     processInstanceId: instance.id,
-    phaseId: instance.currentStateId,
+    phaseId: currentPhase.phaseId,
     db,
   });
 

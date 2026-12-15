@@ -40,6 +40,8 @@ interface BallotSchemaOptions {
   rankedChoiceBudget?: boolean;
   /** True adds a develop phase ("develop") between submission and voting. */
   hasDevelopPhase?: boolean;
+  /** Phases that take no votes and allow external ballots, by id. */
+  printPhaseIds?: string[];
 }
 
 interface BallotProposalSeed {
@@ -71,13 +73,17 @@ export function buildBallotSchema({
   enrolment,
   rankedChoiceBudget = true,
   hasDevelopPhase = false,
+  printPhaseIds = [],
 }: BallotSchemaOptions = {}) {
   const developPhase = {
     id: 'develop',
     name: 'Develop',
     rules: {
       proposals: { submit: true, develop: true },
-      voting: { submit: false },
+      voting: {
+        submit: false,
+        externalBallots: printPhaseIds.includes('develop'),
+      },
       advancement: { method: 'manual' as const, needsApproval: false },
     },
   };
@@ -103,6 +109,10 @@ export function buildBallotSchema({
         ...phase,
         rules: {
           ...phase.rules,
+          voting: {
+            ...phase.rules.voting,
+            externalBallots: printPhaseIds.includes('submission'),
+          },
           advancement: { method: 'manual' as const, needsApproval },
         },
       };
