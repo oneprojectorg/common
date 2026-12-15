@@ -1,8 +1,9 @@
 import { proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import { countProposalsByCategory } from './countBallotProposalsByCategory';
-import { type ListProposalsInput, getListTotals } from './listProposals';
+import { countProposalsByCategory } from './countProposalsByCategory';
+import { getListTotals } from './getListTotals';
+import type { ListProposalsInput } from './listProposals';
 import { resolveProposalListScope } from './resolveProposalListScope';
 import type { ProposalFilterCounts } from './schemas/proposal';
 
@@ -20,7 +21,11 @@ export const getProposalFilterCounts = async ({
 }: {
   input: ProposalFilterCountsInput;
   user: User | undefined;
-}): Promise<ProposalFilterCounts> => {
+}): Promise<{
+  counts: ProposalFilterCounts;
+  /** The liker the Liked count was taken for. */
+  currentProfileId: string | undefined;
+}> => {
   const withoutStatus: ProposalFilterCountsInput = {
     ...input,
     status: undefined,
@@ -53,7 +58,12 @@ export const getProposalFilterCounts = async ({
     ),
   ]);
 
-  return { statuses: { all, notAdvanced, liked }, categories };
+  const { currentProfileId } = await allScope;
+
+  return {
+    counts: { statuses: { all, notAdvanced, liked }, categories },
+    currentProfileId,
+  };
 };
 
 type ProposalListScope = Awaited<ReturnType<typeof resolveProposalListScope>>;

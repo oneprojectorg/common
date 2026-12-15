@@ -1,7 +1,17 @@
 import { RejectionReason } from '@op/common/client';
+import { TestDecisionsDataManager } from '@op/common/testing';
+import { and, db, eq } from '@op/db/client';
+import { organizationUsers } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { seedCategorisedProposals } from '../../../test/helpers/categorisedProposalsTestUtils';
+import {
+  accessTierGatingCell,
+  describeDecisionAccessTierGating,
+  expectPassesAccessTierGate,
+} from '../../../test/helpers/gating/decision';
+import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 const sortByCategory = (rows: { categoryId: string; count: number }[]) =>
   [...rows].sort((a, b) => a.categoryId.localeCompare(b.categoryId));
@@ -122,4 +132,108 @@ describe.concurrent('decision.getProposalFilterCounts', () => {
       { categoryId: categories.parksId, count: 1 },
     ]);
   });
+
+  it('refuses a caller with no access to the instance', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const outsider = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [],
+    });
+    await db
+      .delete(organizationUsers)
+      .where(
+        and(
+          eq(organizationUsers.authUserId, outsider.authUserId),
+          eq(organizationUsers.organizationId, setup.organization.id),
+        ),
+      );
+    const outsiderCaller = await createAuthenticatedCaller(outsider.email);
+
+    await expect(
+      outsiderCaller.decision.getProposalFilterCounts({
+        processInstanceId: setup.instance.instance.id,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  });
+
+  it("refuses a caller asking for another member's likes", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const createMember = () =>
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      });
+    const [liker, snoop] = await Promise.all([createMember(), createMember()]);
+    const snoopCaller = await createAuthenticatedCaller(snoop.email);
+
+    await expect(
+      snoopCaller.decision.getProposalFilterCounts({
+        processInstanceId: setup.instance.instance.id,
+        likedByProfileId: liker.profileId,
+      }),
+    ).rejects.toThrow();
+  });
+});
+
+const UNKNOWN_INSTANCE_ID = randomUUID();
+
+describeDecisionAccessTierGating('decision.getProposalFilterCounts', {
+  noJwtNonPublic: accessTierGatingCell(
+    'admits no-JWT caller past the tier gate',
+    async ({ callers }) => {
+      const caller = await callers.noJwt();
+      await expectPassesAccessTierGate(
+        caller.decision.getProposalFilterCounts({
+          processInstanceId: UNKNOWN_INSTANCE_ID,
+        }),
+      );
+    },
+  ),
+  anonJwtNonPublic: accessTierGatingCell(
+    'admits anon-JWT caller past the tier gate',
+    async ({ callers }) => {
+      const caller = await callers.anonJwt();
+      await expectPassesAccessTierGate(
+        caller.decision.getProposalFilterCounts({
+          processInstanceId: UNKNOWN_INSTANCE_ID,
+        }),
+      );
+    },
+  ),
+  userJwtNonPublic: accessTierGatingCell(
+    'admits out-of-network user-JWT caller past the tier gate',
+    async ({ callers }) => {
+      const caller = await callers.userJwt();
+      await expectPassesAccessTierGate(
+        caller.decision.getProposalFilterCounts({
+          processInstanceId: UNKNOWN_INSTANCE_ID,
+        }),
+      );
+    },
+  ),
+  networkJwtNonPublic: accessTierGatingCell(
+    'admits network-JWT caller past the tier gate',
+    async ({ callers }) => {
+      const caller = await callers.networkJwt();
+      await expectPassesAccessTierGate(
+        caller.decision.getProposalFilterCounts({
+          processInstanceId: UNKNOWN_INSTANCE_ID,
+        }),
+      );
+    },
+  ),
 });

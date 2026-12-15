@@ -19,16 +19,19 @@ export const getProposalFilterCountsRouter = router({
     .input(proposalLocationsFilterSchema)
     .output(proposalFilterCountsSchema)
     .query(async ({ ctx, input }) => {
-      const result = await getProposalFilterCounts({ input, user: ctx.user });
+      const { counts, currentProfileId } = await getProposalFilterCounts({
+        input,
+        user: ctx.user,
+      });
 
       ctx.registerQueryChannels([
         Channels.decisionProposals(input.processInstanceId),
         ...getProposalLikesChannels({
           processInstanceId: input.processInstanceId,
-          profileId: input.likedByProfileId,
+          profileId: currentProfileId,
         }),
       ]);
 
-      return result;
+      return counts;
     }),
 });
