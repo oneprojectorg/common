@@ -4,6 +4,7 @@ import { permission } from 'access-zones';
 
 import { NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
+import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertProposalsAllowed } from './assertProposalsAllowed';
 import { finalizeProposalSubmission } from './finalizeProposalSubmission';
 import { getPhases } from './instancePhases';
@@ -59,6 +60,8 @@ export const submitProposal = async ({
       { decisions: decisionPermission.SUBMIT_PROPOSALS },
     ],
   });
+
+  assertDecisionOpen({ status: instance.status });
 
   const instanceData = instance.instanceData as DecisionInstanceData;
   const currentPhaseId = instance.currentStateId;

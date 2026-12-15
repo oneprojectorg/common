@@ -36,6 +36,7 @@ import {
   hasNonPhaseUpdate,
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
+import { hasPendingSelection } from './hasPendingSelection';
 import { getPhases } from './instancePhases';
 import {
   type LockedProcessInstance,
@@ -60,6 +61,7 @@ import type { ProcessConfig } from './schemas/types';
 import type { RubricTemplateSchema } from './types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 import { hasAboutText } from './utils/aboutText';
+import { isDecisionComplete } from './utils/decisionCompletion';
 import { resolvePhaseKind } from './utils/phaseSettings';
 
 /**
@@ -210,6 +212,58 @@ export const updateDecisionInstance = async ({
     const publishedPhases = isBeingPublished
       ? await getPublishedPhases({ tx, instanceId, locked, saved })
       : [];
+
+    if (status === ProcessStatus.COMPLETED) {
+      if (
+        locked.status !== ProcessStatus.PUBLISHED &&
+        locked.status !== ProcessStatus.COMPLETED
+      ) {
+        throw new ValidationError('Only a published decision can be completed');
+      }
+      const { currentStateId } = locked;
+      const nextPhases = saved.phases
+        ? saved.phases.map(toInstanceDataPhase)
+        : await getPhases({
+            instance: { id: instanceId, instanceData: locked.instanceData },
+            db: tx,
+          });
+      if (
+        !currentStateId ||
+        !isDecisionComplete({
+          phases: nextPhases,
+          currentStateId,
+          now: new Date().toISOString(),
+        })
+      ) {
+        throw new ValidationError(
+          'A decision completes only in its ended last phase',
+        );
+      }
+      if (
+        await hasPendingSelection({
+          dbClient: tx,
+          instanceId,
+          instanceData: locked.instanceData,
+          currentStateId,
+          phases: nextPhases,
+        })
+      ) {
+        throw new ValidationError(
+          'The selection into the last phase awaits an admin confirmation',
+        );
+      }
+    }
+
+    const revertsCompletion =
+      status === undefined &&
+      locked.status === ProcessStatus.COMPLETED &&
+      saved.phases !== undefined &&
+      !isDecisionComplete({
+        phases: saved.phases.map(toInstanceDataPhase),
+        currentStateId: locked.currentStateId,
+        now: new Date().toISOString(),
+      });
+
     // A draft starts on its first phase, whatever its current phase still names.
     const firstPhaseId = publishedPhases[0]?.phaseId;
 
@@ -217,6 +271,7 @@ export const updateDecisionInstance = async ({
       .update(processInstances)
       .set({
         ...updateData,
+        ...(revertsCompletion && { status: ProcessStatus.PUBLISHED }),
         ...(saved.instanceData && { instanceData: saved.instanceData }),
         ...(firstPhaseId && { currentStateId: firstPhaseId }),
         updatedAt: new Date().toISOString(),

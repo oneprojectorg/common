@@ -18,8 +18,20 @@ const spies = {
   invalidateMultiple: vi.fn(),
 };
 
-export async function cacheMock() {
-  const actual = await vi.importActual<typeof import('@op/cache')>('@op/cache');
+type CacheModule = typeof import('@op/cache');
+
+let mockedModule: CacheModule | undefined;
+
+export async function cacheMock(): Promise<CacheModule> {
+  if (mockedModule) {
+    return mockedModule;
+  }
+  const actual = await vi.importActual<CacheModule>('@op/cache');
   spies.invalidateMultiple.mockImplementation(actual.invalidateMultiple);
-  return { ...actual, ...spies, incrementWithStatus: mockIncrementWithStatus };
+  mockedModule = {
+    ...actual,
+    ...spies,
+    incrementWithStatus: mockIncrementWithStatus,
+  };
+  return mockedModule;
 }

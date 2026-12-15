@@ -1,5 +1,8 @@
 import { flushAnalytics } from '@op/analytics';
-import { processDecisionsTransitions } from '@op/common';
+import {
+  completeEndedDecisions,
+  processDecisionsTransitions,
+} from '@op/common';
 import { inngest } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -35,10 +38,25 @@ export const processTransitions = inngest.createFunction(
       });
     }
 
+    const completion = await step.run('complete-ended-decisions', async () => {
+      return await completeEndedDecisions();
+    });
+
+    if (completion.failed > 0) {
+      logger.error('Some ended decisions failed to complete', {
+        completed: completion.completed,
+        failed: completion.failed,
+        errors: completion.errors,
+      });
+    }
+
     return {
       processed: result.processed,
       failed: result.failed,
       errors: result.errors,
+      completedDecisions: completion.completed,
+      completionFailed: completion.failed,
+      completionErrors: completion.errors,
     };
   },
 );

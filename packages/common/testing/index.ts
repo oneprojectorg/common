@@ -16,6 +16,7 @@ export {
 } from './supabase';
 
 export { TestDecisionsDataManager } from './helpers/TestDecisionsDataManager';
+export { completeDecisionDuring } from './helpers/completeDecisionDuring';
 export {
   addResultsPhase,
   createDevelopPhaseSetup,

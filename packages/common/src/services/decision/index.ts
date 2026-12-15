@@ -74,6 +74,7 @@ export * from './createTransitionsForProcess';
 export * from './updateTransitionsForProcess';
 export * from './instancePhases';
 export * from './transitionMonitor';
+export { completeEndedDecisions } from './completeEndedDecisions';
 
 // Results processing
 export * from './processResults';

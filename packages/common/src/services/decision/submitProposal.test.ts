@@ -1,7 +1,12 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
+import {
+  TestDecisionsDataManager,
+  completeDecisionDuring,
+} from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { ProcessStatus, ProposalStatus, processInstances } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { ValidationError } from '../../utils';
 import { rejectProposal } from './rejectProposal';
 import { submitProposal } from './submitProposal';
 import { unrejectProposal } from './unrejectProposal';
@@ -171,5 +176,72 @@ describe.concurrent('submitProposal short codes', () => {
     );
 
     expect(codes).toEqual([101, 101]);
+  });
+});
+
+describe.concurrent('submitProposal on a closed decision', () => {
+  it('given a completed decision, when a draft is submitted, then the submission is rejected', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const draft = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Late draft' },
+    });
+
+    await db
+      .update(processInstances)
+      .set({ status: ProcessStatus.COMPLETED })
+      .where(eq(processInstances.id, instanceId));
+
+    await expect(
+      submitProposal({
+        data: { proposalId: draft.id },
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('given the decision completes while a submission waits on it, then the submission is rejected and the draft stays a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const draft = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Raced draft' },
+    });
+
+    const result = await completeDecisionDuring({
+      instanceId,
+      write: () =>
+        submitProposal({
+          data: { proposalId: draft.id },
+          authUserId: setup.user.id,
+        }),
+    });
+
+    expect(result).toMatchObject({
+      status: 'rejected',
+      reason: expect.any(ValidationError),
+    });
+    const stored = await db.query.proposals.findFirst({
+      where: { id: draft.id },
+      columns: { status: true },
+    });
+    expect(stored?.status).toBe(ProposalStatus.DRAFT);
   });
 });
