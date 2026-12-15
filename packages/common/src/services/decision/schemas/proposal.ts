@@ -178,6 +178,27 @@ export const proposalSchema = z.object({
 
 export type Proposal = z.infer<typeof proposalSchema>;
 
+/** A submitted review as text: each rubric question with its answer, without the reviewer. */
+const proposalReviewAnswersSchema = z.object({
+  phaseName: z.string(),
+  answers: z.array(z.object({ question: z.string(), answer: z.string() })),
+});
+
+/** A proposal to read in full, with the proposals it was developed from when asked for. */
+export const proposalWithSourcesSchema = proposalSchema.extend({
+  sources: z
+    .array(
+      z.object({
+        proposal: proposalSchema,
+        /** Absent when the reviews were not asked for. */
+        reviews: z.array(proposalReviewAnswersSchema).optional(),
+      }),
+    )
+    .optional(),
+});
+
+export type ProposalWithSources = z.infer<typeof proposalWithSourcesSchema>;
+
 /**
  * The proposal version a submitted review was written against. `isCurrent` is
  * false only when an older snapshot was returned, so a client labels the pane
