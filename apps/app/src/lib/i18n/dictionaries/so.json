@@ -113,6 +113,7 @@
     "markAllReadAction": "Dhammaan calaamadee la akhriyey",
     "openLabel": "Fur ogeysiisyada",
     "panelTitle": "Ogeysiisyo",
+    "postCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay qoraalkaaga",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },
@@ -1532,6 +1533,7 @@
       "contributingIdeasHeading": "Fikrado wax ku darsaday",
       "contributingIdeasLoadError": "Fikradaha wax ku darsaday lama soo dejin karin",
       "contributingIdeasHint": "Fikradahan ka-qaybgalayaasha waxaa lala biiriyay soo jeedintan.",
+      "contributingIdeasDevelopedHint": "Soo jeedintan waxaa laga dhisay fikradahan ka-qaybgalayaasha.",
       "copyLinkAction": "Koobiye xiriiriyaha",
       "copyLinkError": "Ku guuldareystay koobiyaynta xiriiriyaha",
       "copyLinkSuccess": "Xiriiriyaha waa la koobiyeeyay buuggaaga",
@@ -1572,6 +1574,7 @@
       "exportFieldLockedDescription": "{type}. Had iyo jeer waa lagu daraa.",
       "exportPhaseDescription": "Soo deji soo-jeedinnada wajigan.",
       "exportPhaseReviewsDescription": "Soo deji soo-jeedinnada wajigan iyo dib-u-eegistooda.",
+      "exportProcessDescription": "Soo deji soo-jeedinnada hannaankan.",
       "exportProposalFieldsHint": "Waxa soo-jeedin kastaa ku leedahay faylka, sida ku cad qaab-dhismeedka hawshan.",
       "exportIncludeLabel": "Ku dar",
       "exportReviewsLabel": "Dib-u-eegisyada",
@@ -1736,6 +1739,8 @@
       "locationSearchLabel": "Raadi goob",
       "locationOutOfBoundsError": "Cinwaankan wuxuu ka baxsan yahay aagga soo jeedinta la oggol yahay.",
       "useMyLocationAction": "Isticmaal goobtayda",
+      "locationNoteLabel": "Qoraal ku saabsan goobta (aan qasab aheyn)",
+      "locationNotePlaceholder": "Tusaale ahaan: xaafadda oo dhan, ama qayb ka mid ah waddo",
       "documentUnavailable": "Waxa ku jira lama soo dejin karin",
       "slashCommandNoResult": "Natiijo ma jirto",
       "likeError": "Lama jeclaysiin karin soo jeedintan. Fadlan mar kale isku day.",
@@ -2754,7 +2759,7 @@
     "batchSummary": "{language}, la daabacay {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}",
     "phaseSettingLabel": "Warqadaha codbixinta",
-    "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta ee marxaladdaan."
+    "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta marxaladdaan."
   },
   "Exit": "Ka bax",
   "Change": "Beddel"

@@ -3,7 +3,7 @@ import { countBallotProposalsByCategory } from '../countBallotProposalsByCategor
 import type { PhaseScopedInstance } from '../getProposalsForPhase';
 import { resolvePhases } from '../instancePhases';
 import type { PhaseInstanceData } from '../schemas/instanceData';
-import { getBallotPhase } from '../utils/phaseSettings';
+import { getInstanceCurrentPhase } from '../utils/instance';
 import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
 import {
   getBallotCategoryScope,
@@ -33,7 +33,7 @@ export const getExternalBallotOptions = async ({
       getExternalBallotRules({ instance }),
       getCategoryScope({
         instance,
-        phase: getBallotPhase(instance),
+        phase: getInstanceCurrentPhase(instance),
         profileId: decision.profileId,
       }),
       countBallotProposals({ instance }),

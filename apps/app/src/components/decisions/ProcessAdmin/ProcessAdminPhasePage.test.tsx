@@ -2738,7 +2738,7 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('offers a phase before a vote paper ballots and saves the rule on that phase', () => {
+  it('offers a phase that takes no votes paper ballots and saves the rule on that phase', () => {
     query.phases = [review, vote];
     renderPage('a1b2c3d4');
 
@@ -2753,17 +2753,10 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('offers no paper ballots while the flag is off, or on a phase with no vote in it or after it', () => {
+  it('offers no paper ballots while the flag is off', () => {
     featureFlags.off.add('paper-ballots');
     query.phases = [review, vote];
     renderPage('e5f6a7b8');
-
-    expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
-
-    cleanup();
-    featureFlags.off.clear();
-    query.phases = [vote, review];
-    renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
   });
@@ -3027,13 +3020,14 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [{ ...review, rules }];
       renderPage('a1b2c3d4');
 
-      expect(screen.getAllByRole('switch')).toHaveLength(5);
+      expect(screen.getAllByRole('switch')).toHaveLength(6);
       for (const name of [
         'Invite only',
         'Private',
         'Edit after submitting',
         'Blind review',
         'Revision requests',
+        'Paper ballots',
       ]) {
         expect(screen.getByRole('switch', { name })).toBeTruthy();
       }
@@ -3118,7 +3112,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
-    // Invite only, four review options and paper ballots for the vote that follows.
+    // Invite only, four review options and paper ballots.
     const options = screen.getAllByRole('switch');
     expect(options).toHaveLength(6);
     for (const option of options) {

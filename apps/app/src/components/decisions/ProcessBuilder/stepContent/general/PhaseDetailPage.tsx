@@ -503,7 +503,6 @@ function PhaseDetailForm({
         )}
         <PaperBallotsPhaseSetting
           rules={phase.rules}
-          hasLaterVote={allPhases.slice(phaseIndex).some(isVotingPhase)}
           onVotingChange={(voting) => updateRules({ voting })}
         />
         <ToggleRow

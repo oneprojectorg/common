@@ -113,6 +113,7 @@
     "markAllReadAction": "Marcar tudo como lido",
     "openLabel": "Abrir notificações",
     "panelTitle": "Notificações",
+    "postCommentSummary": "<name>{commenterName}</name> comentou na sua publicação",
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} não lidas"
   },
@@ -1532,6 +1533,7 @@
       "contributingIdeasHeading": "Ideias que contribuíram",
       "contributingIdeasLoadError": "Não foi possível carregar as ideias que contribuíram",
       "contributingIdeasHint": "Estas ideias de participantes foram combinadas com esta proposta.",
+      "contributingIdeasDevelopedHint": "Esta proposta foi elaborada a partir destas ideias de participantes.",
       "copyLinkAction": "Copiar link",
       "copyLinkError": "Falha ao copiar link",
       "copyLinkSuccess": "Link copiado para a área de transferência",
@@ -1572,6 +1574,7 @@
       "exportFieldLockedDescription": "{type}. Sempre incluído.",
       "exportPhaseDescription": "Baixe as propostas desta fase.",
       "exportPhaseReviewsDescription": "Baixe as propostas desta fase e suas avaliações.",
+      "exportProcessDescription": "Baixe as propostas deste processo.",
       "exportProposalFieldsHint": "O que cada proposta inclui no arquivo, de acordo com o modelo deste processo.",
       "exportIncludeLabel": "Incluir",
       "exportReviewsLabel": "Avaliações",
@@ -1736,6 +1739,8 @@
       "locationSearchLabel": "Pesquisar uma localização",
       "locationOutOfBoundsError": "Este endereço está fora da área permitida para propostas.",
       "useMyLocationAction": "Usar minha localização",
+      "locationNoteLabel": "Nota sobre a localização (opcional)",
+      "locationNotePlaceholder": "Por exemplo: o bairro inteiro ou um trecho de uma rua",
       "documentUnavailable": "Não foi possível carregar o conteúdo",
       "slashCommandNoResult": "Nenhum resultado",
       "likeError": "Não foi possível curtir esta proposta. Tente novamente.",
@@ -2754,7 +2759,7 @@
     "batchSummary": "{language}, impressas em {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impressas em {date}",
     "phaseSettingLabel": "Cédulas em papel",
-    "phaseSettingHint": "Os administradores podem imprimir cédulas em papel para esta fase."
+    "phaseSettingHint": "Os administradores podem imprimir cédulas em papel durante esta fase."
   },
   "Exit": "Sair",
   "Change": "Alterar"

@@ -113,6 +113,7 @@
     "markAllReadAction": "সব পঠিত হিসেবে চিহ্নিত করুন",
     "openLabel": "বিজ্ঞপ্তি খুলুন",
     "panelTitle": "বিজ্ঞপ্তি",
+    "postCommentSummary": "<name>{commenterName}</name> আপনার পোস্টে মন্তব্য করেছেন",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },
@@ -1532,6 +1533,7 @@
       "contributingIdeasHeading": "অবদানকারী ধারণা",
       "contributingIdeasLoadError": "অবদানকারী ধারণাগুলি লোড করা যায়নি",
       "contributingIdeasHint": "অংশগ্রহণকারীদের এই ধারণাগুলি এই প্রস্তাবের সঙ্গে একত্র করা হয়েছে।",
+      "contributingIdeasDevelopedHint": "এই প্রস্তাবটি অংশগ্রহণকারীদের এই ধারণাগুলি থেকে তৈরি করা হয়েছে।",
       "copyLinkAction": "লিংক কপি করুন",
       "copyLinkError": "লিংক কপি করতে ব্যর্থ",
       "copyLinkSuccess": "লিংক ক্লিপবোর্ডে কপি হয়েছে",
@@ -1572,6 +1574,7 @@
       "exportFieldLockedDescription": "{type}। সবসময় অন্তর্ভুক্ত।",
       "exportPhaseDescription": "এই পর্বের প্রস্তাবগুলি ডাউনলোড করুন।",
       "exportPhaseReviewsDescription": "এই পর্বের প্রস্তাবগুলি ও সেগুলির পর্যালোচনা ডাউনলোড করুন।",
+      "exportProcessDescription": "এই প্রক্রিয়ার প্রস্তাবগুলি ডাউনলোড করুন।",
       "exportProposalFieldsHint": "ফাইলে প্রতিটি প্রস্তাবে যা থাকে, এই প্রক্রিয়ার টেমপ্লেট অনুযায়ী।",
       "exportIncludeLabel": "অন্তর্ভুক্ত করুন",
       "exportReviewsLabel": "পর্যালোচনা",
@@ -1736,6 +1739,8 @@
       "locationSearchLabel": "একটি অবস্থান খুঁজুন",
       "locationOutOfBoundsError": "এই ঠিকানাটি অনুমোদিত প্রস্তাব এলাকার বাইরে।",
       "useMyLocationAction": "আমার অবস্থান ব্যবহার করুন",
+      "locationNoteLabel": "অবস্থান সম্পর্কে নোট (ঐচ্ছিক)",
+      "locationNotePlaceholder": "যেমন: পুরো এলাকা, বা একটি রাস্তার অংশ",
       "documentUnavailable": "বিষয়বস্তু লোড করা যায়নি",
       "slashCommandNoResult": "কোনো ফলাফল নেই",
       "likeError": "এই প্রস্তাবে লাইক দেওয়া যায়নি। আবার চেষ্টা করুন।",
@@ -2754,7 +2759,7 @@
     "batchSummary": "{language}, {date} তারিখে প্রিন্ট করা",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, {date} তারিখে প্রিন্ট করা",
     "phaseSettingLabel": "কাগজের ব্যালট",
-    "phaseSettingHint": "অ্যাডমিনরা এই পর্যায়ের জন্য কাগজের ব্যালট প্রিন্ট করতে পারেন।"
+    "phaseSettingHint": "অ্যাডমিনরা এই পর্যায়ে কাগজের ব্যালট প্রিন্ট করতে পারেন।"
   },
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন"

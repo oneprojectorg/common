@@ -113,6 +113,7 @@
     "markAllReadAction": "Mark all as read",
     "openLabel": "Open notifications",
     "panelTitle": "Notifications",
+    "postCommentSummary": "<name>{commenterName}</name> commented on your post",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} unread"
   },
@@ -1532,6 +1533,7 @@
       "contributingIdeasHeading": "Contributing ideas",
       "contributingIdeasLoadError": "Contributing ideas could not be loaded",
       "contributingIdeasHint": "These participant ideas were merged into this proposal.",
+      "contributingIdeasDevelopedHint": "This proposal was built from these participant ideas.",
       "copyLinkAction": "Copy link",
       "copyLinkError": "Failed to copy link",
       "copyLinkSuccess": "Link copied to clipboard",
@@ -1572,6 +1574,7 @@
       "exportFieldLockedDescription": "{type}. Always included.",
       "exportPhaseDescription": "Download proposals from this phase.",
       "exportPhaseReviewsDescription": "Download proposals and their reviews from this phase.",
+      "exportProcessDescription": "Download proposals from this process.",
       "exportProposalFieldsHint": "What each proposal carries in the file, from this process’s template.",
       "exportIncludeLabel": "Include",
       "exportReviewsLabel": "Reviews",
@@ -1736,6 +1739,8 @@
       "locationSearchLabel": "Search for a location",
       "locationOutOfBoundsError": "This address is outside the allowed proposal area.",
       "useMyLocationAction": "Use my location",
+      "locationNoteLabel": "Location note (optional)",
+      "locationNotePlaceholder": "For example: the full neighborhood, or a section of a road",
       "documentUnavailable": "Content could not be loaded",
       "slashCommandNoResult": "No result",
       "likeError": "Couldn't like this proposal. Please try again.",
@@ -2754,7 +2759,7 @@
     "batchSummary": "{language}, printed {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, printed {date}",
     "phaseSettingLabel": "Paper ballots",
-    "phaseSettingHint": "Admins can print paper ballots for this phase."
+    "phaseSettingHint": "Admins can print paper ballots during this phase."
   },
   "Exit": "Exit",
   "Change": "Change"

@@ -113,6 +113,7 @@
     "markAllReadAction": "Összes megjelölése olvasottként",
     "openLabel": "Értesítések megnyitása",
     "panelTitle": "Értesítések",
+    "postCommentSummary": "<name>{commenterName}</name> hozzászólt a bejegyzéséhez",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },
@@ -1532,6 +1533,7 @@
       "contributingIdeasHeading": "Hozzájáruló ötletek",
       "contributingIdeasLoadError": "A hozzájáruló ötleteket nem sikerült betölteni",
       "contributingIdeasHint": "Ezeket a résztvevői ötleteket vontuk össze ebbe a javaslatba.",
+      "contributingIdeasDevelopedHint": "Ez a javaslat ezekből a résztvevői ötletekből készült.",
       "copyLinkAction": "Hivatkozás másolása",
       "copyLinkError": "Nem sikerült másolni a hivatkozást",
       "copyLinkSuccess": "A hivatkozást a vágólapra másoltuk",
@@ -1572,6 +1574,7 @@
       "exportFieldLockedDescription": "{type}. Mindig benne van.",
       "exportPhaseDescription": "Töltse le a szakasz javaslatait.",
       "exportPhaseReviewsDescription": "Töltse le a szakasz javaslatait és azok értékeléseit.",
+      "exportProcessDescription": "Töltse le a folyamat javaslatait.",
       "exportProposalFieldsHint": "Amit az egyes javaslatok tartalmaznak a fájlban, a folyamat sablonja szerint.",
       "exportIncludeLabel": "Tartalmazza",
       "exportReviewsLabel": "Értékelések",
@@ -1736,6 +1739,8 @@
       "locationSearchLabel": "Helyszín keresése",
       "locationOutOfBoundsError": "Ez a cím a javaslatokhoz engedélyezett területen kívül esik.",
       "useMyLocationAction": "A jelenlegi helyzetem használata",
+      "locationNoteLabel": "Megjegyzés a helyszínhez (nem kötelező)",
+      "locationNotePlaceholder": "Például: az egész környék vagy egy útszakasz",
       "documentUnavailable": "A tartalmat nem sikerült betölteni",
       "slashCommandNoResult": "Nincs találat",
       "likeError": "Nem sikerült kedvelni ezt a javaslatot. Kérjük, próbálja újra.",
@@ -2754,7 +2759,7 @@
     "batchSummary": "{language}, nyomtatva: {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}",
     "phaseSettingLabel": "Papír szavazólapok",
-    "phaseSettingHint": "Az adminisztrátorok ehhez a szakaszhoz papír szavazólapokat nyomtathatnak."
+    "phaseSettingHint": "Az adminisztrátorok ebben a szakaszban papír szavazólapokat nyomtathatnak."
   },
   "Exit": "Kilépés",
   "Change": "Módosítás"

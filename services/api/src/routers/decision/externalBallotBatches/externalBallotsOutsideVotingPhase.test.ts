@@ -17,7 +17,7 @@ const THREE_PROPOSALS = [
 ];
 
 describe.concurrent('external ballots in a phase that takes no votes', () => {
-  it('issues the ballot of the next voting phase, from the proposals of the develop phase', async ({
+  it('issues a ballot of the develop phase from its proposals and its own rules', async ({
     task,
     onTestFinished,
   }) => {
@@ -41,12 +41,12 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
       });
 
     expect(options.blocker).toBeNull();
-    // The ranks, the points and the budget are rules of the voting phase.
+    // The ranks, the points and the budget of the voting phase are not read.
     expect(snapshot).toMatchObject({
-      isRanked: true,
-      rankCount: 2,
-      rankPoints: [5, 4],
-      budget: '$500,000',
+      isRanked: false,
+      rankCount: 3,
+      rankPoints: null,
+      budget: null,
     });
     expect(
       snapshot.proposals.map(({ shortCode, title, cost }) => [
@@ -64,7 +64,7 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
       where: { id: batch.id },
       columns: { phaseId: true, firstBallotNumber: true },
     });
-    expect(stored).toEqual({ phaseId: 'voting', firstBallotNumber: 1 });
+    expect(stored).toEqual({ phaseId: 'develop', firstBallotNumber: 1 });
   });
 
   it('prints the entries that the develop phase published, not the proposals they were developed from', async ({
@@ -166,7 +166,7 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
     expect(options.blocker).toBe('not_enabled');
   });
 
-  it('issues the ballot of the voting phase in a submission phase that allows external ballots', async ({
+  it('issues a ballot in a submission phase that allows external ballots', async ({
     task,
     onTestFinished,
   }) => {
@@ -190,7 +190,7 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
     });
 
     expect(options.blocker).toBeNull();
-    expect(snapshot).toMatchObject({ isRanked: true, rankCount: 2 });
+    expect(snapshot).toMatchObject({ isRanked: false, rankCount: 3 });
     expect(snapshot.proposals.map(({ title }) => title)).toEqual([
       'Crosswalk lighting',
       'Rec center hours',

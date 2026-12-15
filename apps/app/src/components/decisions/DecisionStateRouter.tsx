@@ -132,7 +132,6 @@ function DecisionPage({
   const isVotingEnabled = !!currentPhase && isVotingPhase(currentPhase);
   const isReviewEnabled = !!currentPhase && isReviewPhase(currentPhase);
   const isAdmin = Boolean(instance.access?.admin);
-  // A phase that takes no votes prints the ballot of the next vote.
   const withPaperBallots = (page: ReactNode) =>
     isAdmin && currentPhase && allowsExternalBallots(currentPhase) ? (
       <PaperBallotsProvider processInstanceId={instanceId}>

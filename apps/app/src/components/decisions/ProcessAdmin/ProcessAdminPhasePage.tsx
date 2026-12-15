@@ -10,7 +10,6 @@ import {
   type ProcessNoun,
   getInstanceProcessNoun,
   hasOpenReviews,
-  isVotingPhase,
 } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
@@ -187,7 +186,6 @@ function ProcessAdminPhasePageSuspense({
           budgetVotingPhase={phases
             .slice(index + 1)
             .find(({ rules }) => isChargedFromBudgetField(rules ?? {}))}
-          hasLaterVote={phases.slice(index + 1).some(isVotingPhase)}
           processInstanceId={processInstanceId}
           processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
@@ -239,7 +237,6 @@ function PhaseEditor({
   earlierPhases,
   otherPhases,
   budgetVotingPhase,
-  hasLaterVote,
   processInstanceId,
   processRubric,
   reviewsConfig,
@@ -258,8 +255,6 @@ function PhaseEditor({
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
   budgetVotingPhase: DecisionPhase | undefined;
-  /** A phase after this one takes votes. */
-  hasLaterVote: boolean;
   processInstanceId: string;
   processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
@@ -707,7 +702,6 @@ function PhaseEditor({
               noun={noun}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
-              hasLaterVote={hasLaterVote}
               reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}

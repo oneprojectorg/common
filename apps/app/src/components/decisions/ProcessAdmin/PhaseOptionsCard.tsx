@@ -8,7 +8,6 @@ import {
   collectsProposals,
   hasOpenReviews,
   isReviewPhase,
-  isVotingPhase,
   type ProcessNoun,
   resolveReviewSettings,
 } from '@op/common/client';
@@ -46,7 +45,6 @@ export function PhaseOptionsCard({
   noun,
   rules,
   savedRules,
-  hasLaterVote,
   reviewsConfig,
   disabled,
   onChange,
@@ -56,8 +54,6 @@ export function PhaseOptionsCard({
   noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
-  /** A phase after this one takes votes, so this phase can print the ballot of that vote. */
-  hasLaterVote: boolean;
   /** The process-wide review settings older decisions keep; a review rule the phase leaves unset falls back to them. */
   reviewsConfig: ReviewsConfig;
   disabled: boolean;
@@ -72,10 +68,7 @@ export function PhaseOptionsCard({
   const tShared = useTranslations();
   const isPaperBallotsEnabled = useFeatureFlag('paper-ballots');
   const [isConfirmingOpenReviews, setIsConfirmingOpenReviews] = useState(false);
-  const options = getPhaseOptions(savedRules, {
-    isPaperBallotsEnabled,
-    hasLaterVote,
-  });
+  const options = getPhaseOptions(savedRules, { isPaperBallotsEnabled });
   const getLabel = (option: PhaseOption) => {
     switch (option) {
       case 'paperBallots':
@@ -162,10 +155,7 @@ export function PhaseOptionsCard({
 /** Read from the rules, not the phase kind: a legacy phase can both collect and review. */
 function getPhaseOptions(
   rules: PhaseRules,
-  {
-    isPaperBallotsEnabled,
-    hasLaterVote,
-  }: { isPaperBallotsEnabled: boolean; hasLaterVote: boolean },
+  { isPaperBallotsEnabled }: { isPaperBallotsEnabled: boolean },
 ): PhaseOption[] {
   const phase = { rules };
   const options: PhaseOption[] = [];
@@ -175,8 +165,7 @@ function getPhaseOptions(
   if (isReviewPhase(phase)) {
     options.push('blindReview', 'revisionRequests');
   }
-  // A phase that takes no votes prints the ballot of the next vote.
-  if (isPaperBallotsEnabled && (isVotingPhase(phase) || hasLaterVote)) {
+  if (isPaperBallotsEnabled) {
     options.push('paperBallots');
   }
   return options;

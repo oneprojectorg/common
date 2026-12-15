@@ -9,8 +9,6 @@ import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
 export const EXTERNAL_BALLOT_BLOCKERS = [
   /** The decision is a draft, or it is completed or cancelled. */
   'not_published',
-  /** Neither the current phase nor a later one takes votes. */
-  'not_voting_phase',
   /** The current phase does not set `voting.externalBallots`. */
   'not_enabled',
   /** The selection into the current phase awaits an admin's confirmation. */
