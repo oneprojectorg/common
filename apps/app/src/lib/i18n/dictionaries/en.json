@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "Your account was flagged and is hidden",
     "commentFlaggedSummary": "Your comment was flagged and is hidden",
+    "decisionJoinedSummary": "<name>{joinerName}</name> joined <process>{processName}</process>",
     "decisionUpdatePostedSummary": "<name>{authorName}</name> posted an update in <process>{processName}</process>",
     "emptyState": "You're all caught up",
     "finishReviewsAction": "Finish reviews",

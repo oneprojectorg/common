@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "Tu cuenta fue marcada y está oculta",
     "commentFlaggedSummary": "Tu comentario fue marcado y está oculto",
+    "decisionJoinedSummary": "<name>{joinerName}</name> se unió a <process>{processName}</process>",
     "decisionUpdatePostedSummary": "<name>{authorName}</name> publicó una actualización en <process>{processName}</process>",
     "emptyState": "Estás al día",
     "finishReviewsAction": "Terminar revisiones",

@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "A fiókodat megjelölték, és el van rejtve",
     "commentFlaggedSummary": "A hozzászólásodat megjelölték, és el van rejtve",
+    "decisionJoinedSummary": "<name>{joinerName}</name> csatlakozott ehhez: <process>{processName}</process>",
     "decisionUpdatePostedSummary": "<name>{authorName}</name> frissítést tett közzé itt: <process>{processName}</process>",
     "emptyState": "Nincs új értesítés",
     "finishReviewsAction": "Értékelések befejezése",

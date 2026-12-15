@@ -59,6 +59,8 @@ export const NotificationRowContent = ({
       return <ProposalFollowedRow snapshot={notification.snapshot} />;
     case 'profile/followed':
       return <ProfileFollowedRow snapshot={notification.snapshot} />;
+    case 'decision/joined':
+      return <DecisionJoinedRow snapshot={notification.snapshot} />;
     case 'profile/invited':
       return (
         <ProfileInviteRow
@@ -574,6 +576,31 @@ const ProfileFollowedRow = ({
             name,
             org: name,
           })}
+    </span>
+  );
+};
+
+const DecisionJoinedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'decision/joined' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+  const name = (chunks: ReactNode) => (
+    <bdi className="font-medium">{chunks}</bdi>
+  );
+
+  return (
+    <span className="text-label">
+      {t.rich('decisionJoinedSummary', {
+        joinerName: snapshot.joinerName,
+        processName: snapshot.processName,
+        name,
+        process: name,
+      })}
     </span>
   );
 };
