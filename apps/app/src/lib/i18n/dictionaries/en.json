@@ -128,6 +128,8 @@
     "profileFollowedOrgSummary": "<name>{followerName}</name> followed <org>{orgName}</org>",
     "profileFollowedSummary": "<name>{followerName}</name> followed you",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> invited you to join <profile>{profileName}</profile>",
+    "inviteAcceptedSummary": "You joined <profile>{profileName}</profile>.",
+    "inviteDeclinedSummary": "Declined. You will not join <profile>{profileName}</profile>.",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> advanced to <phase>{phaseName}</phase> in <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
     "proposalFlaggedSummary": "Your proposal was flagged and is hidden",

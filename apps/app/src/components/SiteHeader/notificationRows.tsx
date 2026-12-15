@@ -3,12 +3,15 @@
 import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
 import { RejectionReason } from '@op/common/client';
-import { Button } from '@op/sense/Button';
+import { Button, buttonVariants } from '@op/sense/Button';
 import { toast } from '@op/sense/Toast';
+import { cn } from '@op/sense/lib/utils';
 import { useFormatter } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
+
+const CONFIRMATION_MS = 2500;
 
 export const NotificationRowContent = ({
   notification,
@@ -191,7 +194,12 @@ const RevisionRequestRow = ({
         })}
       </span>
       <Excerpt text={snapshot.requestExcerpt} />
-      <span className="text-label font-medium text-primary">
+      <span
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'sm' }),
+          'self-start',
+        )}
+      >
         {t('reviseProposalAction')}
       </span>
     </>
@@ -234,7 +242,12 @@ const RevisionSubmittedRow = ({
           title,
         })}
       </span>
-      <span className="text-label font-medium text-primary">
+      <span
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'sm' }),
+          'self-start',
+        )}
+      >
         {t('reviewAgainAction')}
       </span>
     </>
@@ -357,7 +370,12 @@ const ReviewReminderRow = ({
           process,
         })}
       </span>
-      <span className="text-label font-medium text-primary">
+      <span
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'sm' }),
+          'self-start',
+        )}
+      >
         {t('finishReviewsAction')}
       </span>
     </>
@@ -620,13 +638,34 @@ const ProfileInviteRow = ({
   const utils = trpc.useUtils();
   const acceptInvite = trpc.profile.acceptInvite.useMutation();
   const declineInvite = trpc.profile.declineInvite.useMutation();
+  const [answer, setAnswer] = useState<'accepted' | 'declined' | null>(null);
+  const [isFresh, setIsFresh] = useState(false);
   const name = (chunks: ReactNode) => (
     <bdi className="font-medium">{chunks}</bdi>
   );
+
+  useEffect(() => {
+    if (!isFresh) {
+      return;
+    }
+    const timeout = setTimeout(() => setIsFresh(false), CONFIRMATION_MS);
+    return () => clearTimeout(timeout);
+  }, [isFresh]);
+
+  if (answer) {
+    return (
+      <span className="text-label" data-fresh={isFresh}>
+        {t.rich(
+          answer === 'accepted'
+            ? 'inviteAcceptedSummary'
+            : 'inviteDeclinedSummary',
+          { profileName: snapshot.profileName, profile: name },
+        )}
+      </span>
+    );
+  }
+
   const isAnswering = acceptInvite.isPending || declineInvite.isPending;
-  const onAnswered = () => {
-    utils.account.listUserInvites.invalidate();
-  };
   const input = { inviteId: snapshot.inviteId };
 
   return (
@@ -643,14 +682,34 @@ const ProfileInviteRow = ({
         <span className="flex gap-2">
           <Button
             size="sm"
+            variant="outline"
+            loading={declineInvite.isPending}
+            disabled={isAnswering}
+            onClick={() =>
+              declineInvite.mutate(input, {
+                onSuccess: () => {
+                  utils.account.listUserInvites.invalidate();
+                  setAnswer('declined');
+                },
+                onError: () =>
+                  toast.error(tShared('decisions.declineInviteError')),
+              })
+            }
+          >
+            {tShared('Decline')}
+          </Button>
+          <Button
+            size="sm"
             loading={acceptInvite.isPending}
             disabled={isAnswering}
             onClick={() =>
               acceptInvite.mutate(input, {
                 onSuccess: () => {
                   toast.success(tShared('decisions.acceptInviteSuccess'));
-                  onAnswered();
+                  utils.account.listUserInvites.invalidate();
                   utils.decision.listDecisionProfiles.invalidate();
+                  setAnswer('accepted');
+                  setIsFresh(true);
                 },
                 onError: () =>
                   toast.error(tShared('decisions.acceptInviteError')),
@@ -658,21 +717,6 @@ const ProfileInviteRow = ({
             }
           >
             {tShared('Accept')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            loading={declineInvite.isPending}
-            disabled={isAnswering}
-            onClick={() =>
-              declineInvite.mutate(input, {
-                onSuccess: onAnswered,
-                onError: () =>
-                  toast.error(tShared('decisions.declineInviteError')),
-              })
-            }
-          >
-            {tShared('Decline')}
           </Button>
         </span>
       )}

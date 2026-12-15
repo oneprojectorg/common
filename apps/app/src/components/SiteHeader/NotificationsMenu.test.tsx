@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -823,17 +829,61 @@ describe('NotificationsMenu', () => {
     const answer = (_input: unknown, options: { onSuccess: () => void }) =>
       options.onSuccess();
     acceptInviteMutate.mockImplementationOnce(answer);
-    declineInviteMutate.mockImplementationOnce(answer);
 
     renderMenu();
     fireEvent.click(
       screen.getByRole('button', { name: en.notifications.openLabel }),
     );
     fireEvent.click(await screen.findByRole('button', { name: en.Accept }));
-    fireEvent.click(screen.getByRole('button', { name: en.Decline }));
 
-    expect(invalidateUserInvites).toHaveBeenCalledTimes(2);
+    expect(invalidateUserInvites).toHaveBeenCalledTimes(1);
     expect(invalidateNotifications).not.toHaveBeenCalled();
+  });
+
+  it('puts Decline before Accept on a pending invite', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('listitem');
+    const labels = within(row)
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(labels).toEqual([en.Decline, en.Accept]);
+  });
+
+  it.each([
+    {
+      answer: 'accept',
+      label: en.Accept,
+      text: 'You joined Neighbourhood Fund.',
+    },
+    {
+      answer: 'decline',
+      label: en.Decline,
+      text: 'Declined. You will not join Neighbourhood Fund.',
+    },
+  ])('confirms an invite in its row on $answer', async ({ label, text }) => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+    const answer = (_input: unknown, options: { onSuccess: () => void }) =>
+      options.onSuccess();
+    acceptInviteMutate.mockImplementationOnce(answer);
+    declineInviteMutate.mockImplementationOnce(answer);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+
+    const row = screen.getByRole('listitem');
+    expect(row.textContent).toContain(text);
+    expect(within(row).queryByRole('button')).toBeNull();
   });
 
   it('offers no answer once the invite is resolved', async () => {

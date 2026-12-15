@@ -128,6 +128,8 @@
     "profileFollowedOrgSummary": "<name>{followerName}</name> ayaa raacay <org>{orgName}</org>",
     "profileFollowedSummary": "<name>{followerName}</name> ayaa ku raacay",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> ayaa kugu martiqaaday inaad ku biirto <profile>{profileName}</profile>",
+    "inviteAcceptedSummary": "Waxaad ku biirtay <profile>{profileName}</profile>.",
+    "inviteDeclinedSummary": "Waa la diiday. Kuma biiri doontid <profile>{profileName}</profile>.",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> wuxuu u gudbay <phase>{phaseName}</phase> gudaha <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "proposalFlaggedSummary": "Soo-jeedintaada waa la calaamadeeyay waana la qariyay",
