@@ -1,5 +1,9 @@
 import { and, db, eq, inArray } from '@op/db/client';
-import { ProposalStatus, proposals } from '@op/db/schema';
+import {
+  ProposalRelationshipType,
+  ProposalStatus,
+  proposals,
+} from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
@@ -7,7 +11,6 @@ import { NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { getActivelyFlaggedItemIds } from '../moderation/moderationVisibility';
 import { getCachedInstance } from './getCachedInstance';
-import { getContributingSourceEdges } from './getContributingSourceEdges';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import {
@@ -53,7 +56,21 @@ export async function listContributingProposals({
     // almost certainly been read already, so this is a hit. A miss costs the
     // wider snapshot, which is the price of not forking the cache key.
     getCachedInstance(proposal.processInstanceId),
-    getContributingSourceEdges({ targetProposalId: proposalId }),
+    // Direct edges only: ideas merged into a source are not included.
+    db.query.proposalRelationships.findMany({
+      where: {
+        targetProposalId: proposalId,
+        relationshipType: {
+          in: [
+            ProposalRelationshipType.MERGED,
+            ProposalRelationshipType.DEVELOPED,
+          ],
+        },
+        deletedAt: { isNull: true },
+      },
+      columns: { sourceProposalId: true, relationshipType: true },
+      orderBy: { createdAt: 'asc', id: 'asc' },
+    }),
   ]);
 
   const readContext = getProposalReadContext({ user, decisionRoles });
