@@ -7,6 +7,7 @@ import { NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { getActivelyFlaggedItemIds } from '../moderation/moderationVisibility';
 import { getCachedInstance } from './getCachedInstance';
+import { getContributingSourceEdges } from './getContributingSourceEdges';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import {
@@ -16,7 +17,6 @@ import {
 } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { getContributingSourceEdges } from './proposalSupersession';
 import {
   getProposalReadContext,
   isProposalReadable,
