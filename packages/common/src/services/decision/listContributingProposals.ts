@@ -1,7 +1,8 @@
-import { and, db, eq, inArray } from '@op/db/client';
+import { and, db, desc, eq, inArray, isNull } from '@op/db/client';
 import {
   ProposalRelationshipType,
   ProposalStatus,
+  proposalRelationships,
   proposals,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
@@ -56,21 +57,7 @@ export async function listContributingProposals({
     // almost certainly been read already, so this is a hit. A miss costs the
     // wider snapshot, which is the price of not forking the cache key.
     getCachedInstance(proposal.processInstanceId),
-    // Direct edges only: ideas merged into a source are not included.
-    db.query.proposalRelationships.findMany({
-      where: {
-        targetProposalId: proposalId,
-        relationshipType: {
-          in: [
-            ProposalRelationshipType.MERGED,
-            ProposalRelationshipType.DEVELOPED,
-          ],
-        },
-        deletedAt: { isNull: true },
-      },
-      columns: { sourceProposalId: true, relationshipType: true },
-      orderBy: { createdAt: 'asc', id: 'asc' },
-    }),
+    getContributingSourceEdges({ targetProposalId: proposalId }),
   ]);
 
   const readContext = getProposalReadContext({ user, decisionRoles });
@@ -207,4 +194,49 @@ export async function listContributingProposals({
       return row ? [{ ...row, relationshipType: edge.relationshipType }] : [];
     }),
   };
+}
+
+// Direct edges only: ideas merged into a source are not included.
+async function getContributingSourceEdges({
+  targetProposalId,
+}: {
+  targetProposalId: string;
+}) {
+  // One row per source; a source with both edges counts as developed.
+  const edges = db
+    .selectDistinctOn([proposalRelationships.sourceProposalId], {
+      id: proposalRelationships.id,
+      sourceProposalId: proposalRelationships.sourceProposalId,
+      relationshipType: proposalRelationships.relationshipType,
+      createdAt: proposalRelationships.createdAt,
+    })
+    .from(proposalRelationships)
+    .where(
+      and(
+        eq(proposalRelationships.targetProposalId, targetProposalId),
+        inArray(proposalRelationships.relationshipType, [
+          ProposalRelationshipType.MERGED,
+          ProposalRelationshipType.DEVELOPED,
+        ]),
+        isNull(proposalRelationships.deletedAt),
+      ),
+    )
+    .orderBy(
+      proposalRelationships.sourceProposalId,
+      desc(
+        eq(
+          proposalRelationships.relationshipType,
+          ProposalRelationshipType.DEVELOPED,
+        ),
+      ),
+    )
+    .as('edges');
+
+  return db
+    .select({
+      sourceProposalId: edges.sourceProposalId,
+      relationshipType: edges.relationshipType,
+    })
+    .from(edges)
+    .orderBy(edges.createdAt, edges.id);
 }

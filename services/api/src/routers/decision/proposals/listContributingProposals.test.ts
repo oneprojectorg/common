@@ -434,6 +434,38 @@ describe.concurrent('listContributingProposals for a developed proposal', () => 
     ]);
   });
 
+  it('lists a source with both a developed and a merged edge once, as developed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, source, target, caller } =
+      await createMergeableProposals(testData);
+
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+    await caller.decision.mergeProposals({
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+
+    const result = await caller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(
+      result.items.map(({ id, relationshipType }) => ({
+        id,
+        relationshipType,
+      })),
+    ).toEqual([
+      { id: source.id, relationshipType: ProposalRelationshipType.DEVELOPED },
+    ]);
+  });
+
   it('does not list ideas merged into a source', async ({
     task,
     onTestFinished,
