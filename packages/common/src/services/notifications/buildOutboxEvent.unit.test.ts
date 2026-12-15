@@ -1,3 +1,4 @@
+import { RejectionReason } from '@op/core/decisions';
 import { Events } from '@op/events';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -108,6 +109,29 @@ describe('buildOutboxEvent', () => {
     expect(event).toEqual({
       id,
       name: Events.reviewProposalRevisionSubmitted.name,
+      data: payload,
+    });
+  });
+
+  it('builds a typed Inngest event from a proposal/rejected row', () => {
+    const id = randomUUID();
+    const payload = {
+      proposalId: randomUUID(),
+      reason: RejectionReason.INELIGIBLE,
+      note: 'Outside the fund area.',
+      actorAuthUserId: randomUUID(),
+      sourceProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.proposalRejected.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.proposalRejected.name,
       data: payload,
     });
   });

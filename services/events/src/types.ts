@@ -269,6 +269,7 @@ export const Events = {
       note: z.string().optional(),
       // Dropped from the recipient list.
       actorAuthUserId: z.string().uuid(),
+      sourceProfileId: z.string().uuid(),
     }),
   },
   smsInboundReceived: {
