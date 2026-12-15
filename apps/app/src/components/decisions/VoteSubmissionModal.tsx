@@ -1,7 +1,10 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { Proposal } from '@op/common/client';
+import {
+  type Proposal,
+  VOTE_OUTSIDE_DISTRICT_MESSAGE,
+} from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -61,7 +64,11 @@ export const VoteSubmissionModal = ({
         error,
         context: 'VoteSubmissionModal.submitVote',
       });
-      toast.error(error.message || 'Failed to submit vote');
+      toast.error(
+        error.message === VOTE_OUTSIDE_DISTRICT_MESSAGE
+          ? t('decisions.proposals.voteOutsideDistrictError')
+          : error.message || 'Failed to submit vote',
+      );
     },
   });
 

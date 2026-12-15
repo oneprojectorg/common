@@ -12,6 +12,7 @@ import { reviewsRouter } from './reviews';
 import { signProposalAttachmentUploadUrl } from './signProposalAttachmentUploadUrl';
 import { surveyRouter } from './survey';
 import { uploadProposalAttachment } from './uploadProposalAttachment';
+import { voterEnrolmentRouter } from './voterEnrolment';
 import { votingRouter } from './voting';
 
 export const decisionRouter = mergeRouters(
@@ -25,6 +26,7 @@ export const decisionRouter = mergeRouters(
   uploadProposalAttachment,
   deleteProposalAttachment,
   votingRouter,
+  voterEnrolmentRouter,
   surveyRouter,
   resolveBoundaryRouter,
   listBoundaryShapesRouter,

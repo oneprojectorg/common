@@ -16,8 +16,26 @@ export type UiSchema = { [key: string]: string | boolean | UiSchema };
 export interface VoterEnrolmentRule {
   /** The attestation text sent verbatim; the voter affirms it. */
   attestation: string;
-  /** The voter's address must resolve to one of the decision's boundaries. */
   boundary?: boolean;
+}
+
+export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
+
+export const VOTER_ADDRESS_RESOLUTION_STATUSES = [
+  'resolved',
+  'not_found',
+  'lookup_failed',
+  'outside',
+] as const;
+
+export type VoterAddressResolutionStatus =
+  (typeof VOTER_ADDRESS_RESOLUTION_STATUSES)[number];
+
+export interface VoterEnrolmentStatus {
+  attestation: string;
+  /** The voter's address must resolve to one of the decision's boundaries. */
+  boundary: boolean;
+  status: 'enrolled' | VoterEnrolmentStep;
 }
 
 export interface PhaseRules {
