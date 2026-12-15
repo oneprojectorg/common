@@ -8,8 +8,11 @@ import {
 import {
   ProposalReviewAssignmentStatus,
   ProposalReviewRequestState,
+  eventOutbox,
 } from '@op/db/schema';
 import { db } from '@op/db/test';
+import { Events } from '@op/events';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -118,6 +121,49 @@ describe.concurrent('submitProposalRevision', () => {
         first?.respondedProposalHistoryId,
       );
     }
+  });
+
+  it('writes one review/proposal-revision-submitted outbox row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Outbox On Resubmit',
+      status: ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
+    });
+    const request = await createRevisionRequest({
+      assignmentId: created.assignment.id,
+      requestComment: 'Please add a budget.',
+    });
+
+    const authorCaller = await createAuthenticatedCaller(created.author.email);
+    const result = await authorCaller.decision.submitProposalRevision({
+      proposalId: created.proposal.id,
+      note: 'Added the budget.',
+    });
+
+    const rows = await db
+      .select()
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(
+            eventOutbox.eventName,
+            Events.reviewProposalRevisionSubmitted.name,
+          ),
+          sql`${eventOutbox.payload}->>'proposalId' = ${created.proposal.id}`,
+        ),
+      );
+    expect(rows.map((row) => row.payload)).toEqual([
+      {
+        proposalId: created.proposal.id,
+        proposalHistoryId: expect.any(String),
+        revisionRequestIds: [request.id],
+        sourceProfileId: created.author.profileId,
+      },
+    ]);
+    expect(result.items.map(({ id }) => id)).toEqual([request.id]);
   });
 
   it('resumes only the assignments the revision paused', async ({

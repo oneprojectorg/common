@@ -196,6 +196,7 @@ export const Events = {
       proposalId: z.string().uuid(),
       proposalHistoryId: z.string().uuid(),
       revisionRequestIds: z.array(z.string().uuid()).min(1),
+      sourceProfileId: z.string().uuid(),
     }),
   },
   reviewRevisionRequested: {
