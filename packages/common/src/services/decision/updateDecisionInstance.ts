@@ -24,6 +24,7 @@ import {
 import { isRecord } from '../../utils/isRecord';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
+import { assertCanStewardToProfile } from './assertCanStewardToProfile';
 import { assertVoterCostField } from './assertVoterCostField';
 import { parseComposedTemplateType } from './composeInstanceTemplate';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
@@ -148,6 +149,13 @@ export const updateDecisionInstance = async ({
       user,
       ownerProfileId: existingInstance.ownerProfileId,
     });
+
+    await assertCanStewardToProfile({
+      user,
+      stewardProfileId,
+      ownerProfileId: existingInstance.ownerProfileId,
+    });
+
     updateData.stewardProfileId = stewardProfileId;
   }
 
