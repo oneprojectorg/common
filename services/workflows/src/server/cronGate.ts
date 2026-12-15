@@ -11,7 +11,6 @@ export const selectFunctions = <TFunction extends InngestFunction.Any>(
     : functions.filter((fn) => !hasCronTrigger(fn));
 
 const shouldRegisterCrons = (env: DeploymentEnv): boolean =>
-  env.VERCEL_ENV === undefined ||
   env.VERCEL_ENV === 'production' ||
   env.VERCEL_GIT_COMMIT_REF === 'dev' ||
   env.INNGEST_CRONS_ENABLED === 'true';

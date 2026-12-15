@@ -31,8 +31,15 @@ describe('selectFunctions', () => {
     ).toEqual([cronFn, eventFn]);
   });
 
-  it('registers crons outside Vercel, where the local Inngest dev server runs them', () => {
-    expect(select({})).toEqual([cronFn, eventFn]);
+  it('leaves crons out when VERCEL_ENV is missing', () => {
+    expect(select({})).toEqual([eventFn]);
+  });
+
+  it('registers crons without VERCEL_ENV when the run opts in', () => {
+    expect(select({ INNGEST_CRONS_ENABLED: 'true' })).toEqual([
+      cronFn,
+      eventFn,
+    ]);
   });
 
   it('leaves crons out of a preview deployment that did not opt in', () => {
