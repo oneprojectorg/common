@@ -673,6 +673,46 @@ describe('notifications read state', () => {
   });
 });
 
+describe('notifications seen state', () => {
+  it('counts unseen, marks seen without reading, and scopes writes to the caller', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup } = await seedNotifications(task, onTestFinished);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(caller.notifications.unseenCount()).resolves.toEqual({
+      count: 3,
+    });
+
+    const otherData = new TestDecisionsDataManager(
+      `${task.id}-other`,
+      onTestFinished,
+    );
+    const otherSetup = await otherData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const otherCaller = await createAuthenticatedCaller(otherSetup.userEmail);
+    await expect(otherCaller.notifications.markSeen()).resolves.toEqual({
+      updated: 0,
+    });
+    await expect(caller.notifications.unseenCount()).resolves.toEqual({
+      count: 3,
+    });
+
+    await expect(caller.notifications.markSeen()).resolves.toEqual({
+      updated: 3,
+    });
+    await expect(caller.notifications.unseenCount()).resolves.toEqual({
+      count: 0,
+    });
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 3,
+    });
+  });
+});
+
 describe('notifications.processAnnouncementSeen', () => {
   // The shared activity outlives each test's users.
   afterAll(async () => {

@@ -9,10 +9,12 @@ const READ_NOW = {
   seenAt: sql`coalesce(${notifications.seenAt}, (now() AT TIME ZONE 'utc'::text))`,
 };
 
-export const getUnreadNotificationCount = async ({
+const countVisibleNotifications = async ({
   authUserId,
+  state,
 }: {
   authUserId: string;
+  state: typeof notifications.readAt | typeof notifications.seenAt;
 }): Promise<number> => {
   const [row] = await db
     .select({ count: count() })
@@ -21,12 +23,45 @@ export const getUnreadNotificationCount = async ({
     .where(
       and(
         eq(notifications.authUserId, authUserId),
-        isNull(notifications.readAt),
+        isNull(state),
         hasVisibleSource(),
       ),
     );
 
   return row?.count ?? 0;
+};
+
+export const getUnreadNotificationCount = ({
+  authUserId,
+}: {
+  authUserId: string;
+}): Promise<number> =>
+  countVisibleNotifications({ authUserId, state: notifications.readAt });
+
+export const getUnseenNotificationCount = ({
+  authUserId,
+}: {
+  authUserId: string;
+}): Promise<number> =>
+  countVisibleNotifications({ authUserId, state: notifications.seenAt });
+
+export const markAllNotificationsSeen = async ({
+  authUserId,
+}: {
+  authUserId: string;
+}): Promise<{ updated: number }> => {
+  const rows = await db
+    .update(notifications)
+    .set({ seenAt: sql`(now() AT TIME ZONE 'utc'::text)` })
+    .where(
+      and(
+        eq(notifications.authUserId, authUserId),
+        isNull(notifications.seenAt),
+      ),
+    )
+    .returning({ id: notifications.id });
+
+  return { updated: rows.length };
 };
 
 export const markNotificationsRead = async ({
