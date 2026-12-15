@@ -148,6 +148,7 @@ const NotificationRow = ({
 }) => {
   const timestamp = notification.createdAt ?? notification.activity.createdAt;
   const relativeTime = useRelativeTime(timestamp ?? new Date());
+  const t = useTranslations('notifications');
   const content = (
     <>
       <span
@@ -160,6 +161,9 @@ const NotificationRow = ({
       />
       <NotificationMedia actor={notification.actor} />
       <span className="flex min-w-0 flex-col gap-1">
+        {!notification.readAt && (
+          <span className="sr-only">{t('unreadRowLabel')}</span>
+        )}
         <NotificationRowContent notification={notification} />
         <span className="text-label text-muted-foreground">{relativeTime}</span>
       </span>

@@ -1117,6 +1117,25 @@ describe('NotificationsMenu', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('tells a screen reader which rows are unread', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [{ ...readNotification(1), readAt: null }, readNotification(2)],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 1 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const unreadLink = await screen.findByRole('link', { name: /Proposal 1/ });
+    const readLink = screen.getByRole('link', { name: /Proposal 2/ });
+    expect(unreadLink.textContent).toContain(en.notifications.unreadRowLabel);
+    expect(readLink.textContent).not.toContain(en.notifications.unreadRowLabel);
+  });
+
   it('marks an unread row read when it is opened', async () => {
     const unread = { ...readNotification(1), readAt: null };
     listQuery.mockReturnValue([{ items: [unread] }]);

@@ -151,7 +151,8 @@
     "revisionRequestedSummary": "Changes requested on <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "You resubmitted <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> resubmitted <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} unread"
+    "unreadCountLabel": "{count} unread",
+    "unreadRowLabel": "Unread."
   },
   "onboarding": {
     "personalDetailsTitle": "Add your personal details",
