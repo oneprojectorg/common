@@ -1,4 +1,5 @@
 import { trackProcessCreated } from '@op/analytics';
+import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 
@@ -10,7 +11,6 @@ import {
   createDecisionInstance,
   resolveInstanceCreator,
 } from './createInstanceFromTemplate';
-import { resolveStewardOrganizationId } from './resolveStewardOrganizationId';
 import type { CreateInstanceInput } from './schemas/createInstance';
 import {
   type DecisionInstanceData,
@@ -41,17 +41,23 @@ export const createInstance = async ({
 
   if (profile.processInstance) {
     const processId = profile.processInstance.id;
+    const { stewardProfileId } = creator;
     waitUntil(
-      resolveStewardOrganizationId(creator.stewardProfileId).then(
-        (organizationId) =>
-          trackProcessCreated(user.id, processId, {
-            process_type: draft.type,
-            owner_profile_id: creator.ownerProfileId,
-            organization_id: organizationId,
-            phase_count: draft.phases.length,
-            phase_kinds: draft.phases.map((phase) => phase.kind),
-          }),
-      ),
+      (async () => {
+        const organization = stewardProfileId
+          ? await db.query.organizations.findFirst({
+              where: { profileId: stewardProfileId },
+              columns: { id: true },
+            })
+          : undefined;
+        await trackProcessCreated(user.id, processId, {
+          process_type: draft.type,
+          owner_profile_id: creator.ownerProfileId,
+          organization_id: organization?.id,
+          phase_count: draft.phases.length,
+          phase_kinds: draft.phases.map((phase) => phase.kind),
+        });
+      })(),
     );
   }
 

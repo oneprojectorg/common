@@ -1,11 +1,11 @@
 import { ValidationError } from '../../utils';
 import { getPresetRules } from './getPresetRules';
-import {
-  type CreateInstanceInput,
-  type InstancePhaseInput,
-  type PhaseKind,
-  type ProcessType,
-  createInstanceSchema,
+import { PROCESS_TYPES } from './schemas/createInstance';
+import type {
+  CreateInstanceInput,
+  InstancePhaseInput,
+  PhaseKind,
+  ProcessType,
 } from './schemas/createInstance';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import type {
@@ -71,30 +71,14 @@ export function blankInstanceData(
   };
 }
 
-const COMPOSED_TEMPLATE_ID_PREFIX = 'composed:';
-
 export const composedTemplateId = ({
   type,
-}: Pick<CreateInstanceInput, 'type'>): string =>
-  `${COMPOSED_TEMPLATE_ID_PREFIX}${type}`;
+}: Pick<CreateInstanceInput, 'type'>): string => `composed:${type}`;
 
-/** The process type a `composedTemplateId` holds. Undefined for any other template id. */
 export const parseComposedTemplateType = (
   templateId: unknown,
-): ProcessType | undefined => {
-  if (
-    typeof templateId !== 'string' ||
-    !templateId.startsWith(COMPOSED_TEMPLATE_ID_PREFIX)
-  ) {
-    return undefined;
-  }
-
-  const parsed = createInstanceSchema.shape.type.safeParse(
-    templateId.slice(COMPOSED_TEMPLATE_ID_PREFIX.length),
-  );
-
-  return parsed.success ? parsed.data : undefined;
-};
+): ProcessType | undefined =>
+  PROCESS_TYPES.find((type) => composedTemplateId({ type }) === templateId);
 
 function processLevel(draft: CreateInstanceInput) {
   const config: ProcessConfig = { hideBudget: draft.type === 'other' };

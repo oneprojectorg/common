@@ -48,7 +48,6 @@ import {
 } from './phaseHelpers';
 import { writeDevelopPlaceholder, writePhasesInTx } from './phaseWrites';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
-import { resolveStewardOrganizationId } from './resolveStewardOrganizationId';
 import { schemaValidator } from './schemaValidator';
 import type {
   DecisionInstanceData,
@@ -265,18 +264,23 @@ export const updateDecisionInstance = async ({
     const { stewardProfileId: launchedStewardProfileId, instanceData } =
       written.updatedInstance;
     waitUntil(
-      resolveStewardOrganizationId(launchedStewardProfileId).then(
-        (organizationId) =>
-          trackProcessLaunched(user.id, instanceId, {
-            process_type: parseComposedTemplateType(
-              isRecord(instanceData) ? instanceData.templateId : undefined,
-            ),
-            owner_profile_id: existingInstance.ownerProfileId,
-            organization_id: organizationId,
-            phase_count: written.publishedPhases.length,
-            phase_kinds: written.publishedPhases.map(resolvePhaseKind),
-          }),
-      ),
+      (async () => {
+        const organization = launchedStewardProfileId
+          ? await db.query.organizations.findFirst({
+              where: { profileId: launchedStewardProfileId },
+              columns: { id: true },
+            })
+          : undefined;
+        await trackProcessLaunched(user.id, instanceId, {
+          process_type: parseComposedTemplateType(
+            isRecord(instanceData) ? instanceData.templateId : undefined,
+          ),
+          owner_profile_id: existingInstance.ownerProfileId,
+          organization_id: organization?.id,
+          phase_count: written.publishedPhases.length,
+          phase_kinds: written.publishedPhases.map(resolvePhaseKind),
+        });
+      })(),
     );
   }
 
