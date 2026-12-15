@@ -7,6 +7,7 @@ import {
   decisionTransitionProposals,
   moderationFlags,
   postReactions,
+  profileRelationships,
   posts,
   processInstances,
   proposalRelationships,
@@ -47,6 +48,14 @@ const objectRules: Record<string, VisibilityRule> = {
             inArray(moderationFlags.status, ['flagged', 'confirmed']),
           ),
         ),
+    ),
+  // An unfollow deletes the follow row.
+  proposalFollow: (id) =>
+    exists(
+      db
+        .select({ id: profileRelationships.id })
+        .from(profileRelationships)
+        .where(eq(profileRelationships.id, id)),
     ),
   postReaction: (id) =>
     exists(
