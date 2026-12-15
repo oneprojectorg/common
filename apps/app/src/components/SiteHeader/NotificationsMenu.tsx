@@ -7,6 +7,7 @@ import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
 import { PAGE_LIMIT } from '@op/common/client';
 import { useRelativeTime } from '@op/hooks';
+import { Avatar, AvatarFallback, AvatarImage } from '@op/sense/Avatar';
 import { Button } from '@op/sense/Button';
 import {
   Empty,
@@ -23,6 +24,7 @@ import {
 } from '@op/sense/Popover';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
+import { cn } from '@op/sense/lib/utils';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { LuBell, LuBellOff } from 'react-icons/lu';
 
@@ -236,7 +238,10 @@ const NotificationRow = ({
             : 'size-2 flex-none self-center rounded-full bg-primary'
         }
       />
-      <NotificationMedia actor={notification.actor} />
+      <NotificationMedia
+        actor={notification.actor}
+        subjectImage={notification.subjectImage}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {!notification.readAt && (
           <span className="sr-only">{t('unreadRowLabel')}</span>
@@ -270,12 +275,30 @@ const NotificationRow = ({
   );
 };
 
-// The row text already names the actor, so the avatar stays decorative.
+// The row text already names the actor or the subject, so the media stays
+// decorative.
 const NotificationMedia = ({
   actor,
+  subjectImage,
 }: {
   actor: NotificationEncoded['actor'];
+  subjectImage: NotificationEncoded['subjectImage'];
 }) => {
+  if (!actor && subjectImage) {
+    const shape = subjectImage.kind === 'cover' ? 'rounded-sm' : 'rounded-full';
+
+    return (
+      <Avatar aria-hidden className={cn('flex-none self-center', shape)}>
+        <AvatarImage
+          {...getAvatarImageProps(getPublicUrl(subjectImage.image.name))}
+          alt=""
+          className={shape}
+        />
+        <AvatarFallback className={shape} />
+      </Avatar>
+    );
+  }
+
   if (!actor) {
     return (
       <span
