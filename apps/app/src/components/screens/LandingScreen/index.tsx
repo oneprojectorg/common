@@ -8,6 +8,7 @@ import { getTranslations } from '@/lib/i18n';
 
 import { JoinProfileRequestsNotifications } from '@/components/JoinProfileRequestsNotifications';
 import { NewlyJoinedModal } from '@/components/NewlyJoinedModal';
+import { NeedsYourAction } from '@/components/Notifications/NeedsYourAction';
 import { PendingDecisionInvites } from '@/components/PendingDecisionInvites';
 import { PendingRelationships } from '@/components/PendingRelationships';
 import { RevisionRequestNotifications } from '@/components/RevisionRequestNotifications';
@@ -26,6 +27,7 @@ export const LandingScreen = () => {
       <Suspense fallback={null}>
         <UserContent />
       </Suspense>
+      <NeedsYourAction />
       <ActiveProcesses />
       <NewlyJoinedModal />
     </HomeColumn>
