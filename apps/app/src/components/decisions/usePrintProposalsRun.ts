@@ -9,7 +9,10 @@ import { useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { PDF_EXPORT_MAX_PROPOSALS } from './proposalExportFormat';
-import type { ExportProposalsRunState } from './useExportProposalsRun';
+import type {
+  ExportProposalsRunInput,
+  ExportProposalsRunState,
+} from './useExportProposalsRun';
 
 interface PrintProposalsRun {
   run: ExportProposalsRunState;
@@ -17,6 +20,8 @@ interface PrintProposalsRun {
   proposals: Proposal[] | null;
   /** Opens the browser's print dialog; call it when the proposals are laid out. */
   handlePrintReady: () => void;
+  /** Ends the run with an error; call it when the proposals cannot be laid out. */
+  handlePrintError: (error: unknown) => void;
 }
 
 /**
@@ -25,12 +30,12 @@ interface PrintProposalsRun {
  */
 export function usePrintProposalsRun({
   processInstanceId,
-  proposalIds,
+  scope,
   isOverLimit,
 }: {
   processInstanceId: string;
-  /** Absent: the current phase's proposals, as the CSV export reads them. */
-  proposalIds?: string[];
+  /** The same scope as the CSV export of the dialog. */
+  scope: ExportProposalsRunInput['scope'];
   /** The scope holds more proposals than a PDF prints, so the run cannot start. */
   isOverLimit: boolean;
 }): PrintProposalsRun {
@@ -50,11 +55,11 @@ export function usePrintProposalsRun({
     try {
       const page = await utils.decision.listProposalsWithContent.fetch({
         processInstanceId,
-        proposalIds,
+        scope,
         limit: PDF_EXPORT_MAX_PROPOSALS,
       });
 
-      // The phase grew past the limit after the dialog counted it.
+      // The scope grew past the limit after the dialog counted it.
       if (page.next !== null) {
         toast.error(
           t('decisions.proposals.exportPdfLimitNotice', {
@@ -80,6 +85,12 @@ export function usePrintProposalsRun({
     window.print();
   };
 
+  const handlePrintError = (error: unknown) => {
+    logger.error('Failed to lay out proposals to print', { error });
+    toast.error(t('decisions.proposals.exportPrintError'));
+    finishPrint();
+  };
+
   const run: ExportProposalsRunState = isPrinting
     ? { status: 'running', isStarting: false, progress: 'pending' }
     : {
@@ -88,5 +99,5 @@ export function usePrintProposalsRun({
         start: isOverLimit ? undefined : () => void startPrint(),
       };
 
-  return { run, proposals, handlePrintReady };
+  return { run, proposals, handlePrintReady, handlePrintError };
 }

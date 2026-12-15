@@ -13,15 +13,15 @@ import {
   getPhaseExportInput,
 } from './phaseExportSelection';
 import {
-  type ProposalExportAllScope,
-  getProposalScopeInput,
-} from './proposals/proposalExportScope';
-import {
   PDF_EXPORT_MAX_PROPOSALS,
   type ProposalExportFormat,
   isChoosingProposalExportFields,
   isOverPdfExportLimit,
 } from './proposalExportFormat';
+import {
+  type ProposalExportAllScope,
+  getProposalScopeInput,
+} from './proposals/proposalExportScope';
 import {
   isExportRunInProgress,
   useExportProposalsRun,
@@ -126,6 +126,7 @@ export const PhaseProposalsExportAction = ({
         <ProposalsPrint
           proposals={print.proposals}
           onReady={print.handlePrintReady}
+          onError={print.handlePrintError}
         />
       ) : null}
     </>

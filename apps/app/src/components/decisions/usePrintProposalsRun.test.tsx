@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import { PDF_EXPORT_MAX_PROPOSALS } from './proposalExportFormat';
+import type { ExportProposalsRunInput } from './useExportProposalsRun';
 import { usePrintProposalsRun } from './usePrintProposalsRun';
 
 const { fetchProposals, toastError } = vi.hoisted(() => ({
@@ -41,14 +42,16 @@ describe('usePrintProposalsRun', () => {
   it('loads the picked proposals, stays busy through the print, and drops them when the print dialog closes', async () => {
     fetchProposals.mockResolvedValue({ items: [PROPOSAL], next: null });
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-    const { getPrint } = renderPrint({ proposalIds: ['proposal-1'] });
+    const { getPrint } = renderPrint({
+      scope: { type: 'proposals', proposalIds: ['proposal-1'] },
+    });
 
     act(() => startPrint(getPrint().run));
 
     expect(getPrint().run.status).toBe('running');
     expect(fetchProposals).toHaveBeenCalledWith({
       processInstanceId: 'instance-1',
-      proposalIds: ['proposal-1'],
+      scope: { type: 'proposals', proposalIds: ['proposal-1'] },
       limit: PDF_EXPORT_MAX_PROPOSALS,
     });
     await waitFor(() => expect(getPrint().proposals).toEqual([PROPOSAL]));
@@ -77,6 +80,22 @@ describe('usePrintProposalsRun', () => {
     expect(toastError).toHaveBeenCalledOnce();
   });
 
+  it('reports proposals that cannot be laid out and drops them', async () => {
+    fetchProposals.mockResolvedValue({ items: [PROPOSAL], next: null });
+    const { getPrint } = renderPrint({});
+
+    act(() => startPrint(getPrint().run));
+    await waitFor(() => expect(getPrint().proposals).toEqual([PROPOSAL]));
+
+    act(() => getPrint().handlePrintError(new Error('render failed')));
+
+    expect(getPrint().proposals).toBeNull();
+    expect(getPrint().run.status).toBe('idle');
+    expect(toastError).toHaveBeenCalledWith(
+      en.decisions.proposals.exportPrintError,
+    );
+  });
+
   it('reports a failed load and returns to idle', async () => {
     fetchProposals.mockRejectedValue(new Error('offline'));
     const { getPrint } = renderPrint({});
@@ -91,17 +110,17 @@ describe('usePrintProposalsRun', () => {
 });
 
 function renderPrint({
-  proposalIds,
+  scope = { type: 'process' },
   isOverLimit = false,
 }: {
-  proposalIds?: string[];
+  scope?: ExportProposalsRunInput['scope'];
   isOverLimit?: boolean;
 }) {
   const { result } = renderHook(
     () =>
       usePrintProposalsRun({
         processInstanceId: 'instance-1',
-        proposalIds,
+        scope,
         isOverLimit,
       }),
     {
