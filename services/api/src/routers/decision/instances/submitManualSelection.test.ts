@@ -14,8 +14,8 @@ import {
   proposals,
   stateTransitionHistory,
 } from '@op/db/schema';
-import { Events, event } from '@op/events';
-import { type MockInstance, describe, expect, it } from 'vitest';
+import { Events } from '@op/events';
+import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { appRouter } from '../..';
@@ -58,6 +58,18 @@ async function seedInstance(
     caller,
   };
 }
+
+const resultsNotifiedPayloads = (instanceId: string) =>
+  db
+    .select({ payload: eventOutbox.payload })
+    .from(eventOutbox)
+    .where(
+      and(
+        eq(eventOutbox.eventName, Events.decisionResultsNotified.name),
+        sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
+      ),
+    )
+    .then((rows) => rows.map(({ payload }) => payload));
 
 describe.concurrent('submitManualSelection', () => {
   it('stamps the existing phase transition with manual-selection audit and attaches the selected proposals', async ({
@@ -312,8 +324,13 @@ describe.concurrent('submitManualSelection', () => {
       caller.decision.submitManualSelection({
         processInstanceId: instanceId,
         proposalIds: [p2.id],
+        resultNotifications: {
+          selected: `Selected copy ${task.id}`,
+          notSelected: `Not selected copy ${task.id}`,
+        },
       }),
     ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+    expect(await resultsNotifiedPayloads(instanceId)).toEqual([]);
 
     // Phase still reflects the original selection.
     const phaseProposals = await getProposalsForPhase({
@@ -615,8 +632,6 @@ describe.concurrent('submitManualSelection', () => {
       }
       expect(initialResult.selectedCount).toBe(0);
 
-      const mockSend = event.send as unknown as MockInstance;
-
       const resultNotifications = {
         selected: `Selected copy ${task.id}`,
         notSelected: `Not selected copy ${task.id}`,
@@ -680,24 +695,14 @@ describe.concurrent('submitManualSelection', () => {
       });
 
       // The announcement addresses both rows by id, and both ids resolve.
-      // Filtered by instance: the mock is shared across this concurrent file.
-      const notifiedCalls = mockSend.mock.calls.filter(
-        (call: unknown[]) =>
-          (call[0] as { name: string; data: { processInstanceId: string } })
-            .name === 'decision/results-notified' &&
-          (call[0] as { data: { processInstanceId: string } }).data
-            .processInstanceId === instanceId,
-      );
-      expect(notifiedCalls).toHaveLength(1);
-      expect(notifiedCalls[0]![0]).toMatchObject({
-        name: 'decision/results-notified',
-        data: {
+      expect(await resultsNotifiedPayloads(instanceId)).toEqual([
+        {
           processInstanceId: instanceId,
           processResultId: latestResult.id,
           transitionHistoryId: latestTransition?.id,
           previousPhaseId: 'review',
         },
-      });
+      ]);
     },
   );
 
@@ -728,8 +733,6 @@ describe.concurrent('submitManualSelection', () => {
         .set({ selectionConfirmedAt: null })
         .where(eq(stateTransitionHistory.processInstanceId, instanceId));
 
-      const mockSend = event.send as unknown as MockInstance;
-
       // `review` is the last phase of the default schema, so this publishes
       // results — the review-selection flow reaches the same code path without
       // composing any copy, and must stay able to.
@@ -747,17 +750,8 @@ describe.concurrent('submitManualSelection', () => {
       expect(resultRows[0]?.selectedCount).toBe(1);
       expect(resultRows[0]?.success).toBe(true);
 
-      // ...and announced nothing. Filtered by instance, not cleared: the mock is
-      // shared across this concurrent file, so another test's event must not be
-      // able to falsify this and a `mockClear` here must not eat theirs.
-      const notifiedCalls = mockSend.mock.calls.filter(
-        (call: unknown[]) =>
-          (call[0] as { name: string; data: { processInstanceId: string } })
-            .name === 'decision/results-notified' &&
-          (call[0] as { data: { processInstanceId: string } }).data
-            .processInstanceId === instanceId,
-      );
-      expect(notifiedCalls).toHaveLength(0);
+      // ...and announced nothing.
+      expect(await resultsNotifiedPayloads(instanceId)).toEqual([]);
     },
   );
 
