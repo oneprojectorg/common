@@ -207,4 +207,29 @@ describe.concurrent('listProposalsForExport', () => {
     expect(processExport.truncated).toBe(false);
     expect(currentPhaseExport.total).toBeLessThan(processExport.total);
   });
+
+  it('keeps nothing for the process scope of a process with no proposals', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+      grantAccess: true,
+    });
+
+    const processExport = await listProposalsForExport({
+      processInstanceId: setup.instance.instance.id,
+      scope: { type: 'process' },
+      userId: setup.user.id,
+    });
+
+    expect(processExport).toEqual({
+      proposals: [],
+      total: 0,
+      truncated: false,
+    });
+  });
 });

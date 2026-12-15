@@ -4,9 +4,9 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import {
-  type DecisionAccess,
-  type InstancePhaseData,
+import type {
+  DecisionAccess,
+  InstancePhaseData,
   ProposalFilter,
 } from '@op/api/encoders';
 import {
@@ -301,7 +301,6 @@ const ProposalsListContent = ({
   header,
   pinOffset,
   phase,
-  pinnedFilter,
   showFilterTabs = false,
   extraTab,
   filters,
@@ -415,9 +414,6 @@ const ProposalsListContent = ({
   const canExportProposals = canManageProposals && exportEnabled;
 
   const isResults = phase === 'results';
-  // On results only the "All proposals" tab exports.
-  const showExport =
-    canExportProposals && (!isResults || pinnedFilter === ProposalFilter.ALL);
   // Results are final, so the cards stay read-only.
   const cardPermissions = isResults ? null : permissions;
 
@@ -659,7 +655,7 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {showExport && (
+          {canExportProposals && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}

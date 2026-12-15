@@ -56,10 +56,6 @@ export const listProposalsForExport = async ({
   const { proposalIds, total } = await listAllProposalIds({
     processInstanceId,
   });
-  if (proposalIds.length === 0) {
-    return { proposals: [], total, truncated: false };
-  }
-
   const { proposals } = await readProposalPages({
     processInstanceId,
     proposalIds,

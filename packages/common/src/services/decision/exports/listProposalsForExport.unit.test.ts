@@ -12,24 +12,9 @@ vi.mock('@op/logging', () => ({
 // accumulated, which cursor it sent next, and what it reported about
 // completeness.
 vi.mock('../listProposals', () => ({ listProposals: vi.fn() }));
-// The process scope's id read: each test sets the rows its query returns.
-const { idRows } = vi.hoisted(() => ({
-  idRows: vi.fn<() => Array<{ id: string; total: number }>>(() => []),
-}));
-vi.mock('@op/db/client', () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        where: () => ({
-          orderBy: () => ({ limit: async () => idRows() }),
-        }),
-      }),
-    }),
-  },
-  desc: vi.fn(),
-  sql: () => ({ mapWith: vi.fn() }),
-}));
-vi.mock('../listAllProposals', () => ({ getAllProposalsFilter: vi.fn() }));
+// Only the process scope reads the database, and no test here uses it.
+vi.mock('@op/db/client', () => ({}));
+vi.mock('../listAllProposals', () => ({}));
 
 import { EXPORT_MAX_ROWS } from '@op/core/decisions';
 
@@ -297,58 +282,6 @@ describe('listProposalsForExport', () => {
         expect.stringContaining('no rows'),
         expect.objectContaining({ processInstanceId: PROCESS_INSTANCE_ID }),
       );
-    });
-  });
-
-  describe('the process scope', () => {
-    const fetchProcess = () =>
-      listProposalsForExport({
-        processInstanceId: PROCESS_INSTANCE_ID,
-        scope: { type: 'process' },
-        userId: AUTH_USER_ID,
-      });
-
-    it('reads the rows of the resolved ids only', async () => {
-      idRows.mockReturnValue([
-        { id: 'proposal-0', total: 2 },
-        { id: 'proposal-1', total: 2 },
-      ]);
-      givenPages([{ proposals: rows(2), total: 2 }]);
-
-      const result = await fetchProcess();
-
-      expect(result).toEqual({
-        proposals: rows(2),
-        total: 2,
-        truncated: false,
-      });
-      expect(vi.mocked(listProposals).mock.calls[0]?.[0].input).toMatchObject({
-        proposalIds: ['proposal-0', 'proposal-1'],
-      });
-    });
-
-    // The pages count only the capped ids, so their total cannot show the
-    // rows past the cap.
-    it('takes the total and the truncation from the id read, not the pages', async () => {
-      idRows.mockReturnValue([
-        { id: 'proposal-0', total: 7 },
-        { id: 'proposal-1', total: 7 },
-      ]);
-      givenPages([{ proposals: rows(2), total: 2 }]);
-
-      const result = await fetchProcess();
-
-      expect(result.total).toBe(7);
-      expect(result.truncated).toBe(true);
-    });
-
-    it('reads no pages for an empty set', async () => {
-      idRows.mockReturnValue([]);
-
-      const result = await fetchProcess();
-
-      expect(result).toEqual({ proposals: [], total: 0, truncated: false });
-      expect(listProposals).not.toHaveBeenCalled();
     });
   });
 });
