@@ -430,7 +430,7 @@ export const listProposals = async ({
   };
 };
 
-async function getListTotals({
+export async function getListTotals({
   where,
   processInstanceId,
   includeBudgetTotal,

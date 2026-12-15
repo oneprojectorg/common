@@ -1,8 +1,8 @@
-import { countDistinct, db, eq } from '@op/db/client';
-import { proposalCategories, proposals } from '@op/db/schema';
+import { proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import type { ListProposalsInput } from './listProposals';
+import { countProposalsByCategory } from './countBallotProposalsByCategory';
+import { type ListProposalsInput, getListTotals } from './listProposals';
 import { resolveProposalListScope } from './resolveProposalListScope';
 import type { ProposalFilterCounts } from './schemas/proposal';
 
@@ -32,25 +32,22 @@ export const getProposalFilterCounts = async ({
     categoryId: undefined,
     categoryIds: undefined,
   };
+  const countScope = async (scopeInput: ProposalFilterCountsInput) =>
+    countInScope(
+      await resolveProposalListScope({ input: scopeInput, user }),
+      input.processInstanceId,
+    );
 
-  const allScope = await resolveProposalListScope({
-    input: withoutStatus,
-    user,
-  });
-  const { currentProfileId } = allScope;
+  const allScope = resolveProposalListScope({ input: withoutStatus, user });
 
   const [all, notAdvanced, liked, categories] = await Promise.all([
-    countInScope(allScope),
-    resolveProposalListScope({
-      input: { ...withoutStatus, notAdvanced: true },
-      user,
-    }).then(countInScope),
-    currentProfileId
-      ? resolveProposalListScope({
-          input: { ...withoutStatus, likedByProfileId: currentProfileId },
-          user,
-        }).then(countInScope)
-      : null,
+    allScope.then((scope) => countInScope(scope, input.processInstanceId)),
+    countScope({ ...withoutStatus, notAdvanced: true }),
+    allScope.then(({ currentProfileId }) =>
+      currentProfileId
+        ? countScope({ ...withoutStatus, likedByProfileId: currentProfileId })
+        : null,
+    ),
     resolveProposalListScope({ input: withoutCategory, user }).then(
       countByCategory,
     ),
@@ -61,18 +58,19 @@ export const getProposalFilterCounts = async ({
 
 type ProposalListScope = Awaited<ReturnType<typeof resolveProposalListScope>>;
 
-const countInScope = async ({
-  isEmpty,
-  buildWhereClause,
-}: ProposalListScope): Promise<number> => {
+const countInScope = async (
+  { isEmpty, buildWhereClause }: ProposalListScope,
+  processInstanceId: string,
+): Promise<number> => {
   if (isEmpty) {
     return 0;
   }
-  const [row] = await db
-    .select({ count: countDistinct(proposals.id) })
-    .from(proposals)
-    .where(buildWhereClause(proposals));
-  return Number(row?.count ?? 0);
+  const { total } = await getListTotals({
+    where: buildWhereClause(proposals),
+    processInstanceId,
+    includeBudgetTotal: false,
+  });
+  return total;
 };
 
 const countByCategory = async ({
@@ -82,21 +80,6 @@ const countByCategory = async ({
   if (isEmpty) {
     return [];
   }
-  const rows = await db
-    .select({
-      categoryId: proposalCategories.taxonomyTermId,
-      count: countDistinct(proposals.id),
-    })
-    .from(proposals)
-    .innerJoin(
-      proposalCategories,
-      eq(proposalCategories.proposalId, proposals.id),
-    )
-    .where(buildWhereClause(proposals))
-    .groupBy(proposalCategories.taxonomyTermId)
-    .orderBy(proposalCategories.taxonomyTermId);
-  return rows.map((row) => ({
-    categoryId: row.categoryId,
-    count: Number(row.count),
-  }));
+  const counts = await countProposalsByCategory(buildWhereClause(proposals));
+  return Array.from(counts, ([categoryId, count]) => ({ categoryId, count }));
 };
