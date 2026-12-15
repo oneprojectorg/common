@@ -112,6 +112,8 @@ export const Events = {
     schema: z.object({
       followerProfileId: z.string().uuid(),
       followedProfileId: z.string().uuid(),
+      // Absent from events sent before the relationship id was added.
+      relationshipId: z.string().uuid().optional(),
     }),
   },
   // Only a new follow of a proposal: a repeat follow writes no event.

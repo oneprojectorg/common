@@ -34,6 +34,15 @@ type VisibilityRule = (id: Column) => SQL;
 const visiblePost: VisibilityRule = (id) =>
   sql`(${exists(db.select({ id: posts.id }).from(posts).where(eq(posts.id, id)))} and ${noActiveModerationFlag('post', id)})`;
 
+// An unfollow deletes the follow row.
+const followStands: VisibilityRule = (id) =>
+  exists(
+    db
+      .select({ id: profileRelationships.id })
+      .from(profileRelationships)
+      .where(eq(profileRelationships.id, id)),
+  );
+
 const objectRules: Record<string, VisibilityRule> = {
   post: visiblePost,
   // Shown while the flag stands; a dismissed flag clears the row.
@@ -49,14 +58,8 @@ const objectRules: Record<string, VisibilityRule> = {
           ),
         ),
     ),
-  // An unfollow deletes the follow row.
-  proposalFollow: (id) =>
-    exists(
-      db
-        .select({ id: profileRelationships.id })
-        .from(profileRelationships)
-        .where(eq(profileRelationships.id, id)),
-    ),
+  proposalFollow: (id) => followStands(id),
+  profileFollow: (id) => followStands(id),
   postReaction: (id) =>
     exists(
       db
