@@ -20,6 +20,7 @@ const {
   markReadMutate,
   markSeenMutate,
   setUnseenCount,
+  invalidateUnseenCount,
   acceptInviteMutate,
   declineInviteMutate,
   invalidateDecisionProfiles,
@@ -32,6 +33,7 @@ const {
   markReadMutate: vi.fn(),
   markSeenMutate: vi.fn(),
   setUnseenCount: vi.fn(),
+  invalidateUnseenCount: vi.fn(),
   acceptInviteMutate: vi.fn(),
   declineInviteMutate: vi.fn(),
   invalidateDecisionProfiles: vi.fn(),
@@ -49,7 +51,10 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({
       notifications: {
         invalidate: invalidateNotifications,
-        unseenCount: { setData: setUnseenCount },
+        unseenCount: {
+          setData: setUnseenCount,
+          invalidate: invalidateUnseenCount,
+        },
       },
       account: { listUserInvites: { invalidate: invalidateUserInvites } },
       decision: {
@@ -179,6 +184,53 @@ describe('NotificationsMenu', () => {
     );
 
     expect(markSeenMutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the count after a failed seen write and retries only on the next open', async () => {
+    unseenCountQuery.mockReturnValue({ data: { count: 2 } });
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 2 }]);
+    markSeenMutate.mockImplementation(
+      (_input: unknown, options: { onError: () => void }) => options.onError(),
+    );
+    const rerenderMenu = () =>
+      rerender(
+        <NextIntlClientProvider locale="en" messages={en}>
+          <NotificationsMenu />
+        </NextIntlClientProvider>,
+      );
+
+    const { rerender } = renderMenu();
+    const bell = screen.getByRole('button', {
+      name: 'Open notifications, 2 new',
+    });
+    fireEvent.click(bell);
+    await screen.findByText(en.notifications.emptyTitle);
+    rerenderMenu();
+
+    expect(markSeenMutate).toHaveBeenCalledTimes(1);
+    expect(invalidateUnseenCount).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(bell);
+    fireEvent.click(bell);
+    await screen.findByText(en.notifications.emptyTitle);
+
+    expect(markSeenMutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips the recent fallback when there are unread rows', async () => {
+    listQuery.mockReturnValue([
+      { items: [{ ...readNotification(1), readAt: null }] },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 1 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    await screen.findByRole('link', { name: /Proposal 1/ });
+
+    expect(listQuery).not.toHaveBeenCalledWith({ limit: 5 });
   });
 
   it('writes nothing on open when nothing is new', async () => {

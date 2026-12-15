@@ -23,7 +23,7 @@ import {
 } from '@op/sense/Popover';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { LuBell, LuBellOff } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
@@ -47,21 +47,35 @@ export const NotificationsMenu = () => {
   });
   const markSeen = trpc.notifications.markSeen.useMutation();
   const unseenCount = data?.count ?? 0;
+  const seenWriteFailed = useRef(false);
 
-  // Also covers a count that lands while the popover is already open.
+  // Also covers a count that lands while the popover is already open. After a
+  // failed write it waits for the next open, so a failing server cannot loop.
   useEffect(() => {
-    if (isOpen && unseenCount > 0) {
+    if (isOpen && unseenCount > 0 && !seenWriteFailed.current) {
       utils.notifications.unseenCount.setData(undefined, { count: 0 });
-      markSeen.mutate();
+      markSeen.mutate(undefined, {
+        onError: () => {
+          seenWriteFailed.current = true;
+          void utils.notifications.unseenCount.invalidate();
+        },
+      });
     }
   }, [isOpen, unseenCount, utils, markSeen.mutate]);
+
+  const onOpenChange = (open: boolean) => {
+    if (open) {
+      seenWriteFailed.current = false;
+    }
+    setIsOpen(open);
+  };
 
   if (!isEnabled) {
     return null;
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
           <Button
@@ -120,23 +134,15 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
     filter: 'unread',
     limit: PAGE_LIMIT.lg,
   });
-  const [recent] = trpc.notifications.list.useSuspenseQuery({
-    limit: RECENT_FALLBACK_LIMIT,
-  });
-  const items = unread.items.length > 0 ? unread.items : recent.items;
   const [{ count: unreadCount }] =
     trpc.notifications.unreadCount.useSuspenseQuery();
-
-  const markRead = trpc.notifications.markRead.useMutation();
   const markAllRead = trpc.notifications.markAllRead.useMutation();
-
-  const hasUnread = unreadCount > 0;
 
   return (
     <div className="flex w-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
         <PopoverTitle className="text-title">{t('panelTitle')}</PopoverTitle>
-        {hasUnread && (
+        {unreadCount > 0 && (
           <Button
             variant="ghost"
             size="sm"
@@ -147,35 +153,64 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
           </Button>
         )}
       </div>
-      {items.length === 0 ? (
-        <Empty className="gap-2 px-6 py-7">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <LuBellOff />
-            </EmptyMedia>
-            <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
-            <EmptyDescription className="text-label">
-              {t('emptyDescription')}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+      {unread.items.length > 0 ? (
+        <NotificationItems items={unread.items} onNavigate={onNavigate} />
       ) : (
-        <ul className="flex max-h-96 flex-col overflow-y-auto">
-          {items.map((notification) => (
-            <NotificationRow
-              key={notification.id}
-              notification={notification}
-              onOpen={() => {
-                if (!notification.readAt) {
-                  markRead.mutate({ ids: [notification.id] });
-                }
-                onNavigate();
-              }}
-            />
-          ))}
-        </ul>
+        <RecentNotifications onNavigate={onNavigate} />
       )}
     </div>
+  );
+};
+
+const RecentNotifications = ({ onNavigate }: { onNavigate: () => void }) => {
+  const t = useTranslations('notifications');
+  const [recent] = trpc.notifications.list.useSuspenseQuery({
+    limit: RECENT_FALLBACK_LIMIT,
+  });
+
+  if (recent.items.length === 0) {
+    return (
+      <Empty className="gap-2 px-6 py-7">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuBellOff />
+          </EmptyMedia>
+          <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
+          <EmptyDescription className="text-label">
+            {t('emptyDescription')}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  return <NotificationItems items={recent.items} onNavigate={onNavigate} />;
+};
+
+const NotificationItems = ({
+  items,
+  onNavigate,
+}: {
+  items: NotificationEncoded[];
+  onNavigate: () => void;
+}) => {
+  const markRead = trpc.notifications.markRead.useMutation();
+
+  return (
+    <ul className="flex max-h-96 flex-col overflow-y-auto">
+      {items.map((notification) => (
+        <NotificationRow
+          key={notification.id}
+          notification={notification}
+          onOpen={() => {
+            if (!notification.readAt) {
+              markRead.mutate({ ids: [notification.id] });
+            }
+            onNavigate();
+          }}
+        />
+      ))}
+    </ul>
   );
 };
 
