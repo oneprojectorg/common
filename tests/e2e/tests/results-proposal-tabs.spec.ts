@@ -152,14 +152,11 @@ test.describe('Results screen proposal tabs', () => {
     await expect(myRejected).toBeHidden();
     await expect(theirRejected).toBeHidden();
 
-    // The tabs pin the audience axis here, so the select is the status axis
+    // The tabs pin the audience axis here, so the sheet holds the status axis
     // only — the same two controls as the current-phase screen.
     await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
     await authenticatedPage
-      .getByRole('combobox', { name: 'Filter by status' })
-      .click();
-    await authenticatedPage
-      .getByRole('option', { name: 'Not advanced' })
+      .getByRole('radio', { name: 'Not advanced' })
       .click();
     await authenticatedPage.keyboard.press('Escape');
 
@@ -195,10 +192,7 @@ test.describe('Results screen proposal tabs', () => {
     });
     await resultsTabs.getByRole('tab', { name: 'All proposals' }).click();
     await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
-    await authenticatedPage
-      .getByRole('combobox', { name: 'Filter by status' })
-      .click();
-    await authenticatedPage.getByRole('option', { name: 'Liked' }).click();
+    await authenticatedPage.getByRole('radio', { name: 'Liked' }).click();
     await authenticatedPage.keyboard.press('Escape');
 
     await expect(

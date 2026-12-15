@@ -148,29 +148,24 @@ test.describe('Proposal filter tabs', () => {
     });
     await expect(filterTabs.getByRole('tab')).toHaveCount(2);
 
-    // The status axis is its own select, in the filter sheet.
+    // The status axis is its own section of the filter sheet.
     await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
-    const statusSelect = authenticatedPage.getByRole('combobox', {
+    const statusOptions = authenticatedPage.getByRole('radiogroup', {
       name: 'Filter by status',
     });
-    await expect(statusSelect).toBeVisible();
+    await expect(statusOptions).toBeVisible();
 
-    await statusSelect.click();
     // Status only: the tabs own who the proposals belong to, so that question
     // must not also be answerable here.
     await expect(
-      authenticatedPage.getByRole('option', { name: 'Not advanced' }),
+      statusOptions.getByRole('radio', { name: 'Not advanced' }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('option', { name: 'Liked' }),
+      statusOptions.getByRole('radio', { name: 'Liked' }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('option', { name: 'My proposals' }),
+      statusOptions.getByRole('radio', { name: 'My proposals' }),
     ).toHaveCount(0);
-    await authenticatedPage.keyboard.press('Escape');
-    await expect(
-      authenticatedPage.getByRole('option', { name: 'Not advanced' }),
-    ).toBeHidden();
     await authenticatedPage.keyboard.press('Escape');
     await expect(
       authenticatedPage.getByRole('dialog', { name: 'Filter proposals' }),
@@ -270,10 +265,7 @@ test.describe('Proposal filter tabs', () => {
 
     await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
     await authenticatedPage
-      .getByRole('combobox', { name: 'Filter by status' })
-      .click();
-    await authenticatedPage
-      .getByRole('option', { name: 'Not advanced' })
+      .getByRole('radio', { name: 'Not advanced' })
       .click();
     await authenticatedPage.keyboard.press('Escape');
 
@@ -309,16 +301,13 @@ test.describe('Proposal filter tabs', () => {
     await expect(liked).toBeVisible({ timeout: 30_000 });
     await expect(notLiked).toBeVisible();
 
-    const statusSelect = authenticatedPage.getByRole('combobox', {
-      name: 'Filter by status',
-    });
+    const likedOption = authenticatedPage.getByRole('radio', { name: 'Liked' });
     const filterButton = authenticatedPage.getByRole('button', {
       name: /^Filter/,
     });
     await filterButton.click();
-    await statusSelect.click();
-    await authenticatedPage.getByRole('option', { name: 'Liked' }).click();
-    await expect(statusSelect).toHaveText(/Liked/);
+    await likedOption.click();
+    await expect(likedOption).toBeChecked();
     await authenticatedPage.keyboard.press('Escape');
     await expect(authenticatedPage).toHaveURL(/[?&]proposalStatus=liked(&|$)/);
     // Nothing liked yet.

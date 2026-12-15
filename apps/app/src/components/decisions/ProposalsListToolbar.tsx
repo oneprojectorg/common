@@ -1,6 +1,12 @@
 'use client';
 
 import { SEARCH_MAX_LENGTH } from '@op/common/client';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@op/sense/Accordion';
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import {
@@ -10,6 +16,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import {
   Sheet,
   SheetClose,
@@ -26,9 +33,9 @@ import { useTranslations } from '@/lib/i18n';
 
 import { SearchField } from '@/components/SearchField';
 
-import { CategoryFilterSelect } from './CategoryFilterSelect';
-import { FilterBarSelect, type FilterBarSelectControl } from './FilterBar';
+import type { FilterBarSelectControl } from './FilterBar';
 import { StickyFilterBar } from './StickyFilterBar';
+import { ALL_CATEGORIES } from './proposalFilterQuery';
 
 export interface ProposalControls {
   search: string;
@@ -155,7 +162,7 @@ const FilterSheet = ({
   | 'resultCount'
 >) => {
   const t = useTranslations('decisions.proposals');
-  const { sectionLabel, ...select } = filterSelect;
+  const { sectionLabel, ...statusFilter } = filterSelect;
 
   return (
     <Sheet>
@@ -173,26 +180,40 @@ const FilterSheet = ({
           </>
         )}
       </SheetTrigger>
-      <SheetContent side="inline-end" className="w-full sm:max-w-sm">
-        <SheetHeader>
+      <SheetContent side="inline-end" className="w-full gap-0 sm:max-w-sm">
+        <SheetHeader className="border-b">
           <SheetTitle>{t('filterProposalsLabel')}</SheetTitle>
         </SheetHeader>
-        <div className="flex flex-col gap-6 overflow-y-auto px-6">
-          <FilterSection label={sectionLabel}>
-            <FilterBarSelect {...select} className="w-full" />
-          </FilterSection>
-          <FilterSection label={t('categorySectionLabel')}>
-            <CategoryFilterSelect
-              className="w-full"
-              categories={controls.categories}
-              selectedCategory={controls.selectedCategory}
-              onSelectCategory={controls.setSelectedCategory}
-            />
-          </FilterSection>
-        </div>
+        <Accordion
+          multiple
+          defaultValue={['status', 'category']}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
+          <FilterSection
+            value="status"
+            title={sectionLabel}
+            filter={statusFilter}
+          />
+          <FilterSection
+            value="category"
+            title={t('categorySectionLabel')}
+            filter={{
+              label: t('filterByCategoryLabel'),
+              value: controls.selectedCategory,
+              onChange: controls.setSelectedCategory,
+              items: [
+                { id: ALL_CATEGORIES, label: t('allCategoriesOption') },
+                ...controls.categories.map((category) => ({
+                  id: category.id,
+                  label: <bdi>{category.name}</bdi>,
+                })),
+              ],
+            }}
+          />
+        </Accordion>
         <SheetFooter className="flex-row items-center justify-between">
           <Button
-            variant="ghost"
+            variant="link"
             disabled={activeFilterCount === 0}
             onClick={onClearFilters}
           >
@@ -207,20 +228,41 @@ const FilterSheet = ({
   );
 };
 
-// The select carries the accessible name; the visible label only repeats it.
 const FilterSection = ({
-  label,
-  children,
+  value,
+  title,
+  filter,
 }: {
-  label: string;
-  children: ReactNode;
+  value: string;
+  title: string;
+  filter: FilterBarSelectControl;
 }) => (
-  <div className="flex flex-col gap-2">
-    <span aria-hidden className="text-label font-medium">
-      {label}
-    </span>
-    {children}
-  </div>
+  <AccordionItem value={value} className="px-6">
+    <AccordionTrigger>{title}</AccordionTrigger>
+    <AccordionContent className="pb-4">
+      <RadioGroup
+        aria-label={filter.label}
+        value={filter.value}
+        onValueChange={(next) => {
+          const selected = filter.items.find((item) => item.id === next);
+          if (selected) {
+            filter.onChange(selected.id);
+          }
+        }}
+        className="gap-0"
+      >
+        {filter.items.map((item) => (
+          <label
+            key={item.id}
+            className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-2 hover:bg-muted"
+          >
+            <RadioGroupItem value={item.id} disabled={item.isDisabled} />
+            <span className="min-w-0">{item.label}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    </AccordionContent>
+  </AccordionItem>
 );
 
 const SortMenu = ({
