@@ -45,7 +45,7 @@ export function DevelopAdminExportAction({
   // Above the flag check for the rules of hooks; it reads nothing until a run starts.
   const run = useExportProposalsRun({
     processInstanceId,
-    input: getDevelopExportInput({ selection }),
+    input: getDevelopExportInput({ selection, phaseId }),
   });
   const isRunInProgress = isExportRunInProgress(run);
 

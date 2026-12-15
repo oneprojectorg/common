@@ -16,7 +16,7 @@ import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSu
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
 import { ExportProposalsReviewStepSuspense } from './ExportProposalsReviewStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
-import type { ProposalExportScope } from './proposalExportScope';
+import type { ProposalExportScope } from './proposals/proposalExportScope';
 import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
 import {
   type ExportProposalsRunState,

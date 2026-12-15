@@ -13,8 +13,10 @@ vi.mock('@op/logging', () => ({
 // completeness.
 vi.mock('../listProposals', () => ({ listProposals: vi.fn() }));
 
+import { EXPORT_MAX_ROWS } from '@op/core/decisions';
+
 import { listProposals } from '../listProposals';
-import { EXPORT_MAX_ROWS, EXPORT_PAGE_SIZE } from './constants';
+import { EXPORT_PAGE_SIZE } from './constants';
 import { listProposalsForExport } from './listProposalsForExport';
 
 const PROCESS_INSTANCE_ID = '22222222-2222-4222-8222-222222222222';
@@ -46,6 +48,7 @@ const givenPages = (
 const fetch = () =>
   listProposalsForExport({
     processInstanceId: PROCESS_INSTANCE_ID,
+    scope: { type: 'phase', phaseId: 'submission' },
     userId: AUTH_USER_ID,
   });
 
@@ -119,6 +122,31 @@ describe('listProposalsForExport', () => {
         user: { id: AUTH_USER_ID },
       }),
     );
+  });
+
+  it('reads the phase of a phase scope and only the ids of a proposals scope', async () => {
+    const readInput = async (
+      scope: Parameters<typeof listProposalsForExport>[0]['scope'],
+    ) => {
+      givenPages([{ proposals: rows(1), total: 1 }]);
+      await listProposalsForExport({
+        processInstanceId: PROCESS_INSTANCE_ID,
+        scope,
+        userId: AUTH_USER_ID,
+      });
+      return vi.mocked(listProposals).mock.calls[0]?.[0].input;
+    };
+
+    const phaseRead = await readInput({ type: 'phase', phaseId: 'submission' });
+    expect(phaseRead).toMatchObject({ phaseId: 'submission' });
+    expect(phaseRead?.proposalIds).toBeUndefined();
+
+    const idsRead = await readInput({
+      type: 'proposals',
+      proposalIds: ['proposal-0'],
+    });
+    expect(idsRead).toMatchObject({ proposalIds: ['proposal-0'] });
+    expect(idsRead?.phaseId).toBeUndefined();
   });
 
   describe('page boundaries', () => {

@@ -40,7 +40,7 @@ import { ExportTruncationNotice } from './ExportProposalsRunAction';
 import type {
   ProposalExportScope,
   ProposalExportScopeChoice,
-} from './proposalExportScope';
+} from './proposals/proposalExportScope';
 import {
   type ExportProposalsRunState,
   isExportRunInProgress,

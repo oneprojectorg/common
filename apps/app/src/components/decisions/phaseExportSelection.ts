@@ -7,7 +7,7 @@ import {
   DEFAULT_PROPOSAL_EXPORT_SCOPE,
   type ProposalExportScope,
   getProposalScopeInput,
-} from './proposalExportScope';
+} from './proposals/proposalExportScope';
 import type { ExportProposalsRunInput } from './useExportProposalsRun';
 
 export interface PhaseExportSelection {
@@ -33,11 +33,13 @@ export const DEFAULT_REVIEW_PHASE_EXPORT_SELECTION: ReviewPhaseExportSelection =
 // Leaving `reviewFields` out exports every review, and this dialog offers none.
 export function getPhaseExportInput({
   selection,
+  phaseId,
 }: {
   selection: PhaseExportSelection;
+  phaseId: string;
 }): ExportProposalsRunInput {
   return {
-    ...getProposalScopeInput(selection.proposalScope),
+    ...getProposalScopeInput({ scope: selection.proposalScope, phaseId }),
     proposalFields: getChosenProposalFields(selection),
     reviewFields: [],
   };
@@ -45,11 +47,13 @@ export function getPhaseExportInput({
 
 export function getReviewPhaseExportInput({
   selection,
+  phaseId,
 }: {
   selection: ReviewPhaseExportSelection;
+  phaseId: string;
 }): ExportProposalsRunInput {
   const input = {
-    ...getProposalScopeInput(selection.proposalScope),
+    ...getProposalScopeInput({ scope: selection.proposalScope, phaseId }),
     proposalFields: getChosenProposalFields(selection),
   };
 

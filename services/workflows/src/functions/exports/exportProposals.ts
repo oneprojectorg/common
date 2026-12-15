@@ -28,7 +28,7 @@ export const exportProposals = inngest.createFunction(
     const {
       exportId,
       processInstanceId,
-      proposalIds,
+      scope,
       userId,
       format,
       reviewFields,
@@ -65,13 +65,12 @@ export const exportProposals = inngest.createFunction(
             }
             const appUrl = OPURLConfig('APP').ENV_URL;
 
-            // Unfiltered on purpose: every non-draft proposal in the current
-            // phase, so every admin gets the same file. `proposalIds` replaces
-            // that set with the listed proposals.
+            // No list filters on purpose: the same scope gives every admin the
+            // same file.
             const { proposals, total, truncated } =
               await listProposalsForExport({
                 processInstanceId,
-                proposalIds,
+                scope,
                 userId,
               });
 

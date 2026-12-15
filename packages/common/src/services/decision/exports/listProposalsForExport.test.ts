@@ -1,5 +1,6 @@
 import {
   TestDecisionsDataManager,
+  schemaWithPipeline,
   schemaWithoutPipeline,
 } from '@op/common/testing';
 import { ProcessStatus, ProposalStatus } from '@op/db/schema';
@@ -47,16 +48,20 @@ describe.concurrent('listProposalsForExport', () => {
         }),
       ]);
 
-    const listForExport = (proposalIds?: string[]) =>
+    const listPicked = (proposalIds: string[]) =>
       listProposalsForExport({
         processInstanceId,
-        proposalIds,
+        scope: { type: 'proposals', proposalIds },
         userId: setup.user.id,
       });
 
     const [all, picked] = await Promise.all([
-      listForExport(),
-      listForExport([third.id, draft.id, first.id, otherInstanceProposal.id]),
+      listProposalsForExport({
+        processInstanceId,
+        scope: { type: 'phase', phaseId: 'submission' },
+        userId: setup.user.id,
+      }),
+      listPicked([third.id, draft.id, first.id, otherInstanceProposal.id]),
     ]);
 
     const allIds = all.proposals.map((proposal) => proposal.id);
@@ -68,5 +73,57 @@ describe.concurrent('listProposalsForExport', () => {
     );
     expect(picked.total).toBe(2);
     expect(picked.truncated).toBe(false);
+  });
+
+  it('keeps the proposals of the phase it names, not of the current phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+
+    const submitted = await Promise.all(
+      ['First', 'Second', 'Third'].map((title) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId,
+          proposalData: { title: `${title} ${task.id}` },
+          status: ProposalStatus.SUBMITTED,
+        }),
+      ),
+    );
+    // The pipeline keeps two of the three proposals for the review phase.
+    const advanced = await testData.advancePhase({
+      instanceId: processInstanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'review',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+
+    const listPhase = (phaseId: string) =>
+      listProposalsForExport({
+        processInstanceId,
+        scope: { type: 'phase', phaseId },
+        userId: setup.user.id,
+      });
+    const [submission, review] = await Promise.all([
+      listPhase('submission'),
+      listPhase('review'),
+    ]);
+
+    const submissionIds = submission.proposals.map((proposal) => proposal.id);
+    expect([...submissionIds].sort()).toEqual(
+      submitted.map((proposal) => proposal.id).sort(),
+    );
+    expect(review.total).toBe(2);
+    expect(
+      review.proposals.every((proposal) => submissionIds.includes(proposal.id)),
+    ).toBe(true);
   });
 });

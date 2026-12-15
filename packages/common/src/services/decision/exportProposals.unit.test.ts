@@ -17,11 +17,19 @@ vi.mock('../assert', () => ({
   assertProfileAccess: vi.fn(),
 }));
 
+vi.mock('./instancePhases', () => ({
+  getPhases: vi.fn(async () => [
+    { phaseId: 'submission' },
+    { phaseId: 'review' },
+  ]),
+}));
+
 import { setWithStatus } from '@op/cache';
 import { db } from '@op/db/client';
 import { Events, event } from '@op/events';
 import type { User } from '@op/supabase/lib';
 
+import { ValidationError } from '../../utils';
 import { exportProposals } from './exportProposals';
 
 const INSTANCE_ID = '22222222-2222-4222-8222-222222222222';
@@ -39,7 +47,9 @@ beforeEach(() => {
   vi.mocked(db.select).mockReturnValue({
     from: () => ({
       where: () => ({
-        limit: async () => [{ profileId: PROFILE_ID }],
+        limit: async () => [
+          { id: INSTANCE_ID, profileId: PROFILE_ID, instanceData: {} },
+        ],
       }),
     }),
   } as never);
@@ -51,6 +61,7 @@ const requestExport = () =>
   exportProposals({
     input: {
       processInstanceId: INSTANCE_ID,
+      scope: { type: 'phase', phaseId: 'submission' },
       format: 'csv',
       reviewFields: [{ key: 'feasible', phaseId: 'review' }],
     },
@@ -67,7 +78,7 @@ describe('exportProposals request', () => {
   // The payload is asserted whole rather than by naming keys that should be
   // absent: a filter put back by way of a spread adds a key nobody thought to
   // write a test for, and only an exact match notices that.
-  it('tells the job which instance and review fields, and nothing about the caller', async () => {
+  it('tells the job which instance, scope and review fields, and nothing about the caller', async () => {
     const { exportId } = await requestExport();
 
     const [payload] = sendEvent.mock.calls[0] as [
@@ -78,6 +89,7 @@ describe('exportProposals request', () => {
     expect(payload.data).toEqual({
       exportId,
       processInstanceId: INSTANCE_ID,
+      scope: { type: 'phase', phaseId: 'submission' },
       userId: AUTH_USER_ID,
       format: 'csv',
       reviewFields: [{ key: 'feasible', phaseId: 'review' }],
@@ -88,7 +100,11 @@ describe('exportProposals request', () => {
   // job must not receive an empty list in place of an absent one.
   it('leaves the review fields absent when the request names none', async () => {
     await exportProposals({
-      input: { processInstanceId: INSTANCE_ID, format: 'csv' },
+      input: {
+        processInstanceId: INSTANCE_ID,
+        scope: { type: 'proposals', proposalIds: [PROFILE_ID] },
+        format: 'csv',
+      },
       user,
     });
 
@@ -97,6 +113,24 @@ describe('exportProposals request', () => {
     ];
 
     expect(payload.data.reviewFields).toBeUndefined();
+  });
+});
+
+describe('exportProposals scope', () => {
+  it('rejects a phase that is not a phase of the process and starts no job', async () => {
+    await expect(
+      exportProposals({
+        input: {
+          processInstanceId: INSTANCE_ID,
+          scope: { type: 'phase', phaseId: 'other-process-phase' },
+          format: 'csv',
+        },
+        user,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    expect(setWithStatus).not.toHaveBeenCalled();
+    expect(sendEvent).not.toHaveBeenCalled();
   });
 });
 
