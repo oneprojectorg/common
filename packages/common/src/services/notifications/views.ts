@@ -12,6 +12,7 @@ export const PROPOSAL_MERGED = 'proposal/merged';
 export const REVISION_SUBMITTED = 'review/proposal-revision-submitted';
 export const PROPOSAL_REJECTED = 'proposal/rejected';
 export const PROPOSAL_SUBMITTED = 'proposal/submitted';
+export const REVIEW_REMINDER = 'review/reminder-requested';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -63,6 +64,12 @@ export const getDecisionUpdatesPath = ({
 }: {
   decisionSlug: string;
 }): string => `/decisions/${decisionSlug}?panel=updates`;
+
+export const getDecisionCurrentPath = ({
+  decisionSlug,
+}: {
+  decisionSlug: string;
+}): string => `/decisions/${decisionSlug}/current`;
 
 export const postCommentSnapshotSchema = z.object({
   commenterName: z.string(),
@@ -148,6 +155,16 @@ export const proposalSubmissionSnapshotSchema = z.object({
 
 export type ProposalSubmissionSnapshot = z.infer<
   typeof proposalSubmissionSnapshotSchema
+>;
+
+export const reviewReminderSnapshotSchema = z.object({
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  remainingCount: z.number().int(),
+});
+
+export type ReviewReminderSnapshot = z.infer<
+  typeof reviewReminderSnapshotSchema
 >;
 
 // A post in an organization thread opens at the thread's root post.
@@ -247,6 +264,11 @@ const notificationViews: Record<string, NotificationView> = {
       decisionSlug
         ? getProposalPath({ decisionSlug, proposalProfileId })
         : null,
+  ),
+  [REVIEW_REMINDER]: defineView(
+    reviewReminderSnapshotSchema,
+    ({ decisionSlug }) =>
+      decisionSlug ? getDecisionCurrentPath({ decisionSlug }) : null,
   ),
 };
 

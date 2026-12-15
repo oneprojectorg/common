@@ -7,6 +7,7 @@ export interface ResolveNotificationsInput {
   verb: string;
   objectType: string;
   objectIds: ReadonlyArray<string>;
+  targetIds?: ReadonlyArray<string>;
 }
 
 export const resolveNotifications = async ({
@@ -14,11 +15,12 @@ export const resolveNotifications = async ({
   verb,
   objectType,
   objectIds,
+  targetIds,
 }: ResolveNotificationsInput): Promise<{
   resolved: number;
   authUserIds: string[];
 }> => {
-  if (objectIds.length === 0) {
+  if (objectIds.length === 0 || targetIds?.length === 0) {
     return { resolved: 0, authUserIds: [] };
   }
 
@@ -42,6 +44,9 @@ export const resolveNotifications = async ({
                 eq(activities.verb, verb),
                 eq(activities.objectType, objectType),
                 inArray(activities.objectId, [...objectIds]),
+                targetIds
+                  ? inArray(activities.targetId, [...targetIds])
+                  : undefined,
               ),
             ),
         ),
