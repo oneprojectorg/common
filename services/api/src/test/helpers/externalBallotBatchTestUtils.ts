@@ -86,6 +86,11 @@ export function buildBallotSchema({
       },
       advancement: { method: 'manual' as const, needsApproval: false },
     },
+    // Selects the proposals that leave the phase; no ballot states its budget.
+    selectionPipeline: {
+      version: '1.0.0',
+      blocks: [{ id: 'fit', type: 'budget' as const, budget: 400_000 }],
+    },
   };
 
   return {

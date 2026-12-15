@@ -40,7 +40,7 @@ export const writeExternalBallotBatch = async ({
 
   if (!parsed.success) {
     throw new ValidationError(
-      'The ballot of this voting phase cannot be issued: its rules or proposals give a ballot that is not valid.',
+      'The ballot of this phase cannot be issued: its rules or proposals give a ballot that is not valid.',
     );
   }
 

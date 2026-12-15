@@ -8,7 +8,7 @@ const EXTERNAL_BALLOT_BLOCKER_MESSAGES: Record<ExternalBallotBlocker, string> =
     not_enabled:
       'The current phase does not allow external ballots. Turn them on in the phase rules.',
     selection_unconfirmed:
-      'The selection into the current phase awaits approval. Confirm it before issuing an external ballot.',
+      'The selection into the current phase is not confirmed. Confirm or publish it before issuing an external ballot.',
     no_proposals: 'This ballot has no proposals to issue.',
   };
 
