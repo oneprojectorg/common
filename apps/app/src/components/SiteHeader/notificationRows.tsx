@@ -95,17 +95,13 @@ const ProposalCommentRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <>
-      <span className="text-label">
-        {t.rich('proposalCommentSummary', {
-          commenterName: snapshot.commenterName,
-          proposalTitle: snapshot.proposalTitle,
-          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        })}
-      </span>
-      <Excerpt text={snapshot.commentExcerpt} />
-    </>
+    <RowText
+      subject={snapshot.commenterName}
+      description={t.rich('proposalCommentDescription', {
+        proposalTitle: snapshot.proposalTitle,
+        title: emphasize,
+      })}
+    />
   );
 };
 
@@ -120,15 +116,10 @@ const PostCommentRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <>
-      <span className="text-label">
-        {t.rich('postCommentSummary', {
-          commenterName: snapshot.commenterName,
-          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        })}
-      </span>
-      <Excerpt text={snapshot.commentExcerpt} />
-    </>
+    <RowText
+      subject={snapshot.commenterName}
+      description={t('postCommentDescription')}
+    />
   );
 };
 
@@ -141,21 +132,16 @@ const PostReactionRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
-  const message =
-    snapshot.reactionType === 'like'
-      ? 'postLikedSummary'
-      : 'postReactedSummary';
 
   return (
-    <>
-      <span className="text-label">
-        {t.rich(message, {
-          reactorName: snapshot.reactorName,
-          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        })}
-      </span>
-      <Excerpt text={snapshot.postExcerpt} />
-    </>
+    <RowText
+      subject={snapshot.reactorName}
+      description={t(
+        snapshot.reactionType === 'like'
+          ? 'postLikedDescription'
+          : 'postReactedDescription',
+      )}
+    />
   );
 };
 
@@ -170,38 +156,28 @@ const RevisionRequestRow = ({
   resolved: boolean;
 }) => {
   const t = useTranslations('notifications');
-  const title = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   if (resolved) {
     return (
-      <span className="text-label">
+      <Sentence>
         {t.rich('revisionResubmittedSummary', {
           proposalTitle: snapshot.proposalTitle,
-          title,
+          title: emphasize,
         })}
-      </span>
+      </Sentence>
     );
   }
 
   return (
     <>
-      <span className="text-label">
-        {t.rich('revisionRequestedSummary', {
-          proposalTitle: snapshot.proposalTitle,
-          title,
+      <RowText
+        subject={snapshot.proposalTitle}
+        description={t.rich('revisionRequestedDescription', {
+          processName: snapshot.processName,
+          process: emphasize,
         })}
-      </span>
-      <Excerpt text={snapshot.requestExcerpt} />
-      <span
-        className={cn(
-          buttonVariants({ variant: 'outline', size: 'sm' }),
-          'self-start',
-        )}
-      >
-        {t('reviseProposalAction')}
-      </span>
+      />
+      <RowAction>{t('reviseProposalAction')}</RowAction>
     </>
   );
 };
@@ -217,39 +193,28 @@ const RevisionSubmittedRow = ({
   resolved: boolean;
 }) => {
   const t = useTranslations('notifications');
-  const title = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   if (resolved) {
     return (
-      <span className="text-label">
+      <Sentence>
         {t.rich('proposalReviewedSummary', {
           proposalTitle: snapshot.proposalTitle,
-          title,
+          title: emphasize,
         })}
-      </span>
+      </Sentence>
     );
   }
 
   return (
     <>
-      <span className="text-label">
-        {t.rich('revisionSubmittedSummary', {
-          authorName: snapshot.authorName,
+      <RowText
+        subject={snapshot.authorName}
+        description={t.rich('revisionSubmittedDescription', {
           proposalTitle: snapshot.proposalTitle,
-          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-          title,
+          title: emphasize,
         })}
-      </span>
-      <span
-        className={cn(
-          buttonVariants({ variant: 'outline', size: 'sm' }),
-          'self-start',
-        )}
-      >
-        {t('reviewAgainAction')}
-      </span>
+      />
+      <RowAction>{t('reviewAgainAction')}</RowAction>
     </>
   );
 };
@@ -263,20 +228,17 @@ const ProposalMergedRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
-  const message =
-    snapshot.audience === 'source'
-      ? 'proposalMergedSummary'
-      : 'proposalMergedIntoYoursSummary';
 
   return (
-    <span className="text-label">
-      {t.rich(message, {
-        sourceTitle: snapshot.sourceTitle,
-        targetTitle: snapshot.targetTitle,
-        source: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        target: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-      })}
-    </span>
+    <RowText
+      subject={snapshot.sourceTitle}
+      description={t.rich(
+        snapshot.audience === 'source'
+          ? 'proposalMergedDescription'
+          : 'proposalMergedIntoYoursDescription',
+        { targetTitle: snapshot.targetTitle, target: emphasize },
+      )}
+    />
   );
 };
 
@@ -299,16 +261,16 @@ const ProposalRejectedRow = ({
 
   return (
     <>
-      <span className="text-label">
-        {t.rich('proposalRejectedSummary', {
-          proposalTitle: snapshot.proposalTitle,
-          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      <RowText
+        subject={snapshot.proposalTitle}
+        description={t.rich('proposalRejectedDescription', {
+          processName: snapshot.processName,
+          process: emphasize,
         })}
-      </span>
-      <span className="text-label text-muted-foreground">
+      />
+      <p className="text-label text-muted-foreground">
         {t(REJECTION_REASON_KEYS[snapshot.reason])}
-      </span>
-      {snapshot.noteExcerpt ? <Excerpt text={snapshot.noteExcerpt} /> : null}
+      </p>
     </>
   );
 };
@@ -324,14 +286,13 @@ const ProposalSubmittedRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <span className="text-label">
-      {t.rich('proposalSubmittedSummary', {
-        proposalTitle: snapshot.proposalTitle,
+    <RowText
+      subject={snapshot.proposalTitle}
+      description={t.rich('proposalSubmittedDescription', {
         processName: snapshot.processName,
-        title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        process: emphasize,
       })}
-    </span>
+    />
   );
 };
 
@@ -346,38 +307,27 @@ const ReviewReminderRow = ({
   resolved: boolean;
 }) => {
   const t = useTranslations('notifications');
-  const process = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   if (resolved) {
     return (
-      <span className="text-label">
+      <Sentence>
         {t.rich('reviewsFinishedSummary', {
           processName: snapshot.processName,
-          process,
+          process: emphasize,
         })}
-      </span>
+      </Sentence>
     );
   }
 
   return (
     <>
-      <span className="text-label">
-        {t.rich('reviewsLeftSummary', {
+      <RowText
+        subject={snapshot.processName}
+        description={t('reviewsLeftDescription', {
           remainingCount: snapshot.remainingCount,
-          processName: snapshot.processName,
-          process,
         })}
-      </span>
-      <span
-        className={cn(
-          buttonVariants({ variant: 'outline', size: 'sm' }),
-          'self-start',
-        )}
-      >
-        {t('finishReviewsAction')}
-      </span>
+      />
+      <RowAction>{t('finishReviewsAction')}</RowAction>
     </>
   );
 };
@@ -393,17 +343,13 @@ const DecisionUpdatePostedRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <>
-      <span className="text-label">
-        {t.rich('decisionUpdatePostedSummary', {
-          authorName: snapshot.authorName,
-          processName: snapshot.processName,
-          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-          process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        })}
-      </span>
-      <Excerpt text={snapshot.updateExcerpt} />
-    </>
+    <RowText
+      subject={snapshot.processName}
+      description={t.rich('decisionUpdatePostedDescription', {
+        authorName: snapshot.authorName,
+        name: emphasize,
+      })}
+    />
   );
 };
 
@@ -418,16 +364,15 @@ const PhaseTransitionedRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <span className="text-label">
-      {t.rich('phaseTransitionedSummary', {
-        processName: snapshot.processName,
+    <RowText
+      subject={snapshot.processName}
+      description={t.rich('phaseTransitionedDescription', {
         fromPhaseName: snapshot.fromPhaseName,
         toPhaseName: snapshot.toPhaseName,
-        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
         from: (chunks) => <bdi>{chunks}</bdi>,
-        to: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        to: emphasize,
       })}
-    </span>
+    />
   );
 };
 
@@ -442,16 +387,15 @@ const ProposalAdvancedRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <span className="text-label">
-      {t.rich('proposalAdvancedSummary', {
-        proposalTitle: snapshot.proposalTitle,
+    <RowText
+      subject={snapshot.proposalTitle}
+      description={t.rich('proposalAdvancedDescription', {
         phaseName: snapshot.phaseName,
         processName: snapshot.processName,
-        title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        phase: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        phase: emphasize,
+        process: emphasize,
       })}
-    </span>
+    />
   );
 };
 
@@ -466,12 +410,10 @@ const ResultsAnnouncedRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <span className="text-label">
-      {t.rich('resultsAnnouncedSummary', {
-        processName: snapshot.processName,
-        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-      })}
-    </span>
+    <RowText
+      subject={snapshot.processName}
+      description={t('resultsAnnouncedDescription')}
+    />
   );
 };
 
@@ -485,28 +427,26 @@ const ProposalResultRow = ({
 }) => {
   const t = useTranslations('notifications');
   const format = useFormatter();
-  const tags = {
-    proposalTitle: snapshot.proposalTitle,
-    processName: snapshot.processName,
-    title: (chunks: ReactNode) => <bdi className="font-medium">{chunks}</bdi>,
-    process: (chunks: ReactNode) => <bdi className="font-medium">{chunks}</bdi>,
-  };
+  const tags = { processName: snapshot.processName, process: emphasize };
 
   return (
-    <span className="text-label">
-      {snapshot.outcome === 'notSelected'
-        ? t.rich('proposalNotSelectedSummary', tags)
-        : snapshot.amount === null
-          ? t.rich('proposalSelectedSummary', tags)
-          : t.rich('proposalSelectedAwardSummary', {
-              ...tags,
-              amount: format.number(snapshot.amount, {
-                style: 'currency',
-                currency: snapshot.currency,
-                minimumFractionDigits: 0,
-              }),
-            })}
-    </span>
+    <RowText
+      subject={snapshot.proposalTitle}
+      description={
+        snapshot.outcome === 'notSelected'
+          ? t.rich('proposalNotSelectedDescription', tags)
+          : snapshot.amount === null
+            ? t.rich('proposalSelectedDescription', tags)
+            : t.rich('proposalSelectedAwardDescription', {
+                ...tags,
+                amount: format.number(snapshot.amount, {
+                  style: 'currency',
+                  currency: snapshot.currency,
+                  minimumFractionDigits: 0,
+                }),
+              })
+      }
+    />
   );
 };
 
@@ -534,12 +474,17 @@ const ContentFlaggedRow = ({
   const t = useTranslations('notifications');
 
   return (
-    <>
-      <span className="text-label">
-        {t(FLAGGED_SUMMARY_KEYS[snapshot.contentType])}
-      </span>
-      {snapshot.label ? <Excerpt text={snapshot.label} /> : null}
-    </>
+    <RowText
+      subject={t('moderationSubject')}
+      description={
+        snapshot.contentType === 'proposal' && snapshot.label
+          ? t.rich('proposalFlaggedTitledSummary', {
+              proposalTitle: snapshot.label,
+              title: emphasize,
+            })
+          : t(FLAGGED_SUMMARY_KEYS[snapshot.contentType])
+      }
+    />
   );
 };
 
@@ -552,19 +497,15 @@ const ProposalFollowedRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
-  const name = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   return (
-    <span className="text-label">
-      {t.rich('proposalFollowedSummary', {
-        followerName: snapshot.followerName,
+    <RowText
+      subject={snapshot.followerName}
+      description={t.rich('proposalFollowedDescription', {
         proposalTitle: snapshot.proposalTitle,
-        name,
-        title: name,
+        title: emphasize,
       })}
-    </span>
+    />
   );
 };
 
@@ -577,24 +518,19 @@ const ProfileFollowedRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
-  const name = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   return (
-    <span className="text-label">
-      {snapshot.followedOrgName === null
-        ? t.rich('profileFollowedSummary', {
-            followerName: snapshot.followerName,
-            name,
-          })
-        : t.rich('profileFollowedOrgSummary', {
-            followerName: snapshot.followerName,
-            orgName: snapshot.followedOrgName,
-            name,
-            org: name,
-          })}
-    </span>
+    <RowText
+      subject={snapshot.followerName}
+      description={
+        snapshot.followedOrgName === null
+          ? t('profileFollowedDescription')
+          : t.rich('profileFollowedOrgDescription', {
+              orgName: snapshot.followedOrgName,
+              org: emphasize,
+            })
+      }
+    />
   );
 };
 
@@ -607,19 +543,15 @@ const DecisionJoinedRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
-  const name = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   return (
-    <span className="text-label">
-      {t.rich('decisionJoinedSummary', {
-        joinerName: snapshot.joinerName,
+    <RowText
+      subject={snapshot.joinerName}
+      description={t.rich('decisionJoinedDescription', {
         processName: snapshot.processName,
-        name,
-        process: name,
+        process: emphasize,
       })}
-    </span>
+    />
   );
 };
 
@@ -640,9 +572,6 @@ const ProfileInviteRow = ({
   const declineInvite = trpc.profile.declineInvite.useMutation();
   const [answer, setAnswer] = useState<'accepted' | 'declined' | null>(null);
   const [isFresh, setIsFresh] = useState(false);
-  const name = (chunks: ReactNode) => (
-    <bdi className="font-medium">{chunks}</bdi>
-  );
 
   useEffect(() => {
     if (!isFresh) {
@@ -654,14 +583,16 @@ const ProfileInviteRow = ({
 
   if (answer) {
     return (
-      <span aria-live="polite" className="text-label" data-fresh={isFresh}>
-        {t.rich(
-          answer === 'accepted'
-            ? 'inviteAcceptedSummary'
-            : 'inviteDeclinedSummary',
-          { profileName: snapshot.profileName, profile: name },
-        )}
-      </span>
+      <div aria-live="polite" data-fresh={isFresh}>
+        <p className="text-label">
+          {t.rich(
+            answer === 'accepted'
+              ? 'inviteAcceptedSummary'
+              : 'inviteDeclinedSummary',
+            { profileName: snapshot.profileName, profile: emphasize },
+          )}
+        </p>
+      </div>
     );
   }
 
@@ -669,15 +600,14 @@ const ProfileInviteRow = ({
   const input = { inviteId: snapshot.inviteId };
 
   return (
-    <span aria-live="polite" className="flex flex-col gap-1">
-      <span className="text-label">
-        {t.rich('profileInvitedSummary', {
-          inviterName: snapshot.inviterName,
+    <div aria-live="polite" className="flex flex-col gap-1">
+      <RowText
+        subject={snapshot.inviterName}
+        description={t.rich('profileInvitedDescription', {
           profileName: snapshot.profileName,
-          inviter: name,
-          profile: name,
+          profile: emphasize,
         })}
-      </span>
+      />
       {!resolved && (
         <span className="flex gap-2">
           <Button
@@ -720,15 +650,40 @@ const ProfileInviteRow = ({
           </Button>
         </span>
       )}
-    </span>
+    </div>
   );
 };
 
-const Excerpt = ({ text }: { text: string }) => (
+const RowText = ({
+  subject,
+  description,
+}: {
+  subject: ReactNode;
+  description: ReactNode;
+}) => (
+  <>
+    <p className="text-label font-medium text-foreground">
+      <bdi>{subject}</bdi>
+    </p>
+    <p className="text-label text-muted-foreground">{description}</p>
+  </>
+);
+
+const Sentence = ({ children }: { children: ReactNode }) => (
+  <p className="text-label">{children}</p>
+);
+
+const RowAction = ({ children }: { children: ReactNode }) => (
   <span
-    dir="auto"
-    className="line-clamp-2 text-label text-muted-foreground ltr:text-left rtl:text-right"
+    className={cn(
+      buttonVariants({ variant: 'outline', size: 'sm' }),
+      'self-start',
+    )}
   >
-    {text}
+    {children}
   </span>
+);
+
+const emphasize = (chunks: ReactNode) => (
+  <bdi className="font-medium">{chunks}</bdi>
 );

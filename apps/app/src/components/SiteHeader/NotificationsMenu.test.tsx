@@ -112,6 +112,18 @@ const readNotification = (index: number) => ({
   actor: null,
 });
 
+const getRowLines = (row: HTMLElement) => {
+  const [content, time] = Array.from(row.children).slice(-2);
+  const lineParent =
+    content?.querySelector(':scope > [aria-live="polite"]') ?? content;
+  return {
+    lines: Array.from(lineParent?.children ?? []).map(
+      (line) => line.textContent,
+    ),
+    time: time?.textContent,
+  };
+};
+
 const renderMenu = () =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
@@ -350,6 +362,42 @@ describe('NotificationsMenu', () => {
     ).toBeTruthy();
   });
 
+  it('lays a row out as subject, description and time', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          readNotification(1),
+          {
+            ...readNotification(2),
+            verb: 'decision/phase-transitioned',
+            href: '/decisions/neighbourhood-fund',
+            snapshot: {
+              processName: 'Neighbourhood Fund',
+              fromPhaseName: 'Proposals',
+              toPhaseName: 'Voting',
+              decisionSlug: 'neighbourhood-fund',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const [comment, phase] = await screen.findAllByRole('link');
+    const commentRow = getRowLines(comment!);
+    expect(commentRow.lines).toEqual(['Ada', 'Commented on Proposal 1']);
+    expect(commentRow.time).toMatch(/ago|\d/);
+    expect(getRowLines(phase!).lines).toEqual([
+      'Neighbourhood Fund',
+      'Moved from Proposals to Voting',
+    ]);
+  });
+
   it('renders a proposal comment row that links to the address the server built', async () => {
     listQuery.mockReturnValue([
       {
@@ -367,8 +415,8 @@ describe('NotificationsMenu', () => {
 
     const link = await screen.findByRole('link', { name: /Proposal 1/ });
     expect(link.getAttribute('href')).toBe('/decisions/from-server/proposal/x');
-    expect(link.textContent).toContain('Ada');
-    expect(link.textContent).toContain('A comment');
+    expect(getRowLines(link).lines).toEqual(['Ada', 'Commented on Proposal 1']);
+    expect(link.textContent).not.toContain('A comment');
   });
 
   it('renders a reply row that links to the parent post', async () => {
@@ -400,10 +448,11 @@ describe('NotificationsMenu', () => {
     );
 
     const link = await screen.findByRole('link', {
-      name: /Ada commented on your post/,
+      name: /Ada\s*Commented on your post/,
     });
     expect(link.getAttribute('href')).toBe('/profile/riverside/posts/post-0');
-    expect(link.textContent).toContain('Count me in');
+    expect(getRowLines(link).lines).toEqual(['Ada', 'Commented on your post']);
+    expect(link.textContent).not.toContain('Count me in');
   });
 
   it('renders a like row and a fallback for another reaction type', async () => {
@@ -433,11 +482,11 @@ describe('NotificationsMenu', () => {
     );
 
     const liked = await screen.findByRole('link', {
-      name: /Ada liked your post/,
+      name: /Ada\s*Liked your post/,
     });
     expect(liked.getAttribute('href')).toBe('/profile/riverside/posts/post-1');
     expect(
-      screen.getByRole('link', { name: /Ada reacted to your post/ }),
+      screen.getByRole('link', { name: /Ada\s*Reacted to your post/ }),
     ).toBeTruthy();
   });
 
@@ -469,13 +518,17 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Changes requested on Shade trees/,
+      name: /Shade trees\s*Changes requested in Neighbourhood Fund/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1/edit',
     );
-    expect(row.textContent).toContain('Please add a budget.');
-    expect(row.textContent).toContain(en.notifications.reviseProposalAction);
+    expect(getRowLines(row).lines).toEqual([
+      'Shade trees',
+      'Changes requested in Neighbourhood Fund',
+      en.notifications.reviseProposalAction,
+    ]);
+    expect(row.textContent).not.toContain('Please add a budget.');
   });
 
   it('renders a resolved revision request as a confirmation without the action', async () => {
@@ -546,7 +599,7 @@ describe('NotificationsMenu', () => {
     );
 
     const open = await screen.findByRole('link', {
-      name: /Ada resubmitted Shade trees 1/,
+      name: /Ada\s*Resubmitted Shade trees 1 for your review/,
     });
     expect(open.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/reviews/assignment-1',
@@ -594,12 +647,16 @@ describe('NotificationsMenu', () => {
     );
 
     const one = await screen.findByRole('link', {
-      name: /1 review left in Fund 1/,
+      name: /Fund 1\s*1 review left/,
     });
     expect(one.getAttribute('href')).toBe('/decisions/fund-1/current');
-    expect(one.textContent).toContain(en.notifications.finishReviewsAction);
+    expect(getRowLines(one).lines).toEqual([
+      'Fund 1',
+      '1 review left',
+      en.notifications.finishReviewsAction,
+    ]);
     expect(
-      screen.getByRole('link', { name: /3 reviews left in Fund 2/ }),
+      screen.getByRole('link', { name: /Fund 2\s*3 reviews left/ }),
     ).toBeTruthy();
     const done = screen.getByRole('link', {
       name: /You finished your reviews in Fund 3/,
@@ -609,7 +666,7 @@ describe('NotificationsMenu', () => {
     );
   });
 
-  it('renders a decision update with its author and excerpt', async () => {
+  it('renders a decision update under the decision with its author', async () => {
     listQuery.mockReturnValue([
       {
         items: [
@@ -635,11 +692,16 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Ada posted an update in Neighbourhood Fund.*The ballot opens on Monday\./,
+      name: /Neighbourhood Fund\s*Ada posted an update/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund?panel=updates',
     );
+    expect(getRowLines(row).lines).toEqual([
+      'Neighbourhood Fund',
+      'Ada posted an update',
+    ]);
+    expect(row.textContent).not.toContain('The ballot opens on Monday.');
   });
 
   it('renders a phase move with the decision and both phases', async () => {
@@ -668,7 +730,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Neighbourhood Fund moved from Proposals to Voting/,
+      name: /Neighbourhood Fund\s*Moved from Proposals to Voting/,
     });
     expect(row.getAttribute('href')).toBe('/decisions/neighbourhood-fund');
   });
@@ -700,7 +762,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Shade trees advanced to Voting in Neighbourhood Fund/,
+      name: /Shade trees\s*Advanced to Voting in Neighbourhood Fund/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
@@ -732,9 +794,13 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Results are in for Neighbourhood Fund/,
+      name: /Neighbourhood Fund\s*Results are in/,
     });
     expect(row.getAttribute('href')).toBe('/decisions/neighbourhood-fund');
+    expect(getRowLines(row).lines).toEqual([
+      'Neighbourhood Fund',
+      'Results are in',
+    ]);
   });
 
   it('renders a selection with the awarded amount', async () => {
@@ -766,7 +832,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Shade trees was selected in Neighbourhood Fund and awarded \$2,500/,
+      name: /Shade trees\s*Selected in Neighbourhood Fund and awarded \$2,500/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
@@ -802,7 +868,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Shade trees was selected in Neighbourhood Fund(?! and awarded)/,
+      name: /Shade trees\s*Selected in Neighbourhood Fund(?! and awarded)/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
@@ -838,7 +904,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Shade trees was not selected in Neighbourhood Fund/,
+      name: /Shade trees\s*Not selected in Neighbourhood Fund/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
@@ -871,14 +937,18 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Your proposal was flagged and is hidden.*Shade trees/,
+      name: /Common moderation\s*Your proposal Shade trees was flagged and is hidden/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
     );
+    expect(getRowLines(row).lines).toEqual([
+      en.notifications.moderationSubject,
+      'Your proposal Shade trees was flagged and is hidden',
+    ]);
   });
 
-  it('renders a flagged comment with its excerpt', async () => {
+  it('renders a flagged comment without its excerpt', async () => {
     listQuery.mockReturnValue([
       {
         items: [
@@ -903,9 +973,10 @@ describe('NotificationsMenu', () => {
       screen.getByRole('button', { name: en.notifications.openLabel }),
     );
 
-    expect(
-      await screen.findByText(/Your comment was flagged and is hidden/),
-    ).toBeTruthy();
+    expect(getRowLines(await screen.findByRole('listitem')).lines).toEqual([
+      en.notifications.moderationSubject,
+      'Your comment was flagged and is hidden',
+    ]);
   });
 
   it('renders a flagged account', async () => {
@@ -961,9 +1032,11 @@ describe('NotificationsMenu', () => {
       screen.getByRole('button', { name: en.notifications.openLabel }),
     );
 
-    expect((await screen.findByRole('listitem')).textContent).toContain(
-      'Ada invited you to join Neighbourhood Fund',
-    );
+    expect(getRowLines(await screen.findByRole('listitem')).lines).toEqual([
+      'Ada',
+      'Invited you to join Neighbourhood Fund',
+      `${en.Decline}${en.Accept}`,
+    ]);
     fireEvent.click(screen.getByRole('button', { name: en.Accept }));
     fireEvent.click(screen.getByRole('button', { name: en.Decline }));
 
@@ -1122,9 +1195,10 @@ describe('NotificationsMenu', () => {
       screen.getByRole('button', { name: en.notifications.openLabel }),
     );
 
-    expect((await screen.findByRole('listitem')).textContent).toContain(
-      'Ada invited you to join Neighbourhood Fund',
-    );
+    expect(getRowLines(await screen.findByRole('listitem')).lines).toEqual([
+      'Ada',
+      'Invited you to join Neighbourhood Fund',
+    ]);
     expect(screen.queryByRole('button', { name: en.Accept })).toBeNull();
   });
 
@@ -1155,7 +1229,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Ada followed your proposal Shade trees/,
+      name: /Ada\s*Followed your proposal Shade trees/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
@@ -1188,7 +1262,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Ada followed you/,
+      name: /Ada\s*Followed you/,
     });
     expect(row.getAttribute('href')).toBe('/profile/ada');
   });
@@ -1219,7 +1293,7 @@ describe('NotificationsMenu', () => {
     );
 
     expect(
-      await screen.findByRole('link', { name: /Ada followed Tree Trust/ }),
+      await screen.findByRole('link', { name: /Ada\s*Followed Tree Trust/ }),
     ).toBeTruthy();
   });
 
@@ -1249,7 +1323,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Ada joined Neighbourhood fund/,
+      name: /Ada\s*Joined Neighbourhood fund/,
     });
     expect(row.getAttribute('href')).toBe('/decisions/neighbourhood-fund');
   });
@@ -1280,14 +1354,14 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Shade trees was submitted to Neighbourhood Fund/,
+      name: /Shade trees\s*Submitted to Neighbourhood Fund/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
     );
   });
 
-  it('renders a rejection with its reason and note', async () => {
+  it('renders a rejection with its reason and without its note', async () => {
     listQuery.mockReturnValue([
       {
         items: [
@@ -1315,13 +1389,17 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Your proposal Shade trees did not advance/,
+      name: /Shade trees\s*Did not advance in Neighbourhood Fund/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
     );
-    expect(row.textContent).toContain(en.notifications.rejectionOffTopicReason);
-    expect(row.textContent).toContain('Resubmit it in the mobility round.');
+    expect(getRowLines(row).lines).toEqual([
+      'Shade trees',
+      'Did not advance in Neighbourhood Fund',
+      en.notifications.rejectionOffTopicReason,
+    ]);
+    expect(row.textContent).not.toContain('Resubmit it in the mobility round.');
   });
 
   it('renders a merge in the words of each side', async () => {
@@ -1349,14 +1427,14 @@ describe('NotificationsMenu', () => {
     );
 
     const source = await screen.findByRole('link', {
-      name: /Your proposal Shade trees was merged into Riverside greening/,
+      name: /^Shade trees\s*Merged into Riverside greening/,
     });
     expect(source.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-2',
     );
     expect(
       screen.getByRole('link', {
-        name: /Shade trees was merged into your proposal Riverside greening/,
+        name: /Shade trees\s*Merged into your proposal Riverside greening/,
       }),
     ).toBeTruthy();
   });
@@ -1401,7 +1479,10 @@ describe('NotificationsMenu', () => {
       screen.getByRole('button', { name: en.notifications.openLabel }),
     );
 
-    expect(await screen.findByText('A comment')).toBeTruthy();
+    expect(getRowLines(await screen.findByRole('listitem')).lines).toEqual([
+      'Ada',
+      'Commented on Proposal 1',
+    ]);
     expect(screen.queryByRole('link')).toBeNull();
   });
 
