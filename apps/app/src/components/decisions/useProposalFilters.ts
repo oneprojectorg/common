@@ -50,17 +50,21 @@ export const useProposalFilters = ({
   const { user } = useUser();
   const currentProfileId = user?.currentProfile?.id;
 
-  const [voteStatus] = trpc.decision.getVotingStatus.useSuspenseQuery({
-    processInstanceId: instanceId,
-  });
+  const [[voteStatus, { items: categories }]] = trpc.useSuspenseQueries((t) => [
+    t.decision.getVotingStatus({ processInstanceId: instanceId }),
+    t.decision.getCategories({ processInstanceId: instanceId }),
+  ]);
   const hasVoted = voteStatus?.hasVoted ?? false;
 
   // A single-category link from before multi-select still parses as one item.
-  const [selectedCategories, setSelectedCategories] = useQueryState(
+  const [categoryParam, setSelectedCategories] = useQueryState(
     'category',
     parseAsArrayOf(parseAsString, CATEGORY_KEY_SEPARATOR).withDefault(
       NO_CATEGORIES,
     ),
+  );
+  const selectedCategories = categoryParam.filter((id) =>
+    categories.some((category) => category.id === id),
   );
   const categoryKey = selectedCategories.join(CATEGORY_KEY_SEPARATOR);
   const [sortOrder, setSortOrder] = useQueryState(
