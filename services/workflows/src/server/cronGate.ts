@@ -1,10 +1,6 @@
 import type { InngestFunction } from 'inngest';
 
-interface DeploymentEnv {
-  VERCEL_ENV?: string;
-  VERCEL_GIT_COMMIT_REF?: string;
-  INNGEST_CRONS_ENABLED?: string;
-}
+type DeploymentEnv = Record<string, string | undefined>;
 
 export const selectFunctions = <TFunction extends InngestFunction.Any>(
   functions: TFunction[],
