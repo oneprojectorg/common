@@ -6,6 +6,7 @@ import {
   PrintMachineNumberCaption,
   PrintPage,
   PrintRegistrationMarks,
+  PrintSection,
 } from '@op/sense/Print';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
@@ -85,6 +86,47 @@ const PrintDemo = () => {
 /** The document is hidden on screen. The button mounts it and opens the print dialog. */
 export const Document: Story = {
   render: () => <PrintDemo />,
+};
+
+const ARTICLES = ['Street trees', 'Bike lanes', 'Library hours'];
+
+const PARAGRAPH =
+  'The text of a section flows over as many pages as it needs, on the paper the reader picks in the print dialog. ';
+
+// Flowing content: no page size, a margin on every page, and each section
+// from a new page.
+const FlowingPrintDemo = () => {
+  const [isPrinting, setIsPrinting] = useState(false);
+
+  return (
+    <>
+      <Button onClick={() => setIsPrinting(true)}>Print three articles</Button>
+      {isPrinting ? (
+        <PrintDocument
+          pageMargin="16mm"
+          className="font-sans text-foreground"
+          onReady={() => {
+            window.print();
+            setIsPrinting(false);
+          }}
+        >
+          {ARTICLES.map((title) => (
+            <PrintSection key={title} className="flex flex-col gap-4">
+              <h1 className="font-serif text-headline">{title}</h1>
+              {Array.from({ length: 12 }, (_, index) => (
+                <p key={index}>{PARAGRAPH.repeat(6)}</p>
+              ))}
+            </PrintSection>
+          ))}
+        </PrintDocument>
+      ) : null}
+    </>
+  );
+};
+
+/** Sections flow over pages; each one starts on a new page. */
+export const FlowingDocument: Story = {
+  render: () => <FlowingPrintDemo />,
 };
 
 /**

@@ -15,8 +15,14 @@ interface PrintPageSize {
 
 // No `ref`: the document needs its own to know when the content is mounted.
 interface PrintDocumentProps extends Omit<ComponentProps<'div'>, 'ref'> {
-  /** The paper size of every page, for example 816 by 1056 for US Letter. */
-  pageSize: PrintPageSize;
+  /**
+   * The paper size of every page, for example 816 by 1056 for US Letter. Omit
+   * it for content that flows over pages: the reader then picks the paper in
+   * the print dialog.
+   */
+  pageSize?: PrintPageSize;
+  /** The margin of every page, as a CSS length such as `'16mm'`. */
+  pageMargin?: string;
   /**
    * Called one time after mount, when the fonts and the images of the
    * document are ready to print. Open the print dialog from here.
@@ -30,6 +36,8 @@ interface PrintPageProps extends ComponentProps<'article'> {
   /** The same size as the `pageSize` of the document. */
   size: PrintPageSize;
 }
+
+type PrintSectionProps = ComponentProps<'section'>;
 
 interface PrintRegistrationMarksProps {
   /** Side of each square mark. */
@@ -61,8 +69,11 @@ const PRINT_UNITS_PER_INCH = 96;
  * A document that exists only in print: hidden on screen, and the only content
  * of the page when the browser prints. Use it to print something other than
  * the screen the reader looks at, such as a ballot or a receipt. It sets the
- * paper size while it is mounted and does not open the print dialog; the
- * caller does, after `onReady`.
+ * page while it is mounted and does not open the print dialog; the caller
+ * does, after `onReady`.
+ *
+ * Fill it with `PrintPage`s for fixed sheets, or with `PrintSection`s for
+ * content that flows over pages.
  *
  * The children must be present when the document mounts. Put a `Suspense`
  * boundary around the document, not inside it, or `onReady` fires before the
@@ -70,6 +81,7 @@ const PRINT_UNITS_PER_INCH = 96;
  */
 function PrintDocument({
   pageSize,
+  pageMargin = '0',
   onReady,
   onAssetError,
   className,
@@ -80,7 +92,7 @@ function PrintDocument({
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const onReadyRef = useRef(onReady);
   const onAssetErrorRef = useRef(onAssetError);
-  const { width, height } = pageSize;
+  const pageRuleText = getPageRule({ size: pageSize, margin: pageMargin });
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -96,13 +108,13 @@ function PrintDocument({
     // while the print document does. Safari does not support a named page.
     const pageRule = document.createElement('style');
     pageRule.dataset.printPageRule = '';
-    pageRule.textContent = `@page { size: ${width / PRINT_UNITS_PER_INCH}in ${height / PRINT_UNITS_PER_INCH}in; margin: 0; }`;
+    pageRule.textContent = pageRuleText;
     document.head.append(pageRule);
 
     return () => {
       pageRule.remove();
     };
-  }, [width, height]);
+  }, [pageRuleText]);
 
   useEffect(() => {
     if (container === null) {
@@ -153,6 +165,15 @@ function PrintPage({ size, className, style, ...props }: PrintPageProps) {
       {...props}
     />
   );
+}
+
+/**
+ * A part of a `PrintDocument` whose content flows over as many pages as it
+ * needs. Each section after the first starts on a new page, and the section
+ * prints its background colours.
+ */
+function PrintSection({ className, ...props }: PrintSectionProps) {
+  return <section className={cn('print-section', className)} {...props} />;
 }
 
 /**
@@ -243,6 +264,21 @@ const REGISTRATION_MARK_CORNERS = [
   { id: 'bottom-end', block: 'bottom', inline: 'insetInlineEnd' },
 ] as const;
 
+/** Without a size, the browser uses the paper the reader picks. */
+function getPageRule({
+  size,
+  margin,
+}: {
+  size: PrintPageSize | undefined;
+  margin: string;
+}) {
+  const sizeDeclaration = size
+    ? `size: ${size.width / PRINT_UNITS_PER_INCH}in ${size.height / PRINT_UNITS_PER_INCH}in; `
+    : '';
+
+  return `@page { ${sizeDeclaration}margin: ${margin}; }`;
+}
+
 /**
  * The document is not laid out on screen, so the browser has not fetched the
  * faces it uses. This requests each face for the text that is set in it.
@@ -268,9 +304,16 @@ async function waitForPrintAssets(
     }
   }
 
+  const images = [...container.querySelectorAll('img')];
+
+  for (const image of images) {
+    // A lazy image outside the layout never starts to load.
+    image.loading = 'eager';
+  }
+
   const results = await Promise.allSettled([
     ...[...textByFont].map(([font, text]) => document.fonts.load(font, text)),
-    ...[...container.querySelectorAll('img')].map((image) => image.decode()),
+    ...images.map((image) => image.decode()),
   ]);
 
   for (const result of results) {
@@ -289,10 +332,12 @@ export {
   PrintMachineNumberCaption,
   PrintPage,
   PrintRegistrationMarks,
+  PrintSection,
   type PrintDocumentProps,
   type PrintFillCircleProps,
   type PrintMachineNumberProps,
   type PrintPageProps,
   type PrintPageSize,
   type PrintRegistrationMarksProps,
+  type PrintSectionProps,
 };
