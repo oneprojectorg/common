@@ -12,6 +12,8 @@ vi.mock('@op/logging', () => ({
 // accumulated, which cursor it sent next, and what it reported about
 // completeness.
 vi.mock('../listProposals', () => ({ listProposals: vi.fn() }));
+// Only the process scope reads it, and it imports the database client.
+vi.mock('../listAllProposals', () => ({}));
 
 import { EXPORT_MAX_ROWS } from '@op/core/decisions';
 

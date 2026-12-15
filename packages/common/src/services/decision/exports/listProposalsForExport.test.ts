@@ -3,7 +3,13 @@ import {
   schemaWithPipeline,
   schemaWithoutPipeline,
 } from '@op/common/testing';
-import { ProcessStatus, ProposalStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import {
+  ProcessStatus,
+  ProposalStatus,
+  Visibility,
+  proposals,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { listProposalsForExport } from './listProposalsForExport';
@@ -125,5 +131,113 @@ describe.concurrent('listProposalsForExport', () => {
     expect(
       review.proposals.every((proposal) => submissionIds.includes(proposal.id)),
     ).toBe(true);
+  });
+
+  it('keeps the "All proposals" set of the whole process for the process scope', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+
+    const create = (title: string, status: ProposalStatus) =>
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: { title: `${title} ${task.id}` },
+        status,
+      });
+
+    const [first, second, third, hidden, rejected, deleted, draft] =
+      await Promise.all([
+        create('First', ProposalStatus.SUBMITTED),
+        create('Second', ProposalStatus.SUBMITTED),
+        create('Third', ProposalStatus.SUBMITTED),
+        create('Hidden', ProposalStatus.SUBMITTED),
+        create('Rejected', ProposalStatus.REJECTED),
+        create('Deleted', ProposalStatus.SUBMITTED),
+        create('Draft', ProposalStatus.DRAFT),
+      ]);
+    // Distinct creation times make the newest-first order checkable.
+    const kept = [first, second, third, hidden];
+    await Promise.all([
+      ...kept.map((proposal, index) =>
+        db
+          .update(proposals)
+          .set({
+            createdAt: new Date(Date.UTC(2000, 0, index + 1)).toISOString(),
+          })
+          .where(eq(proposals.id, proposal.id)),
+      ),
+      db
+        .update(proposals)
+        .set({ visibility: Visibility.HIDDEN })
+        .where(eq(proposals.id, hidden.id)),
+      db
+        .update(proposals)
+        .set({ deletedAt: new Date().toISOString() })
+        .where(eq(proposals.id, deleted.id)),
+    ]);
+    // The pipeline keeps two proposals for the review phase, so at least two
+    // of the submitted ones do not reach the current phase.
+    const advanced = await testData.advancePhase({
+      instanceId: processInstanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'review',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+
+    const [processExport, currentPhaseExport] = await Promise.all([
+      listProposalsForExport({
+        processInstanceId,
+        scope: { type: 'process' },
+        userId: setup.user.id,
+      }),
+      listProposalsForExport({
+        processInstanceId,
+        scope: { type: 'phase', phaseId: 'review' },
+        userId: setup.user.id,
+      }),
+    ]);
+
+    const processIds = processExport.proposals.map((proposal) => proposal.id);
+    expect(processIds).toEqual(kept.map((proposal) => proposal.id).reverse());
+    expect(processIds).not.toContain(rejected.id);
+    expect(processIds).not.toContain(deleted.id);
+    expect(processIds).not.toContain(draft.id);
+    expect(processExport.total).toBe(4);
+    expect(processExport.truncated).toBe(false);
+    expect(currentPhaseExport.total).toBeLessThan(processExport.total);
+  });
+
+  it('keeps nothing for the process scope of a process with no proposals', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+      grantAccess: true,
+    });
+
+    const processExport = await listProposalsForExport({
+      processInstanceId: setup.instance.instance.id,
+      scope: { type: 'process' },
+      userId: setup.user.id,
+    });
+
+    expect(processExport).toEqual({
+      proposals: [],
+      total: 0,
+      truncated: false,
+    });
   });
 });

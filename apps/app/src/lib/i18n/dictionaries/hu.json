@@ -1572,6 +1572,7 @@
       "exportFieldLockedDescription": "{type}. Mindig benne van.",
       "exportPhaseDescription": "Töltse le a szakasz javaslatait.",
       "exportPhaseReviewsDescription": "Töltse le a szakasz javaslatait és azok értékeléseit.",
+      "exportProcessDescription": "Töltse le a folyamat javaslatait.",
       "exportProposalFieldsHint": "Amit az egyes javaslatok tartalmaznak a fájlban, a folyamat sablonja szerint.",
       "exportIncludeLabel": "Tartalmazza",
       "exportReviewsLabel": "Értékelések",

@@ -112,6 +112,8 @@ export interface ProposalsListProps {
    * value to clear the Overview/Current toggle; other routes use the default.
    */
   pinOffset?: number;
+  /** An admin of the process: the export covers the whole process, not the current phase. */
+  canExportProcess?: boolean;
 }
 
 export type ProposalsLoaderRenderProps = {
@@ -303,6 +305,7 @@ const ProposalsListContent = ({
   phase,
   showFilterTabs = false,
   extraTab,
+  canExportProcess = false,
   filters,
   allProposals,
   total,
@@ -411,7 +414,8 @@ const ProposalsListContent = ({
   // as `boolean | undefined` so the control stays hidden while flags load
   // instead of appearing and then vanishing.
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
-  const canExportProposals = canManageProposals && exportEnabled;
+  const canExportProposals =
+    (canManageProposals || canExportProcess) && exportEnabled;
 
   const { data: revisionRequestsData } =
     trpc.decision.listProposalsRevisionRequests.useQuery(
@@ -657,6 +661,7 @@ const ProposalsListContent = ({
                 processInstanceId={queryParams.processInstanceId}
                 phaseId={currentStateId}
                 proposalCount={totalProposalCount}
+                exportScope={canExportProcess ? 'process' : 'phase'}
               />
             </FilterBarActions>
           )}

@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { ProposalFilter } from '@op/api/encoders';
+import { type DecisionAccess, ProposalFilter } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   type ResultsDisplay,
@@ -53,6 +53,7 @@ import { ResultsStats } from '../ResultsStats';
 interface ResultsPageInstance {
   name: string;
   description: string | null;
+  access?: DecisionAccess | null;
   process?: {
     description: string | null;
   } | null;
@@ -302,6 +303,7 @@ function ResultsPageContent({
                   pinnedFilter={ProposalFilter.ALL}
                   phase="results"
                   pinOffset={pinOffset}
+                  canExportProcess={instance.access?.admin ?? false}
                 />
               </Suspense>
             </DecisionResultsTabPanel>

@@ -144,6 +144,26 @@ describe.concurrent('export scope', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
+  it('starts an export of the whole process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.export({
+      processInstanceId: setup.instance.instance.id,
+      scope: { type: 'process' },
+      format: 'csv',
+    });
+
+    expect(result.exportId).toBeDefined();
+  });
+
   it('rejects a phase that is not a phase of the process', async ({
     task,
     onTestFinished,

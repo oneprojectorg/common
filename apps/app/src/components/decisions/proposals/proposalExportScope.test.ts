@@ -25,4 +25,24 @@ describe('getProposalScopeInput', () => {
       scope: { type: 'proposals', proposalIds: ['proposal-1', 'proposal-2'] },
     });
   });
+
+  it('asks for the whole process when the process export keeps all', () => {
+    expect(
+      getProposalScopeInput({
+        scope: { choice: 'all', pickedIds: new Set(['proposal-1']) },
+        phaseId: 'review',
+        exportScope: 'process',
+      }),
+    ).toEqual({ scope: { type: 'process' } });
+  });
+
+  it('asks for the picked proposals when the process export keeps some', () => {
+    expect(
+      getProposalScopeInput({
+        scope: { choice: 'selected', pickedIds: new Set(['proposal-1']) },
+        phaseId: 'review',
+        exportScope: 'process',
+      }),
+    ).toEqual({ scope: { type: 'proposals', proposalIds: ['proposal-1'] } });
+  });
 });

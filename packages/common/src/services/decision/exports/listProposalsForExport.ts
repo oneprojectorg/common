@@ -1,6 +1,7 @@
 import { EXPORT_MAX_ROWS, type ProposalExportScope } from '@op/core/decisions';
 import { logger } from '@op/logging';
 
+import { listAllProposalIds } from '../listAllProposals';
 import { listProposals } from '../listProposals';
 import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
@@ -40,11 +41,27 @@ export const listProposalsForExport = async ({
       userId,
     });
   }
-  return readProposalPages({
+  if (scope.type === 'proposals') {
+    return readProposalPages({
+      processInstanceId,
+      proposalIds: scope.proposalIds,
+      userId,
+    });
+  }
+
+  // `listProposals` cannot list across phases, so read the ids with the
+  // "All proposals" filter, then load those rows.
+  const { proposalIds, total } = await listAllProposalIds({
     processInstanceId,
-    proposalIds: scope.proposalIds,
+    limit: EXPORT_MAX_ROWS,
+  });
+  const { proposals } = await readProposalPages({
+    processInstanceId,
+    proposalIds,
     userId,
   });
+
+  return { proposals, total, truncated: total > proposalIds.length };
 };
 
 /**
