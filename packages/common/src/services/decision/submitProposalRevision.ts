@@ -20,6 +20,8 @@ import {
   ValidationError,
 } from '../../utils';
 import { assertUserByAuthId } from '../assert';
+import { resolveNotifications } from '../notifications/resolveNotifications';
+import { REVISION_REQUESTED } from '../notifications/views';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 
@@ -28,6 +30,7 @@ export interface SubmitProposalRevisionResult {
   proposalAssignmentIds: Array<string>;
   processInstanceId: string;
   proposalHistoryId: string;
+  resolvedAuthUserIds: Array<string>;
 }
 
 /**
@@ -131,7 +134,7 @@ export async function submitProposalRevision({
 
   const now = new Date().toISOString();
 
-  const { items, proposalHistoryId } = await db.transaction(async (tx) => {
+  const written = await db.transaction(async (tx) => {
     const proposalDataWithVersion = {
       ...(proposal.proposalData as Record<string, unknown>),
       collaborationDocVersionId,
@@ -202,8 +205,20 @@ export async function submitProposalRevision({
         ),
       );
 
-    return { items: updatedRequests, proposalHistoryId: historyId };
+    const { authUserIds } = await resolveNotifications({
+      db: tx,
+      verb: REVISION_REQUESTED,
+      objectType: 'proposalReviewRequest',
+      objectIds: updatedRequests.map(({ id }) => id),
+    });
+
+    return {
+      items: updatedRequests,
+      proposalHistoryId: historyId,
+      resolvedAuthUserIds: authUserIds,
+    };
   });
+  const { items, proposalHistoryId, resolvedAuthUserIds } = written;
 
   waitUntil(
     trackRevisionResponseSubmitted(
@@ -223,5 +238,6 @@ export async function submitProposalRevision({
     ),
     processInstanceId: proposal.processInstanceId,
     proposalHistoryId,
+    resolvedAuthUserIds,
   };
 }

@@ -1,4 +1,8 @@
-import { Channels, submitProposalRevision } from '@op/common';
+import {
+  Channels,
+  getNotificationChannels,
+  submitProposalRevision,
+} from '@op/common';
 import { proposalReviewRequestListSchema } from '@op/common/client';
 import { Events, inngest } from '@op/events';
 import { waitUntil } from '@vercel/functions';
@@ -28,6 +32,7 @@ export const submitProposalRevisionRouter = router({
         ),
         Channels.reviewAssignments(result.processInstanceId),
         Channels.decisionProposal(result.processInstanceId, input.proposalId),
+        ...getNotificationChannels({ authUserIds: result.resolvedAuthUserIds }),
       ]);
 
       waitUntil(

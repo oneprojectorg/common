@@ -3,7 +3,8 @@ import { recordVerbActivity, reviewRevisionRequestedVerb } from '@op/common';
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
 import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { describe, expect, it, vi } from 'vitest';
 
 import { notificationsFor } from '../../../testing/proposalComment';
 import { seedRevisionRequest } from '../../../testing/revisionRequest';
@@ -119,5 +120,49 @@ describe.concurrent('handleRevisionRequested', () => {
       message: 'Revision request is no longer open; no notification',
     });
     expect(await notificationsFor(author.authUserId, event.id)).toEqual([]);
+  });
+});
+
+describe('handleRevisionRequested while the request is answered', () => {
+  it('resolves the row when the request is cancelled during the insert', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { event, author, cancel } = await seedRevisionRequest(
+      task,
+      onTestFinished,
+    );
+    const { getClosedReason } = reviewRevisionRequestedVerb;
+    if (!getClosedReason) {
+      throw new Error('The verb has no getClosedReason');
+    }
+    let cancelled: Promise<unknown> = Promise.resolve();
+    const spy = vi
+      .spyOn(reviewRevisionRequestedVerb, 'getClosedReason')
+      .mockImplementation(async (input) => {
+        const reason = await getClosedReason(input);
+        if (input.payload.revisionRequestId === event.data.revisionRequestId) {
+          cancelled = cancel();
+          await sleep(300);
+        }
+        return reason;
+      });
+    onTestFinished(() => spy.mockRestore());
+
+    await run(event);
+    await cancelled;
+
+    const rows = await db
+      .select({ resolvedAt: notifications.resolvedAt })
+      .from(notifications)
+      .innerJoin(activities, eq(notifications.activityId, activities.id))
+      .where(
+        and(
+          eq(notifications.authUserId, author.authUserId),
+          eq(activities.idempotencyKey, event.id),
+        ),
+      );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.resolvedAt).not.toBeNull();
   });
 });
