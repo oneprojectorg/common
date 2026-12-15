@@ -1,4 +1,8 @@
-import { Channels, unrejectProposal } from '@op/common';
+import {
+  Channels,
+  getNotificationChannelsForSource,
+  unrejectProposal,
+} from '@op/common';
 import { unrejectProposalInputSchema } from '@op/common/client';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
@@ -17,10 +21,16 @@ export const unrejectProposalRouter = router({
         user: ctx.user,
       });
 
+      const bells = await getNotificationChannelsForSource({
+        type: 'proposalRejection',
+        ids: [proposalId],
+      });
+
       // It rejoins every list and the ballot.
       ctx.registerMutationChannels([
         Channels.decisionProposals(processInstanceId),
         Channels.decisionProposal(processInstanceId, proposalId),
+        ...bells,
       ]);
     }),
 });
