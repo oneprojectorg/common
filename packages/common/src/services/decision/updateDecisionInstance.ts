@@ -25,6 +25,7 @@ import { isRecord } from '../../utils/isRecord';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
+import { parseComposedTemplateType } from './composeInstanceTemplate';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
 import { sendDecisionInvites } from './decisionInvites';
 import {
@@ -47,6 +48,7 @@ import {
 } from './phaseHelpers';
 import { writeDevelopPlaceholder, writePhasesInTx } from './phaseWrites';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
+import { resolveStewardOrganizationId } from './resolveStewardOrganizationId';
 import { schemaValidator } from './schemaValidator';
 import type {
   DecisionInstanceData,
@@ -252,7 +254,7 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
-    return { ...saved, isBeingPublished, publishedPhases };
+    return { ...saved, isBeingPublished, publishedPhases, updatedInstance };
   });
 
   const profile = await getDecisionProfile(profileId);
@@ -260,12 +262,21 @@ export const updateDecisionInstance = async ({
   if (written.isBeingPublished) {
     await sendQueuedInvites(profileId);
     waitUntil(trackAdminSetProcess(user.id, instanceId));
+    const { stewardProfileId: launchedStewardProfileId, instanceData } =
+      written.updatedInstance;
     waitUntil(
-      trackProcessLaunched(user.id, instanceId, {
-        owner_profile_id: existingInstance.ownerProfileId,
-        phase_count: written.publishedPhases.length,
-        phase_kinds: written.publishedPhases.map(resolvePhaseKind),
-      }),
+      resolveStewardOrganizationId(launchedStewardProfileId).then(
+        (organizationId) =>
+          trackProcessLaunched(user.id, instanceId, {
+            process_type: parseComposedTemplateType(
+              isRecord(instanceData) ? instanceData.templateId : undefined,
+            ),
+            owner_profile_id: existingInstance.ownerProfileId,
+            organization_id: organizationId,
+            phase_count: written.publishedPhases.length,
+            phase_kinds: written.publishedPhases.map(resolvePhaseKind),
+          }),
+      ),
     );
   }
 

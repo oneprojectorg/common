@@ -10,6 +10,7 @@ import {
   createDecisionInstance,
   resolveInstanceCreator,
 } from './createInstanceFromTemplate';
+import { resolveStewardOrganizationId } from './resolveStewardOrganizationId';
 import type { CreateInstanceInput } from './schemas/createInstance';
 import {
   type DecisionInstanceData,
@@ -39,13 +40,18 @@ export const createInstance = async ({
   });
 
   if (profile.processInstance) {
+    const processId = profile.processInstance.id;
     waitUntil(
-      trackProcessCreated(user.id, profile.processInstance.id, {
-        process_type: draft.type,
-        owner_profile_id: creator.ownerProfileId,
-        phase_count: draft.phases.length,
-        phase_kinds: draft.phases.map((phase) => phase.kind),
-      }),
+      resolveStewardOrganizationId(creator.stewardProfileId).then(
+        (organizationId) =>
+          trackProcessCreated(user.id, processId, {
+            process_type: draft.type,
+            owner_profile_id: creator.ownerProfileId,
+            organization_id: organizationId,
+            phase_count: draft.phases.length,
+            phase_kinds: draft.phases.map((phase) => phase.kind),
+          }),
+      ),
     );
   }
 
