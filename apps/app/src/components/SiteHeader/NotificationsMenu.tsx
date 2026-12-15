@@ -53,7 +53,7 @@ export const NotificationsMenu = () => {
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-96 max-w-(--available-width) p-0"
+        className="w-105 max-w-(--available-width) p-0"
       >
         <ErrorBoundary
           fallback={
@@ -156,8 +156,8 @@ const NotificationRow = ({
         aria-hidden
         className={
           notification.readAt
-            ? 'mt-2 size-2 flex-none rounded-full bg-transparent'
-            : 'mt-2 size-2 flex-none rounded-full bg-primary'
+            ? 'invisible size-2 flex-none self-center rounded-full'
+            : 'size-2 flex-none self-center rounded-full bg-primary'
         }
       />
       <NotificationMedia actor={notification.actor} />
@@ -184,7 +184,7 @@ const NotificationRow = ({
       <Link
         href={notification.href}
         onClick={onOpen}
-        className="flex gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent"
+        className="flex gap-3 px-4 py-3 hover:bg-muted focus-visible:bg-muted"
       >
         {content}
       </Link>
@@ -202,7 +202,7 @@ const NotificationMedia = ({
     return (
       <span
         aria-hidden
-        className="flex size-8 flex-none items-center justify-center rounded-md border border-border"
+        className="flex size-8 flex-none items-center justify-center self-center rounded-md border border-border"
       >
         <LuBell className="size-4 text-muted-foreground" />
       </span>
@@ -214,7 +214,7 @@ const NotificationMedia = ({
       name={actor.name}
       {...getAvatarImageProps(getPublicUrl(actor.avatarImage?.name))}
       alt=""
-      className="flex-none"
+      className="flex-none self-center"
     />
   );
 };
