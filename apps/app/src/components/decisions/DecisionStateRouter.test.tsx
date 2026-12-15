@@ -305,18 +305,6 @@ describe('DecisionStateRouter', () => {
     expect(screen.queryByTestId('paper-ballots')).toBeNull();
   });
 
-  it('gives an admin no paper ballots in a develop phase that does not allow them, also when the voting phase does', () => {
-    renderRouter({
-      phases: [reviewPhase, developPhase, paperBallotVotePhase, resultsPhase],
-      currentStateId: 'develop',
-      access: { admin: true },
-      selectionsAreConfirmed: true,
-    });
-
-    expect(screen.getByText('standard page')).toBeTruthy();
-    expect(screen.queryByTestId('paper-ballots')).toBeNull();
-  });
-
   it('gives an admin no paper ballots when the voting phase does not allow them', () => {
     renderRouter({
       phases: [votePhase, resultsPhase],

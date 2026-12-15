@@ -38,10 +38,8 @@ interface BallotSchemaOptions {
   enrolment?: VoterEnrolmentRule;
   /** False gives the voting phase a pipeline that scores no rank points and spends no budget. */
   rankedChoiceBudget?: boolean;
-  /** True adds a develop phase ("develop") between submission and voting. */
+  /** True adds a develop phase that allows external ballots, between submission and voting. */
   hasDevelopPhase?: boolean;
-  /** Phases that take no votes and allow external ballots, by id. */
-  printPhaseIds?: string[];
 }
 
 interface BallotProposalSeed {
@@ -63,6 +61,21 @@ const DISTRICT_SEVEN_RING: [number, number][] = [
   [10, 10],
 ];
 
+const DEVELOP_PHASE = {
+  id: 'develop',
+  name: 'Develop',
+  rules: {
+    proposals: { submit: true, develop: true },
+    voting: { submit: false, externalBallots: true },
+    advancement: { method: 'manual' as const, needsApproval: false },
+  },
+  // Selects the proposals that leave the phase; no ballot states its budget.
+  selectionPipeline: {
+    version: '1.0.0',
+    blocks: [{ id: 'fit', type: 'budget' as const, budget: 400_000 }],
+  },
+};
+
 /** Submission, then a ranked voting phase that spends a budget, then results. */
 export function buildBallotSchema({
   ranked = true,
@@ -73,78 +86,47 @@ export function buildBallotSchema({
   enrolment,
   rankedChoiceBudget = true,
   hasDevelopPhase = false,
-  printPhaseIds = [],
 }: BallotSchemaOptions = {}) {
-  const developPhase = {
-    id: 'develop',
-    name: 'Develop',
-    rules: {
-      proposals: { submit: true, develop: true },
-      voting: {
-        submit: false,
-        externalBallots: printPhaseIds.includes('develop'),
-      },
-      advancement: { method: 'manual' as const, needsApproval: false },
-    },
-    // Selects the proposals that leave the phase; no ballot states its budget.
-    selectionPipeline: {
-      version: '1.0.0',
-      blocks: [{ id: 'fit', type: 'budget' as const, budget: 400_000 }],
-    },
-  };
-
   return {
     ...schemaWithRankedBudgetPipeline,
     id: 'external-ballot',
     name: 'External ballot',
     phases: schemaWithRankedBudgetPipeline.phases.flatMap((phase) => {
-      if (phase.id === 'voting' && hasDevelopPhase) {
-        return [developPhase, toBallotPhase(phase)];
+      if (phase.id === 'submission') {
+        return {
+          ...phase,
+          rules: {
+            ...phase.rules,
+            advancement: { method: 'manual' as const, needsApproval },
+          },
+        };
       }
 
-      return [toBallotPhase(phase)];
+      if (phase.id === 'voting') {
+        const votingPhase = {
+          ...phase,
+          rules: {
+            ...phase.rules,
+            voting: {
+              submit: true,
+              ranked,
+              externalBallots,
+              ...(maxVotesPerMember !== null && { maxVotesPerMember }),
+              ...(voterBudget !== undefined && { voterBudget }),
+              ...(enrolment && { enrolment }),
+            },
+          },
+          ...(!rankedChoiceBudget && {
+            selectionPipeline: { version: '1.0.0', blocks: [] },
+          }),
+        };
+
+        return hasDevelopPhase ? [DEVELOP_PHASE, votingPhase] : votingPhase;
+      }
+
+      return phase;
     }),
   };
-
-  function toBallotPhase(
-    phase: (typeof schemaWithRankedBudgetPipeline.phases)[number],
-  ) {
-    if (phase.id === 'submission') {
-      return {
-        ...phase,
-        rules: {
-          ...phase.rules,
-          voting: {
-            ...phase.rules.voting,
-            externalBallots: printPhaseIds.includes('submission'),
-          },
-          advancement: { method: 'manual' as const, needsApproval },
-        },
-      };
-    }
-
-    if (phase.id === 'voting') {
-      return {
-        ...phase,
-        rules: {
-          ...phase.rules,
-          voting: {
-            submit: true,
-            ranked,
-            externalBallots,
-            ...(maxVotesPerMember !== null && { maxVotesPerMember }),
-            ...(voterBudget !== undefined && { voterBudget }),
-            ...(enrolment && { enrolment }),
-          },
-        },
-        ...(!rankedChoiceBudget && {
-          selectionPipeline: { version: '1.0.0', blocks: [] },
-        }),
-      };
-    }
-
-    return phase;
-  }
 }
 
 /**

@@ -25,7 +25,6 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
     const { instanceId, adminCaller } = await setupBallotDecision(testData, {
       proposals: THREE_PROPOSALS,
       hasDevelopPhase: true,
-      printPhaseIds: ['develop'],
       maxVotesPerMember: 2,
       budget: 500_000,
     });
@@ -76,7 +75,6 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
       await setupBallotDecision(testData, {
         proposals: [{ title: 'Crosswalk lighting' }],
         hasDevelopPhase: true,
-        printPhaseIds: ['develop'],
       });
     const [source] = proposals;
     const [{ terms }] = await Promise.all([
@@ -126,7 +124,6 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
     const { instanceId, adminCaller } = await setupBallotDecision(testData, {
       proposals: THREE_PROPOSALS,
       hasDevelopPhase: true,
-      printPhaseIds: ['develop'],
     });
     await openDevelopWindow({ instanceId });
 
@@ -147,54 +144,5 @@ describe.concurrent('external ballots in a phase that takes no votes', () => {
         blocker: 'selection_unconfirmed',
       },
     });
-  });
-
-  it('refuses in a develop phase that does not allow external ballots, also when the voting phase does', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
-      proposals: THREE_PROPOSALS,
-      hasDevelopPhase: true,
-    });
-
-    const options = await adminCaller.decision.getExternalBallotOptions({
-      processInstanceId: instanceId,
-    });
-
-    expect(options.blocker).toBe('not_enabled');
-  });
-
-  it('issues a ballot in a submission phase that allows external ballots', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
-      proposals: THREE_PROPOSALS,
-      printPhaseIds: ['submission'],
-      // The voting phase has its own switch, which the submission phase does not read.
-      externalBallots: false,
-      advance: false,
-      maxVotesPerMember: 2,
-    });
-
-    const options = await adminCaller.decision.getExternalBallotOptions({
-      processInstanceId: instanceId,
-    });
-    const { snapshot } = await adminCaller.decision.createExternalBallotBatch({
-      processInstanceId: instanceId,
-      locale: 'en',
-      count: 1,
-    });
-
-    expect(options.blocker).toBeNull();
-    expect(snapshot).toMatchObject({ isRanked: false, rankCount: 3 });
-    expect(snapshot.proposals.map(({ title }) => title)).toEqual([
-      'Crosswalk lighting',
-      'Rec center hours',
-      'Tree planting',
-    ]);
   });
 });

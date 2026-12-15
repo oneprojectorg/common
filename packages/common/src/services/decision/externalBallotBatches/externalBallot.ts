@@ -89,8 +89,7 @@ export async function getExternalBallotRules({
     return { blocker: 'not_enabled' };
   }
 
-  // A phase no transition entered has no selection to confirm. A develop
-  // phase confirms its selection when its entries are published.
+  // A phase no transition entered has no selection to confirm.
   const inbound = await getInboundSelection({
     processInstanceId: instance.id,
     phaseId: phase.phaseId,
