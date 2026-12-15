@@ -1,10 +1,12 @@
 import { EXPORT_MAX_ROWS, type ProposalExportScope } from '@op/core/decisions';
+import { db, desc, sql } from '@op/db/client';
+import { proposals as proposalsTable } from '@op/db/schema';
 import { logger } from '@op/logging';
 
+import { getAllProposalsFilter } from '../listAllProposals';
 import { listProposals } from '../listProposals';
 import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
-import { listAllProposalIdsForExport } from './listAllProposalIdsForExport';
 
 export interface ProposalsForExport {
   /** Rows to write, in the query's own `createdAt desc` order. */
@@ -49,9 +51,9 @@ export const listProposalsForExport = async ({
     });
   }
 
-  // The id read fixes the set, its order, `total` and `truncated`; the pages
-  // only add the row data of those ids.
-  const { proposalIds, total } = await listAllProposalIdsForExport({
+  // `listProposals` cannot list across phases, so read the ids with the
+  // "All proposals" filter, then load those rows.
+  const { proposalIds, total } = await listAllProposalIds({
     processInstanceId,
   });
   if (proposalIds.length === 0) {
@@ -65,6 +67,32 @@ export const listProposalsForExport = async ({
   });
 
   return { proposals, total, truncated: total > proposalIds.length };
+};
+
+/**
+ * Ids of the "All proposals" set as an admin sees it, newest first and capped
+ * at {@link EXPORT_MAX_ROWS}. `total` counts the whole set.
+ */
+const listAllProposalIds = async ({
+  processInstanceId,
+}: {
+  processInstanceId: string;
+}): Promise<{ proposalIds: string[]; total: number }> => {
+  // The window count runs before LIMIT, so it counts every matching row.
+  const rows = await db
+    .select({
+      id: proposalsTable.id,
+      total: sql<number>`count(*) over()`.mapWith(Number),
+    })
+    .from(proposalsTable)
+    .where(getAllProposalsFilter({ proposalsTable, processInstanceId }))
+    .orderBy(desc(proposalsTable.createdAt), desc(proposalsTable.id))
+    .limit(EXPORT_MAX_ROWS);
+
+  return {
+    proposalIds: rows.map((row) => row.id),
+    total: rows[0]?.total ?? 0,
+  };
 };
 
 /**

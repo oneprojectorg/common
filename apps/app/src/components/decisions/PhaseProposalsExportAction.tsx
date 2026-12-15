@@ -11,6 +11,7 @@ import {
   getPhaseExportInput,
 } from './phaseExportSelection';
 import {
+  type ExportProposalsRunInput,
   isExportRunInProgress,
   useExportProposalsRun,
 } from './useExportProposalsRun';
@@ -18,12 +19,12 @@ import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
 
 interface PhaseProposalsExportActionProps {
   processInstanceId: string;
-  /** The phase whose template lists the fields, and the phase exported unless `exportScope` is `process`. */
+  /** Lists the fields; also the exported phase for the `phase` scope. */
   phaseId: string;
   /** The exported proposals, unfiltered: the export ignores the list's filters. */
   proposalCount: number;
-  /** `process`: every proposal of the "All proposals" tab, with no choice of proposals. Omit for the phase. */
-  exportScope?: 'phase' | 'process';
+  /** The dialog chooses `proposals` itself. */
+  exportScope?: Exclude<ExportProposalsRunInput['scope']['type'], 'proposals'>;
 }
 
 export const PhaseProposalsExportAction = ({

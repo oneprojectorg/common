@@ -414,16 +414,12 @@ const ProposalsListContent = ({
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const canExportProposals = canManageProposals && exportEnabled;
 
-  // On results only the "All proposals" tab exports, and it exports what that
-  // tab lists for the whole process.
-  let exportScope: 'phase' | 'process' | undefined = 'phase';
-  if (phase === 'results') {
-    exportScope = pinnedFilter === ProposalFilter.ALL ? 'process' : undefined;
-  }
-
-  // Results are final: there `permissions` gates only the export, and the
-  // cards stay read-only.
-  const cardPermissions = phase === 'results' ? null : permissions;
+  const isResults = phase === 'results';
+  // On results only the "All proposals" tab exports.
+  const showExport =
+    canExportProposals && (!isResults || pinnedFilter === ProposalFilter.ALL);
+  // Results are final, so the cards stay read-only.
+  const cardPermissions = isResults ? null : permissions;
 
   const { data: revisionRequestsData } =
     trpc.decision.listProposalsRevisionRequests.useQuery(
@@ -663,13 +659,13 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && exportScope && (
+          {showExport && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
                 phaseId={currentStateId}
                 proposalCount={totalProposalCount}
-                exportScope={exportScope}
+                exportScope={isResults ? 'process' : 'phase'}
               />
             </FilterBarActions>
           )}

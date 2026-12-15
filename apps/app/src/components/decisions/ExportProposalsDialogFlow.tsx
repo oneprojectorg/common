@@ -33,7 +33,6 @@ interface ExportProposalsDialogFlowProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
-  /** Offers the choice between all proposals and picked ones. Omit to offer it. */
   canChooseProposals?: boolean;
   proposalScope: ProposalExportScope;
   onProposalScopeChange: (proposalScope: ProposalExportScope) => void;

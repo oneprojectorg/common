@@ -63,7 +63,6 @@ interface ExportProposalsOptionsStepProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
-  /** Shows the choice between all proposals and picked ones. */
   canChooseProposals: boolean;
   proposalScope: ProposalExportScope;
   onProposalScopeChoiceChange: (choice: ProposalExportScopeChoice) => void;
