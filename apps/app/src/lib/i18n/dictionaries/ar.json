@@ -1533,6 +1533,7 @@
       "contributingIdeasHeading": "أفكار مساهِمة",
       "contributingIdeasLoadError": "تعذر تحميل الأفكار المساهِمة",
       "contributingIdeasHint": "تم دمج أفكار المشاركين هذه في هذا المقترح.",
+      "contributingIdeasDevelopedHint": "تم بناء هذا المقترح من أفكار المشاركين هذه.",
       "copyLinkAction": "نسخ الرابط",
       "copyLinkError": "فشل نسخ الرابط",
       "copyLinkSuccess": "تم نسخ الرابط إلى الحافظة",

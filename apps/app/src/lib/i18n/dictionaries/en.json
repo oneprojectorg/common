@@ -1533,6 +1533,7 @@
       "contributingIdeasHeading": "Contributing ideas",
       "contributingIdeasLoadError": "Contributing ideas could not be loaded",
       "contributingIdeasHint": "These participant ideas were merged into this proposal.",
+      "contributingIdeasDevelopedHint": "This proposal was built from these participant ideas.",
       "copyLinkAction": "Copy link",
       "copyLinkError": "Failed to copy link",
       "copyLinkSuccess": "Link copied to clipboard",

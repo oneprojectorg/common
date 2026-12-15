@@ -1533,6 +1533,7 @@
       "contributingIdeasHeading": "Hozzájáruló ötletek",
       "contributingIdeasLoadError": "A hozzájáruló ötleteket nem sikerült betölteni",
       "contributingIdeasHint": "Ezeket a résztvevői ötleteket vontuk össze ebbe a javaslatba.",
+      "contributingIdeasDevelopedHint": "Ez a javaslat ezekből a résztvevői ötletekből készült.",
       "copyLinkAction": "Hivatkozás másolása",
       "copyLinkError": "Nem sikerült másolni a hivatkozást",
       "copyLinkSuccess": "A hivatkozást a vágólapra másoltuk",

@@ -1,5 +1,10 @@
-import { and, db, eq, inArray } from '@op/db/client';
-import { ProposalStatus, proposals } from '@op/db/schema';
+import { and, db, desc, eq, inArray, isNull } from '@op/db/client';
+import {
+  ProposalRelationshipType,
+  ProposalStatus,
+  proposalRelationships,
+  proposals,
+} from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
@@ -16,7 +21,6 @@ import {
 } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { getMergedSourceProposalIds } from './proposalSupersession';
 import {
   getProposalReadContext,
   isProposalReadable,
@@ -25,7 +29,7 @@ import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { ListContributingProposalsInput } from './schemas/contributingProposals';
 
 /**
- * The proposals merged into `proposalId`, as "Contributing ideas" cards.
+ * The merged and developed sources of `proposalId`, as "Contributing ideas" cards.
  *
  * Separate from `listProposalRelationships`, which reads the same edges: that
  * one backs the "Merged into …" notice on every superseded proposal's page and
@@ -43,7 +47,7 @@ export async function listContributingProposals({
   // receives the rows read alongside it. Profile-level grants only — no org
   // fallback, matching `mergeProposals`. `ADMIN` isn't listed alongside `READ`
   // because the seeded decisions Admin role already carries `read`.
-  const [decisionRoles, instance, contributingIds] = await Promise.all([
+  const [decisionRoles, instance, contributingEdges] = await Promise.all([
     assertProfileAccess({
       user,
       profileId: proposal.instance.profileId,
@@ -53,10 +57,13 @@ export async function listContributingProposals({
     // almost certainly been read already, so this is a hit. A miss costs the
     // wider snapshot, which is the price of not forking the cache key.
     getCachedInstance(proposal.processInstanceId),
-    getMergedSourceProposalIds({ targetProposalId: proposalId }),
+    getContributingSourceEdges({ targetProposalId: proposalId }),
   ]);
 
   const readContext = getProposalReadContext({ user, decisionRoles });
+  const contributingIds = contributingEdges.map(
+    (edge) => edge.sourceProposalId,
+  );
 
   const [pinnedIsReadable, rows] = await Promise.all([
     db
@@ -180,10 +187,56 @@ export async function listContributingProposals({
 
   return {
     queriedProposal,
-    // Merge order lives on the edge, not on the proposal rows. Reapplied in JS
+    // The order lives on the edge, not on the proposal rows. Reapplied in JS
     // because the set is unpaginated and already in memory.
-    items: contributingIds
-      .map((id) => byId.get(id))
-      .filter((row) => row !== undefined),
+    items: contributingEdges.flatMap((edge) => {
+      const row = byId.get(edge.sourceProposalId);
+      return row ? [{ ...row, relationshipType: edge.relationshipType }] : [];
+    }),
   };
+}
+
+// Direct edges only: ideas merged into a source are not included.
+async function getContributingSourceEdges({
+  targetProposalId,
+}: {
+  targetProposalId: string;
+}) {
+  // One row per source; a source with both edges counts as developed.
+  const edges = db
+    .selectDistinctOn([proposalRelationships.sourceProposalId], {
+      id: proposalRelationships.id,
+      sourceProposalId: proposalRelationships.sourceProposalId,
+      relationshipType: proposalRelationships.relationshipType,
+      createdAt: proposalRelationships.createdAt,
+    })
+    .from(proposalRelationships)
+    .where(
+      and(
+        eq(proposalRelationships.targetProposalId, targetProposalId),
+        inArray(proposalRelationships.relationshipType, [
+          ProposalRelationshipType.MERGED,
+          ProposalRelationshipType.DEVELOPED,
+        ]),
+        isNull(proposalRelationships.deletedAt),
+      ),
+    )
+    .orderBy(
+      proposalRelationships.sourceProposalId,
+      desc(
+        eq(
+          proposalRelationships.relationshipType,
+          ProposalRelationshipType.DEVELOPED,
+        ),
+      ),
+    )
+    .as('edges');
+
+  return db
+    .select({
+      sourceProposalId: edges.sourceProposalId,
+      relationshipType: edges.relationshipType,
+    })
+    .from(edges)
+    .orderBy(edges.createdAt, edges.id);
 }

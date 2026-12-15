@@ -1533,6 +1533,7 @@
       "contributingIdeasHeading": "Ideas que contribuyen",
       "contributingIdeasLoadError": "No se pudieron cargar las ideas que contribuyen",
       "contributingIdeasHint": "Estas ideas de participantes se combinaron con esta propuesta.",
+      "contributingIdeasDevelopedHint": "Esta propuesta se elaboró a partir de estas ideas de participantes.",
       "copyLinkAction": "Copiar enlace",
       "copyLinkError": "Error al copiar enlace",
       "copyLinkSuccess": "Enlace copiado al portapapeles",
