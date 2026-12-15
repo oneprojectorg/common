@@ -3,11 +3,15 @@
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProposalFilter } from '@op/api/encoders';
-import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
+import {
+  parseAsArrayOf,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryState,
+} from 'nuqs';
 import { useCallback, useDeferredValue, useMemo } from 'react';
 
 import {
-  ALL_CATEGORIES,
   PROPOSAL_STATUS_VALUES,
   type ProposalQueryParams,
   buildQueryParams,
@@ -22,6 +26,8 @@ import {
 import { useSearchParam } from './useSearchParam';
 
 const PROPOSAL_FILTER_VALUES = Object.values(ProposalFilter);
+const NO_CATEGORIES: string[] = [];
+const CATEGORY_KEY_SEPARATOR = ',';
 
 interface ProposalFilterOptions {
   instanceId: string;
@@ -49,10 +55,14 @@ export const useProposalFilters = ({
   });
   const hasVoted = voteStatus?.hasVoted ?? false;
 
-  const [selectedCategory, setSelectedCategory] = useQueryState(
+  // A single-category link from before multi-select still parses as one item.
+  const [selectedCategories, setSelectedCategories] = useQueryState(
     'category',
-    parseAsString.withDefault(ALL_CATEGORIES),
+    parseAsArrayOf(parseAsString, CATEGORY_KEY_SEPARATOR).withDefault(
+      NO_CATEGORIES,
+    ),
   );
+  const categoryKey = selectedCategories.join(CATEGORY_KEY_SEPARATOR);
   const [sortOrder, setSortOrder] = useQueryState(
     'sort',
     parseAsString.withDefault('newest'),
@@ -90,14 +100,14 @@ export const useProposalFilters = ({
 
   // Non-urgent, or the suspense boundary swaps the bar (and focus) for a
   // skeleton. One primitive per call: `useDeferredValue` uses `Object.is`.
-  const appliedCategory = useDeferredValue(selectedCategory);
+  const appliedCategoryKey = useDeferredValue(categoryKey);
   const appliedSortOrder = useDeferredValue(sortOrder);
   const appliedFilter = useDeferredValue(proposalFilter);
   const appliedStatus = useDeferredValue(proposalStatus);
 
   const isFilterFetching = hasPendingChange([
     [appliedSearch, debouncedSearch],
-    [appliedCategory, selectedCategory],
+    [appliedCategoryKey, categoryKey],
     [appliedSortOrder, sortOrder],
     [appliedFilter, proposalFilter],
     [appliedStatus, proposalStatus],
@@ -109,7 +119,9 @@ export const useProposalFilters = ({
         instanceId,
         phase,
         currentProfileId,
-        category: appliedCategory,
+        categories: appliedCategoryKey
+          ? appliedCategoryKey.split(CATEGORY_KEY_SEPARATOR)
+          : NO_CATEGORIES,
         search: appliedSearch,
         sortOrder: appliedSortOrder,
         filter: appliedFilter,
@@ -119,7 +131,7 @@ export const useProposalFilters = ({
       instanceId,
       phase,
       currentProfileId,
-      appliedCategory,
+      appliedCategoryKey,
       appliedSearch,
       appliedSortOrder,
       appliedFilter,
@@ -136,7 +148,7 @@ export const useProposalFilters = ({
 
   const clearFilters = useCallback(() => {
     setSearch('');
-    setSelectedCategory(ALL_CATEGORIES);
+    setSelectedCategories(null);
     setStatusFilter('all');
     // Pinned, this would write a `filter` param nothing here reads.
     if (pinnedFilter === undefined) {
@@ -144,7 +156,7 @@ export const useProposalFilters = ({
     }
   }, [
     setSearch,
-    setSelectedCategory,
+    setSelectedCategories,
     setStatusFilter,
     setProposalFilter,
     pinnedFilter,
@@ -154,17 +166,17 @@ export const useProposalFilters = ({
     proposalStatus !== 'all' ||
     (!tabsOwnAudience && proposalFilter !== ProposalFilter.ALL);
   const activeFilterCount =
-    Number(isLeadingFilterActive) + Number(selectedCategory !== ALL_CATEGORIES);
+    Number(isLeadingFilterActive) + selectedCategories.length;
 
   const clearSheetFilters = useCallback(() => {
-    setSelectedCategory(ALL_CATEGORIES);
+    setSelectedCategories(null);
     setStatusFilter('all');
     if (!tabsOwnAudience) {
       setProposalFilter(ProposalFilter.ALL);
     }
   }, [
     tabsOwnAudience,
-    setSelectedCategory,
+    setSelectedCategories,
     setStatusFilter,
     setProposalFilter,
   ]);
@@ -179,8 +191,8 @@ export const useProposalFilters = ({
     setProposalFilter,
     proposalStatus,
     setStatusFilter,
-    selectedCategory,
-    setSelectedCategory,
+    selectedCategories,
+    setSelectedCategories,
     sortOrder,
     setSortOrder,
     search,
