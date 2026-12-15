@@ -279,6 +279,19 @@ describe('generateProposalsCsv budget/category/location columns', () => {
     },
   };
 
+  const templateWithLocationNote: ProposalTemplateSchema = {
+    ...templateWithResolvableFields,
+    properties: {
+      ...templateWithResolvableFields.properties,
+      location: {
+        type: 'object',
+        title: 'Location',
+        'x-format': 'location',
+        properties: { note: { type: 'string' } },
+      },
+    },
+  };
+
   // Legacy numeric budget schema: it can only ever resolve a bare amount
   // (no currency), and a fragment that fails to parse into a real amount
   // resolves to `0` via `extractBudgetValue` — the same value a
@@ -541,6 +554,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('writes the snapshot location note to the Location Note column', async () => {
     const csv = await generateCsv([
       makeProposal({
+        proposalTemplate: templateWithLocationNote,
         proposalData: {
           category: [],
           location: {
@@ -562,7 +576,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('takes the location note from the live document when the snapshot has none', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        proposalTemplate: templateWithLocationNote,
         proposalData: {
           category: [],
           location: { lat: 1, lng: 1, address: '456 Elm St' },
@@ -586,7 +600,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('leaves the location note empty when the author cleared it in the live document', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        proposalTemplate: templateWithLocationNote,
         proposalData: {
           category: [],
           location: {
@@ -610,11 +624,53 @@ describe('generateProposalsCsv budget/category/location columns', () => {
     expect(parseSingleRow(csv)['Location Note']).toBe('');
   });
 
-  it('leaves the location note empty when the proposal has no location', async () => {
-    const row = parseSingleRow(await generateCsv([makeProposal()]));
+  it('writes an empty location note when the template collects a note but the proposal has no location', async () => {
+    const row = parseSingleRow(
+      await generateCsv([
+        makeProposal({ proposalTemplate: templateWithLocationNote }),
+      ]),
+    );
 
     expect(row).toHaveProperty('Location Note', '');
-    expect(row.Address).toBe('');
+  });
+
+  it('has no Location Note column when no template collects a note', async () => {
+    const csv = await generateCsv([
+      makeProposal({
+        proposalTemplate: templateWithResolvableFields,
+        proposalData: {
+          category: [],
+          location: { lat: 1, lng: 1, note: 'stale-snapshot-note' },
+          attachmentIds: [],
+        },
+      }),
+    ]);
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers).not.toContain('Location Note');
+  });
+
+  it('has the Location Note column when one of the exported templates collects a note', async () => {
+    const rows = parseRows(
+      await generateCsv([
+        makeProposal({ id: 'without-note' }),
+        makeProposal({
+          id: 'with-note',
+          formSchemaId: 'note-template',
+          proposalTemplate: templateWithLocationNote,
+          proposalData: {
+            category: [],
+            location: { lat: 1, lng: 1, note: 'Across the full district' },
+            attachmentIds: [],
+          },
+        }),
+      ]),
+    );
+
+    expect(rows.map((row) => row['Location Note'])).toEqual([
+      '',
+      'Across the full district',
+    ]);
   });
 });
 
@@ -948,7 +1004,6 @@ describe('generateProposalsCsv header row', () => {
     'Currency',
     'Categories',
     'Address',
-    'Location Note',
     'Latitude',
     'Longitude',
     'Status',
@@ -1012,7 +1067,6 @@ describe('generateProposalsCsv header row', () => {
       '214',
       'Bike lanes on Main St',
       'Protected lanes from 1st to 9th.',
-      '',
       '',
       '',
       '',
@@ -1660,7 +1714,6 @@ describe('generateProposalsCsv source rows', () => {
       'Contributing Proposal: Currency',
       'Contributing Proposal: Categories',
       'Contributing Proposal: Address',
-      'Contributing Proposal: Location Note',
       'Contributing Proposal: Latitude',
       'Contributing Proposal: Longitude',
       'Contributing Proposal: Status',
@@ -1675,6 +1728,61 @@ describe('generateProposalsCsv source rows', () => {
       'Review: Feasible',
       'Review Links',
     ]);
+  });
+
+  it('writes the prefixed Location Note column only when a source template collects a note', async () => {
+    const noteTemplate: ProposalTemplateSchema = {
+      type: 'object',
+      properties: {
+        location: {
+          type: 'object',
+          'x-format': 'location',
+          properties: { note: { type: 'string' } },
+        },
+      },
+    };
+    const source = makeSource({ id: 'source-a', title: 'A' });
+    const sourceWithNote = {
+      ...source,
+      proposal: {
+        ...source.proposal,
+        formSchemaId: 'note-template',
+        proposalTemplate: noteTemplate,
+        proposalData: {
+          category: [],
+          attachmentIds: [],
+          location: { lat: 1, lng: 1, note: 'Across the full district' },
+        },
+      },
+    };
+
+    const sourceNoteRows = parseRows(
+      await generateCsvFromRows({
+        rows: [makeRow({ sources: [sourceWithNote] })],
+        includeSources: true,
+      }),
+    );
+    const [proposalNoteHeaders = []] = parseCsv(
+      await generateCsvFromRows({
+        rows: [
+          makeRow({
+            proposal: makeProposal({ proposalTemplate: noteTemplate }),
+            sources: [makeSource({ id: 'source-b', title: 'B' })],
+          }),
+        ],
+        includeSources: true,
+      }),
+    );
+
+    expect(sourceNoteRows[0]).toHaveProperty(
+      'Contributing Proposal: Location Note',
+      'Across the full district',
+    );
+    expect(sourceNoteRows[0]).not.toHaveProperty('Location Note');
+    expect(proposalNoteHeaders).toContain('Location Note');
+    expect(proposalNoteHeaders).not.toContain(
+      'Contributing Proposal: Location Note',
+    );
   });
 
   it('writes one row per source, repeating the proposal cells and the combined review answers', async () => {

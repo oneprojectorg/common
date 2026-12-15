@@ -18,7 +18,6 @@ interface CollaborativeLocationFieldProps {
   profileId: string | null;
   /** Default map camera shown before a location is chosen (from the template). */
   defaultMapView?: MapDefaultView;
-  /** Passed through to {@link LocationMapField}. */
   noteMaxLength?: number;
   onChange?: (location: LocationData | null) => void;
 }

@@ -29,7 +29,7 @@ interface LocationMapFieldProps {
    * the map before the participant has chosen a location.
    */
   defaultMapView?: MapDefaultView;
-  /** Character limit of the note input. Undefined means the template has no note. */
+  /** Undefined when the template has no note. */
   noteMaxLength?: number;
   onChange: (value: LocationData | null) => void;
 }

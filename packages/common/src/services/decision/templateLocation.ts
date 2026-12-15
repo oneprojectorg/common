@@ -43,10 +43,21 @@ export function getLocationFieldMapView(
   return locationField?.['x-map-default'];
 }
 
-/**
- * The note limit a location field allows, or `undefined` when the field has no
- * string `note` property. Defaults to `LOCATION_NOTE_DEFAULT_MAX_LENGTH`.
- */
+export function templateCollectsLocationNote(
+  template: ProposalTemplateSchema | null | undefined,
+): boolean {
+  if (!template?.properties) {
+    return false;
+  }
+
+  return Object.values(template.properties).some(
+    (schema) =>
+      schema['x-format'] === 'location' &&
+      getLocationNoteMaxLength(schema) !== undefined,
+  );
+}
+
+/** `undefined` when the location field has no string `note` property. */
 export function getLocationNoteMaxLength(
   locationField: XFormatPropertySchema,
 ): number | undefined {

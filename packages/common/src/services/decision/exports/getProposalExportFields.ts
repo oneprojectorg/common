@@ -1,5 +1,6 @@
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import { getSchemaFieldTitle } from '../proposalDataSchema';
+import { templateCollectsLocationNote } from '../templateLocation';
 import type { ProposalTemplateSchema } from '../types';
 
 export type ProposalExportFixedFieldType =
@@ -100,15 +101,25 @@ export function getTemplateFieldKey(fieldKey: string): string | undefined {
 export function getProposalExportFields(
   proposalTemplate: ProposalTemplateSchema | null | undefined,
 ): ProposalExportField[] {
-  const usedLabels = new Set<string>(
-    PROPOSAL_EXPORT_FIXED_FIELDS.map(({ label }) => label),
-  );
+  const fixedFields = getProposalExportFixedFields([proposalTemplate]);
+  const usedLabels = new Set<string>(fixedFields.map(({ label }) => label));
 
   return [
-    ...PROPOSAL_EXPORT_FIXED_FIELDS,
+    ...fixedFields,
     ...getCustomFields({ proposalTemplate, usedLabels }),
     ...PROPOSAL_EXPORT_LINK_FIELDS,
   ];
+}
+
+export function getProposalExportFixedFields(
+  proposalTemplates: (ProposalTemplateSchema | null | undefined)[],
+): ProposalExportField[] {
+  if (proposalTemplates.some(templateCollectsLocationNote)) {
+    return [...PROPOSAL_EXPORT_FIXED_FIELDS];
+  }
+  return PROPOSAL_EXPORT_FIXED_FIELDS.filter(
+    ({ key }) => key !== 'locationNote',
+  );
 }
 
 export function claimUniqueHeader({
@@ -130,8 +141,7 @@ export function claimUniqueHeader({
 }
 
 // Text fields get their own column too: `Description` joins them with no
-// separator. `location` is left out: Address, Location Note, Latitude and
-// Longitude hold it.
+// separator. `location` is left out: Address, Latitude and Longitude hold it.
 function getCustomFields({
   proposalTemplate,
   usedLabels,

@@ -12,7 +12,6 @@ const fixedFields = [
   ['currency', 'Currency'],
   ['categories', 'Categories'],
   ['address', 'Address'],
-  ['locationNote', 'Location Note'],
   ['latitude', 'Latitude'],
   ['longitude', 'Longitude'],
   ['status', 'Status'],
@@ -72,6 +71,23 @@ describe('getProposalExportFields', () => {
       ...fixedFields,
       ...linkFields,
     ]);
+  });
+
+  it('lists the location note after the address when the template collects a note', () => {
+    const keys = getProposalExportFields({
+      type: 'object',
+      properties: {
+        location: {
+          type: 'object',
+          'x-format': 'location',
+          properties: { note: { type: 'string' } },
+        },
+      },
+    }).map(({ key }) => key);
+
+    expect(
+      keys.slice(keys.indexOf('address'), keys.indexOf('address') + 3),
+    ).toEqual(['address', 'locationNote', 'latitude']);
   });
 
   it('keys a template field named like a fixed field apart from the fixed field', () => {
