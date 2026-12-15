@@ -238,7 +238,9 @@ const FilterSection = ({
   filter: FilterBarSelectControl;
 }) => (
   <AccordionItem value={value} className="px-6">
-    <AccordionTrigger>{title}</AccordionTrigger>
+    <AccordionTrigger className="text-label hover:no-underline">
+      {title}
+    </AccordionTrigger>
     <AccordionContent className="pb-4">
       <RadioGroup
         aria-label={filter.label}
