@@ -210,27 +210,25 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
-  it('sets a rubric template and clears it with the headline', async ({
+  it('drops a sent rubricTemplate: no form row, no review link and no rubric in the phase data', async ({
     task,
     onTestFinished,
   }) => {
     const { phase, adminCaller } = await setupPhase(task, onTestFinished);
 
+    // In a variable: the input type no longer has this key.
+    const data = {
+      description: 'Pitch an idea',
+      rubricTemplate: RUBRIC_TEMPLATE,
+    };
     const result = await adminCaller.decision.updatePhase({
       phaseId: phase.id,
-      data: {
-        description: 'Pitch an idea',
-        headline: 'Submit',
-        rubricTemplate: RUBRIC_TEMPLATE,
-      },
-    });
-    expect(result.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
-
-    await adminCaller.decision.updatePhase({
-      phaseId: phase.id,
-      data: { headline: null, rubricTemplate: null },
+      data,
     });
 
+    expect(result.data).not.toHaveProperty('rubricTemplate');
+    expect(await loadPhaseFormLinks(phase.id)).toEqual([]);
+    expect(await loadFormRows(phase.processInstanceId)).toEqual([]);
     await expectPhase(phase, {
       name: PHASE_NAME,
       data: { description: 'Pitch an idea' },
@@ -246,7 +244,7 @@ describe.concurrent('updatePhase', () => {
     await expect(
       adminCaller.decision.updatePhase({
         phaseId: phase.id,
-        data: { rubricTemplate: notASchema() },
+        data: { formSchemas: [{ type: 'review', schema: notASchema() }] },
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
     await expectPhase(phase, UNCHANGED);
@@ -483,7 +481,9 @@ describe.concurrent('updatePhase', () => {
 
     await adminCaller.decision.updatePhase({
       phaseId: initial.id,
-      data: { formSchemas: [{ schema: categoryForm(parks, roads) }] },
+      data: {
+        formSchemas: [{ type: 'proposal', schema: categoryForm(parks, roads) }],
+      },
     });
 
     expect(await countTerms(parks)).toBe(1);
@@ -499,13 +499,16 @@ describe.concurrent('updatePhase', () => {
 
     await adminCaller.decision.updatePhase({
       phaseId: initial.id,
-      data: { formSchemas: [{ schema: categoryForm(label) }] },
+      data: {
+        formSchemas: [{ type: 'proposal', schema: categoryForm(label) }],
+      },
     });
     await adminCaller.decision.updatePhase({
       phaseId: initial.id,
       data: {
         formSchemas: [
           {
+            type: 'proposal',
             id: await loadFormSchemaId(initial.id),
             schema: categoryForm(` ${label.toUpperCase()} `),
           },
@@ -528,6 +531,7 @@ describe.concurrent('updatePhase', () => {
       data: {
         formSchemas: [
           {
+            type: 'proposal',
             schema: {
               ...entrySchema,
               properties: {
@@ -1329,7 +1333,10 @@ describe.concurrent('updatePhase', () => {
 
       const result = await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { ...budgetRules, formSchemas: [{ schema: pricedForm }] },
+        data: {
+          ...budgetRules,
+          formSchemas: [{ type: 'proposal', schema: pricedForm }],
+        },
       });
 
       expect(result.data.rules?.voting?.voterBudget).toBe(5000);
@@ -1346,7 +1353,10 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { ...budgetRules, formSchemas: [{ schema: pricedForm }] },
+        data: {
+          ...budgetRules,
+          formSchemas: [{ type: 'proposal', schema: pricedForm }],
+        },
       });
       const formSchemaId = await loadFormSchemaId(initial.id);
 
@@ -1356,6 +1366,7 @@ describe.concurrent('updatePhase', () => {
           data: {
             formSchemas: [
               {
+                type: 'proposal',
                 id: formSchemaId,
                 schema: { ...titleOnly, required: ['title'] },
               },
@@ -1589,7 +1600,7 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
 
       const [row] = await loadFormRows(instanceId);
@@ -1613,7 +1624,7 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
 
       const [row] = await loadFormRows(instanceId);
@@ -1644,7 +1655,7 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       const [row] = await loadFormRows(instanceId);
       await adminCaller.decision.updateDecisionInstance({
@@ -1699,7 +1710,7 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       const [created] = await loadFormRows(instanceId);
       if (!created) {
@@ -1708,7 +1719,11 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ id: created.id, schema: instanceTemplate }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', id: created.id, schema: instanceTemplate },
+          ],
+        },
       });
 
       expect(await loadFormRows(instanceId)).toEqual([
@@ -1741,7 +1756,11 @@ describe.concurrent('updatePhase', () => {
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
-          data: { formSchemas: [{ id: row.id, schema: instanceTemplate }] },
+          data: {
+            formSchemas: [
+              { type: 'proposal', id: row.id, schema: instanceTemplate },
+            ],
+          },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
       expect(await loadFormRows(instanceId)).toEqual([row]);
@@ -1768,7 +1787,7 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
 
       const created = (await loadFormRows(instanceId)).find(
@@ -1793,7 +1812,11 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ name: '  Idea form  ', schema: entrySchema }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', name: '  Idea form  ', schema: entrySchema },
+          ],
+        },
       });
 
       expect(await loadFormRows(instanceId)).toMatchObject([
@@ -1811,7 +1834,11 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ name: 'Idea form', schema: entrySchema }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', name: 'Idea form', schema: entrySchema },
+          ],
+        },
       });
       const [created] = await loadFormRows(instanceId);
       if (!created) {
@@ -1822,7 +1849,12 @@ describe.concurrent('updatePhase', () => {
         phaseId: initial.id,
         data: {
           formSchemas: [
-            { id: created.id, name: 'Application form', schema: entrySchema },
+            {
+              type: 'proposal',
+              id: created.id,
+              name: 'Application form',
+              schema: entrySchema,
+            },
           ],
         },
       });
@@ -1832,7 +1864,11 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ id: created.id, schema: instanceTemplate }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', id: created.id, schema: instanceTemplate },
+          ],
+        },
       });
       expect(await loadFormRows(instanceId)).toMatchObject([
         { id: created.id, name: 'Application form', schema: instanceTemplate },
@@ -1854,7 +1890,9 @@ describe.concurrent('updatePhase', () => {
         await expect(
           adminCaller.decision.updatePhase({
             phaseId: initial.id,
-            data: { formSchemas: [{ name, schema: entrySchema }] },
+            data: {
+              formSchemas: [{ type: 'proposal', name, schema: entrySchema }],
+            },
           }),
         ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
         expect(await loadFormRows(instanceId)).toEqual([]);
@@ -1874,7 +1912,7 @@ describe.concurrent('updatePhase', () => {
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
-          data: { formSchemas: [{ schema: entrySchema }] },
+          data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
       expect(await loadFormRows(instanceId)).toEqual([]);
@@ -1899,7 +1937,11 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ id: row.id, schema: instanceTemplate }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', id: row.id, schema: instanceTemplate },
+          ],
+        },
       });
 
       expect(await loadFormRows(instanceId)).toEqual([
@@ -1913,7 +1955,10 @@ describe.concurrent('updatePhase', () => {
     it.for([
       {
         list: 'two forms',
-        formSchemas: [{ schema: entrySchema }, { schema: instanceTemplate }],
+        formSchemas: [
+          { type: 'proposal' as const, schema: entrySchema },
+          { type: 'proposal' as const, schema: instanceTemplate },
+        ],
       },
       { list: 'an empty list', formSchemas: [] },
     ])('refuses $list', async ({ formSchemas }, { task, onTestFinished }) => {
@@ -1942,14 +1987,16 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       const before = await loadFormRows(instanceId);
 
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
-          data: { formSchemas: [{ schema: instanceTemplate }] },
+          data: {
+            formSchemas: [{ type: 'proposal', schema: instanceTemplate }],
+          },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
       expect(await loadFormRows(instanceId)).toEqual(before);
@@ -1965,11 +2012,11 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       await adminCaller.decision.updatePhase({
         phaseId: final.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       const finalFormSchemaId = await loadFormSchemaId(final.id);
       const before = await loadFormRows(instanceId);
@@ -1978,7 +2025,13 @@ describe.concurrent('updatePhase', () => {
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
           data: {
-            formSchemas: [{ id: finalFormSchemaId, schema: instanceTemplate }],
+            formSchemas: [
+              {
+                type: 'proposal',
+                id: finalFormSchemaId,
+                schema: instanceTemplate,
+              },
+            ],
           },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
@@ -2007,7 +2060,9 @@ describe.concurrent('updatePhase', () => {
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
           data: {
-            formSchemas: [{ id: otherRow.id, schema: instanceTemplate }],
+            formSchemas: [
+              { type: 'proposal', id: otherRow.id, schema: instanceTemplate },
+            ],
           },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
@@ -2038,7 +2093,9 @@ describe.concurrent('updatePhase', () => {
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
           data: {
-            formSchemas: [{ id: otherRow.id, schema: instanceTemplate }],
+            formSchemas: [
+              { type: 'proposal', id: otherRow.id, schema: instanceTemplate },
+            ],
           },
         }),
       ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
@@ -2062,6 +2119,7 @@ describe.concurrent('updatePhase', () => {
           data: {
             formSchemas: [
               {
+                type: 'proposal',
                 schema: {
                   ...entrySchema,
                   properties: {
@@ -2094,7 +2152,7 @@ describe.concurrent('updatePhase', () => {
         await expect(
           adminCaller.decision.updatePhase({
             phaseId: initial.id,
-            data: { formSchemas: [{ schema }] },
+            data: { formSchemas: [{ type: 'proposal', schema }] },
           }),
         ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
         expect(await loadFormRows(instanceId)).toEqual([]);
@@ -2118,7 +2176,7 @@ describe.concurrent('updatePhase', () => {
       await expect(
         memberCaller.decision.updatePhase({
           phaseId: initial.id,
-          data: { formSchemas: [{ schema: entrySchema }] },
+          data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
         }),
       ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
       expect(await loadFormRows(instanceId)).toEqual([]);
@@ -2138,7 +2196,7 @@ describe.concurrent('updatePhase', () => {
           name: 'Renamed',
           data: {
             description: 'Changed',
-            formSchemas: [{ schema: FORM_WITHOUT_TITLE }],
+            formSchemas: [{ type: 'proposal', schema: FORM_WITHOUT_TITLE }],
           },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
@@ -2163,7 +2221,7 @@ describe.concurrent('updatePhase', () => {
           data: {
             description: 'Changed',
             settings: { anything: true },
-            formSchemas: [{ schema: entrySchema }],
+            formSchemas: [{ type: 'proposal', schema: entrySchema }],
           },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
@@ -2182,7 +2240,7 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       const rowsBefore = await loadFormRows(instanceId);
       const [created] = rowsBefore;
@@ -2200,6 +2258,7 @@ describe.concurrent('updatePhase', () => {
             settings: { anything: true },
             formSchemas: [
               {
+                type: 'proposal',
                 id: created.id,
                 name: 'Changed form',
                 schema: instanceTemplate,
@@ -2227,7 +2286,7 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ schema: entrySchema }] },
+        data: { formSchemas: [{ type: 'proposal', schema: entrySchema }] },
       });
       const links = await loadPhaseFormLinks(initial.id);
       const phases = await loadInstancePhases(instanceId);
@@ -2293,69 +2352,61 @@ describe.concurrent('updatePhase', () => {
   });
 
   describe('rubric form row', () => {
-    it.for([
-      {
-        input: 'rubricTemplate',
-        save: (rubric: typeof RUBRIC_TEMPLATE) => ({ rubricTemplate: rubric }),
-      },
-      {
-        input: 'a review form',
-        save: (rubric: typeof RUBRIC_TEMPLATE) => ({
-          formSchemas: [{ type: 'review' as const, schema: rubric }],
-        }),
-      },
-    ])(
-      'saves a rubric sent as $input as one form row and one review link only, returns it on the phase, and updates the same row on the next save',
-      async ({ save }, { task, onTestFinished }) => {
-        const { adminCaller, instanceId, initial, setup } = await setupDecision(
-          task,
-          onTestFinished,
-        );
+    it('saves a rubric sent as a review form as one form row and one review link only, returns it on the phase, and updates the same row on the next save', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const save = (rubric: typeof RUBRIC_TEMPLATE) => ({
+        formSchemas: [{ type: 'review' as const, schema: rubric }],
+      });
+      const { adminCaller, instanceId, initial, setup } = await setupDecision(
+        task,
+        onTestFinished,
+      );
 
-        const saved = await adminCaller.decision.updatePhase({
-          phaseId: initial.id,
-          data: save(RUBRIC_TEMPLATE),
-        });
-        const [created] = await loadFormRows(instanceId);
-        expect(created).toMatchObject({
-          name: 'Rubric',
-          schema: RUBRIC_TEMPLATE,
-        });
-        expect(await loadPhaseFormLinks(initial.id)).toEqual([
-          {
-            formSchemaId: created?.id,
-            type: ProcessPhaseFormSchemaType.REVIEW,
-          },
-        ]);
-        expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-          'rubricTemplate',
-        );
-        expect(saved.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
-        expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-          RUBRIC_TEMPLATE,
-        );
+      const saved = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: save(RUBRIC_TEMPLATE),
+      });
+      const [created] = await loadFormRows(instanceId);
+      expect(created).toMatchObject({
+        name: 'Rubric',
+        schema: RUBRIC_TEMPLATE,
+      });
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        {
+          formSchemaId: created?.id,
+          type: ProcessPhaseFormSchemaType.REVIEW,
+        },
+      ]);
+      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+        'rubricTemplate',
+      );
+      expect(saved.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+        RUBRIC_TEMPLATE,
+      );
 
-        await adminCaller.decision.updatePhase({
-          phaseId: initial.id,
-          data: save(CHANGED_RUBRIC_TEMPLATE),
-        });
-        expect(await loadFormRows(instanceId)).toEqual([
-          { ...created, schema: CHANGED_RUBRIC_TEMPLATE },
-        ]);
-        expect(await loadPhaseFormLinks(initial.id)).toEqual([
-          {
-            formSchemaId: created?.id,
-            type: ProcessPhaseFormSchemaType.REVIEW,
-          },
-        ]);
-        expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-          'rubricTemplate',
-        );
-        expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-          CHANGED_RUBRIC_TEMPLATE,
-        );
-      },
-    );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: save(CHANGED_RUBRIC_TEMPLATE),
+      });
+      expect(await loadFormRows(instanceId)).toEqual([
+        { ...created, schema: CHANGED_RUBRIC_TEMPLATE },
+      ]);
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        {
+          formSchemaId: created?.id,
+          type: ProcessPhaseFormSchemaType.REVIEW,
+        },
+      ]);
+      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+        'rubricTemplate',
+      );
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+        CHANGED_RUBRIC_TEMPLATE,
+      );
+    });
 
     it('reads a rubric that a phase row stores in its data when the phase has no review link', async ({
       task,
@@ -2392,7 +2443,9 @@ describe.concurrent('updatePhase', () => {
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { rubricTemplate: CHANGED_RUBRIC_TEMPLATE },
+        data: {
+          formSchemas: [{ type: 'review', schema: CHANGED_RUBRIC_TEMPLATE }],
+        },
       });
 
       const [row] = await loadFormRows(instanceId);
@@ -2418,7 +2471,7 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { rubricTemplate: RUBRIC_TEMPLATE },
+        data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
       });
       await setStalePhaseRubric({
         instanceId,
@@ -2441,7 +2494,7 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { rubricTemplate: RUBRIC_TEMPLATE },
+        data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
       });
       const second = await insertFormSchema({
         processInstanceId: instanceId,
@@ -2459,70 +2512,6 @@ describe.concurrent('updatePhase', () => {
       ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
     });
 
-    it('removes the review link and a rubric in the phase data when the rubric is cleared, and keeps the form row', async ({
-      task,
-      onTestFinished,
-    }) => {
-      const { adminCaller, instanceId, initial, setup } = await setupDecision(
-        task,
-        onTestFinished,
-      );
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { rubricTemplate: RUBRIC_TEMPLATE },
-      });
-      await setStalePhaseRubric({
-        instanceId,
-        phaseId: 'initial',
-        rubricTemplate: CHANGED_RUBRIC_TEMPLATE,
-      });
-      const rows = await loadFormRows(instanceId);
-
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { rubricTemplate: null },
-      });
-
-      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
-      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-        'rubricTemplate',
-      );
-      expect(await loadFormRows(instanceId)).toEqual(rows);
-      expect(await loadSlugPhaseRubric(adminCaller, setup)).toBeUndefined();
-    });
-
-    it('gives a phase a new rubric row after its rubric was cleared, and keeps the old row', async ({
-      task,
-      onTestFinished,
-    }) => {
-      const { adminCaller, instanceId, initial } = await setupDecision(
-        task,
-        onTestFinished,
-      );
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { rubricTemplate: RUBRIC_TEMPLATE },
-      });
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { rubricTemplate: null },
-      });
-      const [cleared] = await loadFormRows(instanceId);
-
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { rubricTemplate: CHANGED_RUBRIC_TEMPLATE },
-      });
-
-      const rows = await loadFormRows(instanceId);
-      const added = rows.find(({ id }) => id !== cleared?.id);
-      expect(rows).toHaveLength(2);
-      expect(added?.schema).toEqual(CHANGED_RUBRIC_TEMPLATE);
-      expect(await loadPhaseFormLinks(initial.id)).toEqual([
-        { formSchemaId: added?.id, type: ProcessPhaseFormSchemaType.REVIEW },
-      ]);
-    });
-
     it('links a proposal form and a rubric to one phase in one save', async ({
       task,
       onTestFinished,
@@ -2536,7 +2525,7 @@ describe.concurrent('updatePhase', () => {
         phaseId: initial.id,
         data: {
           formSchemas: [
-            { schema: entrySchema },
+            { type: 'proposal', schema: entrySchema },
             { type: 'review', name: 'Scoring', schema: RUBRIC_TEMPLATE },
           ],
         },
@@ -2563,44 +2552,7 @@ describe.concurrent('updatePhase', () => {
       );
     });
 
-    it('accepts the same rubric in rubricTemplate and a review form', async ({
-      task,
-      onTestFinished,
-    }) => {
-      const { adminCaller, instanceId, initial } = await setupDecision(
-        task,
-        onTestFinished,
-      );
-
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: {
-          rubricTemplate: RUBRIC_TEMPLATE,
-          formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }],
-        },
-      });
-
-      expect(await loadFormRows(instanceId)).toHaveLength(1);
-      expect(await loadPhaseFormLinks(initial.id)).toHaveLength(1);
-    });
-
     it.for([
-      {
-        conflict: 'a rubricTemplate that differs from the review form',
-        data: {
-          rubricTemplate: RUBRIC_TEMPLATE,
-          formSchemas: [
-            { type: 'review' as const, schema: CHANGED_RUBRIC_TEMPLATE },
-          ],
-        },
-      },
-      {
-        conflict: 'a cleared rubricTemplate next to a review form',
-        data: {
-          rubricTemplate: null,
-          formSchemas: [{ type: 'review' as const, schema: RUBRIC_TEMPLATE }],
-        },
-      },
       {
         conflict: 'two review forms',
         data: {

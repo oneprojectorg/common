@@ -28,8 +28,7 @@ const phaseFormSchemaEntrySchema = z.object({
 });
 
 const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
-  // Absent means a proposal form.
-  type: z.literal('proposal').default('proposal'),
+  type: z.literal('proposal'),
   schema: proposalTemplateSchema,
 });
 

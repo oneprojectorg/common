@@ -174,7 +174,7 @@ async function createFormRowRubricContext(testData: TestReviewsDataManager) {
   );
   await adminCaller.decision.updatePhase({
     phaseId: feasibility.id,
-    data: { rubricTemplate: feasibilityRubric },
+    data: { formSchemas: [{ type: 'review', schema: feasibilityRubric }] },
   });
   await testData.setCurrentPhase(instanceId, COMMUNITY_PHASE);
   return { context, adminCaller, feasibilityRowId: feasibility.id };

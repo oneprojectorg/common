@@ -725,8 +725,9 @@ export const decisionProfileWithPhasesEncoder = baseProfileEncoder.extend({
 });
 
 // name lives on the phase's profile; the service validates both schemas.
+// A rubric is a form row, not phase data.
 export const phaseDataInputEncoder = instancePhaseDataInputEncoder
-  .omit({ phaseId: true, name: true })
+  .omit({ phaseId: true, name: true, rubricTemplate: true })
   .extend({
     settingsSchema: z.custom<PhaseSettingsSchema>(isJsonObject).optional(),
     selectionPipeline: selectionPipelineSchema.optional(),
@@ -741,10 +742,6 @@ export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
 // A new phase has nothing to clear, so `null` is dropped here.
 export const createPhaseDataInputEncoder = phaseDataInputEncoder.extend({
   headline: phaseHeadlineInputEncoder.transform((value) => value ?? undefined),
-  rubricTemplate: rubricTemplateSchema
-    .nullable()
-    .optional()
-    .transform((value) => value ?? undefined),
 });
 
 export const updateDecisionInstanceInputSchema = z.object({

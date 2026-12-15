@@ -173,7 +173,9 @@ describe.concurrent('createInstance', () => {
     };
     await caller.decision.updatePhase({
       phaseId: submissions.id,
-      data: { formSchemas: [{ id: formSchemaId, schema: edited }] },
+      data: {
+        formSchemas: [{ type: 'proposal', id: formSchemaId, schema: edited }],
+      },
     });
 
     const row = await db.query.formSchemas.findFirst({

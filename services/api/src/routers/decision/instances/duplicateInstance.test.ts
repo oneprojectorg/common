@@ -240,6 +240,7 @@ describe.concurrent('duplicateInstance', () => {
         data: {
           formSchemas: [
             {
+              type: 'proposal',
               id: firstFormId,
               name: 'Grant application',
               schema: instanceTemplate,
@@ -262,7 +263,11 @@ describe.concurrent('duplicateInstance', () => {
       }
       await draft.caller.decision.updatePhase({
         phaseId: second.id,
-        data: { formSchemas: [{ id: secondFormId, schema: entrySchema }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', id: secondFormId, schema: entrySchema },
+          ],
+        },
       });
       const sourceForms = await loadForms(instanceId);
       return { ...draft, firstFormId, sourceForms };
@@ -353,7 +358,7 @@ describe.concurrent('duplicateInstance', () => {
         if (source === 'row') {
           await caller.decision.updatePhase({
             phaseId: sourceFirst.id,
-            data: { rubricTemplate: PHASE_RUBRIC },
+            data: { formSchemas: [{ type: 'review', schema: PHASE_RUBRIC }] },
           });
         } else {
           await setStalePhaseRubric({
@@ -421,7 +426,7 @@ describe.concurrent('duplicateInstance', () => {
       }
       await caller.decision.updatePhase({
         phaseId: sourceFirst.id,
-        data: { rubricTemplate: PHASE_RUBRIC },
+        data: { formSchemas: [{ type: 'review', schema: PHASE_RUBRIC }] },
       });
 
       const duplicate = await caller.decision.duplicateInstance({

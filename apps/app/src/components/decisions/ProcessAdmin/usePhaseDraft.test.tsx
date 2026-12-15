@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DecisionPhase } from '@op/api/encoders';
+import type { ProposalTemplateSchema } from '@op/common/client';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +11,9 @@ import {
 } from '../rubricTemplate';
 import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
-const { mutation } = vi.hoisted(() => {
+type SavedForm = { id: string | null; schema: ProposalTemplateSchema };
+
+const { mutation, savedForms, invalidateFormSchemas } = vi.hoisted(() => {
   const mutation: {
     isPending: boolean;
     calls: {
@@ -19,18 +22,43 @@ const { mutation } = vi.hoisted(() => {
       fail: () => void;
     }[];
   } = { isPending: false, calls: [] };
+  /** What getPhaseFormSchemas returns for each form type. */
+  const savedForms: { proposal?: SavedForm; review?: SavedForm } = {};
+  const invalidateFormSchemas = vi.fn(
+    async (_input: unknown, _options: unknown) => {},
+  );
 
-  return { mutation };
+  return { mutation, savedForms, invalidateFormSchemas };
 });
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({}),
-    decision: {
-      getPhaseFormSchemas: {
-        useSuspenseQuery: () => [{ formSchemas: [] }],
-      },
-    },
+    useUtils: () => ({
+      decision: { getPhaseFormSchemas: { invalidate: invalidateFormSchemas } },
+    }),
+    useSuspenseQueries: (
+      build: (queries: {
+        decision: {
+          getPhaseFormSchemas: (input: { type: 'proposal' | 'review' }) => {
+            formSchemas: (SavedForm & {
+              name: null;
+              type: 'proposal' | 'review';
+            })[];
+          };
+        };
+      }) => unknown[],
+    ) => [
+      build({
+        decision: {
+          getPhaseFormSchemas: ({ type }) => {
+            const saved = savedForms[type];
+            return {
+              formSchemas: saved ? [{ ...saved, name: null, type }] : [],
+            };
+          },
+        },
+      }),
+    ],
   },
 }));
 
@@ -71,6 +99,9 @@ const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
 
 afterEach(() => {
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
+  delete savedForms.proposal;
+  delete savedForms.review;
+  invalidateFormSchemas.mockClear();
   mutation.isPending = false;
   mutation.calls = [];
 });
@@ -751,22 +782,15 @@ describe('usePhaseDraft', () => {
     expect(mutation.calls).toEqual([]);
   });
 
-  it('sends an edited rubric under data, laid over the process rubric', () => {
+  it('seeds the rubric from the review form the server falls back to, and sends an edit as a new review form', () => {
     const processRubric = addCriterion(
       createEmptyRubricTemplate(),
       'clarity',
       'scored',
       'Clarity',
     );
-    const { result } = renderHook(() =>
-      usePhaseDraft({
-        slug: 'community-fund',
-        processInstanceId: 'instance-1',
-        phase: review,
-        processRubric,
-        canEdit: true,
-      }),
-    );
+    savedForms.review = { id: null, schema: processRubric };
+    const { result } = renderDraft();
 
     expect(result.current.values.rubric).toEqual(processRubric);
 
@@ -781,41 +805,65 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rubricTemplate: updateCriterionLabel(
-            processRubric,
-            'clarity',
-            'Is it clear?',
-          ),
+          formSchemas: [
+            {
+              type: 'review',
+              schema: updateCriterionLabel(
+                processRubric,
+                'clarity',
+                'Is it clear?',
+              ),
+            },
+          ],
         },
       },
     ]);
   });
 
-  it('reads a phase’s own rubric over the process rubric', () => {
+  it('sends an edited rubric with the id of the phase’s review form', () => {
     const phaseRubric = addCriterion(
       createEmptyRubricTemplate(),
       'clarity',
       'scored',
       'Is the plan clear?',
     );
-    const processRubric = addCriterion(
-      createEmptyRubricTemplate(),
-      'clarity',
-      'scored',
-      'Process-wide clarity',
-    );
-    const { result } = renderHook(() =>
-      usePhaseDraft({
-        slug: 'community-fund',
-        processInstanceId: 'instance-1',
-        phase: { ...review, rubricTemplate: phaseRubric },
-        processRubric,
-        canEdit: true,
-      }),
-    );
+    savedForms.review = { id: 'rubric-1', schema: phaseRubric };
+    const { result } = renderDraft();
 
     expect(result.current.values.rubric).toEqual(phaseRubric);
     expect(result.current.isDirty).toBe(false);
+
+    act(() =>
+      result.current.editRubric((rubric) =>
+        updateCriterionLabel(rubric, 'clarity', 'Is it clear?'),
+      ),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          formSchemas: [
+            {
+              type: 'review',
+              id: 'rubric-1',
+              schema: updateCriterionLabel(
+                phaseRubric,
+                'clarity',
+                'Is it clear?',
+              ),
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('starts from an empty rubric when the phase has no review form', () => {
+    const { result } = renderDraft();
+
+    expect(result.current.values.rubric).toEqual(createEmptyRubricTemplate());
   });
 
   it('sends a rubric edit and a rules edit in one data object', () => {
@@ -834,14 +882,78 @@ describe('usePhaseDraft', () => {
         phaseId: 'row-review',
         data: {
           rulesPatch: { reviews: { allowRevisions: true } },
-          rubricTemplate: addCriterion(
-            createEmptyRubricTemplate(),
-            'clarity',
-            'yes_no',
-            'Clarity',
-          ),
+          formSchemas: [
+            {
+              type: 'review',
+              schema: addCriterion(
+                createEmptyRubricTemplate(),
+                'clarity',
+                'yes_no',
+                'Clarity',
+              ),
+            },
+          ],
         },
       },
+    ]);
+  });
+
+  it('sends a proposal form and a rubric in one save, and loads both forms again before the save is spent', async () => {
+    const form: ProposalTemplateSchema = {
+      type: 'object',
+      properties: { title: { type: 'string', 'x-format': 'short-text' } },
+      required: ['title'],
+    };
+    savedForms.proposal = { id: 'form-1', schema: form };
+    const { result } = renderDraft();
+
+    act(() => result.current.setForm({ ...form, 'x-field-order': ['title'] }));
+    act(() =>
+      result.current.editRubric((rubric) =>
+        addCriterion(rubric, 'clarity', 'yes_no', 'Clarity'),
+      ),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          formSchemas: [
+            {
+              type: 'proposal',
+              id: 'form-1',
+              schema: { ...form, 'x-field-order': ['title'] },
+            },
+            {
+              type: 'review',
+              schema: addCriterion(
+                createEmptyRubricTemplate(),
+                'clarity',
+                'yes_no',
+                'Clarity',
+              ),
+            },
+          ],
+        },
+      },
+    ]);
+
+    await act(async () => mutation.calls[0]?.succeed());
+
+    expect(invalidateFormSchemas.mock.calls).toEqual([
+      [
+        {
+          processInstanceId: 'instance-1',
+          phaseId: 'review',
+          type: 'proposal',
+        },
+        { refetchType: 'all' },
+      ],
+      [
+        { processInstanceId: 'instance-1', phaseId: 'review', type: 'review' },
+        { refetchType: 'all' },
+      ],
     ]);
   });
 
@@ -852,7 +964,8 @@ describe('usePhaseDraft', () => {
       'scored',
       'Clarity',
     );
-    const { result } = renderDraft({ ...review, rubricTemplate: rubric });
+    savedForms.review = { id: 'rubric-1', schema: rubric };
+    const { result } = renderDraft();
 
     act(() =>
       result.current.editRubric((current) =>

@@ -356,8 +356,16 @@ vi.mock('@op/api/client', async () => {
       useSuspenseQueries: (
         build: (queries: {
           decision: {
-            getPhaseFormSchemas: (input: { phaseId: string }) => {
-              formSchemas: { schema: ProposalTemplateSchema }[];
+            getPhaseFormSchemas: (input: {
+              phaseId: string;
+              type: 'proposal' | 'review';
+            }) => {
+              formSchemas: {
+                id: string | null;
+                name: null;
+                type: 'proposal' | 'review';
+                schema: ProposalTemplateSchema;
+              }[];
             };
           };
         }) => unknown[],
@@ -366,11 +374,31 @@ vi.mock('@op/api/client', async () => {
         return [
           build({
             decision: {
-              getPhaseFormSchemas: () => ({
-                formSchemas: query.phaseForm
-                  ? [{ schema: query.phaseForm }]
-                  : [],
-              }),
+              getPhaseFormSchemas: ({ phaseId, type }) => {
+                if (type === 'proposal') {
+                  return {
+                    formSchemas: query.phaseForm
+                      ? [
+                          {
+                            id: query.phaseFormId,
+                            name: null,
+                            type,
+                            schema: query.phaseForm,
+                          },
+                        ]
+                      : [],
+                  };
+                }
+                // As the server: the phase's rubric, else the process-wide one.
+                const rubric =
+                  query.phases.find((phase) => phase.phaseId === phaseId)
+                    ?.rubricTemplate ?? query.rubricTemplate;
+                return {
+                  formSchemas: rubric
+                    ? [{ id: null, name: null, type, schema: rubric }]
+                    : [],
+                };
+              },
             },
           }),
         ];
@@ -385,22 +413,6 @@ vi.mock('@op/api/client', async () => {
         },
       },
       decision: {
-        getPhaseFormSchemas: {
-          useSuspenseQuery: () => [
-            {
-              formSchemas: query.phaseForm
-                ? [
-                    {
-                      id: query.phaseFormId,
-                      name: null,
-                      type: 'proposal',
-                      schema: query.phaseForm,
-                    },
-                  ]
-                : [],
-            },
-          ],
-        },
         getDecisionBySlug: {
           useSuspenseQuery: () => {
             useServerData();
@@ -960,8 +972,15 @@ const withRecommendation = enableOverallRecommendation(
 const savedRubric = () =>
   rubricTemplateSchema.parse(
     z
-      .object({ data: z.object({ rubricTemplate: z.unknown() }) })
-      .parse(query.saves.at(-1)?.input).data.rubricTemplate,
+      .object({
+        data: z.object({
+          formSchemas: z.array(
+            z.object({ type: z.string(), schema: z.unknown() }),
+          ),
+        }),
+      })
+      .parse(query.saves.at(-1)?.input)
+      .data.formSchemas.find(({ type }) => type === 'review')?.schema,
   );
 
 describe('ProcessAdminPhasePage', () => {
@@ -3436,7 +3455,12 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          formSchemas: [{ schema: { ...form, required: ['title', 'goal'] } }],
+          formSchemas: [
+            {
+              type: 'proposal',
+              schema: { ...form, required: ['title', 'goal'] },
+            },
+          ],
         },
       },
     ]);
@@ -3458,7 +3482,11 @@ describe('ProcessAdminPhasePage', () => {
         phaseId: 'row-review',
         data: {
           formSchemas: [
-            { id: 'form-1', schema: { ...form, required: ['title', 'goal'] } },
+            {
+              type: 'proposal',
+              id: 'form-1',
+              schema: { ...form, required: ['title', 'goal'] },
+            },
           ],
         },
       },
@@ -3484,7 +3512,11 @@ describe('ProcessAdminPhasePage', () => {
       phaseId: 'row-review',
       data: {
         formSchemas: [
-          { id: 'form-1', schema: { ...form, required: ['title', 'goal'] } },
+          {
+            type: 'proposal',
+            id: 'form-1',
+            schema: { ...form, required: ['title', 'goal'] },
+          },
         ],
       },
     };
@@ -3730,7 +3762,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.at(-1)?.input).toEqual({
       phaseId: 'row-review',
       name: 'Applications',
-      data: { formSchemas: [{ id: 'form-1', schema: form }] },
+      data: {
+        formSchemas: [{ type: 'proposal', id: 'form-1', schema: form }],
+      },
     });
   });
 
