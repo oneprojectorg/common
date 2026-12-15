@@ -63,6 +63,11 @@ import {
   ProposalsMapWithLocations,
 } from './ProposalsMapView';
 import { StickyFilterBar, getScrollParent } from './StickyFilterBar';
+import {
+  VotingBallotBarSpacer,
+  VotingBallotProvider,
+} from './VotingBallotProvider';
+import { VotingProposalCard } from './VotingProposalCard';
 import { proposalHref } from './proposalHrefs';
 import { useReportProposalsForReviewDecoration } from './proposalReviewDecoration';
 import {
@@ -382,8 +387,7 @@ const ProposalsListContent = ({
     ],
   );
 
-  // Same derivation ProposalsGrid uses to swap in the ballot: the phase
-  // capability, falling back to the voting-status endpoint.
+  // The phase capability, falling back to the voting-status endpoint.
   const isVotingEnabled =
     isInVotingPhase || !!voteStatus?.votingConfiguration?.allowDecisions;
 
@@ -448,18 +452,27 @@ const ProposalsListContent = ({
   // this function, so a fresh one every render would re-render the whole
   // column on each hover.
   const renderCard = useCallback(
-    (proposal: Proposal, { className }: { className: string }) => (
-      <ProposalBrowseCard
-        proposal={proposal}
-        instanceId={instanceId}
-        slug={slug}
-        decisionSlug={decisionSlug}
-        permissions={permissions}
-        hasRevisionRequest={proposalIdsWithRevisionRequest.has(proposal.id)}
-        className={className}
-      />
-    ),
+    (proposal: Proposal, { className }: { className: string }) =>
+      isVotingEnabled ? (
+        <VotingProposalCard
+          proposal={proposal}
+          href={hrefFor(proposal)}
+          className={className}
+        />
+      ) : (
+        <ProposalBrowseCard
+          proposal={proposal}
+          instanceId={instanceId}
+          slug={slug}
+          decisionSlug={decisionSlug}
+          permissions={permissions}
+          hasRevisionRequest={proposalIdsWithRevisionRequest.has(proposal.id)}
+          className={className}
+        />
+      ),
     [
+      isVotingEnabled,
+      hrefFor,
       instanceId,
       slug,
       decisionSlug,
@@ -506,6 +519,16 @@ const ProposalsListContent = ({
       </div>
     ) : null;
 
+  const mapSentinel = renderScrollSentinel(<ProposalCardSkeleton />);
+  const mapListFooter = isVotingEnabled ? (
+    <>
+      {mapSentinel}
+      <VotingBallotBarSpacer />
+    </>
+  ) : (
+    mapSentinel
+  );
+
   // Empty + unfiltered falls through to the grid's empty state instead of a blank map.
   const isEmptyUnfiltered = allProposals.length === 0 && !hasActiveFilter;
 
@@ -526,7 +549,7 @@ const ProposalsListContent = ({
           renderCard={renderCard}
           hrefFor={hrefFor}
           mapView={mapView}
-          listFooter={renderScrollSentinel(<ProposalCardSkeleton />)}
+          listFooter={mapListFooter}
           emptyState={<NoProposalsFound {...emptyStateProps} />}
         />
       ) : (
@@ -560,7 +583,7 @@ const ProposalsListContent = ({
                 status: queryParams.status,
                 notAdvanced: queryParams.notAdvanced,
               }}
-              listFooter={renderScrollSentinel(<ProposalCardSkeleton />)}
+              listFooter={mapListFooter}
               emptyState={<NoProposalsFound {...emptyStateProps} />}
             />
           </Suspense>
@@ -581,9 +604,8 @@ const ProposalsListContent = ({
         slug={slug}
         decisionSlug={decisionSlug}
         permissions={permissions}
-        votedProposalIds={selectedProposalIds}
         {...emptyStateProps}
-        isVotingPhase={isInVotingPhase}
+        isVotingEnabled={isVotingEnabled}
         proposalsHidden={proposalsHidden}
         proposalIdsWithRevisionRequest={proposalIdsWithRevisionRequest}
         isFetchingNextPage={isFetchingNextPage}
@@ -668,7 +690,17 @@ const ProposalsListContent = ({
         </ProposalsListFilterBar>
       )}
 
-      {browseViews[browseView]}
+      {isVotingEnabled ? (
+        <VotingBallotProvider
+          instanceId={instanceId}
+          permissions={permissions}
+          votedProposalIds={selectedProposalIds}
+        >
+          {browseViews[browseView]}
+        </VotingBallotProvider>
+      ) : (
+        browseViews[browseView]
+      )}
 
       {/* Grid mode: the load-more skeletons render inside the masonry (see
           ProposalMasonry `loadingMore`), so the sentinel is just the trigger.
