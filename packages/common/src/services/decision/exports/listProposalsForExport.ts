@@ -1,8 +1,8 @@
+import { EXPORT_MAX_ROWS, type ProposalExportScope } from '@op/core/decisions';
 import { logger } from '@op/logging';
 
 import { listProposals } from '../listProposals';
-import type { ProposalExportScope } from '../schemas/proposalExportReviewFields';
-import { EXPORT_MAX_ROWS, EXPORT_PAGE_SIZE } from './constants';
+import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
 
 export interface ProposalsForExport {
@@ -22,6 +22,30 @@ export interface ProposalsForExport {
    */
   truncated: boolean;
 }
+
+export const listProposalsForExport = async ({
+  processInstanceId,
+  scope,
+  userId,
+}: {
+  processInstanceId: string;
+  scope: ProposalExportScope;
+  /** Auth-user id of the admin who requested the export. */
+  userId: string;
+}): Promise<ProposalsForExport> => {
+  if (scope.type === 'phase') {
+    return readProposalPages({
+      processInstanceId,
+      phaseId: scope.phaseId,
+      userId,
+    });
+  }
+  return readProposalPages({
+    processInstanceId,
+    proposalIds: scope.proposalIds,
+    userId,
+  });
+};
 
 /**
  * Read every proposal in an instance for export, paging until exhausted.
@@ -45,14 +69,15 @@ export interface ProposalsForExport {
  * anyone adding one has to reject `'votes'` explicitly; a silent single-page
  * export is the exact defect this function exists to remove.
  */
-export const listProposalsForExport = async ({
+const readProposalPages = async ({
   processInstanceId,
-  scope,
+  phaseId,
+  proposalIds,
   userId,
 }: {
   processInstanceId: string;
-  scope: ProposalExportScope;
-  /** Auth-user id of the admin who requested the export. */
+  phaseId?: string;
+  proposalIds?: string[];
   userId: string;
 }): Promise<ProposalsForExport> => {
   const proposals: ProposalForExport[] = [];
@@ -67,7 +92,8 @@ export const listProposalsForExport = async ({
         // The filters this deliberately omits are documented at the call site
         // in the export workflow — that set defines what an export covers.
         processInstanceId,
-        ...getListProposalsScope(scope),
+        phaseId,
+        proposalIds,
         limit: EXPORT_PAGE_SIZE,
         cursor,
         skipAccessCheck: true,
@@ -136,13 +162,4 @@ export const listProposalsForExport = async ({
   }
 
   return { proposals, total, truncated };
-};
-
-const getListProposalsScope = (
-  scope: ProposalExportScope,
-): { phaseId: string } | { proposalIds: string[] } => {
-  if (scope.type === 'phase') {
-    return { phaseId: scope.phaseId };
-  }
-  return { proposalIds: scope.proposalIds };
 };

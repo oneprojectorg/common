@@ -13,22 +13,6 @@ export const exportStatusCacheKey = (exportId: string) =>
 export const EXPORT_PAGE_SIZE = 500;
 
 /**
- * Hard ceiling on the rows one export may contain.
- *
- * Not a bound on process memory. The binding constraint is that the generated
- * CSV crosses an Inngest step boundary on its way to `upload-to-storage`, so
- * Inngest serializes it into function state; this bounds that payload. Raising
- * it means moving CSV generation and upload into one step and appending per
- * page, so no complete copy is ever held.
- *
- * Reaching it is never silent. `listProposalsForExport` logs a warning and
- * returns `truncated: true`, which travels through the export record to the
- * admin's download so the person holding the file learns it is short. A
- * plausible-but-incomplete CSV is worse than a failed export.
- */
-export const EXPORT_MAX_ROWS = 5_000;
-
-/**
  * The storage key for a proposal export's generated file, relative to the
  * exports bucket.
  *

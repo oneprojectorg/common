@@ -1,3 +1,4 @@
+import type { ProposalExportScope } from '@op/core/decisions';
 import { db, eq } from '@op/db/client';
 import { processInstances } from '@op/db/schema';
 import { Events, event } from '@op/events';
@@ -11,11 +12,7 @@ import { assertProfileAccess } from '../assert';
 import { seedExportRecord } from '../exports';
 import { exportStatusCacheKey } from './exports';
 import { getPhases } from './instancePhases';
-import { isLegacyInstanceData } from './isLegacyInstance';
-import type {
-  ProposalExportReviewField,
-  ProposalExportScope,
-} from './schemas/proposalExportReviewFields';
+import type { ProposalExportReviewField } from './schemas/proposalExportReviewFields';
 
 type EventReviewField = NonNullable<
   z.infer<typeof Events.proposalExportRequested.schema>['reviewFields']
@@ -90,7 +87,18 @@ export const exportProposals = async ({
     permissions: [{ decisions: permission.ADMIN }],
   });
 
-  await assertExportScopeInInstance({ instance, scope: input.scope });
+  // `listProposals` reads an unknown phase id as an unreached phase and returns
+  // no rows, so without this check the admin gets an empty file.
+  const { scope } = input;
+  if (scope.type === 'phase') {
+    const phases = await getPhases({ instance });
+    if (!phases.some((phase) => phase.phaseId === scope.phaseId)) {
+      throw new ValidationError(
+        'The phase to export is not a phase of this process',
+        { phaseId: 'Not a phase of this process' },
+      );
+    }
+  }
 
   const exportId = randomUUID();
 
@@ -128,27 +136,4 @@ export const exportProposals = async ({
   return {
     exportId,
   };
-};
-
-// `listProposals` reads an unknown phase id as an unreached phase and returns
-// no rows, so without this check the admin gets an empty file. A legacy
-// instance has no phase scoping: `listProposals` ignores the phase id there.
-const assertExportScopeInInstance = async ({
-  instance,
-  scope,
-}: {
-  instance: { id: string; instanceData: unknown };
-  scope: ProposalExportScope;
-}) => {
-  if (scope.type !== 'phase' || isLegacyInstanceData(instance.instanceData)) {
-    return;
-  }
-
-  const phases = await getPhases({ instance });
-  if (!phases.some((phase) => phase.phaseId === scope.phaseId)) {
-    throw new ValidationError(
-      'The phase to export is not a phase of this process',
-      { phaseId: 'Not a phase of this process' },
-    );
-  }
 };

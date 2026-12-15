@@ -7,7 +7,7 @@ import {
   DEFAULT_PROPOSAL_EXPORT_SCOPE,
   type ProposalExportScope,
   getProposalScopeInput,
-} from './proposalExportScope';
+} from './proposals/proposalExportScope';
 import type { ExportProposalsRunInput } from './useExportProposalsRun';
 
 export interface PhaseExportSelection {

@@ -1,4 +1,4 @@
-import { RejectionReason } from '@op/core/decisions';
+import { RejectionReason, proposalExportScopeSchema } from '@op/core/decisions';
 import { SMS_KEYWORDS } from '@op/core/sms';
 import { z } from 'zod';
 
@@ -20,16 +20,6 @@ const proposalExportReviewFieldSchema = z.object({
   key: z.string().min(1).max(200),
   phaseId: z.string().min(1).max(200).optional(),
 });
-
-// Mirrors `proposalExportScopeSchema` in `@op/common`, without the row limit
-// that the API input already applies.
-const proposalExportScopeSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('phase'), phaseId: z.string().min(1).max(200) }),
-  z.object({
-    type: z.literal('proposals'),
-    proposalIds: z.array(z.uuid()).min(1),
-  }),
-]);
 
 // Mirrors `proposalExportFieldKeysSchema` in `@op/common`.
 const proposalExportFieldKeysSchema = z

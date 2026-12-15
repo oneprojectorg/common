@@ -13,8 +13,10 @@ vi.mock('@op/logging', () => ({
 // completeness.
 vi.mock('../listProposals', () => ({ listProposals: vi.fn() }));
 
+import { EXPORT_MAX_ROWS } from '@op/core/decisions';
+
 import { listProposals } from '../listProposals';
-import { EXPORT_MAX_ROWS, EXPORT_PAGE_SIZE } from './constants';
+import { EXPORT_PAGE_SIZE } from './constants';
 import { listProposalsForExport } from './listProposalsForExport';
 
 const PROCESS_INSTANCE_ID = '22222222-2222-4222-8222-222222222222';
@@ -137,14 +139,14 @@ describe('listProposalsForExport', () => {
 
     const phaseRead = await readInput({ type: 'phase', phaseId: 'submission' });
     expect(phaseRead).toMatchObject({ phaseId: 'submission' });
-    expect(phaseRead).not.toHaveProperty('proposalIds');
+    expect(phaseRead?.proposalIds).toBeUndefined();
 
     const idsRead = await readInput({
       type: 'proposals',
       proposalIds: ['proposal-0'],
     });
     expect(idsRead).toMatchObject({ proposalIds: ['proposal-0'] });
-    expect(idsRead).not.toHaveProperty('phaseId');
+    expect(idsRead?.phaseId).toBeUndefined();
   });
 
   describe('page boundaries', () => {

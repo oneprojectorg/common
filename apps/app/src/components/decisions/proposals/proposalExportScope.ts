@@ -1,4 +1,4 @@
-import type { ExportProposalsRunInput } from './useExportProposalsRun';
+import type { ExportProposalsRunInput } from '../useExportProposalsRun';
 
 export type ProposalExportScopeChoice = 'all' | 'selected';
 

@@ -4,8 +4,8 @@ import {
   proposalExportFieldKeysSchema,
   proposalExportIncludeSourcesSchema,
   proposalExportReviewFieldsSchema,
-  proposalExportScopeSchema,
 } from '@op/common/client';
+import { proposalExportScopeSchema } from '@op/core/decisions';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
