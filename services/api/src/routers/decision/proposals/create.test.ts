@@ -17,7 +17,9 @@ import { appRouter } from '../..';
 import {
   entrySchema,
   insertFormSchema,
+  insertPhaseFormLink,
   setCurrentPhaseFormSchema,
+  setPhaseFormPointerWithoutLink,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -208,6 +210,80 @@ describe.concurrent('createProposal', () => {
     await expect(readFormSchemaId(proposal.id)).resolves.toBe(row.id);
   });
 
+  it('writes the draft under the form a phase row with no link points at', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const row = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Pointed form',
+      schema: entrySchema,
+    });
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: row.id,
+    });
+    const { caller } = await createAuthenticatedCaller(setup.userEmail);
+
+    const proposal = await caller.decision.createProposal({
+      processInstanceId: instanceId,
+      proposalData: { title: 'Pointed form proposal' },
+    });
+    testData.trackProfileForCleanup(proposal.profileId);
+
+    await expect(readFormSchemaId(proposal.id)).resolves.toBe(row.id);
+  });
+
+  it('writes the draft under the linked form when the pointer of the phase names another form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const [linked, pointed] = await Promise.all(
+      ['Linked form', 'Pointed form'].map((name) =>
+        insertFormSchema({
+          processInstanceId: instanceId,
+          name,
+          schema: entrySchema,
+        }),
+      ),
+    );
+    if (!linked || !pointed) {
+      throw new Error('Expected two form rows');
+    }
+    await insertPhaseFormLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: linked.id,
+    });
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: pointed.id,
+    });
+    const { caller } = await createAuthenticatedCaller(setup.userEmail);
+
+    const proposal = await caller.decision.createProposal({
+      processInstanceId: instanceId,
+      proposalData: { title: 'Linked form proposal' },
+    });
+    testData.trackProfileForCleanup(proposal.profileId);
+
+    await expect(readFormSchemaId(proposal.id)).resolves.toBe(linked.id);
+  });
+
   it('writes the draft under the instance template when its phase has no form', async ({
     task,
     onTestFinished,
@@ -238,8 +314,12 @@ describe.concurrent('createProposal', () => {
       grantAccess: true,
     });
     const instanceId = setup.instance.instance.id;
-    const missingId = randomUUID();
-    await setCurrentPhaseFormSchema(instanceId, missingId);
+    // A link cannot name a missing row; a pointer the copy script has not reached can.
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: randomUUID(),
+    });
     const { caller } = await createAuthenticatedCaller(setup.userEmail);
 
     await expect(

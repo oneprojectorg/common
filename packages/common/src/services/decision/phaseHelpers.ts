@@ -9,6 +9,7 @@ import {
 import {
   EntityType,
   type ProcessPhase,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   processPhases,
@@ -19,8 +20,14 @@ import { permission } from 'access-zones';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
-import { CommonError, NotFoundError, ValidationError } from '../../utils';
+import {
+  CommonError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../utils';
 import { assertProfileAccess } from '../assert';
+import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
 import { schemaValidator } from './schemaValidator';
 import {
   type PhaseInstanceData,
@@ -389,18 +396,28 @@ export const insertPhase = async ({
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const profile = await insertPhaseProfile({ tx, name, generateSlug });
 
+  const { formSchemaId, ...rowData } = data ?? {};
   const [phase] = await tx
     .insert(processPhases)
     .values({
       processInstanceId,
       sortOrder,
       profileId: profile.id,
-      data: data ?? {},
+      data: rowData,
     })
     .returning();
 
   if (!phase) {
     throw new CommonError('Failed to create phase');
+  }
+
+  if (formSchemaId !== undefined) {
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phase.id,
+      formSchemaId,
+      type: ProcessPhaseFormSchemaType.PROPOSAL,
+    });
   }
 
   return { phase, profile };
@@ -596,13 +613,56 @@ const listPhaseRowsByInstance = async ({
       asc(processPhases.id),
     );
 
+  const links =
+    rows.length === 0
+      ? []
+      : await db.query.processPhaseFormSchemas.findMany({
+          where: { processPhaseId: { in: rows.map(({ id }) => id) } },
+          columns: { processPhaseId: true, formSchemaId: true, type: true },
+        });
+  const linksByPhase = new Map<string, typeof links>();
+  for (const link of links) {
+    linksByPhase.set(link.processPhaseId, [
+      ...(linksByPhase.get(link.processPhaseId) ?? []),
+      link,
+    ]);
+  }
+
   for (const { processInstanceId, data, ...phase } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
-    phases.push({ ...phase, data: toPhaseRowData(data) });
+    phases.push({
+      ...phase,
+      data: withPhaseFormSchemaId({
+        phaseId: phase.id,
+        data: toPhaseRowData(data),
+        formSchemas: linksByPhase.get(phase.id) ?? [],
+      }),
+    });
     phasesByInstance.set(processInstanceId, phases);
   }
 
   return phasesByInstance;
+};
+
+// The proposal link wins. Temporary: a row with no link reads its stored pointer
+// until phase-form-links-copy.sql has run; #2978 removes this fallback.
+const withPhaseFormSchemaId = ({
+  phaseId,
+  data,
+  formSchemas,
+}: {
+  phaseId: string;
+  data: PhaseRowData;
+  formSchemas: { formSchemaId: string; type: string }[];
+}): PhaseRowData => {
+  const [link, ...others] = formSchemas.filter(
+    ({ type }) => type === ProcessPhaseFormSchemaType.PROPOSAL,
+  );
+  if (others.length > 0) {
+    throw new ConflictError(`Phase ${phaseId} has more than one proposal form`);
+  }
+  const formSchemaId = link?.formSchemaId ?? data.formSchemaId;
+  return formSchemaId === undefined ? data : { ...data, formSchemaId };
 };
 
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>
