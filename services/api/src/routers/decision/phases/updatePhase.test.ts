@@ -46,6 +46,20 @@ import {
   createChannelRecordingCaller,
 } from '../../../test/supabase-utils';
 
+const RUBRIC_TEMPLATE = {
+  type: 'object' as const,
+  properties: {
+    score: { type: 'integer' as const, minimum: 1, maximum: 5 },
+  },
+};
+
+const CHANGED_RUBRIC_TEMPLATE = {
+  type: 'object' as const,
+  properties: {
+    score: { type: 'integer' as const, minimum: 1, maximum: 10 },
+  },
+};
+
 describe.concurrent('updatePhase', () => {
   it('broadcasts on the decision instance channel', async ({
     task,
@@ -2275,6 +2289,261 @@ describe.concurrent('updatePhase', () => {
       expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
     });
   });
+
+  describe('rubric form row', () => {
+    it.for([
+      {
+        input: 'rubricTemplate',
+        save: (rubric: typeof RUBRIC_TEMPLATE) => ({ rubricTemplate: rubric }),
+      },
+      {
+        input: 'a review form',
+        save: (rubric: typeof RUBRIC_TEMPLATE) => ({
+          formSchemas: [{ type: 'review' as const, schema: rubric }],
+        }),
+      },
+    ])(
+      'saves a rubric sent as $input as one form row and one review link, keeps it in the phase data, and updates the same row on the next save',
+      async ({ save }, { task, onTestFinished }) => {
+        const { adminCaller, instanceId, initial } = await setupDecision(
+          task,
+          onTestFinished,
+        );
+
+        await adminCaller.decision.updatePhase({
+          phaseId: initial.id,
+          data: save(RUBRIC_TEMPLATE),
+        });
+        const [created] = await loadFormRows(instanceId);
+        expect(created).toMatchObject({
+          name: 'Rubric',
+          schema: RUBRIC_TEMPLATE,
+        });
+        expect(await loadPhaseFormLinks(initial.id)).toEqual([
+          {
+            formSchemaId: created?.id,
+            type: ProcessPhaseFormSchemaType.REVIEW,
+          },
+        ]);
+        expect(await loadPhaseData(initial.id)).toMatchObject({
+          rubricTemplate: RUBRIC_TEMPLATE,
+        });
+
+        await adminCaller.decision.updatePhase({
+          phaseId: initial.id,
+          data: save(CHANGED_RUBRIC_TEMPLATE),
+        });
+        expect(await loadFormRows(instanceId)).toEqual([
+          { ...created, schema: CHANGED_RUBRIC_TEMPLATE },
+        ]);
+        expect(await loadPhaseFormLinks(initial.id)).toEqual([
+          {
+            formSchemaId: created?.id,
+            type: ProcessPhaseFormSchemaType.REVIEW,
+          },
+        ]);
+        expect(await loadPhaseData(initial.id)).toMatchObject({
+          rubricTemplate: CHANGED_RUBRIC_TEMPLATE,
+        });
+      },
+    );
+
+    it('removes the review link and the rubric in the phase data when the rubric is cleared, and keeps the form row', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: RUBRIC_TEMPLATE },
+      });
+      const rows = await loadFormRows(instanceId);
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: null },
+      });
+
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
+      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+        'rubricTemplate',
+      );
+      expect(await loadFormRows(instanceId)).toEqual(rows);
+    });
+
+    it('gives a phase a new rubric row after its rubric was cleared, and keeps the old row', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: RUBRIC_TEMPLATE },
+      });
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: null },
+      });
+      const [cleared] = await loadFormRows(instanceId);
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: CHANGED_RUBRIC_TEMPLATE },
+      });
+
+      const rows = await loadFormRows(instanceId);
+      const added = rows.find(({ id }) => id !== cleared?.id);
+      expect(rows).toHaveLength(2);
+      expect(added?.schema).toEqual(CHANGED_RUBRIC_TEMPLATE);
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        { formSchemaId: added?.id, type: ProcessPhaseFormSchemaType.REVIEW },
+      ]);
+    });
+
+    it('links a proposal form and a rubric to one phase in one save', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: {
+          formSchemas: [
+            { schema: entrySchema },
+            { type: 'review', name: 'Scoring', schema: RUBRIC_TEMPLATE },
+          ],
+        },
+      });
+
+      const rows = await loadFormRows(instanceId);
+      const proposalRow = rows.find(({ name }) => name === 'Proposal');
+      const rubricRow = rows.find(({ name }) => name === 'Scoring');
+      expect(rows).toHaveLength(2);
+      expect(rubricRow?.schema).toEqual(RUBRIC_TEMPLATE);
+      const links = await loadPhaseFormLinks(initial.id);
+      expect(links).toHaveLength(2);
+      expect(links).toEqual(
+        expect.arrayContaining([
+          {
+            formSchemaId: proposalRow?.id,
+            type: ProcessPhaseFormSchemaType.PROPOSAL,
+          },
+          {
+            formSchemaId: rubricRow?.id,
+            type: ProcessPhaseFormSchemaType.REVIEW,
+          },
+        ]),
+      );
+    });
+
+    it('accepts the same rubric in rubricTemplate and a review form', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: {
+          rubricTemplate: RUBRIC_TEMPLATE,
+          formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }],
+        },
+      });
+
+      expect(await loadFormRows(instanceId)).toHaveLength(1);
+      expect(await loadPhaseFormLinks(initial.id)).toHaveLength(1);
+    });
+
+    it.for([
+      {
+        conflict: 'a rubricTemplate that differs from the review form',
+        data: {
+          rubricTemplate: RUBRIC_TEMPLATE,
+          formSchemas: [
+            { type: 'review' as const, schema: CHANGED_RUBRIC_TEMPLATE },
+          ],
+        },
+      },
+      {
+        conflict: 'a cleared rubricTemplate next to a review form',
+        data: {
+          rubricTemplate: null,
+          formSchemas: [{ type: 'review' as const, schema: RUBRIC_TEMPLATE }],
+        },
+      },
+      {
+        conflict: 'two review forms',
+        data: {
+          formSchemas: [
+            { type: 'review' as const, schema: RUBRIC_TEMPLATE },
+            { type: 'review' as const, schema: CHANGED_RUBRIC_TEMPLATE },
+          ],
+        },
+      },
+      {
+        conflict: 'a review form with the id of a form of another phase',
+        data: {
+          formSchemas: [
+            {
+              type: 'review' as const,
+              id: randomUUID(),
+              schema: RUBRIC_TEMPLATE,
+            },
+          ],
+        },
+      },
+    ])(
+      'refuses $conflict and writes nothing',
+      async ({ data }, { task, onTestFinished }) => {
+        const { adminCaller, instanceId, initial } = await setupDecision(
+          task,
+          onTestFinished,
+        );
+
+        await expect(
+          adminCaller.decision.updatePhase({ phaseId: initial.id, data }),
+        ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+        expect(await loadFormRows(instanceId)).toEqual([]);
+        expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
+        expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+          'rubricTemplate',
+        );
+      },
+    );
+
+    it('rejects a review form from a member without decisions ADMIN and writes nothing', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, createMemberCaller } = await setupPhase(
+        task,
+        onTestFinished,
+      );
+      const caller = await createMemberCaller();
+
+      await expect(
+        caller.decision.updatePhase({
+          phaseId: phase.id,
+          data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+      expect(await loadPhaseFormLinks(phase.id)).toEqual([]);
+      await expectPhase(phase, UNCHANGED);
+    });
+  });
 });
 
 const UNCHANGED = { name: PHASE_NAME, data: {} };
@@ -2292,13 +2561,6 @@ const ENDS_BEFORE_START = {
 const BUDGET_SCHEMA = {
   type: 'object' as const,
   properties: { budget: { type: 'number' as const, minimum: 0 } },
-};
-
-const RUBRIC_TEMPLATE = {
-  type: 'object' as const,
-  properties: {
-    score: { type: 'integer' as const, minimum: 1, maximum: 5 },
-  },
 };
 
 const PROPOSAL_TEMPLATE = {

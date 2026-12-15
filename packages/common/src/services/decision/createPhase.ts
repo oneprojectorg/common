@@ -3,7 +3,11 @@ import type { ProcessPhase, Profile } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { CommonError, NotFoundError } from '../../utils';
-import { insertCollectingPhaseForm } from './phaseFormSchemas';
+import {
+  insertCollectingPhaseForm,
+  insertPhaseRubricForm,
+  toPhaseFormSchemaLinks,
+} from './phaseFormSchemas';
 import {
   type PhaseData,
   assertDecisionAdmin,
@@ -50,11 +54,16 @@ export const createPhase = async ({
   const { result: created, phases } = await writePhasesWithLock({
     processInstanceId,
     write: async (tx) => {
-      const formSchemaId = await insertCollectingPhaseForm({
+      const proposalFormSchemaId = await insertCollectingPhaseForm({
         tx,
         processInstanceId,
         phase: phaseData,
         template: instanceTemplate,
+      });
+      const reviewFormSchemaId = await insertPhaseRubricForm({
+        tx,
+        processInstanceId,
+        phase: phaseData,
       });
 
       return insertPhase({
@@ -63,9 +72,10 @@ export const createPhase = async ({
         name,
         sortOrder,
         data: phaseData,
-        formSchemas: formSchemaId
-          ? [{ id: formSchemaId, type: 'proposal' }]
-          : [],
+        formSchemas: toPhaseFormSchemaLinks({
+          proposal: proposalFormSchemaId,
+          review: reviewFormSchemaId,
+        }),
       });
     },
   });
