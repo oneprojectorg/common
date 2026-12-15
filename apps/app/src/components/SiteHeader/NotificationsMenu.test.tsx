@@ -340,6 +340,43 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a merge in the words of each side', async () => {
+    const merge = (index: number, audience: string) => ({
+      ...readNotification(index),
+      verb: 'proposal/merged',
+      href: '/decisions/neighbourhood-fund/proposal/proposal-2',
+      snapshot: {
+        audience,
+        sourceTitle: 'Shade trees',
+        targetTitle: 'Riverside greening',
+        processName: 'Neighbourhood Fund',
+        decisionSlug: 'neighbourhood-fund',
+        targetProposalProfileId: 'proposal-2',
+      },
+    });
+    listQuery.mockReturnValue([
+      { items: [merge(1, 'source'), merge(2, 'target')] },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const source = await screen.findByRole('link', {
+      name: /Your proposal Shade trees was merged into Riverside greening/,
+    });
+    expect(source.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-2',
+    );
+    expect(
+      screen.getByRole('link', {
+        name: /Shade trees was merged into your proposal Riverside greening/,
+      }),
+    ).toBeTruthy();
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },

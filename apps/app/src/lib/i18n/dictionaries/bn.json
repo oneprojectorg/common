@@ -117,6 +117,8 @@
     "postLikedSummary": "<name>{reactorName}</name> আপনার পোস্ট পছন্দ করেছেন",
     "postReactedSummary": "<name>{reactorName}</name> আপনার পোস্টে প্রতিক্রিয়া জানিয়েছেন",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
+    "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> আপনার প্রস্তাব <target>{targetTitle}</target>-এর সাথে একীভূত করা হয়েছে",
+    "proposalMergedSummary": "আপনার প্রস্তাব <source>{sourceTitle}</source> <target>{targetTitle}</target>-এর সাথে একীভূত করা হয়েছে",
     "proposalReviewedSummary": "আপনি <title>{proposalTitle}</title> পর্যালোচনা করেছেন",
     "reviewAgainAction": "আবার পর্যালোচনা করুন",
     "reviseProposalAction": "প্রস্তাব সংশোধন করুন",

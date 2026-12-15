@@ -117,6 +117,8 @@
     "postLikedSummary": "<name>{reactorName}</name> a aimé votre publication",
     "postReactedSummary": "<name>{reactorName}</name> a réagi à votre publication",
     "proposalCommentSummary": "<name>{commenterName}</name> a commenté <title>{proposalTitle}</title>",
+    "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> a été fusionnée avec votre proposition <target>{targetTitle}</target>",
+    "proposalMergedSummary": "Votre proposition <source>{sourceTitle}</source> a été fusionnée avec <target>{targetTitle}</target>",
     "proposalReviewedSummary": "Vous avez évalué <title>{proposalTitle}</title>",
     "reviewAgainAction": "Évaluer à nouveau",
     "reviseProposalAction": "Réviser la proposition",
