@@ -1,4 +1,5 @@
 import {
+  getActionNotificationCount,
   getNotificationChannels,
   getUnreadNotificationCount,
   getUnseenNotificationCount,
@@ -22,7 +23,7 @@ export const notificationsRouter = router({
       z.object({
         limit: z.number().int().min(1).max(PAGE_LIMIT.max).optional(),
         cursor: z.string().nullish(),
-        filter: z.enum(['all', 'unread']).optional(),
+        filter: z.enum(['all', 'unread', 'action']).optional(),
       }),
     )
     .output(paginated(notificationEncoder))
@@ -53,6 +54,17 @@ export const notificationsRouter = router({
       );
       return {
         count: await getUnreadNotificationCount({ authUserId: ctx.user.id }),
+      };
+    }),
+
+  actionCount: networkAuthenticatedProcedure()
+    .output(z.object({ count: z.number().int() }))
+    .query(async ({ ctx }) => {
+      ctx.registerQueryChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
+      return {
+        count: await getActionNotificationCount({ authUserId: ctx.user.id }),
       };
     }),
 

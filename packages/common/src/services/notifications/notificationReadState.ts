@@ -1,6 +1,6 @@
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { type SQL, and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { hasVisibleSource } from './notificationVisibility';
 
@@ -9,12 +9,15 @@ const READ_NOW = {
   seenAt: sql`coalesce(${notifications.seenAt}, (now() AT TIME ZONE 'utc'::text))`,
 };
 
+export const needsAction = () =>
+  and(eq(notifications.actionRequired, true), isNull(notifications.resolvedAt));
+
 const countVisibleNotifications = async ({
   authUserId,
-  state,
+  condition,
 }: {
   authUserId: string;
-  state: typeof notifications.readAt | typeof notifications.seenAt;
+  condition: SQL | undefined;
 }): Promise<number> => {
   const [row] = await db
     .select({ count: count() })
@@ -23,7 +26,7 @@ const countVisibleNotifications = async ({
     .where(
       and(
         eq(notifications.authUserId, authUserId),
-        isNull(state),
+        condition,
         hasVisibleSource(),
       ),
     );
@@ -36,14 +39,27 @@ export const getUnreadNotificationCount = ({
 }: {
   authUserId: string;
 }): Promise<number> =>
-  countVisibleNotifications({ authUserId, state: notifications.readAt });
+  countVisibleNotifications({
+    authUserId,
+    condition: isNull(notifications.readAt),
+  });
 
 export const getUnseenNotificationCount = ({
   authUserId,
 }: {
   authUserId: string;
 }): Promise<number> =>
-  countVisibleNotifications({ authUserId, state: notifications.seenAt });
+  countVisibleNotifications({
+    authUserId,
+    condition: isNull(notifications.seenAt),
+  });
+
+export const getActionNotificationCount = ({
+  authUserId,
+}: {
+  authUserId: string;
+}): Promise<number> =>
+  countVisibleNotifications({ authUserId, condition: needsAction() });
 
 export const markAllNotificationsSeen = async ({
   authUserId,

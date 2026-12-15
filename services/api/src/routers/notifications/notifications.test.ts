@@ -693,6 +693,35 @@ describe('notifications.list unread filter', () => {
   });
 });
 
+describe('notifications needing action', () => {
+  it('lists and counts only open rows that need action', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    const [open, resolved] = notificationIds;
+    await db
+      .update(notifications)
+      .set({ actionRequired: true })
+      .where(inArray(notifications.id, [open!, resolved!]));
+    await db
+      .update(notifications)
+      .set({ resolvedAt: '2026-01-02T09:00:00.000Z' })
+      .where(eq(notifications.id, resolved!));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({ filter: 'action' });
+
+    expect(page.items.map(({ id }) => id)).toEqual([open]);
+    await expect(caller.notifications.actionCount()).resolves.toEqual({
+      count: 1,
+    });
+  });
+});
+
 describe('notifications seen state', () => {
   it('counts unseen, marks seen without reading, and scopes writes to the caller', async ({
     task,
