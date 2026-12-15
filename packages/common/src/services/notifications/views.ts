@@ -16,6 +16,8 @@ export const REVIEW_REMINDER = 'review/reminder-requested';
 export const DECISION_UPDATE_POSTED = 'decision/update-posted';
 export const PHASE_TRANSITIONED = 'decision/phase-transitioned';
 export const PROPOSAL_ADVANCED = 'proposal/advanced';
+export const RESULTS_ANNOUNCED = 'decision/results-notified';
+export const PROPOSAL_RESULT_ANNOUNCED = 'proposal/result-announced';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -210,6 +212,31 @@ export type ProposalAdvanceSnapshot = z.infer<
   typeof proposalAdvanceSnapshotSchema
 >;
 
+export const resultsAnnouncementSnapshotSchema = z.object({
+  processName: z.string(),
+  phaseName: z.string(),
+  decisionSlug: z.string(),
+});
+
+export type ResultsAnnouncementSnapshot = z.infer<
+  typeof resultsAnnouncementSnapshotSchema
+>;
+
+export const proposalResultSnapshotSchema = z.object({
+  proposalTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string(),
+  proposalProfileId: z.string(),
+  outcome: z.enum(['selected', 'notSelected']),
+  // Raw, so the reader's locale formats it.
+  amount: z.number().nullable(),
+  currency: z.string(),
+});
+
+export type ProposalResultSnapshot = z.infer<
+  typeof proposalResultSnapshotSchema
+>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -323,6 +350,15 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [PROPOSAL_ADVANCED]: defineView(
     proposalAdvanceSnapshotSchema,
+    ({ decisionSlug, proposalProfileId }) =>
+      getProposalPath({ decisionSlug, proposalProfileId }),
+  ),
+  [RESULTS_ANNOUNCED]: defineView(
+    resultsAnnouncementSnapshotSchema,
+    ({ decisionSlug }) => getDecisionPath({ decisionSlug }),
+  ),
+  [PROPOSAL_RESULT_ANNOUNCED]: defineView(
+    proposalResultSnapshotSchema,
     ({ decisionSlug, proposalProfileId }) =>
       getProposalPath({ decisionSlug, proposalProfileId }),
   ),
