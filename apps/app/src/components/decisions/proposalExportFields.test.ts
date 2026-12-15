@@ -95,7 +95,7 @@ describe('getExportedProposalFieldKeys', () => {
     ).toEqual(['proposalId', 'title', 'custom:theme']);
   });
 
-  it('sends the currency with the budget and the coordinates with the address, and none without their field', () => {
+  it('sends the currency with the budget and the location note and coordinates with the address, and none without their field', () => {
     expect(
       getExportedProposalFieldKeys({
         choice: 'chosen',
@@ -107,6 +107,7 @@ describe('getExportedProposalFieldKeys', () => {
       'budget',
       'currency',
       'address',
+      'locationNote',
       'latitude',
       'longitude',
     ]);

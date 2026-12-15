@@ -274,7 +274,7 @@ function resolveCustomFieldValues(
   return values;
 }
 
-// Flat one-column-per-field CSV row builder; the count is 17 independent
+// Flat one-column-per-field CSV row builder; the count is independent
 // optional-chaining/fallback expressions, not branching logic, and splitting
 // it further would only obscure the column list.
 // fallow-ignore-next-line complexity
@@ -322,6 +322,7 @@ function buildProposalValues({
     currency: proposalData.budget?.currency ?? '',
     categories: formatProposalCategories(proposalData.category),
     address: proposalData.location?.address ?? '',
+    locationNote: proposalData.location?.note ?? '',
     latitude: place?.lat ?? '',
     longitude: place?.lng ?? '',
     status: p.status,

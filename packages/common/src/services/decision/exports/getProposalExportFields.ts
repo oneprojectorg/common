@@ -49,8 +49,9 @@ export const PROPOSAL_EXPORT_FIXED_FIELDS = [
     label: 'Address',
     listed: true,
     type: 'location',
-    companions: ['latitude', 'longitude'],
+    companions: ['locationNote', 'latitude', 'longitude'],
   },
+  { key: 'locationNote', label: 'Location Note', listed: false },
   { key: 'latitude', label: 'Latitude', listed: false },
   { key: 'longitude', label: 'Longitude', listed: false },
   { key: 'status', label: 'Status', listed: true, type: 'setByCommon' },
@@ -129,7 +130,8 @@ export function claimUniqueHeader({
 }
 
 // Text fields get their own column too: `Description` joins them with no
-// separator. `location` is left out: Address, Latitude and Longitude hold it.
+// separator. `location` is left out: Address, Location Note, Latitude and
+// Longitude hold it.
 function getCustomFields({
   proposalTemplate,
   usedLabels,

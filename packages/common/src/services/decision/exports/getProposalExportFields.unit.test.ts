@@ -12,6 +12,7 @@ const fixedFields = [
   ['currency', 'Currency'],
   ['categories', 'Categories'],
   ['address', 'Address'],
+  ['locationNote', 'Location Note'],
   ['latitude', 'Latitude'],
   ['longitude', 'Longitude'],
   ['status', 'Status'],

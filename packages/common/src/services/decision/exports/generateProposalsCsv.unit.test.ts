@@ -537,6 +537,85 @@ describe('generateProposalsCsv budget/category/location columns', () => {
 
     expect(parseSingleRow(csv).Address).toBe('456 Elm St');
   });
+
+  it('writes the snapshot location note to the Location Note column', async () => {
+    const csv = await generateCsv([
+      makeProposal({
+        proposalData: {
+          category: [],
+          location: {
+            lat: 1,
+            lng: 1,
+            address: '456 Elm St',
+            note: 'Across the full district',
+          },
+          attachmentIds: [],
+        },
+      }),
+    ]);
+
+    expect(parseSingleRow(csv)['Location Note']).toBe(
+      'Across the full district',
+    );
+  });
+
+  it('takes the location note from the live document when the snapshot has none', async () => {
+    const csv = await generateCsv([
+      makeProposal({
+        proposalTemplate: templateWithResolvableFields,
+        proposalData: {
+          category: [],
+          location: { lat: 1, lng: 1, address: '456 Elm St' },
+          attachmentIds: [],
+        },
+        documentContent: {
+          type: 'json',
+          fragments: {
+            summary: paragraph('Protected lanes from 1st to 9th.'),
+            location: paragraph(
+              '{"lat":1,"lng":1,"address":"456 Elm St","note":"A section of this road"}',
+            ),
+          },
+        },
+      }),
+    ]);
+
+    expect(parseSingleRow(csv)['Location Note']).toBe('A section of this road');
+  });
+
+  it('leaves the location note empty when the author cleared it in the live document', async () => {
+    const csv = await generateCsv([
+      makeProposal({
+        proposalTemplate: templateWithResolvableFields,
+        proposalData: {
+          category: [],
+          location: {
+            lat: 1,
+            lng: 1,
+            address: '456 Elm St',
+            note: 'stale-snapshot-note',
+          },
+          attachmentIds: [],
+        },
+        documentContent: {
+          type: 'json',
+          fragments: {
+            summary: paragraph('Protected lanes from 1st to 9th.'),
+            location: paragraph('{"lat":1,"lng":1,"address":"456 Elm St"}'),
+          },
+        },
+      }),
+    ]);
+
+    expect(parseSingleRow(csv)['Location Note']).toBe('');
+  });
+
+  it('leaves the location note empty when the proposal has no location', async () => {
+    const row = parseSingleRow(await generateCsv([makeProposal()]));
+
+    expect(row).toHaveProperty('Location Note', '');
+    expect(row.Address).toBe('');
+  });
 });
 
 describe('generateProposalsCsv custom template fields', () => {
@@ -869,6 +948,7 @@ describe('generateProposalsCsv header row', () => {
     'Currency',
     'Categories',
     'Address',
+    'Location Note',
     'Latitude',
     'Longitude',
     'Status',
@@ -932,6 +1012,7 @@ describe('generateProposalsCsv header row', () => {
       '214',
       'Bike lanes on Main St',
       'Protected lanes from 1st to 9th.',
+      '',
       '',
       '',
       '',
@@ -1579,6 +1660,7 @@ describe('generateProposalsCsv source rows', () => {
       'Contributing Proposal: Currency',
       'Contributing Proposal: Categories',
       'Contributing Proposal: Address',
+      'Contributing Proposal: Location Note',
       'Contributing Proposal: Latitude',
       'Contributing Proposal: Longitude',
       'Contributing Proposal: Status',
