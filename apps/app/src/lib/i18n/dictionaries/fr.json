@@ -158,7 +158,21 @@
     "profileFollowedDescription": "Vous suit",
     "profileFollowedOrgDescription": "Suit <org>{orgName}</org>",
     "decisionJoinedDescription": "A rejoint <process>{processName}</process>",
-    "profileInvitedDescription": "Vous a invité à rejoindre <profile>{profileName}</profile>"
+    "profileInvitedDescription": "Vous a invité à rejoindre <profile>{profileName}</profile>",
+    "pageTitle": "Notifications",
+    "pageDescription": "Les nouvelles de vos processus et organisations.",
+    "filterLabel": "Filtrer les notifications",
+    "needsActionTab": "Action requise",
+    "unreadTab": "Non lues",
+    "allTab": "Toutes",
+    "todayGroup": "Aujourd’hui",
+    "yesterdayGroup": "Hier",
+    "thisWeekGroup": "Cette semaine",
+    "actionEmptyTitle": "Aucune action requise",
+    "actionEmptyDescription": "Les invitations, demandes et rappels s’affichent ici.",
+    "unreadEmptyTitle": "Aucune notification non lue",
+    "unreadEmptyDescription": "Vous avez tout vu ici.",
+    "seeAllAction": "Voir toutes les notifications"
   },
   "onboarding": {
     "personalDetailsTitle": "Ajoutez vos informations personnelles",

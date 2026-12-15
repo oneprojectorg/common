@@ -158,7 +158,21 @@
     "profileFollowedDescription": "بدأ متابعتك",
     "profileFollowedOrgDescription": "بدأ متابعة <org>{orgName}</org>",
     "decisionJoinedDescription": "انضم إلى <process>{processName}</process>",
-    "profileInvitedDescription": "دعاك للانضمام إلى <profile>{profileName}</profile>"
+    "profileInvitedDescription": "دعاك للانضمام إلى <profile>{profileName}</profile>",
+    "pageTitle": "الإشعارات",
+    "pageDescription": "تحديثات من عملياتك ومنظماتك.",
+    "filterLabel": "تصفية الإشعارات",
+    "needsActionTab": "يتطلب إجراءً",
+    "unreadTab": "غير مقروءة",
+    "allTab": "الكل",
+    "todayGroup": "اليوم",
+    "yesterdayGroup": "أمس",
+    "thisWeekGroup": "هذا الأسبوع",
+    "actionEmptyTitle": "لا شيء يتطلب إجراءً منك",
+    "actionEmptyDescription": "تظهر هنا الدعوات والطلبات والتذكيرات.",
+    "unreadEmptyTitle": "لا توجد إشعارات غير مقروءة",
+    "unreadEmptyDescription": "لقد اطلعت على كل شيء هنا.",
+    "seeAllAction": "عرض كل الإشعارات"
   },
   "onboarding": {
     "personalDetailsTitle": "أضف بياناتك الشخصية",

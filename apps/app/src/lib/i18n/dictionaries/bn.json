@@ -158,7 +158,21 @@
     "profileFollowedDescription": "আপনাকে অনুসরণ করেছেন",
     "profileFollowedOrgDescription": "<org>{orgName}</org>-কে অনুসরণ করেছেন",
     "decisionJoinedDescription": "<process>{processName}</process>-এ যোগ দিয়েছেন",
-    "profileInvitedDescription": "আপনাকে <profile>{profileName}</profile>-এ যোগ দিতে আমন্ত্রণ জানিয়েছেন"
+    "profileInvitedDescription": "আপনাকে <profile>{profileName}</profile>-এ যোগ দিতে আমন্ত্রণ জানিয়েছেন",
+    "pageTitle": "বিজ্ঞপ্তি",
+    "pageDescription": "আপনার প্রক্রিয়া ও সংস্থাগুলোর হালনাগাদ।",
+    "filterLabel": "বিজ্ঞপ্তি ফিল্টার করুন",
+    "needsActionTab": "পদক্ষেপ প্রয়োজন",
+    "unreadTab": "অপঠিত",
+    "allTab": "সব",
+    "todayGroup": "আজ",
+    "yesterdayGroup": "গতকাল",
+    "thisWeekGroup": "এই সপ্তাহে",
+    "actionEmptyTitle": "আপনার কোনো পদক্ষেপ প্রয়োজন নেই",
+    "actionEmptyDescription": "আমন্ত্রণ, অনুরোধ ও অনুস্মারক এখানে দেখা যাবে।",
+    "unreadEmptyTitle": "কোনো অপঠিত বিজ্ঞপ্তি নেই",
+    "unreadEmptyDescription": "আপনি এখানের সবকিছু দেখে ফেলেছেন।",
+    "seeAllAction": "সব বিজ্ঞপ্তি দেখুন"
   },
   "onboarding": {
     "personalDetailsTitle": "আপনার ব্যক্তিগত বিবরণ যোগ করুন",

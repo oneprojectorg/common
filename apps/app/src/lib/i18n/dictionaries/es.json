@@ -158,7 +158,21 @@
     "profileFollowedDescription": "Empezó a seguirte",
     "profileFollowedOrgDescription": "Empezó a seguir a <org>{orgName}</org>",
     "decisionJoinedDescription": "Se unió a <process>{processName}</process>",
-    "profileInvitedDescription": "Te invitó a unirte a <profile>{profileName}</profile>"
+    "profileInvitedDescription": "Te invitó a unirte a <profile>{profileName}</profile>",
+    "pageTitle": "Notificaciones",
+    "pageDescription": "Novedades de tus procesos y organizaciones.",
+    "filterLabel": "Filtrar notificaciones",
+    "needsActionTab": "Requiere acción",
+    "unreadTab": "No leídas",
+    "allTab": "Todas",
+    "todayGroup": "Hoy",
+    "yesterdayGroup": "Ayer",
+    "thisWeekGroup": "Esta semana",
+    "actionEmptyTitle": "Nada requiere tu acción",
+    "actionEmptyDescription": "Aquí aparecen las invitaciones, solicitudes y recordatorios.",
+    "unreadEmptyTitle": "No hay notificaciones sin leer",
+    "unreadEmptyDescription": "Ya has visto todo lo que hay aquí.",
+    "seeAllAction": "Ver todas las notificaciones"
   },
   "onboarding": {
     "personalDetailsTitle": "Agrega tus datos personales",

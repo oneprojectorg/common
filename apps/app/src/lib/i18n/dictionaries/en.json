@@ -158,7 +158,21 @@
     "profileFollowedDescription": "Followed you",
     "profileFollowedOrgDescription": "Followed <org>{orgName}</org>",
     "decisionJoinedDescription": "Joined <process>{processName}</process>",
-    "profileInvitedDescription": "Invited you to join <profile>{profileName}</profile>"
+    "profileInvitedDescription": "Invited you to join <profile>{profileName}</profile>",
+    "pageTitle": "Notifications",
+    "pageDescription": "Updates from your processes and organizations.",
+    "filterLabel": "Filter notifications",
+    "needsActionTab": "Needs action",
+    "unreadTab": "Unread",
+    "allTab": "All",
+    "todayGroup": "Today",
+    "yesterdayGroup": "Yesterday",
+    "thisWeekGroup": "This week",
+    "actionEmptyTitle": "Nothing needs your action",
+    "actionEmptyDescription": "Invites, requests, and reminders show up here.",
+    "unreadEmptyTitle": "No unread notifications",
+    "unreadEmptyDescription": "You have seen everything here.",
+    "seeAllAction": "See all notifications"
   },
   "onboarding": {
     "personalDetailsTitle": "Add your personal details",
