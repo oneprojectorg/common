@@ -53,6 +53,7 @@ describe('BallotSheets', () => {
         decisionUrl="https://common.example/fr/decisions/our-voice"
         locale="fr"
         onReady={onReady}
+        onError={vi.fn()}
       />,
     );
 
@@ -87,6 +88,7 @@ describe('BallotSheets', () => {
         decisionUrl="https://common.example/ar/decisions/our-voice"
         locale="ar"
         onReady={onReady}
+        onError={vi.fn()}
       />,
     );
 
@@ -116,6 +118,7 @@ describe('BallotSheets', () => {
         decisionUrl="https://common.example/en/decisions/our-voice"
         locale="en"
         onReady={vi.fn()}
+        onError={vi.fn()}
       />,
     );
 

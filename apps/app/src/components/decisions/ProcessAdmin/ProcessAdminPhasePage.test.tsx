@@ -2720,6 +2720,38 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
+  it('offers a voting phase paper ballots and saves the rule', () => {
+    query.phases = [review, vote];
+    renderPage('e5f6a7b8');
+
+    const paperBallots = screen.getByRole('switch', { name: 'Paper ballots' });
+    expect(paperBallots.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(paperBallots);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-vote',
+        data: { rulesPatch: { voting: { externalBallots: true } } },
+      },
+    ]);
+  });
+
+  it('offers no paper ballots while the flag is off, or on a phase that takes no votes', () => {
+    featureFlags.off.add('paper-ballots');
+    query.phases = [review, vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
+
+    cleanup();
+    featureFlags.off.clear();
+    renderPage('a1b2c3d4');
+
+    expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
+  });
+
   it('starts a review phase blind, and opens its reviews once switching it off is confirmed', async () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
@@ -3052,6 +3084,8 @@ describe('ProcessAdminPhasePage', () => {
       phase: { ...vote, phaseId: 'results', name: 'Results', rules: {} },
     },
   ])('offers a $kind phase only the invite-only option', ({ phase }) => {
+    // With the flag on, a voting phase also offers paper ballots.
+    featureFlags.off.add('paper-ballots');
     query.phases = [phase];
     renderPage('e5f6a7b8');
 
