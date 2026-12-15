@@ -6,10 +6,7 @@ import {
   listPhasesByInstance,
   toInstanceDataPhase,
 } from './phaseHelpers';
-import {
-  type PhaseInstanceData,
-  getInstancePhases,
-} from './schemas/instanceData';
+import { type PhaseInstanceData, getBlobPhases } from './schemas/instanceData';
 
 interface InstanceWithData {
   id: string;
@@ -189,14 +186,3 @@ const withPhases = <T extends InstanceWithData>({
   const rows = rowsById.get(instance.id);
   return rows ? { ...instance, phases: rows } : attachBlobPhases({ instance });
 };
-
-// A blob phase has no row, so no link: its pointer stands in for the link.
-const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
-  getInstancePhases(instanceData).map((phase) =>
-    phase.formSchemaId
-      ? {
-          ...phase,
-          formSchemas: [{ id: phase.formSchemaId, type: 'proposal' }],
-        }
-      : phase,
-  );

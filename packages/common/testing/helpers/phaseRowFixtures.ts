@@ -16,7 +16,7 @@ import {
 export const loadPhaseRows = (processInstanceId: string) =>
   listPhases({ db, processInstanceId });
 
-/** Reads the `formSchemaId` key each phase row stores in its data, in phase order; the loader replaces it, so only a raw read sees it. */
+/** Reads the `formSchemaId` key each phase row stores in its data, in phase order; readers drop the key, so only a raw read sees it. */
 export const loadStoredPhaseFormKeys = async (
   processInstanceId: string,
 ): Promise<(string | null)[]> => {
@@ -32,6 +32,31 @@ export const loadStoredPhaseFormKeys = async (
   return rows.map(({ formSchemaId }) => formSchemaId);
 };
 
+/** Replaces the proposal form link of a phase row. */
+export const setPhaseProposalForm = async ({
+  processPhaseId,
+  formSchemaId,
+}: {
+  processPhaseId: string;
+  formSchemaId: string;
+}): Promise<void> => {
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(processPhaseFormSchemas)
+      .where(
+        and(
+          eq(processPhaseFormSchemas.processPhaseId, processPhaseId),
+          eq(processPhaseFormSchemas.type, ProcessPhaseFormSchemaType.PROPOSAL),
+        ),
+      );
+    await tx.insert(processPhaseFormSchemas).values({
+      processPhaseId,
+      formSchemaId,
+      type: ProcessPhaseFormSchemaType.PROPOSAL,
+    });
+  });
+};
+
 // TODO: remove when instanceData.phases is dropped.
 export const emptyBlobPhases = (instanceId: string) =>
   db
@@ -41,7 +66,7 @@ export const emptyBlobPhases = (instanceId: string) =>
     })
     .where(eq(processInstances.id, instanceId));
 
-// Brings an instance's phase rows and their proposal form links, if it has any rows, in line with an edited instanceData.phases.
+// Brings an instance's phase rows, if it has any, in line with an edited instanceData.phases.
 // Pass `phases` when the caller just wrote them; otherwise they are read back.
 export const syncPhaseRows = async (
   instanceId: string,
@@ -60,33 +85,12 @@ export const syncPhaseRows = async (
     if (existing.length === 0) {
       return;
     }
-    const rows = await reconcilePhases({
+    await reconcilePhases({
       tx,
       processInstanceId: instanceId,
       existing,
       phases: target,
     });
-    // reconcilePhases never changes the form of a stored row, so the test sets each row's link here.
-    for (const { id, data } of rows) {
-      await tx
-        .delete(processPhaseFormSchemas)
-        .where(
-          and(
-            eq(processPhaseFormSchemas.processPhaseId, id),
-            eq(
-              processPhaseFormSchemas.type,
-              ProcessPhaseFormSchemaType.PROPOSAL,
-            ),
-          ),
-        );
-      if (data.formSchemaId !== undefined) {
-        await tx.insert(processPhaseFormSchemas).values({
-          processPhaseId: id,
-          formSchemaId: data.formSchemaId,
-          type: ProcessPhaseFormSchemaType.PROPOSAL,
-        });
-      }
-    }
   });
 };
 

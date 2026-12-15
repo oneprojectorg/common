@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { appRouter } from '../..';
 import {
   insertPhaseFormLink,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -550,7 +550,7 @@ describe.concurrent('getCategories category matching', () => {
     ]);
   });
 
-  it('lists the category choices of the form a phase row with no link points at', async ({
+  it('leaves out the choices of the form that a leftover pointer of a phase row names', async ({
     task,
     onTestFinished,
   }) => {
@@ -560,16 +560,13 @@ describe.concurrent('getCategories category matching', () => {
       grantAccess: true,
     });
     const instanceId = setup.instance.instance.id;
-    const { termRecords } = await seedProposalTaxonomy(
-      ['Pointer Gardens'],
-      onTestFinished,
-    );
+    await seedProposalTaxonomy(['Pointer Gardens'], onTestFinished);
     const form = await testData.createFormSchema({
       processInstanceId: instanceId,
       name: 'Pointed form',
       schema: singleCategoryForm(['Pointer Gardens']),
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: firstPhaseId(setup.instance.instance.instanceData),
       formSchemaId: form.id,
@@ -580,12 +577,7 @@ describe.concurrent('getCategories category matching', () => {
       processInstanceId: instanceId,
     });
 
-    expect(result.items).toEqual([
-      expect.objectContaining({
-        id: termRecords[0]!.id,
-        name: 'Pointer Gardens',
-      }),
-    ]);
+    expect(result.items).toEqual([]);
   });
 
   it('leaves out the choices of a form no phase or proposal uses, and a phase form with no category', async ({

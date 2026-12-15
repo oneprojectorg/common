@@ -28,7 +28,7 @@ import {
   loadPhaseFormLinks,
   seedCollabFragments,
   setCurrentPhaseFormSchema,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   DAY_MS,
@@ -1703,7 +1703,7 @@ describe.concurrent('updatePhase', () => {
       ]);
     });
 
-    it('changes the row in place when the form has the id a phase row with no link points at', async ({
+    it('refuses the id that a leftover pointer of a phase row with no link names', async ({
       task,
       onTestFinished,
     }) => {
@@ -1716,37 +1716,7 @@ describe.concurrent('updatePhase', () => {
         name: 'Pointed form',
         schema: entrySchema,
       });
-      await setPhaseFormPointerWithoutLink({
-        instanceId,
-        phaseId: 'initial',
-        formSchemaId: row.id,
-      });
-
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { formSchemas: [{ id: row.id, schema: instanceTemplate }] },
-      });
-
-      expect(await loadFormRows(instanceId)).toEqual([
-        { ...row, schema: instanceTemplate },
-      ]);
-      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
-    });
-
-    it('refuses a form with no id when a phase row with no link points at a form', async ({
-      task,
-      onTestFinished,
-    }) => {
-      const { adminCaller, instanceId, initial } = await setupDecision(
-        task,
-        onTestFinished,
-      );
-      const row = await insertFormSchema({
-        processInstanceId: instanceId,
-        name: 'Pointed form',
-        schema: entrySchema,
-      });
-      await setPhaseFormPointerWithoutLink({
+      await setStalePhaseFormKey({
         instanceId,
         phaseId: 'initial',
         formSchemaId: row.id,
@@ -1755,11 +1725,45 @@ describe.concurrent('updatePhase', () => {
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
-          data: { formSchemas: [{ schema: entrySchema }] },
+          data: { formSchemas: [{ id: row.id, schema: instanceTemplate }] },
         }),
-      ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
       expect(await loadFormRows(instanceId)).toEqual([row]);
-      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
+    });
+
+    it('creates and links a form with no id when a phase row with no link holds a leftover pointer', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      const row = await insertFormSchema({
+        processInstanceId: instanceId,
+        name: 'Pointed form',
+        schema: entrySchema,
+      });
+      await setStalePhaseFormKey({
+        instanceId,
+        phaseId: 'initial',
+        formSchemaId: row.id,
+      });
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { formSchemas: [{ schema: entrySchema }] },
+      });
+
+      const created = (await loadFormRows(instanceId)).find(
+        ({ id }) => id !== row.id,
+      );
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        {
+          formSchemaId: created?.id,
+          type: ProcessPhaseFormSchemaType.PROPOSAL,
+        },
+      ]);
     });
 
     it('stores the trimmed name a create sends', async ({
@@ -2232,7 +2236,7 @@ describe.concurrent('updatePhase', () => {
       expect(await loadPhaseFormLinks(initial.id)).toEqual(links);
     });
 
-    it('keeps the pointer of a phase row with no link when the decision save changes a phase field', async ({
+    it('drops a leftover pointer of a phase row with no link when the decision save changes a phase field', async ({
       task,
       onTestFinished,
     }) => {
@@ -2245,7 +2249,7 @@ describe.concurrent('updatePhase', () => {
         name: 'Pointed form',
         schema: entrySchema,
       });
-      await setPhaseFormPointerWithoutLink({
+      await setStalePhaseFormKey({
         instanceId,
         phaseId: 'initial',
         formSchemaId: row.id,
@@ -2265,10 +2269,9 @@ describe.concurrent('updatePhase', () => {
         ),
       });
 
-      expect(await loadPhaseData(initial.id)).toMatchObject({
-        description: 'Changed',
-        formSchemaId: row.id,
-      });
+      const data = await loadPhaseData(initial.id);
+      expect(data).toMatchObject({ description: 'Changed' });
+      expect(data).not.toHaveProperty('formSchemaId');
       expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
     });
   });
