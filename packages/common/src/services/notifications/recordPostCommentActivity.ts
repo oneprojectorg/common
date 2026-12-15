@@ -39,7 +39,7 @@ const postCommentContextSchema = z.object({
     .object({ profileId: z.string(), slug: z.string() })
     .nullable(),
   decisionSlug: z.string().nullable(),
-  proposalProfileId: z.string().nullable(),
+  proposalProfileId: z.string().nullable().default(null),
   threadPostId: z.string(),
 });
 
