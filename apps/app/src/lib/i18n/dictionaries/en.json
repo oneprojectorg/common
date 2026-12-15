@@ -117,9 +117,12 @@
     "postLikedSummary": "<name>{reactorName}</name> liked your post",
     "postReactedSummary": "<name>{reactorName}</name> reacted to your post",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
+    "proposalReviewedSummary": "You reviewed <title>{proposalTitle}</title>",
+    "reviewAgainAction": "Review again",
     "reviseProposalAction": "Revise proposal",
     "revisionRequestedSummary": "Changes requested on <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "You resubmitted <title>{proposalTitle}</title>",
+    "revisionSubmittedSummary": "<name>{authorName}</name> resubmitted <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} unread"
   },
   "onboarding": {

@@ -117,9 +117,12 @@
     "postLikedSummary": "<name>{reactorName}</name> আপনার পোস্ট পছন্দ করেছেন",
     "postReactedSummary": "<name>{reactorName}</name> আপনার পোস্টে প্রতিক্রিয়া জানিয়েছেন",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
+    "proposalReviewedSummary": "আপনি <title>{proposalTitle}</title> পর্যালোচনা করেছেন",
+    "reviewAgainAction": "আবার পর্যালোচনা করুন",
     "reviseProposalAction": "প্রস্তাব সংশোধন করুন",
     "revisionRequestedSummary": "<title>{proposalTitle}</title>-এ পরিবর্তনের অনুরোধ করা হয়েছে",
     "revisionResubmittedSummary": "আপনি <title>{proposalTitle}</title> পুনরায় জমা দিয়েছেন",
+    "revisionSubmittedSummary": "<name>{authorName}</name> <title>{proposalTitle}</title> পুনরায় জমা দিয়েছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },
   "onboarding": {

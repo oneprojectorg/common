@@ -25,6 +25,13 @@ export const NotificationRowContent = ({
           resolved={notification.resolvedAt !== null}
         />
       );
+    case 'review/proposal-revision-submitted':
+      return (
+        <RevisionSubmittedRow
+          snapshot={notification.snapshot}
+          resolved={notification.resolvedAt !== null}
+        />
+      );
     default:
       verb satisfies never;
       return null;
@@ -143,6 +150,49 @@ const RevisionRequestRow = ({
       <Excerpt text={snapshot.requestExcerpt} />
       <span className="text-label font-medium text-primary">
         {t('reviseProposalAction')}
+      </span>
+    </>
+  );
+};
+
+const RevisionSubmittedRow = ({
+  snapshot,
+  resolved,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'review/proposal-revision-submitted' }
+  >['snapshot'];
+  resolved: boolean;
+}) => {
+  const t = useTranslations('notifications');
+  const title = (chunks: ReactNode) => (
+    <bdi className="font-medium">{chunks}</bdi>
+  );
+
+  if (resolved) {
+    return (
+      <span className="text-label">
+        {t.rich('proposalReviewedSummary', {
+          proposalTitle: snapshot.proposalTitle,
+          title,
+        })}
+      </span>
+    );
+  }
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('revisionSubmittedSummary', {
+          authorName: snapshot.authorName,
+          proposalTitle: snapshot.proposalTitle,
+          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+          title,
+        })}
+      </span>
+      <span className="text-label font-medium text-primary">
+        {t('reviewAgainAction')}
       </span>
     </>
   );

@@ -7,6 +7,7 @@ export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
 export const COMMENT_POSTED = 'comment/posted';
 export const REACTION_ADDED = 'post/reaction-added';
 export const REVISION_REQUESTED = 'review/revision-requested';
+export const REVISION_SUBMITTED = 'review/proposal-revision-submitted';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -23,6 +24,14 @@ export const getProposalEditPath = ({
   decisionSlug: string;
   proposalProfileId: string;
 }): string => `${getProposalPath({ decisionSlug, proposalProfileId })}/edit`;
+
+export const getReviewAssignmentPath = ({
+  decisionSlug,
+  assignmentId,
+}: {
+  decisionSlug: string;
+  assignmentId: string;
+}): string => `/decisions/${decisionSlug}/reviews/${assignmentId}`;
 
 export const proposalCommentSnapshotSchema = z.object({
   commenterName: z.string(),
@@ -86,6 +95,18 @@ export const revisionRequestSnapshotSchema = z.object({
 
 export type RevisionRequestSnapshot = z.infer<
   typeof revisionRequestSnapshotSchema
+>;
+
+export const revisionSubmittedSnapshotSchema = z.object({
+  authorName: z.string(),
+  proposalTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  assignmentId: z.string(),
+});
+
+export type RevisionSubmittedSnapshot = z.infer<
+  typeof revisionSubmittedSnapshotSchema
 >;
 
 // A post in an organization thread opens at the thread's root post.
@@ -153,6 +174,13 @@ const notificationViews: Record<string, NotificationView> = {
     ({ decisionSlug, proposalProfileId }) =>
       decisionSlug
         ? getProposalEditPath({ decisionSlug, proposalProfileId })
+        : null,
+  ),
+  [REVISION_SUBMITTED]: defineView(
+    revisionSubmittedSnapshotSchema,
+    ({ decisionSlug, assignmentId }) =>
+      decisionSlug
+        ? getReviewAssignmentPath({ decisionSlug, assignmentId })
         : null,
   ),
 };

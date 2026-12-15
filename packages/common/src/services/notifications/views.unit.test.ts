@@ -5,6 +5,7 @@ import {
   COMMENT_POSTED,
   REACTION_ADDED,
   REVISION_REQUESTED,
+  REVISION_SUBMITTED,
   getNotificationView,
   getPostPath,
   getProposalPath,
@@ -193,5 +194,37 @@ describe('revision request notification view', () => {
 
   it('gives no link when the decision slug is missing', () => {
     expect(read({ ...revisionSnapshot, decisionSlug: null })?.href).toBeNull();
+  });
+});
+
+const resubmissionSnapshot = {
+  authorName: 'Ada',
+  proposalTitle: 'Shade trees',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  assignmentId: 'assignment-1',
+};
+
+describe('resubmission notification view', () => {
+  const read = (
+    snapshot: typeof resubmissionSnapshot | Record<string, unknown>,
+  ) => getNotificationView(REVISION_SUBMITTED)?.read(snapshot);
+
+  it('keys the resubmission view on the event name the pipeline records', () => {
+    expect(REVISION_SUBMITTED).toBe(
+      Events.reviewProposalRevisionSubmitted.name,
+    );
+  });
+
+  it("links a resubmission to the reviewer's assignment", () => {
+    expect(read(resubmissionSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/reviews/assignment-1',
+    );
+  });
+
+  it('gives no link when the decision slug is missing', () => {
+    expect(
+      read({ ...resubmissionSnapshot, decisionSlug: null })?.href,
+    ).toBeNull();
   });
 });
