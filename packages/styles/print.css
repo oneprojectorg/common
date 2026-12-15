@@ -21,6 +21,14 @@
     break-after: page;
   }
 
+  .print-section {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-section + .print-section {
+    break-before: page;
+  }
+
   .print-registration-mark {
     position: absolute;
     background-color: var(--color-black);
