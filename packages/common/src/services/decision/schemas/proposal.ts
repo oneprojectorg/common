@@ -238,6 +238,8 @@ export const allProposalsFilterSchema = z.object({
   processInstanceId: z.uuid(),
   status: z.enum(ProposalStatus).optional(),
   categoryId: z.string().optional(),
+  /** Proposals in any of these categories; combines with `categoryId`. */
+  categoryIds: z.array(z.uuid()).max(50).optional(),
   submittedByProfileId: z.uuid().optional(),
   search: proposalSearchSchema,
   // Restrict to the caller's ballot (self-only); used by the "My ballot" filter.

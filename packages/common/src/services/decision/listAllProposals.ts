@@ -11,6 +11,7 @@ import {
   or,
   sql,
 } from '@op/db/client';
+import { getCategoryFilterIds } from './utils/categoryFilter';
 import {
   ProposalStatus,
   Visibility,
@@ -72,7 +73,8 @@ export const listAllProposals = async ({
   input: AllProposalsFilter;
   user: User | undefined;
 }) => {
-  const { processInstanceId, status, categoryId } = input;
+  const { processInstanceId, status } = input;
+  const categoryFilterIds = getCategoryFilterIds(input);
   const orderBy = input.orderBy ?? 'createdAt';
   const dir = input.dir ?? 'desc';
 
@@ -154,7 +156,7 @@ export const listAllProposals = async ({
           ? inArray(t.id, votedProposalIds)
           : sql`false`
         : undefined,
-      categoryId
+      categoryFilterIds.length > 0
         ? exists(
             db
               .select({ id: proposalCategories.proposalId })
@@ -162,7 +164,7 @@ export const listAllProposals = async ({
               .where(
                 and(
                   eq(proposalCategories.proposalId, t.id),
-                  eq(proposalCategories.taxonomyTermId, categoryId),
+                  inArray(proposalCategories.taxonomyTermId, categoryFilterIds),
                 ),
               ),
           )

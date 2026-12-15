@@ -882,6 +882,8 @@ export const proposalFilterSchema = instanceOptionalPhaseRefSchema.extend({
   submittedByProfileId: z.uuid().optional(),
   status: z.enum(ProposalStatus).optional(),
   categoryId: z.string().optional(),
+  /** Proposals in any of these categories; combines with `categoryId`. */
+  categoryIds: z.array(z.uuid()).max(50).optional(),
   search: proposalSearchSchema,
   dir: z.enum(['asc', 'desc']).optional(),
   /**
@@ -918,6 +920,7 @@ export const proposalLocationsFilterSchema =
     submittedByProfileId: z.uuid().optional(),
     status: z.enum(ProposalStatus).optional(),
     categoryId: z.string().optional(),
+    categoryIds: z.array(z.uuid()).max(50).optional(),
     search: proposalSearchSchema,
     votedByProfileId: z.uuid().optional(),
     likedByProfileId: z.uuid().optional(),

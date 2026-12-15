@@ -1,4 +1,5 @@
 import { SQL, and, db, eq, inArray, isNull, ne, or, sql } from '@op/db/client';
+import { getCategoryFilterIds } from './utils/categoryFilter';
 import {
   ProposalStatus,
   Visibility,
@@ -318,15 +319,15 @@ export const resolveProposalListScope = async ({
 
   // Resolve category-scoped proposal IDs so the same ID set is available to
   // every query the caller builds from `buildWhereClause`.
-  const { categoryId } = input;
+  const categoryFilterIds = getCategoryFilterIds(input);
   let categoryProposalIds: string[] = [];
   let categoryIsEmpty = false;
 
-  if (categoryId) {
+  if (categoryFilterIds.length > 0) {
     const proposalIdsInCategory = await db
-      .select({ proposalId: proposalCategories.proposalId })
+      .selectDistinct({ proposalId: proposalCategories.proposalId })
       .from(proposalCategories)
-      .where(eq(proposalCategories.taxonomyTermId, categoryId));
+      .where(inArray(proposalCategories.taxonomyTermId, categoryFilterIds));
 
     categoryProposalIds = proposalIdsInCategory.map((p) => p.proposalId);
     categoryIsEmpty = categoryProposalIds.length === 0;
