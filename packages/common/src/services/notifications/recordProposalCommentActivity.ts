@@ -1,13 +1,13 @@
 import { db } from '@op/db/client';
-import {
-  type Activity,
-  type Profile,
-  activities,
-  posts,
-  profiles,
-} from '@op/db/schema';
+import { type Activity, posts, profiles } from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { listProfileRecipients } from '../email/recipients';
+import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { recordVerbActivity } from './recordActivity';
+import { defineVerb } from './verbs/types';
 
 const EXCERPT_LENGTH = 280;
 
@@ -18,16 +18,22 @@ export interface RecordProposalCommentActivityInput {
   authorProfileId: string;
 }
 
-export interface ProposalCommentActivityContext {
-  proposalTitle: string;
-  processName: string;
-  decisionSlug: string | null;
-  proposalProfileId: string;
-  commenterName: string;
-  commentContent: string;
-  submittedByProfileId: string | null;
-  submittedBy: Pick<Profile, 'id' | 'type' | 'name'> | null;
-}
+const proposalCommentContextSchema = z.object({
+  proposalTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string(),
+  commenterName: z.string(),
+  commentContent: z.string(),
+  submittedByProfileId: z.string().nullable(),
+  submittedBy: z
+    .object({ id: z.string(), type: z.string(), name: z.string() })
+    .nullable(),
+});
+
+export type ProposalCommentActivityContext = z.infer<
+  typeof proposalCommentContextSchema
+>;
 
 export interface GetProposalCommentContextInput {
   postId: string;
@@ -85,61 +91,58 @@ export const getProposalCommentContext = async ({
   };
 };
 
-export const recordProposalCommentActivity = async ({
+export const proposalCommentPostedVerb = defineVerb({
+  verb: Events.proposalCommentPosted.name,
+  load: (payload: GetProposalCommentContextInput) =>
+    getProposalCommentContext(payload),
+  contextSchema: proposalCommentContextSchema,
+  buildActivity: (context, { postId, proposalId, authorProfileId }) => ({
+    actorId: authorProfileId,
+    objectType: 'post',
+    objectId: postId,
+    targetType: 'proposal',
+    targetId: proposalId,
+    snapshot: {
+      commenterName: context.commenterName,
+      proposalTitle: context.proposalTitle,
+      processName: context.processName,
+      decisionSlug: context.decisionSlug,
+      proposalProfileId: context.proposalProfileId,
+      commentExcerpt: context.commentContent.slice(0, EXCERPT_LENGTH),
+    },
+  }),
+  skip: (context, { authorProfileId }) =>
+    !context.submittedBy || context.submittedByProfileId === authorProfileId
+      ? 'Commenter is the proposal author; no notification'
+      : null,
+  isSuppressed: ({ postId }) => hasActiveModerationFlag('post', postId),
+  resolveRecipients: async ({ submittedBy }) => {
+    if (!submittedBy) {
+      return [];
+    }
+    const recipients = await listProfileRecipients(submittedBy);
+    return recipients.map(({ authUserId }) => ({
+      authUserId,
+      category: 'proposalsAndComments' as const,
+      actionRequired: false,
+    }));
+  },
+  messages: {
+    gone: 'Comment context is gone; nothing recorded',
+    suppressed: 'Moderation hides the comment; no notification',
+    noRecipients: 'No recipients',
+  },
+});
+
+export const recordProposalCommentActivity = ({
   idempotencyKey,
-  postId,
-  proposalId,
-  authorProfileId,
+  ...payload
 }: RecordProposalCommentActivityInput): Promise<{
   activity: Activity;
   context: ProposalCommentActivityContext;
-} | null> => {
-  const context = await getProposalCommentContext({
-    postId,
-    proposalId,
-    authorProfileId,
+} | null> =>
+  recordVerbActivity({
+    definition: proposalCommentPostedVerb,
+    payload,
+    idempotencyKey,
   });
-
-  if (!context) {
-    return null;
-  }
-
-  const snapshot = {
-    commenterName: context.commenterName,
-    proposalTitle: context.proposalTitle,
-    processName: context.processName,
-    decisionSlug: context.decisionSlug,
-    proposalProfileId: context.proposalProfileId,
-    commentExcerpt: context.commentContent.slice(0, EXCERPT_LENGTH),
-  };
-
-  const [inserted] = await db
-    .insert(activities)
-    .values({
-      idempotencyKey,
-      actorId: authorProfileId,
-      verb: Events.proposalCommentPosted.name,
-      objectType: 'post',
-      objectId: postId,
-      targetType: 'proposal',
-      targetId: proposalId,
-      snapshot,
-    })
-    .onConflictDoNothing({ target: activities.idempotencyKey })
-    .returning();
-
-  const activity =
-    inserted ??
-    (await db
-      .select()
-      .from(activities)
-      .where(eq(activities.idempotencyKey, idempotencyKey))
-      .limit(1)
-      .then((rows) => rows[0]));
-
-  if (!activity) {
-    return null;
-  }
-
-  return { activity, context };
-};
