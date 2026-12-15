@@ -1,9 +1,11 @@
 import {
   getNotificationChannels,
   getUnreadNotificationCount,
+  getUnseenNotificationCount,
   hasSeenProcessAnnouncement,
   listNotifications,
   markAllNotificationsRead,
+  markAllNotificationsSeen,
   markNotificationsRead,
   markProcessAnnouncementSeen,
 } from '@op/common';
@@ -50,6 +52,29 @@ export const notificationsRouter = router({
       return {
         count: await getUnreadNotificationCount({ authUserId: ctx.user.id }),
       };
+    }),
+
+  unseenCount: networkAuthenticatedProcedure()
+    .output(z.object({ count: z.number().int() }))
+    .query(async ({ ctx }) => {
+      ctx.registerQueryChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
+      return {
+        count: await getUnseenNotificationCount({ authUserId: ctx.user.id }),
+      };
+    }),
+
+  markSeen: networkAuthenticatedProcedure()
+    .output(z.object({ updated: z.number().int() }))
+    .mutation(async ({ ctx }) => {
+      const result = await markAllNotificationsSeen({
+        authUserId: ctx.user.id,
+      });
+      ctx.registerMutationChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
+      return result;
     }),
 
   markRead: networkAuthenticatedProcedure()
