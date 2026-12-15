@@ -48,6 +48,20 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
 }));
+vi.mock('@/components/SettingsModal', () => ({
+  SettingsModal: ({
+    open,
+    initialSection,
+  }: {
+    open: boolean;
+    initialSection?: string;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Settings">
+        {initialSection}
+      </div>
+    ) : null,
+}));
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({
@@ -283,6 +297,28 @@ describe('NotificationsPage', () => {
     ).toBeNull();
     expect(screen.getByText(t.emptyTitle)).toBeTruthy();
     expect(screen.getByText(t.emptyDescription)).toBeTruthy();
+  });
+
+  it('opens notification settings from the empty page, and only there', async () => {
+    setSummary({ action: 0, unread: 0, hasAny: false });
+    setRows([]);
+
+    renderPage();
+    fireEvent.click(
+      screen.getByRole('button', { name: t.manageNotificationsAction }),
+    );
+
+    expect(
+      (await screen.findByRole('dialog', { name: 'Settings' })).textContent,
+    ).toBe('notifications');
+    cleanup();
+
+    setSummary({ action: 0, unread: 0 });
+    renderPage({ searchParams: '?tab=unread' });
+    expect(screen.getByText(t.unreadEmptyTitle)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: t.manageNotificationsAction }),
+    ).toBeNull();
   });
 
   it('explains an empty Needs action tab', () => {

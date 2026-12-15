@@ -114,6 +114,7 @@
     "commentFlaggedSummary": "Your comment was flagged and is hidden",
     "emptyTitle": "No notifications yet",
     "emptyDescription": "Updates from your processes and organizations show up here.",
+    "manageNotificationsAction": "Manage notifications",
     "finishReviewsAction": "Finish reviews",
     "loadError": "Notifications could not load",
     "markAllReadAction": "Mark all as read",

@@ -114,6 +114,7 @@
     "commentFlaggedSummary": "A hozzászólásodat megjelölték, és el van rejtve",
     "emptyTitle": "Még nincsenek értesítések",
     "emptyDescription": "Itt jelennek meg a folyamataid és szervezeteid frissítései.",
+    "manageNotificationsAction": "Értesítések kezelése",
     "finishReviewsAction": "Értékelések befejezése",
     "loadError": "Az értesítések nem tölthetők be",
     "markAllReadAction": "Összes megjelölése olvasottként",

@@ -114,6 +114,7 @@
     "commentFlaggedSummary": "تم الإبلاغ عن تعليقك وهو مخفي",
     "emptyTitle": "لا توجد إشعارات بعد",
     "emptyDescription": "ستظهر هنا التحديثات من عملياتك ومنظماتك.",
+    "manageNotificationsAction": "إدارة الإشعارات",
     "finishReviewsAction": "إنهاء المراجعات",
     "loadError": "تعذر تحميل الإشعارات",
     "markAllReadAction": "وضع علامة مقروء على الكل",
