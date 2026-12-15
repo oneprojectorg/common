@@ -223,7 +223,7 @@ describe.concurrent('duplicateInstance', () => {
       const draft = await createWizardDraft(task, onTestFinished);
       const instanceId = draft.created.processInstance.id;
       const [first] = await loadPhaseRows(instanceId);
-      const firstFormId = first?.data.formSchemaId;
+      const firstFormId = first?.formSchemas[0]?.id;
       if (!first || !firstFormId) {
         throw new Error('The wizard draft phase has no form row');
       }
@@ -248,7 +248,7 @@ describe.concurrent('duplicateInstance', () => {
       draft.testData.trackProfileForCleanup(second.profileId);
       const secondFormId = (await loadPhaseRows(instanceId)).find(
         ({ id }) => id === second.id,
-      )?.data.formSchemaId;
+      )?.formSchemas[0]?.id;
       if (!secondFormId) {
         throw new Error('The added phase has no form row');
       }
@@ -288,19 +288,21 @@ describe.concurrent('duplicateInstance', () => {
       const formOf = (formSchemaId: string | undefined) =>
         copyForms.find(({ id }) => id === formSchemaId);
 
-      expect(rows.map(({ data }) => formOf(data.formSchemaId))).toEqual([
-        expect.objectContaining({
-          name: 'Grant application',
-          schema: instanceTemplate,
-        }),
-        expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
-      ]);
+      expect(rows.map(({ formSchemas }) => formOf(formSchemas[0]?.id))).toEqual(
+        [
+          expect.objectContaining({
+            name: 'Grant application',
+            schema: instanceTemplate,
+          }),
+          expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
+        ],
+      );
       expect(
         await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
       ).toEqual(
-        rows.map(({ data }) => [
+        rows.map(({ formSchemas }) => [
           {
-            formSchemaId: data.formSchemaId,
+            formSchemaId: formSchemas[0]?.id,
             type: ProcessPhaseFormSchemaType.PROPOSAL,
           },
         ]),
@@ -376,7 +378,9 @@ describe.concurrent('duplicateInstance', () => {
         const formOf = (formSchemaId: string | undefined) =>
           copyForms.find(({ id }) => id === formSchemaId);
 
-        expect(rows.map(({ data }) => formOf(data.formSchemaId))).toEqual([
+        expect(
+          rows.map(({ formSchemas }) => formOf(formSchemas[0]?.id)),
+        ).toEqual([
           expect.objectContaining({
             name: 'Grant application',
             schema: instanceTemplate,
@@ -401,9 +405,9 @@ describe.concurrent('duplicateInstance', () => {
       testData.trackProfileForCleanup(duplicate.id);
 
       const [row] = await loadPhaseRows(duplicate.processInstance.id);
-      expect(row?.data.formSchemaId).not.toBe(firstFormId);
+      expect(row?.formSchemas[0]?.id).not.toBe(firstFormId);
       const copyForm = await db.query.formSchemas.findFirst({
-        where: { id: row?.data.formSchemaId },
+        where: { id: row?.formSchemas[0]?.id },
       });
       expect(copyForm?.schema).toEqual(DEFAULT_PROPOSAL_FORM);
     });

@@ -87,8 +87,11 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
 
     const unit = await resolveUnit({
       phases: [
-        { phaseId: 'submission', formSchemaId: dotsForm },
-        { phaseId: 'voting', formSchemaId: usdForm },
+        {
+          phaseId: 'submission',
+          formSchemas: [{ id: dotsForm, type: 'proposal' }],
+        },
+        { phaseId: 'voting', formSchemas: [{ id: usdForm, type: 'proposal' }] },
       ],
       instanceTemplate: pointsTemplate,
     });
@@ -102,7 +105,10 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
 
     const unit = await resolveUnit({
       phases: [
-        { phaseId: 'submission', formSchemaId: usdForm },
+        {
+          phaseId: 'submission',
+          formSchemas: [{ id: usdForm, type: 'proposal' }],
+        },
         { phaseId: 'review' },
         { phaseId: 'voting' },
       ],
@@ -121,8 +127,14 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
 
     const unit = await resolveUnit({
       phases: [
-        { phaseId: 'submission', formSchemaId: usdForm },
-        { phaseId: 'develop', formSchemaId: unpricedForm },
+        {
+          phaseId: 'submission',
+          formSchemas: [{ id: usdForm, type: 'proposal' }],
+        },
+        {
+          phaseId: 'develop',
+          formSchemas: [{ id: unpricedForm, type: 'proposal' }],
+        },
         { phaseId: 'voting' },
       ],
       instanceTemplate: pointsTemplate,
@@ -137,7 +149,10 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
 
     const unit = await resolveUnit({
       phases: [
-        { phaseId: 'submission', formSchemaId: usdForm },
+        {
+          phaseId: 'submission',
+          formSchemas: [{ id: usdForm, type: 'proposal' }],
+        },
         { phaseId: 'develop', proposalTemplate: dotsTemplate },
         { phaseId: 'voting' },
       ],
@@ -155,7 +170,10 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         { phaseId: 'submission' },
         { phaseId: 'voting' },
-        { phaseId: 'results', formSchemaId: usdForm },
+        {
+          phaseId: 'results',
+          formSchemas: [{ id: usdForm, type: 'proposal' }],
+        },
       ],
       instanceTemplate: pointsTemplate,
     });
@@ -169,7 +187,10 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
 
     const unit = await resolveUnit({
       phases: [
-        { phaseId: 'submission', formSchemaId: unpricedForm },
+        {
+          phaseId: 'submission',
+          formSchemas: [{ id: unpricedForm, type: 'proposal' }],
+        },
         { phaseId: 'voting' },
       ],
       instanceTemplate: pointsTemplate,
@@ -184,7 +205,10 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
 
     const unit = await resolveUnit({
       phases: [
-        { phaseId: 'submission', formSchemaId: unpricedForm },
+        {
+          phaseId: 'submission',
+          formSchemas: [{ id: unpricedForm, type: 'proposal' }],
+        },
         { phaseId: 'voting', proposalTemplate: unpricedTemplate },
       ],
       instanceTemplate: unpricedTemplate,
@@ -199,7 +223,10 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
     await expect(
       resolveUnit({
         phases: [
-          { phaseId: 'submission', formSchemaId: randomUUID() },
+          {
+            phaseId: 'submission',
+            formSchemas: [{ id: randomUUID(), type: 'proposal' }],
+          },
           { phaseId: 'voting' },
         ],
         instanceTemplate: pointsTemplate,

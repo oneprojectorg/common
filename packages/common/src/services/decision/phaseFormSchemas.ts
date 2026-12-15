@@ -8,6 +8,7 @@ import {
 import { CommonError } from '../../utils';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
@@ -84,10 +85,13 @@ export const insertCollectingPhaseForm = async ({
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemaId'>;
+  phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemas'>;
   template: ProposalTemplateSchema | null;
 }): Promise<string | undefined> => {
-  if (phase.formSchemaId !== undefined || !collectsProposals(phase)) {
+  if (
+    getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null ||
+    !collectsProposals(phase)
+  ) {
     return undefined;
   }
 
@@ -123,7 +127,7 @@ export const attachPhaseForms = async ({
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
     const listed = phaseIds?.has(phase.phaseId) ?? true;
-    if (!listed || phase.formSchemaId !== undefined) {
+    if (!listed || getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null) {
       withForms.push(phase);
       continue;
     }

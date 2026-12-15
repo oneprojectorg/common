@@ -229,6 +229,8 @@ export * from './utils/phaseReorder';
 // Phase-scoped template resolution
 export * from './utils/phaseTemplates';
 
+export { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
+
 // Voting management
 export * from './voting';
 export * from './votingEligibility';

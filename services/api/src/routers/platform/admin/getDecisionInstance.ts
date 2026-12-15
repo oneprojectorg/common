@@ -1,4 +1,10 @@
-import { NotFoundError, isDecisionPublic, resolvePhases } from '@op/common';
+import {
+  NotFoundError,
+  type PhaseInstanceData,
+  getPhaseFormSchemaId,
+  isDecisionPublic,
+  resolvePhases,
+} from '@op/common';
 import {
   adminDecisionInstanceDetailSchema,
   allowsComments,
@@ -128,7 +134,7 @@ export const getDecisionInstanceRouter = router({
 
       const wireInstanceData = putPhasesInInstanceData({
         instanceData: instance.instanceData,
-        phases: resolved.phases,
+        phases: resolved.phases.map(toAdminInstanceDataPhase),
       });
       const parsed = detailInstanceData.safeParse(instance.instanceData);
       const instanceData = parsed.success ? parsed.data : {};
@@ -208,3 +214,15 @@ export const getDecisionInstanceRouter = router({
       });
     }),
 });
+
+// The admin screen shows instanceData as JSON; keep the phase shape it had before the form link table.
+const toAdminInstanceDataPhase = ({
+  formSchemas,
+  ...phase
+}: PhaseInstanceData) => {
+  const formSchemaId = getPhaseFormSchemaId({
+    phase: { formSchemas },
+    type: 'proposal',
+  });
+  return formSchemaId ? { ...phase, formSchemaId } : phase;
+};

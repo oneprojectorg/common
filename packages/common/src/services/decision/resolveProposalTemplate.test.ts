@@ -2,12 +2,15 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { decisionProcesses } from '@op/db/schema';
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import { ConflictError } from '../../utils';
 import {
   resolveEffectiveProposalTemplate,
   resolveProposalTemplate,
 } from './resolveProposalTemplate';
+import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
 
 const proposalTemplate = {
@@ -59,10 +62,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     phases,
     phaseId,
   }: {
-    phases: Array<{
-      phaseId: string;
-      proposalTemplate?: ProposalTemplateSchema;
-    }>;
+    phases: PhaseInstanceData[];
     phaseId: string;
   }) =>
     resolveEffectiveProposalTemplate({
@@ -138,5 +138,66 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
       formSchemaName: null,
       template: instanceTemplate,
     });
+  });
+
+  it('takes the form linked to the nearest earlier phase over the template of a phase before it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance } = await testData.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const linkedTemplate = template('Linked');
+    const form = await testData.createFormSchema({
+      processInstanceId: instance.instance.id,
+      name: 'Develop form',
+      schema: linkedTemplate,
+    });
+
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          {
+            phaseId: 'develop',
+            formSchemas: [{ id: form.id, type: 'proposal' }],
+          },
+          { phaseId: 'review' },
+        ],
+        phaseId: 'review',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: form.id,
+      formSchemaName: 'Develop form',
+      template: linkedTemplate,
+    });
+  });
+
+  it('throws a conflict when the phase it picks has two proposal forms', async () => {
+    const twoProposalForms: PhaseInstanceData['formSchemas'] = [
+      { id: randomUUID(), type: 'proposal' },
+      { id: randomUUID(), type: 'proposal' },
+    ];
+
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'develop', formSchemas: twoProposalForms },
+        ],
+        phaseId: 'develop',
+      }),
+    ).rejects.toThrow(ConflictError);
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'develop', formSchemas: twoProposalForms },
+          { phaseId: 'review' },
+        ],
+        phaseId: 'review',
+      }),
+    ).rejects.toThrow(ConflictError);
   });
 });
