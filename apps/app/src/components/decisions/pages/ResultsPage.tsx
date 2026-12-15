@@ -301,9 +301,9 @@ function ResultsPageContent({
                   instanceId={instanceId}
                   decisionSlug={decisionSlug}
                   pinnedFilter={ProposalFilter.ALL}
-                  permissions={instance.access}
                   phase="results"
                   pinOffset={pinOffset}
+                  canExportProcess={instance.access?.admin ?? false}
                 />
               </Suspense>
             </DecisionResultsTabPanel>
