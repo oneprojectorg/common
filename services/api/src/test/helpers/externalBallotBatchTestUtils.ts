@@ -87,45 +87,49 @@ export function buildBallotSchema({
   rankedChoiceBudget = true,
   hasDevelopPhase = false,
 }: BallotSchemaOptions = {}) {
+  const phases = schemaWithRankedBudgetPipeline.phases.map((phase) => {
+    if (phase.id === 'submission') {
+      return {
+        ...phase,
+        rules: {
+          ...phase.rules,
+          advancement: { method: 'manual' as const, needsApproval },
+        },
+      };
+    }
+
+    if (phase.id === 'voting') {
+      return {
+        ...phase,
+        rules: {
+          ...phase.rules,
+          voting: {
+            submit: true,
+            ranked,
+            externalBallots,
+            ...(maxVotesPerMember !== null && { maxVotesPerMember }),
+            ...(voterBudget !== undefined && { voterBudget }),
+            ...(enrolment && { enrolment }),
+          },
+        },
+        ...(!rankedChoiceBudget && {
+          selectionPipeline: { version: '1.0.0', blocks: [] },
+        }),
+      };
+    }
+
+    return phase;
+  });
+
   return {
     ...schemaWithRankedBudgetPipeline,
     id: 'external-ballot',
     name: 'External ballot',
-    phases: schemaWithRankedBudgetPipeline.phases.flatMap((phase) => {
-      if (phase.id === 'submission') {
-        return {
-          ...phase,
-          rules: {
-            ...phase.rules,
-            advancement: { method: 'manual' as const, needsApproval },
-          },
-        };
-      }
-
-      if (phase.id === 'voting') {
-        const votingPhase = {
-          ...phase,
-          rules: {
-            ...phase.rules,
-            voting: {
-              submit: true,
-              ranked,
-              externalBallots,
-              ...(maxVotesPerMember !== null && { maxVotesPerMember }),
-              ...(voterBudget !== undefined && { voterBudget }),
-              ...(enrolment && { enrolment }),
-            },
-          },
-          ...(!rankedChoiceBudget && {
-            selectionPipeline: { version: '1.0.0', blocks: [] },
-          }),
-        };
-
-        return hasDevelopPhase ? [DEVELOP_PHASE, votingPhase] : votingPhase;
-      }
-
-      return phase;
-    }),
+    phases: hasDevelopPhase
+      ? phases.flatMap((phase) =>
+          phase.id === 'voting' ? [DEVELOP_PHASE, phase] : [phase],
+        )
+      : phases,
   };
 }
 
