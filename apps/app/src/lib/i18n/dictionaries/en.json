@@ -109,6 +109,7 @@
   "removingProgress": "Removing...",
   "notifications": {
     "emptyState": "You're all caught up",
+    "finishReviewsAction": "Finish reviews",
     "loadError": "Notifications could not load",
     "markAllReadAction": "Mark all as read",
     "openLabel": "Open notifications",
@@ -127,6 +128,8 @@
     "rejectionInfeasibleReason": "The review team found it could not be delivered within the program’s budget or timeline.",
     "rejectionOffTopicReason": "It falls outside what this process covers.",
     "reviewAgainAction": "Review again",
+    "reviewsFinishedSummary": "You finished your reviews in <process>{processName}</process>",
+    "reviewsLeftSummary": "{remainingCount, plural, one {# review left} other {# reviews left}} in <process>{processName}</process>",
     "reviseProposalAction": "Revise proposal",
     "revisionRequestedSummary": "Changes requested on <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "You resubmitted <title>{proposalTitle}</title>",

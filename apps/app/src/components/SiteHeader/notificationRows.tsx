@@ -40,7 +40,12 @@ export const NotificationRowContent = ({
     case 'proposal/submitted':
       return <ProposalSubmittedRow snapshot={notification.snapshot} />;
     case 'review/reminder-requested':
-      return null;
+      return (
+        <ReviewReminderRow
+          snapshot={notification.snapshot}
+          resolved={notification.resolvedAt !== null}
+        />
+      );
     default:
       verb satisfies never;
       return null;
@@ -285,6 +290,48 @@ const ProposalSubmittedRow = ({
         process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
       })}
     </span>
+  );
+};
+
+const ReviewReminderRow = ({
+  snapshot,
+  resolved,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'review/reminder-requested' }
+  >['snapshot'];
+  resolved: boolean;
+}) => {
+  const t = useTranslations('notifications');
+  const process = (chunks: ReactNode) => (
+    <bdi className="font-medium">{chunks}</bdi>
+  );
+
+  if (resolved) {
+    return (
+      <span className="text-label">
+        {t.rich('reviewsFinishedSummary', {
+          processName: snapshot.processName,
+          process,
+        })}
+      </span>
+    );
+  }
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('reviewsLeftSummary', {
+          remainingCount: snapshot.remainingCount,
+          processName: snapshot.processName,
+          process,
+        })}
+      </span>
+      <span className="text-label font-medium text-primary">
+        {t('finishReviewsAction')}
+      </span>
+    </>
   );
 };
 
