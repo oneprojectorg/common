@@ -150,18 +150,17 @@ export const useProposalFilters = ({
     pinnedFilter,
   ]);
 
-  const isLeadingFilterActive = tabsOwnAudience
-    ? proposalStatus !== 'all'
-    : proposalFilter !== ProposalFilter.ALL;
+  const isLeadingFilterActive =
+    proposalStatus !== 'all' ||
+    (!tabsOwnAudience && proposalFilter !== ProposalFilter.ALL);
   const activeFilterCount =
     Number(isLeadingFilterActive) + Number(selectedCategory !== ALL_CATEGORIES);
 
   // Resets only what the filter sheet holds; the search stays.
   const clearSheetFilters = useCallback(() => {
     setSelectedCategory(ALL_CATEGORIES);
-    if (tabsOwnAudience) {
-      setStatusFilter('all');
-    } else {
+    setStatusFilter('all');
+    if (!tabsOwnAudience) {
       setProposalFilter(ProposalFilter.ALL);
     }
   }, [

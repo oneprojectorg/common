@@ -120,6 +120,7 @@ const ExpandingSearch = ({
   return (
     <div
       className="w-full sm:w-64"
+      onFocus={() => setIsExpanded(true)}
       onBlur={(event) => {
         if (!value && !event.currentTarget.contains(event.relatedTarget)) {
           setIsExpanded(false);
@@ -209,6 +210,9 @@ const FilterSheet = ({
             }}
           />
         </Accordion>
+        <p className="sr-only" aria-live="polite">
+          {t('proposalCount', { count: resultCount })}
+        </p>
         <SheetFooter className="flex-row items-center justify-between">
           <Button
             variant="link"
