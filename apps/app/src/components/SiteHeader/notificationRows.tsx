@@ -13,6 +13,8 @@ export const NotificationRowContent = ({
   switch (verb) {
     case 'proposalComment/posted':
       return <ProposalCommentRow snapshot={notification.snapshot} />;
+    case 'comment/posted':
+      return <PostCommentRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -39,12 +41,39 @@ const ProposalCommentRow = ({
           title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
         })}
       </span>
-      <span
-        dir="auto"
-        className="line-clamp-2 text-label text-muted-foreground ltr:text-left rtl:text-right"
-      >
-        {snapshot.commentExcerpt}
-      </span>
+      <Excerpt text={snapshot.commentExcerpt} />
     </>
   );
 };
+
+const PostCommentRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'comment/posted' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('postCommentSummary', {
+          commenterName: snapshot.commenterName,
+          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <Excerpt text={snapshot.commentExcerpt} />
+    </>
+  );
+};
+
+const Excerpt = ({ text }: { text: string }) => (
+  <span
+    dir="auto"
+    className="line-clamp-2 text-label text-muted-foreground ltr:text-left rtl:text-right"
+  >
+    {text}
+  </span>
+);
