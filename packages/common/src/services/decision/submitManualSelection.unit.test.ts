@@ -55,6 +55,10 @@ vi.mock('../assert', () => ({
   assertProfileAccess: vi.fn(),
 }));
 
+vi.mock('../notifications/writeOutboxEvent', () => ({
+  writeOutboxEvent: vi.fn(),
+}));
+
 vi.mock('./getProposalsForPhase', () => ({
   getProposalIdsForPhase: vi.fn(),
 }));
