@@ -38,8 +38,6 @@ interface BallotSchemaOptions {
   enrolment?: VoterEnrolmentRule;
   /** False gives the voting phase a pipeline that scores no rank points and spends no budget. */
   rankedChoiceBudget?: boolean;
-  /** True adds a develop phase that allows external ballots, between submission and voting. */
-  hasDevelopPhase?: boolean;
 }
 
 interface BallotProposalSeed {
@@ -85,51 +83,44 @@ export function buildBallotSchema({
   needsApproval = false,
   enrolment,
   rankedChoiceBudget = true,
-  hasDevelopPhase = false,
 }: BallotSchemaOptions = {}) {
-  const phases = schemaWithRankedBudgetPipeline.phases.map((phase) => {
-    if (phase.id === 'submission') {
-      return {
-        ...phase,
-        rules: {
-          ...phase.rules,
-          advancement: { method: 'manual' as const, needsApproval },
-        },
-      };
-    }
-
-    if (phase.id === 'voting') {
-      return {
-        ...phase,
-        rules: {
-          ...phase.rules,
-          voting: {
-            submit: true,
-            ranked,
-            externalBallots,
-            ...(maxVotesPerMember !== null && { maxVotesPerMember }),
-            ...(voterBudget !== undefined && { voterBudget }),
-            ...(enrolment && { enrolment }),
-          },
-        },
-        ...(!rankedChoiceBudget && {
-          selectionPipeline: { version: '1.0.0', blocks: [] },
-        }),
-      };
-    }
-
-    return phase;
-  });
-
   return {
     ...schemaWithRankedBudgetPipeline,
     id: 'external-ballot',
     name: 'External ballot',
-    phases: hasDevelopPhase
-      ? phases.flatMap((phase) =>
-          phase.id === 'voting' ? [DEVELOP_PHASE, phase] : [phase],
-        )
-      : phases,
+    phases: schemaWithRankedBudgetPipeline.phases.map((phase) => {
+      if (phase.id === 'submission') {
+        return {
+          ...phase,
+          rules: {
+            ...phase.rules,
+            advancement: { method: 'manual' as const, needsApproval },
+          },
+        };
+      }
+
+      if (phase.id === 'voting') {
+        return {
+          ...phase,
+          rules: {
+            ...phase.rules,
+            voting: {
+              submit: true,
+              ranked,
+              externalBallots,
+              ...(maxVotesPerMember !== null && { maxVotesPerMember }),
+              ...(voterBudget !== undefined && { voterBudget }),
+              ...(enrolment && { enrolment }),
+            },
+          },
+          ...(!rankedChoiceBudget && {
+            selectionPipeline: { version: '1.0.0', blocks: [] },
+          }),
+        };
+      }
+
+      return phase;
+    }),
   };
 }
 
@@ -137,7 +128,7 @@ export function buildBallotSchema({
  * A published decision whose admin is `setup.user`, with one submitted
  * proposal per seed (short codes 101, 102, … in seed order), advanced into
  * its voting phase unless `advance` is false. With `hasDevelopPhase` it stops
- * in the develop phase, with the selection into that phase confirmed.
+ * in a develop phase that allows external ballots, its selection confirmed.
  */
 export async function setupBallotDecision(
   testData: TestDecisionsDataManager,
@@ -145,9 +136,12 @@ export async function setupBallotDecision(
     proposals: seeds,
     budget,
     advance = true,
+    hasDevelopPhase = false,
     beforeProposals,
     ...schemaOptions
   }: BallotSchemaOptions & {
+    /** True adds a develop phase ("develop") between submission and voting. */
+    hasDevelopPhase?: boolean;
     proposals: BallotProposalSeed[];
     /** The budget the voting phase's pipeline spends, in USD. */
     budget?: number;
@@ -156,11 +150,19 @@ export async function setupBallotDecision(
     beforeProposals?: (decision: { profileId: string }) => Promise<void>;
   },
 ) {
+  const schema = buildBallotSchema(schemaOptions);
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
-    processSchema: buildBallotSchema(schemaOptions),
+    processSchema: hasDevelopPhase
+      ? {
+          ...schema,
+          phases: schema.phases.flatMap((phase) =>
+            phase.id === 'voting' ? [DEVELOP_PHASE, phase] : [phase],
+          ),
+        }
+      : schema,
   });
   const instanceId = setup.instance.instance.id;
   const profileId = setup.instance.profileId;
@@ -194,14 +196,13 @@ export async function setupBallotDecision(
   }
 
   if (advance) {
-    const toPhaseId = schemaOptions.hasDevelopPhase ? 'develop' : 'voting';
     const advanced = await testData.advancePhase({
       instanceId,
       fromPhaseId: 'submission',
-      toPhaseId,
+      toPhaseId: hasDevelopPhase ? 'develop' : 'voting',
     });
     if (advanced.conflict) {
-      throw new Error(`Instance ${instanceId} did not advance to ${toPhaseId}`);
+      throw new Error(`Instance ${instanceId} did not advance`);
     }
   }
 
