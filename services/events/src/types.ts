@@ -52,6 +52,8 @@ export const Events = {
     schema: z.object({
       sourceProfileId: z.string(),
       postId: z.string(),
+      // Absent from events sent before the reaction id was added.
+      reactionId: z.string().optional(),
       reactionType: z.string(),
     }),
   },

@@ -52,6 +52,7 @@ describe('buildOutboxEvent', () => {
     const payload = {
       sourceProfileId: randomUUID(),
       postId: randomUUID(),
+      reactionId: randomUUID(),
       reactionType: 'like',
     };
 
