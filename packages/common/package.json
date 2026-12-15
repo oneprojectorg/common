@@ -28,6 +28,7 @@
   },
   "main": "src/index.ts",
   "scripts": {
+    "backfill:phase-invites": "cross-env NODE_OPTIONS=--conditions=react-server tsx ./backfill-phase-invites.ts",
     "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:check-supabase": "tsx testing/check-supabase.ts",
