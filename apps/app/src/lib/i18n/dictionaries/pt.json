@@ -151,7 +151,8 @@
     "revisionRequestedSummary": "Alterações solicitadas em <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Você reenviou <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> reenviou <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} não lidas"
+    "unreadCountLabel": "{count} não lidas",
+    "unreadRowLabel": "Não lida."
   },
   "onboarding": {
     "personalDetailsTitle": "Adicione seus dados pessoais",

@@ -151,7 +151,8 @@
     "revisionRequestedSummary": "Módosítást kértek: <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Ön újra beküldte: <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> újra beküldte: <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} olvasatlan"
+    "unreadCountLabel": "{count} olvasatlan",
+    "unreadRowLabel": "Olvasatlan."
   },
   "onboarding": {
     "personalDetailsTitle": "Adja meg személyes adatait",

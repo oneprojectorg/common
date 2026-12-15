@@ -634,3 +634,34 @@ describe('decision joined notification view', () => {
     expect(read({ ...joinSnapshot, decisionSlug: undefined })).toBeNull();
   });
 });
+
+describe('namesActor', () => {
+  it.each([
+    PROPOSAL_COMMENT_POSTED,
+    COMMENT_POSTED,
+    REACTION_ADDED,
+    REVISION_SUBMITTED,
+    DECISION_UPDATE_POSTED,
+    PROPOSAL_FOLLOWED,
+    PROFILE_FOLLOWED,
+    DECISION_JOINED,
+    PROFILE_INVITED,
+  ])('is true for %s, whose row names the person who acted', (verb) => {
+    expect(getNotificationView(verb)?.namesActor).toBe(true);
+  });
+
+  it.each([
+    REVISION_REQUESTED,
+    PROPOSAL_MERGED,
+    PROPOSAL_REJECTED,
+    PROPOSAL_SUBMITTED,
+    REVIEW_REMINDER,
+    PHASE_TRANSITIONED,
+    PROPOSAL_ADVANCED,
+    RESULTS_ANNOUNCED,
+    PROPOSAL_RESULT_ANNOUNCED,
+    CONTENT_FLAGGED,
+  ])('is false for %s, whose row does not name the actor', (verb) => {
+    expect(getNotificationView(verb)?.namesActor).toBe(false);
+  });
+});

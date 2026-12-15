@@ -91,6 +91,7 @@ const readNotification = (index: number) => ({
     targetId: `proposal-${index}`,
     createdAt: '2026-01-01T11:00:00.000Z',
   },
+  actor: null,
 });
 
 const renderMenu = () =>
@@ -1072,6 +1073,35 @@ describe('NotificationsMenu', () => {
     ).toBeTruthy();
   });
 
+  it('shows the actor avatar on a row that names its actor', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            actor: {
+              id: 'actor-1',
+              name: 'Grace',
+              avatarImage: { id: 'image-1', name: 'avatars/grace.png' },
+            },
+          },
+          readNotification(2),
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const [withActor, withoutActor] = await screen.findAllByRole('listitem');
+    const avatar = withActor!.querySelector('[data-slot="avatar"]');
+    expect(avatar?.textContent).toBe('G');
+    expect(withoutActor!.querySelector('[data-slot="avatar"]')).toBeNull();
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },
@@ -1085,6 +1115,25 @@ describe('NotificationsMenu', () => {
 
     expect(await screen.findByText('A comment')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('tells a screen reader which rows are unread', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [{ ...readNotification(1), readAt: null }, readNotification(2)],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 1 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const unreadLink = await screen.findByRole('link', { name: /Proposal 1/ });
+    const readLink = screen.getByRole('link', { name: /Proposal 2/ });
+    expect(unreadLink.textContent).toContain(en.notifications.unreadRowLabel);
+    expect(readLink.textContent).not.toContain(en.notifications.unreadRowLabel);
   });
 
   it('marks an unread row read when it is opened', async () => {

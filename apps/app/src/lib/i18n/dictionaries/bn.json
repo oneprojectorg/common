@@ -151,7 +151,8 @@
     "revisionRequestedSummary": "<title>{proposalTitle}</title>-এ পরিবর্তনের অনুরোধ করা হয়েছে",
     "revisionResubmittedSummary": "আপনি <title>{proposalTitle}</title> পুনরায় জমা দিয়েছেন",
     "revisionSubmittedSummary": "<name>{authorName}</name> <title>{proposalTitle}</title> পুনরায় জমা দিয়েছেন",
-    "unreadCountLabel": "{count}টি অপঠিত"
+    "unreadCountLabel": "{count}টি অপঠিত",
+    "unreadRowLabel": "অপঠিত।"
   },
   "onboarding": {
     "personalDetailsTitle": "আপনার ব্যক্তিগত বিবরণ যোগ করুন",

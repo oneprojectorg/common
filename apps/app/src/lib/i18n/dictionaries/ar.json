@@ -151,7 +151,8 @@
     "revisionRequestedSummary": "طُلبت تعديلات على <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "أعدت تقديم <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> أعاد تقديم <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} غير مقروءة"
+    "unreadCountLabel": "{count} غير مقروءة",
+    "unreadRowLabel": "غير مقروءة."
   },
   "onboarding": {
     "personalDetailsTitle": "أضف بياناتك الشخصية",
