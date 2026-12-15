@@ -6,6 +6,7 @@ import {
   decisionsVoteProposals,
   decisionsVoteSubmissions,
   proposals,
+  ProcessStatus,
 } from '@op/db/schema';
 import { TRPCError } from '@trpc/server';
 import { describe, expect, it } from 'vitest';
@@ -68,6 +69,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -134,6 +136,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -188,6 +191,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -235,6 +239,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -287,6 +292,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -345,6 +351,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -405,6 +412,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -501,6 +509,7 @@ describe.concurrent('listProposals: votedByProfileId (ballot filter)', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });

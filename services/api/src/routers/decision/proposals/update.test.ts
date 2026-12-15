@@ -15,6 +15,7 @@ import {
   ProposalStatus,
   Visibility,
   processInstances,
+  ProcessStatus,
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -100,6 +101,7 @@ describe.concurrent('updateProposal visibility', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -131,6 +133,7 @@ describe.concurrent('updateProposal visibility', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -168,6 +171,7 @@ describe.concurrent('updateProposal visibility', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -206,6 +210,7 @@ describe.concurrent('updateProposal visibility', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -247,6 +252,7 @@ describe.concurrent('updateProposal visibility', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -308,6 +314,7 @@ describe.concurrent('updateProposal visibility', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -352,6 +359,7 @@ describe.concurrent('updateProposal visibility', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -397,6 +405,7 @@ describe.concurrent('updateProposal status', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -427,6 +436,7 @@ describe.concurrent('updateProposal status', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -455,6 +465,7 @@ describe.concurrent('updateProposal status', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -492,6 +503,7 @@ describe.concurrent('updateProposal status', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -534,6 +546,7 @@ describe.concurrent('updateProposal status', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -569,6 +582,7 @@ describe.concurrent('updateProposal post-submission editing rule', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -608,6 +622,7 @@ describe.concurrent('updateProposal post-submission editing rule', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -645,6 +660,7 @@ describe.concurrent('updateProposal post-submission editing rule', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -681,6 +697,7 @@ describe.concurrent('updateProposal post-submission editing rule', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -742,6 +759,7 @@ describe.concurrent('updateProposal post-submission editing rule', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -784,6 +802,7 @@ describe.concurrent('updateProposal post-submission editing rule', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -828,6 +847,7 @@ describe.concurrent('updateProposal validation', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate: {
@@ -883,6 +903,7 @@ describe.concurrent('updateProposal validation', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate: {
@@ -948,6 +969,7 @@ describe.concurrent('updateProposal collaboration document id', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -991,6 +1013,7 @@ describe.concurrent('updateProposal collaboration document id', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1026,6 +1049,7 @@ describe.concurrent('updateProposal collaboration document id', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1071,6 +1095,7 @@ describe.concurrent('updateProposal checkpointVersion', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1116,6 +1141,7 @@ describe.concurrent('updateProposal checkpointVersion', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1160,6 +1186,7 @@ describe.concurrent('updateProposal checkpointVersion', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1197,6 +1224,7 @@ describeDecisionAccessTierGating('updateProposal', {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -1225,6 +1253,7 @@ describeDecisionAccessTierGating('updateProposal', {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -1252,6 +1281,7 @@ describeDecisionAccessTierGating('updateProposal', {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -1279,6 +1309,7 @@ describeDecisionAccessTierGating('updateProposal', {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });

@@ -3,11 +3,11 @@ import {
   decisionProcessSurveyResponses,
   decisionProcessSurveySubmitters,
 } from '@op/db/schema';
-import { type RoleOrGrant, collapseRoles, permission } from 'access-zones';
+import { type RoleOrGrant, collapseRoles } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
 import { getIndividualProfileId } from '../access';
-import { assertProfileAccess } from '../assert';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { fromDecisionBitField } from './permissions';
 
 export type SurveyInternalData = Record<string, unknown>;
@@ -65,14 +65,9 @@ async function authorizeSurveyAccess({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  if (!processInstance.profileId) {
-    throw new UnauthorizedError("You don't have access to do this");
-  }
-
-  const roles = await assertProfileAccess({
+  const roles = await assertDecisionViewAccess({
     user: { id: authUserId },
-    profileId: processInstance.profileId,
-    permissions: { decisions: permission.READ },
+    instance: processInstance,
   });
 
   return { profileId, processInstance, roles };

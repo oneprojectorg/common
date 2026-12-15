@@ -1,6 +1,7 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
+  ProcessStatus,
   decisionProcessResultSelections,
   decisionProcessResults,
 } from '@op/db/schema';
@@ -469,6 +470,7 @@ describe.concurrent('getLatestSelectionForProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -522,6 +524,7 @@ describe.concurrent('getLatestSelectionForProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });

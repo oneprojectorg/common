@@ -28,7 +28,6 @@ import {
   getCursorCondition,
 } from '../../utils';
 import {
-  assertInstanceProfileAccess,
   getCurrentProfileId,
   memberProfileIds,
   resolveAccessUserIds,
@@ -37,6 +36,7 @@ import {
   getActivelyFlaggedItemIds,
   noActiveModerationFlag,
 } from '../moderation/moderationVisibility';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
 import { getSelectedProposalIds } from './getSelectedProposalIds';
@@ -94,13 +94,9 @@ export const listAllProposals = async ({
     throw new UnauthorizedError('User does not have access to this process');
   }
 
-  const profileRoles = await assertInstanceProfileAccess({
+  const profileRoles = await assertDecisionViewAccess({
     user,
     instance,
-    profilePermissions: [
-      { decisions: permission.ADMIN },
-      { decisions: permission.READ },
-    ],
     orgFallbackPermissions: [
       { decisions: permission.ADMIN },
       { decisions: permission.READ },

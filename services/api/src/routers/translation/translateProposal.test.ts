@@ -5,7 +5,12 @@ import {
   TestTranslationDataManager,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { contentTranslations, ProposalStatus, proposals } from '@op/db/schema';
+import {
+  contentTranslations,
+  ProposalStatus,
+  proposals,
+  ProcessStatus,
+} from '@op/db/schema';
 import { like } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -93,6 +98,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -144,6 +150,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -182,6 +189,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -258,6 +266,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate: {
@@ -325,6 +334,7 @@ describe('translation.translateProposal', () => {
     const translationData = new TestTranslationDataManager(onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -402,6 +412,7 @@ describe('translation.translateProposal', () => {
     const translationData = new TestTranslationDataManager(onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -480,6 +491,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -566,6 +578,7 @@ describe('translation.translateProposal', () => {
     };
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate,
@@ -648,6 +661,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -726,6 +740,7 @@ describe('translation.translateProposal', () => {
     };
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
       proposalTemplate,

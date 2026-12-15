@@ -1,6 +1,11 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { ProposalStatus, Visibility, proposals } from '@op/db/schema';
+import {
+  ProposalStatus,
+  Visibility,
+  proposals,
+  ProcessStatus,
+} from '@op/db/schema';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -31,6 +36,7 @@ async function createAuthenticatedCaller(email: string) {
  */
 async function createMergeableProposals(testData: TestDecisionsDataManager) {
   const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 1,
     grantAccess: true,
   });

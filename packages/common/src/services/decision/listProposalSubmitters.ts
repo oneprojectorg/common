@@ -16,7 +16,7 @@ import { countDistinct } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
-import { assertInstanceProfileAccess } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getProposalSubmittersCacheParams } from './decisionCache';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
@@ -56,10 +56,9 @@ export const listProposalSubmitters = async ({
     throw new UnauthorizedError('User does not have access to this process');
   }
 
-  await assertInstanceProfileAccess({
+  await assertDecisionViewAccess({
     user,
     instance,
-    profilePermissions: { decisions: permission.READ },
     orgFallbackPermissions: { decisions: permission.READ },
   });
 

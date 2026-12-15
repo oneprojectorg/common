@@ -16,6 +16,7 @@ import {
   Visibility,
   proposalRelationships,
   proposals,
+  ProcessStatus,
 } from '@op/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +47,7 @@ async function createAuthenticatedCaller(email: string) {
  */
 async function createMergeableProposals(testData: TestDecisionsDataManager) {
   const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 1,
     grantAccess: true,
   });
@@ -410,6 +412,7 @@ describe.concurrent('mergeProposals', () => {
     const { source, caller } = await createMergeableProposals(testData);
 
     const otherSetup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1123,6 +1126,7 @@ describe.concurrent('listProposalRelationships', () => {
 
     // Read access is still required; it just no longer has to be admin.
     const outsiderSetup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1310,6 +1314,7 @@ describe.concurrent('likes across merged proposals', () => {
     { sourceCount = 1 }: { sourceCount?: number } = {},
   ) {
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });

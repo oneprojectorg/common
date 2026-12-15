@@ -1,6 +1,11 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { postReactions, posts, postsToProfiles } from '@op/db/schema';
+import {
+  postReactions,
+  posts,
+  postsToProfiles,
+  ProcessStatus,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -20,6 +25,7 @@ const createAuthenticatedCaller = async (email: string) => {
 
 const createOutsiderCaller = async (testData: TestDecisionsDataManager) => {
   const outsiderSetup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 0,
   });
   const outsider = await testData.createMemberUser({
@@ -55,6 +61,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -83,6 +90,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false,
     });
@@ -117,6 +125,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false,
     });
@@ -138,6 +147,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -170,6 +180,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -200,6 +211,7 @@ describe.concurrent('decision-profile post authorization', () => {
     // and stays gated by DECISION: READ — the gate must not reject this path.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -237,7 +249,7 @@ describe.concurrent('decision-profile post authorization', () => {
         offset: 0,
         includeChildren: false,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'AccessControlException' } });
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
   it('rejects reading a decision profile feed through getPosts (routed to listProfilePosts)', async ({
@@ -249,6 +261,7 @@ describe.concurrent('decision-profile post authorization', () => {
     // access, so even an authorized member is rejected here.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -294,6 +307,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -313,7 +327,7 @@ describe.concurrent('decision-profile post authorization', () => {
         includeChildren: false,
         maxDepth: 2,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'AccessControlException' } });
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
   it('allows a member to fetch an update by postId directly', async ({
@@ -322,6 +336,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -355,6 +370,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -391,6 +407,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -430,6 +447,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -476,6 +494,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -517,6 +536,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -558,6 +578,7 @@ describe.concurrent('decision-profile post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -604,7 +625,10 @@ describe.concurrent('org-feed post authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
     const post = await caller.posts.createPost({
@@ -620,7 +644,10 @@ describe.concurrent('org-feed post authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const outsiderCaller = await createOutsiderCaller(testData);
 
@@ -640,7 +667,10 @@ describe.concurrent('org-feed post authorization', () => {
     // so it must not satisfy the write gate even though the user is in the
     // org. Pins that only admin standing (not membership) admits writes.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const member = await testData.createMemberUser({
       organization: setup.organization,
@@ -661,7 +691,10 @@ describe.concurrent('org-feed post authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     const orgPost = await ownerCaller.posts.createPost({
@@ -689,7 +722,10 @@ describe.concurrent('org-feed post authorization', () => {
     // `createMemberUser` helper produces a caller with a network email,
     // which passes the gate without needing an allow-list row.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     const orgPost = await ownerCaller.posts.createPost({
@@ -721,7 +757,10 @@ describe.concurrent('org-feed post authorization', () => {
     // post's `postsToOrganizations` link and runs the same walled-garden
     // check used on the modern path.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     const legacyPost = await ownerCaller.organization.createPost({
@@ -754,7 +793,10 @@ describe.concurrent('org-feed post authorization', () => {
     // route the call through the admin-only announcement gate and reject a
     // legitimate comment.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     const orgPost = await ownerCaller.posts.createPost({
@@ -782,7 +824,10 @@ describe.concurrent('org-feed post authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     await ownerCaller.posts.createPost({
@@ -810,7 +855,10 @@ describe.concurrent('org-feed post authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     const orgPost = await ownerCaller.posts.createPost({
@@ -845,7 +893,10 @@ describe.concurrent('individual-profile post authorization', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
     const member = await testData.createMemberUser({
       organization: setup.organization,
       instanceProfileIds: [],
@@ -869,6 +920,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -905,6 +957,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -917,7 +970,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
         profileId: instance.profileId,
         limit: 10,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'AccessControlException' } });
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
   it('rejects listProfilePosts on non-decision (org) profiles', async ({
@@ -925,7 +978,10 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);
     await ownerCaller.posts.createPost({
@@ -947,6 +1003,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -998,6 +1055,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
     // every page until exhausted.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1069,6 +1127,7 @@ describe.concurrent('proposal post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1095,6 +1154,7 @@ describe.concurrent('proposal post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1127,6 +1187,7 @@ describe.concurrent('proposal post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1166,6 +1227,7 @@ describe.concurrent('proposal post authorization', () => {
     // is gated by DECISION: READ — the PROPOSAL clause must not over-reject it.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1208,7 +1270,7 @@ describe.concurrent('proposal post authorization', () => {
         offset: 0,
         includeChildren: false,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'AccessControlException' } });
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
   // ProposalComments.tsx posts a "comment on a proposal" as a top-level
@@ -1223,6 +1285,7 @@ describe.concurrent('proposal post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1255,6 +1318,7 @@ describe.concurrent('proposal post authorization', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1282,6 +1346,7 @@ describe.concurrent('phase-level comment gating', () => {
     { allowComments }: { allowComments: boolean },
   ) => {
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1427,6 +1492,7 @@ describe.concurrent('phase-level comment gating', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1466,6 +1532,7 @@ describe.concurrent('rootProfileId / rootPostId column writes', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1488,6 +1555,7 @@ describe.concurrent('rootProfileId / rootPostId column writes', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1530,6 +1598,7 @@ describe.concurrent('rootProfileId / rootPostId column writes', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -1579,7 +1648,10 @@ describe.concurrent('getPosts pagination', () => {
     // parent; the SQL-level innerJoin keeps offset pagination honest where a
     // relational `with: { post: ... }` LEFT JOIN would silently shrink pages.
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
     const orgProfileId = setup.organization.profileId;
 
     const ownerCaller = await createAuthenticatedCaller(setup.userEmail);

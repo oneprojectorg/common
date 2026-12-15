@@ -14,6 +14,7 @@ import {
   proposalCategories,
   proposals as proposalsTable,
   taxonomyTerms,
+  ProcessStatus,
 } from '@op/db/schema';
 import { db } from '@op/db/test';
 import { eq } from 'drizzle-orm';
@@ -834,6 +835,7 @@ describeDecisionAccessTierGating('listWithReviewAggregates', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -855,6 +857,7 @@ describeDecisionAccessTierGating('listWithReviewAggregates', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -876,6 +879,7 @@ describeDecisionAccessTierGating('listWithReviewAggregates', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -897,6 +901,7 @@ describeDecisionAccessTierGating('listWithReviewAggregates', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });

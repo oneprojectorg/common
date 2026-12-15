@@ -9,6 +9,7 @@ import {
   contentTranslations,
   moderationFlags,
   posts,
+  ProcessStatus,
 } from '@op/db/schema';
 import { eq, like } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +42,7 @@ async function createProposalComment(
   content: string,
 ) {
   const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 1,
     grantAccess: true,
   });
@@ -72,7 +74,10 @@ async function createFeedPost(
   onTestFinished: (fn: () => Promise<void>) => void,
   content: string,
 ) {
-  const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+  const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
+    instanceCount: 0,
+  });
   const adminCaller = await createAuthenticatedCaller(setup.userEmail);
   const feedPost = await adminCaller.organization.createPost({
     id: setup.organization.id,
@@ -146,6 +151,7 @@ describe('translation.translatePost', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -189,6 +195,7 @@ describe('translation.translatePost', () => {
 
     // An admin of an unrelated decision — no grant on this one.
     const outsider = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
     });
     const outsiderCaller = await createAuthenticatedCaller(outsider.userEmail);
@@ -325,7 +332,10 @@ describe('translation.translatePost', () => {
       'Our harvest festival is this weekend.',
     );
 
-    const reader = await testData.createDecisionSetup({ instanceCount: 0 });
+    const reader = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
     const readerCaller = await createAuthenticatedCaller(reader.userEmail);
 
     const result = await readerCaller.translation.translatePost({
@@ -362,7 +372,10 @@ describe('translation.translatePost', () => {
         .where(like(contentTranslations.contentKey, `post:${comment.id}:%`));
     });
 
-    const reader = await testData.createDecisionSetup({ instanceCount: 0 });
+    const reader = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
     const readerCaller = await createAuthenticatedCaller(reader.userEmail);
 
     const result = await readerCaller.translation.translatePost({
@@ -417,7 +430,10 @@ describe('translation.translatePost', () => {
     );
     await flagPost(onTestFinished, feedPost.id);
 
-    const reader = await testData.createDecisionSetup({ instanceCount: 0 });
+    const reader = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
     const readerCaller = await createAuthenticatedCaller(reader.userEmail);
     await expect(
       readerCaller.translation.translatePost({

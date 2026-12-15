@@ -14,6 +14,7 @@ import {
   postsToOrganizations,
   proposals,
   users,
+  ProcessStatus,
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -275,6 +276,7 @@ describe.concurrent('moderation read visibility', () => {
     }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -350,6 +352,7 @@ describe.concurrent('moderation read visibility', () => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -421,6 +424,7 @@ describe.concurrent('moderation read visibility', () => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -499,6 +503,7 @@ describe.concurrent('moderation read visibility', () => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });

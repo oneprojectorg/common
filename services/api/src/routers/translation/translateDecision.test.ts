@@ -4,7 +4,11 @@ import {
   syncPhaseRows,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { contentTranslations, processInstances } from '@op/db/schema';
+import {
+  contentTranslations,
+  processInstances,
+  ProcessStatus,
+} from '@op/db/schema';
 import { eq, like } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -92,6 +96,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -160,6 +165,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -228,6 +234,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -299,6 +306,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -355,6 +363,7 @@ describe('translation.translateDecision', () => {
     const translationData = new TestTranslationDataManager(onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -421,7 +430,10 @@ describe('translation.translateDecision', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
-    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 0,
+    });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -440,6 +452,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -502,6 +515,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -548,6 +562,7 @@ describe('translation.translateDecision', () => {
 
     // Create owner with a decision instance (no grantAccess for other user)
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -570,6 +585,7 @@ describe('translation.translateDecision', () => {
     // Create a separate user from a completely different org — no access to this decision
     const otherData = new TestDecisionsDataManager(task.id, onTestFinished);
     const otherSetup = await otherData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
     });
     const otherCaller = await createAuthenticatedCaller(otherSetup.userEmail);
@@ -589,6 +605,7 @@ describe('translation.translateDecision', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false, // owner gets profile access, not the member
     });

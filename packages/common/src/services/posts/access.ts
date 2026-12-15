@@ -12,6 +12,10 @@ import {
   getProfileAccessRolesWithOrgFallback,
   getUserSession,
 } from '../access';
+import {
+  assertDecisionProfilesViewAccess,
+  assertDecisionViewAccess,
+} from '../decision/assertDecisionViewAccess';
 import { getPhases } from '../decision/instancePhases';
 import { decisionPermission } from '../decision/permissions';
 import { areCommentsAllowed } from '../decision/utils/phaseSettings';
@@ -61,11 +65,7 @@ export const assertPostReadAccess = async ({
   switch (profile.type) {
     // The READ grant lives on the decision profile itself.
     case EntityType.DECISION: {
-      await assertProfileTypeAccess({
-        user,
-        profileIds: [profileId],
-        policies: { [EntityType.DECISION]: { decisions: permission.READ } },
-      });
+      await assertDecisionProfilesViewAccess({ user, profileIds: [profileId] });
       // The decision profile is its own moderation authority.
       return { proposal: null, moderationProfileId: profileId };
     }
@@ -82,17 +82,16 @@ export const assertPostReadAccess = async ({
         throw new NotFoundError('Proposal', profileId);
       }
 
-      await assertInstanceProfileAccess({
+      await assertDecisionViewAccess({
         user,
         instance: proposal.processInstance,
-        profilePermissions: { decisions: permission.READ },
         orgFallbackPermissions: [
           { decisions: permission.READ },
           { decisions: permission.ADMIN },
         ],
       });
 
-      // `assertInstanceProfileAccess` rejects an instance with no profile, so
+      // `assertDecisionViewAccess` rejects an instance with no profile, so
       // reaching this with a null is impossible; the check is what narrows the
       // nullable column for the return.
       const moderationProfileId = proposal.processInstance.profileId;

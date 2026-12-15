@@ -3,7 +3,7 @@ import {
   TestReviewsDataManager,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { contentTranslations, customForms } from '@op/db/schema';
+import { contentTranslations, customForms, ProcessStatus } from '@op/db/schema';
 import { like } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -40,6 +40,7 @@ async function setupForm({
 }) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
   const setup = await testData.createDecisionSetup({
+    status: ProcessStatus.PUBLISHED,
     instanceCount: 1,
     grantAccess: true,
   });

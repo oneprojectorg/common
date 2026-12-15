@@ -11,6 +11,7 @@ import {
   customFormSubmissions,
   customForms,
   decisionsVoteSubmissions,
+  ProcessStatus,
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -97,6 +98,7 @@ describe.concurrent('customForm.submit', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -129,6 +131,7 @@ describe.concurrent('customForm.submit', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -171,6 +174,7 @@ describe.concurrent('customForm.submit', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -202,8 +206,16 @@ describe.concurrent('customForm.submit', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const [owner, outsider] = await Promise.all([
-      testData.createDecisionSetup({ instanceCount: 1, grantAccess: true }),
-      testData.createDecisionSetup({ instanceCount: 1, grantAccess: true }),
+      testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
+        instanceCount: 1,
+        grantAccess: true,
+      }),
+      testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
+        instanceCount: 1,
+        grantAccess: true,
+      }),
     ]);
     const form = await createCustomForm(
       owner.instance.profileId,
@@ -232,8 +244,16 @@ describe.concurrent('customForm.submit', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const [formSide, proposalSide] = await Promise.all([
-      testData.createDecisionSetup({ instanceCount: 1, grantAccess: true }),
-      testData.createDecisionSetup({ instanceCount: 1, grantAccess: true }),
+      testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
+        instanceCount: 1,
+        grantAccess: true,
+      }),
+      testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
+        instanceCount: 1,
+        grantAccess: true,
+      }),
     ]);
     // Form lives on decision A; the target proposal lives in decision B.
     const form = await createCustomForm(
@@ -492,6 +512,7 @@ describe.concurrent('customForm.submit', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });

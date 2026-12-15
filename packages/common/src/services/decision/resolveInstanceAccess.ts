@@ -3,7 +3,6 @@ import { organizations } from '@op/db/schema';
 import { checkPermission, collapseRoles, permission } from 'access-zones';
 import type { RoleOrGrant } from 'access-zones';
 
-import { UnauthorizedError } from '../../utils';
 import { type AccessUser, getOrgAccessUser } from '../access';
 import type { DecisionRolePermissions } from './permissions';
 import { fromDecisionBitField } from './permissions';
@@ -22,7 +21,7 @@ const getRolesDecisionBits = (roles: RoleOrGrant[]): number =>
 
 /**
  * The user's decision capabilities on an instance, given the profile roles
- * `assertInstanceProfileAccess` returned for it.
+ * `assertInstanceProfileAccess` or `assertDecisionViewAccess` returned for it.
  */
 export const resolveInstanceAccess = async ({
   user,
@@ -58,7 +57,6 @@ export const resolveInstanceAccess = async ({
     }
   }
 
-  // This should be unreachable: assertInstanceProfileAccess guarantees the user
-  // has either a profile or org role before resolveInstanceAccess is called.
-  throw new UnauthorizedError("You don't have access to do this");
+  // A phase invitee who is not a member views the decision with no grant.
+  return fromDecisionBitField(0);
 };
