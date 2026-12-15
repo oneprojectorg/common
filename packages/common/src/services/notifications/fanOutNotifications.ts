@@ -1,4 +1,4 @@
-import { db } from '@op/db/client';
+import { type DbClient, db as defaultDb } from '@op/db/client';
 import { notifications } from '@op/db/schema';
 import type { NotificationCategory } from '@op/db/schema';
 
@@ -12,6 +12,7 @@ export interface FanOutNotificationsInput {
   category: NotificationCategory;
   actionRequired?: boolean;
   chunkSize?: number;
+  db?: DbClient;
 }
 
 export const fanOutNotifications = async ({
@@ -20,6 +21,7 @@ export const fanOutNotifications = async ({
   category,
   actionRequired = false,
   chunkSize = INSERT_CHUNK_SIZE,
+  db = defaultDb,
 }: FanOutNotificationsInput): Promise<{ inserted: number }> => {
   const unique = [...new Set(authUserIds)];
 
