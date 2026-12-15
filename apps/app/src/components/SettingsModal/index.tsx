@@ -28,17 +28,22 @@ import { useSettingsMockState } from './useSettingsMockState';
 interface SettingsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialSection?: SettingsSection;
 }
 
-type SettingsSection = 'account' | 'privacy' | 'notifications' | 'data';
+export type SettingsSection = 'account' | 'privacy' | 'notifications' | 'data';
 
-export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
+export const SettingsModal = ({
+  open,
+  onOpenChange,
+  initialSection = 'account',
+}: SettingsModalProps) => {
   const t = useTranslations('settings');
   const tShared = useTranslations();
   const { user } = useRequiredUser();
   // arrow keys follow the layout: up/down in the sidebar, left/right in the strip
   const isSidebarLayout = !useIsMobile();
-  const [section, setSection] = useState<SettingsSection>('account');
+  const [section, setSection] = useState<SettingsSection>(initialSection);
   const email = user.email ?? null;
   const phone = user.phone ? formatChannelValue('phone', user.phone) : null;
   const settings = useSettingsMockState();

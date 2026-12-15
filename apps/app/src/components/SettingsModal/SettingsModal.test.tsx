@@ -90,6 +90,23 @@ describe('SettingsModal', () => {
     expect(within(dialog).queryByRole('switch')).toBeNull();
   });
 
+  it('opens on the section it is given', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <SettingsModal
+          open
+          onOpenChange={vi.fn()}
+          initialSection="notifications"
+        />
+      </NextIntlClientProvider>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Settings' });
+
+    expect(
+      within(dialog).getByRole('tab', { name: 'Notifications' }),
+    ).toHaveProperty('ariaSelected', 'true');
+  });
+
   it('shows Your data with only the download row while the flag is off', async () => {
     const { dialog } = renderModal({});
 

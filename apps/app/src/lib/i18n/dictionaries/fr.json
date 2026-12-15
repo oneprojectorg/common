@@ -114,6 +114,7 @@
     "commentFlaggedSummary": "Votre commentaire a été signalé et est masqué",
     "emptyTitle": "Aucune notification pour l’instant",
     "emptyDescription": "Les nouvelles de vos processus et organisations s’affichent ici.",
+    "manageNotificationsAction": "Gérer les notifications",
     "finishReviewsAction": "Terminer les évaluations",
     "loadError": "Impossible de charger les notifications",
     "markAllReadAction": "Tout marquer comme lu",

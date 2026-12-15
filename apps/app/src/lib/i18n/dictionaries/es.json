@@ -114,6 +114,7 @@
     "commentFlaggedSummary": "Tu comentario fue marcado y está oculto",
     "emptyTitle": "Aún no hay notificaciones",
     "emptyDescription": "Aquí aparecerán las novedades de tus procesos y organizaciones.",
+    "manageNotificationsAction": "Gestionar notificaciones",
     "finishReviewsAction": "Terminar revisiones",
     "loadError": "No se pudieron cargar las notificaciones",
     "markAllReadAction": "Marcar todo como leído",

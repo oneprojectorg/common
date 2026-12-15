@@ -114,6 +114,7 @@
     "commentFlaggedSummary": "Seu comentário foi sinalizado e está oculto",
     "emptyTitle": "Ainda não há notificações",
     "emptyDescription": "As novidades dos seus processos e organizações aparecem aqui.",
+    "manageNotificationsAction": "Gerenciar notificações",
     "finishReviewsAction": "Concluir avaliações",
     "loadError": "Não foi possível carregar as notificações",
     "markAllReadAction": "Marcar tudo como lido",

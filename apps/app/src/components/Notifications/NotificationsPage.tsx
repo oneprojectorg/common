@@ -10,6 +10,7 @@ import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -19,6 +20,7 @@ import { Header1, Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useFormatter } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { Suspense, useState } from 'react';
@@ -34,6 +36,12 @@ import { type DayGroupLabel, groupByDay } from './groupByDay';
 type NotificationFilter = (typeof FILTERS)[number];
 
 const FILTERS = ['action', 'unread', 'all'] as const;
+
+const SettingsModal = dynamic(
+  () =>
+    import('@/components/SettingsModal').then((module) => module.SettingsModal),
+  { ssr: false },
+);
 const PAGE_SIZE = 12;
 
 export const NotificationsPage = () => {
@@ -223,6 +231,7 @@ const EMPTY_COPY = {
 const InboxEmpty = ({ filter }: { filter: NotificationFilter }) => {
   const t = useTranslations('notifications');
   const copy = EMPTY_COPY[filter];
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   return (
     <Empty className="rounded-lg border border-solid border-border px-6 py-10">
@@ -233,6 +242,22 @@ const InboxEmpty = ({ filter }: { filter: NotificationFilter }) => {
         <EmptyTitle>{t(copy.title)}</EmptyTitle>
         <EmptyDescription>{t(copy.description)}</EmptyDescription>
       </EmptyHeader>
+      {filter === 'all' && (
+        <EmptyContent>
+          <Button
+            variant="link"
+            size="sm"
+            onClick={() => setIsSettingsOpen(true)}
+          >
+            {t('manageNotificationsAction')}
+          </Button>
+          <SettingsModal
+            open={isSettingsOpen}
+            onOpenChange={setIsSettingsOpen}
+            initialSection="notifications"
+          />
+        </EmptyContent>
+      )}
     </Empty>
   );
 };
