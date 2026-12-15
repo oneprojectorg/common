@@ -154,7 +154,8 @@
     "revisionRequestedSummary": "Alterações solicitadas em <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Você reenviou <title>{proposalTitle}</title>",
     "revisionSubmittedSummary": "<name>{authorName}</name> reenviou <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} não lidas",
+    "unseenCountLabel": "{count} novas",
+    "openLabelWithCount": "Abrir notificações, {count} novas",
     "unreadRowLabel": "Não lida."
   },
   "onboarding": {

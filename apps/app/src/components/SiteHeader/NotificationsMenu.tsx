@@ -5,6 +5,7 @@ import { getPublicUrl } from '@/utils';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
+import { PAGE_LIMIT } from '@op/common/client';
 import { useRelativeTime } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
@@ -22,7 +23,7 @@ import {
 } from '@op/sense/Popover';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { LuBell, LuBellOff } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
@@ -32,31 +33,65 @@ import { NotificationRowContent } from './notificationRows';
 
 // Realtime refreshes the bell; this poll only covers a broadcast missed while
 // the socket was reconnecting, since Supabase Realtime does not replay.
-const UNREAD_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const UNSEEN_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const RECENT_FALLBACK_LIMIT = 5;
 
 export const NotificationsMenu = () => {
   const t = useTranslations('notifications');
   const [isOpen, setIsOpen] = useState(false);
   const isEnabled = useFeatureFlag('activity-app-notifications-ui');
+  const utils = trpc.useUtils();
+  const { data } = trpc.notifications.unseenCount.useQuery(undefined, {
+    enabled: isEnabled,
+    refetchInterval: UNSEEN_POLL_INTERVAL_MS,
+  });
+  const markSeen = trpc.notifications.markSeen.useMutation();
+  const unseenCount = data?.count ?? 0;
+  const seenWriteFailed = useRef(false);
+
+  // Also covers a count that lands while the popover is already open. After a
+  // failed write it waits for the next open, so a failing server cannot loop.
+  useEffect(() => {
+    if (isOpen && unseenCount > 0 && !seenWriteFailed.current) {
+      utils.notifications.unseenCount.setData(undefined, { count: 0 });
+      markSeen.mutate(undefined, {
+        onError: () => {
+          seenWriteFailed.current = true;
+          void utils.notifications.unseenCount.invalidate();
+        },
+      });
+    }
+  }, [isOpen, unseenCount, utils, markSeen.mutate]);
+
+  const onOpenChange = (open: boolean) => {
+    if (open) {
+      seenWriteFailed.current = false;
+    }
+    setIsOpen(open);
+  };
 
   if (!isEnabled) {
     return null;
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
           <Button
             variant="outline"
             size="icon"
-            aria-label={t('openLabel')}
+            aria-label={
+              unseenCount > 0
+                ? t('openLabelWithCount', { count: unseenCount })
+                : t('openLabel')
+            }
             className="relative"
           />
         }
       >
         <LuBell className="size-4 text-muted-foreground" />
-        <UnreadBadge />
+        <UnseenBadge count={unseenCount} />
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -78,19 +113,15 @@ export const NotificationsMenu = () => {
   );
 };
 
-const UnreadBadge = () => {
+const UnseenBadge = ({ count }: { count: number }) => {
   const t = useTranslations('notifications');
-  const { data } = trpc.notifications.unreadCount.useQuery(undefined, {
-    refetchInterval: UNREAD_POLL_INTERVAL_MS,
-  });
-  const count = data?.count ?? 0;
 
   return (
     <span aria-live="polite">
       {count > 0 && (
         <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-label text-primary-foreground">
           <span aria-hidden>{count > 9 ? '9+' : count}</span>
-          <span className="sr-only">{t('unreadCountLabel', { count })}</span>
+          <span className="sr-only">{t('unseenCountLabel', { count })}</span>
         </span>
       )}
     </span>
@@ -99,20 +130,19 @@ const UnreadBadge = () => {
 
 const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
   const t = useTranslations('notifications');
-  const [{ items }] = trpc.notifications.list.useSuspenseQuery({ limit: 10 });
+  const [unread] = trpc.notifications.list.useSuspenseQuery({
+    filter: 'unread',
+    limit: PAGE_LIMIT.lg,
+  });
   const [{ count: unreadCount }] =
     trpc.notifications.unreadCount.useSuspenseQuery();
-
-  const markRead = trpc.notifications.markRead.useMutation();
   const markAllRead = trpc.notifications.markAllRead.useMutation();
-
-  const hasUnread = unreadCount > 0;
 
   return (
     <div className="flex w-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
         <PopoverTitle className="text-title">{t('panelTitle')}</PopoverTitle>
-        {hasUnread && (
+        {unreadCount > 0 && (
           <Button
             variant="ghost"
             size="sm"
@@ -123,35 +153,66 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
           </Button>
         )}
       </div>
-      {items.length === 0 ? (
-        <Empty className="gap-2 px-6 py-7">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <LuBellOff />
-            </EmptyMedia>
-            <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
-            <EmptyDescription className="text-label">
-              {t('emptyDescription')}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+      {unread.items.length > 0 ? (
+        <NotificationItems items={unread.items} onNavigate={onNavigate} />
       ) : (
-        <ul className="flex max-h-96 flex-col overflow-y-auto">
-          {items.map((notification) => (
-            <NotificationRow
-              key={notification.id}
-              notification={notification}
-              onOpen={() => {
-                if (!notification.readAt) {
-                  markRead.mutate({ ids: [notification.id] });
-                }
-                onNavigate();
-              }}
-            />
-          ))}
-        </ul>
+        <Suspense fallback={<NotificationRowsSkeleton />}>
+          <RecentNotifications onNavigate={onNavigate} />
+        </Suspense>
       )}
     </div>
+  );
+};
+
+const RecentNotifications = ({ onNavigate }: { onNavigate: () => void }) => {
+  const t = useTranslations('notifications');
+  const [recent] = trpc.notifications.list.useSuspenseQuery({
+    limit: RECENT_FALLBACK_LIMIT,
+  });
+
+  if (recent.items.length === 0) {
+    return (
+      <Empty className="gap-2 px-6 py-7">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuBellOff />
+          </EmptyMedia>
+          <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
+          <EmptyDescription className="text-label">
+            {t('emptyDescription')}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  return <NotificationItems items={recent.items} onNavigate={onNavigate} />;
+};
+
+const NotificationItems = ({
+  items,
+  onNavigate,
+}: {
+  items: NotificationEncoded[];
+  onNavigate: () => void;
+}) => {
+  const markRead = trpc.notifications.markRead.useMutation();
+
+  return (
+    <ul className="flex max-h-96 flex-col overflow-y-auto">
+      {items.map((notification) => (
+        <NotificationRow
+          key={notification.id}
+          notification={notification}
+          onOpen={() => {
+            if (!notification.readAt) {
+              markRead.mutate({ ids: [notification.id] });
+            }
+            onNavigate();
+          }}
+        />
+      ))}
+    </ul>
   );
 };
 
@@ -233,6 +294,13 @@ const NotificationMedia = ({
     />
   );
 };
+
+const NotificationRowsSkeleton = () => (
+  <div className="flex flex-col gap-3 px-4 py-3">
+    <Skeleton className="h-10 w-full" />
+    <Skeleton className="h-10 w-full" />
+  </div>
+);
 
 const NotificationListSkeleton = () => (
   <div className="flex flex-col gap-3 px-4 py-3">

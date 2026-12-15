@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import { NotificationsMenu } from './NotificationsMenu';
@@ -16,8 +16,11 @@ import { NotificationsMenu } from './NotificationsMenu';
 const {
   listQuery,
   unreadCountQuery,
-  unreadCountBadgeQuery,
+  unseenCountQuery,
   markReadMutate,
+  markSeenMutate,
+  setUnseenCount,
+  invalidateUnseenCount,
   acceptInviteMutate,
   declineInviteMutate,
   invalidateDecisionProfiles,
@@ -26,8 +29,11 @@ const {
 } = vi.hoisted(() => ({
   listQuery: vi.fn(),
   unreadCountQuery: vi.fn(),
-  unreadCountBadgeQuery: vi.fn(),
+  unseenCountQuery: vi.fn(),
   markReadMutate: vi.fn(),
+  markSeenMutate: vi.fn(),
+  setUnseenCount: vi.fn(),
+  invalidateUnseenCount: vi.fn(),
   acceptInviteMutate: vi.fn(),
   declineInviteMutate: vi.fn(),
   invalidateDecisionProfiles: vi.fn(),
@@ -43,7 +49,13 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({
-      notifications: { invalidate: invalidateNotifications },
+      notifications: {
+        invalidate: invalidateNotifications,
+        unseenCount: {
+          setData: setUnseenCount,
+          invalidate: invalidateUnseenCount,
+        },
+      },
       account: { listUserInvites: { invalidate: invalidateUserInvites } },
       decision: {
         listDecisionProfiles: { invalidate: invalidateDecisionProfiles },
@@ -59,11 +71,10 @@ vi.mock('@op/api/client', () => ({
     },
     notifications: {
       list: { useSuspenseQuery: listQuery },
-      unreadCount: {
-        useSuspenseQuery: unreadCountQuery,
-        useQuery: unreadCountBadgeQuery,
-      },
+      unreadCount: { useSuspenseQuery: unreadCountQuery },
+      unseenCount: { useQuery: unseenCountQuery },
       markRead: { useMutation: () => ({ mutate: markReadMutate }) },
+      markSeen: { useMutation: () => ({ mutate: markSeenMutate }) },
       markAllRead: {
         useMutation: () => ({ mutate: vi.fn(), isPending: false }),
       },
@@ -108,29 +119,188 @@ const renderMenu = () =>
     </NextIntlClientProvider>,
   );
 
+beforeEach(() => {
+  unseenCountQuery.mockReturnValue({ data: { count: 0 } });
+});
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
 describe('NotificationsMenu', () => {
-  it('shows the unread badge once a failed count read succeeds', () => {
-    unreadCountQuery.mockImplementation(() => {
-      throw new Error('count failed');
-    });
-    unreadCountBadgeQuery.mockReturnValue({ data: undefined });
+  it('names the bell with the count of new notifications', () => {
+    unseenCountQuery.mockReturnValue({ data: { count: 3 } });
+
+    renderMenu();
+
+    expect(
+      screen.getByRole('button', { name: 'Open notifications, 3 new' }),
+    ).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+  });
+
+  it('caps the badge at 9+', () => {
+    unseenCountQuery.mockReturnValue({ data: { count: 12 } });
+
+    renderMenu();
+
+    expect(screen.getByText('9+')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open notifications, 12 new' }),
+    ).toBeTruthy();
+  });
+
+  it('marks everything seen and clears the badge when the bell opens', async () => {
+    unseenCountQuery.mockReturnValue({ data: { count: 2 } });
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 2 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open notifications, 2 new' }),
+    );
+
+    expect(markSeenMutate).toHaveBeenCalledTimes(1);
+    expect(setUnseenCount).toHaveBeenCalledWith(undefined, { count: 0 });
+  });
+
+  it('marks a count that arrives while the bell is open seen', async () => {
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
 
     const { rerender } = renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    await screen.findByText(en.notifications.emptyTitle);
+    expect(markSeenMutate).not.toHaveBeenCalled();
 
-    unreadCountQuery.mockReturnValue([{ count: 3 }]);
-    unreadCountBadgeQuery.mockReturnValue({ data: { count: 3 } });
+    unseenCountQuery.mockReturnValue({ data: { count: 1 } });
     rerender(
       <NextIntlClientProvider locale="en" messages={en}>
         <NotificationsMenu />
       </NextIntlClientProvider>,
     );
 
-    expect(screen.getByText('3 unread')).toBeTruthy();
+    expect(markSeenMutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the count after a failed seen write and retries only on the next open', async () => {
+    unseenCountQuery.mockReturnValue({ data: { count: 2 } });
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 2 }]);
+    markSeenMutate.mockImplementation(
+      (_input: unknown, options: { onError: () => void }) => options.onError(),
+    );
+    const rerenderMenu = () =>
+      rerender(
+        <NextIntlClientProvider locale="en" messages={en}>
+          <NotificationsMenu />
+        </NextIntlClientProvider>,
+      );
+
+    const { rerender } = renderMenu();
+    const bell = screen.getByRole('button', {
+      name: 'Open notifications, 2 new',
+    });
+    fireEvent.click(bell);
+    await screen.findByText(en.notifications.emptyTitle);
+    rerenderMenu();
+
+    expect(markSeenMutate).toHaveBeenCalledTimes(1);
+    expect(invalidateUnseenCount).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(bell);
+    fireEvent.click(bell);
+    await screen.findByText(en.notifications.emptyTitle);
+
+    expect(markSeenMutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the panel header while the recent fallback loads', async () => {
+    listQuery.mockImplementation(({ filter }: { filter?: string }) => {
+      if (filter === 'unread') {
+        return [{ items: [] }];
+      }
+      throw new Promise(() => {});
+    });
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: en.notifications.panelTitle }),
+    ).toBeTruthy();
+  });
+
+  it('skips the recent fallback when there are unread rows', async () => {
+    listQuery.mockReturnValue([
+      { items: [{ ...readNotification(1), readAt: null }] },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 1 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    await screen.findByRole('link', { name: /Proposal 1/ });
+
+    expect(listQuery).not.toHaveBeenCalledWith({ limit: 5 });
+  });
+
+  it('writes nothing on open when nothing is new', async () => {
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    await screen.findByText(en.notifications.emptyTitle);
+
+    expect(markSeenMutate).not.toHaveBeenCalled();
+  });
+
+  it('lists the unread rows when there are any', async () => {
+    listQuery.mockImplementation(({ filter }: { filter?: string }) =>
+      filter === 'unread'
+        ? [{ items: [{ ...readNotification(1), readAt: null }] }]
+        : [{ items: [readNotification(2)] }],
+    );
+    unreadCountQuery.mockReturnValue([{ count: 1 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('link', { name: /Proposal 1/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Proposal 2/ })).toBeNull();
+  });
+
+  it('falls back to the five most recent rows when nothing is unread', async () => {
+    listQuery.mockImplementation(({ filter }: { filter?: string }) =>
+      filter === 'unread'
+        ? [{ items: [] }]
+        : [{ items: [readNotification(2)] }],
+    );
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('link', { name: /Proposal 2/ }),
+    ).toBeTruthy();
+    expect(listQuery).toHaveBeenCalledWith({ limit: 5 });
   });
 
   it('offers mark all as read when only older notifications are unread', async () => {

@@ -7,7 +7,7 @@ import {
   objectsInStorage,
   profiles,
 } from '@op/db/schema';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 
 import {
   PAGE_LIMIT,
@@ -22,7 +22,10 @@ export interface ListNotificationsInput {
   authUserId: string;
   limit?: number;
   cursor?: string | null;
+  filter?: NotificationListFilter;
 }
+
+export type NotificationListFilter = 'all' | 'unread';
 
 export interface NotificationActor {
   id: string;
@@ -42,6 +45,7 @@ export const listNotifications = async ({
   authUserId,
   limit = PAGE_LIMIT.md,
   cursor,
+  filter = 'all',
 }: ListNotificationsInput): Promise<{
   items: NotificationListItem[];
   next: string | null;
@@ -69,6 +73,7 @@ export const listNotifications = async ({
         hasVisibleSource(),
         // A seen-marker for a modal, with nothing for the feed to render.
         ne(activities.verb, PROCESS_ANNOUNCEMENT_VERB),
+        filter === 'unread' ? isNull(notifications.readAt) : undefined,
         getCursorCondition({
           column: notifications.createdAt,
           tieBreakerColumn: notifications.id,
