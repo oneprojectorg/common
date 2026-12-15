@@ -117,6 +117,8 @@
     "postLikedSummary": "<name>{reactorName}</name> ayaa jeclaystay qoraalkaaga",
     "postReactedSummary": "<name>{reactorName}</name> ayaa ka falceliyay qoraalkaaga",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
+    "reviseProposalAction": "Dib u eeg soo jeedinta",
+    "revisionRequestedSummary": "Isbeddel ayaa laga codsaday <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },
   "onboarding": {
