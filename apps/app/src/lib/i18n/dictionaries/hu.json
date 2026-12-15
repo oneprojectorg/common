@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "Teljes javaslat megnyitása",
       "sheetLoadErrorTitle": "Nem sikerült betölteni ezt a javaslatot",
       "sheetLoadErrorHint": "Lehet, hogy eltávolították, vagy nincs hozzáférésed.",
-      "sheetSectionsLabel": "A javaslat részei"
+      "sheetSectionsLabel": "A javaslat részei",
+      "filterAction": "Szűrés",
+      "sortAction": "Rendezés",
+      "activeFilterCount": "{count, plural, one {# szűrő alkalmazva} other {# szűrő alkalmazva}}",
+      "statusSectionLabel": "Állapot",
+      "showSectionLabel": "Megjelenítés",
+      "categorySectionLabel": "Kategória",
+      "clearAllFiltersAction": "Összes törlése",
+      "showResultsAction": "{count, plural, one {# javaslat megjelenítése} other {# javaslat megjelenítése}}"
     },
     "decisionsLabel": "Döntések",
     "decisionLabel": "Folyamat",

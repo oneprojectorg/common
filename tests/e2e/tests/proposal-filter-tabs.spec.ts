@@ -148,7 +148,8 @@ test.describe('Proposal filter tabs', () => {
     });
     await expect(filterTabs.getByRole('tab')).toHaveCount(2);
 
-    // Beside them, the status axis as its own select.
+    // The status axis is its own select, in the filter sheet.
+    await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
     const statusSelect = authenticatedPage.getByRole('combobox', {
       name: 'Filter by status',
     });
@@ -169,6 +170,10 @@ test.describe('Proposal filter tabs', () => {
     await authenticatedPage.keyboard.press('Escape');
     await expect(
       authenticatedPage.getByRole('option', { name: 'Not advanced' }),
+    ).toBeHidden();
+    await authenticatedPage.keyboard.press('Escape');
+    await expect(
+      authenticatedPage.getByRole('dialog', { name: 'Filter proposals' }),
     ).toBeHidden();
 
     await myTab.click();
@@ -263,12 +268,14 @@ test.describe('Proposal filter tabs', () => {
     await expect(mineOpen).toBeVisible({ timeout: 15_000 });
     await expect(mineRejected).toBeHidden();
 
+    await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
     await authenticatedPage
       .getByRole('combobox', { name: 'Filter by status' })
       .click();
     await authenticatedPage
       .getByRole('option', { name: 'Not advanced' })
       .click();
+    await authenticatedPage.keyboard.press('Escape');
 
     // Mine and not advanced: the open one of mine goes, and so does the other
     // side's rejected one. Either filter alone would have kept one of them.
@@ -305,9 +312,14 @@ test.describe('Proposal filter tabs', () => {
     const statusSelect = authenticatedPage.getByRole('combobox', {
       name: 'Filter by status',
     });
+    const filterButton = authenticatedPage.getByRole('button', {
+      name: /^Filter/,
+    });
+    await filterButton.click();
     await statusSelect.click();
     await authenticatedPage.getByRole('option', { name: 'Liked' }).click();
     await expect(statusSelect).toHaveText(/Liked/);
+    await authenticatedPage.keyboard.press('Escape');
     await expect(authenticatedPage).toHaveURL(/[?&]proposalStatus=liked(&|$)/);
     // Nothing liked yet.
     await expect(liked).toBeHidden({ timeout: 15_000 });
@@ -339,7 +351,9 @@ test.describe('Proposal filter tabs', () => {
 
     // The URL carries the filter, so a reload lands back on the same list.
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
-    await expect(statusSelect).toHaveText(/Liked/, { timeout: 30_000 });
+    await expect(filterButton).toHaveAccessibleName(/1 filter applied/, {
+      timeout: 30_000,
+    });
     await expect(liked).toBeVisible({ timeout: 30_000 });
     await expect(notLiked).toBeHidden();
 

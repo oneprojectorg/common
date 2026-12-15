@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "Open full proposal",
       "sheetLoadErrorTitle": "Couldn't load this proposal",
       "sheetLoadErrorHint": "It may have been removed, or you may not have access to it.",
-      "sheetSectionsLabel": "Proposal sections"
+      "sheetSectionsLabel": "Proposal sections",
+      "filterAction": "Filter",
+      "sortAction": "Sort",
+      "activeFilterCount": "{count, plural, one {# filter applied} other {# filters applied}}",
+      "statusSectionLabel": "Status",
+      "showSectionLabel": "Show",
+      "categorySectionLabel": "Category",
+      "clearAllFiltersAction": "Clear all",
+      "showResultsAction": "{count, plural, one {Show # proposal} other {Show # proposals}}"
     },
     "decisionsLabel": "Decisions",
     "decisionLabel": "Process",

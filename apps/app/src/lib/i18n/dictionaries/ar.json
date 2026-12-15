@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "افتح المقترح كاملاً",
       "sheetLoadErrorTitle": "تعذّر تحميل هذا المقترح",
       "sheetLoadErrorHint": "ربما تمت إزالته، أو ربما لا تملك صلاحية الوصول إليه.",
-      "sheetSectionsLabel": "أقسام المقترح"
+      "sheetSectionsLabel": "أقسام المقترح",
+      "filterAction": "تصفية",
+      "sortAction": "ترتيب",
+      "activeFilterCount": "{count, plural, zero {لا توجد عوامل تصفية مطبّقة} one {عامل تصفية واحد مطبّق} two {عاملا تصفية مطبّقان} few {# عوامل تصفية مطبّقة} many {# عامل تصفية مطبّقًا} other {# عامل تصفية مطبّق}}",
+      "statusSectionLabel": "الحالة",
+      "showSectionLabel": "عرض",
+      "categorySectionLabel": "الفئة",
+      "clearAllFiltersAction": "مسح الكل",
+      "showResultsAction": "{count, plural, zero {لا توجد مقترحات} one {عرض مقترح واحد} two {عرض مقترحين} few {عرض # مقترحات} many {عرض # مقترحًا} other {عرض # مقترح}}"
     },
     "decisionsLabel": "القرارات",
     "decisionLabel": "عملية",

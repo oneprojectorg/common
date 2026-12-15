@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "Abrir la propuesta completa",
       "sheetLoadErrorTitle": "No se pudo cargar esta propuesta",
       "sheetLoadErrorHint": "Puede que se haya eliminado o que no tengas acceso a ella.",
-      "sheetSectionsLabel": "Secciones de la propuesta"
+      "sheetSectionsLabel": "Secciones de la propuesta",
+      "filterAction": "Filtrar",
+      "sortAction": "Ordenar",
+      "activeFilterCount": "{count, plural, one {# filtro aplicado} other {# filtros aplicados}}",
+      "statusSectionLabel": "Estado",
+      "showSectionLabel": "Mostrar",
+      "categorySectionLabel": "Categoría",
+      "clearAllFiltersAction": "Borrar todo",
+      "showResultsAction": "{count, plural, one {Mostrar # propuesta} other {Mostrar # propuestas}}"
     },
     "decisionsLabel": "Decisiones",
     "decisionLabel": "Proceso",

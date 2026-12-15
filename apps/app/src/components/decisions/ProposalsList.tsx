@@ -4,9 +4,9 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import type {
-  DecisionAccess,
-  InstancePhaseData,
+import {
+  type DecisionAccess,
+  type InstancePhaseData,
   ProposalFilter,
 } from '@op/api/encoders';
 import {
@@ -30,11 +30,7 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  FilterBarActions,
-  FilterBarEnd,
-  type FilterBarSelectControl,
-} from './FilterBar';
+import { FilterBarEnd, type FilterBarSelectControl } from './FilterBar';
 import { MobileViewSwitch } from './MobileViewSwitch';
 import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
@@ -47,6 +43,7 @@ import {
   ProposalCardSkeleton,
   ProposalListSkeletonGrid,
 } from './ProposalListSkeleton';
+import { ProposalViewToggle } from './ProposalViewToggle';
 import { ProposalsFeedView } from './ProposalsFeedView';
 import {
   MyProposalsHeader,
@@ -56,8 +53,8 @@ import {
 import { NoProposalsFound, ProposalsGrid } from './ProposalsGrid';
 import {
   type ProposalControls,
-  ProposalsListFilterBar,
-} from './ProposalsListFilterBar';
+  ProposalsListToolbar,
+} from './ProposalsListToolbar';
 import {
   ProposalsMapView,
   ProposalsMapWithLocations,
@@ -68,6 +65,7 @@ import {
   VotingBallotProvider,
 } from './VotingBallotProvider';
 import { VotingProposalCard } from './VotingProposalCard';
+import { ALL_CATEGORIES } from './proposalFilterQuery';
 import { proposalHref } from './proposalHrefs';
 import { useReportProposalsForReviewDecoration } from './proposalReviewDecoration';
 import {
@@ -641,6 +639,22 @@ const ProposalsListContent = ({
         label: t('decisions.proposals.filterProposalsLabel'),
       };
 
+  const isLeadingFilterActive = tabsOwnAudience
+    ? proposalStatus !== 'all'
+    : proposalFilter !== ProposalFilter.ALL;
+  const activeFilterCount =
+    Number(isLeadingFilterActive) + Number(selectedCategory !== ALL_CATEGORIES);
+
+  // Resets only what the filter sheet holds; the search stays.
+  const clearSheetFilters = () => {
+    setSelectedCategory(ALL_CATEGORIES);
+    if (tabsOwnAudience) {
+      setStatusFilter('all');
+    } else {
+      setProposalFilter(ProposalFilter.ALL);
+    }
+  };
+
   const customHeader = header?.(total);
 
   const viewSwitch =
@@ -669,7 +683,7 @@ const ProposalsListContent = ({
           {viewSwitch ? <FilterBarEnd>{viewSwitch}</FilterBarEnd> : null}
         </StickyFilterBar>
       ) : (
-        <ProposalsListFilterBar
+        <ProposalsListToolbar
           pinOffset={pinOffset}
           header={
             customHeader ?? (
@@ -677,20 +691,35 @@ const ProposalsListContent = ({
             )
           }
           controls={controls}
-          leadingSelect={leadingSelect}
+          filterSelect={{
+            ...leadingSelect,
+            sectionLabel: tabsOwnAudience
+              ? t('decisions.proposals.statusSectionLabel')
+              : t('decisions.proposals.showSectionLabel'),
+          }}
+          activeFilterCount={activeFilterCount}
+          onClearFilters={clearSheetFilters}
+          resultCount={total}
         >
-          {viewSwitch}
           {canExportProposals && (
-            <FilterBarActions>
-              <PhaseProposalsExportAction
-                processInstanceId={queryParams.processInstanceId}
-                phaseId={currentStateId}
-                proposalCount={totalProposalCount}
-                exportScope={canExportProcess ? 'process' : 'phase'}
-              />
-            </FilterBarActions>
+            <PhaseProposalsExportAction
+              processInstanceId={queryParams.processInstanceId}
+              phaseId={currentStateId}
+              proposalCount={totalProposalCount}
+              exportScope={canExportProcess ? 'process' : 'phase'}
+            />
           )}
-        </ProposalsListFilterBar>
+          {availableViews.length > 1 && (
+            // Desktop-only: below `sm` the floating `MobileViewSwitch` takes its place.
+            <div className="hidden sm:flex">
+              <ProposalViewToggle
+                value={effectiveView}
+                views={availableViews}
+                onChange={handleViewChange}
+              />
+            </div>
+          )}
+        </ProposalsListToolbar>
       )}
 
       {isVotingEnabled ? (

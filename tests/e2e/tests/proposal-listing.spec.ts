@@ -569,7 +569,10 @@ test.describe('Proposal Listing', () => {
     };
     authenticatedPage.on('request', countListRequests);
 
-    await searchField.click();
+    await authenticatedPage
+      .getByRole('button', { name: 'Search proposals' })
+      .click();
+    await expect(searchField).toBeFocused();
     // 9 chars at 20ms lands inside the 300ms debounce.
     await searchField.pressSequentially('bike path', { delay: 20 });
 
@@ -602,7 +605,7 @@ test.describe('Proposal Listing', () => {
     await expect(bikePath).toBeVisible();
   });
 
-  /** Mobile puts search on its own full-width row above the filters. */
+  /** On mobile the opened search takes its own full-width row above the filter buttons. */
   test('stacks search above the filters on mobile', async ({
     authenticatedPage,
     org,
@@ -617,23 +620,22 @@ test.describe('Proposal Listing', () => {
       authenticatedPage.getByRole('heading', { name, level: 2 }),
     ).toBeVisible({ timeout: 30_000 });
 
+    await authenticatedPage
+      .getByRole('button', { name: 'Search proposals' })
+      .click();
     const searchField = authenticatedPage.getByRole('searchbox', {
       name: 'Search proposals',
     });
-    // The status select — the rail above the list owns the audience axis on
-    // this screen. At this viewport ResponsiveSelect renders a plain button
-    // named by its current value; the desktop trigger is a combobox named by
-    // its aria-label instead.
-    const filterSelect = authenticatedPage.getByRole('button', {
-      name: 'All statuses',
+    const filterButton = authenticatedPage.getByRole('button', {
+      name: /^Filter/,
     });
     await expect(searchField).toBeVisible({ timeout: 15_000 });
 
     const search = await searchField.boundingBox();
-    const filter = await filterSelect.boundingBox();
+    const filter = await filterButton.boundingBox();
     if (!search || !filter) {
       throw new Error(
-        'Expected both the search field and filter select to lay out',
+        'Expected both the search field and filter button to lay out',
       );
     }
 
@@ -642,7 +644,7 @@ test.describe('Proposal Listing', () => {
     // Spans the row, rather than sitting inline in the scrollable filter strip.
     // Short of the 328px content width because the icon addon takes the inset.
     expect(search.width).toBeGreaterThan(270);
-    // Same height as the selects it sits above — compared rather than hardcoded,
+    // Same height as the buttons it sits above — compared rather than hardcoded,
     // so it tracks whatever the shared control height becomes.
     expect(Math.abs(search.height - filter.height)).toBeLessThanOrEqual(2);
   });

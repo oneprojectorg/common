@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "Ouvrir la proposition complète",
       "sheetLoadErrorTitle": "Impossible de charger cette proposition",
       "sheetLoadErrorHint": "Elle a peut-être été supprimée, ou vous n'y avez peut-être pas accès.",
-      "sheetSectionsLabel": "Sections de la proposition"
+      "sheetSectionsLabel": "Sections de la proposition",
+      "filterAction": "Filtrer",
+      "sortAction": "Trier",
+      "activeFilterCount": "{count, plural, one {# filtre appliqué} other {# filtres appliqués}}",
+      "statusSectionLabel": "Statut",
+      "showSectionLabel": "Afficher",
+      "categorySectionLabel": "Catégorie",
+      "clearAllFiltersAction": "Tout effacer",
+      "showResultsAction": "{count, plural, one {Afficher # proposition} other {Afficher # propositions}}"
     },
     "decisionsLabel": "Décisions",
     "decisionLabel": "Processus",
