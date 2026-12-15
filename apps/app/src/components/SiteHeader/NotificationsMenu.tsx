@@ -8,6 +8,13 @@ import type { NotificationEncoded } from '@op/api/encoders';
 import { useRelativeTime } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@op/sense/Empty';
+import {
   Popover,
   PopoverContent,
   PopoverTitle,
@@ -16,7 +23,7 @@ import {
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useState } from 'react';
-import { LuBell } from 'react-icons/lu';
+import { LuBell, LuBellOff } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -117,9 +124,17 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
         )}
       </div>
       {items.length === 0 ? (
-        <p className="px-4 py-6 text-center text-muted-foreground">
-          {t('emptyState')}
-        </p>
+        <Empty className="gap-2 px-6 py-7">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LuBellOff />
+            </EmptyMedia>
+            <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
+            <EmptyDescription className="text-label">
+              {t('emptyDescription')}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex max-h-96 flex-col overflow-y-auto">
           {items.map((notification) => (
