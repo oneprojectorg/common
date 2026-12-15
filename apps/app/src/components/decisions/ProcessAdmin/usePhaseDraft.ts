@@ -13,8 +13,12 @@ import type {
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
-import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
+import {
+  type RubricTemplateSchema,
+  type RubricUpdate,
+  createEmptyRubricTemplate,
+} from '../rubricTemplate';
+import { toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
 import { withoutMethodRules } from './votingMethod';
 
@@ -29,6 +33,7 @@ interface PhaseFields {
   rules: PhaseRules;
   /** The form participants fill in: the phase's form row, else the template the server falls back to. */
   form: ProposalTemplateSchema | undefined;
+  /** The phase's review form, else the rubric the server falls back to, else an empty one. */
   rubric: RubricTemplateSchema;
   /** Only a saved phase is invite only: the flag and the invitees live on its row. */
   inviteOnly: boolean;
@@ -78,14 +83,12 @@ export function usePhaseDraft({
   slug,
   processInstanceId,
   phase,
-  processRubric,
   canEdit,
   isVotingUnderWay = false,
 }: {
   slug: string;
   processInstanceId: string;
   phase: DecisionPhase;
-  processRubric?: RubricTemplateSchema;
   canEdit: boolean;
   isVotingUnderWay?: boolean;
 }) {
@@ -96,9 +99,13 @@ export function usePhaseDraft({
     phaseId: phase.phaseId,
     type: 'proposal' as const,
   };
-  const [{ formSchemas }] =
-    trpc.decision.getPhaseFormSchemas.useSuspenseQuery(formInput);
-  const savedForm = formSchemas[0];
+  const rubricInput = { ...formInput, type: 'review' as const };
+  const [[forms, rubrics]] = trpc.useSuspenseQueries((t) => [
+    t.decision.getPhaseFormSchemas(formInput),
+    t.decision.getPhaseFormSchemas(rubricInput),
+  ]);
+  const savedForm = forms.formSchemas[0];
+  const savedRubric = rubrics.formSchemas[0];
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
   const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
   const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
@@ -112,7 +119,7 @@ export function usePhaseDraft({
   const saved = getPhaseFields({
     phase,
     form: savedForm?.schema,
-    processRubric,
+    rubric: savedRubric?.schema,
   });
   const storedValues = applyDraft(saved, stored);
 
@@ -182,17 +189,32 @@ export function usePhaseDraft({
       };
     };
     const sentForm = 'form' in sentDraft ? edited.form : undefined;
+    const isRubricSent = 'rubric' in sentDraft;
+    // Without an id the server creates the phase's form row; with one it edits that row.
+    const formSchemas = [
+      ...(sentForm
+        ? [
+            {
+              type: 'proposal' as const,
+              ...(savedForm?.id && { id: savedForm.id }),
+              schema: sentForm,
+            },
+          ]
+        : []),
+      ...(isRubricSent
+        ? [
+            toPhaseRubricInput({
+              rubric: edited.rubric,
+              formSchemaId: savedRubric?.id,
+            }),
+          ]
+        : []),
+    ];
     const data = {
       ...('window' in sentDraft && edited.window),
       ...(rulesPatch && { rulesPatch }),
-      ...('rubric' in sentDraft && toPhaseRubricInput(edited.rubric)),
       ...('inviteOnly' in sentDraft && { inviteOnly: edited.inviteOnly }),
-      // Without an id the server creates the phase's form row; with one it edits that row.
-      ...(sentForm && {
-        formSchemas: [
-          { ...(savedForm?.id && { id: savedForm.id }), schema: sentForm },
-        ],
-      }),
+      ...(formSchemas.length > 0 && { formSchemas }),
     };
     storeSent(key, sentDraft);
     savePhase
@@ -207,11 +229,16 @@ export function usePhaseDraft({
           // The save does not return a new form row's id: the save stays pending until it is loaded,
           // so the next save edits that row instead of creating a second one. Loaded even when the
           // page has closed, so the form shown on return is not the cached one without the id.
-          if (sentForm) {
-            await utils.decision.getPhaseFormSchemas.invalidate(formInput, {
-              refetchType: 'all',
-            });
-          }
+          await Promise.all([
+            sentForm &&
+              utils.decision.getPhaseFormSchemas.invalidate(formInput, {
+                refetchType: 'all',
+              }),
+            isRubricSent &&
+              utils.decision.getPhaseFormSchemas.invalidate(rubricInput, {
+                refetchType: 'all',
+              }),
+          ]);
           updateDraft(spend);
           onSaved?.();
         },
@@ -273,18 +300,18 @@ function withEntry<Value>(
 function getPhaseFields({
   phase,
   form,
-  processRubric,
+  rubric,
 }: {
   phase: DecisionPhase;
   form: ProposalTemplateSchema | undefined;
-  processRubric: RubricTemplateSchema | undefined;
+  rubric: RubricTemplateSchema | undefined;
 }): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
     form,
-    rubric: getPhaseRubric({ phase, processRubric }),
+    rubric: rubric ?? createEmptyRubricTemplate(),
     inviteOnly: phase.id !== null && phase.inviteOnly !== false,
   };
 }

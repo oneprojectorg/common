@@ -4,9 +4,7 @@ import type { User } from '@op/supabase/lib';
 
 import { CommonError, NotFoundError } from '../../utils';
 import {
-  RUBRIC_FORM_SCHEMA_NAME,
   insertCollectingPhaseForm,
-  insertFormSchema,
   toPhaseFormSchemaLinks,
 } from './phaseFormSchemas';
 import {
@@ -31,7 +29,8 @@ export const createPhase = async ({
   processInstanceId: string;
   name: string;
   sortOrder: number;
-  data?: PhaseData;
+  // A phase's forms are `decision_form_schemas` rows, never phase data.
+  data?: Omit<PhaseData, 'proposalTemplate' | 'rubricTemplate'>;
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
@@ -44,14 +43,8 @@ export const createPhase = async ({
 
   await assertDecisionAdmin({ user, decisionProfileId: instance.profileId });
 
-  // A phase form is a `decision_form_schemas` row, never a caller's template.
-  // The rubric goes to a form row of its own, not to the phase data.
-  const {
-    proposalTemplate: _proposalTemplate,
-    rubricTemplate,
-    ...phaseData
-  } = data ?? {};
-  assertPhaseSchemasCompile({ ...phaseData, rubricTemplate });
+  const phaseData = data ?? {};
+  assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
   assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
 
@@ -66,14 +59,6 @@ export const createPhase = async ({
         phase: phaseData,
         template: instanceTemplate,
       });
-      const reviewFormSchemaId = rubricTemplate
-        ? await insertFormSchema({
-            tx,
-            processInstanceId,
-            name: RUBRIC_FORM_SCHEMA_NAME,
-            schema: rubricTemplate,
-          })
-        : undefined;
 
       return insertPhase({
         tx,
@@ -81,10 +66,7 @@ export const createPhase = async ({
         name,
         sortOrder,
         data: phaseData,
-        formSchemas: toPhaseFormSchemaLinks({
-          proposal: proposalFormSchemaId,
-          review: reviewFormSchemaId,
-        }),
+        formSchemas: toPhaseFormSchemaLinks({ proposal: proposalFormSchemaId }),
       });
     },
   });

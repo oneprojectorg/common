@@ -10,6 +10,7 @@ import type { GetPhaseFormSchemasInput } from './schemas/phaseFormSchemas';
 import type { ProposalTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
+import { getPhaseRubricTemplate } from './utils/phaseTemplates';
 
 type PhaseFormSchema = {
   id: string | null;
@@ -29,7 +30,7 @@ export const getPhaseFormSchemas = async ({
   const phase = assertInstancePhase({ instance, phaseId });
 
   if (type === 'review') {
-    return getPhaseRubricForms(phase);
+    return getPhaseRubricForms({ instance, phase });
   }
 
   const resolved = await resolvePhaseProposalTemplate({ instance, phaseId });
@@ -47,13 +48,26 @@ export const getPhaseFormSchemas = async ({
   ];
 };
 
-// Only the link: a rubric that is still only in the phase data is not returned.
-const getPhaseRubricForms = async (
-  phase: PhaseInstanceData,
-): Promise<PhaseFormSchema[]> => {
+/** The phase's rubric form row, else the rubric the phase is reviewed against, with no id. */
+const getPhaseRubricForms = async ({
+  instance,
+  phase,
+}: {
+  instance: Awaited<ReturnType<typeof getInstance>>;
+  phase: PhaseInstanceData;
+}): Promise<PhaseFormSchema[]> => {
   const formSchemaId = getPhaseFormSchemaId({ phase, type: 'review' });
   if (formSchemaId === null) {
-    return [];
+    const rubric = getPhaseRubricTemplate(
+      {
+        rubricTemplate: instance.instanceData.rubricTemplate,
+        phases: instance.phases,
+      },
+      phase.phaseId,
+    );
+    return rubric
+      ? [{ id: null, name: null, type: 'review', schema: rubric }]
+      : [];
   }
 
   const row = await db.query.formSchemas.findFirst({

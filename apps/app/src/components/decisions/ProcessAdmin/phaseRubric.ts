@@ -1,22 +1,16 @@
-import type { DecisionPhase } from '@op/api/encoders';
+import type { RubricTemplateSchema } from '../rubricTemplate';
 
-import {
-  type RubricTemplateSchema,
-  createEmptyRubricTemplate,
-} from '../rubricTemplate';
-
-/** A phase without its own rubric is reviewed against the process-wide one. */
-export function getPhaseRubric({
-  phase,
-  processRubric,
+/** The one place the rubric meets updatePhase: a review form, with the id of the phase's form row once it has one. */
+export function toPhaseRubricInput({
+  rubric,
+  formSchemaId,
 }: {
-  phase: DecisionPhase;
-  processRubric: RubricTemplateSchema | undefined;
-}): RubricTemplateSchema {
-  return phase.rubricTemplate ?? processRubric ?? createEmptyRubricTemplate();
-}
-
-/** The one place the rubric meets updatePhase, so moving it to its own storage changes only this. */
-export function toPhaseRubricInput(rubric: RubricTemplateSchema) {
-  return { rubricTemplate: rubric };
+  rubric: RubricTemplateSchema;
+  formSchemaId: string | null | undefined;
+}) {
+  return {
+    type: 'review' as const,
+    ...(formSchemaId && { id: formSchemaId }),
+    schema: rubric,
+  };
 }

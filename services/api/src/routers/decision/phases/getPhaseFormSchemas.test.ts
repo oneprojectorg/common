@@ -39,9 +39,54 @@ const RUBRIC_TEMPLATE = {
   },
 };
 
+const PROCESS_RUBRIC_TEMPLATE = {
+  type: 'object' as const,
+  properties: {
+    clarity: { type: 'integer' as const, minimum: 1, maximum: 3 },
+  },
+};
+
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
   return createCaller(await createTestContextWithSession(session));
+}
+
+async function setupRubricDecision(
+  task: { id: string },
+  onTestFinished: (fn: () => void | Promise<void>) => void,
+) {
+  const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+  const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+    proposalTemplate: instanceTemplate,
+  });
+  const processInstanceId = setup.instance.instance.id;
+  const [initial] = await loadPhaseRows(processInstanceId);
+  if (!initial) {
+    throw new Error('Expected the template phase rows');
+  }
+  const caller = await createAuthenticatedCaller(setup.userEmail);
+  return { caller, processInstanceId, initial, reviewsData };
+}
+
+/** Gives the instance a process-wide rubric, as an instance made before phase rubrics. */
+async function setInstanceRubric(
+  instanceId: string,
+  rubricTemplate: typeof PROCESS_RUBRIC_TEMPLATE,
+) {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: instanceId },
+    columns: { instanceData: true },
+  });
+  if (!instance?.instanceData) {
+    throw new Error(`Instance ${instanceId} has no instance data`);
+  }
+  await db
+    .update(processInstances)
+    .set({ instanceData: { ...instance.instanceData, rubricTemplate } })
+    .where(eq(processInstances.id, instanceId));
 }
 
 /** Leaves the instance without its own template, as an instance made before templates were copied. */
@@ -394,25 +439,18 @@ describe.concurrent('getPhaseFormSchemas', () => {
     ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 
-  it("returns the phase's rubric form row for type review", async ({
+  it("returns the phase's rubric form row with its id for type review, over the process-wide rubric", async ({
     task,
     onTestFinished,
   }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      proposalTemplate: instanceTemplate,
-    });
-    const processInstanceId = setup.instance.instance.id;
-    const [initial] = await loadPhaseRows(processInstanceId);
-    if (!initial) {
-      throw new Error('Expected the template phase rows');
-    }
-    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const { caller, processInstanceId, initial } = await setupRubricDecision(
+      task,
+      onTestFinished,
+    );
+    await setInstanceRubric(processInstanceId, PROCESS_RUBRIC_TEMPLATE);
     await caller.decision.updatePhase({
       phaseId: initial.id,
-      data: { rubricTemplate: RUBRIC_TEMPLATE },
+      data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
     });
     const [link] = await loadPhaseFormLinks(initial.id);
 
@@ -434,25 +472,68 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
-  it('returns no rubric form for a phase whose rubric is only in its data', async ({
+  it('returns a rubric that is only in the phase data without an id, over the process-wide rubric', async ({
     task,
     onTestFinished,
   }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      proposalTemplate: instanceTemplate,
-    });
-    const processInstanceId = setup.instance.instance.id;
+    const { caller, processInstanceId, reviewsData } =
+      await setupRubricDecision(task, onTestFinished);
+    await setInstanceRubric(processInstanceId, PROCESS_RUBRIC_TEMPLATE);
     await reviewsData.setPhaseRubricTemplate(
       processInstanceId,
       'initial',
       RUBRIC_TEMPLATE,
     );
 
-    const caller = await createAuthenticatedCaller(setup.userEmail);
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'review',
+      }),
+    ).toEqual({
+      formSchemas: [
+        { id: null, name: null, type: 'review', schema: RUBRIC_TEMPLATE },
+      ],
+    });
+  });
+
+  it('returns the process-wide rubric without an id for a phase with no rubric of its own', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, processInstanceId } = await setupRubricDecision(
+      task,
+      onTestFinished,
+    );
+    await setInstanceRubric(processInstanceId, PROCESS_RUBRIC_TEMPLATE);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'review',
+      }),
+    ).toEqual({
+      formSchemas: [
+        {
+          id: null,
+          name: null,
+          type: 'review',
+          schema: PROCESS_RUBRIC_TEMPLATE,
+        },
+      ],
+    });
+  });
+
+  it('returns no rubric form when neither the phase nor the process has a rubric', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, processInstanceId } = await setupRubricDecision(
+      task,
+      onTestFinished,
+    );
 
     expect(
       await caller.decision.getPhaseFormSchemas({

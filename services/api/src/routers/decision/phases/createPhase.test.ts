@@ -315,7 +315,7 @@ describe.concurrent('createPhase', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('accepts a null headline and rubric and stores neither', async ({
+  it('accepts a null headline and stores no headline', async ({
     task,
     onTestFinished,
   }) => {
@@ -331,7 +331,6 @@ describe.concurrent('createPhase', () => {
       data: {
         description: 'Pitch an idea',
         headline: null,
-        rubricTemplate: null,
       },
     });
 
@@ -610,7 +609,7 @@ describe.concurrent('createPhase', () => {
       ]);
     });
 
-    it('gives a phase created with a rubric a rubric row and a review link next to its proposal form, and no rubric in its data', async ({
+    it('drops a sent rubric: the phase gets no rubric row, no review link and no rubric in its data', async ({
       task,
       onTestFinished,
     }) => {
@@ -619,42 +618,31 @@ describe.concurrent('createPhase', () => {
         onTestFinished,
       );
 
+      // In a variable: the input type no longer has this key.
+      const data = {
+        rules: { proposals: { submit: true } },
+        rubricTemplate: RUBRIC_TEMPLATE,
+      };
       const added = await adminCaller.decision.createPhase({
         instanceId,
         name: 'Submissions',
         sortOrder: 2,
-        data: {
-          rules: { proposals: { submit: true } },
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
+        data,
       });
       testData.trackProfileForCleanup(added.profileId);
 
-      const rows = await loadFormRows(instanceId);
-      const rubricRow = rows.find(({ name }) => name === 'Rubric');
-      const proposalRow = rows.find(({ name }) => name === 'Proposal');
-      expect(rows).toHaveLength(2);
-      expect(rubricRow?.schema).toEqual(RUBRIC_TEMPLATE);
-      expect(await loadPhaseFormLinks(added.id)).toEqual(
-        expect.arrayContaining([
-          {
-            formSchemaId: proposalRow?.id,
-            type: ProcessPhaseFormSchemaType.PROPOSAL,
-          },
-          {
-            formSchemaId: rubricRow?.id,
-            type: ProcessPhaseFormSchemaType.REVIEW,
-          },
-        ]),
-      );
-      expect(await loadPhaseFormLinks(added.id)).toHaveLength(2);
+      const [proposalRow, ...otherRows] = await loadFormRows(instanceId);
+      expect(proposalRow?.name).toBe('Proposal');
+      expect(otherRows).toEqual([]);
+      expect(await loadPhaseFormLinks(added.id)).toEqual([
+        {
+          formSchemaId: proposalRow?.id,
+          type: ProcessPhaseFormSchemaType.PROPOSAL,
+        },
+      ]);
       expect(await loadPhaseData(added.id)).not.toHaveProperty(
         'rubricTemplate',
       );
-      const loaded = (await loadPhaseRows(instanceId)).find(
-        ({ id }) => id === added.id,
-      );
-      expect(loaded?.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
     });
 
     it('gives a phase that collects no proposals no row', async ({
