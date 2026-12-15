@@ -218,6 +218,25 @@ describe('NotificationsMenu', () => {
     expect(markSeenMutate).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the panel header while the recent fallback loads', async () => {
+    listQuery.mockImplementation(({ filter }: { filter?: string }) => {
+      if (filter === 'unread') {
+        return [{ items: [] }];
+      }
+      throw new Promise(() => {});
+    });
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: en.notifications.panelTitle }),
+    ).toBeTruthy();
+  });
+
   it('skips the recent fallback when there are unread rows', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), readAt: null }] },

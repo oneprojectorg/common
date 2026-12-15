@@ -156,7 +156,9 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
       {unread.items.length > 0 ? (
         <NotificationItems items={unread.items} onNavigate={onNavigate} />
       ) : (
-        <RecentNotifications onNavigate={onNavigate} />
+        <Suspense fallback={<NotificationRowsSkeleton />}>
+          <RecentNotifications onNavigate={onNavigate} />
+        </Suspense>
       )}
     </div>
   );
@@ -292,6 +294,13 @@ const NotificationMedia = ({
     />
   );
 };
+
+const NotificationRowsSkeleton = () => (
+  <div className="flex flex-col gap-3 px-4 py-3">
+    <Skeleton className="h-10 w-full" />
+    <Skeleton className="h-10 w-full" />
+  </div>
+);
 
 const NotificationListSkeleton = () => (
   <div className="flex flex-col gap-3 px-4 py-3">
