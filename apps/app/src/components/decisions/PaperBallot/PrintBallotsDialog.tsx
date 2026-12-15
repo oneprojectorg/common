@@ -492,7 +492,7 @@ const PrintBallotsPreview = ({
           disabled={sheetIndex === 0}
           onClick={() => showSheet(sheetIndex - 1)}
         >
-          <LuChevronLeft className="size-5 rtl:-scale-x-100" aria-hidden />
+          <LuChevronLeft className="rtl:-scale-x-100" aria-hidden />
         </Button>
         <BallotSheetPreviewFrame
           label={
@@ -538,7 +538,7 @@ const PrintBallotsPreview = ({
           disabled={sheetIndex >= lastSheetIndex}
           onClick={() => showSheet(sheetIndex + 1)}
         >
-          <LuChevronRight className="size-5 rtl:-scale-x-100" aria-hidden />
+          <LuChevronRight className="rtl:-scale-x-100" aria-hidden />
         </Button>
       </div>
       <div className="flex shrink-0 items-center justify-center gap-4 border-t px-6 py-3">
