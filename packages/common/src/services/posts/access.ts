@@ -1,5 +1,10 @@
-import { db } from '@op/db/client';
-import { EntityType } from '@op/db/schema';
+import { and, db, eq } from '@op/db/client';
+import {
+  EntityType,
+  postsToProfiles,
+  profiles,
+  proposals,
+} from '@op/db/schema';
 import { logger } from '@op/logging';
 import { checkPermission, permission } from 'access-zones';
 
@@ -18,6 +23,10 @@ import {
 } from '../decision/assertDecisionViewAccess';
 import { getPhases } from '../decision/instancePhases';
 import { decisionPermission } from '../decision/permissions';
+import {
+  getProposalReadContext,
+  isProposalReadable,
+} from '../decision/proposalVisibility';
 import { areCommentsAllowed } from '../decision/utils/phaseSettings';
 import { getNetworkMembership } from '../user';
 
@@ -82,7 +91,7 @@ export const assertPostReadAccess = async ({
         throw new NotFoundError('Proposal', profileId);
       }
 
-      await assertDecisionViewAccess({
+      const decisionRoles = await assertDecisionViewAccess({
         user,
         instance: proposal.processInstance,
         orgFallbackPermissions: [
@@ -90,6 +99,23 @@ export const assertPostReadAccess = async ({
           { decisions: permission.ADMIN },
         ],
       });
+
+      const [readable] = await db
+        .select({ id: proposals.id })
+        .from(proposals)
+        .where(
+          and(
+            eq(proposals.id, proposal.id),
+            isProposalReadable(
+              proposals,
+              getProposalReadContext({ user, decisionRoles }),
+            ),
+          ),
+        )
+        .limit(1);
+      if (!readable) {
+        throw new UnauthorizedError('You do not have access to these posts');
+      }
 
       // `assertDecisionViewAccess` rejects an instance with no profile, so
       // reaching this with a null is impossible; the check is what narrows the
@@ -111,6 +137,36 @@ export const assertPostReadAccess = async ({
     default:
       throw new UnauthorizedError('You do not have access to these posts');
   }
+};
+
+/**
+ * Asserts READ access to every proposal the post was written on. A comment's
+ * gate is the decision, so without this a reply thread outlives its proposal's
+ * own draft, hidden or flagged restriction.
+ */
+export const assertPostProposalsReadAccess = async ({
+  user,
+  postId,
+}: {
+  user: AccessUser | undefined;
+  postId: string;
+}): Promise<void> => {
+  const proposalProfiles = await db
+    .select({ profileId: postsToProfiles.profileId })
+    .from(postsToProfiles)
+    .innerJoin(profiles, eq(profiles.id, postsToProfiles.profileId))
+    .where(
+      and(
+        eq(postsToProfiles.postId, postId),
+        eq(profiles.type, EntityType.PROPOSAL),
+      ),
+    );
+
+  await Promise.all(
+    proposalProfiles.map(({ profileId }) =>
+      assertPostReadAccess({ user, profileId }),
+    ),
+  );
 };
 
 /** A flagged post is NotFound to everyone but its author and its moderators. */

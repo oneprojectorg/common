@@ -15,6 +15,7 @@ import {
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
 import { assertDecisionProfilesViewAccess } from '../decision/assertDecisionViewAccess';
+import { assertPostProposalsReadAccess } from './access';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -122,6 +123,12 @@ export const getPosts = async (input: GetPostsInput) => {
     user: accessUser,
     profileIds: profileIdsToAuthorize,
   });
+  if (parentPostId) {
+    await assertPostProposalsReadAccess({
+      user: accessUser,
+      postId: parentPostId,
+    });
+  }
 
   // Flagged posts/comments stay visible to their author and to admins of the
   // governing profile; everyone else has them filtered out in SQL (so a

@@ -1,4 +1,5 @@
-import { db } from '@op/db/client';
+import { and, db, eq, inArray, or } from '@op/db/client';
+import { proposals as proposalsTable } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import type { TranslatableEntry } from '@op/translation';
 import { permission } from 'access-zones';
@@ -7,6 +8,10 @@ import { assertDecisionViewAccess } from '../decision/assertDecisionViewAccess';
 import { getProposalDocumentsContent } from '../decision/getProposalDocumentsContent';
 import { parseProposalData } from '../decision/proposalDataSchema';
 import { buildProposalListPreview } from '../decision/proposalListPreview';
+import {
+  getProposalReadContext,
+  isProposalReadable,
+} from '../decision/proposalVisibility';
 import { resolveProposalTemplate } from '../decision/resolveProposalTemplate';
 import type { SupportedLocale } from './locales';
 import { runTranslateBatch } from './runTranslateBatch';
@@ -36,7 +41,7 @@ export async function translateProposals({
   targetLocale: SupportedLocale;
 }> {
   // 1. Bulk-fetch only the columns we need + processInstance relation
-  const proposals = await db.query.proposals.findMany({
+  const requestedProposals = await db.query.proposals.findMany({
     where: { profileId: { in: profileIds } },
     columns: {
       id: true,
@@ -62,33 +67,63 @@ export async function translateProposals({
     },
   });
 
-  if (proposals.length === 0) {
+  if (requestedProposals.length === 0) {
     return { translations: {}, sourceLocale: '', targetLocale };
   }
 
   // 2. Deduplicate process instances and assert read access
   const uniqueInstances = new Map<
     string,
-    (typeof proposals)[number]['processInstance']
+    (typeof requestedProposals)[number]['processInstance']
   >();
-  for (const p of proposals) {
+  for (const p of requestedProposals) {
     if (!uniqueInstances.has(p.processInstance.id)) {
       uniqueInstances.set(p.processInstance.id, p.processInstance);
     }
   }
 
-  await Promise.all(
-    [...uniqueInstances.values()].map((instance) =>
-      assertDecisionViewAccess({
-        user: user ? { id: user.id } : undefined,
+  const accessUser = user ? { id: user.id } : undefined;
+  const readableByInstance = await Promise.all(
+    [...uniqueInstances.values()].map(async (instance) => {
+      const decisionRoles = await assertDecisionViewAccess({
+        user: accessUser,
         instance,
         orgFallbackPermissions: [
           { decisions: permission.READ },
           { decisions: permission.ADMIN },
         ],
-      }),
-    ),
+      });
+      return and(
+        eq(proposalsTable.processInstanceId, instance.id),
+        isProposalReadable(
+          proposalsTable,
+          getProposalReadContext({ user: accessUser, decisionRoles }),
+        ),
+      );
+    }),
   );
+
+  const readableIds = new Set(
+    (
+      await db
+        .select({ id: proposalsTable.id })
+        .from(proposalsTable)
+        .where(
+          and(
+            inArray(
+              proposalsTable.id,
+              requestedProposals.map(({ id }) => id),
+            ),
+            or(...readableByInstance),
+          ),
+        )
+    ).map(({ id }) => id),
+  );
+  const proposals = requestedProposals.filter(({ id }) => readableIds.has(id));
+
+  if (proposals.length === 0) {
+    return { translations: {}, sourceLocale: '', targetLocale };
+  }
 
   // A proposal with its own form reads under it, the rest under the instance's.
   const templateKeyOf = (proposal: (typeof proposals)[number]) =>
