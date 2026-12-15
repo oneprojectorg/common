@@ -22,6 +22,7 @@ export const deleteOutboxRowsByAuthors = async (
       or(
         inArray(sql`${eventOutbox.payload}->>'authorProfileId'`, ids),
         inArray(sql`${eventOutbox.payload}->>'sourceProfileId'`, ids),
+        inArray(sql`${eventOutbox.payload}->>'senderProfileId'`, ids),
         inArray(sql`${eventOutbox.payload}->>'processInstanceId'`, instanceIds),
       ),
     );
