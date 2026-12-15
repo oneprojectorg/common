@@ -13,6 +13,7 @@ import {
   ProcessPhaseFormSchemaType,
   ProcessStatus,
   ProposalStatus,
+  processPhaseFormSchemas,
   processPhases,
   taxonomyTerms,
 } from '@op/db/schema';
@@ -29,6 +30,7 @@ import {
   seedCollabFragments,
   setCurrentPhaseFormSchema,
   setStalePhaseFormKey,
+  setStalePhaseRubric,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   DAY_MS,
@@ -2303,14 +2305,14 @@ describe.concurrent('updatePhase', () => {
         }),
       },
     ])(
-      'saves a rubric sent as $input as one form row and one review link, keeps it in the phase data, and updates the same row on the next save',
+      'saves a rubric sent as $input as one form row and one review link only, returns it on the phase, and updates the same row on the next save',
       async ({ save }, { task, onTestFinished }) => {
-        const { adminCaller, instanceId, initial } = await setupDecision(
+        const { adminCaller, instanceId, initial, setup } = await setupDecision(
           task,
           onTestFinished,
         );
 
-        await adminCaller.decision.updatePhase({
+        const saved = await adminCaller.decision.updatePhase({
           phaseId: initial.id,
           data: save(RUBRIC_TEMPLATE),
         });
@@ -2325,9 +2327,13 @@ describe.concurrent('updatePhase', () => {
             type: ProcessPhaseFormSchemaType.REVIEW,
           },
         ]);
-        expect(await loadPhaseData(initial.id)).toMatchObject({
-          rubricTemplate: RUBRIC_TEMPLATE,
-        });
+        expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+          'rubricTemplate',
+        );
+        expect(saved.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
+        expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+          RUBRIC_TEMPLATE,
+        );
 
         await adminCaller.decision.updatePhase({
           phaseId: initial.id,
@@ -2342,23 +2348,133 @@ describe.concurrent('updatePhase', () => {
             type: ProcessPhaseFormSchemaType.REVIEW,
           },
         ]);
-        expect(await loadPhaseData(initial.id)).toMatchObject({
-          rubricTemplate: CHANGED_RUBRIC_TEMPLATE,
-        });
+        expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+          'rubricTemplate',
+        );
+        expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+          CHANGED_RUBRIC_TEMPLATE,
+        );
       },
     );
 
-    it('removes the review link and the rubric in the phase data when the rubric is cleared, and keeps the form row', async ({
+    it('reads a rubric that a phase row stores in its data when the phase has no review link', async ({
       task,
       onTestFinished,
     }) => {
-      const { adminCaller, instanceId, initial } = await setupDecision(
+      const { adminCaller, instanceId, setup } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await setStalePhaseRubric({
+        instanceId,
+        phaseId: 'initial',
+        rubricTemplate: RUBRIC_TEMPLATE,
+      });
+
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+        RUBRIC_TEMPLATE,
+      );
+    });
+
+    it('moves a rubric that a phase row stores in its data to a form row when the rubric is saved', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial, setup } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await setStalePhaseRubric({
+        instanceId,
+        phaseId: 'initial',
+        rubricTemplate: RUBRIC_TEMPLATE,
+      });
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: CHANGED_RUBRIC_TEMPLATE },
+      });
+
+      const [row] = await loadFormRows(instanceId);
+      expect(row?.schema).toEqual(CHANGED_RUBRIC_TEMPLATE);
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.REVIEW },
+      ]);
+      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+        'rubricTemplate',
+      );
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+        CHANGED_RUBRIC_TEMPLATE,
+      );
+    });
+
+    it('reads the review link before a rubric that the phase row also stores', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial, setup } = await setupDecision(
         task,
         onTestFinished,
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
         data: { rubricTemplate: RUBRIC_TEMPLATE },
+      });
+      await setStalePhaseRubric({
+        instanceId,
+        phaseId: 'initial',
+        rubricTemplate: CHANGED_RUBRIC_TEMPLATE,
+      });
+
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
+        RUBRIC_TEMPLATE,
+      );
+    });
+
+    it('refuses to load the phases of a decision whose phase has two review links', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial, setup } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: RUBRIC_TEMPLATE },
+      });
+      const second = await insertFormSchema({
+        processInstanceId: instanceId,
+        name: 'Second rubric',
+        schema: CHANGED_RUBRIC_TEMPLATE,
+      });
+      await db.insert(processPhaseFormSchemas).values({
+        processPhaseId: initial.id,
+        formSchemaId: second.id,
+        type: ProcessPhaseFormSchemaType.REVIEW,
+      });
+
+      await expect(
+        adminCaller.decision.getDecisionBySlug({ slug: setup.instance.slug }),
+      ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+    });
+
+    it('removes the review link and a rubric in the phase data when the rubric is cleared, and keeps the form row', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial, setup } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { rubricTemplate: RUBRIC_TEMPLATE },
+      });
+      await setStalePhaseRubric({
+        instanceId,
+        phaseId: 'initial',
+        rubricTemplate: CHANGED_RUBRIC_TEMPLATE,
       });
       const rows = await loadFormRows(instanceId);
 
@@ -2372,6 +2488,7 @@ describe.concurrent('updatePhase', () => {
         'rubricTemplate',
       );
       expect(await loadFormRows(instanceId)).toEqual(rows);
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toBeUndefined();
     });
 
     it('gives a phase a new rubric row after its rubric was cleared, and keeps the old row', async ({
@@ -2653,6 +2770,18 @@ async function setupDecision(
 
   return { testData, setup, adminCaller, instanceId, initial, final };
 }
+
+const loadSlugPhaseRubric = async (
+  caller: Awaited<ReturnType<typeof createAuthenticatedCaller>>,
+  setup: { instance: { slug: string } },
+) => {
+  const decision = await caller.decision.getDecisionBySlug({
+    slug: setup.instance.slug,
+  });
+  return decision.processInstance.instanceData.phases?.find(
+    ({ phaseId }) => phaseId === 'initial',
+  )?.rubricTemplate;
+};
 
 const loadFormRows = (processInstanceId: string) =>
   db.query.formSchemas.findMany({ where: { processInstanceId } });

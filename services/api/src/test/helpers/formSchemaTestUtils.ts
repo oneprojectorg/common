@@ -92,7 +92,25 @@ export const setStalePhaseFormKey = async ({
     .where(eq(processPhases.id, await getPhaseRowId({ instanceId, phaseId })));
 };
 
-const getPhaseRowId = async ({
+/** Writes a rubric into a phase row's data, as rows saved before the review link hold it. */
+export const setStalePhaseRubric = async ({
+  instanceId,
+  phaseId,
+  rubricTemplate,
+}: {
+  instanceId: string;
+  phaseId: string;
+  rubricTemplate: Record<string, unknown>;
+}) => {
+  await db
+    .update(processPhases)
+    .set({
+      data: sql`${processPhases.data} || ${JSON.stringify({ rubricTemplate })}::jsonb`,
+    })
+    .where(eq(processPhases.id, await getPhaseRowId({ instanceId, phaseId })));
+};
+
+export const getPhaseRowId = async ({
   instanceId,
   phaseId,
 }: {

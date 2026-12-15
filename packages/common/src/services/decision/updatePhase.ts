@@ -111,7 +111,8 @@ export const updatePhase = async ({
       ? undefined
       : toPhaseDataPatch({
           ...phaseData,
-          rubricTemplate: getRubricTemplate(rubric),
+          // The rubric lives in its form row; a save drops a blob rubric.
+          rubricTemplate: rubric === undefined ? undefined : null,
         });
 
   // A proposal links to its categories through taxonomy terms matched by
@@ -263,7 +264,11 @@ export const updatePhase = async ({
     });
   }
 
-  return { phase: result.phase, profile: result.profile };
+  // The loaded row carries the rubric of the review link.
+  return {
+    phase: saved ? { ...result.phase, data: saved.data } : result.phase,
+    profile: result.profile,
+  };
 };
 
 const sendPhaseSaveEvents = ({
@@ -428,9 +433,11 @@ const resolveRubricUpdate = ({
   reviewForm?: ReviewFormInput;
 }): ReviewFormInput | null | undefined => {
   if (!reviewForm) {
-    return rubricTemplate == null
-      ? rubricTemplate
-      : { type: 'review', schema: rubricTemplate };
+    if (rubricTemplate == null) {
+      return rubricTemplate;
+    }
+    assertPhaseSchemasCompile({ rubricTemplate });
+    return { type: 'review', schema: rubricTemplate };
   }
 
   if (
@@ -442,13 +449,9 @@ const resolveRubricUpdate = ({
     });
   }
 
+  assertPhaseSchemasCompile({ rubricTemplate: reviewForm.schema });
   return reviewForm;
 };
-
-const getRubricTemplate = (
-  rubric: ReviewFormInput | null | undefined,
-): RubricTemplateSchema | null | undefined =>
-  rubric === null ? null : rubric?.schema;
 
 const getSavedFormSchemaTypes = ({
   formSchema,
@@ -532,10 +535,7 @@ const writePhaseFormSchema = async ({
   return updated.id;
 };
 
-/**
- * Keeps the phase's `review` link and its form row in step with the rubric
- * blob. A cleared rubric loses its link, and its form row stays.
- */
+/** Writes the rubric to the phase's `review` link. A cleared rubric loses its link, and its form row stays. */
 const writePhaseRubricFormSchema = async ({
   tx,
   phaseId,
