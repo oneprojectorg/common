@@ -1,5 +1,4 @@
 import { SQL, and, db, eq, inArray, isNull, ne, or, sql } from '@op/db/client';
-import { getCategoryFilterIds } from './utils/categoryFilter';
 import {
   ProposalStatus,
   Visibility,
@@ -32,6 +31,7 @@ import {
   isLikedByProfile,
   isProposalProfileMember,
 } from './proposalVisibility';
+import { getCategoryFilterIds } from './utils/categoryFilter';
 
 type InstanceScopeRow = Pick<
   typeof processInstances.$inferSelect,

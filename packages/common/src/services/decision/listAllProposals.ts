@@ -11,7 +11,6 @@ import {
   or,
   sql,
 } from '@op/db/client';
-import { getCategoryFilterIds } from './utils/categoryFilter';
 import {
   ProposalStatus,
   Visibility,
@@ -58,6 +57,7 @@ import {
 } from './proposalVisibility';
 import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { AllProposalsFilter } from './schemas/proposal';
+import { getCategoryFilterIds } from './utils/categoryFilter';
 
 /**
  * Returns proposals on the instance for the "All proposals" tab on the
