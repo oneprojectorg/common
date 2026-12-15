@@ -50,6 +50,8 @@ export interface ProposalControls {
 
 interface ProposalsListToolbarProps {
   pinOffset?: number;
+  /** Leads the row; the header then sits on its own row below. */
+  tabs?: ReactNode;
   header: ReactNode;
   controls: ProposalControls;
   filterSelect: FilterBarSelectControl & { sectionLabel: string };
@@ -61,6 +63,7 @@ interface ProposalsListToolbarProps {
 
 export const ProposalsListToolbar = ({
   pinOffset,
+  tabs,
   header,
   controls,
   filterSelect,
@@ -70,8 +73,8 @@ export const ProposalsListToolbar = ({
   children,
 }: ProposalsListToolbarProps) => (
   <StickyFilterBar pinOffset={pinOffset}>
-    {header}
-    <div className="ms-auto flex flex-wrap items-center gap-2">
+    {tabs ?? header}
+    <div className="flex flex-wrap items-center gap-2 max-md:basis-full md:ms-auto">
       <ExpandingSearch
         value={controls.search}
         onChange={controls.setSearch}
@@ -87,6 +90,7 @@ export const ProposalsListToolbar = ({
       <SortMenu value={controls.sortOrder} onChange={controls.setSortOrder} />
       {children}
     </div>
+    {tabs ? <div className="basis-full">{header}</div> : null}
   </StickyFilterBar>
 );
 

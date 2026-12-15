@@ -657,47 +657,49 @@ const ProposalsListContent = ({
     <MobileViewSwitch view={effectiveView} onChange={handleViewChange} />
   ) : null;
 
-  const listBody = (
-    <>
-      {/* Kept on an empty list too: "Not advanced" can hold what the list
-          doesn't, such as proposals earlier phases left behind. */}
-      {hideFilters ? (
-        <StickyFilterBar pinOffset={pinOffset}>
-          {customHeader ?? <MyProposalsHeader />}
-          {/* Kept so a `?view=` link into this phase still has a way out. */}
-          {viewSwitch ? <FilterBarEnd>{viewSwitch}</FilterBarEnd> : null}
-        </StickyFilterBar>
-      ) : (
-        <ProposalsListToolbar
-          pinOffset={pinOffset}
-          header={
-            customHeader ?? (
-              <ProposalsListHeader count={total} total={totalProposalCount} />
-            )
-          }
-          controls={controls}
-          filterSelect={{
-            ...leadingSelect,
-            sectionLabel: tabsOwnAudience
-              ? t('decisions.proposals.statusSectionLabel')
-              : t('decisions.proposals.showSectionLabel'),
-          }}
-          activeFilterCount={activeFilterCount}
-          onClearFilters={clearSheetFilters}
-          resultCount={total}
-        >
-          {canExportProposals && (
-            <PhaseProposalsExportAction
-              processInstanceId={queryParams.processInstanceId}
-              phaseId={currentStateId}
-              proposalCount={totalProposalCount}
-              exportScope={canExportProcess ? 'process' : 'phase'}
-            />
-          )}
-          {viewSwitch}
-        </ProposalsListToolbar>
-      )}
+  // Kept on an empty list too: "Not advanced" can hold what the list doesn't,
+  // such as proposals earlier phases left behind.
+  const renderBar = (tabs?: ReactNode) =>
+    hideFilters ? (
+      <StickyFilterBar pinOffset={pinOffset}>
+        {customHeader ?? <MyProposalsHeader />}
+        {/* Kept so a `?view=` link into this phase still has a way out. */}
+        {viewSwitch ? <FilterBarEnd>{viewSwitch}</FilterBarEnd> : null}
+      </StickyFilterBar>
+    ) : (
+      <ProposalsListToolbar
+        pinOffset={pinOffset}
+        tabs={tabs}
+        header={
+          customHeader ?? (
+            <ProposalsListHeader count={total} total={totalProposalCount} />
+          )
+        }
+        controls={controls}
+        filterSelect={{
+          ...leadingSelect,
+          sectionLabel: tabsOwnAudience
+            ? t('decisions.proposals.statusSectionLabel')
+            : t('decisions.proposals.showSectionLabel'),
+        }}
+        activeFilterCount={activeFilterCount}
+        onClearFilters={clearSheetFilters}
+        resultCount={total}
+      >
+        {canExportProposals && (
+          <PhaseProposalsExportAction
+            processInstanceId={queryParams.processInstanceId}
+            phaseId={currentStateId}
+            proposalCount={totalProposalCount}
+            exportScope={canExportProcess ? 'process' : 'phase'}
+          />
+        )}
+        {viewSwitch}
+      </ProposalsListToolbar>
+    );
 
+  const listViews = (
+    <>
       {isVotingEnabled ? (
         <VotingBallotProvider
           instanceId={instanceId}
@@ -740,11 +742,15 @@ const ProposalsListContent = ({
           value={proposalFilter}
           onValueChange={setProposalFilter}
           extraTab={extraTab}
+          renderBar={renderBar}
         >
-          {listBody}
+          {listViews}
         </ProposalFilterTabs>
       ) : (
-        listBody
+        <>
+          {renderBar()}
+          {listViews}
+        </>
       )}
     </div>
   );

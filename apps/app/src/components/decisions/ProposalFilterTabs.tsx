@@ -19,27 +19,44 @@ export interface ProposalFilterExtraTab {
 
 // One panel, always the active one, so switching re-renders the list in place
 // instead of remounting it. Base UI only registers the mounted panel, so
-// inactive tabs carry no `aria-controls`.
+// inactive tabs carry no `aria-controls`. The tab list renders in `renderBar`,
+// outside the panel, so the list's toolbar can hold it.
 export const ProposalFilterTabs = ({
   items,
   value,
   onValueChange,
   extraTab,
+  renderBar,
   children,
 }: {
   items: ProposalFilterItem[];
   value: ProposalFilter;
   onValueChange: (filter: ProposalFilter) => void;
   extraTab?: ProposalFilterExtraTab;
+  renderBar: (tabList: ReactNode) => ReactNode;
   children: ReactNode;
 }) => {
   const t = useTranslations('decisions.proposals');
   const isExtraTabSelected = extraTab?.isSelected ?? false;
   const selectedTab = extraTab && isExtraTabSelected ? extraTab.id : value;
 
+  const tabList = (
+    <TabsList aria-label={t('filterProposalsLabel')}>
+      {items.map((item) => (
+        <TabsTrigger key={item.id} value={item.id} disabled={item.isDisabled}>
+          {item.label}
+        </TabsTrigger>
+      ))}
+      {extraTab ? (
+        <TabsTrigger value={extraTab.id}>{extraTab.label}</TabsTrigger>
+      ) : null}
+    </TabsList>
+  );
+
+  // `relative` anchors the sticky bar's pin sentinel at the bar.
   return (
     <Tabs
-      className="gap-6"
+      className="relative gap-6"
       value={selectedTab}
       // Base UI hands back an untyped value; the lookup is the type guard.
       onValueChange={(next) => {
@@ -54,33 +71,8 @@ export const ProposalFilterTabs = ({
         }
       }}
     >
-      {/* On a wrapper: sense's `line` variant draws only the indicator. */}
-      <div className="w-full overflow-x-auto border-b">
-        <TabsList
-          variant="line"
-          className="flex gap-6"
-          aria-label={t('filterProposalsLabel')}
-        >
-          {items.map((item) => (
-            <TabsTrigger
-              key={item.id}
-              value={item.id}
-              disabled={item.isDisabled}
-            >
-              {item.label}
-            </TabsTrigger>
-          ))}
-          {extraTab ? (
-            <TabsTrigger value={extraTab.id}>{extraTab.label}</TabsTrigger>
-          ) : null}
-        </TabsList>
-      </div>
-      {/* `relative` so the sticky bar's pin sentinel anchors at the bar, not a
-          tab-bar height above it. */}
-      <TabsContent
-        value={selectedTab}
-        className="relative flex grow flex-col gap-6"
-      >
+      {isExtraTabSelected ? tabList : renderBar(tabList)}
+      <TabsContent value={selectedTab} className="flex grow flex-col gap-6">
         {extraTab && isExtraTabSelected ? extraTab.panel : children}
       </TabsContent>
     </Tabs>
