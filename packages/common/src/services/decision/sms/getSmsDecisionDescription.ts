@@ -25,6 +25,7 @@ export async function getSmsDecisionDescription({
   const { name, slug, processInstance } = await getDecisionBySlug({
     user: { id: authUserId },
     slug: decisionSlug,
+    admitSignedInAccounts: false,
   });
 
   if (processInstance.status !== ProcessStatus.PUBLISHED) {

@@ -1,6 +1,6 @@
 import { cache, invalidate } from '@op/cache';
-import { db, eq } from '@op/db/client';
-import { EntityType, organizations, users } from '@op/db/schema';
+import { and, db, eq, isNotNull, or } from '@op/db/client';
+import { EntityType, authUsers, organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type {
   AccessGrant,
@@ -20,6 +20,7 @@ import {
   orgUserCacheKey,
   profileUserCacheKey,
   resolveAccessUserIds,
+  resolveAccountUserId,
 } from './cacheKeys';
 import { getCurrentPhaseRoles } from './currentPhaseAccess';
 import { memoize } from './requestCache';
@@ -380,6 +381,39 @@ export const assertInstanceProfileAccess = async ({
   // Profile-level roles only (empty when admitted via the org fallback).
   return profileRoles;
 };
+
+/**
+ * Whether the caller is signed in to a real account: confirmed and not an
+ * anonymous sign-in, the `user` tier `verifyAuthentication` admits. Read from
+ * `auth.users`, so a caller passed as a bare `{ id }` is judged the same.
+ * Memoized per request.
+ */
+export const isSignedInAccount = memoize(
+  async (user?: AccessUser): Promise<boolean> => {
+    const accountUserId = resolveAccountUserId(user);
+    if (!accountUserId) {
+      return false;
+    }
+
+    const [account] = await db
+      .select({ id: authUsers.id })
+      .from(authUsers)
+      .where(
+        and(
+          eq(authUsers.id, accountUserId),
+          eq(authUsers.isAnonymous, false),
+          or(
+            isNotNull(authUsers.emailConfirmedAt),
+            isNotNull(authUsers.phoneConfirmedAt),
+          ),
+        ),
+      )
+      .limit(1);
+
+    return account !== undefined;
+  },
+  (user) => resolveAccountUserId(user) ?? '',
+);
 
 // Memoized per request (keyed by authUserId): the current profile is stable
 // within a request, so callers that each resolve it independently — e.g.

@@ -143,8 +143,8 @@ export const createCustomFormSubmission = async ({
 };
 
 /**
- * Anyone who can read the process answers an entry form, on their own profile,
- * while the form's phase is current.
+ * Anyone who can read the process as a participant answers an entry form, on
+ * their own profile, while the form's phase is current.
  */
 const assertEntryFormParticipantInPhase = async ({
   participantProfileId,
@@ -166,6 +166,7 @@ const assertEntryFormParticipantInPhase = async ({
   await assertDecisionProfileReadAccess({
     user: { id: authUserId },
     profileId: form.profileId,
+    admitSignedInAccounts: false,
   });
 
   const formInstancePhase = await getFormInstancePhase(form);

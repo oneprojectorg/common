@@ -69,7 +69,7 @@ const DecisionViewLayout = async ({
               instanceId={instanceId}
               decisionSlug={slug}
               isAdmin={access?.admin}
-              canReadUpdates={access?.admin === true || access?.read === true}
+              canReadUpdates
               profileName={decisionProfile.name}
               // Pass the instance so the header renders from props (no client
               // getInstance query on this route).

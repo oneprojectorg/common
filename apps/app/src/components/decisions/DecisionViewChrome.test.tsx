@@ -265,13 +265,13 @@ describe('DecisionViewChrome', () => {
     expect(title()).toBeTruthy();
   });
 
-  it('hides the updates toggle from a viewer who cannot read updates', () => {
+  it('gives a viewer who holds no role on the process the updates toggle', () => {
     seed({ access: { admin: false, read: false } });
     renderChrome();
 
     expect(
-      screen.queryByRole('button', { name: 'Toggle updates panel' }),
-    ).toBeNull();
+      screen.getByRole('button', { name: 'Toggle updates panel' }),
+    ).toBeTruthy();
   });
 
   it('keeps a signed-in member on their account menu on a public process', () => {

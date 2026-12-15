@@ -1514,7 +1514,7 @@ describe.concurrent('getProposal', () => {
     });
   });
 
-  it('should throw UNAUTHORIZED when user is not in the organization and has no profile access', async ({
+  it('should return a proposal on an open decision to a user outside the organization', async ({
     task,
     onTestFinished,
   }) => {
@@ -1550,7 +1550,7 @@ describe.concurrent('getProposal', () => {
 
     await expect(
       caller.decision.getProposal({ profileId: proposal.profileId }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toMatchObject({ profileId: proposal.profileId });
   });
 
   it('should return proposal with attachments when attachments exist', async ({

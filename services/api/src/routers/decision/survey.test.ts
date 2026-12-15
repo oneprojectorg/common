@@ -1,6 +1,7 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
+  ProcessStatus,
   decisionProcessSurveyResponses,
   decisionProcessSurveySubmitters,
 } from '@op/db/schema';
@@ -34,12 +35,15 @@ const sampleInternalData = {
 };
 
 describe.concurrent('process survey submission', () => {
-  it('rejects a user without decision READ access on the instance profile', async ({
+  it('rejects a signed-in user without decision READ access on an open decision', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
     const { instance } = setup.instance;
 
     const outsiderSetup = await testData.createDecisionSetup({
@@ -64,6 +68,61 @@ describe.concurrent('process survey submission', () => {
       .from(decisionProcessSurveyResponses)
       .where(eq(decisionProcessSurveyResponses.processInstanceId, instance.id));
     expect(responses).toHaveLength(0);
+
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const memberCaller = await createAuthenticatedCaller(member.email);
+
+    await expect(
+      memberCaller.decision.submitProcessSurveyResponse({
+        processInstanceId: instance.id,
+        internalData: sampleInternalData,
+        locale: 'en',
+      }),
+    ).resolves.toEqual({ hasResponded: true });
+  });
+
+  it('shows the survey to members of an open decision, not to signed-in accounts that only view it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const { instance } = setup.instance;
+
+    const outsiderSetup = await testData.createDecisionSetup({
+      instanceCount: 0,
+    });
+    const [outsider, member] = await Promise.all([
+      testData.createMemberUser({
+        organization: outsiderSetup.organization,
+        instanceProfileIds: [],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+    ]);
+    const [outsiderCaller, memberCaller] = await Promise.all([
+      createAuthenticatedCaller(outsider.email),
+      createAuthenticatedCaller(member.email),
+    ]);
+
+    await expect(
+      outsiderCaller.decision.getProcessSurveyResponse({
+        processInstanceId: instance.id,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      memberCaller.decision.getProcessSurveyResponse({
+        processInstanceId: instance.id,
+      }),
+    ).resolves.toEqual({ hasResponded: false });
   });
 
   it('records a submission once and is idempotent on retry', async ({

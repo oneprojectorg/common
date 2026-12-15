@@ -20,6 +20,7 @@ import {
   type AccessUser,
   getProfileAccessRoles,
   hasInstanceOrgFallbackAccess,
+  isSignedInAccount,
   resolveAccountUserId,
 } from '../access';
 import { memoize } from '../access/requestCache';
@@ -34,7 +35,8 @@ type DecisionViewInstance = {
  * its profile. Admins see every decision. A draft is seen by nobody else. A
  * closed decision is seen by phase invitees, by the public when it holds a
  * public grant, and through the org fallback. An open decision is seen by
- * anyone with `decisions: READ`, by phase invitees and through the org
+ * every signed-in account, by anyone with `decisions: READ` (the public grant
+ * reaches signed-out callers), by phase invitees and through the org
  * fallback. A member of any of its proposals sees it like a phase invitee.
  *
  * The status and the open/closed setting are read from the database, never
@@ -45,16 +47,20 @@ type DecisionViewInstance = {
  *
  * @param orgFallbackPermissions - What the owning organization's member needs,
  *   as for `assertInstanceProfileAccess`. Omit it to admit no org member.
+ * @param admitSignedInAccounts - Pass `false` on a path that acts on the
+ *   decision, so an open decision admits only `decisions: READ`.
  */
 export const assertDecisionViewAccess = async ({
   user,
   instance,
   orgFallbackPermissions,
+  admitSignedInAccounts = true,
   message = "You don't have access to do this",
 }: {
   user?: AccessUser;
   instance: DecisionViewInstance;
   orgFallbackPermissions?: AccessZonePermissionInput;
+  admitSignedInAccounts?: boolean;
   message?: string;
 }): Promise<RoleOrGrant[]> => {
   const { profileId } = instance;
@@ -87,7 +93,10 @@ export const assertDecisionViewAccess = async ({
     if (await isDecisionPublic({ profileId })) {
       return roles;
     }
-  } else if (checkPermission({ decisions: permission.READ }, roles)) {
+  } else if (
+    checkPermission({ decisions: permission.READ }, roles) ||
+    (admitSignedInAccounts && (await isSignedInAccount(user)))
+  ) {
     return roles;
   }
 

@@ -212,7 +212,7 @@ describe.concurrent('getInstance', () => {
     ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 
-  it('should return FORBIDDEN for a user with no access to the instance', async ({
+  it('should return an open instance to a signed-in user with no role on it', async ({
     task,
     onTestFinished,
   }) => {
@@ -226,8 +226,7 @@ describe.concurrent('getInstance', () => {
 
     const instance = setup.instance;
 
-    // Create a user in a completely separate org — org-level fallback would grant READ
-    // to members of the same org, so we must use a different org to test true unauthorized access
+    // A user in a separate org, so the org-level fallback does not apply
     const separateOrgSetup = await testData.createDecisionSetup({
       status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
@@ -243,7 +242,7 @@ describe.concurrent('getInstance', () => {
       outsiderCaller.decision.getInstance({
         instanceId: instance.instance.id,
       }),
-    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    ).resolves.toMatchObject({ id: instance.instance.id });
   });
 
   it('returns a wizard-created instance that has no process', async ({
