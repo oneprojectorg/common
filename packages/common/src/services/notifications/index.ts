@@ -1,6 +1,7 @@
 export * from './buildOutboxEvent';
 export * from './fanOutNotifications';
 export * from './listNotifications';
+export * from './listOwnActivity';
 export * from './notificationReadState';
 export * from './notificationDeliveries';
 export * from './processAnnouncementSeen';

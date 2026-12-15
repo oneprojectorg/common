@@ -291,7 +291,7 @@ export const decisionJoinSnapshotSchema = z.object({
 export type DecisionJoinSnapshot = z.infer<typeof decisionJoinSnapshotSchema>;
 
 // A post in an organization thread opens at the thread's root post.
-const getPostLinkPath = ({
+export const getPostLinkPath = ({
   threadPostId,
   organizationSlug,
   decisionSlug,
