@@ -8,6 +8,7 @@ import { listProfileRecipients } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
 import { recordVerbActivity } from './recordActivity';
 import { defineVerb } from './verbs/types';
+import type { ProposalCommentSnapshot } from './views';
 
 const EXCERPT_LENGTH = 280;
 
@@ -109,7 +110,7 @@ export const proposalCommentPostedVerb = defineVerb({
       decisionSlug: context.decisionSlug,
       proposalProfileId: context.proposalProfileId,
       commentExcerpt: context.commentContent.slice(0, EXCERPT_LENGTH),
-    },
+    } satisfies ProposalCommentSnapshot,
   }),
   skip: (context, { authorProfileId }) =>
     !context.submittedBy || context.submittedByProfileId === authorProfileId
