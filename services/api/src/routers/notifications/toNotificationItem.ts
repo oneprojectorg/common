@@ -39,6 +39,10 @@ export const toNotificationItem = (
     href: read.href,
     actor: view?.namesActor ? row.actor : null,
     subjectImage: view?.namesActor ? null : row.subjectImage,
+    group: row.group && {
+      ...row.group,
+      faces: view?.namesActor ? row.group.faces : [],
+    },
     activity: {
       id: activity.id,
       actorId: activity.actorId,
