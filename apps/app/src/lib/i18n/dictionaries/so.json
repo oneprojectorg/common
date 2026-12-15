@@ -158,7 +158,21 @@
     "profileFollowedDescription": "Wuu ku raacay",
     "profileFollowedOrgDescription": "Wuxuu raacay <org>{orgName}</org>",
     "decisionJoinedDescription": "Wuxuu ku biiray <process>{processName}</process>",
-    "profileInvitedDescription": "Wuxuu kugu martiqaaday inaad ku biirto <profile>{profileName}</profile>"
+    "profileInvitedDescription": "Wuxuu kugu martiqaaday inaad ku biirto <profile>{profileName}</profile>",
+    "pageTitle": "Ogeysiisyo",
+    "pageDescription": "Wararka hababkaaga iyo ururradaada.",
+    "filterLabel": "Shaandhee ogeysiisyada",
+    "needsActionTab": "Waxay u baahan tahay tallaabo",
+    "unreadTab": "Aan la akhrin",
+    "allTab": "Dhammaan",
+    "todayGroup": "Maanta",
+    "yesterdayGroup": "Shalay",
+    "thisWeekGroup": "Toddobaadkan",
+    "actionEmptyTitle": "Wax tallaabo kaaga baahan ma jiraan",
+    "actionEmptyDescription": "Martiqaadyada, codsiyada iyo xusuusinta halkan ayay ka muuqdaan.",
+    "unreadEmptyTitle": "Ogeysiis aan la akhrin ma jiro",
+    "unreadEmptyDescription": "Wax walba oo halkan ah waad aragtay.",
+    "seeAllAction": "Arag dhammaan ogeysiisyada"
   },
   "onboarding": {
     "personalDetailsTitle": "Ku dar xogta shakhsigaaga",

@@ -7,11 +7,20 @@ import { Button, buttonVariants } from '@op/sense/Button';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { useFormatter } from 'next-intl';
-import { type ReactNode, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 
 import { useTranslations } from '@/lib/i18n';
 
 const CONFIRMATION_MS = 2500;
+
+export const RowActionsTarget = createContext<HTMLElement | null>(null);
 
 export const NotificationRowContent = ({
   notification,
@@ -609,7 +618,7 @@ const ProfileInviteRow = ({
         })}
       />
       {!resolved && (
-        <span className="flex gap-2">
+        <RowActions>
           <Button
             size="sm"
             variant="outline"
@@ -648,7 +657,7 @@ const ProfileInviteRow = ({
           >
             {tShared('Accept')}
           </Button>
-        </span>
+        </RowActions>
       )}
     </div>
   );
@@ -674,15 +683,27 @@ const Sentence = ({ children }: { children: ReactNode }) => (
 );
 
 const RowAction = ({ children }: { children: ReactNode }) => (
-  <span
-    className={cn(
-      buttonVariants({ variant: 'outline', size: 'sm' }),
-      'self-start',
-    )}
-  >
-    {children}
-  </span>
+  <RowActions>
+    <span
+      className={cn(
+        buttonVariants({ variant: 'outline', size: 'sm' }),
+        'self-start',
+      )}
+    >
+      {children}
+    </span>
+  </RowActions>
 );
+
+const RowActions = ({ children }: { children: ReactNode }) => {
+  const target = useContext(RowActionsTarget);
+
+  if (target) {
+    return createPortal(children, target);
+  }
+
+  return <span className="flex gap-2">{children}</span>;
+};
 
 const emphasize = (chunks: ReactNode) => (
   <bdi className="font-medium">{chunks}</bdi>

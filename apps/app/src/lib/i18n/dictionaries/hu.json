@@ -158,7 +158,21 @@
     "profileFollowedDescription": "Követni kezdett",
     "profileFollowedOrgDescription": "Követni kezdte ezt: <org>{orgName}</org>",
     "decisionJoinedDescription": "Csatlakozott ehhez: <process>{processName}</process>",
-    "profileInvitedDescription": "Meghívott, hogy csatlakozz ehhez: <profile>{profileName}</profile>"
+    "profileInvitedDescription": "Meghívott, hogy csatlakozz ehhez: <profile>{profileName}</profile>",
+    "pageTitle": "Értesítések",
+    "pageDescription": "Frissítések a folyamataidból és szervezeteidből.",
+    "filterLabel": "Értesítések szűrése",
+    "needsActionTab": "Teendő",
+    "unreadTab": "Olvasatlan",
+    "allTab": "Összes",
+    "todayGroup": "Ma",
+    "yesterdayGroup": "Tegnap",
+    "thisWeekGroup": "Ezen a héten",
+    "actionEmptyTitle": "Nincs teendőd",
+    "actionEmptyDescription": "Itt jelennek meg a meghívások, kérések és emlékeztetők.",
+    "unreadEmptyTitle": "Nincs olvasatlan értesítés",
+    "unreadEmptyDescription": "Itt már mindent láttál.",
+    "seeAllAction": "Összes értesítés megtekintése"
   },
   "onboarding": {
     "personalDetailsTitle": "Adja meg személyes adatait",

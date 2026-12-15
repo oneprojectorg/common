@@ -1521,11 +1521,9 @@ describe('NotificationsMenu', () => {
       screen.getByRole('button', { name: en.notifications.openLabel }),
     );
 
-    expect(getRowLines(await screen.findByRole('listitem')).lines).toEqual([
-      'Ada',
-      'Commented on Proposal 1',
-    ]);
-    expect(screen.queryByRole('link')).toBeNull();
+    const row = await screen.findByRole('listitem');
+    expect(getRowLines(row).lines).toEqual(['Ada', 'Commented on Proposal 1']);
+    expect(within(row).queryByRole('link')).toBeNull();
   });
 
   it('tells a screen reader which rows are unread', async () => {
@@ -1559,5 +1557,23 @@ describe('NotificationsMenu', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Proposal 1/ }));
 
     expect(markReadMutate).toHaveBeenCalledWith({ ids: [unread.id] });
+  });
+
+  it('links to the notifications page and closes the popover', async () => {
+    listQuery.mockReturnValue([{ items: [readNotification(1)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    const seeAll = await screen.findByRole('link', {
+      name: en.notifications.seeAllAction,
+    });
+
+    expect(seeAll.getAttribute('href')).toBe('/notifications');
+    fireEvent.click(seeAll);
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
