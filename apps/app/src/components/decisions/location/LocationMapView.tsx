@@ -40,8 +40,8 @@ export function LocationMapView({ value }: LocationMapViewProps) {
           {value.address ?? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`}
         </span>
         {value.note && (
-          <span className="text-sm text-muted-foreground" dir="auto">
-            {value.note}
+          <span className="text-sm text-muted-foreground">
+            <bdi>{value.note}</bdi>
           </span>
         )}
       </div>

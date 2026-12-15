@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { LocationData } from '@op/common/client';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
@@ -52,7 +52,10 @@ vi.mock('./useProjectAreaCheck', () => ({
   useProjectAreaCheck: () => ({ isWithinArea: true }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('LocationMapField', () => {
   it('keeps the note when a map click moves the pin and the address resolves', async () => {
@@ -83,6 +86,32 @@ describe('LocationMapField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'map click' }));
     await waitFor(() =>
       expect(latest).toMatchObject({ address: '1 New St', note: 'x' }),
+    );
+  });
+
+  it('keeps the note typed while the browser looks up the position', async () => {
+    type SendPosition = (position: {
+      coords: { latitude: number; longitude: number };
+    }) => void;
+    let sendPosition: SendPosition = () => {};
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: (onSuccess: SendPosition) => {
+          sendPosition = onSuccess;
+        },
+      },
+    });
+    renderField();
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.useMyLocationAction }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(messages.locationNoteLabel),
+      'y',
+    );
+    act(() => sendPosition({ coords: { latitude: 7, longitude: 8 } }));
+    await waitFor(() =>
+      expect(latest).toMatchObject({ lat: 7, lng: 8, note: 'xy' }),
     );
   });
 

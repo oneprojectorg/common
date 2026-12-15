@@ -6,7 +6,7 @@ import { Button } from '@op/sense/Button';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import type { LngLat } from '@op/sense/Map';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LuLocate } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -55,6 +55,11 @@ export function LocationMapField({
   const styleUrl = useMapStyleUrl();
   const noteInputId = useId();
   const note = value?.note;
+  // A geolocation result arrives late and must not restore an older note.
+  const latestNoteRef = useRef(note);
+  useEffect(() => {
+    latestNoteRef.current = note;
+  }, [note]);
   const [center, setCenter] = useState<LngLat>(
     value
       ? { lng: value.lng, lat: value.lat }
@@ -97,10 +102,14 @@ export function LocationMapField({
       // Commit the dropped coordinate immediately so the controlled marker
       // sticks at the new spot instead of snapping back to its prior position
       // while reverse geocoding is in flight; the query below then enriches it.
-      onChange({ lat: lngLat.lat, lng: lngLat.lng, note });
+      onChange({
+        lat: lngLat.lat,
+        lng: lngLat.lng,
+        note: latestNoteRef.current,
+      });
       setPendingGeocode(lngLat);
     },
-    [onChange, note],
+    [onChange],
   );
 
   // Once reverse geocoding settles, enrich the already-committed pin with the
