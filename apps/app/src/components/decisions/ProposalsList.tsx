@@ -502,8 +502,6 @@ const ProposalsListContent = ({
     categories,
   };
 
-  // The list's filters minus pagination: the map pins and the filter counts
-  // must narrow exactly as the list does.
   const {
     dir: _dir,
     limit: _limit,
