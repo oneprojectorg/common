@@ -65,10 +65,6 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
-vi.mock('@/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: () => true,
-}));
-
 vi.mock('@/utils/UserProvider', () => ({
   useRequiredUser: () => ({
     user: { profileId: VIEWER_PROFILE_ID, currentProfile: { id: 'org' } },

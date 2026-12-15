@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
@@ -128,7 +127,6 @@ const DecisionsListSuspense = ({
 const AllDecisionsTabs = () => {
   const t = useTranslations('decisions');
   const [tab, setTab] = useQueryState('tab');
-  const canCreate = useFeatureFlag('new_process_admin_enabled');
 
   const [[{ items: drafts }, { items: active }, { items: completed }]] =
     trpc.useSuspenseQueries((q) => [
@@ -146,17 +144,12 @@ const AllDecisionsTabs = () => {
       }),
     ]);
 
-  const hasDrafts = drafts.length > 0;
-  const showsFirstProcess = !hasDrafts && canCreate;
-  const hasDraftsTab = hasDrafts || showsFirstProcess;
   const defaultTab =
-    hasDraftsTab && active.length === 0 && completed.length === 0
-      ? 'drafts'
-      : 'active';
+    active.length === 0 && completed.length === 0 ? 'drafts' : 'active';
   const selectedTab = match(tab, {
     active: 'active',
     completed: 'completed',
-    drafts: () => (hasDraftsTab ? 'drafts' : defaultTab),
+    drafts: 'drafts',
     _: defaultTab,
   });
 
@@ -174,9 +167,7 @@ const AllDecisionsTabs = () => {
           <TabsTrigger value="completed">
             {t('review.statusCompleted')}
           </TabsTrigger>
-          {hasDraftsTab && (
-            <TabsTrigger value="drafts">{t('draftsFilter')}</TabsTrigger>
-          )}
+          <TabsTrigger value="drafts">{t('draftsFilter')}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="active">
@@ -205,17 +196,15 @@ const AllDecisionsTabs = () => {
           />
         </Suspense>
       </TabsContent>
-      {hasDraftsTab && (
-        <TabsContent value="drafts" className="pt-2">
-          {showsFirstProcess ? (
-            <FirstProcessCard />
-          ) : (
-            <Suspense fallback={<DecisionsListSkeleton />}>
-              <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
-            </Suspense>
-          )}
-        </TabsContent>
-      )}
+      <TabsContent value="drafts" className="pt-2">
+        {drafts.length === 0 ? (
+          <FirstProcessCard />
+        ) : (
+          <Suspense fallback={<DecisionsListSkeleton />}>
+            <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
+          </Suspense>
+        )}
+      </TabsContent>
     </Tabs>
   );
 };
