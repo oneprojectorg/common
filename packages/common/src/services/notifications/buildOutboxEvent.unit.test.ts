@@ -113,6 +113,26 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a proposal/submitted row', () => {
+    const id = randomUUID();
+    const payload = {
+      proposalId: randomUUID(),
+      sourceProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.proposalSubmitted.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.proposalSubmitted.name,
+      data: payload,
+    });
+  });
+
   it('builds a typed Inngest event from a proposal/rejected row', () => {
     const id = randomUUID();
     const payload = {

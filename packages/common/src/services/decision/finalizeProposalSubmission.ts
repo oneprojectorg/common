@@ -6,9 +6,12 @@ import {
   processInstances,
   proposals,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import { logger } from '@op/logging';
 
-import { CommonError } from '../../utils';
+import { CommonError, UnauthorizedError } from '../../utils';
+import { assertUserByAuthId } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { assertProposalSubmittable } from './assertProposalSubmittable';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { normalizeProposalCategories } from './proposalDataSchema';
@@ -28,6 +31,7 @@ export const finalizeProposalSubmission = async ({
   proposal: existingProposal,
   instance,
   instanceData,
+  submitterAuthUserId,
 }: {
   proposal: Pick<
     typeof proposals.$inferSelect,
@@ -35,7 +39,14 @@ export const finalizeProposalSubmission = async ({
   > & { profile: { name: string } };
   instance: Pick<ProcessInstance, 'id' | 'processId'> & { profileId: string };
   instanceData: DecisionInstanceData;
+  submitterAuthUserId: string;
 }) => {
+  const submitter = await assertUserByAuthId(submitterAuthUserId);
+  const submitterProfileId = submitter.profileId;
+  if (!submitterProfileId) {
+    throw new UnauthorizedError('User must have an active profile');
+  }
+
   const proposalTemplate = await resolveProposalTemplate(
     instanceData,
     instance.processId,
@@ -161,6 +172,15 @@ export const finalizeProposalSubmission = async ({
     if (!proposal) {
       throw new CommonError('Failed to submit proposal');
     }
+
+    await writeOutboxEvent({
+      eventName: Events.proposalSubmitted.name,
+      payload: {
+        proposalId: proposal.id,
+        sourceProfileId: submitterProfileId,
+      },
+      db: tx,
+    });
 
     return proposal;
   });

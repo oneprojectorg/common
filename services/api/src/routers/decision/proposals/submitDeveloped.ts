@@ -40,13 +40,6 @@ export const submitDevelopedProposalRouter = router({
 
       waitUntil(
         inngest.send({
-          name: Events.proposalSubmitted.name,
-          data: { proposalId: proposal.id },
-        }),
-      );
-
-      waitUntil(
-        inngest.send({
           name: Events.contentSubmitted.name,
           data: {
             itemType: 'proposal',
