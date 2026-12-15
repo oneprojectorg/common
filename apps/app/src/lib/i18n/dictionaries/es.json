@@ -128,6 +128,8 @@
     "profileFollowedOrgSummary": "<name>{followerName}</name> empezó a seguir a <org>{orgName}</org>",
     "profileFollowedSummary": "<name>{followerName}</name> empezó a seguirte",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> te invitó a unirte a <profile>{profileName}</profile>",
+    "inviteAcceptedSummary": "Te uniste a <profile>{profileName}</profile>.",
+    "inviteDeclinedSummary": "Rechazada. No te unirás a <profile>{profileName}</profile>.",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> avanzó a <phase>{phaseName}</phase> en <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> comentó en <title>{proposalTitle}</title>",
     "proposalFlaggedSummary": "Tu propuesta fue marcada y está oculta",

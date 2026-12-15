@@ -128,6 +128,8 @@
     "profileFollowedOrgSummary": "<name>{followerName}</name> <org>{orgName}</org>-কে অনুসরণ করেছেন",
     "profileFollowedSummary": "<name>{followerName}</name> আপনাকে অনুসরণ করেছেন",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> আপনাকে <profile>{profileName}</profile>-এ যোগ দিতে আমন্ত্রণ জানিয়েছেন",
+    "inviteAcceptedSummary": "আপনি <profile>{profileName}</profile>-এ যোগ দিয়েছেন।",
+    "inviteDeclinedSummary": "প্রত্যাখ্যাত। আপনি <profile>{profileName}</profile>-এ যোগ দেবেন না।",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> <process>{processName}</process>-এ <phase>{phaseName}</phase>-এ এগিয়েছে",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "proposalFlaggedSummary": "আপনার প্রস্তাবটি ফ্ল্যাগ করা হয়েছে এবং লুকানো আছে",

@@ -188,7 +188,7 @@ const NotificationRow = ({
 
   if (!notification.href) {
     return (
-      <li className="flex gap-3 border-b border-border px-4 py-3 last:border-b-0">
+      <li className="flex gap-3 border-b border-border px-4 py-3 transition-colors duration-600 last:border-b-0 has-data-[fresh=true]:bg-accent motion-reduce:transition-none">
         {content}
       </li>
     );
