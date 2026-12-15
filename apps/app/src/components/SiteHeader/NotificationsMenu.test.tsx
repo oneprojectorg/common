@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -884,6 +885,60 @@ describe('NotificationsMenu', () => {
     const row = screen.getByRole('listitem');
     expect(row.textContent).toContain(text);
     expect(within(row).queryByRole('button')).toBeNull();
+  });
+
+  it('announces an invite confirmation through a polite live region', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+    declineInviteMutate.mockImplementationOnce(
+      (_input: unknown, options: { onSuccess: () => void }) =>
+        options.onSuccess(),
+    );
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    const decline = await screen.findByRole('button', { name: en.Decline });
+    const region = decline.closest('[aria-live="polite"]');
+    expect(region).not.toBeNull();
+
+    fireEvent.click(decline);
+
+    expect(region?.textContent).toContain(
+      'Declined. You will not join Neighbourhood Fund.',
+    );
+  });
+
+  it('holds the accept highlight for 2.5 seconds, then keeps the confirmation', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+    acceptInviteMutate.mockImplementationOnce(
+      (_input: unknown, options: { onSuccess: () => void }) =>
+        options.onSuccess(),
+    );
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    const accept = await screen.findByRole('button', { name: en.Accept });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(accept);
+      const row = screen.getByRole('listitem');
+      const fresh = () => row.querySelector('[data-fresh="true"]');
+      expect(fresh()).not.toBeNull();
+
+      act(() => vi.advanceTimersByTime(2499));
+      expect(fresh()).not.toBeNull();
+
+      act(() => vi.advanceTimersByTime(1));
+      expect(fresh()).toBeNull();
+      expect(row.textContent).toContain('You joined Neighbourhood Fund.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers no answer once the invite is resolved', async () => {

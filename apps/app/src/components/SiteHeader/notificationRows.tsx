@@ -654,7 +654,7 @@ const ProfileInviteRow = ({
 
   if (answer) {
     return (
-      <span className="text-label" data-fresh={isFresh}>
+      <span aria-live="polite" className="text-label" data-fresh={isFresh}>
         {t.rich(
           answer === 'accepted'
             ? 'inviteAcceptedSummary'
@@ -669,7 +669,7 @@ const ProfileInviteRow = ({
   const input = { inviteId: snapshot.inviteId };
 
   return (
-    <>
+    <span aria-live="polite" className="flex flex-col gap-1">
       <span className="text-label">
         {t.rich('profileInvitedSummary', {
           inviterName: snapshot.inviterName,
@@ -720,7 +720,7 @@ const ProfileInviteRow = ({
           </Button>
         </span>
       )}
-    </>
+    </span>
   );
 };
 
