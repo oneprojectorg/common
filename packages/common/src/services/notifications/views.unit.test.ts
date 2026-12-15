@@ -11,6 +11,7 @@ import {
   getProposalPath,
   PROPOSAL_COMMENT_POSTED,
   PROPOSAL_REJECTED,
+  PROPOSAL_SUBMITTED,
   PROPOSAL_MERGED,
 } from './views';
 
@@ -290,5 +291,34 @@ describe('rejection notification view', () => {
 
   it('rejects a reason it does not know', () => {
     expect(read({ ...rejectionSnapshot, reason: 'too-late' })).toBeNull();
+  });
+});
+
+const submissionSnapshot = {
+  proposalTitle: 'Shade trees',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  proposalProfileId: 'proposal-1',
+};
+
+describe('submission notification view', () => {
+  const read = (
+    snapshot: typeof submissionSnapshot | Record<string, unknown>,
+  ) => getNotificationView(PROPOSAL_SUBMITTED)?.read(snapshot);
+
+  it('keys the submission view on the event name the pipeline records', () => {
+    expect(PROPOSAL_SUBMITTED).toBe(Events.proposalSubmitted.name);
+  });
+
+  it('links a submission to the proposal', () => {
+    expect(read(submissionSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
+  it('gives no link when the decision slug is missing', () => {
+    expect(
+      read({ ...submissionSnapshot, decisionSlug: null })?.href,
+    ).toBeNull();
   });
 });

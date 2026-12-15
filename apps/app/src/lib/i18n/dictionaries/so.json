@@ -120,6 +120,7 @@
     "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> waxaa lagu daray soo jeedintaada <target>{targetTitle}</target>",
     "proposalMergedSummary": "Soo jeedintaada <source>{sourceTitle}</source> waxaa lagu daray <target>{targetTitle}</target>",
     "proposalRejectedSummary": "Soo jeedintaada <title>{proposalTitle}</title> ma aysan horumarin",
+    "proposalSubmittedSummary": "<title>{proposalTitle}</title> waxaa loo gudbiyay <process>{processName}</process>",
     "proposalReviewedSummary": "Waxaad dib u eegtay <title>{proposalTitle}</title>",
     "rejectionDuplicateReason": "Soo jeedin kale oo hore dib-u-eegis ugu jirta ayaa daboolaysa fikrad isku mid ah.",
     "rejectionIneligibleReason": "Ma aysan buuxin xeerarka u qalmitaanka hawshan.",

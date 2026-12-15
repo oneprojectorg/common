@@ -120,6 +120,7 @@
     "proposalMergedIntoYoursSummary": "دُمج <source>{sourceTitle}</source> في مقترحك <target>{targetTitle}</target>",
     "proposalMergedSummary": "دُمج مقترحك <source>{sourceTitle}</source> في <target>{targetTitle}</target>",
     "proposalRejectedSummary": "لم يتقدّم مقترحك <title>{proposalTitle}</title>",
+    "proposalSubmittedSummary": "قُدِّم <title>{proposalTitle}</title> إلى <process>{processName}</process>",
     "proposalReviewedSummary": "راجعت <title>{proposalTitle}</title>",
     "rejectionDuplicateReason": "يغطي مقترح آخر قيد المراجعة الفكرة نفسها.",
     "rejectionIneligibleReason": "لم يستوفِ قواعد الأهلية لهذه العملية.",
