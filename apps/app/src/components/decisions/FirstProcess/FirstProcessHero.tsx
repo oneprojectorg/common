@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
 import { EntityType, ProcessStatus } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
@@ -20,9 +19,9 @@ import { FannedProcessSamples } from './illustrations';
 import { PROCESS_DEMO_URL } from './links';
 
 /**
- * The home page's invitation to run a process. It shows to someone who could
- * create one and has nothing going on: no drafts, no live processes and no
- * decision invite, which would be the more pressing thing on their home page.
+ * The home page's invitation to run a process. It shows to someone with
+ * nothing going on: no drafts, no live processes and no decision invite, which
+ * would be the more pressing thing on their home page.
  */
 export function FirstProcessHero() {
   return (
@@ -35,9 +34,11 @@ export function FirstProcessHero() {
 }
 
 export function useShowsFirstProcessHero() {
-  const canCreate = useFeatureFlag('new_process_admin_enabled');
   const [[drafts, active, invites]] = trpc.useSuspenseQueries((q) => [
-    q.decision.listDecisionProfiles({ limit: 1, status: [ProcessStatus.DRAFT] }),
+    q.decision.listDecisionProfiles({
+      limit: 1,
+      status: [ProcessStatus.DRAFT],
+    }),
     q.decision.listDecisionProfiles({
       limit: 1,
       status: [ProcessStatus.PUBLISHED],
@@ -50,7 +51,6 @@ export function useShowsFirstProcessHero() {
   ]);
 
   return (
-    canCreate &&
     drafts.items.length === 0 &&
     active.items.length === 0 &&
     invites.length === 0
