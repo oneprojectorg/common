@@ -1,5 +1,6 @@
 import { ValidationError } from '../../utils';
 import { getPresetRules } from './getPresetRules';
+import { PROCESS_TYPES } from './schemas/createInstance';
 import type {
   CreateInstanceInput,
   InstancePhaseInput,
@@ -73,6 +74,11 @@ export function blankInstanceData(
 export const composedTemplateId = ({
   type,
 }: Pick<CreateInstanceInput, 'type'>): string => `composed:${type}`;
+
+export const parseComposedTemplateType = (
+  templateId: unknown,
+): ProcessType | undefined =>
+  PROCESS_TYPES.find((type) => composedTemplateId({ type }) === templateId);
 
 function processLevel(draft: CreateInstanceInput) {
   const config: ProcessConfig = { hideBudget: draft.type === 'other' };

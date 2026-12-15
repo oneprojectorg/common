@@ -25,6 +25,7 @@ import { isRecord } from '../../utils/isRecord';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
+import { parseComposedTemplateType } from './composeInstanceTemplate';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
 import { sendDecisionInvites } from './decisionInvites';
 import {
@@ -252,7 +253,7 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
-    return { ...saved, isBeingPublished, publishedPhases };
+    return { ...saved, isBeingPublished, publishedPhases, updatedInstance };
   });
 
   const profile = await getDecisionProfile(profileId);
@@ -260,12 +261,26 @@ export const updateDecisionInstance = async ({
   if (written.isBeingPublished) {
     await sendQueuedInvites(profileId);
     waitUntil(trackAdminSetProcess(user.id, instanceId));
+    const { stewardProfileId: launchedStewardProfileId, instanceData } =
+      written.updatedInstance;
     waitUntil(
-      trackProcessLaunched(user.id, instanceId, {
-        owner_profile_id: existingInstance.ownerProfileId,
-        phase_count: written.publishedPhases.length,
-        phase_kinds: written.publishedPhases.map(resolvePhaseKind),
-      }),
+      (async () => {
+        const organization = launchedStewardProfileId
+          ? await db.query.organizations.findFirst({
+              where: { profileId: launchedStewardProfileId },
+              columns: { id: true },
+            })
+          : undefined;
+        await trackProcessLaunched(user.id, instanceId, {
+          process_type: parseComposedTemplateType(
+            isRecord(instanceData) ? instanceData.templateId : undefined,
+          ),
+          owner_profile_id: existingInstance.ownerProfileId,
+          organization_id: organization?.id,
+          phase_count: written.publishedPhases.length,
+          phase_kinds: written.publishedPhases.map(resolvePhaseKind),
+        });
+      })(),
     );
   }
 

@@ -1,11 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { ValidationError } from '../../utils';
 import {
   blankInstanceData,
   composeInstanceTemplate,
+  composedTemplateId,
+  parseComposedTemplateType,
 } from './composeInstanceTemplate';
-import type { CreateInstanceInput } from './schemas/createInstance';
+import {
+  type CreateInstanceInput,
+  PROCESS_TYPES,
+} from './schemas/createInstance';
 import { createInstanceDataFromTemplate } from './schemas/instanceData';
 import { isReviewPhase } from './utils/phaseSettings';
 
@@ -181,5 +187,23 @@ describe('blankInstanceData', () => {
     const blank = blankInstanceData({ ...pbIdeas, phases: [] });
 
     expect(blank.config?.hideBudget).toBe(false);
+  });
+});
+
+describe('parseComposedTemplateType', () => {
+  it('reads back the process type of every composed template id', () => {
+    for (const type of PROCESS_TYPES) {
+      expect(parseComposedTemplateType(composedTemplateId({ type }))).toBe(
+        type,
+      );
+    }
+  });
+
+  it('gives no type for a template id the wizard did not compose', () => {
+    expect(parseComposedTemplateType('composed:unknown')).toBeUndefined();
+    expect(parseComposedTemplateType('composed:')).toBeUndefined();
+    expect(parseComposedTemplateType(randomUUID())).toBeUndefined();
+    expect(parseComposedTemplateType(undefined)).toBeUndefined();
+    expect(parseComposedTemplateType(42)).toBeUndefined();
   });
 });

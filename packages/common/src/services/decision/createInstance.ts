@@ -1,4 +1,5 @@
 import { trackProcessCreated } from '@op/analytics';
+import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 
@@ -39,13 +40,24 @@ export const createInstance = async ({
   });
 
   if (profile.processInstance) {
+    const processId = profile.processInstance.id;
+    const { stewardProfileId } = creator;
     waitUntil(
-      trackProcessCreated(user.id, profile.processInstance.id, {
-        process_type: draft.type,
-        owner_profile_id: creator.ownerProfileId,
-        phase_count: draft.phases.length,
-        phase_kinds: draft.phases.map((phase) => phase.kind),
-      }),
+      (async () => {
+        const organization = stewardProfileId
+          ? await db.query.organizations.findFirst({
+              where: { profileId: stewardProfileId },
+              columns: { id: true },
+            })
+          : undefined;
+        await trackProcessCreated(user.id, processId, {
+          process_type: draft.type,
+          owner_profile_id: creator.ownerProfileId,
+          organization_id: organization?.id,
+          phase_count: draft.phases.length,
+          phase_kinds: draft.phases.map((phase) => phase.kind),
+        });
+      })(),
     );
   }
 

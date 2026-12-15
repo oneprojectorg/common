@@ -556,13 +556,20 @@ export async function trackAdminSetProcess(
   );
 }
 
+type ProcessFunnelProperties = {
+  owner_profile_id: string | null;
+  organization_id?: string;
+  phase_count: number;
+  phase_kinds: string[];
+};
+
 /**
  * Track when a user creates a decision process in the creation wizard
  */
 export async function trackProcessCreated(
   userId: string,
   processId: string,
-  additionalProps?: Record<string, unknown>,
+  additionalProps: ProcessFunnelProperties & { process_type: string },
 ): Promise<void> {
   await trackEventWithContext(
     userId,
@@ -598,7 +605,7 @@ export async function trackPhaseSaved(
 export async function trackProcessLaunched(
   userId: string,
   processId: string,
-  additionalProps?: Record<string, unknown>,
+  additionalProps: ProcessFunnelProperties & { process_type?: string },
 ): Promise<void> {
   await trackEventWithContext(
     userId,
