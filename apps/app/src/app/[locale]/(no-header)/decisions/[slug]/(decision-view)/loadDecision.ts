@@ -1,8 +1,7 @@
-import { getUser } from '@/utils/getUser';
-import { assertRealAccount } from '@/utils/walledGarden';
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { createClient } from '@op/api/serverClient';
 import { CommonError } from '@op/common';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
 export const loadDecision = cache(async (slug: string) => {
@@ -14,9 +13,7 @@ export const loadDecision = cache(async (slug: string) => {
   } catch (error) {
     const cause = error instanceof Error ? error.cause : null;
     if (cause instanceof CommonError && cause.statusCode === 403) {
-      // A 403 hides whether the decision exists; signing in may still grant access.
-      await assertRealAccount({ user: await getUser(), linkAnonymous: true });
-      forbidden();
+      return refuseDecisionViewer();
     }
     if (cause instanceof CommonError && cause.statusCode === 404) {
       notFound();

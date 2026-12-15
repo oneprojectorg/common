@@ -1,7 +1,8 @@
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { createClient } from '@op/api/serverClient';
 import { CommonError } from '@op/common';
 import { resolveReviewPhaseId, resolveReviewSettings } from '@op/common/client';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { ReviewLayout } from '@/components/decisions/Review/ReviewLayout';
@@ -28,7 +29,7 @@ interface ReviewerReviewProps {
  *   2. reviewer assigned in the current phase → their own review screen
  *   3. unassigned reviewer, the most recent review phase has open reviews →
  *      the summary screen, read-only
- *   4. anyone else           → forbidden()
+ *   4. anyone else           → refuseDecisionViewer()
  *
  * Once the instance advances past the review phase, a reviewer's own review is
  * reachable through its `/reviews/[assignmentId]` link, and this URL belongs to
@@ -51,7 +52,7 @@ export async function ProposalReviewsLayout({
       slug: decisionSlug,
     });
   } catch (error) {
-    interruptForCommonError(error);
+    await interruptForCommonError(error);
     throw error;
   }
 
@@ -74,7 +75,7 @@ export async function ProposalReviewsLayout({
   // phase — a stateless instance has no phase to review in.
   const phaseId = decisionProfile.processInstance.currentStateId;
   if (!phaseId) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   const canReadOpenReviews =
@@ -124,7 +125,7 @@ async function ReviewerReview({
 
     assignmentId = assignments[0]?.assignment.id;
   } catch (error) {
-    interruptForCommonError(error);
+    await interruptForCommonError(error);
     throw error;
   }
 
@@ -141,7 +142,7 @@ async function ReviewerReview({
     }
 
     // Neither admin nor a reviewer of this proposal.
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   return (
@@ -151,15 +152,15 @@ async function ReviewerReview({
 
 /**
  * Maps a tRPC failure to the interrupt both review layouts use. 401 joins 403 so
- * an anonymous SSR pass renders the forbidden screen instead of a 500.
+ * an anonymous SSR pass is refused instead of a 500.
  */
-function interruptForCommonError(error: unknown): void {
+async function interruptForCommonError(error: unknown): Promise<void> {
   const cause = error instanceof Error ? error.cause : null;
   if (!(cause instanceof CommonError)) {
     return;
   }
   if (cause.statusCode === 401 || cause.statusCode === 403) {
-    forbidden();
+    return refuseDecisionViewer();
   }
   if (cause.statusCode === 404 || cause.statusCode === 400) {
     notFound();

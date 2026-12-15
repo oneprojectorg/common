@@ -1,3 +1,4 @@
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import {
   HydrationBoundary,
   createServerUtils,
@@ -13,7 +14,7 @@ import {
   resolveReviewPhaseId,
   resolveReviewSettings,
 } from '@op/common/client';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { ReviewSummaryView } from './ReviewSummaryView';
 
@@ -36,7 +37,7 @@ export async function ReviewSummaryLayout({
   } catch (error) {
     const cause = error instanceof Error ? error.cause : null;
     if (cause instanceof CommonError && cause.statusCode === 403) {
-      forbidden();
+      return refuseDecisionViewer();
     }
     if (cause instanceof CommonError && cause.statusCode === 404) {
       notFound();
@@ -52,7 +53,7 @@ export async function ReviewSummaryLayout({
   const canReview = Boolean(decisionProfile.processInstance.access?.review);
 
   if (!isAdmin && !canReview) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   const instanceId = decisionProfile.processInstance.id;
@@ -76,7 +77,7 @@ export async function ReviewSummaryLayout({
           notFound();
         }
         if (cause instanceof CommonError && cause.statusCode === 403) {
-          forbidden();
+          return refuseDecisionViewer();
         }
         throw error;
       }
@@ -110,7 +111,7 @@ export async function ReviewSummaryLayout({
     .map((phase) => ({ id: phase.phaseId, name: phase.name ?? phase.phaseId }));
   // Mirrors the service's `canReadPhaseReviews`.
   if (!isAdmin && !reviewSettings.openReviews) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   // isReviewPhase guards the resolver's fallback, which returns the current

@@ -1,3 +1,4 @@
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import {
   HydrationBoundary,
   createServerUtils,
@@ -12,7 +13,7 @@ import {
   type ReviewSettings,
 } from '@op/common/client';
 import { SplitPane } from '@op/sense/SplitPane';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
 
@@ -73,7 +74,7 @@ export async function ReviewLayout({
       cause instanceof CommonError &&
       (cause.statusCode === 401 || cause.statusCode === 403)
     ) {
-      forbidden();
+      return refuseDecisionViewer();
     }
     if (cause instanceof CommonError && cause.statusCode === 404) {
       notFound();

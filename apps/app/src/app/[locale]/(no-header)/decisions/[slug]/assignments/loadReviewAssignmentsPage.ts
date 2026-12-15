@@ -1,7 +1,8 @@
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import type { DecisionAccess } from '@op/api/encoders';
 import { createClient } from '@op/api/serverClient';
 import { CommonError } from '@op/common';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 export interface ReviewAssignmentsPageContext {
   processInstanceId: string;
@@ -21,7 +22,7 @@ export async function loadReviewAssignmentsPage(
   try {
     decisionProfile = await client.decision.getDecisionBySlug({ slug });
   } catch (error) {
-    interruptForCommonError(error);
+    await interruptForCommonError(error);
     throw error;
   }
 
@@ -31,7 +32,7 @@ export async function loadReviewAssignmentsPage(
 
   const access = decisionProfile.processInstance.access;
   if (!access?.admin) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   const ownerSlug = decisionProfile.processInstance.owner?.slug;
@@ -42,7 +43,7 @@ export async function loadReviewAssignmentsPage(
   // A stateless instance has no phase to assign in.
   const phaseId = decisionProfile.processInstance.currentStateId;
   if (!phaseId) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   return {
@@ -53,14 +54,14 @@ export async function loadReviewAssignmentsPage(
   };
 }
 
-// 401 joins 403 so an anonymous SSR pass renders the forbidden screen, not a 500.
-function interruptForCommonError(error: unknown): void {
+// 401 joins 403 so an anonymous SSR pass is refused, not a 500.
+async function interruptForCommonError(error: unknown): Promise<void> {
   const cause = error instanceof Error ? error.cause : null;
   if (!(cause instanceof CommonError)) {
     return;
   }
   if (cause.statusCode === 401 || cause.statusCode === 403) {
-    forbidden();
+    return refuseDecisionViewer();
   }
   if (cause.statusCode === 404 || cause.statusCode === 400) {
     notFound();

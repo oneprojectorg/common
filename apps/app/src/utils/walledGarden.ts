@@ -1,7 +1,8 @@
 import type { CommonUser } from '@op/api/encoders';
-import { isSafeRedirectPath } from '@op/common/client';
 import { headers } from 'next/headers';
 import { forbidden, redirect } from 'next/navigation';
+
+import { getLoginHref } from './getLoginHref';
 
 /**
  * Returns a real account; redirects a session-less or anonymous caller to login
@@ -34,17 +35,12 @@ export async function assertRealAccount({
     requestHeaders.get('x-search') ?? ''
   }`;
 
-  const params = new URLSearchParams();
-  if (linkAnonymous && user?.isAnonymous) {
-    params.set('link', '1');
-  }
-  if (isSafeRedirectPath(attempted)) {
-    params.set('redirect', attempted);
-  }
-
-  const query = params.toString();
-
-  redirect(query ? `/login?${query}` : '/login');
+  redirect(
+    getLoginHref({
+      attempted,
+      linkMode: linkAnonymous && user?.isAnonymous === true,
+    }),
+  );
 }
 
 /**

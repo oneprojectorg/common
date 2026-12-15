@@ -1,7 +1,9 @@
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { ProcessStatus } from '@op/api/encoders';
 import { createClient } from '@op/api/serverClient';
+import { CommonError } from '@op/common';
 import type { Metadata } from 'next';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
 import { AppCalendarLocaleProvider } from '@/lib/i18n/AppCalendarLocaleProvider';
@@ -45,17 +47,26 @@ const EditDecisionPage = async ({
   const client = await createClient();
   const { slug, locale } = await params;
 
-  // Get the decision profile to find the instance ID
-  const decisionProfile = await client.decision.getDecisionBySlug({
-    slug,
-  });
+  let decisionProfile;
+  try {
+    decisionProfile = await client.decision.getDecisionBySlug({ slug });
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : null;
+    if (cause instanceof CommonError && cause.statusCode === 403) {
+      return refuseDecisionViewer();
+    }
+    if (cause instanceof CommonError && cause.statusCode === 404) {
+      notFound();
+    }
+    throw error;
+  }
 
   if (!decisionProfile?.processInstance) {
     notFound();
   }
 
   if (!decisionProfile.processInstance.access?.admin) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   const { processInstance } = decisionProfile;

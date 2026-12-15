@@ -110,6 +110,19 @@ test.describe('Unreadable decision — a viewer who could sign in', () => {
     expect(new URL(page.url()).searchParams.get('redirect')).toBe(unreadable);
   });
 
+  for (const subpage of ['/edit', '/assignments']) {
+    test(`logged out on ${subpage} → /login carrying that page back`, async ({
+      page,
+    }) => {
+      await page.goto(`${unreadable}${subpage}`);
+
+      await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15000 });
+      expect(new URL(page.url()).searchParams.get('redirect')).toBe(
+        `${unreadable}${subpage}`,
+      );
+    });
+  }
+
   // An anonymous visitor may already own an anon-submitted proposal, so they
   // get link mode — which keeps that content on the same auth user — rather
   // than the plain login panel.

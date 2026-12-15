@@ -1,7 +1,8 @@
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { createClient } from '@op/api/serverClient';
 import { CommonError } from '@op/common';
 import type { Metadata } from 'next';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
 
@@ -45,7 +46,7 @@ export async function generateMetadata({
     const cause = error instanceof Error ? error.cause : null;
     if (cause instanceof CommonError) {
       if (cause.statusCode === 401 || cause.statusCode === 403) {
-        forbidden();
+        return refuseDecisionViewer();
       }
       if (cause.statusCode === 404) {
         notFound();

@@ -1,5 +1,5 @@
 import { getUser } from '@/utils/getUser';
-import { forbidden } from 'next/navigation';
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { cache } from 'react';
 
 import { loadDecision } from './(decision-view)/loadDecision';
@@ -16,7 +16,7 @@ export const loadProcessAdmin = cache(async (slug: string) => {
     user.isAnonymous ||
     !decision.decisionProfile.processInstance.access?.admin
   ) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   return decision;
