@@ -234,6 +234,26 @@ A model-based test runs random sequences of service calls against the test datab
 
 A failure prints the shortest command sequence that fails, for example `[add(101),move(101 to -1)]`.
 
+### Generated Database State
+
+`decisionGraphArbitrary` in `testing/arbitraries/decisionGraph.ts` generates a graph of decisions and proposals. It uses `fc.entityGraph`. Each proposal refers to one decision, so every graph is valid. Ask only for the entities that the test needs:
+
+```ts
+// Proposals only: each proposal brings or shares a decision.
+decisionGraphArbitrary({
+  pool: { decision: { maxLength: 0 }, proposal: { minLength: 1 } },
+});
+
+// Narrow a field: every decision gets a budget of 700.
+decisionGraphArbitrary({
+  fields: { decision: { voting: fc.constant({ voterBudget: 700 }) } },
+});
+```
+
+Names and titles come from `userTextArbitrary`: words in any script, with emoji and single spaces. Do not use fixed names such as `'Proposal 1'` in a property. A fixed name never finds a bug in name storage.
+
+`materializeDecisionGraph({ graph, testData })` writes the graph to the test database through the service layer. It returns each decision's ballot key and the code of each proposal. `src/services/decision/sms/votingDecisionGraph.test.ts` is an example. Each run seeds whole decisions, so set a low `numRuns`.
+
 ### Settings
 
 `unitSetup.ts` and `setup.ts` call `configureFastCheck()` from `@op/vitest-config/fast-check`. Two environment variables change the fast-check defaults:
