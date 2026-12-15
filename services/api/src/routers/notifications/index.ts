@@ -1,10 +1,12 @@
 import {
   getActionNotificationCount,
+  getIndividualProfileId,
   getNotificationChannels,
   getUnreadNotificationCount,
   getUnseenNotificationCount,
   hasSeenProcessAnnouncement,
   listNotifications,
+  listOwnActivity,
   markAllNotificationsRead,
   markAllNotificationsSeen,
   markNotificationsRead,
@@ -13,7 +15,10 @@ import {
 import { PAGE_LIMIT, paginated } from '@op/common/client';
 import { z } from 'zod';
 
-import { notificationEncoder } from '../../encoders/notifications';
+import {
+  notificationEncoder,
+  ownActivityEncoder,
+} from '../../encoders/notifications';
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
 import { toNotificationItem } from './toNotificationItem';
 
@@ -45,6 +50,22 @@ export const notificationsRouter = router({
         next,
       };
     }),
+
+  ownActivity: networkAuthenticatedProcedure()
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(PAGE_LIMIT.max).optional(),
+        cursor: z.string().nullish(),
+      }),
+    )
+    .output(paginated(ownActivityEncoder))
+    .query(async ({ ctx, input }) =>
+      listOwnActivity({
+        profileId: await getIndividualProfileId(ctx.user.id),
+        limit: input.limit ?? PAGE_LIMIT.sm,
+        cursor: input.cursor,
+      }),
+    ),
 
   unreadCount: networkAuthenticatedProcedure()
     .output(z.object({ count: z.number().int() }))

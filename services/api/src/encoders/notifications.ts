@@ -2,6 +2,7 @@ import {
   COMMENT_POSTED,
   CONTENT_FLAGGED,
   DECISION_UPDATE_POSTED,
+  OWN_ACTIVITY_VERBS,
   PHASE_TRANSITIONED,
   PROPOSAL_ADVANCED,
   DECISION_JOINED,
@@ -178,3 +179,14 @@ export const notificationEncoder = z.discriminatedUnion('verb', [
 ]);
 
 export type NotificationEncoded = z.infer<typeof notificationEncoder>;
+
+export const ownActivityEncoder = z.object({
+  id: z.string(),
+  verb: z.enum(OWN_ACTIVITY_VERBS),
+  title: z.string(),
+  context: z.string().nullable(),
+  href: z.string().nullable(),
+  createdAt: z.string().nullable(),
+});
+
+export type OwnActivityEncoded = z.infer<typeof ownActivityEncoder>;
