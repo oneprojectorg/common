@@ -203,6 +203,7 @@ export const Events = {
     schema: z.object({
       assignmentId: z.string().uuid(),
       revisionRequestId: z.string().uuid(),
+      sourceProfileId: z.string().uuid(),
     }),
   },
   // Emitted from submitReview only; updateReview must not re-send it.
