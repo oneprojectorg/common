@@ -17,6 +17,7 @@ import {
   serviceRolePolicies,
   timestamps,
 } from '../../helpers';
+import { formSchemas } from './formSchemas.sql';
 import { processInstances } from './processInstances.sql';
 import { profiles } from './profiles.sql';
 import { proposalHistory } from './proposalHistory.sql';
@@ -236,6 +237,11 @@ export const proposalReviews = pgTable(
      */
     reviewedProposalHistoryId: uuid('reviewed_proposal_history_id'),
 
+    formSchemaId: uuid('form_schema_id').references(() => formSchemas.id, {
+      onUpdate: 'cascade',
+      onDelete: 'restrict',
+    }),
+
     ...timestamps,
   },
   (table) => [
@@ -256,6 +262,7 @@ export const proposalReviews = pgTable(
       .onDelete('set null'),
     unique('proposal_reviews_assignment_unique').on(table.assignmentId),
     index('proposal_reviews_process_state_idx').on(table.state),
+    index('proposal_reviews_form_schema_idx').on(table.formSchemaId),
   ],
 );
 
