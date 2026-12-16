@@ -17,6 +17,8 @@ import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import {
+  RUBRIC_FORM_SCHEMA_NAME,
+  assertRubricReadable,
   insertFormSchema,
   insertPhaseFormSchemaLink,
 } from './phaseFormSchemas';
@@ -55,6 +57,9 @@ import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate';
 
+type ProposalFormInput = Extract<PhaseFormSchemaInput, { type: 'proposal' }>;
+type ReviewFormInput = Extract<PhaseFormSchemaInput, { type: 'review' }>;
+
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline' | 'inviteOnly'> & {
@@ -90,11 +95,18 @@ export const updatePhase = async ({
       rulesPatch: 'Send the rule changes in rulesPatch alone',
     });
   }
-  const formSchema =
+  const { proposal: formSchema, review: rubric } =
     formSchemaUpdates === undefined
+      ? {}
+      : assertFormSchemasValid(formSchemaUpdates);
+  const patch =
+    data === undefined
       ? undefined
-      : assertSingleValidFormSchema(formSchemaUpdates);
-  const patch = data === undefined ? undefined : toPhaseDataPatch(phaseData);
+      : toPhaseDataPatch({
+          ...phaseData,
+          // The rubric lives in its form row; a save drops a blob rubric.
+          rubricTemplate: rubric === undefined ? undefined : null,
+        });
 
   // A proposal links to its categories through taxonomy terms matched by
   // label, so they exist before any participant can see the form.
@@ -131,6 +143,14 @@ export const updatePhase = async ({
           stored,
           formSchema,
         }));
+
+      await writePhaseRubricFormSchema({
+        tx,
+        phaseId,
+        processInstanceId,
+        stored,
+        rubric,
+      });
 
       const before = stored.phases.find((row) => row.id === phaseId);
       // Merged on the row read under the instance lock, so a rule saved since the client loaded stays.
@@ -229,31 +249,32 @@ export const updatePhase = async ({
   }
 
   if (saved) {
-    sendPhaseSaveEvents({ user, processInstanceId, saved, data });
+    sendPhaseSaveEvents({
+      user,
+      processInstanceId,
+      saved,
+      formSchemaTypes: getSavedFormSchemaTypes({ formSchema, rubric }),
+    });
   }
 
-  return { phase: result.phase, profile: result.profile };
+  // The loaded row carries the rubric of the review link.
+  return {
+    phase: saved ? { ...result.phase, data: saved.data } : result.phase,
+    profile: result.profile,
+  };
 };
 
 const sendPhaseSaveEvents = ({
   user,
   processInstanceId,
   saved,
-  data,
+  formSchemaTypes,
 }: {
   user: User;
   processInstanceId: string;
   saved: ProcessPhaseWithProfile;
-  data?: PhaseDataUpdate;
+  formSchemaTypes: SchemaRef['type'][];
 }): void => {
-  const formSchemaTypes: SchemaRef['type'][] = [];
-  if (data?.formSchemas !== undefined) {
-    formSchemaTypes.push('proposal');
-  }
-  if (data?.rubricTemplate != null) {
-    formSchemaTypes.push('review');
-  }
-
   waitUntil(
     trackPhaseSaved(user.id, processInstanceId, {
       phase_id: phaseIdOf(saved),
@@ -330,7 +351,7 @@ const withRankedChoicePipeline = ({
 };
 
 const toPhaseDataPatch = (
-  input: Omit<PhaseDataUpdate, 'formSchemas'>,
+  input: Omit<PhaseDataUpdate, 'formSchemas'> & { rubricTemplate?: null },
 ): { set: PhaseData; clear: ClearablePhaseField[] } => {
   const { headline, rubricTemplate, ...rest } = input;
 
@@ -345,23 +366,44 @@ const toPhaseDataPatch = (
   const set: PhaseData = {
     ...rest,
     ...(headline != null && { headline }),
-    ...(rubricTemplate != null && { rubricTemplate }),
   };
   assertPhaseSchemasCompile(set);
 
   return { set, clear };
 };
 
-const assertSingleValidFormSchema = (
+const assertFormSchemasValid = (
   formSchemaUpdates: PhaseFormSchemaInput[],
-): PhaseFormSchemaInput => {
-  const [formSchema, ...others] = formSchemaUpdates;
-  if (!formSchema || others.length > 0) {
-    throw new ValidationError('A phase supports only one form for now', {
-      formSchemas: 'Send exactly one form',
-    });
+): { proposal?: ProposalFormInput; review?: ReviewFormInput } => {
+  const [proposal, ...otherProposals] = formSchemaUpdates.filter(
+    (entry): entry is ProposalFormInput => entry.type === 'proposal',
+  );
+  const [review, ...otherReviews] = formSchemaUpdates.filter(
+    (entry): entry is ReviewFormInput => entry.type === 'review',
+  );
+  if (
+    formSchemaUpdates.length === 0 ||
+    otherProposals.length > 0 ||
+    otherReviews.length > 0
+  ) {
+    throw new ValidationError(
+      'A phase supports only one form of each type for now',
+      { formSchemas: 'Send at most one form of each type' },
+    );
   }
 
+  if (proposal) {
+    assertProposalFormValid(proposal);
+  }
+  if (review) {
+    assertRubricReadable(review.schema);
+    assertPhaseSchemasCompile({ rubricTemplate: review.schema });
+  }
+
+  return { proposal, review };
+};
+
+const assertProposalFormValid = (formSchema: ProposalFormInput): void => {
   assertPhaseSchemasCompile({ proposalTemplate: formSchema.schema });
 
   const { properties, required } = formSchema.schema;
@@ -373,9 +415,18 @@ const assertSingleValidFormSchema = (
       formSchemas: 'Keep the title field and make it required',
     });
   }
-
-  return formSchema;
 };
+
+const getSavedFormSchemaTypes = ({
+  formSchema,
+  rubric,
+}: {
+  formSchema?: ProposalFormInput;
+  rubric?: ReviewFormInput;
+}): SchemaRef['type'][] => [
+  ...(formSchema ? ['proposal' as const] : []),
+  ...(rubric ? ['review' as const] : []),
+];
 
 const writePhaseFormSchema = async ({
   tx,
@@ -388,7 +439,7 @@ const writePhaseFormSchema = async ({
   phaseId: string;
   processInstanceId: string;
   stored: { phases: ProcessPhaseWithProfile[]; status: string | null };
-  formSchema: PhaseFormSchemaInput;
+  formSchema: ProposalFormInput;
 }): Promise<string> => {
   const storedPhase = stored.phases.find(({ id }) => id === phaseId);
   const currentFormSchemaId = storedPhase
@@ -446,4 +497,90 @@ const writePhaseFormSchema = async ({
     throw new NotFoundError('Form schema', formSchema.id);
   }
   return updated.id;
+};
+
+/** Writes the rubric to the form row of the phase's `review` link, or to a new row and link. */
+const writePhaseRubricFormSchema = async ({
+  tx,
+  phaseId,
+  processInstanceId,
+  stored,
+  rubric,
+}: {
+  tx: TransactionType;
+  phaseId: string;
+  processInstanceId: string;
+  stored: { phases: ProcessPhaseWithProfile[] };
+  // Undefined when the save does not touch the rubric.
+  rubric?: ReviewFormInput;
+}): Promise<void> => {
+  if (rubric === undefined) {
+    return;
+  }
+  const storedPhase = stored.phases.find(({ id }) => id === phaseId);
+  if (!storedPhase) {
+    throw new NotFoundError('Phase', phaseId);
+  }
+  const currentFormSchemaId = getPhaseFormSchemaId({
+    phase: storedPhase,
+    type: 'review',
+  });
+
+  if (rubric.id !== undefined && rubric.id !== currentFormSchemaId) {
+    throw new ValidationError('The rubric does not belong to this phase', {
+      formSchemas: "Send the id of this phase's rubric, or no id",
+    });
+  }
+
+  if (currentFormSchemaId === null) {
+    const formSchemaId = await insertFormSchema({
+      tx,
+      processInstanceId,
+      name: rubric.name ?? RUBRIC_FORM_SCHEMA_NAME,
+      schema: rubric.schema,
+    });
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phaseId,
+      formSchemaId,
+      type: 'review',
+    });
+    return;
+  }
+
+  await updateRubricFormSchema({
+    tx,
+    formSchemaId: currentFormSchemaId,
+    processInstanceId,
+    rubric,
+  });
+};
+
+const updateRubricFormSchema = async ({
+  tx,
+  formSchemaId,
+  processInstanceId,
+  rubric,
+}: {
+  tx: TransactionType;
+  formSchemaId: string;
+  processInstanceId: string;
+  rubric: ReviewFormInput;
+}): Promise<void> => {
+  const [updated] = await tx
+    .update(formSchemas)
+    .set({
+      schema: rubric.schema,
+      ...(rubric.name !== undefined && { name: rubric.name }),
+    })
+    .where(
+      and(
+        eq(formSchemas.id, formSchemaId),
+        eq(formSchemas.processInstanceId, processInstanceId),
+      ),
+    )
+    .returning({ id: formSchemas.id });
+  if (!updated) {
+    throw new NotFoundError('Form schema', formSchemaId);
+  }
 };

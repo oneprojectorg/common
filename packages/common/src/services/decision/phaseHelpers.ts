@@ -9,6 +9,7 @@ import {
 import {
   EntityType,
   type ProcessPhase,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   processPhases,
@@ -23,6 +24,7 @@ import { schemaRefSchema } from '../../schemaMapping/schema';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
+import { getFormSchemaTemplates } from './resolveProposalTemplate';
 import { schemaValidator } from './schemaValidator';
 import {
   type PhaseFormSchemaLink,
@@ -34,6 +36,8 @@ import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
 } from './schemas/phaseName';
+import type { RubricTemplateSchema } from './types';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import {
   CURRENT_PHASE_MISSING,
   CURRENT_PHASE_UNDELETABLE,
@@ -637,22 +641,61 @@ const listPhaseRowsByInstance = async ({
     ]);
   }
 
+  // A rubric has the shape of a proposal template.
+  const rubricsById = await getFormSchemaTemplates(
+    links
+      .filter(({ type }) => type === ProcessPhaseFormSchemaType.REVIEW)
+      .map(({ formSchemaId }) => formSchemaId),
+    db,
+  );
+
   for (const { processInstanceId, data, ...phase } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
+    const formSchemas = (linksByPhase.get(phase.id) ?? []).map(
+      ({ formSchemaId, type }) => ({
+        id: formSchemaId,
+        type: schemaRefSchema.shape.type.parse(type),
+      }),
+    );
     phases.push({
       ...phase,
-      data: toPhaseRowData(data),
-      formSchemas: (linksByPhase.get(phase.id) ?? []).map(
-        ({ formSchemaId, type }) => ({
-          id: formSchemaId,
-          type: schemaRefSchema.shape.type.parse(type),
-        }),
-      ),
+      data: withLinkedRubric({
+        data: toPhaseRowData(data),
+        formSchemas,
+        rubricsById,
+      }),
+      formSchemas,
     });
     phasesByInstance.set(processInstanceId, phases);
   }
 
   return phasesByInstance;
+};
+
+// The review link wins. Temporary: a phase with no link reads the rubric its
+// row stores until the rubric backfill has run.
+const withLinkedRubric = ({
+  data,
+  formSchemas,
+  rubricsById,
+}: {
+  data: PhaseRowData;
+  formSchemas: PhaseFormSchemaLink[];
+  rubricsById: ReadonlyMap<string, RubricTemplateSchema>;
+}): PhaseRowData => {
+  const formSchemaId = getPhaseFormSchemaId({
+    phase: { formSchemas },
+    type: 'review',
+  });
+  if (formSchemaId === null) {
+    return data;
+  }
+
+  const rubricTemplate = rubricsById.get(formSchemaId);
+  if (!rubricTemplate) {
+    throw new NotFoundError('Form schema', formSchemaId);
+  }
+  return { ...data, rubricTemplate };
 };
 
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>

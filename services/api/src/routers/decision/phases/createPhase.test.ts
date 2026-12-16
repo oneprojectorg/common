@@ -315,7 +315,7 @@ describe.concurrent('createPhase', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('accepts a null headline and rubric and stores neither', async ({
+  it('accepts a null headline and stores no headline', async ({
     task,
     onTestFinished,
   }) => {
@@ -331,7 +331,6 @@ describe.concurrent('createPhase', () => {
       data: {
         description: 'Pitch an idea',
         headline: null,
-        rubricTemplate: null,
       },
     });
 
@@ -608,6 +607,42 @@ describe.concurrent('createPhase', () => {
       expect(await loadPhaseFormLinks(added.id)).toEqual([
         { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
       ]);
+    });
+
+    it('drops a sent rubric: the phase gets no rubric row, no review link and no rubric in its data', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      // In a variable: the input type no longer has this key.
+      const data = {
+        rules: { proposals: { submit: true } },
+        rubricTemplate: RUBRIC_TEMPLATE,
+      };
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 2,
+        data,
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const [proposalRow, ...otherRows] = await loadFormRows(instanceId);
+      expect(proposalRow?.name).toBe('Proposal');
+      expect(otherRows).toEqual([]);
+      expect(await loadPhaseFormLinks(added.id)).toEqual([
+        {
+          formSchemaId: proposalRow?.id,
+          type: ProcessPhaseFormSchemaType.PROPOSAL,
+        },
+      ]);
+      expect(await loadPhaseData(added.id)).not.toHaveProperty(
+        'rubricTemplate',
+      );
     });
 
     it('gives a phase that collects no proposals no row', async ({
@@ -951,6 +986,13 @@ const expectRejectedAndNothingWritten = async (
   ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
 
   await expectNoProfileNamed(name);
+};
+
+const RUBRIC_TEMPLATE = {
+  type: 'object' as const,
+  properties: {
+    score: { type: 'integer' as const, minimum: 1, maximum: 5 },
+  },
 };
 
 const loadFormRows = (processInstanceId: string) =>

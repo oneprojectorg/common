@@ -227,6 +227,41 @@ describe.concurrent('listProposalExportRows', () => {
     ]);
   });
 
+  it('reads the rubric of a phase that holds it only as a form row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const context = await testData.createContext();
+    const instanceId = context.instance.instance.id;
+    await testData.setPhaseRubricForm(instanceId, 'review', rubric);
+    const { assignment, proposal } = await testData.createReviewAssignment({
+      context,
+      phaseId: 'review',
+    });
+    await createProposalReview({
+      assignmentId: assignment.id,
+      state: ProposalReviewState.SUBMITTED,
+      submittedAt: '2026-02-01T10:00:00.000Z',
+      reviewData: {
+        answers: { feasible: 'no', topic: 'Roads' },
+        rationales: {},
+      },
+    });
+
+    const result = await listProposalExportRows({
+      processInstanceId: instanceId,
+      proposals: [toProposalForExport(proposal)],
+    });
+
+    expect(summarizePhases(result)).toEqual([
+      { phaseId: 'review', fieldKeys: ['feasible', 'topic'] },
+    ]);
+    expect(result.rows[0]?.reviews.map(({ answers }) => answers)).toEqual([
+      { feasible: 'no', topic: 'Roads' },
+    ]);
+  });
+
   it('reads each source as a full proposal, also when the instance has moved on from the phase it was listed in', async ({
     task,
     onTestFinished,

@@ -2,7 +2,7 @@ import { logger } from '@op/logging';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { NotFoundError, UnauthorizedError } from '../../utils';
+import { ConflictError, NotFoundError, UnauthorizedError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { getCachedInstance } from './getCachedInstance';
 import { resolvePhases } from './instancePhases';
@@ -74,7 +74,11 @@ export const getInstance = async ({ instanceId, user }: GetInstanceInput) => {
       inboundTransitionId: manualSelectionStatus.inboundTransitionId,
     };
   } catch (error) {
-    if (error instanceof NotFoundError || error instanceof UnauthorizedError) {
+    if (
+      error instanceof NotFoundError ||
+      error instanceof UnauthorizedError ||
+      error instanceof ConflictError
+    ) {
       throw error;
     }
     logger.error('Error fetching process instance', { error });

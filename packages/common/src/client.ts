@@ -28,6 +28,7 @@ export {
 export {
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
+  phaseFormSchemaSchema,
   type GetPhaseFormSchemasInput,
   type PhaseFormSchemaInput,
 } from './services/decision/schemas/phaseFormSchemas';

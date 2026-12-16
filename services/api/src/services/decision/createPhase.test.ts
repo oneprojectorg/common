@@ -98,50 +98,6 @@ describe.concurrent('createPhase', () => {
     });
   });
 
-  it('ignores a passed proposalTemplate and stores the rest of the data', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, user, testData } = await setup(task, onTestFinished);
-
-    const { phase, profile } = await createPhase({
-      user,
-      processInstanceId: instanceId,
-      name: 'Submissions',
-      sortOrder: 0,
-      data: {
-        description: 'Pitch an idea',
-        proposalTemplate: { type: 'object', minProperties: -1 },
-      },
-    });
-    testData.trackProfileForCleanup(profile.id);
-
-    const stored = (await loadPhaseRows(instanceId)).find(
-      ({ id }) => id === phase.id,
-    );
-    expect(stored?.data).toEqual({ description: 'Pitch an idea' });
-  });
-
-  it('rejects an invalid rubric template and writes nothing', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, user } = await setup(task, onTestFinished);
-
-    const name = `Nameless ${randomUUID()}`;
-    await expect(
-      createPhase({
-        user,
-        processInstanceId: instanceId,
-        name,
-        sortOrder: 0,
-        data: { rubricTemplate: { type: 'object', minProperties: -1 } },
-      }),
-    ).rejects.toThrow(ValidationError);
-
-    await expectNoProfileNamed(name);
-  });
-
   it('stores settings that match the settings schema beside them', async ({
     task,
     onTestFinished,

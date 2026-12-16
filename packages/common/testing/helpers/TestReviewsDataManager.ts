@@ -1,11 +1,14 @@
 import { db } from '@op/db/client';
 import {
+  ProcessPhaseFormSchemaType,
   ProposalRelationshipType,
   ProposalReviewAssignmentStatus,
   ProposalReviewState,
   attachments,
+  formSchemas,
   objectsInStorage,
   processInstances,
+  processPhaseFormSchemas,
   proposalAttachments,
   proposalRelationships,
 } from '@op/db/schema';
@@ -16,6 +19,7 @@ import {
   assertInstancePhase,
   invalidateDecisionInstance,
 } from '../../src/services/decision';
+import { phaseIdOf } from '../../src/services/decision/phaseHelpers';
 import {
   createInstanceMember as coreCreateInstanceMember,
   grantInstanceReviewerRole,
@@ -29,7 +33,7 @@ import {
 } from '../data/review-data';
 import { supabaseTestAdminClient } from '../supabase';
 import { TestDecisionsDataManager } from './TestDecisionsDataManager';
-import { syncPhaseRows } from './phaseRowFixtures';
+import { loadPhaseRows, syncPhaseRows } from './phaseRowFixtures';
 
 type DecisionProcessSchema = NonNullable<
   Parameters<TestDecisionsDataManager['createDecisionSetup']>[0]
@@ -363,6 +367,37 @@ export class TestReviewsDataManager {
       })
       .where(eq(processInstances.id, instanceId));
     await syncPhaseRows(instanceId, phases);
+  }
+
+  /** Saves a phase rubric as a form row and a `review` link, as `updatePhase` stores it. */
+  async setPhaseRubricForm(
+    instanceId: string,
+    phaseId: string,
+    rubricTemplate: RubricTemplateSchema,
+  ) {
+    const row = (await loadPhaseRows(instanceId)).find(
+      (phase) => phaseIdOf(phase) === phaseId,
+    );
+    if (!row) {
+      throw new Error(`Phase ${phaseId} has no row on instance ${instanceId}`);
+    }
+    const [form] = await db
+      .insert(formSchemas)
+      .values({
+        processInstanceId: instanceId,
+        name: 'Rubric',
+        schema: rubricTemplate,
+      })
+      .returning({ id: formSchemas.id });
+    if (!form) {
+      throw new Error('Form schema insert returned no row');
+    }
+    await db.insert(processPhaseFormSchemas).values({
+      processPhaseId: row.id,
+      formSchemaId: form.id,
+      type: ProcessPhaseFormSchemaType.REVIEW,
+    });
+    await invalidateDecisionInstance(instanceId);
   }
 
   /** Creates a single review assignment and the minimum related data it needs. */

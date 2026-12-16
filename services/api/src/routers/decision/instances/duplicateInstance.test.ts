@@ -14,14 +14,17 @@ import {
   processInstances,
   users,
 } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
   entrySchema,
+  getPhaseRowId,
   instanceTemplate,
   loadPhaseFormLinks,
   setStalePhaseFormKey,
+  setStalePhaseRubric,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -57,6 +60,13 @@ const ALL_INCLUDED = {
   reviewSettings: true,
   reviewRubric: true,
   roles: true,
+};
+
+const PHASE_RUBRIC = {
+  type: 'object' as const,
+  properties: {
+    viability: { type: 'integer' as const, title: 'Viability' },
+  },
 };
 
 const NONE_INCLUDED = {
@@ -232,6 +242,7 @@ describe.concurrent('duplicateInstance', () => {
         data: {
           formSchemas: [
             {
+              type: 'proposal',
               id: firstFormId,
               name: 'Grant application',
               schema: instanceTemplate,
@@ -254,7 +265,11 @@ describe.concurrent('duplicateInstance', () => {
       }
       await draft.caller.decision.updatePhase({
         phaseId: second.id,
-        data: { formSchemas: [{ id: secondFormId, schema: entrySchema }] },
+        data: {
+          formSchemas: [
+            { type: 'proposal', id: secondFormId, schema: entrySchema },
+          ],
+        },
       });
       const sourceForms = await loadForms(instanceId);
       return { ...draft, firstFormId, sourceForms };
@@ -312,6 +327,159 @@ describe.concurrent('duplicateInstance', () => {
         expect(sourceIds).not.toContain(id);
       }
       expect(await loadForms(created.processInstance.id)).toEqual(sourceForms);
+    });
+
+    it.for([
+      {
+        label: 'a form row, with phases included',
+        source: 'row' as const,
+        excluded: {},
+      },
+      {
+        label: 'a form row, with phases not included',
+        source: 'row' as const,
+        excluded: { phases: false },
+      },
+      {
+        label: 'the phase data only',
+        source: 'blob' as const,
+        excluded: {},
+      },
+    ])(
+      "copies a phase rubric the source holds in $label into a form row and review link of the copy's own, and leaves the source alone",
+      async ({ source, excluded }, { task, onTestFinished }) => {
+        const { created, caller, testData } = await setupSourceWithForms(
+          task,
+          onTestFinished,
+        );
+        const instanceId = created.processInstance.id;
+        const [sourceFirst] = await loadPhaseRows(instanceId);
+        if (!sourceFirst) {
+          throw new Error('The source has no phase rows');
+        }
+        if (source === 'row') {
+          await caller.decision.updatePhase({
+            phaseId: sourceFirst.id,
+            data: { formSchemas: [{ type: 'review', schema: PHASE_RUBRIC }] },
+          });
+        } else {
+          await setStalePhaseRubric({
+            instanceId,
+            phaseId: sourceFirst.data.phaseId ?? sourceFirst.slug,
+            rubricTemplate: PHASE_RUBRIC,
+          });
+        }
+        const sourceForms = await loadForms(instanceId);
+        const sourceLinks = await loadPhaseFormLinks(sourceFirst.id);
+
+        const duplicate = await caller.decision.duplicateInstance({
+          instanceId,
+          name: `Duplicate of ${created.name}`,
+          include: { ...ALL_INCLUDED, ...excluded },
+        });
+        testData.trackProfileForCleanup(duplicate.id);
+
+        const [rows, copyForms] = await Promise.all([
+          loadPhaseRows(duplicate.processInstance.id),
+          loadForms(duplicate.processInstance.id),
+        ]);
+        const [copyFirst, copySecond] = rows;
+        const reviewLinks = (copyFirst?.formSchemas ?? []).filter(
+          ({ type }) => type === 'review',
+        );
+        expect(reviewLinks).toHaveLength(1);
+        expect(
+          copyForms.find(({ id }) => id === reviewLinks[0]?.id),
+        ).toMatchObject({ name: 'Rubric', schema: PHASE_RUBRIC });
+        expect(copyFirst?.data.rubricTemplate).toEqual(PHASE_RUBRIC);
+        expect(
+          copySecond?.formSchemas.filter(({ type }) => type === 'review'),
+        ).toEqual([]);
+        const storedCopyFirst = await db.query.processPhases.findFirst({
+          where: { id: copyFirst?.id },
+          columns: { data: true },
+        });
+        expect(storedCopyFirst?.data).not.toHaveProperty('rubricTemplate');
+        const { instanceData: copyData } = await loadInstanceData(
+          duplicate.processInstance.id,
+        );
+        expect(JSON.stringify(copyData)).not.toContain('Viability');
+        const sourceIds = sourceForms.map(({ id }) => id);
+        for (const { id } of copyForms) {
+          expect(sourceIds).not.toContain(id);
+        }
+        expect(await loadForms(instanceId)).toEqual(sourceForms);
+        expect(await loadPhaseFormLinks(sourceFirst.id)).toEqual(sourceLinks);
+      },
+    );
+
+    it('gives the copy no rubric row when the review rubric is not included', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { created, caller, testData } = await setupSourceWithForms(
+        task,
+        onTestFinished,
+      );
+      const instanceId = created.processInstance.id;
+      const [sourceFirst] = await loadPhaseRows(instanceId);
+      if (!sourceFirst) {
+        throw new Error('The source has no phase rows');
+      }
+      await caller.decision.updatePhase({
+        phaseId: sourceFirst.id,
+        data: { formSchemas: [{ type: 'review', schema: PHASE_RUBRIC }] },
+      });
+
+      const duplicate = await caller.decision.duplicateInstance({
+        instanceId,
+        name: `Duplicate of ${created.name}`,
+        include: { ...ALL_INCLUDED, reviewRubric: false },
+      });
+      testData.trackProfileForCleanup(duplicate.id);
+
+      const rows = await loadPhaseRows(duplicate.processInstance.id);
+      expect(
+        rows.flatMap(({ formSchemas }) =>
+          formSchemas.filter(({ type }) => type === 'review'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('refuses to copy a phase rubric the loader could not read back, and creates no decision', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { created, caller } = await setupSourceWithForms(
+        task,
+        onTestFinished,
+      );
+      const instanceId = created.processInstance.id;
+      const [sourceFirst] = await loadPhaseRows(instanceId);
+      if (!sourceFirst) {
+        throw new Error('The source has no phase rows');
+      }
+      await setStalePhaseRubric({
+        instanceId,
+        phaseId: sourceFirst.data.phaseId ?? sourceFirst.slug,
+        rubricTemplate: { ...PHASE_RUBRIC, 'x-field-order': null },
+      });
+      const name = `Duplicate of ${created.name} ${randomUUID()}`;
+
+      await expect(
+        caller.decision.duplicateInstance({
+          instanceId,
+          name,
+          include: ALL_INCLUDED,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+      expect(
+        await db.query.processInstances.findMany({
+          where: { name },
+          columns: { id: true },
+        }),
+      ).toEqual([]);
     });
 
     it('gives no form to the copy of a source phase row that holds only a leftover pointer', async ({
@@ -734,9 +902,12 @@ describe.concurrent('duplicateInstance', () => {
         viability: { type: 'integer' as const, title: 'Viability' },
       },
     };
-    await caller.decision.updateDecisionInstance({
-      instanceId: source.processInstance.id,
-      phases: [{ phaseId: 'submission', rubricTemplate: phaseRubric }],
+    await caller.decision.updatePhase({
+      phaseId: await getPhaseRowId({
+        instanceId: source.processInstance.id,
+        phaseId: 'submission',
+      }),
+      data: { formSchemas: [{ type: 'review', schema: phaseRubric }] },
     });
 
     const fullCopy = await caller.decision.duplicateInstance({
@@ -746,12 +917,10 @@ describe.concurrent('duplicateInstance', () => {
     });
     testData.trackProfileForCleanup(fullCopy.id);
 
-    const fullInstance = await db.query.processInstances.findFirst({
-      where: { id: fullCopy.processInstance.id },
-    });
-    const fullData = fullInstance!.instanceData as DecisionInstanceData;
+    const fullPhases = await loadPhaseRows(fullCopy.processInstance.id);
     expect(
-      fullData.phases.find((p) => p.phaseId === 'submission')?.rubricTemplate,
+      fullPhases.find((p) => (p.data.phaseId ?? p.slug) === 'submission')?.data
+        .rubricTemplate,
     ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
 
     // Minimal-phase branch: identity-only phases still carry the rubric.
@@ -762,17 +931,13 @@ describe.concurrent('duplicateInstance', () => {
     });
     testData.trackProfileForCleanup(minimalCopy.id);
 
-    const minimalInstance = await db.query.processInstances.findFirst({
-      where: { id: minimalCopy.processInstance.id },
-    });
-    const minimalData = minimalInstance!.instanceData as DecisionInstanceData;
-    const minimalPhase = minimalData.phases.find(
-      (p) => p.phaseId === 'submission',
-    );
-    expect(minimalPhase?.rubricTemplate).toMatchObject({
+    const minimalPhase = (
+      await loadPhaseRows(minimalCopy.processInstance.id)
+    ).find((p) => (p.data.phaseId ?? p.slug) === 'submission');
+    expect(minimalPhase?.data.rubricTemplate).toMatchObject({
       properties: { viability: { title: 'Viability' } },
     });
-    expect(minimalPhase?.rules).toBeUndefined();
+    expect(minimalPhase?.data.rules).toBeUndefined();
   });
 
   it('should not copy phase-level rubric templates when include.reviewRubric is false', async ({
@@ -785,19 +950,24 @@ describe.concurrent('duplicateInstance', () => {
       task.id,
     );
 
-    await caller.decision.updateDecisionInstance({
-      instanceId: source.processInstance.id,
-      phases: [
-        {
-          phaseId: 'submission',
-          rubricTemplate: {
-            type: 'object',
-            properties: {
-              viability: { type: 'integer', title: 'Viability' },
+    await caller.decision.updatePhase({
+      phaseId: await getPhaseRowId({
+        instanceId: source.processInstance.id,
+        phaseId: 'submission',
+      }),
+      data: {
+        formSchemas: [
+          {
+            type: 'review',
+            schema: {
+              type: 'object',
+              properties: {
+                viability: { type: 'integer', title: 'Viability' },
+              },
             },
           },
-        },
-      ],
+        ],
+      },
     });
 
     const duplicate = await caller.decision.duplicateInstance({

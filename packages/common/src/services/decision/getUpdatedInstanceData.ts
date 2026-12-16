@@ -162,17 +162,9 @@ function mergePhases(
       ...(phase.startDate !== undefined && { startDate: phase.startDate }),
       ...(phase.endDate !== undefined && { endDate: phase.endDate }),
       ...(phase.settings !== undefined && { settings: phase.settings }),
-      ...(phase.rubricTemplate != null && {
-        rubricTemplate: phase.rubricTemplate,
-      }),
     };
 
-    // `null` clears the phase rubric (falls back to the instance-level template).
-    if (phase.rubricTemplate === null) {
-      delete merged.rubricTemplate;
-    }
-
-    // Same for the headline, and a legacy `''` on the stored phase clears with it.
+    // `null` clears the headline, and a legacy `''` on the stored phase clears with it.
     if (phase.headline === null || isBlankHeadline(merged.headline)) {
       delete merged.headline;
     }

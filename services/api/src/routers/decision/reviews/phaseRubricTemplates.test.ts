@@ -2,7 +2,6 @@ import { mockCollab } from '@op/collab/testing';
 import {
   type DecisionSchemaDefinition,
   type RubricTemplateSchema,
-  getPhases,
 } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
@@ -15,6 +14,7 @@ import { db } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { loadPhaseRows } from '../../../test/helpers/phaseTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -152,7 +152,129 @@ async function createTwoRubricContext(testData: TestReviewsDataManager) {
   return context;
 }
 
+/**
+ * As {@link createTwoRubricContext}, but the feasibility rubric is saved
+ * through `updatePhase`, so it exists only as a form row and a review link.
+ */
+async function createFormRowRubricContext(testData: TestReviewsDataManager) {
+  const context = await testData.createContext({
+    processSchema: twoReviewPhaseSchema,
+  });
+  const instanceId = context.instance.instance.id;
+  await testData.setRubricTemplate(context, instanceRubric);
+  const feasibility = (await loadPhaseRows(instanceId)).find(
+    (phase) => (phase.data.phaseId ?? phase.slug) === FEASIBILITY_PHASE,
+  );
+  if (!feasibility) {
+    throw new Error('The feasibility phase has no row');
+  }
+  const adminCaller = await createAuthenticatedCaller(
+    context.defaultReviewer.email,
+  );
+  await adminCaller.decision.updatePhase({
+    phaseId: feasibility.id,
+    data: { formSchemas: [{ type: 'review', schema: feasibilityRubric }] },
+  });
+  await testData.setCurrentPhase(instanceId, COMMUNITY_PHASE);
+  return { context, adminCaller, feasibilityRowId: feasibility.id };
+}
+
 describe.concurrent('per-phase rubric templates', () => {
+  it('reads a phase rubric that exists only as a form row in the review context, a draft save and a submit', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const { context, feasibilityRowId } =
+      await createFormRowRubricContext(testData);
+    const storedRow = await db.query.processPhases.findFirst({
+      where: { id: feasibilityRowId },
+      columns: { data: true },
+    });
+    expect(storedRow?.data).not.toHaveProperty('rubricTemplate');
+
+    const scenario = await testData.createReviewAssignment({
+      context,
+      title: 'Form row rubric',
+      phaseId: FEASIBILITY_PHASE,
+    });
+    await testData.setCurrentPhase(
+      context.instance.instance.id,
+      FEASIBILITY_PHASE,
+    );
+    seedMockCollab(scenario.proposal);
+    const reviewerCaller = await createAuthenticatedCaller(
+      scenario.reviewer.email,
+    );
+
+    const assignment = await reviewerCaller.decision.getReviewAssignment({
+      assignmentId: scenario.assignment.id,
+    });
+    expect(assignment.rubricTemplate).toEqual(feasibilityRubric);
+
+    await reviewerCaller.decision.saveReviewDraft({
+      assignmentId: scenario.assignment.id,
+      reviewData: { answers: { viability: 1 }, rationales: {} },
+    });
+    await expect(
+      reviewerCaller.decision.submitReview({
+        assignmentId: scenario.assignment.id,
+        reviewData: { answers: { impact: 3 }, rationales: {} },
+      }),
+    ).rejects.toThrow('Rubric validation failed');
+    const submitted = await reviewerCaller.decision.submitReview({
+      assignmentId: scenario.assignment.id,
+      reviewData: { answers: { viability: 2 }, rationales: {} },
+    });
+    expect(submitted.state).toBe(ProposalReviewState.SUBMITTED);
+  });
+
+  it('scores aggregates and lists assignments against a phase rubric that exists only as a form row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const { context, adminCaller } = await createFormRowRubricContext(testData);
+    const instanceId = context.instance.instance.id;
+
+    const scenario = await testData.createReviewAssignment({
+      context,
+      title: 'Form row rubric aggregates',
+      phaseId: FEASIBILITY_PHASE,
+    });
+    await testData.setCurrentPhase(instanceId, COMMUNITY_PHASE);
+    await createProposalReview({
+      assignmentId: scenario.assignment.id,
+      state: ProposalReviewState.SUBMITTED,
+      reviewData: { answers: { viability: 3 }, rationales: {} },
+      submittedAt: new Date().toISOString(),
+    });
+
+    const aggregates =
+      await adminCaller.decision.getProposalWithReviewAggregates({
+        processInstanceId: instanceId,
+        proposalId: scenario.proposal.id,
+        phaseId: FEASIBILITY_PHASE,
+      });
+    expect(aggregates.rubricTemplate).toEqual(feasibilityRubric);
+    expect(aggregates.aggregates.averageScore).toBe(3);
+
+    const list = await adminCaller.decision.listWithReviewAggregates({
+      processInstanceId: instanceId,
+      phaseId: FEASIBILITY_PHASE,
+    });
+    expect(list.rubricTemplate).toEqual(feasibilityRubric);
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      scenario.reviewer.email,
+    );
+    const assignments = await reviewerCaller.decision.listReviewAssignments({
+      processInstanceId: instanceId,
+      phaseId: FEASIBILITY_PHASE,
+    });
+    expect(assignments.items[0]?.rubricTemplate).toEqual(feasibilityRubric);
+  });
+
   it('resolves the assignment-phase rubric in the review assignment context', async ({
     task,
     onTestFinished,
@@ -451,93 +573,6 @@ describe.concurrent('per-phase rubric templates', () => {
       reviewData: { answers: { viability: 3 }, rationales: {} },
     });
     expect(updated.reviewData.answers).toEqual({ viability: 3 });
-  });
-
-  it('sets, validates, and clears a phase rubric through updateDecisionInstance', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestReviewsDataManager(task.id, onTestFinished);
-    const context = await testData.createContext({
-      processSchema: twoReviewPhaseSchema,
-    });
-    const instanceId = context.instance.instance.id;
-    await testData.setRubricTemplate(context, instanceRubric);
-
-    const adminCaller = await createAuthenticatedCaller(
-      context.defaultReviewer.email,
-    );
-
-    const currentPhases = async () => {
-      const row = await db.query.processInstances.findFirst({
-        where: { id: instanceId },
-        columns: { id: true, instanceData: true },
-      });
-      if (!row) {
-        throw new Error(`Instance ${instanceId} not found`);
-      }
-      return getPhases({ instance: row });
-    };
-    const phaseIds = (await currentPhases()).map((p) => p.phaseId);
-
-    // An invalid phase rubric (uncompilable regex pattern) is rejected
-    // before anything persists.
-    const uncompilableRubric: RubricTemplateSchema = {
-      type: 'object',
-      properties: { broken: { type: 'string', pattern: '[' } },
-    };
-    await expect(
-      adminCaller.decision.updateDecisionInstance({
-        instanceId,
-        phases: phaseIds.map((phaseId) =>
-          phaseId === FEASIBILITY_PHASE
-            ? { phaseId, rubricTemplate: uncompilableRubric }
-            : { phaseId },
-        ),
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-
-    // Set the feasibility phase's rubric; other phases stay untouched.
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      phases: phaseIds.map((phaseId) =>
-        phaseId === FEASIBILITY_PHASE
-          ? { phaseId, rubricTemplate: feasibilityRubric }
-          : { phaseId },
-      ),
-    });
-
-    let phases = await currentPhases();
-    expect(
-      phases.find((p) => p.phaseId === FEASIBILITY_PHASE)?.rubricTemplate,
-    ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
-    expect(
-      phases.find((p) => p.phaseId === COMMUNITY_PHASE)?.rubricTemplate,
-    ).toBeUndefined();
-
-    // An update that doesn't mention rubricTemplate leaves it in place.
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      phases: phaseIds.map((phaseId) => ({ phaseId, name: `n-${phaseId}` })),
-    });
-    phases = await currentPhases();
-    expect(
-      phases.find((p) => p.phaseId === FEASIBILITY_PHASE)?.rubricTemplate,
-    ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
-
-    // `null` clears the phase rubric — back to the instance-level fallback.
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      phases: phaseIds.map((phaseId) =>
-        phaseId === FEASIBILITY_PHASE
-          ? { phaseId, rubricTemplate: null }
-          : { phaseId },
-      ),
-    });
-    phases = await currentPhases();
-    expect(
-      phases.find((p) => p.phaseId === FEASIBILITY_PHASE)?.rubricTemplate,
-    ).toBeUndefined();
   });
 
   it('uses the instance rubric for every phase when none carries its own', async ({

@@ -9,10 +9,10 @@ import {
   REVIEWS_SCOPES,
   checkpointVersionSchema,
   developPlaceholderSchema,
-  getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
   phaseFormSchemaInputSchema,
+  phaseFormSchemaSchema,
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
@@ -32,7 +32,6 @@ import {
   ProposalStatus,
   Visibility,
   decisionProcesses,
-  formSchemas,
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
@@ -657,8 +656,9 @@ export const createInstanceFromTemplateInputSchema = z.object({
 
 /** Input schema for phase overrides with datetime validation */
 const instancePhaseDataInputEncoder = instancePhaseDataEncoder
-  // Only updatePhase sets it: a save of whole phases would write back a stale flag.
-  .omit({ inviteOnly: true })
+  // Only updatePhase sets inviteOnly: a save of whole phases would write back a stale flag.
+  // A rubric is a form row, not phase data.
+  .omit({ inviteOnly: true, rubricTemplate: true })
   .extend({
     name: phaseNameInputSchema.optional(),
     startDate: z.string().datetime({ offset: true }).optional(),
@@ -666,27 +666,17 @@ const instancePhaseDataInputEncoder = instancePhaseDataEncoder
     // Overrides the read-path encoder: `''` is rejected here rather than decoded
     // as absent, and `null` is the explicit "clear this headline".
     headline: phaseHeadlineInputEncoder,
-    // `null` clears the phase-level rubric; omitted leaves it unchanged.
-    rubricTemplate: rubricTemplateSchema.nullable().optional(),
   });
 
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const phaseFormSchemaEncoder = z.object({
-  // Null when the schema comes from the instance or process, not a row.
-  id: createSelectSchema(formSchemas).shape.id.nullable(),
-  name: createSelectSchema(formSchemas).shape.name.nullable(),
-  type: getPhaseFormSchemasInputSchema.shape.type,
-  schema: z.custom<ProposalTemplateSchema>(isJsonObject),
-});
-
 export const phaseFormSchemasEncoder = z.object({
-  formSchemas: z.array(phaseFormSchemaEncoder),
+  formSchemas: z.array(phaseFormSchemaSchema),
 });
 
 export const effectiveProposalFormEncoder = z.object({
-  formSchema: phaseFormSchemaEncoder.nullable(),
+  formSchema: phaseFormSchemaSchema.nullable(),
 });
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.
@@ -741,10 +731,6 @@ export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
 // A new phase has nothing to clear, so `null` is dropped here.
 export const createPhaseDataInputEncoder = phaseDataInputEncoder.extend({
   headline: phaseHeadlineInputEncoder.transform((value) => value ?? undefined),
-  rubricTemplate: rubricTemplateSchema
-    .nullable()
-    .optional()
-    .transform((value) => value ?? undefined),
 });
 
 export const updateDecisionInstanceInputSchema = z.object({

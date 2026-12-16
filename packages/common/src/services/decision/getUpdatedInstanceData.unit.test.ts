@@ -199,7 +199,7 @@ describe('getUpdatedInstanceData', () => {
     });
   });
 
-  it('clears a phase rubric and headline on null', () => {
+  it('clears a phase headline on null', () => {
     const stored = existing();
     stored.phases[1] = { ...stored.phases[1]!, headline: 'Vote now' };
 
@@ -207,7 +207,7 @@ describe('getUpdatedInstanceData', () => {
       existing: stored,
       existingPhases: stored.phases,
       update: {
-        phases: [{ phaseId: 'voting', rubricTemplate: null, headline: null }],
+        phases: [{ phaseId: 'voting', headline: null }],
       },
     });
 
@@ -216,6 +216,7 @@ describe('getUpdatedInstanceData', () => {
       name: 'Voting',
       endDate: '2026-02-28',
       rules: { voting: { submit: true } },
+      rubricTemplate: { type: 'object', properties: {} },
     });
   });
 

@@ -48,10 +48,7 @@ import {
   countFieldsWithErrors,
   hasBudgetField,
 } from '../proposalTemplate';
-import {
-  type RubricTemplateSchema,
-  countCriteriaWithErrors,
-} from '../rubricTemplate';
+import { countCriteriaWithErrors } from '../rubricTemplate';
 import { focusFirstFieldError } from './AdminFieldErrors';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
@@ -187,7 +184,6 @@ function ProcessAdminPhasePageSuspense({
             .slice(index + 1)
             .find(({ rules }) => isChargedFromBudgetField(rules ?? {}))}
           processInstanceId={processInstanceId}
-          processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
           instanceTemplate={instanceData.proposalTemplate}
           categorySettings={{
@@ -238,7 +234,6 @@ function PhaseEditor({
   otherPhases,
   budgetVotingPhase,
   processInstanceId,
-  processRubric,
   reviewsConfig,
   instanceTemplate,
   categorySettings,
@@ -256,7 +251,6 @@ function PhaseEditor({
   otherPhases: DecisionPhase[];
   budgetVotingPhase: DecisionPhase | undefined;
   processInstanceId: string;
-  processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
   instanceTemplate: Record<string, unknown> | undefined;
   categorySettings: CategorySettings;
@@ -274,7 +268,6 @@ function PhaseEditor({
     slug,
     processInstanceId,
     phase,
-    processRubric,
     canEdit,
     isVotingUnderWay: kind === 'Vote' && isCurrentPhase,
   });

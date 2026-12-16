@@ -16,6 +16,8 @@ export type ProposalTemplateInstance = Pick<
   'instanceData' | 'processId'
 >;
 
+type FormSchemaRow = { name: string; template: ProposalTemplateSchema };
+
 type ResolvedPhaseProposalTemplate = {
   formSchemaId: string | null;
   formSchemaName: string | null;
@@ -155,23 +157,37 @@ export async function getFormSchemaTemplates(
   formSchemaIds: readonly string[],
   client: DbClient = db,
 ): Promise<ReadonlyMap<string, ProposalTemplateSchema>> {
+  const rows = await getFormSchemaRows(formSchemaIds, client);
+
+  return new Map(
+    [...rows].map(([id, { template }]) => [id, template] as const),
+  );
+}
+
+export async function getFormSchemaRows(
+  formSchemaIds: readonly string[],
+  client: DbClient = db,
+): Promise<ReadonlyMap<string, FormSchemaRow>> {
   const rows =
     formSchemaIds.length > 0
       ? await client.query.formSchemas.findMany({
           where: { id: { in: [...formSchemaIds] } },
-          columns: { id: true, schema: true },
+          columns: { id: true, name: true, schema: true },
         })
       : [];
-  const templates = new Map(
-    rows.map((row) => [row.id, asProposalTemplate(row.schema)]),
+  const formRows = new Map(
+    rows.map((row) => [
+      row.id,
+      { name: row.name, template: asProposalTemplate(row.schema) },
+    ]),
   );
 
-  const missing = formSchemaIds.find((id) => !templates.has(id));
+  const missing = formSchemaIds.find((id) => !formRows.has(id));
   if (missing) {
     throw new NotFoundError('Form schema', missing);
   }
 
-  return templates;
+  return formRows;
 }
 
 const getRequired = (
