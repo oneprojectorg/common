@@ -2,7 +2,7 @@
 
 import type { ProposalWithSources } from '@op/common/client';
 import { logger } from '@op/logging/client';
-import { Header2, Header3 } from '@op/sense/Header';
+import { Header2, Header3, Header4 } from '@op/sense/Header';
 import { PrintDocument, PrintSection } from '@op/sense/Print';
 import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -11,6 +11,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PrintLayoutProvider } from './PrintLayoutProvider';
 import { ProposalPreview } from './ProposalPreview';
+import { SubmittedReviewView } from './Review/SubmittedReviewView';
 
 type ProposalSource = NonNullable<ProposalWithSources['sources']>[number];
 
@@ -67,11 +68,11 @@ const ProposalSourcesPrint = ({ sources }: { sources: ProposalSource[] }) => {
 
   return (
     <div className="mt-10 flex flex-col gap-10 border-t pt-10">
-      <Header2 className="text-title">
+      <Header2 className="break-after-avoid text-title">
         {t('proposals.exportPdfSourcesHeading', { count: sources.length })}
       </Header2>
       {sources.map(({ proposal, reviews }) => (
-        <div key={proposal.id} className="flex flex-col gap-6 border-s-2 ps-6">
+        <div key={proposal.id} className="flex flex-col gap-10 border-t pt-10">
           <ProposalPreview proposal={proposal} />
           {reviews ? <SourceReviewsPrint reviews={reviews} /> : null}
         </div>
@@ -88,35 +89,27 @@ const SourceReviewsPrint = ({
   const t = useTranslations('decisions');
 
   return (
-    <div className="flex flex-col gap-4">
-      <Header3 className="text-label">
+    <div className="flex flex-col gap-8">
+      <Header3 className="break-after-avoid text-title">
         {t('proposals.exportPdfReviewsHeading', { count: reviews.length })}
       </Header3>
       {reviews.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           {t('proposals.exportPdfNoReviews')}
         </p>
       ) : (
-        reviews.map((review, reviewIndex) => (
+        reviews.map(({ phaseName, reviewFormSchema, review }) => (
           <div
-            key={reviewIndex}
-            className="flex break-inside-avoid flex-col gap-2 rounded-md border p-4"
+            key={review.id}
+            className="flex flex-col gap-6 border-t pt-8 [&_[data-slot=field]]:break-inside-avoid"
           >
-            <p className="text-sm text-muted-foreground">
-              <bdi>{review.phaseName}</bdi>
-            </p>
-            <dl className="flex flex-col gap-1 text-sm">
-              {review.answers.map(({ question, answer }, answerIndex) => (
-                <div key={answerIndex}>
-                  <dt className="inline font-strong">
-                    <bdi>{question}</bdi>:{' '}
-                  </dt>
-                  <dd className="inline whitespace-pre-line">
-                    <bdi>{answer}</bdi>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <Header4 className="break-after-avoid text-label">
+              <bdi>{phaseName}</bdi>
+            </Header4>
+            <SubmittedReviewView
+              reviewFormSchema={reviewFormSchema}
+              review={review}
+            />
           </div>
         ))
       )}

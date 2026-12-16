@@ -121,8 +121,6 @@ export {
   proposalAccessSchema,
   proposalAttachmentSchema,
   proposalSchema,
-  proposalWithSourcesSchema,
-  type ProposalWithSources,
   reviewedProposalVersionSchema,
   proposalListSchema,
   proposalLocationsSchema,
@@ -237,6 +235,10 @@ export {
   type ListContributingProposalsInput,
   type ContributingProposalList,
 } from './services/decision/schemas/contributingProposals';
+export {
+  proposalWithSourcesSchema,
+  type ProposalWithSources,
+} from './services/decision/schemas/proposalWithSources';
 export {
   profileUserSchema,
   profileUserWithProfileSchema,
