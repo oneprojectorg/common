@@ -87,8 +87,8 @@ describe('resolveProposalViews', () => {
       requestedView: 'feed',
     });
 
-    // A ballot in play, or a phone: either way a link saved elsewhere must
-    // land on a view this surface can draw and leave.
+    // On a phone, a link saved elsewhere must land on a view this surface
+    // can draw and leave.
     expect(availableViews).toEqual(['grid']);
     expect(effectiveView).toBe('grid');
   });

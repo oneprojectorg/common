@@ -394,7 +394,7 @@ const ProposalsListContent = ({
   const isMobile = useIsMobile();
 
   // Browse offers every view; the map drops out when the process collects no
-  // location, and the feed while a ballot is in play or on a phone. It leads
+  // location, and the feed on a phone. It leads
   // with the map when the process has one — users came here to see places,
   // not titles.
   const {
@@ -405,8 +405,7 @@ const ProposalsListContent = ({
     handleViewChange,
   } = useProposalViewMode(formSchema?.schema, {
     defaultView: 'map',
-    views:
-      isVotingEnabled || isMobile ? BROWSE_VIEWS_WITHOUT_FEED : PROPOSAL_VIEWS,
+    views: isMobile ? BROWSE_VIEWS_WITHOUT_FEED : PROPOSAL_VIEWS,
   });
 
   const selectedProposalIds =
@@ -519,14 +518,14 @@ const ProposalsListContent = ({
       </div>
     ) : null;
 
-  const mapSentinel = renderScrollSentinel(<ProposalCardSkeleton />);
-  const mapListFooter = isVotingEnabled ? (
+  const cardColumnSentinel = renderScrollSentinel(<ProposalCardSkeleton />);
+  const cardColumnFooter = isVotingEnabled ? (
     <>
-      {mapSentinel}
+      {cardColumnSentinel}
       <VotingBallotBarSpacer />
     </>
   ) : (
-    mapSentinel
+    cardColumnSentinel
   );
 
   // Empty + unfiltered falls through to the grid's empty state instead of a blank map.
@@ -549,7 +548,7 @@ const ProposalsListContent = ({
           renderCard={renderCard}
           hrefFor={hrefFor}
           mapView={mapView}
-          listFooter={mapListFooter}
+          listFooter={cardColumnFooter}
           emptyState={<NoProposalsFound {...emptyStateProps} />}
         />
       ) : (
@@ -583,7 +582,7 @@ const ProposalsListContent = ({
                 status: queryParams.status,
                 notAdvanced: queryParams.notAdvanced,
               }}
-              listFooter={mapListFooter}
+              listFooter={cardColumnFooter}
               emptyState={<NoProposalsFound {...emptyStateProps} />}
             />
           </Suspense>
@@ -593,7 +592,7 @@ const ProposalsListContent = ({
       <ProposalsFeedView
         proposals={allProposals}
         renderCard={renderCard}
-        listFooter={renderScrollSentinel(<ProposalCardSkeleton />)}
+        listFooter={cardColumnFooter}
         emptyState={<NoProposalsFound {...emptyStateProps} />}
       />
     ),

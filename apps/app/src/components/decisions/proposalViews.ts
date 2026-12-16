@@ -17,14 +17,10 @@ export type ProposalView = (typeof PROPOSAL_VIEWS)[number];
 export const REVIEW_ASSIGNMENT_VIEWS = ['grid', 'map'] as const;
 
 /**
- * What browse offers where the feed is not offered:
- *
- * - **While voting is enabled.** Voters get the grid and the map; the feed is
- *   not offered as a third place to vote.
- * - **Below `sm`.** Phones keep the floating map/list `MobileViewSwitch` and no
- *   segmented toggle, so the feed would be unreachable there — and a desktop
- *   `?view=feed` link opened on a phone falls back rather than stranding the
- *   reader in a view with no control to leave it.
+ * What browse offers below `sm`. Phones keep the floating map/list
+ * `MobileViewSwitch` and no segmented toggle, so the feed would be unreachable
+ * there — and a desktop `?view=feed` link opened on a phone falls back rather
+ * than stranding the reader in a view with no control to leave it.
  */
 export const BROWSE_VIEWS_WITHOUT_FEED = ['grid', 'map'] as const;
 
