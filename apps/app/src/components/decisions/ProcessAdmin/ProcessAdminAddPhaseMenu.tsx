@@ -1,6 +1,7 @@
 'use client';
 
 import type { DecisionPhase, ProcessInstance } from '@op/api/encoders';
+import { getInstanceProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -37,7 +38,7 @@ export function ProcessAdminAddPhaseMenu({
   onAdd,
   onAdded,
 }: {
-  instance: Pick<ProcessInstance, 'id'>;
+  instance: Pick<ProcessInstance, 'id' | 'instanceData'>;
   phases: DecisionPhase[];
   createPhase: ReturnType<typeof useCreatePhase>;
   saveInstance: ReturnType<typeof useSaveInstance>;
@@ -157,6 +158,9 @@ export function ProcessAdminAddPhaseMenu({
                       name: label,
                       sortOrder: getNewPhaseIndex(phases),
                       data: { rules: getPhaseKindRules(kind) },
+                      proposalTitleLabel: t('titleFieldDefault', {
+                        noun: getInstanceProcessNoun(instance.instanceData),
+                      }),
                     },
                     { onSuccess: (phase) => onAdded?.(phase.id) },
                   );

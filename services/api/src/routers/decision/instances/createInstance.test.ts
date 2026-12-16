@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PROPOSAL_FORM,
+  createDefaultProposalForm,
   MAX_PHASES_PER_DECISION,
   PROCESS_NAME_MAX_LENGTH,
   PROCESS_NAME_MIN_LENGTH,
@@ -114,7 +114,7 @@ describe.concurrent('createInstance', () => {
     expect(forms).toEqual([
       expect.objectContaining({
         name: 'Proposal',
-        schema: DEFAULT_PROPOSAL_FORM,
+        schema: createDefaultProposalForm(),
       }),
     ]);
     expect(rows.map(({ formSchemas }) => formSchemas[0]?.id)).toEqual([
@@ -133,6 +133,29 @@ describe.concurrent('createInstance', () => {
       ],
       [],
       [],
+    ]);
+  });
+
+  it("names the default form's title with the name the creator sent", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.createInstance({
+      ...grantDraft,
+      name: `Grant Title ${task.id}`,
+      proposalTitleLabel: 'Nombre de la solicitud',
+    });
+    testData.trackProfileForCleanup(result.id);
+
+    const forms = await db.query.formSchemas.findMany({
+      where: { processInstanceId: result.processInstance.id },
+    });
+    expect(forms.map(({ schema }) => schema)).toEqual([
+      createDefaultProposalForm('Nombre de la solicitud'),
     ]);
   });
 
@@ -168,10 +191,11 @@ describe.concurrent('createInstance', () => {
     });
     expect(proposal.formSchemaId).toBe(formSchemaId);
 
+    const form = createDefaultProposalForm();
     const edited: ProposalTemplateSchema = {
-      ...DEFAULT_PROPOSAL_FORM,
+      ...form,
       properties: {
-        ...DEFAULT_PROPOSAL_FORM.properties,
+        ...form.properties,
         summary: { type: 'string', title: 'Summary', 'x-format': 'long-text' },
       },
       'x-field-order': ['title', 'summary'],

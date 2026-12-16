@@ -2276,6 +2276,7 @@
       "fieldRemoveChoice": "إزالة الخيار {number}",
       "fieldLocked": "لا يمكن تغييره",
       "titleField": "العنوان",
+      "titleFieldDefault": "{noun, select, idea {اسم الفكرة} letter {اسم خطاب النوايا} application {اسم الطلب} submission {اسم التقديم} other {اسم المقترح}}",
       "discardPhaseChangesTitle": "هل تريد تجاهل تغييراتك؟",
       "discardPhaseChangesDescription": "في هذه المرحلة تعديلات لم تحفظها. إذا غادرت الآن فستفقدها.",
       "phaseNameLabel": "اسم المرحلة",

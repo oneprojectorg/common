@@ -1,4 +1,8 @@
-import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
+import {
+  Channels,
+  STARTED_PHASES_LOCKED,
+  createDefaultProposalForm,
+} from '@op/common';
 import {
   TestDecisionsDataManager,
   loadStoredPhaseFormKeys,
@@ -582,6 +586,36 @@ describe.concurrent('createPhase', () => {
       expect(await loadPhaseFormLinks(added.id)).toEqual([
         { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
       ]);
+    });
+
+    it('gives a phase with no template to copy the default form, its title named as sent', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+      const caller = await createAuthenticatedCaller(setup.userEmail);
+      const created = await caller.decision.createInstance({
+        name: `Blank ${task.id}`,
+        type: 'other',
+        phases: [],
+      });
+      testData.trackProfileForCleanup(created.id);
+      const instanceId = created.processInstance.id;
+
+      const added = await caller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 0,
+        data: { rules: { proposals: { submit: true } } },
+        proposalTitleLabel: 'Magaca soo gudbinta',
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const [row] = await loadFormRows(instanceId);
+      expect(row?.schema).toEqual(
+        createDefaultProposalForm('Magaca soo gudbinta'),
+      );
     });
 
     it("gives a develop phase with no template a row holding the decision's template", async ({
