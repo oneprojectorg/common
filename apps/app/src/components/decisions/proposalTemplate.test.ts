@@ -17,6 +17,7 @@ import {
   getFormFields,
   countFieldsWithErrors,
   getFieldErrors,
+  reorderEditableFields,
   setBudgetCurrency,
   setBudgetMaximum,
 } from './proposalTemplate';
@@ -155,6 +156,40 @@ describe('ensureLockedFields', () => {
       'category',
       'goal',
     ]);
+  });
+});
+
+describe('reorderEditableFields', () => {
+  const summary: XFormatPropertySchema = { ...goal, title: 'Summary' };
+
+  it('keeps the budget and category in place when questions move', () => {
+    const form = reorderEditableFields(
+      {
+        ...template({ title, goal, summary }),
+        'x-field-order': ['title', 'goal', 'category', 'summary', 'budget'],
+      },
+      ['summary', 'goal'],
+    );
+
+    expect(form['x-field-order']).toEqual([
+      'title',
+      'summary',
+      'category',
+      'goal',
+      'budget',
+    ]);
+  });
+
+  it('places a question missing from the saved order where it was dragged', () => {
+    const form = reorderEditableFields(
+      {
+        ...template({ title, goal, summary }),
+        'x-field-order': ['title', 'goal'],
+      },
+      ['summary', 'goal'],
+    );
+
+    expect(form['x-field-order']).toEqual(['title', 'summary', 'goal']);
   });
 });
 

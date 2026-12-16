@@ -563,6 +563,19 @@ export function reorderFields(
   return reorderProperties(template, newOrder);
 }
 
+/** Reorders the given fields among their own places, leaving every other field where it is. */
+export function reorderEditableFields(
+  template: ProposalTemplateSchema,
+  editableIds: string[],
+): ProposalTemplateSchema {
+  const editable = new Set(editableIds);
+  let next = 0;
+  const order = getFieldOrder(template).map((id) =>
+    editable.has(id) ? (editableIds[next++] ?? id) : id,
+  );
+  return reorderFields(template, [...order, ...editableIds.slice(next)]);
+}
+
 export function updateFieldLabel(
   template: ProposalTemplateSchema,
   fieldId: string,

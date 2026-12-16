@@ -37,7 +37,7 @@ import {
   getFieldSchema,
   removeField as removeFieldFromTemplate,
   renameField,
-  reorderFields as reorderTemplateFields,
+  reorderEditableFields,
   setFieldRequired,
   updateFieldDescription,
   updateFieldLabel,
@@ -249,7 +249,7 @@ export function TemplateEditorContent({
 
   const handleReorderFields = useCallback((newItems: FieldView[]) => {
     setTemplate((prev) =>
-      reorderTemplateFields(
+      reorderEditableFields(
         prev,
         newItems.map((item) => item.id),
       ),
