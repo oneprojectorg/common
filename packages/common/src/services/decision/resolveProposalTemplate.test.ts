@@ -156,6 +156,44 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     });
   });
 
+  it('takes the form linked to an earlier phase over a proposal template stored on a nearer phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance } = await testData.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const linkedTemplate = template('Linked');
+    const form = await testData.createFormSchema({
+      processInstanceId: instance.instance.id,
+      name: 'Submission form',
+      schema: linkedTemplate,
+    });
+    const storedNearerPhase = {
+      phaseId: 'develop',
+      proposalTemplate: template('Stale develop'),
+    };
+
+    await expect(
+      resolve({
+        phases: [
+          {
+            phaseId: 'submission',
+            formSchemas: [{ id: form.id, type: 'proposal' }],
+          },
+          storedNearerPhase,
+          { phaseId: 'review' },
+        ],
+        phaseId: 'review',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: form.id,
+      formSchemaName: 'Submission form',
+      template: linkedTemplate,
+    });
+  });
+
   it('throws a conflict when the phase it picks has two proposal forms', async () => {
     const twoProposalForms: PhaseInstanceData['formSchemas'] = [
       { id: randomUUID(), type: 'proposal' },
