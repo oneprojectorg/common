@@ -379,6 +379,7 @@ describe.concurrent('duplicateInstance', () => {
           columns: { data: true },
         });
         expect(storedCopyFirst?.data).not.toHaveProperty('rubricTemplate');
+        expect(storedCopyFirst?.data).not.toHaveProperty('reviewFormSchema');
         const { instanceData: copyData } = await loadInstanceData(
           duplicate.processInstance.id,
         );

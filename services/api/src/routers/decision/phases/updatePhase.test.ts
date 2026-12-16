@@ -2379,9 +2379,9 @@ describe.concurrent('updatePhase', () => {
           type: ProcessPhaseFormSchemaType.REVIEW,
         },
       ]);
-      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-        'rubricTemplate',
-      );
+      const storedData = await loadPhaseData(initial.id);
+      expect(storedData).not.toHaveProperty('rubricTemplate');
+      expect(storedData).not.toHaveProperty('reviewFormSchema');
       expect(saved.data.reviewFormSchema).toEqual(RUBRIC_TEMPLATE);
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
         RUBRIC_TEMPLATE,

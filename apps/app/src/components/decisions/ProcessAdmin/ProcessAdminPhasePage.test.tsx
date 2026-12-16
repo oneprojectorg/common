@@ -67,7 +67,6 @@ interface CachedDecision {
     currentStateId: string | null;
     instanceData: {
       config: unknown;
-      rubricTemplate?: FormJsonSchema;
       phases?: undefined;
       proposalTemplate?: ProposalTemplateSchema;
       templateId?: string;
@@ -106,7 +105,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
         | undefined;
       phaseForm: ProposalTemplateSchema | undefined;
       phaseFormId: string | null;
-      rubricTemplate: FormJsonSchema | undefined;
       instanceTemplate: ProposalTemplateSchema | undefined;
       templateId: string | undefined;
       error: Error | null;
@@ -145,7 +143,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       config: undefined,
       phaseForm: undefined,
       phaseFormId: null,
-      rubricTemplate: undefined,
       instanceTemplate: undefined,
       templateId: undefined,
       error: null,
@@ -213,7 +210,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           currentStateId: query.currentStateId,
           instanceData: {
             config: query.config,
-            rubricTemplate: query.rubricTemplate,
             templateId: query.templateId,
             ...(query.instanceTemplate && {
               proposalTemplate: query.instanceTemplate,
@@ -303,10 +299,10 @@ vi.mock('@op/api/client', async () => {
     };
   };
   const readPhaseForms = (phaseId: string): PhaseForm[] => {
-    // As the server: the phase's rubric, else the process-wide one.
-    const rubric =
-      query.phases.find((phase) => phase.phaseId === phaseId)
-        ?.reviewFormSchema ?? query.rubricTemplate;
+    // As the server: only the phase's own review form.
+    const rubric = query.phases.find(
+      (phase) => phase.phaseId === phaseId,
+    )?.reviewFormSchema;
     return [
       ...(query.phaseForm
         ? [
@@ -832,7 +828,6 @@ afterEach(() => {
   query.config = undefined;
   query.phaseForm = undefined;
   query.phaseFormId = null;
-  query.rubricTemplate = undefined;
   query.instanceTemplate = undefined;
   query.templateId = undefined;
   query.error = null;
@@ -5751,15 +5746,14 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(document.activeElement).toBe(fieldName());
   });
 
-  it('starts from the process rubric when the phase has none of its own', () => {
-    query.rubricTemplate = clarityRubric;
+  it('starts with no fields when the phase has no review form of its own', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    expect(rows()).toEqual([
-      expect.stringContaining('Clarity'),
-      expect.stringContaining('Impact'),
-    ]);
+    expect(
+      screen.queryByRole('list', { name: 'Review form fields' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add a field' })).toBeTruthy();
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
@@ -5789,20 +5783,6 @@ describe('ProcessAdminPhasePage rubric', () => {
       OVERALL_RECOMMENDATION_KEY,
     );
     expect(getCriteria(savedRubric())).toHaveLength(3);
-  });
-
-  it('prefers the phase rubric over the process rubric', () => {
-    query.rubricTemplate = addCriterion(
-      createEmptyReviewFormSchema(),
-      'budget',
-      'long_text',
-      'Budget',
-    );
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
-    renderPage('a1b2c3d4');
-
-    expect(rows()).toHaveLength(2);
-    expect(screen.queryByText('Budget')).toBeNull();
   });
 
   it('saves an edited field and leaves the others as they were', () => {
@@ -6042,14 +6022,18 @@ describe('ProcessAdminPhasePage rubric', () => {
     ).toBe('Criterion label is required');
   });
 
-  it('shows the error of an inherited field with no name once a save is tried', () => {
-    query.rubricTemplate = addCriterion(
-      clarityRubric,
-      'unnamed',
-      'long_text',
-      '',
-    );
-    query.phases = [review];
+  it('shows the error of a saved field with no name once a save is tried', () => {
+    query.phases = [
+      {
+        ...review,
+        reviewFormSchema: addCriterion(
+          clarityRubric,
+          'unnamed',
+          'long_text',
+          '',
+        ),
+      },
+    ];
     renderPage('a1b2c3d4');
 
     expandField('Impact');
@@ -6098,13 +6082,17 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('saves a rename beside an untouched rubric that is already invalid', () => {
-    query.rubricTemplate = addCriterion(
-      createEmptyReviewFormSchema(),
-      'clarity',
-      'scored',
-      '',
-    );
-    query.phases = [review];
+    query.phases = [
+      {
+        ...review,
+        reviewFormSchema: addCriterion(
+          createEmptyReviewFormSchema(),
+          'clarity',
+          'scored',
+          '',
+        ),
+      },
+    ];
     renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlist');

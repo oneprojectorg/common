@@ -256,6 +256,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
     });
     for (const { data } of stored) {
       expect(data).not.toHaveProperty('rubricTemplate');
+      expect(data).not.toHaveProperty('reviewFormSchema');
     }
     const forms = await caller.decision.getPhaseFormSchemas({
       processInstanceId,

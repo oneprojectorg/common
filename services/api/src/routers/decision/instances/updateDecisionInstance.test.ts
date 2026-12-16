@@ -2381,6 +2381,61 @@ describe.concurrent('updateDecisionInstance started phases', () => {
     ).toEqual([]);
   });
 
+  it('keeps the review form of a phase in its link, not in its stored data, across a save of the phase list', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const results = (await loadPhaseRows(instanceId)).find(
+      (row) => (row.data.phaseId ?? row.slug) === 'results',
+    );
+    if (!results) {
+      throw new Error('The decision has no results phase row');
+    }
+    const reviewFormSchema = {
+      type: 'object' as const,
+      'x-field-order': ['impact'],
+      properties: { impact: { type: 'string' as const, title: 'Impact' } },
+    };
+    await adminCaller.decision.updatePhase({
+      phaseId: results.id,
+      data: { formSchemas: [{ type: 'review', schema: reviewFormSchema }] },
+    });
+    const [link] = await db.query.processPhaseFormSchemas.findMany({
+      where: { processPhaseId: results.id },
+      columns: { formSchemaId: true, type: true },
+    });
+    const resultsEndDate = new Date(Date.now() + 10 * DAY_MS).toISOString();
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: toBuilderPhases(await loadPhaseRows(instanceId)).map((phase) =>
+        phase.phaseId === 'results'
+          ? { ...phase, endDate: resultsEndDate }
+          : phase,
+      ),
+    });
+
+    const stored = await db.query.processPhases.findFirst({
+      where: { id: results.id },
+      columns: { data: true },
+    });
+    expect(stored?.data).toMatchObject({ endDate: resultsEndDate });
+    expect(stored?.data).not.toHaveProperty('rubricTemplate');
+    expect(stored?.data).not.toHaveProperty('reviewFormSchema');
+    expect(
+      await db.query.processPhaseFormSchemas.findMany({
+        where: { processPhaseId: results.id },
+        columns: { formSchemaId: true, type: true },
+      }),
+    ).toEqual([{ formSchemaId: link?.formSchemaId, type: 'review' }]);
+    const loaded = (await loadPhaseRows(instanceId)).find(
+      (row) => row.id === results.id,
+    );
+    expect(loaded?.data.reviewFormSchema).toEqual(reviewFormSchema);
+  });
+
   it('saves a phase list without a phase the decision has left while it is a draft', async ({
     task,
     onTestFinished,
