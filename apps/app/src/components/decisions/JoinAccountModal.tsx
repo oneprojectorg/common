@@ -10,6 +10,7 @@ import {
 } from '@/hooks/useClaimAccount';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useUser } from '@/utils/UserProvider';
+import { getLoginHref } from '@/utils/getLoginHref';
 import { isJoinEligible } from '@/utils/isJoinEligible';
 import {
   isValidTypedPhoneNumber,
@@ -297,7 +298,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
 
   // Native anchor: /login is outside the [locale] tree, so a RAC link 404s at
   // /en/login (same as HeaderUserMenu).
-  const loginHref = `/login?redirect=${encodeURIComponent(pathname)}`;
+  const loginHref = getLoginHref({ attempted: pathname });
 
   const sentTo = otpSent
     ? codeSentToLabel(t, { isPhone, phone: normalizePhoneNumber(phone), email })

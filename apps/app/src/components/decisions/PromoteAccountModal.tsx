@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
+import { getLoginHref } from '@/utils/getLoginHref';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
 import { Dialog, DialogContent } from '@op/sense/Dialog';
@@ -77,7 +78,7 @@ const PromoteAccountModalContent = ({
       .replace(/\/current$/, '');
     const redirect = proposalId ? `${base}/proposal/${proposalId}` : base;
     window.location.assign(
-      `/login?link=1&redirect=${encodeURIComponent(redirect)}`,
+      getLoginHref({ attempted: redirect, linkMode: true }),
     );
   };
 
