@@ -7,10 +7,16 @@ import {
   processPhases,
   profiles,
 } from '@op/db/schema';
+import { logger } from '@op/logging';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { insertPhase, listPhases, reconcilePhases } from './phaseHelpers';
+import {
+  insertPhase,
+  listPhases,
+  listPhasesByInstance,
+  reconcilePhases,
+} from './phaseHelpers';
 import type { FormJsonSchema } from './types';
 
 const PHASE_FORM: FormJsonSchema = {
@@ -21,6 +27,7 @@ const OTHER_FORM: FormJsonSchema = {
   type: 'object',
   properties: { impact: { type: 'string' } },
 };
+const MALFORMED_FORM = { type: 'object', properties: 'not an object' };
 
 describe.concurrent('insertPhase slug', () => {
   it('draws a new slug when the first one is taken', async ({
@@ -253,6 +260,81 @@ describe.concurrent('listPhases form', () => {
     expect(phase.formSchemas).toHaveLength(2);
     expect(phase.data).not.toHaveProperty('formSchemas');
   });
+
+  it('leaves a linked proposal form that does not parse out of the list and logs it, keeping the review form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, phaseRowId, proposalFormId, rubricId } =
+      await setUpMalformedProposalForm(task, onTestFinished);
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual([
+      { type: 'review', formSchemaId: rubricId, schema: OTHER_FORM },
+    ]);
+    expect(phase.unlistedProposalFormSchemaIds).toEqual([proposalFormId]);
+    expect(logger.error).toHaveBeenCalledWith(
+      'Linked proposal form does not parse',
+      { processPhaseId: phaseRowId, formSchemaId: proposalFormId },
+    );
+  });
+
+  it('reads a list with a linked proposal form that does not parse next to a healthy decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, proposalFormId } = await setUpMalformedProposalForm(
+      task,
+      onTestFinished,
+    );
+    const healthy = await setUpPhaseForm(task, onTestFinished);
+    await insertLink({
+      phaseRowId: healthy.phaseRowId,
+      formSchemaId: healthy.formSchemaId,
+    });
+
+    const rowsById = await listPhasesByInstance({
+      db,
+      processInstanceIds: [instanceId, healthy.instanceId],
+    });
+
+    // Each setup links the forms to the first phase row of its decision.
+    expect(
+      rowsById.get(instanceId)?.[0]?.unlistedProposalFormSchemaIds,
+    ).toEqual([proposalFormId]);
+    expect(rowsById.get(healthy.instanceId)?.[0]?.formSchemas).toEqual([
+      {
+        type: 'proposal',
+        formSchemaId: healthy.formSchemaId,
+        schema: PHASE_FORM,
+      },
+    ]);
+  });
+
+  it('refuses to read a phase row whose linked review form does not parse', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, phaseRowId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+    const rubric = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Malformed rubric',
+      schema: MALFORMED_FORM,
+    });
+    await insertLink({
+      phaseRowId,
+      formSchemaId: rubric.id,
+      type: ProcessPhaseFormSchemaType.REVIEW,
+    });
+
+    await expect(
+      listPhases({ db, processInstanceId: instanceId }),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+  });
 });
 
 describe.concurrent('reconcilePhases form', () => {
@@ -290,7 +372,78 @@ describe.concurrent('reconcilePhases form', () => {
     expect(data).toMatchObject({ description: 'Changed' });
     expect(data).not.toHaveProperty('formSchemaId');
   });
+
+  it('writes no stale form key of a blob phase into the new row and links its pointer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, formSchemaId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+    await testData.removePhaseRows(instanceId);
+
+    const [row] = await db.transaction((tx) =>
+      reconcilePhases({
+        tx,
+        processInstanceId: instanceId,
+        existing: [],
+        phases: [
+          {
+            phaseId: 'initial',
+            name: 'Initial',
+            description: 'Kept',
+            reviewFormSchema: OTHER_FORM,
+            formSchemas: [],
+            unlistedProposalFormSchemaIds: [formSchemaId],
+          },
+        ],
+      }),
+    );
+    if (!row) {
+      throw new Error('No phase row was written');
+    }
+    testData.trackProfileForCleanup(row.profileId);
+
+    const data = await loadStoredData(row.id);
+    expect(data).toEqual({ phaseId: 'initial', description: 'Kept' });
+    expect(await loadLinks(row.id)).toEqual([
+      { formSchemaId, type: ProcessPhaseFormSchemaType.PROPOSAL },
+    ]);
+  });
 });
+
+const setUpMalformedProposalForm = async (
+  task: { id: string },
+  onTestFinished: (fn: () => void | Promise<void>) => void,
+) => {
+  const { testData, instanceId, phaseRowId } = await setUpPhaseForm(
+    task,
+    onTestFinished,
+  );
+  const proposalForm = await testData.createFormSchema({
+    processInstanceId: instanceId,
+    name: 'Malformed form',
+    schema: MALFORMED_FORM,
+  });
+  const rubric = await testData.createFormSchema({
+    processInstanceId: instanceId,
+    name: 'Rubric',
+    schema: OTHER_FORM,
+  });
+  await insertLink({ phaseRowId, formSchemaId: proposalForm.id });
+  await insertLink({
+    phaseRowId,
+    formSchemaId: rubric.id,
+    type: ProcessPhaseFormSchemaType.REVIEW,
+  });
+  return {
+    instanceId,
+    phaseRowId,
+    proposalFormId: proposalForm.id,
+    rubricId: rubric.id,
+  };
+};
 
 const setUpPhaseForm = async (
   task: { id: string },

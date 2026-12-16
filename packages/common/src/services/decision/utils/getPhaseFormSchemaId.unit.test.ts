@@ -53,4 +53,27 @@ describe('getPhaseFormSchemaId', () => {
       }),
     ).toThrow(ConflictError);
   });
+
+  it('returns a proposal form held outside the list, but never as a review form', () => {
+    const phase = { unlistedProposalFormSchemaIds: [PROPOSAL_FORM] };
+
+    expect(getPhaseFormSchemaId({ phase, type: 'proposal' })).toBe(
+      PROPOSAL_FORM,
+    );
+    expect(getPhaseFormSchemaId({ phase, type: 'review' })).toBeNull();
+  });
+
+  it('throws a conflict when the phase has a proposal link and a proposal form outside the list', () => {
+    expect(() =>
+      getPhaseFormSchemaId({
+        phase: {
+          formSchemas: [
+            { type: 'proposal', formSchemaId: PROPOSAL_FORM, schema },
+          ],
+          unlistedProposalFormSchemaIds: [SECOND_PROPOSAL_FORM],
+        },
+        type: 'proposal',
+      }),
+    ).toThrow(ConflictError);
+  });
 });

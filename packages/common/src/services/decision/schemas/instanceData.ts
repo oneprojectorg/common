@@ -6,7 +6,7 @@ import type { JSONSchema7 } from 'json-schema';
 import { z } from 'zod';
 
 import type { SchemaMapping } from '../../../schemaMapping';
-import { CommonError, NotFoundError, ValidationError } from '../../../utils';
+import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
 import type { FormJsonSchema } from '../types';
@@ -54,44 +54,26 @@ export function getInstancePhases(
 type BlobPhase = PhaseInstanceData & {
   formSchemaId?: string;
   rubricTemplate?: unknown;
+  reviewFormSchema?: unknown;
 };
 
-/** The proposal form rows the blob phases of `instanceData` point at. */
-export const getBlobFormSchemaIds = (instanceData: unknown): string[] =>
-  getInstancePhases(instanceData).flatMap((phase: BlobPhase) =>
-    phase.formSchemaId ? [phase.formSchemaId] : [],
-  );
-
 /**
- * A blob phase has no row, so no link: its pointer becomes its `formSchemas`,
- * with the form from `formSchemasById`. A rubric it stores is dropped, as only
- * a review link gives one.
+ * A blob phase has no row, so no link: its pointer goes to
+ * `unlistedProposalFormSchemaIds`. Stored rubrics and form lists are dropped,
+ * as only links give them.
  */
-export const getBlobPhases = ({
-  instanceData,
-  formSchemasById,
-}: {
-  instanceData: unknown;
-  formSchemasById: ReadonlyMap<string, FormJsonSchema>;
-}): PhaseInstanceData[] =>
+export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
   getInstancePhases(instanceData).map(
     ({
       formSchemaId,
       rubricTemplate: _storedRubric,
+      reviewFormSchema: _storedReviewForm,
+      formSchemas: _storedFormSchemas,
       ...phase
-    }: BlobPhase): PhaseInstanceData => {
-      if (!formSchemaId) {
-        return phase;
-      }
-      const schema = formSchemasById.get(formSchemaId);
-      if (!schema) {
-        throw new NotFoundError('Form schema', formSchemaId);
-      }
-      return {
-        ...phase,
-        formSchemas: [{ type: 'proposal', formSchemaId, schema }],
-      };
-    },
+    }: BlobPhase): PhaseInstanceData =>
+      formSchemaId
+        ? { ...phase, unlistedProposalFormSchemaIds: [formSchemaId] }
+        : phase,
   );
 
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
@@ -134,6 +116,12 @@ export interface PhaseInstanceData {
    * it through `getPhaseFormSchema` and `getPhaseFormSchemaId`.
    */
   formSchemas?: PhaseFormSchemaLink[];
+  /**
+   * Proposal forms the phase points at that `formSchemas` cannot hold: a blob
+   * phase's pointer, or a linked form that does not parse. Never stored. Read
+   * it only through `getPhaseFormSchemaId`, so the resolver still loads them.
+   */
+  unlistedProposalFormSchemaIds?: string[];
   /**
    * Develop prefill mappings (ADR 0022); read only through
    * `getDevelopPrefillMappings`. Set by a setup script, not the API.

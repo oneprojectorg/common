@@ -43,11 +43,7 @@ export async function createTransitionsForProcess({
     const transitionsToCreate = resolveTransitionPhaseRowIds({
       phases: rows,
       transitions: buildExpectedTransitions(
-        await attachPhaseRows({
-          instance: processInstance,
-          storedPhases: rows,
-          db,
-        }),
+        attachPhaseRows({ instance: processInstance, storedPhases: rows }),
       ),
     });
 

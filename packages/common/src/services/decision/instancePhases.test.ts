@@ -1,7 +1,8 @@
 import { TestDecisionsDataManager, emptyBlobPhases } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
-import { processPhases, profiles } from '@op/db/schema';
+import { processInstances, processPhases, profiles } from '@op/db/schema';
 import { logger } from '@op/logging';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -174,6 +175,45 @@ describe('instancePhases', () => {
     expectNoRowsMessage([withoutRows]);
   });
 
+  it('loads the phases of a decision without rows whose pointer names no form, in a list too', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 2 });
+    const [healthy, dangling] = setup.instances.map(
+      ({ instance }) => instance.id,
+    );
+    if (!healthy || !dangling) {
+      throw new Error('Expected two instances');
+    }
+    await testData.removePhaseRows(dangling);
+    const missingFormSchemaId = randomUUID();
+    await db
+      .update(processInstances)
+      .set({
+        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(missingFormSchemaId)}::jsonb)`,
+      })
+      .where(eq(processInstances.id, dangling));
+    const instance = await loadInstance(dangling);
+
+    const resolved = await resolvePhases({ instance });
+    const [first, second] = await resolvePhasesForAll({
+      instances: [await loadInstance(healthy), instance],
+    });
+
+    expect(resolved.phases[0]).toMatchObject({
+      phaseId: 'initial',
+      unlistedProposalFormSchemaIds: [missingFormSchemaId],
+    });
+    expect(resolved.phases[0]).not.toHaveProperty('formSchemas');
+    expect(first?.phases.map(({ phaseId }) => phaseId)).toEqual([
+      'initial',
+      'final',
+    ]);
+    expect(second?.phases).toEqual(resolved.phases);
+  });
+
   it('attaches the rows as phases and never touches instanceData', async ({
     task,
     onTestFinished,
@@ -203,10 +243,7 @@ describe('instancePhases', () => {
     await testData.renamePhaseRows(instanceId);
     const instance = await loadInstance(instanceId);
 
-    const attached = attachBlobPhases({
-      instance,
-      formSchemasById: new Map(),
-    });
+    const attached = attachBlobPhases({ instance });
 
     expect(attached.instanceData).toBe(instance.instanceData);
     expect(attached.phases.map(({ name }) => name)).toEqual([

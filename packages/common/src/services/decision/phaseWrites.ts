@@ -2,7 +2,7 @@ import { type TransactionType, db, eq, sql } from '@op/db/client';
 import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 
 import { invalidateDecisionInstance } from './decisionCache';
-import { attachPhaseRows, getBlobFormSchemas } from './instancePhases';
+import { attachPhaseRows } from './instancePhases';
 import {
   type LockedProcessInstance,
   lockProcessInstanceOrThrow,
@@ -201,10 +201,9 @@ const reopenWhenNoLongerComplete = async ({
     return;
   }
 
-  const { phases: writtenPhases } = await attachPhaseRows({
+  const { phases: writtenPhases } = attachPhaseRows({
     instance: { id: processInstanceId, instanceData: locked.instanceData },
     storedPhases: phases,
-    db: tx,
   });
   if (
     isDecisionComplete({
@@ -264,17 +263,8 @@ const listPhasesForWrite = async ({
   instanceData: unknown;
 }): Promise<ProcessPhaseWithProfile[]> => {
   const phases = await listPhases({ db: tx, processInstanceId });
-  if (phases.length > 0) {
-    return phases;
-  }
-  const blobPhases = getBlobPhases({
-    instanceData,
-    formSchemasById: await getBlobFormSchemas({
-      instances: [{ id: processInstanceId, instanceData }],
-      db: tx,
-    }),
-  });
-  if (blobPhases.length === 0) {
+  const blobPhases = getBlobPhases(instanceData);
+  if (phases.length > 0 || blobPhases.length === 0) {
     return phases;
   }
 
