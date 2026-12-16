@@ -228,8 +228,7 @@ export * from './utils/phaseOrder';
 // Phase reordering and date reflow
 export * from './utils/phaseReorder';
 
-// Phase-scoped template resolution
-export * from './utils/phaseTemplates';
+export { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 
 export { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 

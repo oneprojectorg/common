@@ -93,10 +93,7 @@ export {
   isPhaseDated,
   reflowPhaseDates,
 } from './services/decision/utils/phaseReorder';
-export {
-  getPhaseReviewFormSchema,
-  resolvePhaseTemplate,
-} from './services/decision/utils/phaseTemplates';
+export { getPhaseFormSchema } from './services/decision/utils/getPhaseFormSchema';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
 export {
   hasAboutText,

@@ -316,7 +316,7 @@ export const instancePhaseDataEncoder = z.object({
   selectionPipeline: selectionPipelineEncoder.optional(),
   settingsSchema: jsonSchemaEncoder.optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
-  // The form of the phase's review link; resolve via getPhaseReviewFormSchema.
+  // The form of the phase's review link; resolve via getPhaseFormSchema.
   reviewFormSchema: reviewFormJsonSchemaSchema.optional(),
   // Absent means the phase is open to every participant.
   inviteOnly: z.boolean().optional(),

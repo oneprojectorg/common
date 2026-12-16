@@ -43,8 +43,8 @@ import {
   type ReviewAssignmentSort,
   reviewAssignmentListSchema,
 } from './schemas/reviews';
+import { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 import { assertInstancePhase } from './utils/instance';
-import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 type LoadedInstance = Awaited<ReturnType<typeof getInstance>>;
 
@@ -405,10 +405,11 @@ export async function listAssignmentsForReviewer({
         },
       },
       // From the assignment's own phase, each of which can carry a rubric.
-      reviewFormSchema: getPhaseReviewFormSchema(
-        { phases: instance.phases },
-        assignment.phaseId,
-      ),
+      reviewFormSchema: getPhaseFormSchema({
+        phases: instance.phases,
+        phaseId: assignment.phaseId,
+        type: 'review',
+      }),
       review,
       revisionRequest: getActiveRevisionRequest(assignment.requests),
       canEditReview: canEditSubmittedReview({ assignment, instance, review }),

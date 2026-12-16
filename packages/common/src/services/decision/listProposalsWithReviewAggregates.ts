@@ -36,7 +36,7 @@ import {
   proposalsWithReviewAggregatesListSchema,
 } from './schemas/reviews';
 import type { FormJsonSchema } from './types';
-import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
+import { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 
 // ── Input schema ───────────────────────────────────────────────────────
 
@@ -82,10 +82,11 @@ export async function listProposalsWithReviewAggregates(
 
   // Scoring follows the effective phase's rubric (the list is always
   // phase-scoped: explicit `phaseId`, else the current phase).
-  const reviewFormSchema = getPhaseReviewFormSchema(
-    { phases: instance.phases },
+  const reviewFormSchema = getPhaseFormSchema({
+    phases: instance.phases,
     phaseId,
-  );
+    type: 'review',
+  });
   const scoredCriterionKeys = reviewFormSchema
     ? getRubricScoringInfo(reviewFormSchema)
         .criteria.filter((c) => c.scored)

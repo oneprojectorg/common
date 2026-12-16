@@ -109,7 +109,7 @@ export interface PhaseInstanceData {
   settings?: Record<string, unknown>;
   /**
    * The form of the phase's review link. The phase loader sets it; it is never
-   * stored in phase data. Resolve via `getPhaseReviewFormSchema`.
+   * stored in phase data. Resolve via `getPhaseFormSchema`.
    */
   reviewFormSchema?: FormJsonSchema;
   /**

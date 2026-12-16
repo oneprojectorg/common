@@ -10,7 +10,7 @@ import {
   rubricReviewDataSchema,
 } from '../schemas/reviews';
 import type { FormJsonSchema } from '../types';
-import { getPhaseReviewFormSchema } from '../utils/phaseTemplates';
+import { getPhaseFormSchema } from '../utils/getPhaseFormSchema';
 
 export interface ReviewPhaseForExport {
   phaseId: string;
@@ -71,10 +71,11 @@ export const listReviewAnswersForExport = async ({
   const phases = await getPhases({ instance });
 
   const rubricPhases = phases.flatMap((phase): ReviewPhaseForExport[] => {
-    const phaseReviewFormSchema = getPhaseReviewFormSchema(
-      { phases },
-      phase.phaseId,
-    );
+    const phaseReviewFormSchema = getPhaseFormSchema({
+      phases,
+      phaseId: phase.phaseId,
+      type: 'review',
+    });
     if (!phaseReviewFormSchema) {
       return [];
     }
