@@ -54,12 +54,11 @@ export function getInstancePhases(
 type BlobPhase = PhaseInstanceData & {
   formSchemaId?: string;
   rubricTemplate?: unknown;
-  reviewFormSchema?: unknown;
 };
 
 /**
  * A blob phase has no row, so no link: its pointer goes to
- * `unlistedProposalFormSchemaIds`. Stored rubrics and form lists are dropped,
+ * `unlistedProposalFormSchemaIds`. Stored rubrics and form keys are dropped,
  * as only links give them.
  */
 export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
@@ -67,14 +66,39 @@ export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
     ({
       formSchemaId,
       rubricTemplate: _storedRubric,
-      reviewFormSchema: _storedReviewForm,
-      formSchemas: _storedFormSchemas,
       ...phase
     }: BlobPhase): PhaseInstanceData =>
       formSchemaId
-        ? { ...phase, unlistedProposalFormSchemaIds: [formSchemaId] }
-        : phase,
+        ? {
+            ...toStoredPhase(phase),
+            unlistedProposalFormSchemaIds: [formSchemaId],
+          }
+        : toStoredPhase(phase),
   );
+
+type LoadedPhaseKey = 'formSchemas' | 'unlistedProposalFormSchemaIds';
+
+/** A phase as phase data stores it: the keys only the phase loader sets are absent. */
+export type StoredPhaseInstanceData = Omit<
+  PhaseInstanceData,
+  LoadedPhaseKey
+> & {
+  [Key in LoadedPhaseKey]?: never;
+};
+
+/** The phase without the keys only the loader sets, nor a new phase's rubric, so it can be stored. */
+export const toStoredPhase = <
+  T extends {
+    formSchemas?: unknown;
+    unlistedProposalFormSchemaIds?: unknown;
+    reviewFormSchema?: unknown;
+  },
+>({
+  formSchemas: _formSchemas,
+  unlistedProposalFormSchemaIds: _unlistedProposalFormSchemaIds,
+  reviewFormSchema: _reviewFormSchema,
+  ...phase
+}: T): Omit<T, LoadedPhaseKey | 'reviewFormSchema'> => phase;
 
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
 
@@ -188,7 +212,7 @@ export interface DecisionInstanceData {
 }
 
 /** A phase about to be created. Its `reviewFormSchema` becomes a review form row and is never stored. */
-export type NewPhaseInstanceData = PhaseInstanceData & {
+export type NewPhaseInstanceData = StoredPhaseInstanceData & {
   reviewFormSchema?: FormJsonSchema;
 };
 

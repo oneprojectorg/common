@@ -3,9 +3,10 @@ import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
 import { isFormJsonSchema } from './readFormJsonSchema';
-import type {
-  NewPhaseInstanceData,
-  PhaseInstanceData,
+import {
+  type NewPhaseInstanceData,
+  type PhaseInstanceData,
+  toStoredPhase,
 } from './schemas/instanceData';
 import type { PhaseFormSchemaLink } from './schemas/phaseFormSchemas';
 import type { FormJsonSchema } from './types';
@@ -167,14 +168,9 @@ export const attachPhaseForms = async ({
     const added = [proposalLink, reviewLink].filter(
       (link): link is PhaseFormSchemaLink => link !== undefined,
     );
-    const rowPhase = withoutReviewFormSchema(phase);
+    const storedPhase = toStoredPhase(phase);
     withForms.push(
-      added.length > 0
-        ? {
-            ...rowPhase,
-            formSchemas: [...(phase.formSchemas ?? []), ...added],
-          }
-        : rowPhase,
+      added.length > 0 ? { ...storedPhase, formSchemas: added } : storedPhase,
     );
   }
   return withForms;
@@ -192,12 +188,6 @@ export const assertRubricReadable = (
   }
   return rubric;
 };
-
-/** The new phase without its rubric, which a form row holds in its place. */
-export const withoutReviewFormSchema = ({
-  reviewFormSchema: _reviewFormSchema,
-  ...phase
-}: NewPhaseInstanceData): PhaseInstanceData => phase;
 
 const insertPhaseRubricForm = async ({
   tx,

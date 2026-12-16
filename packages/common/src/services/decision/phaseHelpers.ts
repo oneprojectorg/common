@@ -29,7 +29,9 @@ import { schemaValidator } from './schemaValidator';
 import {
   type PhaseInstanceData,
   type PhaseSettingsSchema,
+  type StoredPhaseInstanceData,
   assertSettingsMatchSchema,
+  toStoredPhase,
 } from './schemas/instanceData';
 import type { PhaseFormSchemaLink } from './schemas/phaseFormSchemas';
 import {
@@ -46,11 +48,8 @@ import {
   getStartedPhasesChange,
 } from './utils/phaseOrder';
 
-// phaseId and name live on the phase's profile, formSchemas in the link table.
-export type PhaseData = Omit<
-  PhaseInstanceData,
-  'phaseId' | 'name' | 'formSchemas'
->;
+// phaseId and name live on the phase's profile, the forms in the link table.
+export type PhaseData = Omit<StoredPhaseInstanceData, 'phaseId' | 'name'>;
 
 // TODO: drop phaseId from row data once every reference uses the row id.
 type PhaseRowData = PhaseData & { phaseId?: string };
@@ -474,14 +473,8 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    // A phase's forms come from its links; the row never stores them.
-    const {
-      name: _name,
-      formSchemas,
-      unlistedProposalFormSchemaIds,
-      reviewFormSchema: _reviewFormSchema,
-      ...data
-    } = phase;
+    const { formSchemas, unlistedProposalFormSchemaIds } = phase;
+    const { name: _name, ...data } = toStoredPhase(phase);
     const name = getPhaseProfileName(phase);
 
     if (!current) {
@@ -757,7 +750,7 @@ export const toPhaseRowData = (value: unknown): PhaseRowData => {
       ([key, field]) => field !== null && key !== 'formSchemaId',
     ),
   );
-  return isPhaseRowData(data) ? data : {};
+  return isPhaseRowData(data) ? toStoredPhase(data) : {};
 };
 
 // Shape only; Ajv compiles it when the settings are checked.

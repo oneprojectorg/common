@@ -681,7 +681,7 @@ export const effectiveProposalFormEncoder = z.object({
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.
 export const phaseDataEncoder = instancePhaseDataEncoder
-  .omit({ phaseId: true, name: true })
+  .omit({ phaseId: true, name: true, formSchemas: true })
   .extend({
     selectionPipeline: z.custom<SelectionPipeline>(isJsonObject).optional(),
   });
@@ -699,6 +699,7 @@ export const updatedPhaseEncoder = z.object({
 const phaseEncoder = phaseDataEncoder.extend({
   phaseId: z.string(),
   name: z.string().optional(),
+  formSchemas: instancePhaseDataEncoder.shape.formSchemas,
   id: z.uuid().nullable(),
   slug: z.string().nullable(),
 });

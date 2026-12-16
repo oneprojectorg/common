@@ -1344,6 +1344,42 @@ describe.concurrent('updatePhase', () => {
       expect(result.data.rules?.voting?.voterBudget).toBe(5000);
     });
 
+    it('repairs a linked proposal form that does not parse in the save that prices a budget with it', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { initial, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+        { proposalTemplate: titleOnly },
+      );
+      const malformed = await insertFormSchema({
+        processInstanceId: instanceId,
+        name: 'Malformed form',
+        schema: { type: 'object', properties: 'not an object' },
+      });
+      await insertPhaseFormLink({
+        instanceId,
+        phaseId: 'initial',
+        formSchemaId: malformed.id,
+      });
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: {
+          ...budgetRules,
+          formSchemas: [
+            { type: 'proposal', id: malformed.id, schema: pricedForm },
+          ],
+        },
+      });
+
+      expect(result.data.rules?.voting?.voterBudget).toBe(5000);
+      expect(result.formSchemas).toEqual([
+        { type: 'proposal', formSchemaId: malformed.id, schema: pricedForm },
+      ]);
+    });
+
     it('refuses a form change that takes away the field a saved budget is priced by', async ({
       task,
       onTestFinished,

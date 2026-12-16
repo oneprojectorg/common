@@ -15,15 +15,14 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
-import {
-  type ProposalFormOptions,
-  attachPhaseForms,
-  withoutReviewFormSchema,
-} from './phaseFormSchemas';
+import { type ProposalFormOptions, attachPhaseForms } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
 import { resolveLegacyInstanceFormSchema } from './resolveProposalFormSchema';
-import type { NewDecisionInstanceData } from './schemas/instanceData';
-import { createInstanceDataFromTemplate } from './schemas/instanceData';
+import {
+  type NewDecisionInstanceData,
+  createInstanceDataFromTemplate,
+  toStoredPhase,
+} from './schemas/instanceData';
 
 export type CreateDecisionInstanceOptions = {
   processId: string | null;
@@ -85,7 +84,7 @@ export const createDecisionInstance = async ({
         // Each phase rubric is a form row and not stored here.
         instanceData: {
           ...instanceData,
-          phases: instanceData.phases.map(withoutReviewFormSchema),
+          phases: instanceData.phases.map(toStoredPhase),
         },
         currentStateId: instanceData.phases[0]?.phaseId ?? null,
         ownerProfileId,
