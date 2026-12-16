@@ -1,22 +1,8 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
-import { isolateBidi } from '@/utils/isolateBidi';
-import { trpc } from '@op/api/client';
-import { EntityType } from '@op/api/encoders';
-import type { ProfileSearchResult } from '@op/api/encoders';
 import { PHASE_INVITEE_ADDS_PER_MINUTE } from '@op/common/client';
-import { useDebounce } from '@op/hooks';
 import { Button } from '@op/sense/Button';
-import {
-  Combobox,
-  ComboboxChip,
-  ComboboxChips,
-  ComboboxChipsInput,
-  ComboboxContent,
-  ComboboxItem,
-  ComboboxList,
-} from '@op/sense/Combobox';
 import {
   Dialog,
   DialogClose,
@@ -30,13 +16,15 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, Suspense, useId, useMemo, useState } from 'react';
-import { LuMail, LuUsers } from 'react-icons/lu';
+import { LuUsers } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProfileAvatar } from '@/components/ProfileAvatar';
-
-import { isValidEmail } from '../emailUtils';
+import {
+  type InviteOption,
+  InviteePicker,
+  useInviteeSearch,
+} from './InviteePicker';
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteesState,
@@ -61,17 +49,6 @@ interface InviteFormProps {
   takenEmails: Set<string>;
   onInvite: PhaseInviteesState['invite'];
 }
-
-/** `value` is the lowercased email. */
-type InviteOption =
-  | {
-      value: string;
-      kind: 'person';
-      email: string;
-      name: string;
-      result: ProfileSearchResult;
-    }
-  | { value: string; kind: 'email'; email: string; name: string };
 
 /**
  * How a button looks when it is disabled but can still hold focus. The sense button mutes only a
@@ -183,62 +160,22 @@ function InviteForm({
   onDone: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const tDecisions = useTranslations('decisions');
   const tShared = useTranslations();
   const hintId = useId();
   const [picked, setPicked] = useState<InviteOption[]>([]);
   const [failedCount, setFailedCount] = useState(0);
   const [query, setQuery] = useState('');
   const typed = query.trim();
-  const [debouncedQuery] = useDebounce(typed, 200);
-  const isSearching = debouncedQuery.length >= 2;
-  const isAwaitingResults = debouncedQuery !== typed;
-
-  const {
-    data: searchResults,
-    isFetching,
-    isError,
-  } = trpc.profile.search.useQuery(
-    { q: debouncedQuery, types: [EntityType.INDIVIDUAL] },
-    { enabled: isSearching, staleTime: 30_000 },
-  );
 
   const unavailable = useMemo(
     () => new Set([...takenEmails, ...picked.map((option) => option.value)]),
     [takenEmails, picked],
   );
-  const currentResults =
-    isSearching && !isAwaitingResults ? searchResults : undefined;
+  const search = useInviteeSearch({ typed, unavailable });
+  const { isFetching, isError, isAwaitingResults } = search;
   // The server refuses more adds than this in a minute.
   const isFull = picked.length >= PHASE_INVITEE_ADDS_PER_MINUTE;
-  const options = useMemo<InviteOption[]>(() => {
-    if (isFull) {
-      return [];
-    }
-    const people = (currentResults ?? [])
-      .flatMap(({ results }) => results)
-      .flatMap((result): InviteOption[] => {
-        const email = result.user?.email;
-        if (!email || unavailable.has(email.toLowerCase())) {
-          return [];
-        }
-        return [
-          {
-            value: email.toLowerCase(),
-            kind: 'person',
-            email,
-            name: result.name,
-            result,
-          },
-        ];
-      });
-    const canAddEmail =
-      isValidEmail(typed) &&
-      !unavailable.has(typed.toLowerCase()) &&
-      !people.some((person) => person.value === typed.toLowerCase());
-
-    return canAddEmail ? [...people, toEmailOption(typed)] : people;
-  }, [currentResults, unavailable, typed, isFull]);
+  const options = isFull ? [] : search.options;
 
   const submitLabel =
     picked.length > 0
@@ -284,138 +221,25 @@ function InviteForm({
   return (
     <>
       <div className="flex flex-1 flex-col gap-4 px-6 pt-6 pb-8">
-        <Combobox
-          items={options}
-          value={picked}
-          multiple
-          filter={null}
-          disabled={isSubmitting}
-          inputValue={query}
-          onInputValueChange={(value) => setQuery(value)}
-          onValueChange={(next: InviteOption[]) => {
+        <InviteePicker
+          options={options}
+          picked={picked}
+          onPickedChange={(next) => {
             setPicked(next.slice(0, PHASE_INVITEE_ADDS_PER_MINUTE));
             setFailedCount(0);
-            setQuery('');
           }}
-          itemToStringLabel={(option: InviteOption) => option.name}
-          isItemEqualToValue={(a: InviteOption, b: InviteOption) =>
-            a.value === b.value
-          }
-        >
-          <ComboboxChips className="w-full gap-2 p-2 has-data-[slot=combobox-chip]:px-2">
-            {picked.map((option) => (
-              <ComboboxChip
-                key={option.value}
-                removeLabel={t('inviteeRemoveLabel', { name: option.name })}
-                className={cn(
-                  'h-7 max-w-full gap-1.5 border bg-background px-2.5 text-foreground [&_[data-slot=combobox-chip-remove]]:size-6',
-                  option.kind === 'email' &&
-                    'border-dashed border-input text-muted-foreground',
-                )}
-              >
-                {option.kind === 'person' ? (
-                  <ProfileAvatar
-                    profile={option.result}
-                    withLink={false}
-                    alt=""
-                    className="size-4 shrink-0"
-                  />
-                ) : (
-                  <LuMail className="size-3.5 shrink-0" aria-hidden />
-                )}
-                <bdi className="truncate">{option.name}</bdi>
-              </ComboboxChip>
-            ))}
-            <ComboboxChipsInput
-              autoFocus
-              className="min-w-20 px-1 py-1"
-              aria-label={t('phaseInviteInputLabel')}
-              aria-describedby={hintId}
-              placeholder={picked.length > 0 ? '' : t('phaseInviteInputLabel')}
-              onPaste={(event) => {
-                const pasted = event.clipboardData.getData('text').trim();
-                if (!/[\s,;]/.test(pasted)) {
-                  return;
-                }
-                event.preventDefault();
-                const seen = new Set(unavailable);
-                const added = pasted.split(/[\s,;]+/).flatMap((part) => {
-                  const email = part.toLowerCase();
-                  if (!isValidEmail(part) || seen.has(email)) {
-                    return [];
-                  }
-                  seen.add(email);
-                  return [toEmailOption(part)];
-                });
-                setPicked((current) =>
-                  [...current, ...added].slice(
-                    0,
-                    PHASE_INVITEE_ADDS_PER_MINUTE,
-                  ),
-                );
-                setFailedCount(0);
-                setQuery('');
-              }}
-            />
-          </ComboboxChips>
-          {options.length > 0 ? (
-            <ComboboxContent sideOffset={4}>
-              <ComboboxList>
-                {(option: InviteOption) => (
-                  <ComboboxItem
-                    key={option.value}
-                    value={option}
-                    className="gap-3 p-2"
-                  >
-                    {option.kind === 'email' ? (
-                      <>
-                        <span
-                          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-input text-muted-foreground"
-                          aria-hidden
-                        >
-                          <LuMail className="size-4" />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">
-                          {tDecisions('inviteEmailAction', {
-                            email: isolateBidi(option.email),
-                          })}
-                        </span>{' '}
-                        <span className="shrink-0 text-sm text-muted-foreground">
-                          {t(
-                            isDraft
-                              ? 'phaseInviteEmailNoteDraft'
-                              : 'phaseInviteEmailNote',
-                          )}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <ProfileAvatar
-                          profile={option.result}
-                          withLink={false}
-                          alt=""
-                          className="size-8 shrink-0"
-                        />
-                        <span
-                          dir="auto"
-                          className="min-w-0 flex-1 truncate ltr:text-left rtl:text-right"
-                        >
-                          {option.name}
-                        </span>{' '}
-                        <span
-                          dir="auto"
-                          className="min-w-0 shrink truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
-                        >
-                          {option.email}
-                        </span>
-                      </>
-                    )}
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-            </ComboboxContent>
-          ) : null}
-        </Combobox>
+          query={query}
+          onQueryChange={setQuery}
+          unavailable={unavailable}
+          placeholder={t('phaseInviteInputLabel')}
+          emailNote={t(
+            isDraft ? 'phaseInviteEmailNoteDraft' : 'phaseInviteEmailNote',
+          )}
+          disabled={isSubmitting}
+          inputLabel={t('phaseInviteInputLabel')}
+          inputDescriptionId={hintId}
+          autoFocus
+        />
         <p
           id={hintId}
           aria-live="polite"
@@ -491,10 +315,3 @@ function CopySourceListSuspense({
     </ul>
   );
 }
-
-const toEmailOption = (email: string): InviteOption => ({
-  value: email.toLowerCase(),
-  kind: 'email',
-  email,
-  name: email,
-});
