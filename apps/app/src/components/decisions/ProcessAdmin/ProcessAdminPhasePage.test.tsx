@@ -2739,26 +2739,36 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('offers a phase that takes no votes paper ballots and saves the rule on that phase', () => {
-    query.phases = [review, vote];
-    renderPage('a1b2c3d4');
+    query.phases = [develop, vote];
+    renderPage('b7a6c5d4');
 
     fireEvent.click(screen.getByRole('switch', { name: 'Paper ballots' }));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
       {
-        phaseId: 'row-review',
+        phaseId: 'row-develop',
         data: { rulesPatch: { voting: { externalBallots: true } } },
       },
     ]);
   });
 
-  it('offers no paper ballots while the flag is off', () => {
+  it('offers no paper ballots while the flag is off, or on a review or results phase', () => {
     featureFlags.off.add('paper-ballots');
-    query.phases = [review, vote];
+    query.phases = [review, vote, results];
     renderPage('e5f6a7b8');
 
     expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
+
+    featureFlags.off.clear();
+    for (const slug of ['a1b2c3d4', 'f0e1d2c3']) {
+      cleanup();
+      renderPage(slug);
+
+      expect(
+        screen.queryByRole('switch', { name: 'Paper ballots' }),
+      ).toBeNull();
+    }
   });
 
   it('starts a review phase blind, and opens its reviews once switching it off is confirmed', async () => {
@@ -3020,14 +3030,13 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [{ ...review, rules }];
       renderPage('a1b2c3d4');
 
-      expect(screen.getAllByRole('switch')).toHaveLength(6);
+      expect(screen.getAllByRole('switch')).toHaveLength(5);
       for (const name of [
         'Invite only',
         'Private',
         'Edit after submitting',
         'Blind review',
         'Revision requests',
-        'Paper ballots',
       ]) {
         expect(screen.getByRole('switch', { name })).toBeTruthy();
       }
@@ -3112,9 +3121,8 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
-    // Invite only, four review options and paper ballots.
     const options = screen.getAllByRole('switch');
-    expect(options).toHaveLength(6);
+    expect(options).toHaveLength(5);
     for (const option of options) {
       expect(option.hasAttribute('data-disabled')).toBe(true);
       fireEvent.click(option);
