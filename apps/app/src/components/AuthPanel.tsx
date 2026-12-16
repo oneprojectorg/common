@@ -45,6 +45,17 @@ interface AuthPanelState {
   loginSuccess: boolean;
   setLoginSuccess: (loginSuccess: boolean) => void;
   /**
+   * How a pending claim-flow code must verify: 'claim' links the contact onto
+   * the anonymous user, 'login' signs the contact's existing owner in
+   * (ClaimVerifyMode in useClaimAccount). It lives beside loginSuccess rather
+   * than in component state because the login page unmounts its panel
+   * whenever useAuthUser refetches — e.g. on returning from the email tab —
+   * and a remount that keeps the code step but forgets the mode would verify
+   * the code with the wrong OTP type.
+   */
+  claimVerifyMode: 'claim' | 'login';
+  setClaimVerifyMode: (claimVerifyMode: 'claim' | 'login') => void;
+  /**
    * Drops a pending phone verification.
    *
    * The persisted fields outlive the panel that started them, so a panel that
@@ -90,6 +101,8 @@ export const useAuthPanelStore = create<AuthPanelState>()(
       setTokenError: (tokenError) => set({ tokenError }),
       loginSuccess: false,
       setLoginSuccess: (loginSuccess) => set({ loginSuccess }),
+      claimVerifyMode: 'claim',
+      setClaimVerifyMode: (claimVerifyMode) => set({ claimVerifyMode }),
       clearPhoneFlow: () =>
         set({ channel: 'email', phone: '', phoneCodeSent: false }),
       reset: () =>
@@ -101,6 +114,7 @@ export const useAuthPanelStore = create<AuthPanelState>()(
           token: undefined,
           tokenError: undefined,
           loginSuccess: false,
+          claimVerifyMode: 'claim',
         }),
     }),
     {
