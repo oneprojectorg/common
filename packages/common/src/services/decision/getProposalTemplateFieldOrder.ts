@@ -10,55 +10,53 @@ export interface ProposalTemplateFieldOrder {
 }
 
 /**
- * Returns template field keys partitioned into system and user-defined,
- * ordered by: system fields first (title, budget, category if present),
- * then `x-field-order`, then any remaining properties.
+ * Returns template field keys in the order participants see them, also
+ * partitioned into system and user-defined fields.
+ *
+ * `all` puts `title` first, then follows `x-field-order`, then any
+ * remaining properties. A budget or category missing from `x-field-order`
+ * takes the place older templates gave it: budget right after the title,
+ * category right after the budget.
  */
 export function getProposalTemplateFieldOrder(
   proposalTemplate: ProposalTemplateSchema,
 ): ProposalTemplateFieldOrder {
-  const empty: ProposalTemplateFieldOrder = {
-    system: [],
-    rest: [],
-    all: [],
-  };
-
   const properties = proposalTemplate.properties;
 
   if (!properties || Object.keys(properties).length === 0) {
-    return empty;
+    return { system: [], rest: [], all: [] };
   }
 
-  const fieldOrder = proposalTemplate['x-field-order'] ?? [];
-
-  const seen = new Set<string>();
-  const system: string[] = [];
-  const rest: string[] = [];
-
-  for (const key of SYSTEM_FIELD_KEYS) {
-    if (seen.has(key) || !properties[key]) {
-      continue;
-    }
-    seen.add(key);
-    system.push(key);
-  }
-
-  const orderedKeys = [
-    ...fieldOrder,
-    ...Object.keys(properties).filter((k) => !fieldOrder.includes(k)),
+  const ordered = [
+    ...new Set(
+      (proposalTemplate['x-field-order'] ?? []).filter(
+        (key) => key !== 'title' && properties[key],
+      ),
+    ),
   ];
 
-  for (const key of orderedKeys) {
-    if (seen.has(key) || !properties[key]) {
-      continue;
+  let previousSystemKey: string | undefined;
+  for (const key of SYSTEM_FIELD_KEYS) {
+    if (key !== 'title' && properties[key] && !ordered.includes(key)) {
+      const index = previousSystemKey ? ordered.indexOf(previousSystemKey) : -1;
+      ordered.splice(index + 1, 0, key);
     }
-    seen.add(key);
-    rest.push(key);
+    if (properties[key]) {
+      previousSystemKey = key;
+    }
   }
 
+  for (const key of Object.keys(properties)) {
+    if (key !== 'title' && !ordered.includes(key)) {
+      ordered.push(key);
+    }
+  }
+
+  const all = properties.title ? ['title', ...ordered] : ordered;
+
   return {
-    system,
-    rest,
-    all: [...system, ...rest],
+    system: [...SYSTEM_FIELD_KEYS].filter((key) => properties[key]),
+    rest: all.filter((key) => !SYSTEM_FIELD_KEYS.has(key)),
+    all,
   };
 }

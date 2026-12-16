@@ -18,6 +18,7 @@ import {
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
   getMoneyFieldCurrency,
+  getProposalTemplateFieldOrder,
   parseSchemaOptions,
   schemaHasOptions,
 } from '@op/common/client';
@@ -322,21 +323,26 @@ export function getEditableFields(
   );
 }
 
-/** The fields the phase form editor lists: the editable ones, the budget and the category. */
+/**
+ * The fields the phase form editor lists: the editable ones, the budget and
+ * the category, in the order participants see them.
+ */
 export function getFormFields(
   template: ProposalTemplateSchema,
 ): FormFieldView[] {
-  return getFieldOrder(template).flatMap((id): FormFieldView[] => {
-    if (id === BUDGET_FIELD_KEY) {
-      const budget = getBudgetField(template);
-      return budget ? [budget] : [];
-    }
-    if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
-      return [];
-    }
-    const field = getField(template, id);
-    return field ? [field] : [];
-  });
+  return getProposalTemplateFieldOrder(template).all.flatMap(
+    (id): FormFieldView[] => {
+      if (id === BUDGET_FIELD_KEY) {
+        const budget = getBudgetField(template);
+        return budget ? [budget] : [];
+      }
+      if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
+        return [];
+      }
+      const field = getField(template, id);
+      return field ? [field] : [];
+    },
+  );
 }
 
 /** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */

@@ -62,6 +62,41 @@ describe('getEditableFields', () => {
   });
 });
 
+describe('getFormFields', () => {
+  const category = { ...choice(['A', 'B']), title: 'Category' };
+  const budget: XFormatPropertySchema = {
+    type: 'number',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+
+  it('lists the budget and category where the admin put them', () => {
+    const form: ProposalTemplateSchema = {
+      ...template({ title, goal, category, budget }),
+      'x-field-order': ['title', 'goal', 'category', 'budget'],
+    };
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'goal',
+      'category',
+      'budget',
+    ]);
+  });
+
+  it('lists a category missing from the saved order after the budget', () => {
+    const form: ProposalTemplateSchema = {
+      ...template({ title, budget, goal, category }),
+      'x-field-order': ['title', 'budget', 'goal'],
+    };
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'budget',
+      'category',
+      'goal',
+    ]);
+  });
+});
+
 describe('the budget maximum', () => {
   const budget: XFormatPropertySchema = {
     type: 'number',
