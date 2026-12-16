@@ -1,4 +1,3 @@
-import type { ProposalExportFieldsChoice } from './proposalExportFields';
 import type { ProposalExportScope } from './proposals/proposalExportScope';
 
 export type ProposalExportFormat = 'csv' | 'pdf';
@@ -24,15 +23,4 @@ export function isOverPdfExportLimit({
       : proposalCount;
 
   return scopeCount != null && scopeCount > PDF_EXPORT_MAX_PROPOSALS;
-}
-
-/** A PDF prints each proposal in full, so only a CSV has fields to choose. */
-export function isChoosingProposalExportFields({
-  format,
-  proposalFieldsChoice,
-}: {
-  format: ProposalExportFormat;
-  proposalFieldsChoice: ProposalExportFieldsChoice;
-}): boolean {
-  return format === 'csv' && proposalFieldsChoice === 'chosen';
 }

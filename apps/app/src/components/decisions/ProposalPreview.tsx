@@ -6,6 +6,7 @@ import { formatDate } from '@/utils/formatting';
 import { ProposalStatus, Visibility } from '@op/api/encoders';
 import {
   type Proposal,
+  type ProposalExportFixedFieldKey,
   type ProposalSelection,
   getTemplateBudgetCurrency,
   normalizeProposalCategories,
@@ -49,6 +50,7 @@ import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
 import { ProposalContentRenderer } from './ProposalContentRenderer';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { resolveProposalSystemFields } from './proposalContentUtils';
+import { isProposalExportFieldShown } from './proposalExportFields';
 import { useCommentsAllowed } from './useCommentsAllowed';
 
 export type ProposalTranslation = {
@@ -102,6 +104,8 @@ export type ProposalPreviewProps = {
    * don't track document loading (e.g. the review pane) are unaffected.
    */
   documentState?: 'ready' | 'pending' | 'error';
+  /** Export field keys of the parts to show, as an export chooses them. Omit to show every part. */
+  shownFieldKeys?: ReadonlySet<string>;
 };
 
 export function ProposalPreview({
@@ -114,6 +118,7 @@ export function ProposalPreview({
   headerBanner,
   onCommentsLinkClick,
   documentState = 'ready',
+  shownFieldKeys,
 }: ProposalPreviewProps) {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
@@ -125,12 +130,20 @@ export function ProposalPreview({
   // Draft has its own banner above, so don't also badge it as hidden.
   const isHidden = !isDraft && proposal.visibility === Visibility.HIDDEN;
   const isRejected = proposal.status === ProposalStatus.REJECTED;
+  const isShown = (key: ProposalExportFixedFieldKey) =>
+    isProposalExportFieldShown({ shownFieldKeys, key });
+  const showsAuthor = isShown('submittedBy');
+  const showsSubmittedDate = isShown('createdAt');
 
   const {
     title: originalTitle,
-    budget,
+    budget: originalBudget,
     category: originalCategory,
   } = resolveProposalSystemFields(proposal);
+  const budget = isShown('budget') ? originalBudget : null;
+  const hasStatusBadges =
+    isShown('status') &&
+    (isRejected || isHidden || proposal.isFlagged || Boolean(selection));
 
   const rawHtmlContent = translation?.htmlContent ?? proposal.htmlContent;
   // Filter to only string values — array fields (e.g. category) are system
@@ -143,9 +156,12 @@ export function ProposalPreview({
       )
     : null;
   const title = (translation?.htmlContent.title as string) ?? originalTitle;
-  const categories = translation?.htmlContent.category
-    ? normalizeProposalCategories(translation.htmlContent.category)
-    : normalizeProposalCategories(originalCategory);
+  let categories: string[] = [];
+  if (isShown('categories')) {
+    categories = translation?.htmlContent.category
+      ? normalizeProposalCategories(translation.htmlContent.category)
+      : normalizeProposalCategories(originalCategory);
+  }
   const translatedMeta = translation
     ? parseTranslatedMeta(translation.htmlContent)
     : null;
@@ -168,7 +184,7 @@ export function ProposalPreview({
         )}
 
         <div className="flex flex-col gap-6">
-          {(isRejected || isHidden || proposal.isFlagged || selection) && (
+          {hasStatusBadges && (
             <div className="flex flex-wrap gap-2">
               {isRejected && (
                 <StatusBadge variant="alert" icon={LuCircleX}>
@@ -235,28 +251,31 @@ export function ProposalPreview({
               </TagGroup>
             )}
 
-            {proposal.submittedBy && (
+            {proposal.submittedBy && (showsAuthor || showsSubmittedDate) && (
               <div className="flex items-center gap-2">
-                <ProfileAvatar
-                  profile={proposal.submittedBy}
-                  withLink={!proposal.submittedBy.isAnonymous}
-                  className="size-8"
-                />
+                {showsAuthor ? (
+                  <ProfileAvatar
+                    profile={proposal.submittedBy}
+                    withLink={!proposal.submittedBy.isAnonymous}
+                    className="size-8"
+                  />
+                ) : null}
                 <div className="flex flex-col">
-                  {proposal.submittedBy.isAnonymous || !canLinkToProfile ? (
-                    <span className="text-base">
-                      <bdi>{authorName}</bdi>
-                    </span>
-                  ) : (
-                    <NavLink
-                      href={`/profile/${proposal.submittedBy.slug}`}
-                      // Without this it falls through to the browser's ring.
-                      className="w-fit rounded-sm text-base font-strong text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <bdi>{authorName}</bdi>
-                    </NavLink>
-                  )}
-                  {!isDraft && (
+                  {showsAuthor &&
+                    (proposal.submittedBy.isAnonymous || !canLinkToProfile ? (
+                      <span className="text-base">
+                        <bdi>{authorName}</bdi>
+                      </span>
+                    ) : (
+                      <NavLink
+                        href={`/profile/${proposal.submittedBy.slug}`}
+                        // Without this it falls through to the browser's ring.
+                        className="w-fit rounded-sm text-base font-strong text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <bdi>{authorName}</bdi>
+                      </NavLink>
+                    ))}
+                  {!isDraft && showsSubmittedDate && (
                     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       <span>
                         {t('decisions.proposals.submittedOnLabel')}{' '}
@@ -293,13 +312,14 @@ export function ProposalPreview({
         ) : documentState === 'error' ? (
           <DocumentNotAvailable className="py-4" />
         ) : legacyHtml ? (
-          <ProposalHtmlContent html={legacyHtml} />
+          isShown('description') && <ProposalHtmlContent html={legacyHtml} />
         ) : htmlContent && proposalTemplate ? (
           <ProposalContentRenderer
             proposalTemplate={proposalTemplate}
             htmlContent={htmlContent}
             location={proposal.proposalData?.location}
             translatedMeta={translatedMeta}
+            shownFieldKeys={shownFieldKeys}
           />
         ) : null}
       </div>

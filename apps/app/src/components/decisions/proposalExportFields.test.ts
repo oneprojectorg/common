@@ -5,6 +5,7 @@ import {
   getChosenProposalExportFieldKeys,
   getExportedProposalFieldKeys,
   getListedProposalExportFields,
+  isTemplateFieldShown,
 } from './proposalExportFields';
 
 const template: ProposalTemplateSchema = {
@@ -117,5 +118,34 @@ describe('getExportedProposalFieldKeys', () => {
         chosenKeys: new Set(['description']),
       }),
     ).toEqual(['proposalId', 'title', 'description']);
+  });
+});
+
+describe('isTemplateFieldShown', () => {
+  it.each([
+    { field: { key: 'theme', format: 'dropdown' }, shown: ['custom:theme'] },
+    {
+      field: { key: 'summary', format: 'long-text' },
+      shown: ['custom:summary', 'description'],
+    },
+    { field: { key: 'location', format: 'location' }, shown: ['address'] },
+  ] as const)(
+    'shows the $field.format field $field.key only for $shown',
+    ({ field, shown }) => {
+      const keys = ['custom:theme', 'custom:summary', 'description', 'address'];
+      expect(
+        keys.filter((key) =>
+          isTemplateFieldShown({ shownFieldKeys: new Set([key]), field }),
+        ),
+      ).toEqual(shown);
+    },
+  );
+
+  it('shows every field without chosen keys', () => {
+    expect(
+      isTemplateFieldShown({
+        field: { key: 'theme', format: 'dropdown' },
+      }),
+    ).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { Proposal } from '@op/common/client';
+import type { ProposalWithSources } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useState } from 'react';
@@ -17,7 +17,7 @@ import type {
 interface PrintProposalsRun {
   run: ExportProposalsRunState;
   /** The proposals to lay out for print. Null when no print is under way. */
-  proposals: Proposal[] | null;
+  proposals: ProposalWithSources[] | null;
   /** Opens the browser's print dialog; call it when the proposals are laid out. */
   handlePrintReady: () => void;
   /** Ends the run with an error; call it when the proposals cannot be laid out. */
@@ -31,18 +31,26 @@ interface PrintProposalsRun {
 export function usePrintProposalsRun({
   processInstanceId,
   scope,
+  includeSources,
+  includeReviews,
   isOverLimit,
 }: {
   processInstanceId: string;
   /** The same scope as the CSV export of the dialog. */
   scope: ExportProposalsRunInput['scope'];
+  /** Under each proposal, the proposals it was developed from. */
+  includeSources?: boolean;
+  /** Under each source, its submitted reviews. */
+  includeReviews?: boolean;
   /** The scope holds more proposals than a PDF prints, so the run cannot start. */
   isOverLimit: boolean;
 }): PrintProposalsRun {
   const t = useTranslations();
   const utils = trpc.useUtils();
   const [isPrinting, setIsPrinting] = useState(false);
-  const [proposals, setProposals] = useState<Proposal[] | null>(null);
+  const [proposals, setProposals] = useState<ProposalWithSources[] | null>(
+    null,
+  );
 
   const finishPrint = () => {
     setProposals(null);
@@ -56,6 +64,8 @@ export function usePrintProposalsRun({
       const page = await utils.decision.listProposalsWithContent.fetch({
         processInstanceId,
         scope,
+        includeSources,
+        includeReviews,
         limit: PDF_EXPORT_MAX_PROPOSALS,
       });
 

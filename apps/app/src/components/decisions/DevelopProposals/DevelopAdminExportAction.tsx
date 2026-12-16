@@ -12,10 +12,14 @@ import { ExportIncludeField, ExportIncludeOption } from '../ExportIncludeField';
 import { ExportProposalDetailsFieldSuspense } from '../ExportProposalDetailsFieldSuspense';
 import { ExportProposalsDialogFlow } from '../ExportProposalsDialogFlow';
 import { FilterBarActions } from '../FilterBar';
+import { PdfExportLimitNotice } from '../PdfExportLimitNotice';
+import { ProposalsPrint } from '../ProposalsPrint';
+import { getProposalScopeInput } from '../proposals/proposalExportScope';
 import {
   isExportRunInProgress,
   useExportProposalsRun,
 } from '../useExportProposalsRun';
+import { useProposalExportFormat } from '../useProposalExportFormat';
 import {
   DEFAULT_DEVELOP_EXPORT_SELECTION,
   type DevelopExportSelection,
@@ -42,15 +46,35 @@ export function DevelopAdminExportAction({
     },
     { enabled: exportEnabled },
   );
-  // Above the flag check for the rules of hooks; it reads nothing until a run starts.
-  const run = useExportProposalsRun({
+  // Above the flag check for the rules of hooks; they read nothing until a run starts.
+  const exportInput = getDevelopExportInput({ selection, phaseId });
+  const csvRun = useExportProposalsRun({
     processInstanceId,
-    input: getDevelopExportInput({ selection, phaseId }),
+    input: exportInput,
   });
+  const { format, setFormat, run, isPdfOverLimit, print } =
+    useProposalExportFormat({
+      processInstanceId,
+      csvRun,
+      proposalScope: selection.proposalScope,
+      scope: getProposalScopeInput({ scope: selection.proposalScope, phaseId })
+        .scope,
+      includeSources: selection.includeSources,
+      includeReviews: selection.includeReviews,
+      proposalCount: proposalsCount?.total,
+    });
   const isRunInProgress = isExportRunInProgress(run);
 
   if (!exportEnabled) {
     return null;
+  }
+
+  const includedExtraLabels: string[] = [];
+  if (selection.includeSources) {
+    includedExtraLabels.push(t('decisions.develop.exportSourcesLabel'));
+  }
+  if (selection.includeReviews) {
+    includedExtraLabels.push(t('decisions.proposals.exportReviewsLabel'));
   }
 
   return (
@@ -70,14 +94,10 @@ export function DevelopAdminExportAction({
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
         isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
-        includedExtraLabels={[
-          ...(selection.includeSources
-            ? [t('decisions.develop.exportSourcesLabel')]
-            : []),
-          ...(selection.includeReviews
-            ? [t('decisions.proposals.exportReviewsLabel')]
-            : []),
-        ]}
+        includedExtraLabels={includedExtraLabels}
+        format={format}
+        onFormatChange={setFormat}
+        notice={isPdfOverLimit ? <PdfExportLimitNotice /> : null}
       >
         <DevelopExportIncludeFields
           selection={selection}
@@ -96,6 +116,14 @@ export function DevelopAdminExportAction({
           disabled={isRunInProgress}
         />
       </ExportProposalsDialogFlow>
+      {print.proposals ? (
+        <ProposalsPrint
+          proposals={print.proposals}
+          proposalFields={exportInput.proposalFields}
+          onReady={print.handlePrintReady}
+          onError={print.handlePrintError}
+        />
+      ) : null}
     </FilterBarActions>
   );
 }
