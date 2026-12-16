@@ -99,7 +99,7 @@ Two harnesses check it, both punch-lists rather than allow-lists (CI fails on an
 - **Capture on the client only what the server does not see** (a dialog opened or dismissed, a tab viewed): `usePostHog()` from `posthog-js/react` in a component or hook, or a small `track*` helper next to the feature (e.g. `rubricAnalytics.ts`).
 - **Search for an existing event before you add one.** Name a new event in snake_case, the object then the past-tense action (`proposal_submitted`, `rubric_save_confirmed`); some older events do not follow this rule, so do not copy their form.
 - **Properties are snake_case keys with IDs and counts.** Decision events take `getDecisionCommonProperties` from `@op/analytics/client-utils`. Never send an email, a name, an IP or user-written text.
-- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. When the work has an Asana task, comment the same list on the task and @-mention Iza Romanowska (an Asana mention needs her user gid; find it with the Asana typeahead endpoint), so she can add the events to the PostHog dashboards.
+- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. Tag @izaromanowska in the PR, so she can add the events to the PostHog dashboards.
 
 ## Workflow Notes
 
