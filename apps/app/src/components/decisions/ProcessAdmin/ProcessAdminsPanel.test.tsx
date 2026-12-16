@@ -1289,6 +1289,33 @@ describe('ProcessAdminsPanel', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('stages no more people than profile.invite takes in a minute', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    spies.invite.mockResolvedValue({ details: { failed: [] } });
+    const user = renderPanel();
+
+    await user.click(searchBox());
+    await user.paste(
+      Array.from({ length: 12 }, (_, index) => `p${index}@example.org`).join(
+        ' ',
+      ),
+    );
+
+    expect(screen.getAllByRole('button', { name: /^Remove p/ })).toHaveLength(
+      10,
+    );
+    expect(
+      screen.getByText('You can add up to 10 people at a time.'),
+    ).toBeTruthy();
+    await user.type(searchBox(), 'fresh@example.org');
+    expect(screen.queryByRole('option')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(spies.invite).toHaveBeenCalledTimes(10));
+  });
+
   it('does not offer a staged email again', async () => {
     data.members = [
       member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),

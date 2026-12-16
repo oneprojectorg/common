@@ -54,6 +54,9 @@ interface ProcessAdminsPanelProps {
 
 type AvatarProfile = ComponentProps<typeof ProfileAvatar>['profile'];
 
+// profile.invite allows 10 calls a minute, and each invited person is one call.
+const MAX_ADMINS_PER_ADD = 10;
+
 interface PendingAdmin {
   /** The picked email, lowercased. */
   key: string;
@@ -397,15 +400,20 @@ function PersonOrEmailPicker({
     () => new Set([...takenEmails, ...staged.map((option) => option.value)]),
     [takenEmails, staged],
   );
-  const { options, typedOption, isFetching, isError, isAwaitingResults } =
-    useInviteeSearch({ typed, unavailable });
+  const search = useInviteeSearch({ typed, unavailable });
+  const { isFetching, isError, isAwaitingResults } = search;
+  const isFull = staged.length >= MAX_ADMINS_PER_ADD;
+  const options = isFull ? [] : search.options;
+  const typedOption = isFull ? undefined : search.typedOption;
   // A staged person can become an admin elsewhere before Add.
   const toAdd = [...staged, ...(typedOption ? [typedOption] : [])].filter(
     (option) => !takenEmails.has(option.value),
   );
 
   let hint: ReactNode = t('adminAddHint');
-  if (typed.length >= 2 && options.length === 0) {
+  if (isFull) {
+    hint = t('phaseInviteLimit', { count: MAX_ADMINS_PER_ADD });
+  } else if (typed.length >= 2 && options.length === 0) {
     if (isError) {
       hint = t('adminSearchError');
     } else if (!isFetching && !isAwaitingResults) {
@@ -431,7 +439,9 @@ function PersonOrEmailPicker({
           <InviteePicker
             options={options}
             picked={staged}
-            onPickedChange={setStaged}
+            onPickedChange={(next) =>
+              setStaged(next.slice(0, MAX_ADMINS_PER_ADD))
+            }
             query={query}
             onQueryChange={setQuery}
             unavailable={unavailable}
