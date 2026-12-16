@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 
 const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_API_KEY;
 
+const MAPTILER_MAP_ID = 'streets-v4';
+
 const MAPTILER_STYLE_URL = MAPTILER_KEY
-  ? `https://api.maptiler.com/maps/streets-v4/style.json?key=${MAPTILER_KEY}`
+  ? `https://api.maptiler.com/maps/${MAPTILER_MAP_ID}/style.json?key=${MAPTILER_KEY}`
   : null;
 
 const OPENFREEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
@@ -76,6 +78,30 @@ export function useMapStyleUrl(): string {
     };
   }, []);
   return styleUrl;
+}
+
+/**
+ * A MapTiler Static Maps image of the same basemap, centered on `center` with a
+ * marker there, at twice the pixel size for print. `null` without a MapTiler
+ * key. MapTiler serves static maps on paid plans only, so the caller handles a
+ * failed load.
+ */
+export function getStaticMapImageUrl({
+  center,
+  zoom,
+  width,
+  height,
+}: {
+  center: LngLat;
+  zoom: number;
+  width: number;
+  height: number;
+}): string | null {
+  if (!MAPTILER_KEY) {
+    return null;
+  }
+  const position = `${center.lng},${center.lat}`;
+  return `https://api.maptiler.com/maps/${MAPTILER_MAP_ID}/static/${position},${zoom}/${width}x${height}@2x.png?key=${MAPTILER_KEY}&markers=${position}`;
 }
 
 /** Fallback camera target before a location is chosen (Bexley, OH). */
