@@ -95,11 +95,11 @@ Two harnesses check it, both punch-lists rather than allow-lists (CI fails on an
 ### Product analytics (PostHog events)
 
 - **Every new feature or user interaction ships with PostHog events in the same PR.** We cannot measure a feature that sends no events. A refactor or a bug fix that keeps the behavior adds none.
-- **Capture an action on the server when the server sees it** (a mutation that succeeds): add a `track*` function to `packages/analytics/src/utils.ts`, wrap it in `services/api/src/utils/analytics.ts` so it takes `ctx`, and call it from the procedure after the write succeeds, inside `waitUntil(...)` (see `services/api/src/routers/decision/proposals/submit.ts`).
+- **Capture an action on the server when the server sees it** (a mutation that succeeds): add a `track*` function to `packages/analytics/src/utils.ts`, wrap it in `services/api/src/utils/analytics.ts` so it takes `ctx`, and call it from the procedure after the write succeeds, inside `waitUntil(...)` (see `services/api/src/routers/decision/proposals/submit.ts`). A new `track*` function and its wrapper take one named-params object with typed properties. The client batches events; a background job calls `flushAnalytics()` before it returns (see `services/workflows/src/functions/modules/decisions/processTransitions.ts`).
 - **Capture on the client only what the server does not see** (a dialog opened or dismissed, a tab viewed): `usePostHog()` from `posthog-js/react` in a component or hook, or a small `track*` helper next to the feature (e.g. `rubricAnalytics.ts`).
-- **Name an event in snake_case, the object then the past-tense action** (`proposal_submitted`, `rubric_save_confirmed`). Search for an existing event before you add a new name.
+- **Search for an existing event before you add one.** Name a new event in snake_case, the object then the past-tense action (`proposal_submitted`, `rubric_save_confirmed`); some older events do not follow this rule, so do not copy their form.
 - **Properties are snake_case keys with IDs and counts.** Decision events take `getDecisionCommonProperties` from `@op/analytics/client-utils`. Never send an email, a name, an IP or user-written text.
-- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. When the work has an Asana task, comment the same list on the task and @-mention Iza Romanowska, so she can add the events to the PostHog dashboards.
+- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. When the work has an Asana task, comment the same list on the task and @-mention Iza Romanowska (an Asana mention needs her user gid; find it with the Asana typeahead endpoint), so she can add the events to the PostHog dashboards.
 
 ## Workflow Notes
 
