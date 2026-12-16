@@ -92,6 +92,15 @@ Two harnesses check it, both punch-lists rather than allow-lists (CI fails on an
 - Use `logger.error(message, { error })` for caught errors (pass the caught error under the `error` key), and `logger.warn` / `logger.info` for everything else.
 - **Never log a raw client IP**, or anything else that identifies a person directly (email, token, request body) — records land in PostHog and an IP is personal data. See "What not to log" in `packages/logging/README.md`.
 
+### Product analytics (PostHog events)
+
+- **Every new feature or user interaction ships with PostHog events in the same PR.** We cannot measure a feature that sends no events. A refactor or a bug fix that keeps the behavior adds none.
+- **Capture an action on the server when the server sees it** (a mutation that succeeds): add a `track*` function to `packages/analytics/src/utils.ts`, wrap it in `services/api/src/utils/analytics.ts` so it takes `ctx`, and call it from the procedure after the write succeeds, inside `waitUntil(...)` (see `services/api/src/routers/decision/proposals/submit.ts`).
+- **Capture on the client only what the server does not see** (a dialog opened or dismissed, a tab viewed): `usePostHog()` from `posthog-js/react` in a component or hook, or a small `track*` helper next to the feature (e.g. `rubricAnalytics.ts`).
+- **Name an event in snake_case, the object then the past-tense action** (`proposal_submitted`, `rubric_save_confirmed`). Search for an existing event before you add a new name.
+- **Properties are snake_case keys with IDs and counts.** Decision events take `getDecisionCommonProperties` from `@op/analytics/client-utils`. Never send an email, a name, an IP or user-written text.
+- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. When the work has an Asana task, comment the same list on the task and @-mention Iza Romanowska, so she can add the events to the PostHog dashboards.
+
 ## Workflow Notes
 
 - If you need to check interactions in the browser, you can use the Playwright MCP server and open http://localhost:3100 to open the dev server
