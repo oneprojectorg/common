@@ -4,11 +4,14 @@ import { getProposalTemplateFieldOrder } from './getProposalTemplateFieldOrder';
 import type { ProposalTemplateSchema } from './types';
 
 const field = { type: 'string' } as const;
+const money = { type: 'object', 'x-format': 'money' } as const;
 
 function template(keys: string[], order?: string[]): ProposalTemplateSchema {
   return {
     type: 'object',
-    properties: Object.fromEntries(keys.map((key) => [key, field])),
+    properties: Object.fromEntries(
+      keys.map((key) => [key, key === 'budget' ? money : field]),
+    ),
     ...(order ? { 'x-field-order': order } : {}),
   };
 }
@@ -63,6 +66,34 @@ describe('getProposalTemplateFieldOrder', () => {
     expect(all).toEqual(['title', 'budget', 'summary', 'category']);
   });
 
+  it('puts a category missing from the saved order after the title when there is no budget', () => {
+    const { all } = getProposalTemplateFieldOrder(
+      template(['title', 'summary', 'category'], ['title', 'summary']),
+    );
+
+    expect(all).toEqual(['title', 'category', 'summary']);
+  });
+
+  it('keeps a budget without the money format after the title', () => {
+    const { all } = getProposalTemplateFieldOrder({
+      type: 'object',
+      properties: { title: field, summary: field, budget: { type: 'number' } },
+      'x-field-order': ['title', 'summary', 'budget'],
+    });
+
+    expect(all).toEqual(['title', 'budget', 'summary']);
+  });
+
+  it('ignores saved keys that are not the template’s own properties', () => {
+    const { all } = getProposalTemplateFieldOrder({
+      type: 'object',
+      properties: {},
+      'x-field-order': ['constructor', 'toString'],
+    });
+
+    expect(all).toEqual([]);
+  });
+
   it('leads with the title, budget and category when nothing is saved', () => {
     const { all } = getProposalTemplateFieldOrder(
       template(['summary', 'category', 'budget', 'title']),
@@ -79,21 +110,21 @@ describe('getProposalTemplateFieldOrder', () => {
     expect(all).toEqual(['title', 'summary', 'goal']);
   });
 
-  it('lists the user-defined fields apart, in the same order', () => {
-    const { rest } = getProposalTemplateFieldOrder(
+  it('lists the custom fields apart, in the same order', () => {
+    const { customKeys } = getProposalTemplateFieldOrder(
       template(
         ['title', 'budget', 'category', 'summary', 'goal'],
         ['title', 'goal', 'category', 'summary', 'budget'],
       ),
     );
 
-    expect(rest).toEqual(['goal', 'summary']);
+    expect(customKeys).toEqual(['goal', 'summary']);
   });
 
   it('returns nothing for a template without properties', () => {
     expect(getProposalTemplateFieldOrder({ type: 'object' })).toEqual({
       all: [],
-      rest: [],
+      customKeys: [],
     });
   });
 });

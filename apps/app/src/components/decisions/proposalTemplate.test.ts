@@ -83,6 +83,18 @@ describe('getFormFields', () => {
     ]);
   });
 
+  it('lists a budget missing from the saved order first', () => {
+    const form: ProposalTemplateSchema = {
+      ...template({ title, goal, budget }),
+      'x-field-order': ['title', 'goal'],
+    };
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'budget',
+      'goal',
+    ]);
+  });
+
   it('lists a category missing from the saved order after the budget', () => {
     const form: ProposalTemplateSchema = {
       ...template({ title, budget, goal, category }),
