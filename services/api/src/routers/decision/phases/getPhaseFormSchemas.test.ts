@@ -3,7 +3,7 @@ import {
   TestReviewsDataManager,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { processInstances } from '@op/db/schema';
+import { ProcessPhaseFormSchemaType, processInstances } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -306,6 +306,42 @@ describe.concurrent('getPhaseFormSchemas', () => {
         processInstanceId,
         phaseId: 'initial',
         type: 'proposal',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+  });
+
+  it('refuses with a conflict when the phase links two rubrics', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const rubrics = await Promise.all(
+      ['First rubric', 'Second rubric'].map((name) =>
+        insertFormSchema({ processInstanceId, name, schema: RUBRIC_TEMPLATE }),
+      ),
+    );
+    for (const { id } of rubrics) {
+      await insertPhaseFormLink({
+        instanceId: processInstanceId,
+        phaseId: 'initial',
+        formSchemaId: id,
+        type: ProcessPhaseFormSchemaType.REVIEW,
+      });
+    }
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'review',
       }),
     ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
   });

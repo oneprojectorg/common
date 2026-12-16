@@ -57,20 +57,22 @@ export const loadPhaseFormLinks = (processPhaseId: string) =>
     columns: { formSchemaId: true, type: true },
   });
 
-/** Links one more proposal form to a phase and keeps its other links. */
+/** Links one more form to a phase, as a proposal form unless `type` says otherwise, and keeps its other links. */
 export const insertPhaseFormLink = async ({
   instanceId,
   phaseId,
   formSchemaId,
+  type = ProcessPhaseFormSchemaType.PROPOSAL,
 }: {
   instanceId: string;
   phaseId: string;
   formSchemaId: string;
+  type?: ProcessPhaseFormSchemaType;
 }) => {
   await db.insert(processPhaseFormSchemas).values({
     processPhaseId: await getPhaseRowId({ instanceId, phaseId }),
     formSchemaId,
-    type: ProcessPhaseFormSchemaType.PROPOSAL,
+    type,
   });
 };
 

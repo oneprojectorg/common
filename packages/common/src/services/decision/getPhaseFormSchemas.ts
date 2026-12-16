@@ -1,23 +1,18 @@
-import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 
-import { NotFoundError, ValidationError } from '../../utils';
 import { getInstance } from './getInstance';
-import { isProposalTemplate } from './readProposalTemplate';
-import { resolvePhaseProposalTemplate } from './resolveProposalTemplate';
+import {
+  getFormSchemaRow,
+  resolvePhaseProposalTemplate,
+} from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
-import type { GetPhaseFormSchemasInput } from './schemas/phaseFormSchemas';
-import type { ProposalTemplateSchema } from './types';
+import type {
+  GetPhaseFormSchemasInput,
+  PhaseFormSchema,
+} from './schemas/phaseFormSchemas';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
 import { getPhaseRubricTemplate } from './utils/phaseTemplates';
-
-type PhaseFormSchema = {
-  id: string | null;
-  name: string | null;
-  type: GetPhaseFormSchemasInput['type'];
-  schema: ProposalTemplateSchema;
-};
 
 export const getPhaseFormSchemas = async ({
   processInstanceId,
@@ -70,17 +65,8 @@ const getPhaseRubricForms = async ({
       : [];
   }
 
-  const row = await db.query.formSchemas.findFirst({
-    where: { id: formSchemaId },
-    columns: { id: true, name: true, schema: true },
-  });
-  if (!row) {
-    throw new NotFoundError('Form schema', formSchemaId);
-  }
   // A rubric has the shape of a proposal template.
-  if (!isProposalTemplate(row.schema)) {
-    throw new ValidationError('Form schema is not a rubric template');
-  }
+  const { name, template } = await getFormSchemaRow(formSchemaId);
 
-  return [{ id: row.id, name: row.name, type: 'review', schema: row.schema }];
+  return [{ id: formSchemaId, name, type: 'review', schema: template }];
 };

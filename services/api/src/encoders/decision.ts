@@ -9,10 +9,10 @@ import {
   REVIEWS_SCOPES,
   checkpointVersionSchema,
   developPlaceholderSchema,
-  getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
   phaseFormSchemaInputSchema,
+  phaseFormSchemaSchema,
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
@@ -32,7 +32,6 @@ import {
   ProposalStatus,
   Visibility,
   decisionProcesses,
-  formSchemas,
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
@@ -673,20 +672,12 @@ const instancePhaseDataInputEncoder = instancePhaseDataEncoder
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const phaseFormSchemaEncoder = z.object({
-  // Null when the schema comes from the instance or process, not a row.
-  id: createSelectSchema(formSchemas).shape.id.nullable(),
-  name: createSelectSchema(formSchemas).shape.name.nullable(),
-  type: getPhaseFormSchemasInputSchema.shape.type,
-  schema: z.custom<ProposalTemplateSchema>(isJsonObject),
-});
-
 export const phaseFormSchemasEncoder = z.object({
-  formSchemas: z.array(phaseFormSchemaEncoder),
+  formSchemas: z.array(phaseFormSchemaSchema),
 });
 
 export const effectiveProposalFormEncoder = z.object({
-  formSchema: phaseFormSchemaEncoder.nullable(),
+  formSchema: phaseFormSchemaSchema.nullable(),
 });
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.

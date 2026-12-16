@@ -24,7 +24,7 @@ import { schemaRefSchema } from '../../schemaMapping/schema';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
-import { isProposalTemplate } from './readProposalTemplate';
+import { getFormSchemaTemplates } from './resolveProposalTemplate';
 import { schemaValidator } from './schemaValidator';
 import {
   type PhaseFormSchemaLink,
@@ -641,12 +641,13 @@ const listPhaseRowsByInstance = async ({
     ]);
   }
 
-  const rubricsById = await getRubricsById({
-    db,
-    formSchemaIds: links
+  // A rubric has the shape of a proposal template.
+  const rubricsById = await getFormSchemaTemplates(
+    links
       .filter(({ type }) => type === ProcessPhaseFormSchemaType.REVIEW)
       .map(({ formSchemaId }) => formSchemaId),
-  });
+    db,
+  );
 
   for (const { processInstanceId, data, ...phase } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
@@ -669,32 +670,6 @@ const listPhaseRowsByInstance = async ({
   }
 
   return phasesByInstance;
-};
-
-const getRubricsById = async ({
-  db,
-  formSchemaIds,
-}: {
-  db: DbClient;
-  formSchemaIds: string[];
-}): Promise<Map<string, RubricTemplateSchema>> => {
-  const rows =
-    formSchemaIds.length === 0
-      ? []
-      : await db.query.formSchemas.findMany({
-          where: { id: { in: formSchemaIds } },
-          columns: { id: true, schema: true },
-        });
-
-  return new Map(
-    rows.map(({ id, schema }) => {
-      // A rubric has the shape of a proposal template.
-      if (!isProposalTemplate(schema)) {
-        throw new ValidationError(`Form schema ${id} is not a rubric`);
-      }
-      return [id, schema];
-    }),
-  );
 };
 
 // The review link wins. Temporary: a phase with no link reads the rubric its

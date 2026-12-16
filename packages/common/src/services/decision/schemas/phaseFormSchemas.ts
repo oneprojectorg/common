@@ -3,8 +3,8 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
 import { schemaRefSchema } from '../../../schemaMapping/schema';
+import type { ProposalTemplateSchema } from '../types';
 import { instancePhaseRefSchema } from './instance';
-import { proposalTemplateSchema } from './proposal';
 import { rubricTemplateSchema } from './reviews';
 
 export const getPhaseFormSchemasInputSchema = instancePhaseRefSchema.extend({
@@ -16,6 +16,21 @@ export type GetPhaseFormSchemasInput = z.infer<
 >;
 
 const formSchemaRowSchema = createSelectSchema(formSchemas);
+
+const proposalFormJsonSchema = z.custom<ProposalTemplateSchema>(
+  (value) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value),
+);
+
+export const phaseFormSchemaSchema = z.object({
+  // Null when the schema comes from the instance or process, not a row.
+  id: formSchemaRowSchema.shape.id.nullable(),
+  name: formSchemaRowSchema.shape.name.nullable(),
+  type: getPhaseFormSchemasInputSchema.shape.type,
+  schema: proposalFormJsonSchema,
+});
+
+export type PhaseFormSchema = z.infer<typeof phaseFormSchemaSchema>;
 
 const phaseFormSchemaEntrySchema = z.object({
   id: formSchemaRowSchema.shape.id.optional(),
@@ -29,7 +44,7 @@ const phaseFormSchemaEntrySchema = z.object({
 
 const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('proposal'),
-  schema: proposalTemplateSchema,
+  schema: proposalFormJsonSchema,
 });
 
 const reviewFormEntrySchema = phaseFormSchemaEntrySchema.extend({

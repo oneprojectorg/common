@@ -14,6 +14,7 @@ import {
   processInstances,
   users,
 } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -441,6 +442,42 @@ describe.concurrent('duplicateInstance', () => {
         rows.flatMap(({ formSchemas }) =>
           formSchemas.filter(({ type }) => type === 'review'),
         ),
+      ).toEqual([]);
+    });
+
+    it('refuses to copy a phase rubric the loader could not read back, and creates no decision', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { created, caller } = await setupSourceWithForms(
+        task,
+        onTestFinished,
+      );
+      const instanceId = created.processInstance.id;
+      const [sourceFirst] = await loadPhaseRows(instanceId);
+      if (!sourceFirst) {
+        throw new Error('The source has no phase rows');
+      }
+      await setStalePhaseRubric({
+        instanceId,
+        phaseId: sourceFirst.data.phaseId ?? sourceFirst.slug,
+        rubricTemplate: { ...PHASE_RUBRIC, 'x-field-order': null },
+      });
+      const name = `Duplicate of ${created.name} ${randomUUID()}`;
+
+      await expect(
+        caller.decision.duplicateInstance({
+          instanceId,
+          name,
+          include: ALL_INCLUDED,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+      expect(
+        await db.query.processInstances.findMany({
+          where: { name },
+          columns: { id: true },
+        }),
       ).toEqual([]);
     });
 

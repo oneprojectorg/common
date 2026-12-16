@@ -18,6 +18,7 @@ import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import {
   RUBRIC_FORM_SCHEMA_NAME,
+  assertRubricReadable,
   insertFormSchema,
   insertPhaseFormSchemaLink,
 } from './phaseFormSchemas';
@@ -398,6 +399,7 @@ const assertFormSchemasValid = (
     assertProposalFormValid(proposal);
   }
   if (review) {
+    assertRubricReadable(review.schema);
     assertPhaseSchemasCompile({ rubricTemplate: review.schema });
   }
 

@@ -110,11 +110,6 @@ export const proposalAccessSchema = z.object({
   developProposals: z.boolean(),
 });
 
-export const proposalTemplateSchema = z.custom<ProposalTemplateSchema>(
-  (value) =>
-    typeof value === 'object' && value !== null && !Array.isArray(value),
-);
-
 /**
  * Zod schema for the proposal shape returned by the API.
  *
@@ -164,7 +159,13 @@ export const proposalSchema = z.object({
   selectionRank: z.number().nullable().optional(),
   voteCount: z.number().nullable().optional(),
   allocated: z.string().nullable().optional(),
-  proposalTemplate: proposalTemplateSchema.nullable().optional(),
+  proposalTemplate: z
+    .custom<ProposalTemplateSchema>(
+      (value) =>
+        typeof value === 'object' && value !== null && !Array.isArray(value),
+    )
+    .nullable()
+    .optional(),
   /**
    * Server-computed plain-text preview of the document body. List reads ship
    * this instead of the full `documentContent` fragments — the card's 3-line

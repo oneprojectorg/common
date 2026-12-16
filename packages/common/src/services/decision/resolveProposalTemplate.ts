@@ -192,7 +192,7 @@ async function getFormSchemaTemplate(
   return (await getFormSchemaRow(formSchemaId)).template;
 }
 
-async function getFormSchemaRow(
+export async function getFormSchemaRow(
   formSchemaId: string,
 ): Promise<{ name: string; template: ProposalTemplateSchema }> {
   const row = await db.query.formSchemas.findFirst({

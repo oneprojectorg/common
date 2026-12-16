@@ -1,12 +1,13 @@
 import type { TransactionType } from '@op/db/client';
 import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
-import { CommonError } from '../../utils';
+import { CommonError, ValidationError } from '../../utils';
+import { isProposalTemplate } from './readProposalTemplate';
 import type {
   PhaseFormSchemaLink,
   PhaseInstanceData,
 } from './schemas/instanceData';
-import type { ProposalTemplateSchema } from './types';
+import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
@@ -145,7 +146,7 @@ export const attachPhaseForms = async ({
             tx,
             processInstanceId,
             name: RUBRIC_FORM_SCHEMA_NAME,
-            schema: phase.rubricTemplate,
+            schema: assertRubricReadable(phase.rubricTemplate),
           })
         : undefined;
 
@@ -164,6 +165,19 @@ export const attachPhaseForms = async ({
     );
   }
   return withForms;
+};
+
+/** Refuses a rubric that the phase loader cannot read back from its form row. */
+export const assertRubricReadable = (
+  rubric: RubricTemplateSchema,
+): RubricTemplateSchema & ProposalTemplateSchema => {
+  if (!isProposalTemplate(rubric)) {
+    throw new ValidationError('The rubric is not a valid form', {
+      rubricTemplate:
+        'Give properties as an object and x-field-order as a list of field names',
+    });
+  }
+  return rubric;
 };
 
 /** The phase without its own rubric, which a form row holds in its place. */
