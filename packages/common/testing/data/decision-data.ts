@@ -36,7 +36,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   DecisionSchemaDefinition,
   ProposalTemplateSchema,
-  RubricTemplateSchema,
+  FormJsonSchema,
 } from '../../src';
 import {
   addUserToOrganization,
@@ -251,7 +251,7 @@ export const testRubricTemplate = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 export interface CreateDecisionProcessOptions {
   /** Profile ID of the user creating the process */
@@ -344,7 +344,7 @@ export interface CreateDecisionInstanceOptions {
   /** Phase the instance starts in. Defaults to the schema's first phase. */
   currentStateId?: string;
   /** Rubric every phase gets as its own review form, which writes phase rows; a review screen needs one. */
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
   phaseSettings?: Record<string, Record<string, unknown>>;
   /**
    * Also writes the phases as `decision_process_phases` rows. The process
@@ -518,7 +518,7 @@ export async function setInstanceRubricForms({
   rubricTemplate,
 }: {
   instanceId: string;
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
 }): Promise<void> {
   const instance = await getDecisionInstance(instanceId);
   if (!(await hasPhaseRows(instanceId))) {

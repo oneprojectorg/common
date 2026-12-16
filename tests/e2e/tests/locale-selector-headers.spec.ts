@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   type CreateOrganizationResult,
   createDecisionInstance,
@@ -92,7 +89,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 async function createDecisionInReview({
   org,

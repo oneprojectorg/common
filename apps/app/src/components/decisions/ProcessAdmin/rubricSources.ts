@@ -1,7 +1,4 @@
-import {
-  type RubricTemplateSchema,
-  getCriterionOrder,
-} from '../rubricTemplate';
+import { type FormJsonSchema, getCriterionOrder } from '../rubricTemplate';
 
 /** The parts of a listed decision that say where its review forms are. */
 export interface RubricSourceDecision {
@@ -13,7 +10,7 @@ export interface RubricSourceDecision {
       phases?: {
         phaseId: string;
         name?: string;
-        rubricTemplate?: RubricTemplateSchema;
+        rubricTemplate?: FormJsonSchema;
       }[];
     };
   };
@@ -23,7 +20,7 @@ interface RubricSource {
   key: string;
   processName: string;
   phaseName: string;
-  rubric: RubricTemplateSchema;
+  rubric: FormJsonSchema;
   fieldCount: number;
 }
 

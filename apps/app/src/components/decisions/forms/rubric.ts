@@ -1,5 +1,5 @@
 import type {
-  RubricTemplateSchema,
+  FormJsonSchema,
   XFormat,
   XFormatPropertySchema,
 } from '@op/common/client';
@@ -15,7 +15,7 @@ const DEFAULT_X_FORMAT: XFormat = 'short-text';
  * all rubric criteria are treated as dynamic fields.
  */
 export function compileRubricSchema(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
 ): FieldDescriptor[] {
   const properties = template.properties ?? {};
   const propertyKeys = Object.keys(properties);

@@ -17,9 +17,8 @@ import type { JSONSchema7 } from 'json-schema';
 // ---------------------------------------------------------------------------
 
 /**
- * Minimal contract that both `ProposalTemplateSchema` and
- * `RubricTemplateSchema` satisfy. All shared utilities are generic
- * over this interface.
+ * Minimal contract that `FormJsonSchema` satisfies. All shared utilities are
+ * generic over this interface.
  */
 export interface BaseTemplateSchema extends JSONSchema7 {
   [key: string]: unknown;

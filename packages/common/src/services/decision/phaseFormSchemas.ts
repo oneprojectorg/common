@@ -7,7 +7,7 @@ import type {
   PhaseFormSchemaLink,
   PhaseInstanceData,
 } from './schemas/instanceData';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
+import type { FormJsonSchema, ProposalTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals, isReviewPhase } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
@@ -50,7 +50,7 @@ export const insertFormSchema = async ({
   type: PhaseFormSchemaLink['type'];
   // Omitted, the form gets the default name of its type.
   name?: string;
-  schema: ProposalTemplateSchema;
+  schema: FormJsonSchema;
 }): Promise<string> => {
   const [created] = await tx
     .insert(formSchemas)
@@ -137,7 +137,7 @@ export const attachPhaseForms = async ({
   proposalForms?: ProposalFormOptions & {
     instanceTemplate: ProposalTemplateSchema | null;
   };
-  instanceRubric?: RubricTemplateSchema;
+  instanceRubric?: FormJsonSchema;
 }): Promise<PhaseInstanceData[]> => {
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
@@ -182,8 +182,8 @@ export const attachPhaseForms = async ({
 
 /** Refuses a rubric that the phase loader cannot read back from its form row. */
 export const assertRubricReadable = (
-  rubric: RubricTemplateSchema,
-): RubricTemplateSchema & ProposalTemplateSchema => {
+  rubric: FormJsonSchema,
+): FormJsonSchema => {
   if (!isProposalTemplate(rubric)) {
     throw new ValidationError('The rubric is not a valid form', {
       rubricTemplate:
@@ -220,7 +220,7 @@ const insertPhaseRubricForm = async ({
   tx: TransactionType;
   processInstanceId: string;
   phase: PhaseInstanceData;
-  rubric?: RubricTemplateSchema;
+  rubric?: FormJsonSchema;
 }): Promise<string | undefined> =>
   rubric && getPhaseFormSchemaId({ phase, type: 'review' }) === null
     ? insertFormSchema({

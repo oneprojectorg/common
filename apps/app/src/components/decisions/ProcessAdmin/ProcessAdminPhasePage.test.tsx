@@ -27,7 +27,7 @@ import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocalePr
 import en from '../../../lib/i18n/dictionaries/en.json';
 import {
   OVERALL_RECOMMENDATION_KEY,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   addCriterion,
   createEmptyRubricTemplate,
   enableOverallRecommendation,
@@ -67,7 +67,7 @@ interface CachedDecision {
     currentStateId: string | null;
     instanceData: {
       config: unknown;
-      rubricTemplate?: RubricTemplateSchema;
+      rubricTemplate?: FormJsonSchema;
       phases?: undefined;
       proposalTemplate?: ProposalTemplateSchema;
       templateId?: string;
@@ -106,7 +106,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
         | undefined;
       phaseForm: ProposalTemplateSchema | undefined;
       phaseFormId: string | null;
-      rubricTemplate: RubricTemplateSchema | undefined;
+      rubricTemplate: FormJsonSchema | undefined;
       instanceTemplate: ProposalTemplateSchema | undefined;
       templateId: string | undefined;
       error: Error | null;
@@ -6138,7 +6138,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     id: string;
     name: string;
     admin: boolean;
-    rubricTemplate?: RubricTemplateSchema;
+    rubricTemplate?: FormJsonSchema;
   }): RubricSourceDecision => ({
     name,
     processInstance: {

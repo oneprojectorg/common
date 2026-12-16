@@ -36,7 +36,7 @@ import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
 } from './schemas/phaseName';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
+import type { ProposalTemplateSchema, FormJsonSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import {
   CURRENT_PHASE_MISSING,
@@ -640,7 +640,6 @@ const listPhaseRowsByInstance = async ({
     ]);
   }
 
-  // A rubric has the shape of a proposal template.
   const rubricsById = await getFormSchemaTemplates(
     links
       .filter(({ type }) => type === ProcessPhaseFormSchemaType.REVIEW)
@@ -679,7 +678,7 @@ const withLinkedRubric = ({
 }: {
   data: PhaseRowData;
   formSchemas: PhaseFormSchemaLink[];
-  rubricsById: ReadonlyMap<string, RubricTemplateSchema>;
+  rubricsById: ReadonlyMap<string, FormJsonSchema>;
 }): PhaseRowData => {
   const formSchemaId = getPhaseFormSchemaId({
     phase: { formSchemas },

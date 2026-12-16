@@ -1,11 +1,11 @@
 import { formSchemas } from '@op/db/schema';
+import { logger } from '@op/logging';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
 import { schemaRefSchema } from '../../../schemaMapping/schema';
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { instancePhaseRefSchema } from './instance';
-import { rubricTemplateSchema } from './reviews';
 
 export const getPhaseFormSchemasInputSchema = instancePhaseRefSchema.extend({
   // Absent returns every form of the phase: the proposal form, then the review form.
@@ -18,17 +18,50 @@ export type GetPhaseFormSchemasInput = z.infer<
 
 const formSchemaRowSchema = createSelectSchema(formSchemas);
 
-const proposalFormJsonSchema = z.custom<ProposalTemplateSchema>(
+const formJsonSchemaSchema = z.custom<FormJsonSchema>(
   (value) =>
     typeof value === 'object' && value !== null && !Array.isArray(value),
 );
+
+/**
+ * Probe schema — not enforced. We log when a rubric drifts from this shape so
+ * we hear about bad data without breaking the response.
+ */
+const rubricTemplateProbe = z
+  .object({
+    type: z.literal('object'),
+    properties: z
+      .record(
+        z.string(),
+        z
+          .object({
+            type: z.string().optional(),
+            'x-format': z.string().optional(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+    'x-field-order': z.array(z.string()).optional(),
+  })
+  .passthrough();
+
+/** A form schema read as a review form: logs a rubric that drifts from the probe. */
+export const rubricTemplateSchema = formJsonSchemaSchema.transform((data) => {
+  const result = rubricTemplateProbe.safeParse(data);
+  if (!result.success) {
+    logger.error('rubricTemplate did not match expected shape', {
+      issues: result.error.issues,
+    });
+  }
+  return data;
+});
 
 export const phaseFormSchemaSchema = z.object({
   // Null when the schema comes from the instance or process, not a row.
   id: formSchemaRowSchema.shape.id.nullable(),
   name: formSchemaRowSchema.shape.name.nullable(),
   type: schemaRefSchema.shape.type,
-  schema: proposalFormJsonSchema,
+  schema: formJsonSchemaSchema,
 });
 
 export type PhaseFormSchema = z.infer<typeof phaseFormSchemaSchema>;
@@ -45,7 +78,7 @@ const phaseFormSchemaEntrySchema = z.object({
 
 const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('proposal'),
-  schema: proposalFormJsonSchema,
+  schema: formJsonSchemaSchema,
 });
 
 const reviewFormEntrySchema = phaseFormSchemaEntrySchema.extend({

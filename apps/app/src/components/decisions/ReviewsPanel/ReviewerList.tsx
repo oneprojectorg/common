@@ -4,7 +4,7 @@ import {
   OVERALL_RECOMMENDATION_KEY,
   ProposalReviewAssignmentStatus,
   type ProposalWithSubmittedReviews,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SubmittedReviewItem,
   parseSchemaOptions,
 } from '@op/common/client';
@@ -35,7 +35,7 @@ import { recommendationIntent } from './recommendationIntent';
 interface ReviewerListProps {
   proposalWithReviews: ProposalWithSubmittedReviews;
   reviews: SubmittedReviewItem[];
-  rubricTemplate: RubricTemplateSchema | null;
+  rubricTemplate: FormJsonSchema | null;
   rubricSummary: RubricSummary;
   onSelectAssignment: (assignmentId: string) => void;
   hideSummaryHeader?: boolean;

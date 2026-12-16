@@ -5,7 +5,7 @@ import {
   DEFAULT_MONEY_CURRENCY,
   ProposalReviewState,
   type RubricReviewData,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SchemaOption,
   type XFormatPropertySchema,
   buildMoneyFieldAnswer,
@@ -103,7 +103,7 @@ export function RubricFormPreview({
   rubricTemplate,
   anonymousFeedback,
 }: {
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
   /** Whether reviewers can add feedback for the author. */
   anonymousFeedback: boolean;
 }) {

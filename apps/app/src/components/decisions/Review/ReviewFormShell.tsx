@@ -1,4 +1,4 @@
-import type { RubricReviewData, RubricTemplateSchema } from '@op/common/client';
+import type { RubricReviewData, FormJsonSchema } from '@op/common/client';
 import { getRubricScoringInfo } from '@op/common/client';
 import { Card } from '@op/sense/Card';
 import { Header3 } from '@op/sense/Header';
@@ -24,7 +24,7 @@ export function TotalScoreCard({
   rubricTemplate,
   values,
 }: {
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
   values: RubricReviewData['answers'];
 }) {
   const t = useTranslations();

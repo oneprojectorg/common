@@ -1,7 +1,7 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
 import {
   type DecisionSchemaDefinition,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   parseProposalData,
 } from '@op/common';
 import {
@@ -45,7 +45,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: RubricTemplateSchema = {
+const rubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {

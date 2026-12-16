@@ -18,7 +18,7 @@ import { LuClipboardList, LuHistory } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { RubricTemplateSchema } from '../rubricTemplate';
+import type { FormJsonSchema } from '../rubricTemplate';
 import { getRubricSources } from './rubricSources';
 
 interface SourcesStatus {
@@ -33,7 +33,7 @@ export function PhaseRubricReuseDialog({
   onChoose,
 }: {
   processInstanceId: string;
-  onChoose: (rubric: RubricTemplateSchema) => void;
+  onChoose: (rubric: FormJsonSchema) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ function RubricSources({
   onChoose,
 }: {
   processInstanceId: string;
-  onChoose: (rubric: RubricTemplateSchema) => void;
+  onChoose: (rubric: FormJsonSchema) => void;
 }) {
   const [status, setStatus] = useState<SourcesStatus | null>(null);
 
@@ -104,7 +104,7 @@ function RubricSourceList({
   onStatusChange,
 }: {
   processInstanceId: string;
-  onChoose: (rubric: RubricTemplateSchema) => void;
+  onChoose: (rubric: FormJsonSchema) => void;
   onStatusChange: (status: SourcesStatus) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');

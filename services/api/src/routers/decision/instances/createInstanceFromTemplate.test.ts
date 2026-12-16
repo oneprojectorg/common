@@ -3,7 +3,7 @@ import {
   type DecisionInstanceData,
   type DecisionSchemaDefinition,
   type PhaseDefinition,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   simpleVoting,
 } from '@op/common';
 import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
@@ -105,13 +105,13 @@ const PHASE_RUBRIC = {
   properties: {
     viability: { type: 'integer', title: 'Viability', maximum: 3 },
   },
-} satisfies RubricTemplateSchema;
+} satisfies FormJsonSchema;
 
 const TEMPLATE_RUBRIC = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: { impact: { type: 'integer', title: 'Impact', maximum: 5 } },
-} satisfies RubricTemplateSchema;
+} satisfies FormJsonSchema;
 
 describe.concurrent('createInstanceFromTemplate', () => {
   it('should create an instance from a template with default phases', async ({

@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createReviewScenario,
@@ -177,7 +174,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 /**
  * The proposal title displayed on cards is resolved from the collab doc

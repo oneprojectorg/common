@@ -35,7 +35,7 @@ import {
   type ProposalsWithReviewAggregatesList,
   proposalsWithReviewAggregatesListSchema,
 } from './schemas/reviews';
-import type { RubricTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getPhaseRubricTemplate } from './utils/phaseTemplates';
 
 // ── Input schema ───────────────────────────────────────────────────────
@@ -154,7 +154,7 @@ async function listProposalsFiltered({
   processInstanceId: string;
   phaseId: string | undefined;
   scoredCriterionKeys: string[];
-  rubricTemplate: RubricTemplateSchema | null;
+  rubricTemplate: FormJsonSchema | null;
   instance: ProposalTemplateInstance;
 }): Promise<ProposalsWithReviewAggregatesList> {
   const phaseProposalIdSet = new Set(phaseProposalIds);
@@ -222,7 +222,7 @@ async function listPhaseProposalsWithAggregates({
   isEditable: boolean;
   phaseProposalIds: string[];
   scoredCriterionKeys: string[];
-  rubricTemplate: RubricTemplateSchema | null;
+  rubricTemplate: FormJsonSchema | null;
   instance: ProposalTemplateInstance;
 }): Promise<ProposalsWithReviewAggregatesList> {
   if (phaseProposalIds.length === 0) {

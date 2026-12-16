@@ -8,11 +8,11 @@ import { describe, expect, it } from 'vitest';
 
 import { detachProposalForModeration } from '../detachProposalForModeration';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
-import type { RubricTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import type { ProposalForExport } from './generateProposalsCsv';
 import { listProposalExportRows } from './listProposalExportRows';
 
-const rubric: RubricTemplateSchema = {
+const rubric: FormJsonSchema = {
   type: 'object',
   properties: {
     feasible: {

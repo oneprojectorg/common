@@ -9,13 +9,13 @@ import {
   type RubricReviewData,
   rubricReviewDataSchema,
 } from '../schemas/reviews';
-import type { RubricTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { getPhaseRubricTemplate } from '../utils/phaseTemplates';
 
 export interface ReviewPhaseForExport {
   phaseId: string;
   name: string;
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
   /** The requested fields this phase's rubric has, in rubric field order. */
   fieldKeys: string[];
 }

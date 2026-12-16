@@ -7,7 +7,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { SingleSelectCriterionConfig } from '../ProcessBuilder/stepContent/rubric/RubricCriterionCard';
 import {
   type CriterionView,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type RubricUpdate,
   getCriterionMaxPoints,
   setRatingMaximum,
@@ -30,7 +30,7 @@ export function RubricTypeSettings({
 }: {
   criterion: CriterionView;
   /** The form as the phase saved it, whose scale and labels a rating can return to. */
-  savedRubric: RubricTemplateSchema;
+  savedRubric: FormJsonSchema;
   /** The field's errors once a save attempt revealed them; the choices' are shown here. */
   errors?: readonly TranslationKey[];
   onChange: (update: RubricUpdate) => void;

@@ -1,5 +1,5 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
-import type { RubricTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
   createProposalReview,
@@ -39,7 +39,7 @@ const createCaller = createCallerFactory(appRouter);
  * plus the well-known overall-recommendation field (yes/no) — its answers feed
  * `overallRecommendationCount` but not `averageScore`.
  */
-const rubricTemplate: RubricTemplateSchema = {
+const rubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   properties: {

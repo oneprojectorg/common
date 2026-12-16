@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SchemaValidator } from '../schemaValidator';
-import type { RubricTemplateSchema, XFormatPropertySchema } from '../types';
+import type { FormJsonSchema, XFormatPropertySchema } from '../types';
 import {
   buildMoneyFieldAnswer,
   getMoneyFieldCurrency,
@@ -110,7 +110,7 @@ describe('buildMoneyFieldAnswer', () => {
 
 describe('AJV validation of a money criterion', () => {
   const validator = new SchemaValidator();
-  const template: RubricTemplateSchema = {
+  const template: FormJsonSchema = {
     type: 'object',
     'x-field-order': ['cost'],
     properties: { cost: moneySchema() },

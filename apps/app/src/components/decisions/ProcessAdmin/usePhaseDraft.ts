@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import {
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type RubricUpdate,
   createEmptyRubricTemplate,
 } from '../rubricTemplate';
@@ -34,7 +34,7 @@ interface PhaseFields {
   /** The form participants fill in: the phase's form row, else the template the server falls back to. */
   form: ProposalTemplateSchema | undefined;
   /** The phase's review form, else the rubric the server falls back to, else an empty one. */
-  rubric: RubricTemplateSchema;
+  rubric: FormJsonSchema;
   /** Only a saved phase is invite only: the flag and the invitees live on its row. */
   inviteOnly: boolean;
 }
@@ -297,7 +297,7 @@ function getPhaseFields({
 }: {
   phase: DecisionPhase;
   form: ProposalTemplateSchema | undefined;
-  rubric: RubricTemplateSchema | undefined;
+  rubric: FormJsonSchema | undefined;
 }): PhaseFields {
   return {
     name: phase.name ?? '',

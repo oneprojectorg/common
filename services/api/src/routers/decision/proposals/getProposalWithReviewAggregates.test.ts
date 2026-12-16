@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
   createProposalReview,
@@ -34,7 +31,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: RubricTemplateSchema = {
+const rubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   properties: {

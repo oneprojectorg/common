@@ -5,7 +5,7 @@
  * template, the client its wire `instanceData`. Client-safe: no server-only
  * imports.
  */
-import type { RubricTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 
 /**
  * Phase-first template resolution. An unknown or omitted `phaseId` resolves
@@ -40,11 +40,11 @@ export function getPhaseRubricTemplate(
   source: {
     phases?: ReadonlyArray<{
       phaseId: string;
-      rubricTemplate?: RubricTemplateSchema;
+      rubricTemplate?: FormJsonSchema;
     }>;
   },
   phaseId: string | undefined,
-): RubricTemplateSchema | null {
+): FormJsonSchema | null {
   return resolvePhaseTemplate(
     source,
     phaseId,

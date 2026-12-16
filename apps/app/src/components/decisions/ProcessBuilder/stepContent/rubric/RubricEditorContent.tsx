@@ -1,10 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type {
-  RubricTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Header1 } from '@op/sense/Header';
 import { Sortable } from '@op/sense/Sortable';
@@ -77,8 +74,7 @@ export function RubricEditorContent({
     return createEmptyRubricTemplate();
   }, [storeRubricTemplate, instanceData?.rubricTemplate]);
 
-  const [template, setTemplate] =
-    useState<RubricTemplateSchema>(initialTemplate);
+  const [template, setTemplate] = useState<FormJsonSchema>(initialTemplate);
   const isInitialLoadRef = useRef(true);
 
   // Validation: "show on blur, clear on change"

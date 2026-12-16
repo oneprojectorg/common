@@ -9,7 +9,7 @@ import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
+import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
 import type { UiSchema } from './types';
 import type {
   DecisionSchemaDefinition,
@@ -98,7 +98,7 @@ export interface PhaseInstanceData {
   endDate?: string;
   settings?: Record<string, unknown>;
   /** Phase-specific rubric; resolve via `getPhaseRubricTemplate`, never directly. */
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
   /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read
@@ -166,7 +166,7 @@ export interface DecisionInstanceData {
   /** Proposal template (JSON Schema) */
   proposalTemplate?: ProposalTemplateSchema;
   /** Rubric template (JSON Schema defining evaluation criteria) */
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
   developPlaceholder?: DevelopPlaceholder;
 }
 

@@ -1,4 +1,4 @@
-import type { RubricTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   closeOpenProposalHistory,
   getCurrentProposalHistoryId,
@@ -27,7 +27,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: RubricTemplateSchema = {
+const rubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -48,7 +48,7 @@ const rubricTemplate: RubricTemplateSchema = {
 };
 
 /** A second rubric that `rubricTemplate`'s answers do not satisfy. */
-const feasibilityRubricTemplate: RubricTemplateSchema = {
+const feasibilityRubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['feasibility'],
   properties: {

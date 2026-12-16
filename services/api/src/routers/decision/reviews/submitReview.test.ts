@@ -1,4 +1,4 @@
-import type { RubricTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   closeOpenProposalHistory,
   reviseProposal,
@@ -25,7 +25,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: RubricTemplateSchema = {
+const rubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'departments'],
   properties: {
@@ -63,7 +63,7 @@ const rubricTemplate: RubricTemplateSchema = {
 };
 
 /** A second rubric that `rubricTemplate`'s answers do not satisfy. */
-const feasibilityRubricTemplate: RubricTemplateSchema = {
+const feasibilityRubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['feasibility'],
   properties: {
@@ -82,7 +82,7 @@ const feasibilityRubricTemplate: RubricTemplateSchema = {
   required: ['feasibility'],
 };
 
-const singleSelectRubricTemplate: RubricTemplateSchema = {
+const singleSelectRubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['department'],
   properties: {
@@ -100,7 +100,7 @@ const singleSelectRubricTemplate: RubricTemplateSchema = {
   required: ['department'],
 };
 
-const moneyRubricTemplate: RubricTemplateSchema = {
+const moneyRubricTemplate: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['cost', 'impact'],
   properties: {
@@ -138,7 +138,7 @@ async function createAuthenticatedCaller(email: string) {
 /** Creates an assignment (in its current phase) with the rubric set. */
 async function createAssignmentWithRubric(
   testData: TestReviewsDataManager,
-  rubric: RubricTemplateSchema = rubricTemplate,
+  rubric: FormJsonSchema = rubricTemplate,
 ) {
   const created = await testData.createReviewAssignment();
   await testData.setRubricTemplate(created.context, rubric);

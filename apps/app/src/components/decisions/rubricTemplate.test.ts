@@ -2,10 +2,7 @@ import type { XFormatPropertySchema } from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import { compileRubricSchema } from './forms/rubric';
-import type {
-  RubricCriterionType,
-  RubricTemplateSchema,
-} from './rubricTemplate';
+import type { RubricCriterionType, FormJsonSchema } from './rubricTemplate';
 import {
   YES_NO_VALUES,
   addCriterion,
@@ -46,7 +43,7 @@ const ALL_TYPES: RubricCriterionType[] = [
 function templateWithCriterion(
   type: RubricCriterionType,
   criterionId = 'crit1',
-): RubricTemplateSchema {
+): FormJsonSchema {
   return addCriterion(createEmptyRubricTemplate(), criterionId, type, 'Label');
 }
 
@@ -339,7 +336,7 @@ const MONEY_SCHEMA: XFormatPropertySchema = {
   additionalProperties: false,
 };
 
-function templateWithMoneyCriterion(): RubricTemplateSchema {
+function templateWithMoneyCriterion(): FormJsonSchema {
   let template = createEmptyRubricTemplate();
   template = addCriterion(template, 'scored1', 'scored', 'Impact');
   template = {
@@ -420,7 +417,7 @@ describe('money criteria', () => {
 });
 
 describe('withYesNoDefaults', () => {
-  function template(): RubricTemplateSchema {
+  function template(): FormJsonSchema {
     let t = templateWithCriterion('yes_no', 'boundaries');
     t = addCriterion(t, 'impact', 'scored', 'Impact');
     t = addCriterion(t, 'notes', 'long_text', 'Notes');
@@ -482,7 +479,7 @@ describe('multi_select', () => {
     },
   };
 
-  function multiSelectTemplate(): RubricTemplateSchema {
+  function multiSelectTemplate(): FormJsonSchema {
     return {
       type: 'object',
       'x-field-order': ['department'],

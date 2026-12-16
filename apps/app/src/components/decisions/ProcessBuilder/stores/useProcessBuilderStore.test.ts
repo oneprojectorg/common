@@ -7,7 +7,7 @@
  * let one admin's stale view shadow or revert another admin's saved
  * changes.
  */
-import type { RubricTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -17,7 +17,7 @@ import {
 
 const DECISION_ID = 'decision-1';
 
-const rubric: RubricTemplateSchema = {
+const rubric: FormJsonSchema = {
   type: 'object',
   properties: {
     criterion_1: {

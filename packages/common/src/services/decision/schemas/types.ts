@@ -5,7 +5,7 @@ import type { JSONSchema7 } from 'json-schema';
 import { z } from 'zod';
 
 import type { SelectionPipeline } from '../selectionPipeline/types';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
+import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
 
 /** Form hints keyed by field name, such as `'ui:widget'`; nested fields nest. */
 export type UiSchema = { [key: string]: string | boolean | UiSchema };
@@ -116,7 +116,7 @@ export interface PhaseDefinition {
   settings?: JSONSchema7 & { ui?: UiSchema };
 
   /** Phase-specific rubric; overrides the schema-level `rubricTemplate`. */
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
 }
 
 /**
@@ -215,7 +215,7 @@ export interface DecisionSchemaDefinition {
   proposalTemplate?: ProposalTemplateSchema;
 
   /** Rubric template (JSON Schema defining evaluation criteria) */
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
 
   /** Phase definitions */
   phases: [PhaseDefinition, ...PhaseDefinition[]];

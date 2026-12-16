@@ -2,7 +2,7 @@
 
 import {
   OVERALL_RECOMMENDATION_KEY,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SubmittedReviewItem,
   findSchemaOption,
 } from '@op/common/client';
@@ -18,7 +18,7 @@ import { recommendationIntent } from './recommendationIntent';
 
 interface ReviewerDetailProps {
   item: SubmittedReviewItem;
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
   rubricSummary: RubricSummary;
   onBack: () => void;
 }

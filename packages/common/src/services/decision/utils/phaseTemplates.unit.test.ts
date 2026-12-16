@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RubricTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { getPhaseRubricTemplate } from './phaseTemplates';
 
-const phaseRubric: RubricTemplateSchema = {
+const phaseRubric: FormJsonSchema = {
   type: 'object',
   properties: { viability: { type: 'integer' } },
 };
 
-const instanceRubric: RubricTemplateSchema = {
+const instanceRubric: FormJsonSchema = {
   type: 'object',
   properties: { impact: { type: 'integer' } },
 };

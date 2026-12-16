@@ -17,10 +17,7 @@ import { LuEye } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { RubricFormPreview } from '../Review/ReviewRubricForm';
-import {
-  type RubricTemplateSchema,
-  getCriterionOrder,
-} from '../rubricTemplate';
+import { type FormJsonSchema, getCriterionOrder } from '../rubricTemplate';
 
 /** Opens the review form as a reviewer will see it, to try before it goes out. */
 export function PhaseRubricPreview({
@@ -30,7 +27,7 @@ export function PhaseRubricPreview({
   isLocked,
 }: {
   noun: ProcessNoun;
-  rubric: RubricTemplateSchema;
+  rubric: FormJsonSchema;
   /** Whether reviewers can add feedback for the author. */
   anonymousFeedback: boolean;
   /** A past phase: its empty form has nothing left to add. */

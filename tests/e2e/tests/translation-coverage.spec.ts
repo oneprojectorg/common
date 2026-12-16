@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createInstanceMember,
@@ -156,7 +153,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 /**
  * `signIn` opens a context per user and closes them in teardown, which runs
@@ -1028,7 +1025,7 @@ async function seedDecision({
   overview?: { headline: string; description: string };
   /** Author-written copy for one phase — what the phase hero renders. */
   phaseCopy?: { phaseId: string; headline: string; description: string };
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
 }) {
   const template = await getSeededTemplate();
 

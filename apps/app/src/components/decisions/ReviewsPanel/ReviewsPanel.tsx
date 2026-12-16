@@ -3,7 +3,7 @@
 import {
   OVERALL_RECOMMENDATION_KEY,
   type ProposalWithSubmittedReviews,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SubmittedReviewItem,
   getRubricScoringInfo,
 } from '@op/common/client';
@@ -34,7 +34,7 @@ export interface ReminderScope {
 
 interface ReviewsPanelProps {
   proposalWithReviews: ProposalWithSubmittedReviews;
-  rubricTemplate: RubricTemplateSchema | null;
+  rubricTemplate: FormJsonSchema | null;
   selectedAssignmentId: string | null;
   onSelectAssignment: (assignmentId: string | null) => void;
   /** When set, that reviewer's review is omitted from the list and detail. */

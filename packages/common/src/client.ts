@@ -29,6 +29,7 @@ export {
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
   phaseFormSchemaSchema,
+  rubricTemplateSchema,
   type GetPhaseFormSchemasInput,
   type PhaseFormSchemaInput,
 } from './services/decision/schemas/phaseFormSchemas';

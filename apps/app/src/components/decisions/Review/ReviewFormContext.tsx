@@ -12,7 +12,7 @@ import {
   ProposalReviewState,
   type ReviewSettings,
   type RubricReviewData,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   schemaValidator,
 } from '@op/common/client';
 import { useDebouncedCallback } from '@op/hooks';
@@ -63,7 +63,7 @@ interface ReviewFormState {
   /** The submitted review predates the proposal's current version. */
   isReviewOutOfDate: boolean;
   canRequestRevision: boolean;
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
   review: ProposalReview | null;
   assignment: ProposalReviewAssignment;
   handleValueChange: (key: string, value: unknown) => void;

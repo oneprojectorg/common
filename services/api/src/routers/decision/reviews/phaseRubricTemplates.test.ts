@@ -1,8 +1,5 @@
 import { mockCollab } from '@op/collab/testing';
-import {
-  type DecisionSchemaDefinition,
-  type RubricTemplateSchema,
-} from '@op/common';
+import { type DecisionSchemaDefinition, type FormJsonSchema } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
   createProposalReview,
@@ -38,7 +35,7 @@ const FEASIBILITY_PHASE = 'feasibility';
 const COMMUNITY_PHASE = 'community';
 
 /** What the community (current) phase reviews against; every phase starts with it. */
-const instanceRubric: RubricTemplateSchema = {
+const instanceRubric: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   properties: {
@@ -68,7 +65,7 @@ const instanceRubric: RubricTemplateSchema = {
 };
 
 /** Feasibility phase's own rubric — different criteria, different max score. */
-const feasibilityRubric: RubricTemplateSchema = {
+const feasibilityRubric: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['viability'],
   properties: {

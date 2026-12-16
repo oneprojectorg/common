@@ -1,7 +1,7 @@
 import { linkifyText } from '@/utils/linkDetection';
 import {
   type ProposalReview,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   findSchemaOption,
   getMoneyAmount,
   isOverallRecommendationField,
@@ -43,7 +43,7 @@ export function SubmittedReviewView({
   review,
   scoreSlot,
 }: {
-  rubricTemplate: RubricTemplateSchema;
+  rubricTemplate: FormJsonSchema;
   review: ProposalReview;
   /**
    * Between the criteria and the feedback block, per the design.

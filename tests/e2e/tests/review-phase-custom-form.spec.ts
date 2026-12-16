@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createCustomForm,
   createDecisionInstance,
@@ -65,7 +62,7 @@ const RUBRIC_TEMPLATE = {
       'x-format': 'long-text',
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 const FORM_TITLE = 'Reviewer check-in';
 
