@@ -1,4 +1,14 @@
-import { type SQL, and, db, eq, exists, ne, or, sql } from '@op/db/client';
+import {
+  type SQL,
+  and,
+  db,
+  eq,
+  exists,
+  inArray,
+  ne,
+  or,
+  sql,
+} from '@op/db/client';
 import { ProposalStatus, proposalCategories, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
@@ -80,7 +90,7 @@ export function buildProposalFilterConditions({
   return [
     ...(searchCondition ? [searchCondition] : []),
     ...categoryIds.map((categoryId) =>
-      hasCategory({ proposalsTable, categoryId }),
+      hasAnyCategory({ proposalsTable, categoryIds: [categoryId] }),
     ),
   ];
 }
@@ -107,12 +117,12 @@ export async function hydrateProposalsInOrder({
   return proposalIds.flatMap((id) => byId.get(id) ?? []);
 }
 
-function hasCategory({
+export function hasAnyCategory({
   proposalsTable,
-  categoryId,
+  categoryIds,
 }: {
   proposalsTable: typeof proposals;
-  categoryId: string;
+  categoryIds: string[];
 }): SQL {
   return exists(
     db
@@ -121,7 +131,7 @@ function hasCategory({
       .where(
         and(
           eq(proposalCategories.proposalId, proposalsTable.id),
-          eq(proposalCategories.taxonomyTermId, categoryId),
+          inArray(proposalCategories.taxonomyTermId, categoryIds),
         ),
       ),
   );

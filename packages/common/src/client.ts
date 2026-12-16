@@ -129,6 +129,7 @@ export {
   allProposalsFilterSchema,
   allProposalsListItemSchema,
   allProposalsListSchema,
+  proposalCategoryIdsSchema,
   proposalSearchSchema,
   phaseProposalListSchema,
   type Proposal,

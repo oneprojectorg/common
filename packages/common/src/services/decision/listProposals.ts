@@ -47,6 +47,8 @@ export interface ListProposalsInput {
   status?: ProposalStatus;
   search?: string;
   categoryId?: string;
+  /** Proposals in any of these categories; combines with `categoryId`. */
+  categoryIds?: string[];
   /** Scope results to a specific phase. Defaults to the current phase when omitted. */
   phaseId?: string;
   /**

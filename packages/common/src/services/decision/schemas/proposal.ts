@@ -217,6 +217,9 @@ export const proposalSearchSchema = z
   .transform((value) => value.slice(0, SEARCH_MAX_LENGTH))
   .optional();
 
+/** Proposals in any of these categories; combines with `categoryId`. */
+export const proposalCategoryIdsSchema = z.array(z.uuid()).max(50).optional();
+
 /**
  * Response from `decision.listProposalLocations`. Every located proposal in the
  * instance (not just the loaded list page) so the map can plot all pins. Reuses
@@ -238,6 +241,7 @@ export const allProposalsFilterSchema = z.object({
   processInstanceId: z.uuid(),
   status: z.enum(ProposalStatus).optional(),
   categoryId: z.string().optional(),
+  categoryIds: proposalCategoryIdsSchema,
   submittedByProfileId: z.uuid().optional(),
   search: proposalSearchSchema,
   // Restrict to the caller's ballot (self-only); used by the "My ballot" filter.
