@@ -97,8 +97,12 @@ export function usePhaseDraft({
   const formsInput = { processInstanceId, phaseId: phase.phaseId };
   const [forms] =
     trpc.decision.getPhaseFormSchemas.useSuspenseQuery(formsInput);
-  const savedForm = forms.formSchemas.find(({ type }) => type === 'proposal');
-  const savedRubric = forms.formSchemas.find(({ type }) => type === 'review');
+  const savedProposalForm = forms.formSchemas.find(
+    ({ type }) => type === 'proposal',
+  );
+  const savedReviewForm = forms.formSchemas.find(
+    ({ type }) => type === 'review',
+  );
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
   const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
   const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
@@ -111,8 +115,8 @@ export function usePhaseDraft({
     );
   const saved = getPhaseFields({
     phase,
-    form: savedForm?.schema,
-    rubric: savedRubric?.schema,
+    form: savedProposalForm?.schema,
+    rubric: savedReviewForm?.schema,
   });
   const storedValues = applyDraft(saved, stored);
 
@@ -189,7 +193,7 @@ export function usePhaseDraft({
         ? [
             {
               type: 'proposal' as const,
-              ...(savedForm?.id && { id: savedForm.id }),
+              ...(savedProposalForm?.id && { id: savedProposalForm.id }),
               schema: sentForm,
             },
           ]
@@ -198,7 +202,7 @@ export function usePhaseDraft({
         ? [
             toPhaseRubricInput({
               rubric: edited.rubric,
-              formSchemaId: savedRubric?.id,
+              formSchemaId: savedReviewForm?.id,
             }),
           ]
         : []),

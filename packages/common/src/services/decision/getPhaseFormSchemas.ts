@@ -3,16 +3,19 @@ import type { User } from '@op/supabase/lib';
 import { getInstance } from './getInstance';
 import {
   getFormSchemaRow,
-  resolvePhaseProposalTemplate,
+  resolveInstanceTemplate,
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type {
   GetPhaseFormSchemasInput,
   PhaseFormSchema,
 } from './schemas/phaseFormSchemas';
+import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
 import { getPhaseRubricTemplate } from './utils/phaseTemplates';
+
+type Instance = Awaited<ReturnType<typeof getInstance>>;
 
 export const getPhaseFormSchemas = async ({
   processInstanceId,
@@ -24,60 +27,60 @@ export const getPhaseFormSchemas = async ({
   const instance = await getInstance({ instanceId: processInstanceId, user });
   const phase = assertInstancePhase({ instance, phaseId });
 
-  const [proposalForms, rubricForms] = await Promise.all([
-    type === 'review' ? [] : getPhaseProposalForms({ instance, phaseId }),
-    type === 'proposal' ? [] : getPhaseRubricForms({ instance, phase }),
-  ]);
+  const types: PhaseFormSchema['type'][] = type
+    ? [type]
+    : ['proposal', 'review'];
+  const forms = await Promise.all(
+    types.map((formType) => getPhaseForm({ instance, phase, type: formType })),
+  );
 
-  return [...proposalForms, ...rubricForms];
+  return forms.filter((form) => form !== null);
 };
 
-const getPhaseProposalForms = async ({
+/** The form row of the phase's link of `type`, else the fallback for `type` with no id. */
+const getPhaseForm = async ({
   instance,
-  phaseId,
+  phase,
+  type,
 }: {
-  instance: Awaited<ReturnType<typeof getInstance>>;
-  phaseId: string;
-}): Promise<PhaseFormSchema[]> => {
-  const resolved = await resolvePhaseProposalTemplate({ instance, phaseId });
-  if (!resolved) {
-    return [];
+  instance: Instance;
+  phase: PhaseInstanceData;
+  type: PhaseFormSchema['type'];
+}): Promise<PhaseFormSchema | null> => {
+  const formSchemaId = getPhaseFormSchemaId({ phase, type });
+  if (formSchemaId !== null) {
+    const { name, template } = await getFormSchemaRow(formSchemaId);
+    return { id: formSchemaId, name, type, schema: template };
   }
 
-  return [
-    {
-      id: resolved.formSchemaId,
-      name: resolved.formSchemaName,
-      type: 'proposal',
-      schema: resolved.template,
-    },
-  ];
+  const schema =
+    type === 'proposal'
+      ? await getProposalFormFallback({ instance, phase })
+      : getReviewFormFallback({ instance, phase });
+
+  return schema ? { id: null, name: null, type, schema } : null;
 };
 
-/** The phase's rubric form row, else the rubric the phase is reviewed against, with no id. */
-const getPhaseRubricForms = async ({
+const getProposalFormFallback = async ({
   instance,
   phase,
 }: {
-  instance: Awaited<ReturnType<typeof getInstance>>;
+  instance: Instance;
   phase: PhaseInstanceData;
-}): Promise<PhaseFormSchema[]> => {
-  const formSchemaId = getPhaseFormSchemaId({ phase, type: 'review' });
-  if (formSchemaId === null) {
-    const rubric = getPhaseRubricTemplate(
-      {
-        rubricTemplate: instance.instanceData.rubricTemplate,
-        phases: instance.phases,
-      },
-      phase.phaseId,
-    );
-    return rubric
-      ? [{ id: null, name: null, type: 'review', schema: rubric }]
-      : [];
-  }
+}): Promise<ProposalTemplateSchema | null> =>
+  phase.proposalTemplate ?? (await resolveInstanceTemplate(instance));
 
-  // A rubric has the shape of a proposal template.
-  const { name, template } = await getFormSchemaRow(formSchemaId);
-
-  return [{ id: formSchemaId, name, type: 'review', schema: template }];
-};
+const getReviewFormFallback = ({
+  instance,
+  phase,
+}: {
+  instance: Instance;
+  phase: PhaseInstanceData;
+}): RubricTemplateSchema | null =>
+  getPhaseRubricTemplate(
+    {
+      rubricTemplate: instance.instanceData.rubricTemplate,
+      phases: instance.phases,
+    },
+    phase.phaseId,
+  );
