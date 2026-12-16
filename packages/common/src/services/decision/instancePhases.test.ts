@@ -203,7 +203,10 @@ describe('instancePhases', () => {
     await testData.renamePhaseRows(instanceId);
     const instance = await loadInstance(instanceId);
 
-    const attached = attachBlobPhases({ instance });
+    const attached = attachBlobPhases({
+      instance,
+      formSchemasById: new Map(),
+    });
 
     expect(attached.instanceData).toBe(instance.instanceData);
     expect(attached.phases.map(({ name }) => name)).toEqual([

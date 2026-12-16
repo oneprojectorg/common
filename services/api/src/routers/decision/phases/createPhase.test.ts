@@ -727,7 +727,7 @@ describe.concurrent('createPhase', () => {
       expect(
         rows.map(({ id, formSchemas }) => [
           id === added.id,
-          formSchemas[0]?.id,
+          formSchemas[0]?.formSchemaId,
         ]),
       ).toEqual([
         [false, undefined],

@@ -6,7 +6,13 @@ import {
   listPhasesByInstance,
   toInstanceDataPhase,
 } from './phaseHelpers';
-import { type PhaseInstanceData, getBlobPhases } from './schemas/instanceData';
+import { getFormJsonSchemas } from './resolveProposalFormSchema';
+import {
+  type PhaseInstanceData,
+  getBlobFormSchemaIds,
+  getBlobPhases,
+} from './schemas/instanceData';
+import type { FormJsonSchema } from './types';
 
 interface InstanceWithData {
   id: string;
@@ -42,18 +48,37 @@ export const resolvePhases = async <T extends InstanceWithData>({
 }): Promise<InstanceWithPhases<T>> =>
   withPhases({
     instance,
-    rowsById: await loadRows({ db, instances: [instance] }),
+    ...(await loadRows({ db, instances: [instance] })),
   });
 
 // TODO: remove when instanceData.phases is dropped.
 export const attachBlobPhases = <T extends InstanceWithData>({
   instance,
+  formSchemasById,
 }: {
   instance: T;
+  // The forms the blob phases point at, from `getBlobFormSchemas`.
+  formSchemasById: ReadonlyMap<string, FormJsonSchema>;
 }): InstanceWithPhases<T> => ({
   ...instance,
-  phases: getBlobPhases(instance.instanceData),
+  phases: getBlobPhases({
+    instanceData: instance.instanceData,
+    formSchemasById,
+  }),
 });
+
+/** The forms the blob phases of `instances` point at. */
+export const getBlobFormSchemas = ({
+  instances,
+  db,
+}: {
+  instances: readonly InstanceWithData[];
+  db: DbClient;
+}): Promise<ReadonlyMap<string, FormJsonSchema>> =>
+  getFormJsonSchemas(
+    instances.flatMap(({ instanceData }) => getBlobFormSchemaIds(instanceData)),
+    db,
+  );
 
 // `id` and `slug` are `null` while the decision still reads instanceData.phases.
 export type Phase = PhaseInstanceData & {
@@ -61,36 +86,52 @@ export type Phase = PhaseInstanceData & {
   slug: string | null;
 };
 
-export const toPhases = ({
+export const toPhases = async ({
   instance,
   storedPhases,
+  db = defaultDb,
 }: {
   instance: InstanceWithData;
   storedPhases: ProcessPhaseWithProfile[];
-}): Phase[] =>
+  db?: DbClient;
+}): Promise<Phase[]> =>
   storedPhases.length > 0
     ? storedPhases.map((phase) => ({
         ...toInstanceDataPhase(phase),
         id: phase.id,
         slug: phase.slug,
       }))
-    : getBlobPhases(instance.instanceData).map((phase) => ({
+    : getBlobPhases({
+        instanceData: instance.instanceData,
+        formSchemasById: await getBlobFormSchemas({
+          instances: [instance],
+          db,
+        }),
+      }).map((phase) => ({
         ...phase,
         id: null,
         slug: null,
       }));
 
 // For a writer that already holds the instance's rows.
-export const attachPhaseRows = <T extends InstanceWithData>({
+export const attachPhaseRows = async <T extends InstanceWithData>({
   instance,
   storedPhases,
+  db = defaultDb,
 }: {
   instance: T;
   storedPhases: ProcessPhaseWithProfile[];
-}): InstanceWithPhases<T> =>
+  db?: DbClient;
+}): Promise<InstanceWithPhases<T>> =>
   storedPhases.length > 0
     ? { ...instance, phases: storedPhases.map(toInstanceDataPhase) }
-    : attachBlobPhases({ instance });
+    : attachBlobPhases({
+        instance,
+        formSchemasById: await getBlobFormSchemas({
+          instances: [instance],
+          db,
+        }),
+      });
 
 export const resolvePhasesForAll = async <T extends InstanceWithData>({
   instances,
@@ -99,8 +140,8 @@ export const resolvePhasesForAll = async <T extends InstanceWithData>({
   instances: T[];
   db?: DbClient;
 }): Promise<InstanceWithPhases<T>[]> => {
-  const rowsById = await loadRows({ db, instances });
-  return instances.map((instance) => withPhases({ instance, rowsById }));
+  const loaded = await loadRows({ db, instances });
+  return instances.map((instance) => withPhases({ instance, ...loaded }));
 };
 
 export const resolveProfilePhases = async <
@@ -122,7 +163,7 @@ export const resolveProfilePhases = async <
   return {
     ...profile,
     processInstance: phases
-      ? attachPhaseRows({ instance, storedPhases: phases })
+      ? await attachPhaseRows({ instance, storedPhases: phases, db })
       : await resolvePhases({ instance, db }),
   };
 };
@@ -136,7 +177,7 @@ export const resolveProfilePhasesForAll = async <
   profiles: T[];
   db?: DbClient;
 }): Promise<ProfileWithInstancePhases<T>[]> => {
-  const rowsById = await loadRows({
+  const loaded = await loadRows({
     db,
     instances: profiles.flatMap(({ processInstance }) =>
       processInstance ? [processInstance] : [],
@@ -146,9 +187,14 @@ export const resolveProfilePhasesForAll = async <
   return profiles.map((profile) => ({
     ...profile,
     processInstance: profile.processInstance
-      ? withPhases({ instance: profile.processInstance, rowsById })
+      ? withPhases({ instance: profile.processInstance, ...loaded })
       : null,
   }));
+};
+
+type LoadedRows = {
+  rowsById: Map<string, PhaseInstanceData[]>;
+  blobFormSchemasById: ReadonlyMap<string, FormJsonSchema>;
 };
 
 const loadRows = async ({
@@ -157,32 +203,36 @@ const loadRows = async ({
 }: {
   db: DbClient;
   instances: InstanceWithData[];
-}): Promise<Map<string, PhaseInstanceData[]>> => {
+}): Promise<LoadedRows> => {
   const rowsById = await listPhasesByInstance({
     db,
     processInstanceIds: instances.map(({ id }) => id),
   });
 
   // TODO: drop the blob fallback when instanceData.phases is dropped.
-  const withoutRows = instances
-    .filter(({ id }) => !rowsById.has(id))
-    .map(({ id }) => id);
+  const withoutRows = instances.filter(({ id }) => !rowsById.has(id));
   if (withoutRows.length > 0) {
     logger.debug('Decision has no phase rows; reading instanceData.phases', {
-      processInstanceIds: withoutRows,
+      processInstanceIds: withoutRows.map(({ id }) => id),
     });
   }
 
-  return rowsById;
+  return {
+    rowsById,
+    blobFormSchemasById: await getBlobFormSchemas({
+      instances: withoutRows,
+      db,
+    }),
+  };
 };
 
 const withPhases = <T extends InstanceWithData>({
   instance,
   rowsById,
-}: {
-  instance: T;
-  rowsById: Map<string, PhaseInstanceData[]>;
-}): InstanceWithPhases<T> => {
+  blobFormSchemasById,
+}: LoadedRows & { instance: T }): InstanceWithPhases<T> => {
   const rows = rowsById.get(instance.id);
-  return rows ? { ...instance, phases: rows } : attachBlobPhases({ instance });
+  return rows
+    ? { ...instance, phases: rows }
+    : attachBlobPhases({ instance, formSchemasById: blobFormSchemasById });
 };

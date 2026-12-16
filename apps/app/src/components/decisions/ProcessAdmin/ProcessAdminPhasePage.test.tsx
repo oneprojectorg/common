@@ -45,6 +45,11 @@ interface SaveHook {
   onError?: (error: Error) => void;
 }
 
+/** A loaded phase's link to its review form. */
+const reviewLinks = (schema: FormJsonSchema) => [
+  { type: 'review' as const, formSchemaId: 'rubric-form', schema },
+];
+
 interface Save {
   input: unknown;
   onSuccess: () => void;
@@ -299,9 +304,9 @@ vi.mock('@op/api/client', async () => {
   };
   const readPhaseForms = (phaseId: string): PhaseForm[] => {
     // As the server: only the phase's own review form.
-    const rubric = query.phases.find(
-      (phase) => phase.phaseId === phaseId,
-    )?.reviewFormSchema;
+    const rubric = query.phases
+      .find((phase) => phase.phaseId === phaseId)
+      ?.formSchemas?.find(({ type }) => type === 'review')?.schema;
     return [
       ...(query.phaseForm
         ? [
@@ -3288,7 +3293,7 @@ describe('ProcessAdminPhasePage', () => {
     query.templateId = 'composed:grant';
     query.phases = [
       intake,
-      { ...review, reviewFormSchema: withRecommendation },
+      { ...review, formSchemas: reviewLinks(withRecommendation) },
     ];
     renderPage('a1b2c3d4');
 
@@ -5757,7 +5762,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('removes a field', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -5771,7 +5776,9 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('keeps the overall recommendation last when a field is added', () => {
-    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
+    query.phases = [
+      { ...review, formSchemas: reviewLinks(withRecommendation) },
+    ];
     renderPage('a1b2c3d4');
 
     addField('Text');
@@ -5785,7 +5792,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('saves an edited field and leaves the others as they were', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -5804,11 +5811,13 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: updateScoreLabel(
-          updateScoreLabel(clarityRubric, 'clarity', 1, 'Unclear'),
-          'clarity',
-          5,
-          'Crystal clear',
+        formSchemas: reviewLinks(
+          updateScoreLabel(
+            updateScoreLabel(clarityRubric, 'clarity', 1, 'Unclear'),
+            'clarity',
+            5,
+            'Crystal clear',
+          ),
         ),
       },
     ];
@@ -5832,11 +5841,13 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: updateScoreLabel(
-          setRatingMaximum(clarityRubric, 'clarity', 7),
-          'clarity',
-          7,
-          'Crystal clear',
+        formSchemas: reviewLinks(
+          updateScoreLabel(
+            setRatingMaximum(clarityRubric, 'clarity', 7),
+            'clarity',
+            7,
+            'Crystal clear',
+          ),
         ),
       },
     ];
@@ -5866,10 +5877,12 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: labels.reduce(
-          (template, label, index) =>
-            updateScoreLabel(template, 'clarity', index + 1, label),
-          clarityRubric,
+        formSchemas: reviewLinks(
+          labels.reduce(
+            (template, label, index) =>
+              updateScoreLabel(template, 'clarity', index + 1, label),
+            clarityRubric,
+          ),
         ),
       },
     ];
@@ -5892,16 +5905,18 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: updateScoreLabel(
+        formSchemas: reviewLinks(
           updateScoreLabel(
-            setRatingMaximum(clarityRubric, 'clarity', 7),
+            updateScoreLabel(
+              setRatingMaximum(clarityRubric, 'clarity', 7),
+              'clarity',
+              1,
+              'Unclear',
+            ),
             'clarity',
-            1,
-            'Unclear',
+            7,
+            'Crystal clear',
           ),
-          'clarity',
-          7,
-          'Crystal clear',
         ),
       },
     ];
@@ -5937,11 +5952,13 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: addCriterion(
-          createEmptyReviewFormSchema(),
-          'clarity',
-          'scored',
-          'Clarity',
+        formSchemas: reviewLinks(
+          addCriterion(
+            createEmptyReviewFormSchema(),
+            'clarity',
+            'scored',
+            'Clarity',
+          ),
         ),
       },
     ];
@@ -5960,12 +5977,14 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: addCriterion(
-          createEmptyReviewFormSchema(),
-          'fit',
-          'single_select',
-          'Fit',
-          ['Strong', ' '],
+        formSchemas: reviewLinks(
+          addCriterion(
+            createEmptyReviewFormSchema(),
+            'fit',
+            'single_select',
+            'Fit',
+            ['Strong', ' '],
+          ),
         ),
       },
     ];
@@ -5987,7 +6006,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('saves a field marked required in its settings', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -6001,7 +6020,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('blocks the save while a field has no name, and says why under the name once Save is pressed', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -6025,11 +6044,8 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: addCriterion(
-          clarityRubric,
-          'unnamed',
-          'long_text',
-          '',
+        formSchemas: reviewLinks(
+          addCriterion(clarityRubric, 'unnamed', 'long_text', ''),
         ),
       },
     ];
@@ -6052,7 +6068,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: setRatingMaximum(clarityRubric, 'clarity', 6),
+        formSchemas: reviewLinks(setRatingMaximum(clarityRubric, 'clarity', 6)),
       },
     ];
     renderPage('a1b2c3d4');
@@ -6069,7 +6085,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('offers each field of a phase that can change a handle to reorder it', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     expect(
@@ -6084,11 +6100,8 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: addCriterion(
-          createEmptyReviewFormSchema(),
-          'clarity',
-          'scored',
-          '',
+        formSchemas: reviewLinks(
+          addCriterion(createEmptyReviewFormSchema(), 'clarity', 'scored', ''),
         ),
       },
     ];
@@ -6135,7 +6148,13 @@ describe('ProcessAdminPhasePage rubric', () => {
       id,
       access: { admin },
       instanceData: {
-        phases: [{ phaseId: 'shortlist', name: 'Shortlist', reviewFormSchema }],
+        phases: [
+          {
+            phaseId: 'shortlist',
+            name: 'Shortlist',
+            formSchemas: reviewLinks(reviewFormSchema),
+          },
+        ],
       },
     },
   });
@@ -6268,7 +6287,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('adds the recommendation from the menu, named and pinned after the fields', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     addField('Recommendation');
@@ -6306,7 +6325,9 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('renames the recommendation and blocks the save while it has no name', () => {
-    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
+    query.phases = [
+      { ...review, formSchemas: reviewLinks(withRecommendation) },
+    ];
     renderPage('a1b2c3d4');
 
     expandField('Overall Recommendation');
@@ -6329,7 +6350,9 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('deletes the recommendation', () => {
-    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
+    query.phases = [
+      { ...review, formSchemas: reviewLinks(withRecommendation) },
+    ];
     renderPage('a1b2c3d4');
 
     expandField('Overall Recommendation');
@@ -6345,7 +6368,9 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('previews the unsaved form as a reviewer sees it, without saving what is tried', () => {
-    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
+    query.phases = [
+      { ...review, formSchemas: reviewLinks(withRecommendation) },
+    ];
     renderPage('a1b2c3d4');
     const draftKey = `${SLUG}:row-review`;
     const note = () => document.querySelector('[aria-live="polite"]');
@@ -6379,7 +6404,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('previews the feedback to the author when reviewers can give it', () => {
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    query.phases = [{ ...review, formSchemas: reviewLinks(clarityRubric) }];
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
@@ -6398,7 +6423,7 @@ describe('ProcessAdminPhasePage rubric', () => {
       {
         ...review,
         rules: { reviews: { submit: true, anonymousFeedback: false } },
-        reviewFormSchema: clarityRubric,
+        formSchemas: reviewLinks(clarityRubric),
       },
     ];
     renderPage('a1b2c3d4');
@@ -6415,11 +6440,8 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        reviewFormSchema: addCriterion(
-          createEmptyReviewFormSchema(),
-          'eligible',
-          'yes_no',
-          '',
+        formSchemas: reviewLinks(
+          addCriterion(createEmptyReviewFormSchema(), 'eligible', 'yes_no', ''),
         ),
       },
     ];
@@ -6452,7 +6474,10 @@ describe('ProcessAdminPhasePage rubric', () => {
       query.status = 'published';
       query.currentStateId = 'review';
       query.submittedCounts = submittedCounts;
-      query.phases = [{ ...review, reviewFormSchema: clarityRubric }, vote];
+      query.phases = [
+        { ...review, formSchemas: reviewLinks(clarityRubric) },
+        vote,
+      ];
     };
     const renameClarity = () => {
       expandField('Clarity');
@@ -6563,7 +6588,10 @@ describe('ProcessAdminPhasePage rubric', () => {
     it('saves a draft decision without asking', () => {
       query.currentStateId = 'review';
       query.submittedCounts = [1];
-      query.phases = [{ ...review, reviewFormSchema: clarityRubric }, vote];
+      query.phases = [
+        { ...review, formSchemas: reviewLinks(clarityRubric) },
+        vote,
+      ];
       renderPage('a1b2c3d4');
 
       renameClarity();
@@ -6578,7 +6606,7 @@ describe('ProcessAdminPhasePage rubric', () => {
       query.currentStateId = 'collect';
       query.phases = [
         { ...collect, id: 'row-collect', slug: 'c0c0c0c0', phaseId: 'collect' },
-        { ...review, reviewFormSchema: clarityRubric },
+        { ...review, formSchemas: reviewLinks(clarityRubric) },
       ];
       renderPage('a1b2c3d4');
 
@@ -6631,7 +6659,10 @@ describe('ProcessAdminPhasePage rubric', () => {
   it('shows a past phase rubric without letting it change', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.phases = [{ ...review, reviewFormSchema: clarityRubric }, vote];
+    query.phases = [
+      { ...review, formSchemas: reviewLinks(clarityRubric) },
+      vote,
+    ];
     renderPage('a1b2c3d4');
 
     expect(screen.getByText('Clarity')).toBeTruthy();

@@ -1,18 +1,36 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ProcessPhaseWithProfile } from './phaseHelpers';
+import type { FormJsonSchema } from './types';
+
+const BLOB_FORM_ID = '00000000-0000-4000-8000-0000000000f1';
+const ROW_FORM_ID = '00000000-0000-4000-8000-0000000000f2';
+
+const blobForm: FormJsonSchema = {
+  type: 'object',
+  properties: { blob: { type: 'string' } },
+};
+const rowForm: FormJsonSchema = {
+  type: 'object',
+  properties: { row: { type: 'string' } },
+};
 
 vi.mock('@op/db/client', () => ({
-  db: {},
+  db: {
+    query: {
+      formSchemas: {
+        findMany: async () => [
+          { id: BLOB_FORM_ID, name: 'Proposal', schema: blobForm },
+        ],
+      },
+    },
+  },
   asc: () => undefined,
   eq: () => undefined,
   inArray: () => undefined,
 }));
 
 const { attachPhaseRows, toPhases } = await import('./instancePhases');
-
-const BLOB_FORM_ID = '00000000-0000-4000-8000-0000000000f1';
-const ROW_FORM_ID = '00000000-0000-4000-8000-0000000000f2';
 
 const blobPhases = [
   {
@@ -33,7 +51,9 @@ const resolvedBlobPhases = [
     phaseId: 'submission',
     name: 'Blob submission',
     startDate: '2026-01-01',
-    formSchemas: [{ id: BLOB_FORM_ID, type: 'proposal' }],
+    formSchemas: [
+      { type: 'proposal', formSchemaId: BLOB_FORM_ID, schema: blobForm },
+    ],
   },
   // A blob phase has no review link, so its stored rubric is dropped.
   { phaseId: 'voting', name: 'Blob voting' },
@@ -50,7 +70,9 @@ const storedPhases: ProcessPhaseWithProfile[] = [
     profileId: 'profile-1',
     sortOrder: 0,
     data: { phaseId: 'submission', startDate: '2026-02-01' },
-    formSchemas: [{ id: ROW_FORM_ID, type: 'proposal' }],
+    formSchemas: [
+      { type: 'proposal', formSchemaId: ROW_FORM_ID, schema: rowForm },
+    ],
     name: 'Stored submission',
     slug: 'submission-slug',
   },
@@ -66,15 +88,17 @@ const storedPhases: ProcessPhaseWithProfile[] = [
 ];
 
 describe('toPhases', () => {
-  it('builds each phase from its stored phase and keeps its id and slug, in order', () => {
-    expect(toPhases({ instance, storedPhases })).toEqual([
+  it('builds each phase from its stored phase and keeps its id and slug, in order', async () => {
+    expect(await toPhases({ instance, storedPhases })).toEqual([
       {
         id: '00000000-0000-4000-8000-000000000001',
         slug: 'submission-slug',
         phaseId: 'submission',
         name: 'Stored submission',
         startDate: '2026-02-01',
-        formSchemas: [{ id: ROW_FORM_ID, type: 'proposal' }],
+        formSchemas: [
+          { type: 'proposal', formSchemaId: ROW_FORM_ID, schema: rowForm },
+        ],
       },
       {
         id: '00000000-0000-4000-8000-000000000002',
@@ -87,15 +111,15 @@ describe('toPhases', () => {
     ]);
   });
 
-  it('falls back to the blob phases with a null id and slug, and a link from each pointer, when there are no stored phases', () => {
-    expect(toPhases({ instance, storedPhases: [] })).toEqual(
+  it('falls back to the blob phases with a null id and slug, and a link from each pointer, when there are no stored phases', async () => {
+    expect(await toPhases({ instance, storedPhases: [] })).toEqual(
       resolvedBlobPhases.map((phase) => ({ ...phase, id: null, slug: null })),
     );
   });
 
-  it('returns no phases when there are no stored or blob phases', () => {
+  it('returns no phases when there are no stored or blob phases', async () => {
     expect(
-      toPhases({
+      await toPhases({
         instance: { id: 'instance-2', instanceData: {} },
         storedPhases: [],
       }),
@@ -104,15 +128,17 @@ describe('toPhases', () => {
 });
 
 describe('attachPhaseRows', () => {
-  it('attaches the stored phases without ids', () => {
-    const result = attachPhaseRows({ instance, storedPhases });
+  it('attaches the stored phases without ids', async () => {
+    const result = await attachPhaseRows({ instance, storedPhases });
 
     expect(result.phases).toEqual([
       {
         phaseId: 'submission',
         name: 'Stored submission',
         startDate: '2026-02-01',
-        formSchemas: [{ id: ROW_FORM_ID, type: 'proposal' }],
+        formSchemas: [
+          { type: 'proposal', formSchemaId: ROW_FORM_ID, schema: rowForm },
+        ],
       },
       {
         phaseId: 'review-slug',
@@ -124,9 +150,9 @@ describe('attachPhaseRows', () => {
     expect(result.id).toBe('instance-1');
   });
 
-  it('attaches the blob phases without ids, with a link from each pointer, when there are no stored phases', () => {
-    expect(attachPhaseRows({ instance, storedPhases: [] }).phases).toEqual(
-      resolvedBlobPhases,
-    );
+  it('attaches the blob phases without ids, with a link from each pointer, when there are no stored phases', async () => {
+    expect(
+      (await attachPhaseRows({ instance, storedPhases: [] })).phases,
+    ).toEqual(resolvedBlobPhases);
   });
 });

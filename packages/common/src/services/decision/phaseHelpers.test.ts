@@ -11,6 +11,16 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { insertPhase, listPhases, reconcilePhases } from './phaseHelpers';
+import type { FormJsonSchema } from './types';
+
+const PHASE_FORM: FormJsonSchema = {
+  type: 'object',
+  properties: { title: { type: 'string' } },
+};
+const OTHER_FORM: FormJsonSchema = {
+  type: 'object',
+  properties: { impact: { type: 'string' } },
+};
 
 describe.concurrent('insertPhase slug', () => {
   it('draws a new slug when the first one is taken', async ({
@@ -108,7 +118,7 @@ describe.concurrent('insertPhase form', () => {
         processInstanceId: instanceId,
         name: 'Submit',
         sortOrder: 2,
-        formSchemas: [{ id: formSchemaId, type: 'proposal' }],
+        formSchemas: [{ type: 'proposal', formSchemaId, schema: PHASE_FORM }],
       }),
     );
     testData.trackProfileForCleanup(profile.id);
@@ -133,7 +143,9 @@ describe.concurrent('listPhases form', () => {
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
-    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
+    expect(phase.formSchemas).toEqual([
+      { type: 'proposal', formSchemaId, schema: PHASE_FORM },
+    ]);
   });
 
   it('ignores the stored pointer of a phase row with no link', async ({
@@ -161,14 +173,16 @@ describe.concurrent('listPhases form', () => {
     const other = await testData.createFormSchema({
       processInstanceId: instanceId,
       name: 'Other form',
-      schema: { type: 'object', properties: {} },
+      schema: OTHER_FORM,
     });
     await insertLink({ phaseRowId, formSchemaId });
     await storePointer({ phaseRowId, formSchemaId: other.id });
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
-    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
+    expect(phase.formSchemas).toEqual([
+      { type: 'proposal', formSchemaId, schema: PHASE_FORM },
+    ]);
   });
 
   it('reads no form for a phase row with neither a link nor a pointer', async ({
@@ -194,7 +208,7 @@ describe.concurrent('listPhases form', () => {
     const other = await testData.createFormSchema({
       processInstanceId: instanceId,
       name: 'Other form',
-      schema: { type: 'object', properties: {} },
+      schema: OTHER_FORM,
     });
     await insertLink({ phaseRowId, formSchemaId });
     await insertLink({ phaseRowId, formSchemaId: other.id });
@@ -203,11 +217,41 @@ describe.concurrent('listPhases form', () => {
 
     expect(phase.formSchemas).toEqual(
       expect.arrayContaining([
-        { id: formSchemaId, type: 'proposal' },
-        { id: other.id, type: 'proposal' },
+        { type: 'proposal', formSchemaId, schema: PHASE_FORM },
+        { type: 'proposal', formSchemaId: other.id, schema: OTHER_FORM },
       ]),
     );
     expect(phase.formSchemas).toHaveLength(2);
+  });
+
+  it('loads a proposal link and a review link of a phase row, each with its form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, phaseRowId, formSchemaId } =
+      await setUpPhaseForm(task, onTestFinished);
+    const rubric = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Rubric',
+      schema: OTHER_FORM,
+    });
+    await insertLink({ phaseRowId, formSchemaId });
+    await insertLink({
+      phaseRowId,
+      formSchemaId: rubric.id,
+      type: ProcessPhaseFormSchemaType.REVIEW,
+    });
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual(
+      expect.arrayContaining([
+        { type: 'proposal', formSchemaId, schema: PHASE_FORM },
+        { type: 'review', formSchemaId: rubric.id, schema: OTHER_FORM },
+      ]),
+    );
+    expect(phase.formSchemas).toHaveLength(2);
+    expect(phase.data).not.toHaveProperty('formSchemas');
   });
 });
 
@@ -265,7 +309,7 @@ const setUpPhaseForm = async (
   const formSchema = await testData.createFormSchema({
     processInstanceId: instanceId,
     name: 'Phase form',
-    schema: { type: 'object', properties: {} },
+    schema: PHASE_FORM,
   });
   return {
     testData,
@@ -278,14 +322,16 @@ const setUpPhaseForm = async (
 const insertLink = ({
   phaseRowId,
   formSchemaId,
+  type = ProcessPhaseFormSchemaType.PROPOSAL,
 }: {
   phaseRowId: string;
   formSchemaId: string;
+  type?: ProcessPhaseFormSchemaType;
 }) =>
   db.insert(processPhaseFormSchemas).values({
     processPhaseId: phaseRowId,
     formSchemaId,
-    type: ProcessPhaseFormSchemaType.PROPOSAL,
+    type,
   });
 
 const storePointer = ({

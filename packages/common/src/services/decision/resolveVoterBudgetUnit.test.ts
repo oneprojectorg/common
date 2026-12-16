@@ -89,9 +89,16 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         {
           phaseId: 'submission',
-          formSchemas: [{ id: dotsForm, type: 'proposal' }],
+          formSchemas: [
+            { type: 'proposal', formSchemaId: dotsForm, schema: dotsTemplate },
+          ],
         },
-        { phaseId: 'voting', formSchemas: [{ id: usdForm, type: 'proposal' }] },
+        {
+          phaseId: 'voting',
+          formSchemas: [
+            { type: 'proposal', formSchemaId: usdForm, schema: usdTemplate },
+          ],
+        },
       ],
       instanceFormSchema: pointsTemplate,
     });
@@ -107,7 +114,9 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         {
           phaseId: 'submission',
-          formSchemas: [{ id: usdForm, type: 'proposal' }],
+          formSchemas: [
+            { type: 'proposal', formSchemaId: usdForm, schema: usdTemplate },
+          ],
         },
         { phaseId: 'review' },
         { phaseId: 'voting' },
@@ -129,11 +138,19 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         {
           phaseId: 'submission',
-          formSchemas: [{ id: usdForm, type: 'proposal' }],
+          formSchemas: [
+            { type: 'proposal', formSchemaId: usdForm, schema: usdTemplate },
+          ],
         },
         {
           phaseId: 'develop',
-          formSchemas: [{ id: unpricedForm, type: 'proposal' }],
+          formSchemas: [
+            {
+              type: 'proposal',
+              formSchemaId: unpricedForm,
+              schema: unpricedTemplate,
+            },
+          ],
         },
         { phaseId: 'voting' },
       ],
@@ -153,7 +170,9 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         {
           phaseId: 'submission',
-          formSchemas: [{ id: usdForm, type: 'proposal' }],
+          formSchemas: [
+            { type: 'proposal', formSchemaId: usdForm, schema: usdTemplate },
+          ],
         },
         storedPhase,
         { phaseId: 'voting' },
@@ -174,7 +193,9 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         { phaseId: 'voting' },
         {
           phaseId: 'results',
-          formSchemas: [{ id: usdForm, type: 'proposal' }],
+          formSchemas: [
+            { type: 'proposal', formSchemaId: usdForm, schema: usdTemplate },
+          ],
         },
       ],
       instanceFormSchema: pointsTemplate,
@@ -191,7 +212,13 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         {
           phaseId: 'submission',
-          formSchemas: [{ id: unpricedForm, type: 'proposal' }],
+          formSchemas: [
+            {
+              type: 'proposal',
+              formSchemaId: unpricedForm,
+              schema: unpricedTemplate,
+            },
+          ],
         },
         { phaseId: 'voting' },
       ],
@@ -209,7 +236,13 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
       phases: [
         {
           phaseId: 'submission',
-          formSchemas: [{ id: unpricedForm, type: 'proposal' }],
+          formSchemas: [
+            {
+              type: 'proposal',
+              formSchemaId: unpricedForm,
+              schema: unpricedTemplate,
+            },
+          ],
         },
         { phaseId: 'voting' },
       ],
@@ -227,7 +260,13 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         phases: [
           {
             phaseId: 'submission',
-            formSchemas: [{ id: randomUUID(), type: 'proposal' }],
+            formSchemas: [
+              {
+                type: 'proposal',
+                formSchemaId: randomUUID(),
+                schema: pointsTemplate,
+              },
+            ],
           },
           { phaseId: 'voting' },
         ],

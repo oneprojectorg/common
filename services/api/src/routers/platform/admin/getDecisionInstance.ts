@@ -166,7 +166,7 @@ export const getDecisionInstanceRouter = router({
           hideBudget: instanceData.config?.hideBudget ?? false,
           hasProposalTemplate: instanceData.proposalTemplate != null,
           hasRubric: resolved.phases.some(
-            (phase) => phase.reviewFormSchema !== undefined,
+            (phase) => getPhaseFormSchemaId({ phase, type: 'review' }) !== null,
           ),
           // Unset resolves to on (getPhaseReviewSettings); display must match.
           reviewsAllowRevisions:

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { addCriterion, createEmptyReviewFormSchema } from '../reviewFormSchema';
+import {
+  type FormJsonSchema,
+  addCriterion,
+  createEmptyReviewFormSchema,
+} from '../reviewFormSchema';
 import { type RubricSourceDecision, getRubricSources } from './rubricSources';
 
 const rubric = addCriterion(
@@ -9,6 +13,10 @@ const rubric = addCriterion(
   'scored',
   'Clarity',
 );
+
+const reviewLinks = (schema: FormJsonSchema) => [
+  { type: 'review' as const, formSchemaId: 'rubric-form', schema },
+];
 
 const decision = (
   id: string,
@@ -25,8 +33,22 @@ describe('getRubricSources', () => {
       decisions: [
         decision('a', {
           phases: [
-            { phaseId: 'collect', name: 'Collect' },
-            { phaseId: 'review', name: 'Review', reviewFormSchema: rubric },
+            {
+              phaseId: 'collect',
+              name: 'Collect',
+              formSchemas: [
+                {
+                  type: 'proposal',
+                  formSchemaId: 'proposal-form',
+                  schema: rubric,
+                },
+              ],
+            },
+            {
+              phaseId: 'review',
+              name: 'Review',
+              formSchemas: reviewLinks(rubric),
+            },
           ],
         }),
       ],
@@ -49,18 +71,20 @@ describe('getRubricSources', () => {
       getRubricSources({
         decisions: [
           decision('current', {
-            phases: [{ phaseId: 'review', reviewFormSchema: rubric }],
+            phases: [{ phaseId: 'review', formSchemas: reviewLinks(rubric) }],
           }),
           decision(
             'a',
-            { phases: [{ phaseId: 'review', reviewFormSchema: rubric }] },
+            {
+              phases: [{ phaseId: 'review', formSchemas: reviewLinks(rubric) }],
+            },
             false,
           ),
           decision('b', {
             phases: [
               {
                 phaseId: 'review',
-                reviewFormSchema: createEmptyReviewFormSchema(),
+                formSchemas: reviewLinks(createEmptyReviewFormSchema()),
               },
             ],
           }),

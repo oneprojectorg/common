@@ -28,6 +28,7 @@ export {
 export {
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
+  phaseFormSchemaLinkSchema,
   phaseFormSchemaSchema,
   reviewFormJsonSchemaSchema,
   type GetPhaseFormSchemasInput,

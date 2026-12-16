@@ -13,6 +13,7 @@ import {
   instanceOptionalPhaseRefSchema,
   paginated,
   phaseFormSchemaInputSchema,
+  phaseFormSchemaLinkSchema,
   phaseFormSchemaSchema,
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
@@ -316,8 +317,8 @@ export const instancePhaseDataEncoder = z.object({
   selectionPipeline: selectionPipelineEncoder.optional(),
   settingsSchema: jsonSchemaEncoder.optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
-  // The form of the phase's review link; resolve via getPhaseFormSchema.
-  reviewFormSchema: reviewFormJsonSchemaSchema.optional(),
+  // The phase's form links; read a form via getPhaseFormSchema.
+  formSchemas: z.array(phaseFormSchemaLinkSchema).optional(),
   // Absent means the phase is open to every participant.
   inviteOnly: z.boolean().optional(),
 });
@@ -656,8 +657,8 @@ export const createInstanceFromTemplateInputSchema = z.object({
 /** Input schema for phase overrides with datetime validation */
 const instancePhaseDataInputEncoder = instancePhaseDataEncoder
   // Only updatePhase sets inviteOnly: a save of whole phases would write back a stale flag.
-  // A rubric is a form row, not phase data.
-  .omit({ inviteOnly: true, reviewFormSchema: true })
+  // A phase's forms are form rows, not phase data.
+  .omit({ inviteOnly: true, formSchemas: true })
   .extend({
     name: phaseNameInputSchema.optional(),
     startDate: z.string().datetime({ offset: true }).optional(),
@@ -691,6 +692,7 @@ export const updatedPhaseEncoder = z.object({
   name: z.string(),
   slug: z.string(),
   data: phaseDataEncoder,
+  formSchemas: z.array(phaseFormSchemaLinkSchema),
 });
 
 /** A phase with the id the phase endpoints take and its profile slug; both `null` while the decision still reads instanceData.phases. */

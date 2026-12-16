@@ -9,7 +9,6 @@ import {
 import {
   EntityType,
   type ProcessPhase,
-  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   processPhases,
@@ -27,11 +26,11 @@ import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
 import { getFormJsonSchemas } from './resolveProposalFormSchema';
 import { schemaValidator } from './schemaValidator';
 import {
-  type PhaseFormSchemaLink,
   type PhaseInstanceData,
   type PhaseSettingsSchema,
   assertSettingsMatchSchema,
 } from './schemas/instanceData';
+import type { PhaseFormSchemaLink } from './schemas/phaseFormSchemas';
 import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
@@ -222,7 +221,8 @@ export const assertPhaseSchemasCompile = ({
   reviewFormSchema,
   proposalFormSchema,
   settingsSchema,
-}: Pick<PhaseData, 'reviewFormSchema' | 'settingsSchema'> & {
+}: Pick<PhaseData, 'settingsSchema'> & {
+  reviewFormSchema?: FormJsonSchema;
   proposalFormSchema?: FormJsonSchema;
 }): void => {
   if (reviewFormSchema) {
@@ -421,11 +421,11 @@ export const insertPhase = async ({
     throw new CommonError('Failed to create phase');
   }
 
-  for (const { id, type } of formSchemas) {
+  for (const { formSchemaId, type } of formSchemas) {
     await insertPhaseFormSchemaLink({
       tx,
       processPhaseId: phase.id,
-      formSchemaId: id,
+      formSchemaId,
       type,
     });
   }
@@ -456,9 +456,8 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    // A loaded phase's review form comes from its review link; the row never stores it.
-    const { name: _name, formSchemas, reviewFormSchema, ...data } = phase;
-    const loadedData = reviewFormSchema ? { ...data, reviewFormSchema } : data;
+    // A loaded phase's forms come from its links; the row never stores them.
+    const { name: _name, formSchemas, ...data } = phase;
     const name = getPhaseProfileName(phase);
 
     if (!current) {
@@ -474,20 +473,18 @@ export const reconcilePhases = async ({
         id: inserted.phase.id,
         profileId: inserted.profile.id,
         sortOrder,
-        data: loadedData,
+        data,
         formSchemas: inserted.formSchemas,
         name: inserted.profile.name,
         slug: inserted.profile.slug,
       });
       continue;
     }
-    rows.push({ ...current, sortOrder, data: loadedData, name });
+    rows.push({ ...current, sortOrder, data, name });
 
-    const { reviewFormSchema: _currentReviewFormSchema, ...currentData } =
-      current.data;
     if (
       current.sortOrder !== sortOrder ||
-      !isDeepStrictEqual(currentData, data)
+      !isDeepStrictEqual(current.data, data)
     ) {
       await tx
         .update(processPhases)
@@ -644,10 +641,8 @@ const listPhaseRowsByInstance = async ({
     ]);
   }
 
-  const rubricsById = await getFormJsonSchemas(
-    links
-      .filter(({ type }) => type === ProcessPhaseFormSchemaType.REVIEW)
-      .map(({ formSchemaId }) => formSchemaId),
+  const formSchemasById = await getFormJsonSchemas(
+    links.map(({ formSchemaId }) => formSchemaId),
     db,
   );
 
@@ -655,17 +650,16 @@ const listPhaseRowsByInstance = async ({
     const phases = phasesByInstance.get(processInstanceId) ?? [];
     const formSchemas = (linksByPhase.get(phase.id) ?? []).map(
       ({ formSchemaId, type }) => ({
-        id: formSchemaId,
         type: schemaRefSchema.shape.type.parse(type),
+        formSchemaId,
+        schema: getLinkedFormSchema({ formSchemasById, formSchemaId }),
       }),
     );
+    // Refuses a phase with two review links, as every review read would.
+    getPhaseFormSchemaId({ phase: { formSchemas }, type: 'review' });
     phases.push({
       ...phase,
-      data: withLinkedReviewFormSchema({
-        data: toPhaseRowData(data),
-        formSchemas,
-        rubricsById,
-      }),
+      data: withoutStoredRubric(toPhaseRowData(data)),
       formSchemas,
     });
     phasesByInstance.set(processInstanceId, phases);
@@ -675,30 +669,23 @@ const listPhaseRowsByInstance = async ({
 };
 
 // A rubric the row data still stores is ignored: only the review link gives one.
-const withLinkedReviewFormSchema = ({
-  data,
-  formSchemas,
-  rubricsById,
-}: {
-  // Rows saved before the review link hold their rubric as `rubricTemplate`.
-  data: PhaseRowData & { rubricTemplate?: unknown };
-  formSchemas: PhaseFormSchemaLink[];
-  rubricsById: ReadonlyMap<string, FormJsonSchema>;
-}): PhaseRowData => {
-  const formSchemaId = getPhaseFormSchemaId({
-    phase: { formSchemas },
-    type: 'review',
-  });
-  const { rubricTemplate: _storedRubric, ...dataWithoutRubric } = data;
-  if (formSchemaId === null) {
-    return dataWithoutRubric;
-  }
+const withoutStoredRubric = ({
+  rubricTemplate: _storedRubric,
+  ...data
+}: PhaseRowData & { rubricTemplate?: unknown }): PhaseRowData => data;
 
-  const reviewFormSchema = rubricsById.get(formSchemaId);
-  if (!reviewFormSchema) {
+const getLinkedFormSchema = ({
+  formSchemasById,
+  formSchemaId,
+}: {
+  formSchemasById: ReadonlyMap<string, FormJsonSchema>;
+  formSchemaId: string;
+}): FormJsonSchema => {
+  const schema = formSchemasById.get(formSchemaId);
+  if (!schema) {
     throw new NotFoundError('Form schema', formSchemaId);
   }
-  return { ...dataWithoutRubric, reviewFormSchema };
+  return schema;
 };
 
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>

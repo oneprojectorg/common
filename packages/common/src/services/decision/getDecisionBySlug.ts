@@ -109,7 +109,7 @@ export const getDecisionBySlug = async ({
     ...profile,
     processInstance: {
       ...instance,
-      phases: toPhases({ instance, storedPhases }),
+      phases: await toPhases({ instance, storedPhases }),
     },
   };
 };

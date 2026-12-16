@@ -242,7 +242,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
         phaseId: row.data.phaseId,
         reviewLinks: row.formSchemas.filter(({ type }) => type === 'review')
           .length,
-        rubric: row.data.reviewFormSchema,
+        rubric: row.formSchemas.find(({ type }) => type === 'review')?.schema,
       })),
     ).toEqual([
       { phaseId: 'submission', reviewLinks: 0, rubric: undefined },
@@ -298,16 +298,15 @@ describe.concurrent('createInstanceFromTemplate', () => {
     const reviewLinkIds = rows.map((row) =>
       row.formSchemas
         .filter(({ type }) => type === 'review')
-        .map(({ id }) => id),
+        .map(({ formSchemaId }) => formSchemaId),
     );
     expect(reviewLinkIds.map((ids) => ids.length)).toEqual([0, 1, 1, 0]);
     expect(reviewLinkIds[1]?.[0]).not.toBe(reviewLinkIds[2]?.[0]);
-    expect(rows.map((row) => row.data.reviewFormSchema)).toEqual([
-      undefined,
-      TEMPLATE_RUBRIC,
-      TEMPLATE_RUBRIC,
-      undefined,
-    ]);
+    expect(
+      rows.map(
+        (row) => row.formSchemas.find(({ type }) => type === 'review')?.schema,
+      ),
+    ).toEqual([undefined, TEMPLATE_RUBRIC, TEMPLATE_RUBRIC, undefined]);
     expect(
       await caller.decision.getPhaseFormSchemas({
         processInstanceId,

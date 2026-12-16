@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 function stubInstance(instanceData: unknown, id = 'test-instance-id') {
   return attachBlobPhases({
     instance: { id, instanceData, currentStateId: null },
+    formSchemasById: new Map(),
   });
 }
 

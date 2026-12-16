@@ -22,12 +22,12 @@ import {
 } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
 import { resolveLegacyInstanceFormSchema } from './resolveProposalFormSchema';
-import type { DecisionInstanceData } from './schemas/instanceData';
+import type { NewDecisionInstanceData } from './schemas/instanceData';
 import { createInstanceDataFromTemplate } from './schemas/instanceData';
 
 export type CreateDecisionInstanceOptions = {
   processId: string | null;
-  instanceData: DecisionInstanceData;
+  instanceData: NewDecisionInstanceData;
   name: string;
   description?: string;
   ownerProfileId: string;

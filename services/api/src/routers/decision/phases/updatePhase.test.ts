@@ -3,6 +3,7 @@ import {
   type PhaseData,
   type FormJsonSchema,
   buildCategorySchema,
+  getPhaseFormSchema,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
@@ -114,6 +115,7 @@ describe.concurrent('updatePhase', () => {
       name: 'Final Review',
       slug: phase.slug,
       data: {},
+      formSchemas: [],
     });
   });
 
@@ -2386,7 +2388,9 @@ describe.concurrent('updatePhase', () => {
       const storedData = await loadPhaseData(initial.id);
       expect(storedData).not.toHaveProperty('rubricTemplate');
       expect(storedData).not.toHaveProperty('reviewFormSchema');
-      expect(saved.data.reviewFormSchema).toEqual(REVIEW_FORM_SCHEMA);
+      expect(
+        saved.formSchemas.find(({ type }) => type === 'review')?.schema,
+      ).toEqual(REVIEW_FORM_SCHEMA);
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
         REVIEW_FORM_SCHEMA,
       );
@@ -2426,7 +2430,7 @@ describe.concurrent('updatePhase', () => {
         rubricTemplate: REVIEW_FORM_SCHEMA,
       });
 
-      expect(await loadSlugPhaseRubric(adminCaller, setup)).toBeUndefined();
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toBeNull();
     });
 
     it('moves a rubric that a phase row stores in its data to a form row when the rubric is saved', async ({
@@ -2734,9 +2738,11 @@ const loadSlugPhaseRubric = async (
   const decision = await caller.decision.getDecisionBySlug({
     slug: setup.instance.slug,
   });
-  return decision.processInstance.instanceData.phases?.find(
-    ({ phaseId }) => phaseId === 'initial',
-  )?.reviewFormSchema;
+  return getPhaseFormSchema({
+    phases: decision.processInstance.instanceData.phases,
+    phaseId: 'initial',
+    type: 'review',
+  });
 };
 
 const loadFormRows = (processInstanceId: string) =>

@@ -5,11 +5,12 @@ import type { JSONContent } from '@tiptap/core';
 import type { JSONSchema7 } from 'json-schema';
 import { z } from 'zod';
 
-import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
-import { CommonError, ValidationError } from '../../../utils';
+import type { SchemaMapping } from '../../../schemaMapping';
+import { CommonError, NotFoundError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
 import type { FormJsonSchema } from '../types';
+import type { PhaseFormSchemaLink } from './phaseFormSchemas';
 import type { UiSchema } from './types';
 import type {
   DecisionSchemaDefinition,
@@ -55,20 +56,42 @@ type BlobPhase = PhaseInstanceData & {
   rubricTemplate?: unknown;
 };
 
+/** The proposal form rows the blob phases of `instanceData` point at. */
+export const getBlobFormSchemaIds = (instanceData: unknown): string[] =>
+  getInstancePhases(instanceData).flatMap((phase: BlobPhase) =>
+    phase.formSchemaId ? [phase.formSchemaId] : [],
+  );
+
 /**
- * A blob phase has no row, so no link: its pointer becomes its `formSchemas`.
- * A rubric it stores is dropped, as only a review link gives one.
+ * A blob phase has no row, so no link: its pointer becomes its `formSchemas`,
+ * with the form from `formSchemasById`. A rubric it stores is dropped, as only
+ * a review link gives one.
  */
-export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
+export const getBlobPhases = ({
+  instanceData,
+  formSchemasById,
+}: {
+  instanceData: unknown;
+  formSchemasById: ReadonlyMap<string, FormJsonSchema>;
+}): PhaseInstanceData[] =>
   getInstancePhases(instanceData).map(
     ({
       formSchemaId,
       rubricTemplate: _storedRubric,
       ...phase
-    }: BlobPhase): PhaseInstanceData =>
-      formSchemaId
-        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
-        : phase,
+    }: BlobPhase): PhaseInstanceData => {
+      if (!formSchemaId) {
+        return phase;
+      }
+      const schema = formSchemasById.get(formSchemaId);
+      if (!schema) {
+        throw new NotFoundError('Form schema', formSchemaId);
+      }
+      return {
+        ...phase,
+        formSchemas: [{ type: 'proposal', formSchemaId, schema }],
+      };
+    },
   );
 
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
@@ -93,8 +116,6 @@ export const assertSettingsMatchSchema = ({
   }
 };
 
-export type PhaseFormSchemaLink = { id: string; type: SchemaRef['type'] };
-
 export interface PhaseInstanceData {
   phaseId: string;
   name?: string;
@@ -108,14 +129,9 @@ export interface PhaseInstanceData {
   endDate?: string;
   settings?: Record<string, unknown>;
   /**
-   * The form of the phase's review link. The phase loader sets it; it is never
-   * stored in phase data. Resolve via `getPhaseFormSchema`.
-   */
-  reviewFormSchema?: FormJsonSchema;
-  /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read
-   * it through `getPhaseFormSchemaId`.
+   * it through `getPhaseFormSchema` and `getPhaseFormSchemaId`.
    */
   formSchemas?: PhaseFormSchemaLink[];
   /**
@@ -183,6 +199,16 @@ export interface DecisionInstanceData {
   developPlaceholder?: DevelopPlaceholder;
 }
 
+/** A phase about to be created. Its `reviewFormSchema` becomes a review form row and is never stored. */
+export type NewPhaseInstanceData = PhaseInstanceData & {
+  reviewFormSchema?: FormJsonSchema;
+};
+
+/** Instance data about to be created, with the rubrics of its new phases. */
+export type NewDecisionInstanceData = Omit<DecisionInstanceData, 'phases'> & {
+  phases: NewPhaseInstanceData[];
+};
+
 export interface PhaseOverride {
   phaseId: string;
   name?: string;
@@ -207,7 +233,7 @@ export interface PhaseOverride {
 export function createInstanceDataFromTemplate(input: {
   template: DecisionSchemaDefinition;
   phaseOverrides?: PhaseOverride[];
-}): DecisionInstanceData {
+}): NewDecisionInstanceData {
   const { template, phaseOverrides } = input;
 
   const firstPhase = template.phases[0];
