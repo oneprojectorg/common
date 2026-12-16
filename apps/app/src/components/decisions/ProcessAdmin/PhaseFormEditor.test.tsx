@@ -354,6 +354,26 @@ describe('PhaseFormEditor', () => {
     expect(screen.getByText('12/250')).toBeTruthy();
   });
 
+  it('keeps a description to one paragraph', async () => {
+    const user = userEvent.setup();
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add description' }));
+    const description = screen.getByRole('textbox', { name: 'Description' });
+
+    await user.type(description, 'One{Enter}two');
+    expect(lastForm()?.properties?.goal?.description).toBe('Onetwo');
+
+    // Enter that confirms composed text (an IME) must reach the field.
+    expect(
+      fireEvent.keyDown(description, { key: 'Enter', isComposing: true }),
+    ).toBe(true);
+
+    fireEvent.change(description, { target: { value: 'a\nb\r\nc' } });
+    expect(lastForm()?.properties?.goal?.description).toBe('a b c');
+  });
+
   it('makes a field required and optional again', () => {
     renderEditor({ initial: savedForm });
 
