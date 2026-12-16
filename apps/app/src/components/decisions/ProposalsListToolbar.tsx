@@ -50,7 +50,6 @@ export interface ProposalControls {
 
 interface ProposalsListToolbarProps {
   pinOffset?: number;
-  /** Leads the row; the header then sits on its own row below. */
   tabs?: ReactNode;
   header: ReactNode;
   controls: ProposalControls;

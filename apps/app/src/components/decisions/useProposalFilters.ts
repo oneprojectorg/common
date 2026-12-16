@@ -156,7 +156,6 @@ export const useProposalFilters = ({
   const activeFilterCount =
     Number(isLeadingFilterActive) + Number(selectedCategory !== ALL_CATEGORIES);
 
-  // Resets only what the filter sheet holds; the search stays.
   const clearSheetFilters = useCallback(() => {
     setSelectedCategory(ALL_CATEGORIES);
     setStatusFilter('all');

@@ -19,8 +19,7 @@ export interface ProposalFilterExtraTab {
 
 // One panel, always the active one, so switching re-renders the list in place
 // instead of remounting it. Base UI only registers the mounted panel, so
-// inactive tabs carry no `aria-controls`. The tab list renders in `renderBar`,
-// outside the panel, so the list's toolbar can hold it.
+// inactive tabs carry no `aria-controls`.
 export const ProposalFilterTabs = ({
   items,
   value,
