@@ -12,7 +12,6 @@ import {
   DEFAULT_PHASE_EXPORT_SELECTION,
   getPhaseExportInput,
 } from './phaseExportSelection';
-import { isChoosingProposalExportFields } from './proposalExportFormat';
 import {
   type ProposalExportAllScope,
   getProposalScopeInput,
@@ -48,11 +47,12 @@ export const PhaseProposalsExportAction = ({
     phaseId,
     isListEmpty: !isProcessExport && proposalCount === 0,
   });
+  const exportInput = getPhaseExportInput({ selection, phaseId, exportScope });
   const csvRun = useExportProposalsRun({
     processInstanceId,
-    input: getPhaseExportInput({ selection, phaseId, exportScope }),
+    input: exportInput,
   });
-  const { format, setFormat, isPdf, run, isPdfOverLimit, print } =
+  const { format, setFormat, run, isPdfOverLimit, print } =
     useProposalExportFormat({
       processInstanceId,
       csvRun,
@@ -90,31 +90,27 @@ export const PhaseProposalsExportAction = ({
         onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
-        isChoosingFields={isChoosingProposalExportFields({
-          format,
-          proposalFieldsChoice: selection.proposalFieldsChoice,
-        })}
+        isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
         format={format}
         onFormatChange={setFormat}
         notice={isPdfOverLimit ? <PdfExportLimitNotice /> : null}
       >
-        {isPdf ? null : (
-          <ExportProposalDetailsFieldSuspense
-            processInstanceId={processInstanceId}
-            phaseId={phaseId}
-            value={selection.proposalFieldsChoice}
-            onValueChange={(proposalFieldsChoice) =>
-              setSelection({ ...selection, proposalFieldsChoice })
-            }
-            chosenKeys={selection.chosenProposalFieldKeys}
-            hint={t('decisions.proposals.exportProposalFieldsHint')}
-            disabled={isExportRunInProgress(run)}
-          />
-        )}
+        <ExportProposalDetailsFieldSuspense
+          processInstanceId={processInstanceId}
+          phaseId={phaseId}
+          value={selection.proposalFieldsChoice}
+          onValueChange={(proposalFieldsChoice) =>
+            setSelection({ ...selection, proposalFieldsChoice })
+          }
+          chosenKeys={selection.chosenProposalFieldKeys}
+          hint={t('decisions.proposals.exportProposalFieldsHint')}
+          disabled={isExportRunInProgress(run)}
+        />
       </ExportProposalsDialogFlow>
       {print.proposals ? (
         <ProposalsPrint
           proposals={print.proposals}
+          proposalFields={exportInput.proposalFields}
           onReady={print.handlePrintReady}
           onError={print.handlePrintError}
         />

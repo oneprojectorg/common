@@ -2,25 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PDF_EXPORT_MAX_PROPOSALS,
-  isChoosingProposalExportFields,
   isOverPdfExportLimit,
 } from './proposalExportFormat';
-
-describe('isChoosingProposalExportFields', () => {
-  it.each([
-    { format: 'csv', proposalFieldsChoice: 'chosen', isChoosing: true },
-    { format: 'csv', proposalFieldsChoice: 'all', isChoosing: false },
-    { format: 'pdf', proposalFieldsChoice: 'chosen', isChoosing: false },
-    { format: 'pdf', proposalFieldsChoice: 'all', isChoosing: false },
-  ] as const)(
-    'is $isChoosing for a $format export with $proposalFieldsChoice fields',
-    ({ format, proposalFieldsChoice, isChoosing }) => {
-      expect(
-        isChoosingProposalExportFields({ format, proposalFieldsChoice }),
-      ).toBe(isChoosing);
-    },
-  );
-});
 
 const pickedIds = (count: number) =>
   new Set(Array.from({ length: count }, (_, index) => `proposal-${index}`));

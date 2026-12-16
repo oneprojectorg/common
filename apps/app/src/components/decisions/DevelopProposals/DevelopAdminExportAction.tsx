@@ -14,7 +14,6 @@ import { ExportProposalsDialogFlow } from '../ExportProposalsDialogFlow';
 import { FilterBarActions } from '../FilterBar';
 import { PdfExportLimitNotice } from '../PdfExportLimitNotice';
 import { ProposalsPrint } from '../ProposalsPrint';
-import { isChoosingProposalExportFields } from '../proposalExportFormat';
 import { getProposalScopeInput } from '../proposals/proposalExportScope';
 import {
   isExportRunInProgress,
@@ -48,11 +47,12 @@ export function DevelopAdminExportAction({
     { enabled: exportEnabled },
   );
   // Above the flag check for the rules of hooks; they read nothing until a run starts.
+  const exportInput = getDevelopExportInput({ selection, phaseId });
   const csvRun = useExportProposalsRun({
     processInstanceId,
-    input: getDevelopExportInput({ selection, phaseId }),
+    input: exportInput,
   });
-  const { format, setFormat, isPdf, run, isPdfOverLimit, print } =
+  const { format, setFormat, run, isPdfOverLimit, print } =
     useProposalExportFormat({
       processInstanceId,
       csvRun,
@@ -93,10 +93,7 @@ export function DevelopAdminExportAction({
         onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
-        isChoosingFields={isChoosingProposalExportFields({
-          format,
-          proposalFieldsChoice: selection.proposalFieldsChoice,
-        })}
+        isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
         includedExtraLabels={includedExtraLabels}
         format={format}
         onFormatChange={setFormat}
@@ -107,24 +104,22 @@ export function DevelopAdminExportAction({
           onSelectionChange={setSelection}
           disabled={isRunInProgress}
         />
-        {/* A PDF prints each proposal in full. */}
-        {isPdf ? null : (
-          <ExportProposalDetailsFieldSuspense
-            processInstanceId={processInstanceId}
-            phaseId={phaseId}
-            value={selection.proposalFieldsChoice}
-            onValueChange={(proposalFieldsChoice) =>
-              setSelection({ ...selection, proposalFieldsChoice })
-            }
-            chosenKeys={selection.chosenProposalFieldKeys}
-            hint={t('decisions.proposals.exportProposalFieldsHint')}
-            disabled={isRunInProgress}
-          />
-        )}
+        <ExportProposalDetailsFieldSuspense
+          processInstanceId={processInstanceId}
+          phaseId={phaseId}
+          value={selection.proposalFieldsChoice}
+          onValueChange={(proposalFieldsChoice) =>
+            setSelection({ ...selection, proposalFieldsChoice })
+          }
+          chosenKeys={selection.chosenProposalFieldKeys}
+          hint={t('decisions.proposals.exportProposalFieldsHint')}
+          disabled={isRunInProgress}
+        />
       </ExportProposalsDialogFlow>
       {print.proposals ? (
         <ProposalsPrint
           proposals={print.proposals}
+          proposalFields={exportInput.proposalFields}
           onReady={print.handlePrintReady}
           onError={print.handlePrintError}
         />

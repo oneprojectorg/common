@@ -49,7 +49,6 @@ export function useProposalExportFormat({
   return {
     format,
     setFormat,
-    isPdf,
     run: isPdf ? print.run : csvRun,
     isPdfOverLimit: isPdf && isOverPdfLimit,
     print,
