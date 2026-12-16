@@ -13,52 +13,47 @@ import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
 type SavedForm = { id: string | null; schema: ProposalTemplateSchema };
 
-const { mutation, savedForms, invalidateFormSchemas } = vi.hoisted(() => {
-  const mutation: {
-    isPending: boolean;
-    calls: {
-      input: unknown;
-      succeed: () => void;
-      fail: () => void;
-    }[];
-  } = { isPending: false, calls: [] };
-  /** What getPhaseFormSchemas returns for each form type. */
-  const savedForms: { proposal?: SavedForm; review?: SavedForm } = {};
-  const invalidateFormSchemas = vi.fn(
-    async (_input: unknown, _options: unknown) => {},
-  );
+const { mutation, savedForms, formQueryInputs, invalidateFormSchemas } =
+  vi.hoisted(() => {
+    const mutation: {
+      isPending: boolean;
+      calls: {
+        input: unknown;
+        succeed: () => void;
+        fail: () => void;
+      }[];
+    } = { isPending: false, calls: [] };
+    /** The forms getPhaseFormSchemas returns for the phase, by type. */
+    const savedForms: { proposal?: SavedForm; review?: SavedForm } = {};
+    /** The input of each getPhaseFormSchemas query the hook reads. */
+    const formQueryInputs: unknown[] = [];
+    const invalidateFormSchemas = vi.fn(
+      async (_input: unknown, _options: unknown) => {},
+    );
 
-  return { mutation, savedForms, invalidateFormSchemas };
-});
+    return { mutation, savedForms, formQueryInputs, invalidateFormSchemas };
+  });
 
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({
       decision: { getPhaseFormSchemas: { invalidate: invalidateFormSchemas } },
     }),
-    useSuspenseQueries: (
-      build: (queries: {
-        decision: {
-          getPhaseFormSchemas: (input: { type: 'proposal' | 'review' }) => {
-            formSchemas: (SavedForm & {
-              name: null;
-              type: 'proposal' | 'review';
-            })[];
-          };
-        };
-      }) => unknown[],
-    ) => [
-      build({
-        decision: {
-          getPhaseFormSchemas: ({ type }) => {
-            const saved = savedForms[type];
-            return {
-              formSchemas: saved ? [{ ...saved, name: null, type }] : [],
-            };
-          },
+    decision: {
+      getPhaseFormSchemas: {
+        useSuspenseQuery: (input: unknown) => {
+          formQueryInputs.push(input);
+          return [
+            {
+              formSchemas: (['proposal', 'review'] as const).flatMap((type) => {
+                const saved = savedForms[type];
+                return saved ? [{ ...saved, name: null, type }] : [];
+              }),
+            },
+          ];
         },
-      }),
-    ],
+      },
+    },
   },
 }));
 
@@ -101,6 +96,7 @@ afterEach(() => {
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   delete savedForms.proposal;
   delete savedForms.review;
+  formQueryInputs.length = 0;
   invalidateFormSchemas.mockClear();
   mutation.isPending = false;
   mutation.calls = [];
@@ -943,18 +939,38 @@ describe('usePhaseDraft', () => {
 
     expect(invalidateFormSchemas.mock.calls).toEqual([
       [
-        {
-          processInstanceId: 'instance-1',
-          phaseId: 'review',
-          type: 'proposal',
-        },
-        { refetchType: 'all' },
-      ],
-      [
-        { processInstanceId: 'instance-1', phaseId: 'review', type: 'review' },
+        { processInstanceId: 'instance-1', phaseId: 'review' },
         { refetchType: 'all' },
       ],
     ]);
+  });
+
+  it('reads the proposal form and the rubric from one query of all the phase forms', () => {
+    const form: ProposalTemplateSchema = {
+      type: 'object',
+      properties: { title: { type: 'string', 'x-format': 'short-text' } },
+      required: ['title'],
+    };
+    const rubric = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      'Clarity',
+    );
+    savedForms.proposal = { id: 'form-1', schema: form };
+    savedForms.review = { id: 'rubric-1', schema: rubric };
+
+    const { result } = renderDraft();
+
+    expect(formQueryInputs).not.toEqual([]);
+    expect(formQueryInputs).toEqual(
+      formQueryInputs.map(() => ({
+        processInstanceId: 'instance-1',
+        phaseId: 'review',
+      })),
+    );
+    expect(result.current.savedForm).toEqual(form);
+    expect(result.current.savedRubric).toEqual(rubric);
   });
 
   it('is not dirty once a rubric edit is set back', () => {

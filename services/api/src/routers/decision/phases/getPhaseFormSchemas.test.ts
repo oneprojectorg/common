@@ -562,6 +562,51 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
+  it('returns the proposal form and then the rubric of the phase when no type is given', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, processInstanceId, initial } = await setupRubricDecision(
+      task,
+      onTestFinished,
+    );
+    const form = await insertFormSchema({
+      processInstanceId,
+      name: 'Phase form',
+      schema: entrySchema,
+    });
+    await setCurrentPhaseFormSchema(processInstanceId, form.id);
+    await caller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+    });
+    const rubricLink = (await loadPhaseFormLinks(initial.id)).find(
+      ({ type }) => type === 'review',
+    );
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+      }),
+    ).toEqual({
+      formSchemas: [
+        {
+          id: form.id,
+          name: 'Phase form',
+          type: 'proposal',
+          schema: entrySchema,
+        },
+        {
+          id: rubricLink?.formSchemaId,
+          name: 'Rubric',
+          type: 'review',
+          schema: RUBRIC_TEMPLATE,
+        },
+      ],
+    });
+  });
+
   it('returns no rubric form when neither the phase nor the process has a rubric', async ({
     task,
     onTestFinished,

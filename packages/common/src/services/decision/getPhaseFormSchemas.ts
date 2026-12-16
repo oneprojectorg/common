@@ -24,10 +24,21 @@ export const getPhaseFormSchemas = async ({
   const instance = await getInstance({ instanceId: processInstanceId, user });
   const phase = assertInstancePhase({ instance, phaseId });
 
-  if (type === 'review') {
-    return getPhaseRubricForms({ instance, phase });
-  }
+  const [proposalForms, rubricForms] = await Promise.all([
+    type === 'review' ? [] : getPhaseProposalForms({ instance, phaseId }),
+    type === 'proposal' ? [] : getPhaseRubricForms({ instance, phase }),
+  ]);
 
+  return [...proposalForms, ...rubricForms];
+};
+
+const getPhaseProposalForms = async ({
+  instance,
+  phaseId,
+}: {
+  instance: Awaited<ReturnType<typeof getInstance>>;
+  phaseId: string;
+}): Promise<PhaseFormSchema[]> => {
   const resolved = await resolvePhaseProposalTemplate({ instance, phaseId });
   if (!resolved) {
     return [];
@@ -37,7 +48,7 @@ export const getPhaseFormSchemas = async ({
     {
       id: resolved.formSchemaId,
       name: resolved.formSchemaName,
-      type,
+      type: 'proposal',
       schema: resolved.template,
     },
   ];

@@ -94,18 +94,11 @@ export function usePhaseDraft({
 }) {
   const savePhase = useSavePhase(slug);
   const utils = trpc.useUtils();
-  const formInput = {
-    processInstanceId,
-    phaseId: phase.phaseId,
-    type: 'proposal' as const,
-  };
-  const rubricInput = { ...formInput, type: 'review' as const };
-  const [[forms, rubrics]] = trpc.useSuspenseQueries((t) => [
-    t.decision.getPhaseFormSchemas(formInput),
-    t.decision.getPhaseFormSchemas(rubricInput),
-  ]);
-  const savedForm = forms.formSchemas[0];
-  const savedRubric = rubrics.formSchemas[0];
+  const formsInput = { processInstanceId, phaseId: phase.phaseId };
+  const [forms] =
+    trpc.decision.getPhaseFormSchemas.useSuspenseQuery(formsInput);
+  const savedForm = forms.formSchemas.find(({ type }) => type === 'proposal');
+  const savedRubric = forms.formSchemas.find(({ type }) => type === 'review');
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
   const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
   const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
@@ -229,16 +222,12 @@ export function usePhaseDraft({
           // The save does not return a new form row's id: the save stays pending until it is loaded,
           // so the next save edits that row instead of creating a second one. Loaded even when the
           // page has closed, so the form shown on return is not the cached one without the id.
-          await Promise.all([
-            sentForm &&
-              utils.decision.getPhaseFormSchemas.invalidate(formInput, {
-                refetchType: 'all',
-              }),
-            isRubricSent &&
-              utils.decision.getPhaseFormSchemas.invalidate(rubricInput, {
-                refetchType: 'all',
-              }),
-          ]);
+          // Also matches the phase's queries that ask for one form type.
+          if (formSchemas.length > 0) {
+            await utils.decision.getPhaseFormSchemas.invalidate(formsInput, {
+              refetchType: 'all',
+            });
+          }
           updateDraft(spend);
           onSaved?.();
         },

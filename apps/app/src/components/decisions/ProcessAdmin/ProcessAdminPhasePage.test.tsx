@@ -243,6 +243,13 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
     };
   });
 
+type PhaseForm = {
+  id: string | null;
+  name: null;
+  type: 'proposal' | 'review';
+  schema: ProposalTemplateSchema;
+};
+
 type AssignmentsData = {
   reviewers: { submittedCount: number }[];
   eligibleReviewers: never[];
@@ -294,6 +301,27 @@ vi.mock('@op/api/client', async () => {
       joined: count('joined'),
       inviteeCount: items.filter((item) => item.source === 'invited').length,
     };
+  };
+  const readPhaseForms = (phaseId: string): PhaseForm[] => {
+    // As the server: the phase's rubric, else the process-wide one.
+    const rubric =
+      query.phases.find((phase) => phase.phaseId === phaseId)?.rubricTemplate ??
+      query.rubricTemplate;
+    return [
+      ...(query.phaseForm
+        ? [
+            {
+              id: query.phaseFormId,
+              name: null,
+              type: 'proposal' as const,
+              schema: query.phaseForm,
+            },
+          ]
+        : []),
+      ...(rubric
+        ? [{ id: null, name: null, type: 'review' as const, schema: rubric }]
+        : []),
+    ];
   };
   // A read again from the server reaches the readers as a cache write does.
   const invalidate = async () => server.changed();
@@ -359,14 +387,7 @@ vi.mock('@op/api/client', async () => {
             getPhaseFormSchemas: (input: {
               phaseId: string;
               type: 'proposal' | 'review';
-            }) => {
-              formSchemas: {
-                id: string | null;
-                name: null;
-                type: 'proposal' | 'review';
-                schema: ProposalTemplateSchema;
-              }[];
-            };
+            }) => { formSchemas: PhaseForm[] };
           };
         }) => unknown[],
       ) => {
@@ -374,31 +395,11 @@ vi.mock('@op/api/client', async () => {
         return [
           build({
             decision: {
-              getPhaseFormSchemas: ({ phaseId, type }) => {
-                if (type === 'proposal') {
-                  return {
-                    formSchemas: query.phaseForm
-                      ? [
-                          {
-                            id: query.phaseFormId,
-                            name: null,
-                            type,
-                            schema: query.phaseForm,
-                          },
-                        ]
-                      : [],
-                  };
-                }
-                // As the server: the phase's rubric, else the process-wide one.
-                const rubric =
-                  query.phases.find((phase) => phase.phaseId === phaseId)
-                    ?.rubricTemplate ?? query.rubricTemplate;
-                return {
-                  formSchemas: rubric
-                    ? [{ id: null, name: null, type, schema: rubric }]
-                    : [],
-                };
-              },
+              getPhaseFormSchemas: ({ phaseId, type }) => ({
+                formSchemas: readPhaseForms(phaseId).filter(
+                  (form) => form.type === type,
+                ),
+              }),
             },
           }),
         ];
@@ -413,6 +414,12 @@ vi.mock('@op/api/client', async () => {
         },
       },
       decision: {
+        getPhaseFormSchemas: {
+          useSuspenseQuery: ({ phaseId }: { phaseId: string }) => {
+            useServerData();
+            return [{ formSchemas: readPhaseForms(phaseId) }];
+          },
+        },
         getDecisionBySlug: {
           useSuspenseQuery: () => {
             useServerData();
@@ -3747,7 +3754,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(utils.decision.getPhaseFormSchemas.invalidate).toHaveBeenCalledWith(
-      { processInstanceId: 'instance-1', phaseId: 'review', type: 'proposal' },
+      { processInstanceId: 'instance-1', phaseId: 'review' },
       { refetchType: 'all' },
     );
 

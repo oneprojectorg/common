@@ -8,7 +8,8 @@ import { instancePhaseRefSchema } from './instance';
 import { rubricTemplateSchema } from './reviews';
 
 export const getPhaseFormSchemasInputSchema = instancePhaseRefSchema.extend({
-  type: schemaRefSchema.shape.type,
+  // Absent returns every form of the phase: the proposal form, then the review form.
+  type: schemaRefSchema.shape.type.optional(),
 });
 
 export type GetPhaseFormSchemasInput = z.infer<
@@ -26,7 +27,7 @@ export const phaseFormSchemaSchema = z.object({
   // Null when the schema comes from the instance or process, not a row.
   id: formSchemaRowSchema.shape.id.nullable(),
   name: formSchemaRowSchema.shape.name.nullable(),
-  type: getPhaseFormSchemasInputSchema.shape.type,
+  type: schemaRefSchema.shape.type,
   schema: proposalFormJsonSchema,
 });
 
