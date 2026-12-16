@@ -135,7 +135,6 @@ const ForbiddenWithInviteCheck = () => {
   );
 };
 
-// Covers refusals thrown in the browser, which the server-side login redirect never sees.
 export const ForbiddenContent = () => {
   const { user } = useUser();
   const pathname = usePathname();

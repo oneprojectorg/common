@@ -12,6 +12,7 @@ import { APIErrorBoundary } from './APIErrorBoundary';
  *
  *   - 400 (e.g. a malformed id/slug in the URL) → notFound()
  *   - 404 (missing / hidden record)             → notFound()
+ *   - 401 (signed-out caller on a tier-gated query) → forbidden()
  *   - 403 (caller lacks access)                  → forbidden()
  *
  * The server-side equivalent is handleServerError(). Any other status rethrows
@@ -29,6 +30,7 @@ export const ResourceErrorBoundary = ({
       fallbacks={{
         400: () => notFound(),
         404: () => notFound(),
+        401: () => forbidden(),
         403: () => forbidden(),
       }}
     >
