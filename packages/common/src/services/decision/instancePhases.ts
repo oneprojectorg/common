@@ -1,7 +1,6 @@
 import { type DbClient, db as defaultDb } from '@op/db/client';
 import { logger } from '@op/logging';
 
-import { withoutPhaseRubric } from './phaseFormSchemas';
 import {
   type ProcessPhaseWithProfile,
   listPhasesByInstance,
@@ -53,7 +52,7 @@ export const attachBlobPhases = <T extends InstanceWithData>({
   instance: T;
 }): InstanceWithPhases<T> => ({
   ...instance,
-  phases: getReadableBlobPhases(instance.instanceData),
+  phases: getBlobPhases(instance.instanceData),
 });
 
 // `id` and `slug` are `null` while the decision still reads instanceData.phases.
@@ -75,7 +74,7 @@ export const toPhases = ({
         id: phase.id,
         slug: phase.slug,
       }))
-    : getReadableBlobPhases(instance.instanceData).map((phase) => ({
+    : getBlobPhases(instance.instanceData).map((phase) => ({
         ...phase,
         id: null,
         slug: null,
@@ -187,7 +186,3 @@ const withPhases = <T extends InstanceWithData>({
   const rows = rowsById.get(instance.id);
   return rows ? { ...instance, phases: rows } : attachBlobPhases({ instance });
 };
-
-// A blob phase has no row and so no review link, which is the only source of a rubric.
-const getReadableBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
-  getBlobPhases(instanceData).map(withoutPhaseRubric);

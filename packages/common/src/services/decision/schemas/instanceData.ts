@@ -52,10 +52,17 @@ export function getInstancePhases(
 // Blob phases written before the link table hold their proposal form as `formSchemaId`.
 type BlobPhase = PhaseInstanceData & { formSchemaId?: string };
 
-/** A blob phase has no row, so no link: its pointer becomes its `formSchemas`. */
+/**
+ * A blob phase has no row, so no link: its pointer becomes its `formSchemas`.
+ * A rubric it stores is dropped, as only a review link gives one.
+ */
 export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
   getInstancePhases(instanceData).map(
-    ({ formSchemaId, ...phase }: BlobPhase): PhaseInstanceData =>
+    ({
+      formSchemaId,
+      rubricTemplate: _storedRubric,
+      ...phase
+    }: BlobPhase): PhaseInstanceData =>
       formSchemaId
         ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
         : phase,

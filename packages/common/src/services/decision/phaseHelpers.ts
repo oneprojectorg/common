@@ -456,7 +456,9 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    const { name: _name, formSchemas, ...data } = phase;
+    // A loaded phase's rubric comes from its review link; the row never stores it.
+    const { name: _name, formSchemas, rubricTemplate, ...data } = phase;
+    const loadedData = rubricTemplate ? { ...data, rubricTemplate } : data;
     const name = getPhaseProfileName(phase);
 
     if (!current) {
@@ -472,18 +474,19 @@ export const reconcilePhases = async ({
         id: inserted.phase.id,
         profileId: inserted.profile.id,
         sortOrder,
-        data,
+        data: loadedData,
         formSchemas: inserted.formSchemas,
         name: inserted.profile.name,
         slug: inserted.profile.slug,
       });
       continue;
     }
-    rows.push({ ...current, sortOrder, data, name });
+    rows.push({ ...current, sortOrder, data: loadedData, name });
 
+    const { rubricTemplate: _currentRubric, ...currentData } = current.data;
     if (
       current.sortOrder !== sortOrder ||
-      !isDeepStrictEqual(current.data, data)
+      !isDeepStrictEqual(currentData, data)
     ) {
       await tx
         .update(processPhases)
