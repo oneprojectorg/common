@@ -93,8 +93,13 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
   const [{ count: unreadCount }] =
     trpc.notifications.unreadCount.useSuspenseQuery();
 
-  const markRead = trpc.notifications.markRead.useMutation();
-  const markAllRead = trpc.notifications.markAllRead.useMutation();
+  const utils = trpc.useUtils();
+  const markRead = trpc.notifications.markRead.useMutation({
+    onSuccess: () => utils.notifications.invalidate(),
+  });
+  const markAllRead = trpc.notifications.markAllRead.useMutation({
+    onSuccess: () => utils.notifications.invalidate(),
+  });
 
   const hasUnread = unreadCount > 0;
 

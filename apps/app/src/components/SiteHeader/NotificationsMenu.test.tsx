@@ -6,13 +6,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../lib/i18n/dictionaries/en.json';
 import { NotificationsMenu } from './NotificationsMenu';
 
-const { listQuery, unreadCountQuery, unreadCountBadgeQuery, markReadMutate } =
-  vi.hoisted(() => ({
-    listQuery: vi.fn(),
-    unreadCountQuery: vi.fn(),
-    unreadCountBadgeQuery: vi.fn(),
-    markReadMutate: vi.fn(),
-  }));
+const {
+  listQuery,
+  unreadCountQuery,
+  unreadCountBadgeQuery,
+  markReadMutate,
+  invalidateNotifications,
+} = vi.hoisted(() => ({
+  listQuery: vi.fn(),
+  unreadCountQuery: vi.fn(),
+  unreadCountBadgeQuery: vi.fn(),
+  markReadMutate: vi.fn(),
+  invalidateNotifications: vi.fn(),
+}));
+
+interface MutationOptions {
+  onSuccess?: () => void;
+}
 
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
 vi.mock('@/lib/i18n', async (importOriginal) => ({
@@ -21,15 +31,28 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 }));
 vi.mock('@op/api/client', () => ({
   trpc: {
+    useUtils: () => ({
+      notifications: { invalidate: invalidateNotifications },
+    }),
     notifications: {
       list: { useSuspenseQuery: listQuery },
       unreadCount: {
         useSuspenseQuery: unreadCountQuery,
         useQuery: unreadCountBadgeQuery,
       },
-      markRead: { useMutation: () => ({ mutate: markReadMutate }) },
+      markRead: {
+        useMutation: (options?: MutationOptions) => ({
+          mutate: (input: unknown) => {
+            markReadMutate(input);
+            options?.onSuccess?.();
+          },
+        }),
+      },
       markAllRead: {
-        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+        useMutation: (options?: MutationOptions) => ({
+          mutate: () => options?.onSuccess?.(),
+          isPending: false,
+        }),
       },
     },
   },
@@ -111,6 +134,25 @@ describe('NotificationsMenu', () => {
         name: en.notifications.markAllReadAction,
       }),
     ).toBeTruthy();
+  });
+
+  it('refreshes the notifications after marking all as read', async () => {
+    listQuery.mockReturnValue([
+      { items: Array.from({ length: 10 }, (_, i) => readNotification(i)) },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 3 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: en.notifications.markAllReadAction,
+      }),
+    );
+
+    expect(invalidateNotifications).toHaveBeenCalled();
   });
 
   it('names the panel with its title', async () => {
@@ -212,5 +254,6 @@ describe('NotificationsMenu', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Proposal 1/ }));
 
     expect(markReadMutate).toHaveBeenCalledWith({ ids: [unread.id] });
+    expect(invalidateNotifications).toHaveBeenCalled();
   });
 });
