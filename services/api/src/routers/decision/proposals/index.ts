@@ -20,6 +20,7 @@ import { listContributingProposalsRouter } from './listContributingProposals';
 import { listDevelopSourcesRouter } from './listDevelopSources';
 import { listProposalLocationsRouter } from './listProposalLocations';
 import { listProposalRelationshipsRouter } from './listProposalRelationships';
+import { listProposalsWithContentRouter } from './listWithContent';
 import { listWithReviewAggregatesRouter } from './listWithReviewAggregates';
 import { mergeProposalsRouter } from './mergeProposals';
 import { publishDevelopedProposalsRouter } from './publishDevelopedProposals';
@@ -56,6 +57,7 @@ export const proposalsRouter = mergeRouters(
   unconfirmCategoryDevelopmentRouter,
   publishDevelopedProposalsRouter,
   listWithReviewAggregatesRouter,
+  listProposalsWithContentRouter,
   mergeProposalsRouter,
   rejectProposalRouter,
   unrejectProposalRouter,
