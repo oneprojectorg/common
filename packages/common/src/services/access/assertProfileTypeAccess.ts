@@ -1,12 +1,17 @@
 import { db } from '@op/db/client';
 import { EntityType, profiles } from '@op/db/schema';
-import type { AccessZonePermission, NormalizedRole } from 'access-zones';
-import { assertAccess, permission } from 'access-zones';
+import type { AccessZonePermission, RoleOrGrant } from 'access-zones';
+import { assertAccess, checkPermission, permission } from 'access-zones';
 import { inArray } from 'drizzle-orm';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
+import { listCurrentPhaseRoles } from './currentPhaseAccess';
 import { type AccessUser, resolveAccessUserIds } from './index';
-import { getNormalizedRoles, zonePermissionsWhere } from './utils';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  zonePermissionsWhere,
+} from './utils';
 
 // Per-profile-type permission policy. Omitting a type from the record means
 // that type is NOT gated — the caller is opting into lenient pass-through
@@ -54,7 +59,7 @@ export const assertProfileTypeAccess = async ({
       throw new UnauthorizedError('You do not have access to this profile');
     }
     const requiredPermission = policies[type];
-    return requiredPermission ? [{ id: row.id, requiredPermission }] : [];
+    return requiredPermission ? [{ id: row.id, type, requiredPermission }] : [];
   });
   if (gatedRows.length === 0) {
     return;
@@ -85,11 +90,12 @@ export const assertProfileTypeAccess = async ({
           },
         },
       },
+      zonePermissions: { with: { accessZone: { columns: { name: true } } } },
     },
   });
 
   // Merge roles across the caller's own and public grants per profile.
-  const rolesByProfileId = new Map<string, NormalizedRole[]>();
+  const rolesByProfileId = new Map<string, RoleOrGrant[]>();
   for (const profileUser of profileUsers) {
     const existing = rolesByProfileId.get(profileUser.profileId) ?? [];
     rolesByProfileId.set(profileUser.profileId, [
@@ -97,13 +103,31 @@ export const assertProfileTypeAccess = async ({
       ...getNormalizedRoles(profileUser.roles, {
         profileId: profileUser.profileId,
       }),
+      ...getNormalizedDirectPermissions(profileUser.zonePermissions),
     ]);
   }
 
+  const requiredOf = (row: (typeof gatedRows)[number]) => [
+    { profile: permission.ADMIN },
+    row.requiredPermission,
+  ];
+
+  // A phase only adds, so it is read only for the decisions that fail without it.
+  const phaseRolesByProfileId = await listCurrentPhaseRoles({
+    user,
+    profileIds: gatedRows
+      .filter(
+        (row) =>
+          row.type === EntityType.DECISION &&
+          !checkPermission(requiredOf(row), rolesByProfileId.get(row.id) ?? []),
+      )
+      .map((row) => row.id),
+  });
+
   for (const row of gatedRows) {
-    assertAccess(
-      [{ profile: permission.ADMIN }, row.requiredPermission],
-      rolesByProfileId.get(row.id) ?? [],
-    );
+    assertAccess(requiredOf(row), [
+      ...(rolesByProfileId.get(row.id) ?? []),
+      ...(phaseRolesByProfileId.get(row.id) ?? []),
+    ]);
   }
 };

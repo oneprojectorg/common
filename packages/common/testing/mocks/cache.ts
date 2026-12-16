@@ -12,3 +12,26 @@ export const mockIncrementWithStatus = vi.fn(
     status: 'disabled',
   }),
 );
+
+/** One object per worker, so the spies keep their identity across test files. */
+const spies = {
+  invalidateMultiple: vi.fn(),
+};
+
+type CacheModule = typeof import('@op/cache');
+
+let mockedModule: CacheModule | undefined;
+
+export async function cacheMock(): Promise<CacheModule> {
+  if (mockedModule) {
+    return mockedModule;
+  }
+  const actual = await vi.importActual<CacheModule>('@op/cache');
+  spies.invalidateMultiple.mockImplementation(actual.invalidateMultiple);
+  mockedModule = {
+    ...actual,
+    ...spies,
+    incrementWithStatus: mockIncrementWithStatus,
+  };
+  return mockedModule;
+}

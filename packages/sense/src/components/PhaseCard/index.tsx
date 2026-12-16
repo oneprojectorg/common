@@ -1,22 +1,23 @@
 'use client';
 
 import { useRender } from '@base-ui/react/use-render';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { LuArrowRight, LuCheck, LuPlay } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 
-type PhaseCardState = 'completed' | 'current' | 'upcoming';
+type PhaseCardState = 'completed' | 'current' | 'upcoming' | 'skipped';
 
 interface PhaseCardProps {
   name: string;
   startDate?: string;
   endDate?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   state: PhaseCardState;
   className?: string;
   /** Show the "Now open!" tag (current card accepting proposals). */
@@ -37,28 +38,46 @@ interface PhaseCardProps {
   editLink?: ReactElement;
   /**
    * The phase is missing what it needs to run. With `editLink`, the card shows
-   * `blurb` and a Setup link, except on the current phase, which always links
-   * to its editor from the whole card.
+   * a Set up link, except on the current phase, which always links to its
+   * editor from the whole card.
    */
   needsSetup?: boolean;
   setupLabel?: string;
   /**
-   * Accessible name of the Setup link. Starts with the visible `setupLabel`
-   * and names the phase, in the word order of the locale, e.g. "Setup Voting".
+   * Accessible name of the Set up link. Starts with the visible `setupLabel`
+   * and names the phase, in the word order of the locale, e.g. "Set up Voting".
    * Defaults to `setupLabel` followed by `name`.
    */
   setupAriaLabel?: string;
-  /** Shown in place of the dates on a card that needs setup. */
-  blurb?: string;
-  /** The first phase that needs setup: its Setup link takes the primary style. */
+  /** Shown in place of the dates on an editing card whose phase has none yet. */
+  noDatesLabel?: string;
+  /**
+   * The first phase that needs setup: its card takes a tint and its Set up
+   * link the primary style.
+   */
   isLead?: boolean;
+  /** Shown above the name on an upcoming card, and beside the name on a skipped card. */
+  badge?: ReactNode;
+  /** Shown in place of the dates on a resting upcoming or skipped card. */
+  caption?: string;
+}
+
+interface ReadOnlyPhaseCardProps {
+  name: string;
+  /** Shown above the name. */
+  badge?: ReactNode;
+  /** Shown below the name. */
+  caption?: string;
+  /** Shown at the end of the card, e.g. a button. Omit for none. */
+  action?: ReactNode;
+  className?: string;
 }
 
 type EditingPhaseCardProps = PhaseCardProps & { editLink: ReactElement };
 
 type PhaseContentProps = Pick<
   PhaseCardProps,
-  'name' | 'startDate' | 'endDate' | 'locale' | 'className'
+  'name' | 'startDate' | 'endDate' | 'locale' | 'timeZone' | 'className'
 >;
 
 /**
@@ -91,6 +110,8 @@ function PhaseCard(props: PhaseCardProps) {
       ) : (
         <UpcomingPhaseCard {...props} />
       );
+    case 'skipped':
+      return <SkippedPhaseCard {...props} />;
   }
 }
 
@@ -99,6 +120,7 @@ function CompletedPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
 }: PhaseContentProps) {
   return (
@@ -118,6 +140,7 @@ function CompletedPhaseCard({
         startDate={startDate}
         endDate={endDate}
         locale={locale}
+        timeZone={timeZone}
         className="text-muted-foreground"
       />
     </div>
@@ -130,6 +153,7 @@ function CurrentPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   isNowOpen,
   nowOpenLabel = 'Now open!',
@@ -153,7 +177,12 @@ function CurrentPhaseCard({
         ) : null}
         <div className="flex min-w-0 flex-col">
           <PhaseName name={name} />
-          <PhaseDates startDate={startDate} endDate={endDate} locale={locale} />
+          <PhaseDates
+            startDate={startDate}
+            endDate={endDate}
+            locale={locale}
+            timeZone={timeZone}
+          />
         </div>
       </div>
       <span
@@ -172,6 +201,7 @@ function AdvanceablePhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   advanceLabel = 'Start',
   onAdvance,
@@ -189,10 +219,15 @@ function AdvanceablePhaseCard({
           startDate={startDate}
           endDate={endDate}
           locale={locale}
+          timeZone={timeZone}
           className="text-muted-foreground"
         />
       </div>
-      <Button variant="outline" onClick={onAdvance} className="shrink-0">
+      <Button
+        variant="outline"
+        onClick={onAdvance}
+        className="shrink-0 animate-in duration-300 fade-in-0"
+      >
         <LuPlay className="size-4 rtl:-scale-x-100" aria-hidden />
         {advanceLabel}
       </Button>
@@ -205,17 +240,46 @@ function UpcomingPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
-}: PhaseContentProps) {
+  badge,
+  caption,
+}: PhaseContentProps & Pick<PhaseCardProps, 'badge' | 'caption'>) {
   return (
     <div className={cn('flex flex-col gap-1 border-s p-4', className)}>
+      {badge ? <div className="mb-1 flex">{badge}</div> : null}
       <PhaseName name={name} />
-      <PhaseDates
-        startDate={startDate}
-        endDate={endDate}
-        locale={locale}
-        className="text-muted-foreground"
-      />
+      {caption ? (
+        <PhaseCaption caption={caption} />
+      ) : (
+        <PhaseDates
+          startDate={startDate}
+          endDate={endDate}
+          locale={locale}
+          timeZone={timeZone}
+          className="text-muted-foreground"
+        />
+      )}
+    </div>
+  );
+}
+
+function SkippedPhaseCard({
+  name,
+  className,
+  badge,
+  caption,
+}: Pick<PhaseCardProps, 'name' | 'className' | 'badge' | 'caption'>) {
+  return (
+    <div
+      data-slot="phase-card-skipped"
+      className={cn('flex flex-col gap-1 border-s p-4', className)}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <PhaseName name={name} className="text-muted-foreground" />
+        {badge}
+      </div>
+      {caption ? <PhaseCaption caption={caption} /> : null}
     </div>
   );
 }
@@ -228,13 +292,13 @@ function EditablePhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   isNowOpen,
   nowOpenLabel = 'Now open!',
   editLink,
+  noDatesLabel,
 }: EditingPhaseCardProps) {
-  const timeZone = useDisplayTimeZone();
-
   return useRender({
     render: editLink,
     defaultTagName: 'a',
@@ -251,9 +315,13 @@ function EditablePhaseCard({
             {isNowOpen ? <Badge variant="outline">{nowOpenLabel}</Badge> : null}
             <div className="flex min-w-0 flex-col">
               <PhaseName name={name} />
-              <span className="min-h-5 text-sm text-muted-foreground">
-                {formatDateRange(startDate, endDate, locale, timeZone)}
-              </span>
+              <EditingPhaseDates
+                startDate={startDate}
+                endDate={endDate}
+                locale={locale}
+                timeZone={timeZone}
+                noDatesLabel={noDatesLabel}
+              />
             </div>
           </div>
           <span
@@ -270,23 +338,31 @@ function EditablePhaseCard({
 
 function SetupPhaseCard({
   name,
+  startDate,
+  endDate,
+  locale,
+  timeZone,
   className,
   editLink,
-  setupLabel = 'Setup',
+  setupLabel = 'Set up',
   setupAriaLabel = `${setupLabel} ${name}`,
-  blurb,
+  noDatesLabel,
   isLead,
 }: EditingPhaseCardProps) {
   return (
     <div
       data-slot="phase-card-setup"
-      className={cn(editingCardClassName, className)}
+      className={cn(editingCardClassName, isLead && 'bg-accent', className)}
     >
       <div className="flex min-w-0 flex-col">
         <PhaseName name={name} />
-        <span className="min-h-5 text-sm text-muted-foreground">
-          <bdi>{blurb}</bdi>
-        </span>
+        <EditingPhaseDates
+          startDate={startDate}
+          endDate={endDate}
+          locale={locale}
+          timeZone={timeZone}
+          noDatesLabel={noDatesLabel}
+        />
       </div>
       <Button
         size="sm"
@@ -307,15 +383,15 @@ function PhaseDates({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
 }: {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  timeZone?: string;
   className?: string;
 }) {
-  const timeZone = useDisplayTimeZone();
-
   if (!startDate && !endDate) {
     return null;
   }
@@ -327,12 +403,78 @@ function PhaseDates({
   );
 }
 
-function PhaseName({ name }: { name: string }) {
+/** An editing card's dates, or `noDatesLabel` while the phase has none. */
+function EditingPhaseDates({
+  startDate,
+  endDate,
+  locale,
+  timeZone,
+  noDatesLabel,
+}: Pick<
+  PhaseCardProps,
+  'startDate' | 'endDate' | 'locale' | 'timeZone' | 'noDatesLabel'
+>) {
+  const hasDates = Boolean(startDate || endDate);
+
   return (
-    <p className="font-serif text-title">
+    <span className="min-h-5 text-sm text-muted-foreground">
+      {hasDates
+        ? formatDateRange(startDate, endDate, locale, timeZone)
+        : noDatesLabel}
+    </span>
+  );
+}
+
+function PhaseCaption({ caption }: { caption: string }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      <bdi>{caption}</bdi>
+    </p>
+  );
+}
+
+function PhaseName({ name, className }: { name: string; className?: string }) {
+  return (
+    <p className={cn('min-w-0 font-serif text-title wrap-anywhere', className)}>
       <bdi>{name}</bdi>
     </p>
   );
 }
 
-export { PhaseCard, type PhaseCardProps, type PhaseCardState };
+/**
+ * A card in the editing treatment for a phase that has no editor: it does not
+ * link anywhere, has no dates and no Setup link. Sits in the same `<li>` rail
+ * as `PhaseCard` cards with `editLink`.
+ */
+function ReadOnlyPhaseCard({
+  name,
+  badge,
+  caption,
+  action,
+  className,
+}: ReadOnlyPhaseCardProps) {
+  return (
+    <div
+      data-slot="phase-card-read-only"
+      className={cn(editingCardClassName, className)}
+    >
+      <div className="flex min-w-0 flex-col">
+        {badge ? <div className="mb-2 flex">{badge}</div> : null}
+        <PhaseName name={name} />
+        {caption ? (
+          <p className="min-h-5 text-sm text-muted-foreground">
+            <bdi>{caption}</bdi>
+          </p>
+        ) : null}
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
+}
+
+export {
+  PhaseCard,
+  ReadOnlyPhaseCard,
+  type PhaseCardProps,
+  type PhaseCardState,
+};

@@ -1,6 +1,7 @@
 import {
   createDecisionInstance,
   getSeededTemplate,
+  grantInstanceSubmitterRole,
 } from '@op/common/testing/data';
 
 import { expect, test } from '../fixtures/index.js';
@@ -25,6 +26,12 @@ test.describe('Proposal Listing — update after create', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
+    });
+    // The default Admin role holds no phase actions.
+    await grantInstanceSubmitterRole({
+      instanceProfileId: instance.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
     });
 
     // View the (empty) listing — registers the client-side listProposals query.

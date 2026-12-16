@@ -6,6 +6,7 @@ import {
 } from './getProposalCostsByForm';
 import type { InstanceWithPhases } from './instancePhases';
 import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
+import type { PhaseInstanceData } from './schemas/instanceData';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getVoterBudget, getVoterCostField } from './utils/phaseSettings';
 
@@ -77,6 +78,25 @@ export async function priceBallotProposals({
       formatProposalCost({ amount: amounts.get(id) ?? null, unit: budgetUnit }),
     ]),
   );
+}
+
+/** An amount in the unit the ballot prices its proposals in; null when it prices none. */
+export async function formatBallotAmount({
+  instance,
+  phase,
+  amount,
+}: {
+  instance: BallotInstance;
+  phase: PhaseInstanceData;
+  amount: number;
+}): Promise<string | null> {
+  const unit = await resolveVoterBudgetUnit({
+    instance,
+    phaseId: phase.phaseId,
+    voterCostField: getVoterCostField(phase),
+  });
+
+  return unit ? formatUnitAmount({ amount, unit }) : null;
 }
 
 function formatProposalCost(cost: ProposalCost | undefined): string | null {

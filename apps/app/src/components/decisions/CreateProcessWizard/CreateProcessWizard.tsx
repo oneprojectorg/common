@@ -124,7 +124,7 @@ export function CreateProcessWizard({
             current: step,
             total: TOTAL_STEPS,
           })}
-          className="h-1 shrink-0 rounded-none"
+          className="h-1 shrink-0 rounded-none **:data-[slot=progress-indicator]:rounded-s-none **:data-[slot=progress-track]:rounded-none"
         />
       ) : null}
 
@@ -178,12 +178,13 @@ export function CreateProcessWizard({
             'mx-auto flex w-full px-4 sm:px-6',
             step === 1 ? 'flex-1' : 'flex-col pt-8',
             step > 1 && (step === 4 ? 'pb-40' : 'pb-12'),
-            step === 4 ? 'max-w-177' : 'max-w-lg',
+            step === 4 ? 'max-w-3xl' : 'max-w-lg',
           )}
         >
           {body}
 
-          {step > 1 ? (
+          {/* A choice screen shows Continue only once something is picked. */}
+          {step > 1 && (canContinue || !isChoiceScreen(current)) ? (
             <div className="mt-8 flex justify-center">
               <Button
                 onClick={advance}

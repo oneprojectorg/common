@@ -6,10 +6,7 @@ import {
   listPhasesByInstance,
   toInstanceDataPhase,
 } from './phaseHelpers';
-import {
-  type PhaseInstanceData,
-  getInstancePhases,
-} from './schemas/instanceData';
+import { type PhaseInstanceData, getBlobPhases } from './schemas/instanceData';
 
 interface InstanceWithData {
   id: string;
@@ -55,7 +52,7 @@ export const attachBlobPhases = <T extends InstanceWithData>({
   instance: T;
 }): InstanceWithPhases<T> => ({
   ...instance,
-  phases: [...getInstancePhases(instance.instanceData)],
+  phases: getBlobPhases(instance.instanceData),
 });
 
 // `id` and `slug` are `null` while the decision still reads instanceData.phases.
@@ -77,7 +74,7 @@ export const toPhases = ({
         id: phase.id,
         slug: phase.slug,
       }))
-    : getInstancePhases(instance.instanceData).map((phase) => ({
+    : getBlobPhases(instance.instanceData).map((phase) => ({
         ...phase,
         id: null,
         slug: null,

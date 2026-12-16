@@ -1,22 +1,23 @@
 import type { SmsKeyword } from '@op/core/sms';
 
 import {
-  SMS_BALLOT_NEEDS_DECISION_MESSAGE,
-  SMS_BALLOT_UNAVAILABLE_MESSAGE,
-  SMS_BROWSE_END_MESSAGE,
-  SMS_BROWSE_LAST_FOOTER,
-  SMS_BROWSE_MORE_FOOTER,
-  SMS_BROWSE_START_MESSAGE,
-  SMS_COMMAND_LIST_MESSAGE,
-  SMS_INFO_NEEDS_DECISION_MESSAGE,
   clipSmsText,
   formatSmsBallot,
   formatSmsBallotAlreadySubmitted,
+  formatSmsBallotNeedsDecision,
   formatSmsBallotPageHeading,
   formatSmsBallotScope,
+  formatSmsBallotUnavailable,
+  formatSmsBrowseEnd,
+  formatSmsBrowseLastFooter,
+  formatSmsBrowseMoreFooter,
+  formatSmsBrowseStart,
+  formatSmsCommandList,
   formatSmsDecisionInfo,
   formatSmsDecisionList,
+  formatSmsDecisionNotFound,
   formatSmsHelp,
+  formatSmsInfoNeedsDecision,
   formatSmsProposalInfo,
   formatSmsProposalNotOnBallot,
   formatSmsProposalPage,
@@ -24,6 +25,7 @@ import {
   formatSmsVotingClosed,
   isProposalCode,
 } from '../../sms';
+import type { SupportedLocale } from '../../translation/locales';
 import { formatUnitAmount } from '../fieldUnit';
 import type {
   SmsBallotRefusal,
@@ -59,28 +61,36 @@ export interface SmsComposedReply {
 
 export const composeSmsNotFoundReply = (
   echoedSlug: string | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => ({
   stepId: 'send-not-found-reply',
   label: 'Not-found reply',
   bodies: [
-    echoedSlug === null
-      ? 'No decision was found. Text SHOW to list your decisions.'
-      : `No decision named "${clipSmsText(echoedSlug, SMS_SLUG_LENGTH)}" was found. Text SHOW to list your decisions.`,
+    formatSmsDecisionNotFound({
+      echoedSlug:
+        echoedSlug === null ? null : clipSmsText(echoedSlug, SMS_SLUG_LENGTH),
+      locale,
+    }),
   ],
   message: 'decision not found',
 });
 
-export const composeSmsHelpReply = (onLine: boolean): SmsComposedReply => ({
+export const composeSmsHelpReply = (
+  onLine: boolean,
+  locale: SupportedLocale,
+): SmsComposedReply => ({
   stepId: 'send-help-reply',
   label: 'Help reply',
-  bodies: [formatSmsHelp(onLine)],
+  bodies: [formatSmsHelp({ onLine, locale })],
   message: 'help sent',
 });
 
-export const composeSmsCommandListReply = (): SmsComposedReply => ({
+export const composeSmsCommandListReply = (
+  locale: SupportedLocale,
+): SmsComposedReply => ({
   stepId: 'send-command-list',
   label: 'Command list reply',
-  bodies: [SMS_COMMAND_LIST_MESSAGE],
+  bodies: [formatSmsCommandList(locale)],
   message: 'command list sent',
 });
 
@@ -88,6 +98,7 @@ export const composeSmsBallotRefusalReply = (
   refusal: SmsBallotRefusal,
   instanceId: string,
   line: SmsChatLine | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   if (refusal.reason === 'unpriced') {
     return {
@@ -101,7 +112,7 @@ export const composeSmsBallotRefusalReply = (
     return {
       stepId: 'send-ballot-unavailable',
       label: 'Ballot unavailable reply',
-      bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
+      bodies: [formatSmsBallotUnavailable(locale)],
       message: 'decision not found',
     };
   }
@@ -110,36 +121,45 @@ export const composeSmsBallotRefusalReply = (
     ? {
         stepId: 'send-voting-closed',
         label: 'Voting closed reply',
-        bodies: formatSmsVotingClosed(decision.name),
+        bodies: formatSmsVotingClosed({ decisionName: decision.name, locale }),
         message: 'voting closed',
       }
     : {
         stepId: 'send-register-first',
         label: 'Register first reply',
         bodies: [
-          formatSmsRegisterFirst(
-            decision.name,
-            line?.instanceId === instanceId ? null : decision.slug,
-          ),
+          formatSmsRegisterFirst({
+            decisionName: decision.name,
+            slug: line?.instanceId === instanceId ? null : decision.slug,
+            locale,
+          }),
         ],
         message: 'register first',
       };
 };
 
-export const composeSmsBallotNeedsDecisionReply = (): SmsComposedReply => ({
+export const composeSmsBallotNeedsDecisionReply = (
+  locale: SupportedLocale,
+): SmsComposedReply => ({
   stepId: 'send-ballot-needs-decision',
   label: 'Ballot needs a decision',
-  bodies: [SMS_BALLOT_NEEDS_DECISION_MESSAGE],
+  bodies: [formatSmsBallotNeedsDecision(locale)],
   message: 'ballot needs a decision',
 });
 
 export const composeSmsBallotCastGuardReply = (
   instanceId: string,
   line: SmsChatLine | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => ({
   stepId: 'send-ballot-cast-guard',
   label: 'Ballot already in reply',
-  bodies: [formatSmsBallotAlreadySubmitted(line?.instanceId === instanceId)],
+  bodies: [
+    formatSmsBallotAlreadySubmitted({
+      onLine: line?.instanceId === instanceId,
+      locale,
+    }),
+  ],
   message: 'ballot already submitted',
 });
 
@@ -155,6 +175,7 @@ const composeBallotPage = (
   page: SmsBallotPage,
   kind: 'first' | 'next',
   instanceId: string,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   const cursor = {
     stepId: `save-page-cursor-${kind}`,
@@ -166,14 +187,14 @@ const composeBallotPage = (
       ? {
           stepId: 'send-ballot-page',
           label: 'Ballot page',
-          bodies: formatSmsProposalPage({ items: [], hasMore: false }),
+          bodies: formatSmsProposalPage({ items: [], hasMore: false, locale }),
           message: 'ballot empty',
           cursor,
         }
       : {
           stepId: 'send-browse-ended',
           label: 'Browse ended reply',
-          bodies: [SMS_BROWSE_END_MESSAGE],
+          bodies: [formatSmsBrowseEnd(locale)],
           message: 'browse ended',
           cursor,
         };
@@ -190,8 +211,12 @@ const composeBallotPage = (
         total: page.total,
         count: page.items.length,
         continued: kind === 'next',
+        locale,
       }),
-      footer: hasMore ? SMS_BROWSE_MORE_FOOTER : SMS_BROWSE_LAST_FOOTER,
+      footer: hasMore
+        ? formatSmsBrowseMoreFooter(locale)
+        : formatSmsBrowseLastFooter(locale),
+      locale,
     }),
     message: kind === 'first' ? 'ballot page sent' : 'next ballot page sent',
     cursor,
@@ -200,22 +225,23 @@ const composeBallotPage = (
 
 export const composeSmsShowReply = (
   data: Awaited<ReturnType<typeof resolveSmsShow>>,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   switch (data.mode) {
     case 'not_found':
-      return composeSmsNotFoundReply(data.echoedSlug);
+      return composeSmsNotFoundReply(data.echoedSlug, locale);
     case 'decision':
       return {
         stepId: 'send-decision-reply',
         label: 'Decision reply',
-        bodies: [formatSmsDecisionInfo(data.decision)],
+        bodies: [formatSmsDecisionInfo({ ...data.decision, locale })],
         message: 'decision sent',
       };
     case 'list':
       return {
         stepId: 'send-decision-list',
         label: 'Decision list',
-        bodies: formatSmsDecisionList(data.decisions),
+        bodies: formatSmsDecisionList({ decisions: data.decisions, locale }),
         message: 'decisions sent',
         count: data.decisions.length,
       };
@@ -226,15 +252,21 @@ export const composeSmsBallotSummaryReply = (
   data: Awaited<ReturnType<typeof resolveSmsBallotSummary>>,
   review: boolean,
   line: SmsChatLine | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   if (data.kind === 'needs_decision') {
-    return composeSmsBallotNeedsDecisionReply();
+    return composeSmsBallotNeedsDecisionReply(locale);
   }
   if (data.kind === 'cast') {
-    return composeSmsBallotCastGuardReply(data.instanceId, line);
+    return composeSmsBallotCastGuardReply(data.instanceId, line, locale);
   }
   if (!data.read.ok) {
-    return composeSmsBallotRefusalReply(data.read, data.instanceId, line);
+    return composeSmsBallotRefusalReply(
+      data.read,
+      data.instanceId,
+      line,
+      locale,
+    );
   }
   const summary = data.read.value;
   return {
@@ -252,6 +284,7 @@ export const composeSmsBallotSummaryReply = (
       unspent: formatMoney(summary, summary.remaining),
       review,
       ranked: summary.ranked,
+      locale,
     }),
     message: review ? 'ballot reviewed' : 'ballot sent',
   };
@@ -261,75 +294,96 @@ export const composeSmsBallotPageReply = (
   data: Awaited<ReturnType<typeof resolveSmsBallotPage>>,
   { argument, slug }: { argument: string | null; slug: string | null },
   line: SmsChatLine | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   switch (data.kind) {
     case 'not_found':
-      return composeSmsNotFoundReply(slug);
+      return composeSmsNotFoundReply(slug, locale);
     case 'closed':
       return {
         stepId: 'send-voting-closed',
         label: 'Voting closed reply',
-        bodies: formatSmsVotingClosed(data.name),
+        bodies: formatSmsVotingClosed({ decisionName: data.name, locale }),
         message: 'voting closed',
       };
     case 'register_first':
       return {
         stepId: 'send-register-first',
         label: 'Register first reply',
-        bodies: [formatSmsRegisterFirst(data.name, argument)],
+        bodies: [
+          formatSmsRegisterFirst({
+            decisionName: data.name,
+            slug: argument,
+            locale,
+          }),
+        ],
         message: 'register first',
       };
     case 'page':
       return data.page.ok
-        ? composeBallotPage(data.page.value, 'first', data.instanceId)
-        : composeSmsBallotRefusalReply(data.page, data.instanceId, line);
+        ? composeBallotPage(data.page.value, 'first', data.instanceId, locale)
+        : composeSmsBallotRefusalReply(
+            data.page,
+            data.instanceId,
+            line,
+            locale,
+          );
   }
 };
 
 export const composeSmsNextPageReply = (
   data: Awaited<ReturnType<typeof resolveSmsNextBallotPage>>,
   line: SmsChatLine | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   if (data.kind === 'not_started') {
     return {
       stepId: 'send-browse-start',
       label: 'Browse start reply',
-      bodies: [SMS_BROWSE_START_MESSAGE],
+      bodies: [formatSmsBrowseStart(locale)],
       message: 'browse not started',
     };
   }
   return data.page.ok
-    ? composeBallotPage(data.page.value, 'next', data.instanceId)
-    : composeSmsBallotRefusalReply(data.page, data.instanceId, line);
+    ? composeBallotPage(data.page.value, 'next', data.instanceId, locale)
+    : composeSmsBallotRefusalReply(data.page, data.instanceId, line, locale);
 };
 
 export const composeSmsProposalInfoReply = (
   data: Awaited<ReturnType<typeof resolveSmsProposalInfo>>,
   code: number,
   line: SmsChatLine | null,
+  locale: SupportedLocale,
 ): SmsComposedReply => {
   switch (data.kind) {
     case 'needs_decision':
       return {
         stepId: 'send-info-needs-decision',
         label: 'Info needs a decision',
-        bodies: [SMS_INFO_NEEDS_DECISION_MESSAGE],
+        bodies: [formatSmsInfoNeedsDecision(locale)],
         message: 'info needs a decision',
       };
     case 'refused':
-      return composeSmsBallotRefusalReply(data.read, data.instanceId, line);
+      return composeSmsBallotRefusalReply(
+        data.read,
+        data.instanceId,
+        line,
+        locale,
+      );
     case 'miss':
       return {
         stepId: 'send-proposal-not-on-ballot',
         label: 'Proposal not on ballot reply',
-        bodies: [formatSmsProposalNotOnBallot(code, data.slug)],
+        bodies: [
+          formatSmsProposalNotOnBallot({ code, slug: data.slug, locale }),
+        ],
         message: 'proposal not on ballot',
       };
     case 'proposal':
       return {
         stepId: 'send-proposal-info',
         label: 'Proposal info',
-        bodies: formatSmsProposalInfo(data.proposal),
+        bodies: formatSmsProposalInfo({ ...data.proposal, locale }),
         message: 'proposal info sent',
       };
   }
@@ -342,39 +396,43 @@ export const composeSmsCommandReply = ({
   argument,
   line,
   prepared,
+  locale,
 }: {
   keyword: SmsKeyword | null;
   argument: string | null;
   line: SmsChatLine | null;
   prepared: SmsPrepared;
+  locale: SupportedLocale;
 }): SmsComposedReply | null => {
   switch (prepared.command) {
     case 'show':
-      return composeSmsShowReply(prepared.data);
+      return composeSmsShowReply(prepared.data, locale);
     case 'ballot-summary':
       return composeSmsBallotSummaryReply(
         prepared.data,
         keyword === 'done',
         line,
+        locale,
       );
     case 'proposals':
       return composeSmsBallotPageReply(
         prepared.data,
         { argument, slug: argument ?? line?.slug ?? null },
         line,
+        locale,
       );
     case 'more':
-      return composeSmsNextPageReply(prepared.data, line);
+      return composeSmsNextPageReply(prepared.data, line, locale);
     case 'info': {
       const code =
         argument && isProposalCode(argument) ? Number(argument) : null;
       return code === null
         ? null
-        : composeSmsProposalInfoReply(prepared.data, code, line);
+        : composeSmsProposalInfoReply(prepared.data, code, line, locale);
     }
     case 'free-text':
       return prepared.data.kind === 'awaiting_address'
         ? null
-        : composeSmsHelpReply(line !== null);
+        : composeSmsHelpReply(line !== null, locale);
   }
 };

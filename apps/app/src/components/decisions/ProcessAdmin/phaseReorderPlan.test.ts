@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type StoredPhase,
+  getOpeningSubmissionsPhaseId,
   getResultsPhaseId,
   getScheduleKey,
   planPhaseReorder,
@@ -161,5 +162,21 @@ describe('planPhaseReorder', () => {
       'row-review',
       'row-results',
     ]);
+  });
+});
+
+describe('getOpeningSubmissionsPhaseId', () => {
+  it('pins a Submissions phase that opens the process', () => {
+    expect(getOpeningSubmissionsPhaseId([collect, review, results])).toBe(
+      'collect',
+    );
+  });
+
+  it('pins nothing when the process opens with another kind', () => {
+    expect(getOpeningSubmissionsPhaseId([review, collect, results])).toBeNull();
+  });
+
+  it('pins nothing on a process with no phases', () => {
+    expect(getOpeningSubmissionsPhaseId([])).toBeNull();
   });
 });

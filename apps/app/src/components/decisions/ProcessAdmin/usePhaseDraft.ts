@@ -1,10 +1,22 @@
 'use client';
 
-import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
+import { trpc } from '@op/api/client';
+import type {
+  DecisionPhase,
+  PhaseRules,
+  PhaseRulesPatch,
+} from '@op/api/encoders';
+import type {
+  PhaseRulesSectionPatch,
+  ProposalTemplateSchema,
+} from '@op/common/client';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
+import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
+import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
+import { withoutMethodRules } from './votingMethod';
 
 export interface PhaseWindow {
   startDate?: string;
@@ -15,6 +27,11 @@ interface PhaseFields {
   name: string;
   window: PhaseWindow;
   rules: PhaseRules;
+  /** The form participants fill in: the phase's form row, else the template the server falls back to. */
+  form: ProposalTemplateSchema | undefined;
+  rubric: RubricTemplateSchema;
+  /** Only a saved phase is invite only: the flag and the invitees live on its row. */
+  inviteOnly: boolean;
 }
 
 type PhaseField = keyof PhaseFields;
@@ -22,7 +39,14 @@ type PhaseField = keyof PhaseFields;
 /** `rules` holds only the edited rules, laid over the latest saved ones, so a rule saved elsewhere still shows. */
 type PhaseDraft = Partial<PhaseFields>;
 
-const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules'];
+const PHASE_FIELDS: PhaseField[] = [
+  'name',
+  'window',
+  'rules',
+  'form',
+  'rubric',
+  'inviteOnly',
+];
 
 const NO_DRAFT: PhaseDraft = {};
 
@@ -52,14 +76,29 @@ export const usePhaseDraftStore = create<{
 
 export function usePhaseDraft({
   slug,
+  processInstanceId,
   phase,
+  processRubric,
   canEdit,
+  isVotingUnderWay = false,
 }: {
   slug: string;
+  processInstanceId: string;
   phase: DecisionPhase;
+  processRubric?: RubricTemplateSchema;
   canEdit: boolean;
+  isVotingUnderWay?: boolean;
 }) {
   const savePhase = useSavePhase(slug);
+  const utils = trpc.useUtils();
+  const formInput = {
+    processInstanceId,
+    phaseId: phase.phaseId,
+    type: 'proposal' as const,
+  };
+  const [{ formSchemas }] =
+    trpc.decision.getPhaseFormSchemas.useSuspenseQuery(formInput);
+  const savedForm = formSchemas[0];
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
   const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
   const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
@@ -70,7 +109,11 @@ export function usePhaseDraft({
       key,
       update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
     );
-  const saved = getPhaseFields(phase);
+  const saved = getPhaseFields({
+    phase,
+    form: savedForm?.schema,
+    processRubric,
+  });
   const storedValues = applyDraft(saved, stored);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
@@ -82,9 +125,16 @@ export function usePhaseDraft({
       )
     : NO_DRAFT;
   if (draft.rules && !isSaving) {
-    const rules = dropSavedRules(draft.rules, saved.rules);
+    const rules = dropMatchingRules(draft.rules, saved.rules, isSavedRule);
     if (rules !== draft.rules) {
       draft = { ...draft, rules };
+    }
+  }
+  // Unsaved method edits from before voting started would otherwise go out with the next save.
+  if (isVotingUnderWay && draft.rules?.voting && !isSaving) {
+    const voting = withoutMethodRules(draft.rules.voting);
+    if (voting !== draft.rules.voting) {
+      draft = { ...draft, rules: { ...draft.rules, voting } };
     }
   }
   useEffect(() => {
@@ -113,7 +163,7 @@ export function usePhaseDraft({
     }
     // Outside a save the render prune leaves only dirty fields, so the draft is what is sent.
     const sentDraft = draft;
-    const sentRules = edited.rules;
+    const rulesPatch = sentDraft.rules && toRulesPatch(sentDraft.rules);
     // Spent even if an edit elsewhere has since replaced them on the server.
     const spend = (current: PhaseDraft): PhaseDraft => {
       const spent = pruneDraft(
@@ -126,23 +176,42 @@ export function usePhaseDraft({
         return spent;
       }
       // Rules edited during the save keep the field; the sent ones among them are spent too.
-      return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
+      return {
+        ...spent,
+        rules: dropMatchingRules(spent.rules, sentDraft.rules, isSentRule),
+      };
+    };
+    const sentForm = 'form' in sentDraft ? edited.form : undefined;
+    const data = {
+      ...('window' in sentDraft && edited.window),
+      ...(rulesPatch && { rulesPatch }),
+      ...('rubric' in sentDraft && toPhaseRubricInput(edited.rubric)),
+      ...('inviteOnly' in sentDraft && { inviteOnly: edited.inviteOnly }),
+      // Without an id the server creates the phase's form row; with one it edits that row.
+      ...(sentForm && {
+        formSchemas: [
+          { ...(savedForm?.id && { id: savedForm.id }), schema: sentForm },
+        ],
+      }),
     };
     storeSent(key, sentDraft);
     savePhase
       .mutateAsync({
         phaseId: rowId,
         ...('name' in sentDraft && { name: edited.name }),
-        ...(('window' in sentDraft || 'rules' in sentDraft) && {
-          data: {
-            ...('window' in sentDraft && edited.window),
-            ...('rules' in sentDraft && { rules: edited.rules }),
-          },
-        }),
+        ...(Object.keys(data).length > 0 && { data }),
       })
       .then(
         // Unlike mutate's callbacks, this runs after the page has closed too.
-        () => {
+        async () => {
+          // The save does not return a new form row's id: the save stays pending until it is loaded,
+          // so the next save edits that row instead of creating a second one. Loaded even when the
+          // page has closed, so the form shown on return is not the cached one without the id.
+          if (sentForm) {
+            await utils.decision.getPhaseFormSchemas.invalidate(formInput, {
+              refetchType: 'all',
+            });
+          }
           updateDraft(spend);
           onSaved?.();
         },
@@ -155,16 +224,32 @@ export function usePhaseDraft({
   return {
     values: edited,
     savedRules: saved.rules,
+    savedRubric: saved.rubric,
+    savedForm: saved.form,
     setName: (name: string) => updateDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
       updateDraft((current) => ({ ...current, window })),
+    setForm: (form: ProposalTemplateSchema) =>
+      updateDraft((current) => ({ ...current, form })),
     editRules: (patch: PhaseRules) =>
       updateDraft((current) => ({
         ...current,
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
+    editRubric: (update: RubricUpdate) =>
+      updateDraft((current) => ({
+        ...current,
+        rubric: update(current.rubric ?? saved.rubric),
+      })),
+    setInviteOnly: (inviteOnly: boolean) => {
+      if (phase.id !== null) {
+        updateDraft((current) => ({ ...current, inviteOnly }));
+      }
+    },
     discard: () => storeDraft(key, {}),
+    dirtyFields,
     isDirty,
+    isRubricDirty: dirtyFields.includes('rubric'),
     hasUnsentChanges,
     isSaving,
     save,
@@ -185,11 +270,22 @@ function withEntry<Value>(
   return next;
 }
 
-function getPhaseFields(phase: DecisionPhase): PhaseFields {
+function getPhaseFields({
+  phase,
+  form,
+  processRubric,
+}: {
+  phase: DecisionPhase;
+  form: ProposalTemplateSchema | undefined;
+  processRubric: RubricTemplateSchema | undefined;
+}): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
+    form,
+    rubric: getPhaseRubric({ phase, processRubric }),
+    inviteOnly: phase.id !== null && phase.inviteOnly !== false,
   };
 }
 
@@ -198,6 +294,9 @@ function applyDraft(saved: PhaseFields, draft: PhaseDraft): PhaseFields {
     name: draft.name ?? saved.name,
     window: draft.window ?? saved.window,
     rules: draft.rules ? mergeRules(saved.rules, draft.rules) : saved.rules,
+    form: draft.form ?? saved.form,
+    rubric: draft.rubric ?? saved.rubric,
+    inviteOnly: draft.inviteOnly ?? saved.inviteOnly,
   };
 }
 
@@ -231,53 +330,126 @@ function mergeSection<Section extends object>(
   return patch ? { ...base, ...patch } : base;
 }
 
-/** Drops each edited rule already equal to the saved one, so it cannot mask a later change to that rule made elsewhere. Returns the same patch when nothing drops. */
-function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
-  const defaults = dropSavedKeys(
-    patch.proposals?.defaults,
-    saved.proposals?.defaults,
-  );
-  const next: PhaseRules = {
-    proposals: dropSavedKeys(
-      patch.proposals && defaults !== patch.proposals.defaults
-        ? { ...patch.proposals, defaults }
-        : patch.proposals,
-      saved.proposals,
-    ),
-    voting: dropSavedKeys(patch.voting, saved.voting),
-    comments: dropSavedKeys(patch.comments, saved.comments),
-    advancement: dropSavedKeys(patch.advancement, saved.advancement),
-    reviews: dropSavedKeys(patch.reviews, saved.reviews),
-    results: dropSavedKeys(patch.results, saved.results),
+function toRulesPatch(draft: PhaseRules): PhaseRulesPatch {
+  const { defaults, ...proposals }: NonNullable<PhaseRules['proposals']> =
+    draft.proposals ?? {};
+  return {
+    proposals: draft.proposals && {
+      ...toSectionPatch(proposals),
+      ...(defaults && { defaults: toSectionPatch(defaults) }),
+    },
+    voting: draft.voting && toSectionPatch(draft.voting),
+    comments: draft.comments && toSectionPatch(draft.comments),
+    advancement: draft.advancement && toSectionPatch(draft.advancement),
+    reviews: draft.reviews && toSectionPatch(draft.reviews),
+    results: draft.results && toSectionPatch(draft.results),
   };
-  const isUnchanged =
-    next.proposals === patch.proposals &&
-    next.voting === patch.voting &&
-    next.comments === patch.comments &&
-    next.advancement === patch.advancement &&
-    next.reviews === patch.reviews &&
-    next.results === patch.results;
-  return isUnchanged ? patch : next;
 }
 
-/** Returns the same section when nothing drops. */
-function dropSavedKeys<Section extends object>(
-  patch: Section | undefined,
-  saved: Section | undefined,
-): Section | undefined {
-  if (!patch) {
-    return patch;
-  }
-  const kept = { ...patch };
-  let isChanged = false;
-  for (const [key, value] of Object.entries(kept)) {
-    if (isSameValue(value, isRecord(saved) ? saved[key] : undefined)) {
-      Reflect.deleteProperty(kept, key);
-      isChanged = true;
+function toSectionPatch<Section extends object>(
+  section: Section,
+): PhaseRulesSectionPatch<Section> {
+  const patch: PhaseRulesSectionPatch<Section> = { ...section };
+  for (const key in section) {
+    if (section[key] === undefined) {
+      patch[key] = null;
     }
   }
-  if (!isChanged) {
-    return patch;
+  return patch;
+}
+
+type RuleMatch = (
+  value: unknown,
+  against: object | undefined,
+  key: string,
+) => boolean;
+
+/** Policy and scope pick one review allocation together, so one is never paired with another value of the other. */
+const REVIEW_ALLOCATION = ['policy', 'scope'];
+
+const isSavedRule: RuleMatch = (value, saved, key) =>
+  isSameValue(value, isRecord(saved) ? saved[key] : undefined);
+
+const isSentRule: RuleMatch = (value, sent, key) =>
+  isRecord(sent) &&
+  Object.hasOwn(sent, key) &&
+  isSameValue(value, sent[key], { exact: true });
+
+/** Returns the same rules when nothing drops. */
+function dropMatchingRules(
+  rules: PhaseRules,
+  against: PhaseRules,
+  isMatch: RuleMatch,
+): PhaseRules {
+  const { defaults, ...rest }: NonNullable<PhaseRules['proposals']> =
+    rules.proposals ?? {};
+  const keptDefaults = dropMatchingKeys(
+    defaults,
+    against.proposals?.defaults,
+    isMatch,
+  );
+  const keptRest = dropMatchingKeys(rest, against.proposals, isMatch);
+  const keptProposals = {
+    ...keptRest,
+    ...(keptDefaults && { defaults: keptDefaults }),
+  };
+  const next: PhaseRules = {
+    proposals:
+      keptDefaults === defaults && keptRest === rest
+        ? rules.proposals
+        : Object.keys(keptProposals).length > 0
+          ? keptProposals
+          : undefined,
+    voting: dropMatchingKeys(rules.voting, against.voting, isMatch),
+    comments: dropMatchingKeys(rules.comments, against.comments, isMatch),
+    advancement: dropMatchingKeys(
+      rules.advancement,
+      against.advancement,
+      isMatch,
+    ),
+    reviews: dropMatchingKeys(
+      rules.reviews,
+      against.reviews,
+      isMatch,
+      REVIEW_ALLOCATION,
+    ),
+    results: dropMatchingKeys(rules.results, against.results, isMatch),
+  };
+  const isUnchanged =
+    next.proposals === rules.proposals &&
+    next.voting === rules.voting &&
+    next.comments === rules.comments &&
+    next.advancement === rules.advancement &&
+    next.reviews === rules.reviews &&
+    next.results === rules.results;
+  return isUnchanged ? rules : next;
+}
+
+/** Keys of `group` drop only together. Returns the same section when nothing drops. */
+function dropMatchingKeys<Section extends object>(
+  section: Section | undefined,
+  against: object | undefined,
+  isMatch: RuleMatch,
+  group: string[] = [],
+): Section | undefined {
+  if (!section) {
+    return section;
+  }
+  const matched = Object.entries(section)
+    .filter(([key, value]) => isMatch(value, against, key))
+    .map(([key]) => key);
+  const isGroupMatched = group.every(
+    (key) => !Object.hasOwn(section, key) || matched.includes(key),
+  );
+  const dropped = matched.filter(
+    (key) => isGroupMatched || !group.includes(key),
+  );
+  if (dropped.length === 0) {
+    return section;
+  }
+  const kept = { ...section };
+  for (const key of dropped) {
+    Reflect.deleteProperty(kept, key);
   }
   return Object.keys(kept).length > 0 ? kept : undefined;
 }

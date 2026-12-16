@@ -59,8 +59,8 @@ const atNameScreen: WizardState = {
   },
 };
 
-const renderFlow = async () => {
-  sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(atNameScreen));
+const renderAt = (saved: WizardState) => {
+  sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(saved));
   sessionStorage.setItem(ORIGIN_KEY, '/org/acme');
 
   render(
@@ -70,12 +70,16 @@ const renderFlow = async () => {
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
+};
+
+const renderFlow = async () => {
+  renderAt(atNameScreen);
 
   return screen.findByLabelText('Process name');
 };
 
 const submitButton = () =>
-  screen.getByRole('button', { name: 'Set up my process' });
+  screen.getByRole('button', { name: 'Set up process' });
 
 describe('CreateProcessFlow', () => {
   beforeEach(() => {
@@ -102,13 +106,39 @@ describe('CreateProcessFlow', () => {
     await userEvent.click(submitButton());
 
     await waitFor(() =>
-      expect(replace).toHaveBeenCalledWith('/en/decisions/murals-2026/edit'),
+      expect(replace).toHaveBeenCalledWith('/en/decisions/murals-2026'),
     );
     expect(mutate).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Murals 2026', type: 'grant' }),
     );
     expect(sessionStorage.getItem(PROGRESS_KEY)).toBeNull();
     expect(sessionStorage.getItem(ORIGIN_KEY)).toBeNull();
+  });
+
+  it('starts a blank process with a Submissions and a Results phase', async () => {
+    mutate.mockResolvedValue({ slug: 'untitled-process' });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <CreateProcessFlow />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Create blank process' }),
+    );
+
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith({
+        name: 'Untitled process',
+        type: 'other',
+        phases: [
+          { kind: 'submissions', name: 'Submissions' },
+          { kind: 'results', name: 'Results' },
+        ],
+      }),
+    );
   });
 
   it('keeps the answers and says so when creation fails', async () => {
@@ -141,6 +171,24 @@ describe('CreateProcessFlow', () => {
     expect(sessionStorage.getItem(PROGRESS_KEY)).toBeNull();
   });
 
+  it('offers Continue on a question only once an option is picked', async () => {
+    renderAt({
+      screen: 'grantDecision',
+      answers: { ...EMPTY_ANSWERS, type: 'grant', shape: 'single' },
+    });
+
+    await screen.findByRole('heading', {
+      name: en.decisions.createWizard.grantDecisionHeading,
+    });
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+
+    await userEvent.click(
+      screen.getByText(en.decisions.createWizard.grantDecisionRubricLabel),
+    );
+
+    expect(screen.getByRole('button', { name: 'Continue' })).not.toBeNull();
+  });
+
   it('returns to where the wizard was opened from on exit', async () => {
     await renderFlow();
 
@@ -149,5 +197,37 @@ describe('CreateProcessFlow', () => {
     expect(push).toHaveBeenCalledWith('/en/org/acme');
     expect(sessionStorage.getItem(ORIGIN_KEY)).toBeNull();
     expect(sessionStorage.getItem(PROGRESS_KEY)).toBeNull();
+  });
+});
+
+describe('CreateProcessFlow entry', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  afterEach(cleanup);
+
+  const renderEntry = (skipIntro?: boolean) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <CreateProcessFlow skipIntro={skipIntro} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+  it('opens on the type question when asked to skip the intro', async () => {
+    renderEntry(true);
+
+    expect(
+      await screen.findByText('What kind of process are you running?'),
+    ).toBeTruthy();
+  });
+
+  it('resumes saved progress over skipping the intro', async () => {
+    sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(atNameScreen));
+    renderEntry(true);
+
+    expect(await screen.findByLabelText('Process name')).toBeTruthy();
   });
 });

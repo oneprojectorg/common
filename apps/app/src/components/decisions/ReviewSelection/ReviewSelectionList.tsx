@@ -4,6 +4,7 @@ import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
 import type {
   ProposalAllocation,
+  ProposalTemplateSchema,
   ResultNotificationMessages,
 } from '@op/common/client';
 import {
@@ -47,6 +48,7 @@ export function ReviewSelectionList({
   instance,
   previousPhaseId,
   showBudget,
+  proposalTemplate,
   isFinalPhase,
 }: {
   instance: ProcessInstance;
@@ -54,6 +56,7 @@ export function ReviewSelectionList({
   previousPhaseId: string;
   /** Show the budget column. Derived by the page so the skeleton agrees. */
   showBudget: boolean;
+  proposalTemplate: ProposalTemplateSchema | null;
   /**
    * Confirming publishes results instead of advancing anyone, so the admin
    * composes the copy mailed to every author first. Derived by the page,
@@ -143,9 +146,7 @@ export function ReviewSelectionList({
     selectedIds,
     isEnabled: awardsAmounts,
     processBudget,
-    currency: getTemplateBudgetCurrency(
-      instance.instanceData?.proposalTemplate,
-    ),
+    currency: getTemplateBudgetCurrency(proposalTemplate),
     draft: awardDraft,
   });
 

@@ -7,6 +7,7 @@ import { insertCollectingPhaseForm } from './phaseFormSchemas';
 import {
   type PhaseData,
   assertDecisionAdmin,
+  assertPhaseEndsOnOrAfterStart,
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   insertPhase,
@@ -38,9 +39,11 @@ export const createPhase = async ({
 
   await assertDecisionAdmin({ user, decisionProfileId: instance.profileId });
 
-  const phaseData = data ?? {};
+  // A phase form is a `decision_form_schemas` row, never a caller's template.
+  const { proposalTemplate: _proposalTemplate, ...phaseData } = data ?? {};
   assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
+  assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
 
   const instanceTemplate = await resolveInstanceTemplate(instance);
 
@@ -59,7 +62,10 @@ export const createPhase = async ({
         processInstanceId,
         name,
         sortOrder,
-        data: formSchemaId ? { ...phaseData, formSchemaId } : phaseData,
+        data: phaseData,
+        formSchemas: formSchemaId
+          ? [{ id: formSchemaId, type: 'proposal' }]
+          : [],
       });
     },
   });

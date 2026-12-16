@@ -2,6 +2,9 @@ import { InngestTestEngine } from '@inngest/test';
 import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   type PhoneNumber,
+  SMS_MAX_BODY_LENGTH,
+  countSmsSegments,
+  formatSmsLanguageMenu,
   parsePhoneNumber,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   requestPhoneSignupCode,
@@ -165,9 +168,44 @@ describe('handleUnknownSmsSignup against the database', () => {
     });
     expect(recordedSms.map((message) => [message.to, message.from])).toEqual([
       [phone, line],
+      [phone, line],
     ]);
     expect(recordedSms[0]?.body).toContain('Terms of Service');
     expect(recordedSms[0]?.body).toContain('Text VOTE to register');
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu('en'));
+    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu('en'));
+    // The welcome must stay GSM-7: one menu character appended to it would
+    // re-encode the whole text as UCS-2 and bill extra segments.
+    expect(countSmsSegments(recordedSms[0]?.body ?? '')).toBeLessThanOrEqual(2);
+    for (const message of recordedSms) {
+      expect(message.body.length).toBeLessThanOrEqual(SMS_MAX_BODY_LENGTH);
+    }
+  });
+
+  it('given SMS commands are disabled, when a stranger signs up on a line, then the welcome carries no language menu', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550016');
+    testData.cleanupByPhoneOnFinish(phone);
+    const line = await createBoundLine(task.id, onTestFinished);
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, to: line })],
+      steps: [
+        {
+          id: 'record-signup-consent',
+          handler: () => ({ profileId: null, commandsEnabled: false }),
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({ message: 'account created' });
+    expect(recordedSms).toHaveLength(1);
+    expect(recordedSms[0]?.body).toContain('Terms of Service');
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu('en'));
   });
 
   it('given a stranger texts VOTE to a bound line, then the welcome comes from that line and the command replays', async ({
@@ -197,9 +235,11 @@ describe('handleUnknownSmsSignup against the database', () => {
     });
     expect(recordedSms.map((message) => [message.to, message.from])).toEqual([
       [phone, line],
+      [phone, line],
     ]);
     expect(recordedSms[0]?.body).not.toContain('Text VOTE to register');
     expect(recordedSms[0]?.body).toContain('Terms of Service');
+    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu('en'));
   });
 
   it('given a lapsed unconfirmed signup, when the number texts a line, then the existing account is confirmed instead of recreated', async ({
@@ -228,7 +268,7 @@ describe('handleUnknownSmsSignup against the database', () => {
       authUserId,
       replayed: false,
     });
-    expect(recordedSms.map((message) => message.to)).toEqual([phone]);
+    expect(recordedSms.map((message) => message.to)).toEqual([phone, phone]);
   });
 
   it('given a code was texted moments ago and not yet confirmed, when the number texts again, then nothing is sent and no new code is requested', async ({
@@ -297,10 +337,9 @@ describe('handleUnknownSmsSignup against the database', () => {
     const authUser = await readAuthUser(phone);
     expect(authUser?.phoneConfirmedAt).not.toBeNull();
     expect(result).toMatchObject({ authUserId: authUser?.id });
-    expect(recordedSms.map((message) => message.to)).toEqual([phone]);
-    expect(recordedSms.at(-1)?.body).toContain(
-      'Text SHOW to see your decisions.',
-    );
+    expect(recordedSms.map((message) => message.to)).toEqual([phone, phone]);
+    expect(recordedSms[0]?.body).toContain('Text SHOW to see your decisions.');
+    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageMenu('en'));
   });
 
   it('given a confirmed account, when its number texts, then the flow skips it and sends nothing', async ({

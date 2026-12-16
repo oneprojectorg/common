@@ -11,6 +11,7 @@ import {
   decisionPhoneNumbers,
   decisionProcesses,
   processInstances,
+  processPhases,
   profileRelationships,
   profileUserToAccessRoles,
   profileUsers,
@@ -342,6 +343,11 @@ export interface CreateDecisionInstanceOptions {
   /** Rubric every review phase scores against; a review screen needs one. */
   rubricTemplate?: RubricTemplateSchema;
   phaseSettings?: Record<string, Record<string, unknown>>;
+  /**
+   * Also writes the phases as `decision_process_phases` rows. The process
+   * admin reorders and deletes stored phases only.
+   */
+  storePhaseRows?: boolean;
 }
 
 export interface CreateDecisionInstanceResult {
@@ -349,6 +355,8 @@ export interface CreateDecisionInstanceResult {
   profileId: string;
   slug: string;
   name: string;
+  /** Profile slug of each stored phase, keyed by phase id; empty without `storePhaseRows`. */
+  phaseSlugs: Record<string, string>;
 }
 
 /**
@@ -376,6 +384,7 @@ export async function createDecisionInstance(
     currentStateId,
     rubricTemplate,
     phaseSettings,
+    storePhaseRows = false,
   } = opts;
 
   const instanceSlug = slug ?? `test-instance-${randomUUID()}`;
@@ -464,6 +473,13 @@ export async function createDecisionInstance(
     throw new Error('Failed to create process instance');
   }
 
+  const phaseSlugs = storePhaseRows
+    ? await insertPhaseRows({
+        processInstanceId: processInstance.id,
+        phases: instanceData.phases,
+      })
+    : {};
+
   // 3. Grant the user access to the decision profile
   if (grantAdminAccess) {
     await grantDecisionProfileAccess({
@@ -479,7 +495,43 @@ export async function createDecisionInstance(
     profileId: instanceProfile.id,
     slug: instanceSlug,
     name,
+    phaseSlugs,
   };
+}
+
+// Mirrors what reconcilePhases in @op/common writes for a phase it mints.
+async function insertPhaseRows({
+  processInstanceId,
+  phases,
+}: {
+  processInstanceId: string;
+  phases: { phaseId: string; name: string }[];
+}): Promise<Record<string, string>> {
+  const slugs: Record<string, string> = {};
+  for (const [sortOrder, { name, ...data }] of phases.entries()) {
+    const [phaseProfile] = await db
+      .insert(profiles)
+      .values({
+        name,
+        slug: `test-phase-${randomUUID()}`,
+        type: EntityType.PHASE,
+      })
+      .returning();
+
+    if (!phaseProfile) {
+      throw new Error(`Failed to create the profile of phase ${data.phaseId}`);
+    }
+
+    await db.insert(processPhases).values({
+      processInstanceId,
+      sortOrder,
+      profileId: phaseProfile.id,
+      data,
+    });
+    slugs[data.phaseId] = phaseProfile.slug;
+  }
+
+  return slugs;
 }
 
 export interface GrantDecisionProfileAccessOptions {
@@ -591,9 +643,8 @@ export interface GrantInstanceRoleOptions {
   decisionsPermission: number;
   /**
    * Bitfield granted on the `profile` zone (defaults to READ). Keep the ADMIN
-   * bit out unless the role really is a profile admin: `getInstance` lets a
-   * profile admin bypass decision-zone resolution and returns every capability,
-   * which makes a deliberately narrowed decisions bitfield unobservable.
+   * bit out unless the role really is a profile admin: `getInstance` gives a
+   * profile admin every admin capability whatever the decisions bitfield says.
    */
   profilePermission?: number;
 }
@@ -699,15 +750,42 @@ export async function grantInstanceReviewerRole(opts: {
   });
 }
 
+/** Grants the user a "Submitter" role with READ + SUBMIT_PROPOSALS on the decisions zone. */
+export async function grantInstanceSubmitterRole(opts: {
+  instanceProfileId: string;
+  authUserId: string;
+  email: string;
+  roleName?: string;
+}): Promise<void> {
+  await grantInstanceRole({
+    ...opts,
+    roleName: opts.roleName ?? 'Submitter',
+    decisionsPermission:
+      TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.SUBMIT_PROPOSALS,
+  });
+}
+
+/** Grants the user a "Voter" role with READ + VOTE on the decisions zone. */
+export async function grantInstanceVoterRole(opts: {
+  instanceProfileId: string;
+  authUserId: string;
+  email: string;
+  roleName?: string;
+}): Promise<void> {
+  await grantInstanceRole({
+    ...opts,
+    roleName: opts.roleName ?? 'Voter',
+    decisionsPermission: TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.VOTE,
+  });
+}
+
 /**
  * Grants the user a process-admin role that deliberately lacks the REVIEW
  * capability — the "admin who is not a reviewer" the single-list
  * "Proposals in review" surface is for.
  *
- * Both halves matter. The decisions bitfield is everything *except* REVIEW, and
- * the profile bitfield is CRUD without ADMIN: with the profile ADMIN bit set,
- * `getInstance` short-circuits to all-true capabilities and the caller would
- * come back as a reviewer after all.
+ * The decisions bitfield is everything *except* REVIEW, and the profile
+ * bitfield is CRUD without ADMIN.
  */
 export async function grantInstanceAdminWithoutReviewRole(opts: {
   instanceProfileId: string;

@@ -9,7 +9,7 @@ import { useCallback, useRef } from 'react';
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { CreateProcessWizard } from './CreateProcessWizard';
-import type { WizardState } from './flow';
+import { EMPTY_ANSWERS, type WizardState } from './flow';
 import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
@@ -19,9 +19,16 @@ import {
   useSavedWizardProgress,
 } from './wizardProgress';
 
-export function CreateProcessFlow() {
+const PAST_INTRO: WizardState = { screen: 'type', answers: EMPTY_ANSWERS };
+
+export function CreateProcessFlow({
+  skipIntro = false,
+}: {
+  skipIntro?: boolean;
+}) {
   const t = useTranslations();
   const tWizard = useTranslations('decisions.createWizard');
+  const tPhaseKind = useTranslations('decisions.processAdmin');
   const router = useRouter();
   const utils = trpc.useUtils();
   const savedProgress = useSavedWizardProgress();
@@ -33,16 +40,27 @@ export function CreateProcessFlow() {
       utils.client.decision.createInstance.mutate({
         name: draft.name,
         type: draft.type,
-        phases: draft.phases.map((phase) => ({
-          kind: phase.kind,
-          name: tWizard(phase.phaseName),
-        })),
+        // A blank process starts with a Submissions and a Results phase, named
+        // as their types, like a phase added from the process's add-a-phase menu.
+        phases:
+          draft.phases.length > 0
+            ? draft.phases.map((phase) => ({
+                kind: phase.kind,
+                name: tWizard(phase.name),
+              }))
+            : [
+                {
+                  kind: 'submissions',
+                  name: tPhaseKind('addPhaseKindCollect'),
+                },
+                { kind: 'results', name: tPhaseKind('addPhaseKindResults') },
+              ],
       }),
     // Hook-level, so leaving the page mid-request still lands on the process.
     onSuccess: (decisionProfile) => {
       clearWizardOrigin();
       // Not push: Back must not reopen the wizard.
-      router.replace(`/decisions/${decisionProfile.slug}/edit`);
+      router.replace(`/decisions/${decisionProfile.slug}`);
     },
     onError: (error) => {
       logger.error('Failed to create a decision process', { error });
@@ -89,7 +107,8 @@ export function CreateProcessFlow() {
 
   return (
     <CreateProcessWizard
-      initial={savedProgress}
+      // Saved progress wins: a reload keeps the screen it was on.
+      initial={savedProgress ?? (skipIntro ? PAST_INTRO : null)}
       onProgressChange={saveProgress}
       onExit={exit}
       onComplete={submit}

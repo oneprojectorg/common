@@ -14,6 +14,7 @@ import pMap from 'p-map';
 
 import { CommonError, NotFoundError } from '../../utils';
 import { assertOrgAccess, assertOrganization } from '../assert';
+import { invalidateProfileCaches } from '../profile/invalidateProfileCaches';
 import {
   type FundingLinksInput,
   type UpdateOrganizationInput,
@@ -303,6 +304,8 @@ export const updateOrganization = async ({
   if (!updatedOrg || !updatedProfile) {
     throw new NotFoundError('Organization', organizationId);
   }
+
+  await invalidateProfileCaches({ profileId: updatedProfile.id });
 
   // @ts-ignore
   return { ...updatedOrg, profile: updatedProfile };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getPhaseIndex,
+  getPhaseThenPreviousPhases,
   getPreviousPhases,
   hasPhaseEnded,
   isPhaseAtOrBefore,
@@ -87,6 +88,36 @@ describe('getPreviousPhases', () => {
     expect(getPreviousPhases(withRules, 'b')).toEqual([
       { phaseId: 'a', rules: { reviews: { submit: true } } },
     ]);
+  });
+});
+
+describe('getPhaseThenPreviousPhases', () => {
+  it('returns the phase, then the earlier phases from nearest to farthest', () => {
+    expect(
+      getPhaseThenPreviousPhases({
+        source: instanceData,
+        phaseId: 'community',
+      }),
+    ).toEqual([
+      { phaseId: 'community' },
+      { phaseId: 'feasibility' },
+      { phaseId: 'submission' },
+    ]);
+  });
+
+  it('returns only the phase for the first phase', () => {
+    expect(
+      getPhaseThenPreviousPhases({
+        source: instanceData,
+        phaseId: 'submission',
+      }),
+    ).toEqual([{ phaseId: 'submission' }]);
+  });
+
+  it('returns an empty list for a phase not configured on the instance', () => {
+    expect(
+      getPhaseThenPreviousPhases({ source: instanceData, phaseId: 'missing' }),
+    ).toEqual([]);
   });
 });
 

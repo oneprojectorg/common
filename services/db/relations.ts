@@ -407,6 +407,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.processInstances.id,
       to: r.decisionsVoteDrafts.processInstanceId,
     }),
+    externalBallotBatches: r.many.decisionExternalBallotBatches({
+      from: r.processInstances.id,
+      to: r.decisionExternalBallotBatches.processInstanceId,
+    }),
     chatSessions: r.many.decisionChatSessions({
       from: r.processInstances.id,
       to: r.decisionChatSessions.processInstanceId,
@@ -479,6 +483,23 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.processPhases.id,
       to: r.decisionProcessTransitions.toPhaseId,
       alias: 'decisionProcessTransition_toPhase',
+    }),
+    formSchemas: r.many.processPhaseFormSchemas({
+      from: r.processPhases.id,
+      to: r.processPhaseFormSchemas.processPhaseId,
+    }),
+  },
+
+  processPhaseFormSchemas: {
+    processPhase: r.one.processPhases({
+      from: r.processPhaseFormSchemas.processPhaseId,
+      to: r.processPhases.id,
+      optional: false,
+    }),
+    formSchema: r.one.formSchemas({
+      from: r.processPhaseFormSchemas.formSchemaId,
+      to: r.formSchemas.id,
+      optional: false,
     }),
   },
 
@@ -625,6 +646,10 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.proposalReviewAssignments.id,
       optional: false,
     }),
+    formSchema: r.one.formSchemas({
+      from: r.proposalReviews.formSchemaId,
+      to: r.formSchemas.id,
+    }),
   },
 
   // Category reviewer scope relations (all FKs NOT NULL).
@@ -691,6 +716,27 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.decisionVoterEnrolments.taxonomyTermId,
       // @ts-expect-error - see above
       to: r.taxonomyTerms.id,
+      optional: true,
+    }),
+  },
+
+  decisionExternalBallotBatches: {
+    processInstance: r.one.processInstances({
+      from: r.decisionExternalBallotBatches.processInstanceId,
+      to: r.processInstances.id,
+      optional: false,
+    }),
+    // @ts-expect-error - taxonomyTerms self-referential parentId breaks inference
+    taxonomyTerm: r.one.taxonomyTerms({
+      from: r.decisionExternalBallotBatches.taxonomyTermId,
+      // @ts-expect-error - see above
+      to: r.taxonomyTerms.id,
+      optional: true,
+    }),
+    issuedBy: r.one.profiles({
+      from: r.decisionExternalBallotBatches.issuedByProfileId,
+      to: r.profiles.id,
+      alias: 'decisionExternalBallotBatch_issuedBy',
       optional: true,
     }),
   },
@@ -860,10 +906,6 @@ export const relations = defineRelations(schema, (r) => ({
     whereWeWork: r.many.organizationsWhereWeWork({
       from: r.organizations.id,
       to: r.organizationsWhereWeWork.organizationId,
-    }),
-    projects: r.many.projects({
-      from: r.organizations.id,
-      to: r.projects.organizationId,
     }),
     links: r.many.links({
       from: r.organizations.id,
@@ -1165,6 +1207,43 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.moderationFlags.flaggedByProfileId,
       to: r.profiles.id,
       alias: 'moderationFlag_flaggedBy',
+    }),
+  },
+
+  activities: {
+    actor: r.one.profiles({
+      from: r.activities.actorId,
+      to: r.profiles.id,
+      alias: 'activity_actor',
+    }),
+    notifications: r.many.notifications({
+      from: r.activities.id,
+      to: r.notifications.activityId,
+    }),
+  },
+
+  notifications: {
+    activity: r.one.activities({
+      from: r.notifications.activityId,
+      to: r.activities.id,
+      optional: false,
+    }),
+    user: r.one.authUsers({
+      from: r.notifications.authUserId,
+      to: r.authUsers.id,
+      optional: false,
+    }),
+    deliveries: r.many.notificationDeliveries({
+      from: r.notifications.id,
+      to: r.notificationDeliveries.notificationId,
+    }),
+  },
+
+  notificationDeliveries: {
+    notification: r.one.notifications({
+      from: r.notificationDeliveries.notificationId,
+      to: r.notifications.id,
+      optional: false,
     }),
   },
 }));

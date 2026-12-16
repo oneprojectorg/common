@@ -92,7 +92,8 @@ export const usePhoneLoginFlow = ({
     setCodeError(undefined);
   }, []);
 
-  const submitCode = useCallback(async () => {
+  /** Resolves `true` once a session exists, `false` when the code failed. */
+  const submitCode = useCallback(async (): Promise<boolean> => {
     setError(undefined);
     setCodeError(undefined);
     const result = await phoneLogin.verifyCode({
@@ -101,9 +102,10 @@ export const usePhoneLoginFlow = ({
     });
     if (result.ok) {
       onSignedIn();
-      return;
+      return true;
     }
     setCodeError(codeFailureMessage(result.reason, t));
+    return false;
   }, [normalized, token, phoneLogin, onSignedIn, t]);
 
   return {

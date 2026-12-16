@@ -27,7 +27,11 @@ interface NumberFieldProps extends Omit<
   maxValue?: number;
   label?: React.ReactNode;
   description?: React.ReactNode;
-  /** External error message. Takes precedence over min/max messages. */
+  /**
+   * External error message. Takes precedence over min/max messages. It is
+   * announced at once (`role="alert"`). To show an error elsewhere instead,
+   * leave this out and pass `aria-invalid` and `aria-describedby`.
+   */
   errorMessage?: React.ReactNode;
   /** Static text rendered at the inline start of the input (e.g. "$"). */
   prefixText?: string;
@@ -53,10 +57,13 @@ function NumberField({
   className,
   inputGroupClassName,
   onBlur,
+  'aria-describedby': ariaDescribedBy,
   ...inputProps
 }: NumberFieldProps) {
   const reactId = React.useId();
   const inputId = id ?? reactId;
+  const descriptionId = `${inputId}-description`;
+  const errorId = `${inputId}-error`;
 
   const [displayValue, setDisplayValue] = React.useState(() =>
     formatValue(value ?? defaultValue),
@@ -96,19 +103,23 @@ function NumberField({
 
     // Canonicalize on blur ("00003" → "3", "5." → "5"). toPlainString never
     // emits scientific notation, so extreme magnitudes stay round-trippable
-    // through filterNumericInput (which would strip an "e"). An emptied box
-    // falls back to the value we're controlled by, so a caller that reads null
-    // as "no change" isn't left showing a blank that disagrees with its state.
-    const canonical = numeric ?? value;
-
-    if (canonical != null) {
-      setDisplayValue(toPlainString(canonical));
-    }
+    // through filterNumericInput (which would strip an "e"). A box that parses
+    // to nothing ("", "-", ".") falls back to the value we're controlled by, so
+    // it never shows text that disagrees with the caller's state.
+    setDisplayValue(formatValue(numeric ?? value));
 
     onBlur?.(event);
   };
 
   const resolvedError = errorMessage ?? boundsError;
+  const describedBy =
+    [
+      ariaDescribedBy,
+      description ? descriptionId : null,
+      resolvedError ? errorId : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <div
@@ -140,11 +151,16 @@ function NumberField({
           onBlur={handleBlur}
           required={required}
           disabled={disabled}
-          aria-invalid={resolvedError ? true : undefined}
+          aria-invalid={resolvedError ? true : inputProps['aria-invalid']}
+          aria-describedby={describedBy}
         />
       </InputGroup>
-      {description ? <FieldDescription>{description}</FieldDescription> : null}
-      {resolvedError ? <FieldError>{resolvedError}</FieldError> : null}
+      {description ? (
+        <FieldDescription id={descriptionId}>{description}</FieldDescription>
+      ) : null}
+      {resolvedError ? (
+        <FieldError id={errorId}>{resolvedError}</FieldError>
+      ) : null}
     </div>
   );
 }

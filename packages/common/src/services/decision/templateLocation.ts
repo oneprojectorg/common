@@ -1,4 +1,9 @@
-import type { MapDefaultView, ProposalTemplateSchema } from './types';
+import { LOCATION_NOTE_DEFAULT_MAX_LENGTH } from './proposalDataSchema';
+import type {
+  MapDefaultView,
+  ProposalTemplateSchema,
+  XFormatPropertySchema,
+} from './types';
 
 /**
  * Whether a proposal template collects a location — i.e. has a field with the
@@ -36,4 +41,33 @@ export function getLocationFieldMapView(
   );
 
   return locationField?.['x-map-default'];
+}
+
+export function templateCollectsLocationNote(
+  template: ProposalTemplateSchema | null | undefined,
+): boolean {
+  if (!template?.properties) {
+    return false;
+  }
+
+  return Object.values(template.properties).some(
+    (schema) =>
+      schema['x-format'] === 'location' &&
+      getLocationNoteMaxLength(schema) !== undefined,
+  );
+}
+
+/** `undefined` when the location field has no string `note` property. */
+export function getLocationNoteMaxLength(
+  locationField: XFormatPropertySchema,
+): number | undefined {
+  const note = locationField.properties?.note;
+  if (typeof note !== 'object' || note.type !== 'string') {
+    return undefined;
+  }
+
+  const { maxLength } = note;
+  return maxLength !== undefined && Number.isInteger(maxLength) && maxLength > 0
+    ? maxLength
+    : LOCATION_NOTE_DEFAULT_MAX_LENGTH;
 }

@@ -1,3 +1,4 @@
+import type { ProposalExportScope } from '@op/core/decisions';
 import { db, eq } from '@op/db/client';
 import { processInstances } from '@op/db/schema';
 import { Events, event } from '@op/events';
@@ -6,10 +7,11 @@ import { permission } from 'access-zones';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 
-import { NotFoundError } from '../../utils';
+import { NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { seedExportRecord } from '../exports';
 import { exportStatusCacheKey } from './exports';
+import { getPhases } from './instancePhases';
 import type { ProposalExportReviewField } from './schemas/proposalExportReviewFields';
 
 type EventReviewField = NonNullable<
@@ -28,8 +30,7 @@ type ReviewFieldOfInputAndEvent = [
 
 export interface ExportProposalsInput {
   processInstanceId: string;
-  /** Ids of the instance's proposals to export, from any phase. Absent: the current phase's proposals. */
-  proposalIds?: string[];
+  scope: ProposalExportScope;
   format: 'csv';
   /** Rubric fields the file adds as columns. Absent: every rubric field. */
   reviewFields?: ProposalExportReviewField[];
@@ -60,7 +61,9 @@ export const exportProposals = async ({
   // as two lookups until we choose which error those callers see.
   const result = await db
     .select({
+      id: processInstances.id,
       profileId: processInstances.profileId,
+      instanceData: processInstances.instanceData,
     })
     .from(processInstances)
     .where(eq(processInstances.id, processInstanceId))
@@ -70,7 +73,8 @@ export const exportProposals = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const { profileId } = result[0];
+  const instance = result[0];
+  const { profileId } = instance;
 
   if (!profileId) {
     throw new NotFoundError('Decision profile', processInstanceId);
@@ -82,6 +86,19 @@ export const exportProposals = async ({
     profileId,
     permissions: [{ decisions: permission.ADMIN }],
   });
+
+  // `listProposals` returns no rows for an unknown phase, so the admin would
+  // get an empty file.
+  const { scope } = input;
+  if (scope.type === 'phase') {
+    const phases = await getPhases({ instance });
+    if (!phases.some((phase) => phase.phaseId === scope.phaseId)) {
+      throw new ValidationError(
+        'The phase to export is not a phase of this process',
+        { phaseId: 'Not a phase of this process' },
+      );
+    }
+  }
 
   const exportId = randomUUID();
 
@@ -104,7 +121,7 @@ export const exportProposals = async ({
     data: {
       exportId,
       processInstanceId: input.processInstanceId,
-      proposalIds: input.proposalIds,
+      scope: input.scope,
       userId: user.id,
       format: input.format,
       reviewFields: input.reviewFields satisfies

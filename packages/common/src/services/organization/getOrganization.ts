@@ -23,7 +23,6 @@ export const getOrganization = async ({ slug }: { slug: string }) => {
   const org = await db.query.organizations.findFirst({
     where: { profileId },
     with: {
-      projects: true,
       links: true,
       profile: {
         with: {

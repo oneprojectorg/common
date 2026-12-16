@@ -10,6 +10,7 @@ export enum EntityType {
   PROPOSAL = 'proposal',
   DECISION = 'decision',
   PHASE = 'phase',
+  PROJECT = 'project',
 }
 
 export const entityTypeEnum = pgEnum('entity_type', enumToPgEnum(EntityType));

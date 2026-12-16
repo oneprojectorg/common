@@ -2,8 +2,10 @@ import {
   backfillReviewAssignments,
   pruneReviewAssignmentsForMember,
 } from '@op/common';
+import { Channels } from '@op/common/realtime';
 import { db } from '@op/db/client';
 import { Events, inngest } from '@op/events';
+import { realtime } from '@op/realtime/server';
 
 const { decisionMemberRolesChanged } = Events;
 
@@ -58,6 +60,13 @@ export const reconcileReviewAssignmentsOnRoleChange = inngest.createFunction(
       backfillReviewAssignments({
         instanceId: instance.id,
         reviewerProfileIds: [memberProfileId],
+      }),
+    );
+
+    // The request that sent the event answered before these writes, so its own refresh missed them.
+    await step.run('publish-review-assignments', () =>
+      realtime.publish(Channels.reviewAssignments(instance.id), {
+        mutationId: crypto.randomUUID(),
       }),
     );
 

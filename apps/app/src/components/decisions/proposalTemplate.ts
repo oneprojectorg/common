@@ -13,9 +13,11 @@
  * via vendor extensions (`x-*` properties).
  */
 import {
+  DEFAULT_MONEY_CURRENCY,
   type ProposalTemplateSchema,
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
+  getMoneyFieldCurrency,
   parseSchemaOptions,
   schemaHasOptions,
 } from '@op/common/client';
@@ -48,6 +50,15 @@ export type FieldType = 'short_text' | 'long_text' | 'dropdown' | 'location';
  * builder can enforce a single instance per template.
  */
 export const LOCATION_FIELD_KEY = 'location';
+/** Budget totals, sorting, exports and voting costs all read the amount stored at this key. */
+export const BUDGET_FIELD_KEY = 'budget';
+
+/** Category filters, category review and proposal links all read the field at this key. */
+export const CATEGORY_FIELD_KEY = 'category';
+
+export interface CategorySettings {
+  labels: string[];
+}
 
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
   Extract<FieldType, 'short_text' | 'long_text'>,
@@ -71,8 +82,23 @@ export interface FieldView {
   options: { id: string; value: string }[];
   min?: number;
   max?: number;
+  maxLength?: number;
   isCurrency: boolean;
+  isMultipleChoice: boolean;
 }
+
+/** The budget is an amount at a fixed key, not a field type an admin can pick. */
+export interface BudgetFieldView {
+  id: typeof BUDGET_FIELD_KEY;
+  fieldType: 'budget';
+  label: string;
+  description?: string;
+  required: boolean;
+  currency: string;
+  max?: number;
+}
+
+export type FormFieldView = FieldView | BudgetFieldView;
 
 // ---------------------------------------------------------------------------
 // x-format ↔ FieldType mapping
@@ -168,6 +194,15 @@ export function getFieldSchema(
     return undefined;
   }
   return asSchema(props[fieldId]);
+}
+
+export function hasBudgetField(
+  template: ProposalTemplateSchema | undefined,
+): boolean {
+  return (
+    template !== undefined &&
+    getFieldSchema(template, BUDGET_FIELD_KEY) !== undefined
+  );
 }
 
 export function getFieldType(
@@ -272,7 +307,54 @@ export function getField(
     options: getFieldOptions(template, fieldId),
     min: getFieldMin(template, fieldId),
     max: getFieldMax(template, fieldId),
+    maxLength: getFieldSchema(template, fieldId)?.maxLength,
     isCurrency: getFieldIsCurrency(template, fieldId),
+    isMultipleChoice: getFieldSchema(template, fieldId)?.type === 'array',
+  };
+}
+
+/** The fields an admin edits: every field except the fixed title, category and budget. */
+export function getEditableFields(
+  template: ProposalTemplateSchema,
+): FieldView[] {
+  return getFields(template).filter(
+    (field) => !SYSTEM_FIELD_KEYS.has(field.id),
+  );
+}
+
+/** The fields the phase form editor lists: the editable ones, the budget and the category. */
+export function getFormFields(
+  template: ProposalTemplateSchema,
+): FormFieldView[] {
+  return getFieldOrder(template).flatMap((id): FormFieldView[] => {
+    if (id === BUDGET_FIELD_KEY) {
+      const budget = getBudgetField(template);
+      return budget ? [budget] : [];
+    }
+    if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
+      return [];
+    }
+    const field = getField(template, id);
+    return field ? [field] : [];
+  });
+}
+
+/** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */
+function getBudgetField(
+  template: ProposalTemplateSchema,
+): BudgetFieldView | undefined {
+  const schema = getFieldSchema(template, BUDGET_FIELD_KEY);
+  if (schema?.['x-format'] !== 'money') {
+    return undefined;
+  }
+  return {
+    id: BUDGET_FIELD_KEY,
+    fieldType: 'budget',
+    label: getFieldLabel(template, BUDGET_FIELD_KEY),
+    description: getFieldDescription(template, BUDGET_FIELD_KEY),
+    required: isFieldRequired(template, BUDGET_FIELD_KEY),
+    currency: getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY,
+    max: schema.maximum,
   };
 }
 
@@ -296,19 +378,33 @@ export function getFields(template: ProposalTemplateSchema): FieldView[] {
  * Returns translation keys for validation errors on a field.
  * Pass each key through `t()` in the UI layer.
  */
-export function getFieldErrors(field: FieldView): TranslationKey[] {
+export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   // Typed, not `string[]`: these keys are pushed rather than passed to `t()`,
   // so the compiler is the only thing that notices when one is renamed.
   const errors: TranslationKey[] = [];
 
-  if (!field.label.trim()) {
+  // The category's name isn't edited in the form, so a blank one can't be fixed there.
+  if (!field.label.trim() && field.id !== CATEGORY_FIELD_KEY) {
     errors.push('decisions.processBuilder.fieldLabelRequiredError');
   }
 
-  if (field.fieldType === 'dropdown') {
-    if (field.options.length < 2) {
-      errors.push('decisions.processBuilder.optionsMinimumError');
+  if (field.fieldType === 'budget') {
+    return errors;
+  }
+
+  if (field.id === CATEGORY_FIELD_KEY) {
+    if (field.options.length === 0) {
+      errors.push('decisions.processBuilder.categoryOptionsRequiredError');
     }
+    // Submissions match one choice exactly, so two with the same name make both unpickable.
+    if (getDuplicateNames(field.options.map((o) => o.value)).size > 0) {
+      errors.push('decisions.processBuilder.categoryOptionsDuplicateError');
+    }
+  } else if (field.fieldType === 'dropdown' && field.options.length < 2) {
+    errors.push('decisions.processBuilder.optionsMinimumError');
+  }
+
+  if (field.fieldType === 'dropdown') {
     if (field.options.some((o) => !o.value.trim())) {
       errors.push('decisions.processBuilder.optionsEmptyError');
     }
@@ -317,9 +413,78 @@ export function getFieldErrors(field: FieldView): TranslationKey[] {
   return errors;
 }
 
+/** How category names are compared: case and surrounding space don't count. */
+export function normalizeChoiceName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/** The normalised names that more than one choice uses, blank ones aside. */
+export function getDuplicateNames(values: string[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const value of values) {
+    const name = normalizeChoiceName(value);
+    if (name && seen.has(name)) {
+      duplicates.add(name);
+    }
+    seen.add(name);
+  }
+  return duplicates;
+}
+
+/** `getFieldErrors` plus the setting checks of the phase admin, which the old builder does not make. */
+export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
+  const errors = getFieldErrors(field);
+  if (
+    field.fieldType === 'budget' &&
+    field.max !== undefined &&
+    !(field.max >= 1)
+  ) {
+    errors.push('decisions.processBuilder.budgetMaximumInvalidError');
+  }
+  if (
+    (field.fieldType === 'short_text' || field.fieldType === 'long_text') &&
+    field.maxLength !== undefined &&
+    !(Number.isInteger(field.maxLength) && field.maxLength >= 1)
+  ) {
+    errors.push('decisions.processBuilder.characterLimitInvalidError');
+  }
+  return errors;
+}
+
+export function countFieldsWithErrors(
+  template: ProposalTemplateSchema,
+): number {
+  return getFormFields(template).filter(
+    (field) => getPhaseFieldErrors(field).length > 0,
+  ).length;
+}
+
 // ---------------------------------------------------------------------------
 // Immutable mutators — each returns a new template
 // ---------------------------------------------------------------------------
+
+export function createFieldId(): string {
+  return crypto.randomUUID().slice(0, 8);
+}
+
+/**
+ * The property key a field must use once it is a given type.
+ *
+ * A field becoming a location takes `LOCATION_FIELD_KEY`, and one leaving the
+ * type hands it back and gets a fresh id. The CSV export addresses the
+ * location field by that literal key rather than by its x-format — see
+ * `renameField` for what breaks in each direction if the key doesn't follow.
+ */
+export function getFieldIdForType(fieldId: string, type: FieldType): string {
+  if (type === 'location') {
+    return LOCATION_FIELD_KEY;
+  }
+  if (fieldId === LOCATION_FIELD_KEY) {
+    return createFieldId();
+  }
+  return fieldId;
+}
 
 export function addField(
   template: ProposalTemplateSchema,
@@ -329,6 +494,56 @@ export function addField(
 ): ProposalTemplateSchema {
   const jsonSchema = { ...createFieldJsonSchema(type), title: label };
   return addProperty(template, fieldId, jsonSchema);
+}
+
+/** Adds the budget the way the old builder does: an amount in the default currency. */
+export function addBudgetField(
+  template: ProposalTemplateSchema,
+  title: string,
+): ProposalTemplateSchema {
+  return addProperty(template, BUDGET_FIELD_KEY, {
+    type: 'object',
+    title,
+    'x-format': 'money',
+    properties: {
+      amount: { type: 'number' },
+      currency: { type: 'string', default: DEFAULT_MONEY_CURRENCY },
+    },
+  });
+}
+
+/** Keeps the currency as its schema's default, which participants' answers start from. */
+export function setBudgetCurrency(
+  template: ProposalTemplateSchema,
+  currency: string,
+): ProposalTemplateSchema {
+  return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
+    const properties = schema.properties ?? {};
+    const existing = properties.currency;
+    return {
+      ...schema,
+      properties: {
+        ...properties,
+        currency: {
+          ...(typeof existing === 'object' ? existing : {}),
+          type: 'string',
+          default: currency,
+        },
+      },
+    };
+  });
+}
+
+export function setBudgetMaximum(
+  template: ProposalTemplateSchema,
+  max: number | undefined,
+): ProposalTemplateSchema {
+  return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
+    const { maximum: previousMaximum, ...withoutMaximum } = schema;
+    return max === undefined
+      ? withoutMaximum
+      : { ...withoutMaximum, maximum: max };
+  });
 }
 
 export function removeField(
@@ -394,7 +609,7 @@ export function changeFieldType(
  * fills the Address/Latitude/Longitude columns from `proposalData.location`,
  * it lists `location` in `OVERRIDABLE_FIELD_KEYS` so a live edit can override
  * the stored snapshot, and it excludes `location` from the per-field columns
- * because those three dedicated ones already cover it.
+ * because those dedicated ones already cover it.
  *
  * So the key has to follow the type, both ways. A field retyped *to* location
  * that kept its generated id would export blank Address/Lat/Lng — the export
@@ -415,12 +630,65 @@ export function renameField(
   return renameProperty(template, fromId, toId);
 }
 
+/** Adds a required single-answer category with the process's choices, or one empty choice to fill in when it has none. */
+export function addCategoryField(
+  template: ProposalTemplateSchema,
+  settings: CategorySettings,
+  title: string,
+): ProposalTemplateSchema {
+  const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
+  return setCategoryOptions(
+    setPropertyRequired(added, CATEGORY_FIELD_KEY, true),
+    settings.labels.length > 0 ? settings.labels : [''],
+    false,
+  );
+}
+
+/** Keeps whether the category takes one answer or several unless told otherwise. */
+export function setCategoryOptions(
+  template: ProposalTemplateSchema,
+  labels: string[],
+  allowMultiple?: boolean,
+): ProposalTemplateSchema {
+  return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
+    buildCategorySchema(
+      labels.map((label) => label.trim()),
+      {
+        allowMultipleCategories: allowMultiple ?? schema.type === 'array',
+        requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
+        existing: { ...schema },
+      },
+    ),
+  );
+}
+
+export function setCategoryMultiple(
+  template: ProposalTemplateSchema,
+  allowMultiple: boolean,
+): ProposalTemplateSchema {
+  return setCategoryOptions(
+    template,
+    getCategoryLabels(template),
+    allowMultiple,
+  );
+}
+
 export function setFieldRequired(
   template: ProposalTemplateSchema,
   fieldId: string,
   required: boolean,
 ): ProposalTemplateSchema {
-  return setPropertyRequired(template, fieldId, required);
+  const next = setPropertyRequired(template, fieldId, required);
+  // A required multiple-choice category also needs its minItems rebuilt.
+  return fieldId === CATEGORY_FIELD_KEY
+    ? setCategoryOptions(next, getCategoryLabels(next))
+    : next;
+}
+
+function getCategoryLabels(template: ProposalTemplateSchema): string[] {
+  return getFieldOptions(template, CATEGORY_FIELD_KEY).map(
+    (option) => option.value,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -432,6 +700,33 @@ function createLockedFieldSchema(
   title: string,
 ): ProposalTemplateSchema {
   return withXFormat({ type: 'string', title }, xFormat);
+}
+
+/** Adds the locked title field first when the template has none, and keeps it required. */
+export function ensureTitleField(
+  template: ProposalTemplateSchema,
+  titleLabel: string,
+): ProposalTemplateSchema {
+  if (getFieldSchema(template, 'title')) {
+    return isFieldRequired(template, 'title')
+      ? template
+      : setFieldRequired(template, 'title', true);
+  }
+  return {
+    ...template,
+    properties: {
+      title: createLockedFieldSchema('short-text', titleLabel),
+      ...template.properties,
+    },
+    'x-field-order': [
+      'title',
+      ...getFieldOrder(template).filter((id) => id !== 'title'),
+    ],
+    required: [
+      'title',
+      ...(template.required ?? []).filter((id) => id !== 'title'),
+    ],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -499,7 +794,7 @@ export function ensureLockedFields(
   const hasCategories = (options.categories ?? []).length > 0;
   if (hasCategories) {
     const categoryLabels = (options.categories ?? []).map((c) => c.label);
-    const existing = getFieldSchema(result, 'category');
+    const existing = getFieldSchema(result, CATEGORY_FIELD_KEY);
     const categorySchema = buildCategorySchema(categoryLabels, {
       allowMultipleCategories: options.allowMultipleCategories,
       requireCategorySelection: options.requireCategorySelection,
@@ -516,7 +811,7 @@ export function ensureLockedFields(
         category: categorySchema,
       },
     };
-  } else if (getFieldSchema(result, 'category')) {
+  } else if (getFieldSchema(result, CATEGORY_FIELD_KEY)) {
     const { category: _, ...restProps } = result.properties ?? {};
     result = { ...result, properties: restProps };
   }
@@ -553,9 +848,9 @@ export function ensureLockedFields(
   const currentRequired = new Set(result.required ?? []);
   currentRequired.add('title');
   if (properties.category && options.requireCategorySelection) {
-    currentRequired.add('category');
+    currentRequired.add(CATEGORY_FIELD_KEY);
   } else {
-    currentRequired.delete('category');
+    currentRequired.delete(CATEGORY_FIELD_KEY);
   }
   // The location field is always required when present
   if (properties[LOCATION_FIELD_KEY]) {

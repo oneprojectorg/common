@@ -377,6 +377,54 @@ describe.concurrent('listDecisionProfiles', () => {
     ]);
   });
 
+  it('lists a draft for an invited admin who is not its owner, and hides it from org members without access', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const draft = await testData.createInstanceForProcess({
+      process: setup.process,
+      user: setup.user,
+      name: 'Draft Process',
+      status: ProcessStatus.DRAFT,
+    });
+
+    const [invitedAdmin, orgMember] = await Promise.all([
+      testData.createMemberUser({ organization: setup.organization }),
+      testData.createMemberUser({ organization: setup.organization }),
+    ]);
+    await testData.grantProfileAccess(
+      draft.profileId,
+      invitedAdmin.authUserId,
+      invitedAdmin.email,
+    );
+
+    const [invitedAdminCaller, orgMemberCaller] = await Promise.all([
+      createAuthenticatedCaller(invitedAdmin.email),
+      createAuthenticatedCaller(orgMember.email),
+    ]);
+    const [invitedAdminDrafts, orgMemberDrafts] = await Promise.all([
+      invitedAdminCaller.decision.listDecisionProfiles({
+        limit: 10,
+        status: [ProcessStatus.DRAFT],
+      }),
+      orgMemberCaller.decision.listDecisionProfiles({
+        limit: 10,
+        status: [ProcessStatus.DRAFT],
+      }),
+    ]);
+
+    expect(invitedAdminDrafts.items.map((item) => item.id)).toEqual([
+      draft.profileId,
+    ]);
+    expect(invitedAdminDrafts.items[0]?.processInstance.owner?.id).not.toBe(
+      invitedAdmin.profileId,
+    );
+    expect(orgMemberDrafts.items).toHaveLength(0);
+  });
+
   it('should properly paginate through all items', async ({
     task,
     onTestFinished,

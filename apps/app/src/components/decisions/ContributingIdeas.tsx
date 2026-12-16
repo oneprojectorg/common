@@ -23,11 +23,7 @@ import { useProposal } from './Proposal/proposalContext';
 import { ProposalCardView, ProposalRestrictionBadge } from './ProposalCard';
 import { useOpenProposalInSheet } from './ProposalSheet/proposalSheetState';
 
-/**
- * The proposals merged into this one, listed above the comments. A merge
- * records a link rather than moving content, so nothing else on the surviving
- * proposal shows what fed into it.
- */
+/** The proposals merged into this one or that it was developed from. */
 export function ContributingIdeas() {
   const { proposal, decisionRoot } = useProposal();
 
@@ -74,6 +70,11 @@ function ContributingIdeasSuspense({
     return null;
   }
 
+  const isDeveloped = contributingProposals.some(
+    (contributingProposal) =>
+      contributingProposal.relationshipType === 'developed',
+  );
+
   return (
     <section className="border-t pt-6 sm:pt-10" aria-labelledby={headingId}>
       <div className="flex flex-col gap-2">
@@ -86,7 +87,9 @@ function ContributingIdeasSuspense({
           {t('decisions.proposals.contributingIdeasHeading')}
         </Header3>
         <p className="text-base">
-          {t('decisions.proposals.contributingIdeasHint')}
+          {isDeveloped
+            ? t('decisions.proposals.contributingIdeasDevelopedHint')
+            : t('decisions.proposals.contributingIdeasHint')}
         </p>
       </div>
       <ul className="mt-6 flex flex-col gap-4">

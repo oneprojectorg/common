@@ -1,10 +1,16 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
-import { EntityType, profiles } from '@op/db/schema';
+import { db, eq, sql } from '@op/db/client';
+import {
+  EntityType,
+  ProcessPhaseFormSchemaType,
+  processPhaseFormSchemas,
+  processPhases,
+  profiles,
+} from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { insertPhase } from './phaseHelpers';
+import { insertPhase, listPhases, reconcilePhases } from './phaseHelpers';
 
 describe.concurrent('insertPhase slug', () => {
   it('draws a new slug when the first one is taken', async ({
@@ -85,6 +91,265 @@ describe.concurrent('insertPhase data', () => {
     expect(phase.data).toEqual({ settings: { budget: 100 } });
   });
 });
+
+describe.concurrent('insertPhase form', () => {
+  it('links the form of a new phase and stores no pointer in its data', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, formSchemaId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+
+    const { phase, profile } = await db.transaction((tx) =>
+      insertPhase({
+        tx,
+        processInstanceId: instanceId,
+        name: 'Submit',
+        sortOrder: 2,
+        formSchemas: [{ id: formSchemaId, type: 'proposal' }],
+      }),
+    );
+    testData.trackProfileForCleanup(profile.id);
+
+    expect(phase.data).toEqual({});
+    expect(await loadLinks(phase.id)).toEqual([
+      { formSchemaId, type: ProcessPhaseFormSchemaType.PROPOSAL },
+    ]);
+  });
+});
+
+describe.concurrent('listPhases form', () => {
+  it('reads the form of a phase row from its proposal link', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, phaseRowId, formSchemaId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+    await insertLink({ phaseRowId, formSchemaId });
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
+  });
+
+  it('ignores the stored pointer of a phase row with no link', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, phaseRowId, formSchemaId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+    await storePointer({ phaseRowId, formSchemaId });
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual([]);
+    expect(phase.data).not.toHaveProperty('formSchemaId');
+  });
+
+  it('reads the linked form when the stored pointer names another form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, phaseRowId, formSchemaId } =
+      await setUpPhaseForm(task, onTestFinished);
+    const other = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Other form',
+      schema: { type: 'object', properties: {} },
+    });
+    await insertLink({ phaseRowId, formSchemaId });
+    await storePointer({ phaseRowId, formSchemaId: other.id });
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
+  });
+
+  it('reads no form for a phase row with neither a link nor a pointer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, phaseRowId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual([]);
+  });
+
+  it('loads both proposal links of a phase row, for the form helper to refuse', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, phaseRowId, formSchemaId } =
+      await setUpPhaseForm(task, onTestFinished);
+    const other = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Other form',
+      schema: { type: 'object', properties: {} },
+    });
+    await insertLink({ phaseRowId, formSchemaId });
+    await insertLink({ phaseRowId, formSchemaId: other.id });
+
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual(
+      expect.arrayContaining([
+        { id: formSchemaId, type: 'proposal' },
+        { id: other.id, type: 'proposal' },
+      ]),
+    );
+    expect(phase.formSchemas).toHaveLength(2);
+  });
+});
+
+describe.concurrent('reconcilePhases form', () => {
+  it('drops the stored pointer of a phase row with no link when its data changes', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, phaseRowId, formSchemaId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+    await storePointer({ phaseRowId, formSchemaId });
+
+    await updateFirstPhaseDescription(instanceId);
+
+    const data = await loadStoredData(phaseRowId);
+    expect(data).toMatchObject({ description: 'Changed' });
+    expect(data).not.toHaveProperty('formSchemaId');
+    expect(await loadLinks(phaseRowId)).toEqual([]);
+  });
+
+  it('stores no pointer for a linked phase row when its data changes', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, phaseRowId, formSchemaId } = await setUpPhaseForm(
+      task,
+      onTestFinished,
+    );
+    await insertLink({ phaseRowId, formSchemaId });
+
+    await updateFirstPhaseDescription(instanceId);
+
+    const data = await loadStoredData(phaseRowId);
+    expect(data).toMatchObject({ description: 'Changed' });
+    expect(data).not.toHaveProperty('formSchemaId');
+  });
+});
+
+const setUpPhaseForm = async (
+  task: { id: string },
+  onTestFinished: (fn: () => void | Promise<void>) => void,
+) => {
+  const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+  const decisionSetup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instanceId = decisionSetup.instance.instance.id;
+  const [row] = await listPhases({ db, processInstanceId: instanceId });
+  if (!row) {
+    throw new Error(`Instance ${instanceId} has no phase rows`);
+  }
+  const formSchema = await testData.createFormSchema({
+    processInstanceId: instanceId,
+    name: 'Phase form',
+    schema: { type: 'object', properties: {} },
+  });
+  return {
+    testData,
+    instanceId,
+    phaseRowId: row.id,
+    formSchemaId: formSchema.id,
+  };
+};
+
+const insertLink = ({
+  phaseRowId,
+  formSchemaId,
+}: {
+  phaseRowId: string;
+  formSchemaId: string;
+}) =>
+  db.insert(processPhaseFormSchemas).values({
+    processPhaseId: phaseRowId,
+    formSchemaId,
+    type: ProcessPhaseFormSchemaType.PROPOSAL,
+  });
+
+const storePointer = ({
+  phaseRowId,
+  formSchemaId,
+}: {
+  phaseRowId: string;
+  formSchemaId: string;
+}) =>
+  db
+    .update(processPhases)
+    .set({
+      data: sql`${processPhases.data} || ${JSON.stringify({ formSchemaId })}::jsonb`,
+    })
+    .where(eq(processPhases.id, phaseRowId));
+
+const loadLinks = (phaseRowId: string) =>
+  db.query.processPhaseFormSchemas.findMany({
+    where: { processPhaseId: phaseRowId },
+    columns: { formSchemaId: true, type: true },
+  });
+
+const loadStoredData = async (phaseRowId: string) =>
+  (
+    await db.query.processPhases.findFirst({
+      where: { id: phaseRowId },
+      columns: { data: true },
+    })
+  )?.data;
+
+const updateFirstPhaseDescription = (instanceId: string) =>
+  db.transaction(async (tx) => {
+    const existing = await listPhases({
+      db: tx,
+      processInstanceId: instanceId,
+    });
+    await reconcilePhases({
+      tx,
+      processInstanceId: instanceId,
+      existing,
+      phases: existing.map((row, index) => ({
+        ...row.data,
+        phaseId: row.data.phaseId ?? row.slug,
+        name: row.name,
+        formSchemas: row.formSchemas,
+        ...(index === 0 && { description: 'Changed' }),
+      })),
+    });
+  });
+
+const loadPhaseRow = async ({
+  instanceId,
+  phaseRowId,
+}: {
+  instanceId: string;
+  phaseRowId: string;
+}) => {
+  const rows = await listPhases({ db, processInstanceId: instanceId });
+  const phase = rows.find(({ id }) => id === phaseRowId);
+  if (!phase) {
+    throw new Error(`Phase row ${phaseRowId} was not loaded`);
+  }
+  return phase;
+};
 
 const setup = async (
   task: { id: string },

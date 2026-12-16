@@ -1,5 +1,8 @@
+import { configureFastCheck } from '@op/vitest-config/fast-check';
 import { type SupabaseClient, createClient } from '@supabase/supabase-js';
 import { beforeAll, beforeEach, vi } from 'vitest';
+
+configureFastCheck();
 
 // Mocks a test asserts against live in `./mocks` — see ./mocks/README.md.
 
@@ -21,11 +24,6 @@ vi.mock('@op/analytics/client', async () => {
   };
 });
 vi.mock('@op/collab', async () => import('@op/collab/testing'));
-vi.mock('@op/cache', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@op/cache')>();
-  const { mockIncrementWithStatus } = await import('./mocks/cache');
-  return { ...actual, incrementWithStatus: mockIncrementWithStatus };
-});
 vi.mock('deepl-node', async () => (await import('./mocks/deepl')).deeplMock);
 
 // Mock server-only modules before any other imports
@@ -39,10 +37,17 @@ vi.mock('next/server', () => ({
     delete: vi.fn(),
   }),
 }));
-vi.mock(
-  '@op/logging',
-  async () => (await import('./mocks/logging')).loggingMock,
-);
+vi.mock('@op/logging', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@op/logging')>();
+  const { loggingMock } = await import('./mocks/logging');
+  return {
+    ...loggingMock,
+    extractTraceContext: actual.extractTraceContext,
+    injectTraceContext: actual.injectTraceContext,
+    markSpanFailed: actual.markSpanFailed,
+    withSpan: actual.withSpan,
+  };
+});
 
 // Test environment configuration for isolated test Supabase instance
 // These values are defined in testing/vitest.ts and injected via process.env
@@ -67,6 +72,8 @@ const mockPlatformAdminEmails = {
     return email.toLowerCase().endsWith('@oneproject.org');
   },
 };
+
+vi.mock('@op/cache', async () => (await import('./mocks/cache')).cacheMock());
 
 // Mock the event system to avoid Inngest API calls in tests
 vi.mock('@op/events', async () =>

@@ -1,4 +1,4 @@
-import { RejectionReason } from '@op/core/decisions';
+import { RejectionReason, proposalExportScopeSchema } from '@op/core/decisions';
 import { SMS_KEYWORDS } from '@op/core/sms';
 import { z } from 'zod';
 
@@ -64,7 +64,7 @@ export const Events = {
     schema: z.object({
       exportId: z.string().uuid(),
       processInstanceId: z.string().uuid(),
-      proposalIds: z.array(z.uuid()).optional(),
+      scope: proposalExportScopeSchema,
       userId: z.string().uuid(),
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
@@ -228,6 +228,14 @@ export const Events = {
   },
   proposalCommentPosted: {
     name: 'proposalComment/posted' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      proposalId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+    }),
+  },
+  proposalCommentNotified: {
+    name: 'proposalComment/notified' as const,
     schema: z.object({
       postId: z.string().uuid(),
       proposalId: z.string().uuid(),

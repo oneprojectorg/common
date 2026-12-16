@@ -11,6 +11,7 @@ import {
   isProposalCode,
   parseProposalCodes,
 } from '../../sms/parseProposalCodes';
+import { parseSmsLanguageSelection } from '../../sms/parseSmsLanguageSelection';
 import { findChatSession, findLatestChatSession } from '../chatSession';
 import {
   findPendingVoterEnrolment,
@@ -441,7 +442,11 @@ export const prepareSmsCommand = async ({
     }
     case null: {
       const text = body?.trim();
-      if (!text || parseProposalCodes(text)) {
+      if (
+        !text ||
+        parseProposalCodes(text) ||
+        parseSmsLanguageSelection(text) !== null
+      ) {
         return null;
       }
       return {

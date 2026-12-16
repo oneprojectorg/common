@@ -7,8 +7,10 @@ import type { DecisionSchemaDefinition, PhaseDefinition } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import {
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   decisionProcesses,
+  processPhaseFormSchemas,
   processInstances,
   users,
 } from '@op/db/schema';
@@ -18,6 +20,8 @@ import { appRouter } from '../..';
 import {
   entrySchema,
   instanceTemplate,
+  loadPhaseFormLinks,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -219,7 +223,7 @@ describe.concurrent('duplicateInstance', () => {
       const draft = await createWizardDraft(task, onTestFinished);
       const instanceId = draft.created.processInstance.id;
       const [first] = await loadPhaseRows(instanceId);
-      const firstFormId = first?.data.formSchemaId;
+      const firstFormId = first?.formSchemas[0]?.id;
       if (!first || !firstFormId) {
         throw new Error('The wizard draft phase has no form row');
       }
@@ -239,12 +243,19 @@ describe.concurrent('duplicateInstance', () => {
         instanceId,
         name: 'Second round',
         sortOrder: 1,
-        data: {
-          rules: { proposals: { submit: true } },
-          proposalTemplate: entrySchema,
-        },
+        data: { rules: { proposals: { submit: true } } },
       });
       draft.testData.trackProfileForCleanup(second.profileId);
+      const secondFormId = (await loadPhaseRows(instanceId)).find(
+        ({ id }) => id === second.id,
+      )?.formSchemas[0]?.id;
+      if (!secondFormId) {
+        throw new Error('The added phase has no form row');
+      }
+      await draft.caller.decision.updatePhase({
+        phaseId: second.id,
+        data: { formSchemas: [{ id: secondFormId, schema: entrySchema }] },
+      });
       const sourceForms = await loadForms(instanceId);
       return { ...draft, firstFormId, sourceForms };
     };
@@ -253,6 +264,7 @@ describe.concurrent('duplicateInstance', () => {
       db.query.formSchemas.findMany({
         where: { processInstanceId },
         columns: { id: true, name: true, schema: true },
+        orderBy: { id: 'asc' },
       });
 
     it("copies each source phase's form, with its name, into a row of its own", async ({
@@ -276,18 +288,61 @@ describe.concurrent('duplicateInstance', () => {
       const formOf = (formSchemaId: string | undefined) =>
         copyForms.find(({ id }) => id === formSchemaId);
 
-      expect(rows.map(({ data }) => formOf(data.formSchemaId))).toEqual([
-        expect.objectContaining({
-          name: 'Grant application',
-          schema: instanceTemplate,
-        }),
-        expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
-      ]);
+      expect(rows.map(({ formSchemas }) => formOf(formSchemas[0]?.id))).toEqual(
+        [
+          expect.objectContaining({
+            name: 'Grant application',
+            schema: instanceTemplate,
+          }),
+          expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
+        ],
+      );
+      expect(
+        await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
+      ).toEqual(
+        rows.map(({ formSchemas }) => [
+          {
+            formSchemaId: formSchemas[0]?.id,
+            type: ProcessPhaseFormSchemaType.PROPOSAL,
+          },
+        ]),
+      );
       const sourceIds = sourceForms.map(({ id }) => id);
       for (const { id } of copyForms) {
         expect(sourceIds).not.toContain(id);
       }
       expect(await loadForms(created.processInstance.id)).toEqual(sourceForms);
+    });
+
+    it('gives no form to the copy of a source phase row that holds only a leftover pointer', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { created, caller, testData, firstFormId } =
+        await setupSourceWithForms(task, onTestFinished);
+      const instanceId = created.processInstance.id;
+      const [first] = await loadPhaseRows(instanceId);
+      if (!first) {
+        throw new Error('The source has no phase rows');
+      }
+      await db
+        .delete(processPhaseFormSchemas)
+        .where(eq(processPhaseFormSchemas.processPhaseId, first.id));
+      await setStalePhaseFormKey({
+        instanceId,
+        phaseId: first.data.phaseId ?? first.slug,
+        formSchemaId: firstFormId,
+      });
+
+      const duplicate = await caller.decision.duplicateInstance({
+        instanceId,
+        name: `Duplicate of ${created.name}`,
+        include: ALL_INCLUDED,
+      });
+      testData.trackProfileForCleanup(duplicate.id);
+
+      const [copyFirst] = await loadPhaseRows(duplicate.processInstance.id);
+      expect(copyFirst?.formSchemas).toEqual([]);
     });
 
     it.for([
@@ -315,7 +370,9 @@ describe.concurrent('duplicateInstance', () => {
         const formOf = (formSchemaId: string | undefined) =>
           copyForms.find(({ id }) => id === formSchemaId);
 
-        expect(rows.map(({ data }) => formOf(data.formSchemaId))).toEqual([
+        expect(
+          rows.map(({ formSchemas }) => formOf(formSchemas[0]?.id)),
+        ).toEqual([
           expect.objectContaining({
             name: 'Grant application',
             schema: instanceTemplate,
@@ -340,9 +397,9 @@ describe.concurrent('duplicateInstance', () => {
       testData.trackProfileForCleanup(duplicate.id);
 
       const [row] = await loadPhaseRows(duplicate.processInstance.id);
-      expect(row?.data.formSchemaId).not.toBe(firstFormId);
+      expect(row?.formSchemas[0]?.id).not.toBe(firstFormId);
       const copyForm = await db.query.formSchemas.findFirst({
-        where: { id: row?.data.formSchemaId },
+        where: { id: row?.formSchemas[0]?.id },
       });
       expect(copyForm?.schema).toEqual(DEFAULT_PROPOSAL_FORM);
     });

@@ -41,6 +41,10 @@ import {
 
 export type { RubricTemplateSchema };
 
+export type RubricUpdate = (
+  rubric: RubricTemplateSchema,
+) => RubricTemplateSchema;
+
 // ---------------------------------------------------------------------------
 // Criterion types
 // ---------------------------------------------------------------------------
@@ -505,6 +509,26 @@ export function getCriterionErrors(criterion: CriterionView): TranslationKey[] {
   return errors;
 }
 
+/** Every field of the review form, the overall recommendation last. */
+export function getAllCriteria(
+  template: RubricTemplateSchema,
+): CriterionView[] {
+  const recommendation = getCriterion(template, OVERALL_RECOMMENDATION_KEY);
+  return [
+    ...getCriteria(template),
+    ...(recommendation ? [recommendation] : []),
+  ];
+}
+
+/** The review form's fields with an error, the overall recommendation included. */
+export function countCriteriaWithErrors(
+  template: RubricTemplateSchema,
+): number {
+  return getAllCriteria(template).filter(
+    (criterion) => getCriterionErrors(criterion).length > 0,
+  ).length;
+}
+
 // ---------------------------------------------------------------------------
 // Immutable mutators — each returns a new template
 // ---------------------------------------------------------------------------
@@ -530,11 +554,17 @@ export function removeCriterion(
   return removeProperty(template, criterionId);
 }
 
+/** Ids left out of `newOrder` follow it, and the overall recommendation stays last. */
 export function reorderCriteria(
   template: RubricTemplateSchema,
   newOrder: string[],
 ): RubricTemplateSchema {
-  return reorderProperties(template, newOrder);
+  return ensureOverallRecommendationLast(
+    reorderProperties(template, [
+      ...newOrder,
+      ...getCriterionOrder(template).filter((id) => !newOrder.includes(id)),
+    ]),
+  );
 }
 
 export function updateCriterionLabel(
@@ -600,6 +630,25 @@ export function updateCriterionJsonSchema(
   return updateProperty(template, criterionId, (s) => ({ ...s, ...updates }));
 }
 
+/** What a criterion of `type` sets beyond the type itself: a rating's scale and labels, or a choice's options. */
+export function getCriterionTypeSettings(
+  template: RubricTemplateSchema,
+  criterionId: string,
+  type: RubricCriterionType,
+): Partial<XFormatPropertySchema> | undefined {
+  const schema = getCriterionSchema(template, criterionId);
+  if (!schema || inferCriterionType(schema) !== type) {
+    return undefined;
+  }
+  if (type === 'scored') {
+    return { maximum: schema.maximum, oneOf: schema.oneOf };
+  }
+  if (type === 'single_select') {
+    return { oneOf: schema.oneOf };
+  }
+  return undefined;
+}
+
 /**
  * Update the maximum points for a scored criterion.
  * Rebuilds the `oneOf` array to match the new max, preserving existing
@@ -657,6 +706,35 @@ export function updateScoreLabel(
 }
 
 /**
+ * Resizes a rating and moves the label of its old top score to the new top, so both ends keep their meaning.
+ * Back at the maximum `savedTemplate` holds for it, the rating takes every saved label again.
+ */
+export function setRatingMaximum(
+  template: RubricTemplateSchema,
+  criterionId: string,
+  maximum: number,
+  savedTemplate?: RubricTemplateSchema,
+): RubricTemplateSchema {
+  const current = getCriterionMaxPoints(template, criterionId);
+  if (current === undefined || current === maximum) {
+    return template;
+  }
+  const saved = savedTemplate
+    ? getCriterionTypeSettings(savedTemplate, criterionId, 'scored')
+    : undefined;
+  if (saved?.maximum === maximum) {
+    return updateCriterionJsonSchema(template, criterionId, saved);
+  }
+  const topLabel = getCriterionScoreLabels(template, criterionId)[current - 1];
+  const resized = updateScoredMaxPoints(template, criterionId, maximum);
+  const cleared =
+    maximum > current
+      ? updateScoreLabel(resized, criterionId, current, '')
+      : resized;
+  return updateScoreLabel(cleared, criterionId, maximum, topLabel ?? '');
+}
+
+/**
  * Replace the full option list of a single-select criterion — labels, order,
  * additions, and removals in one call (mirrors the proposal template's
  * dropdown options editor). Callers pass existing option ids through
@@ -699,20 +777,23 @@ export function hasOverallRecommendation(
 
 export function enableOverallRecommendation(
   template: RubricTemplateSchema,
+  title: string,
 ): RubricTemplateSchema {
   if (hasOverallRecommendation(template)) {
     return template;
   }
   const schema: XFormatPropertySchema = {
     type: 'string',
-    title: 'Overall Recommendation',
+    title,
     'x-format': 'dropdown',
     oneOf: Object.values(RECOMMENDATION_OPTION).map(({ value, label }) => ({
       const: value,
       title: label,
     })),
   };
-  let updated = addProperty(template, OVERALL_RECOMMENDATION_KEY, schema);
+  // A partial order would put the appended recommendation before every unlisted field.
+  const ordered = reorderProperties(template, getCriterionOrder(template));
+  let updated = addProperty(ordered, OVERALL_RECOMMENDATION_KEY, schema);
   updated = setPropertyRequired(updated, OVERALL_RECOMMENDATION_KEY, true);
   return updated;
 }

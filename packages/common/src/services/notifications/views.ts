@@ -1,0 +1,96 @@
+import { z } from 'zod';
+
+// This module is client-safe: the API encoder and the app import it through
+// @op/common/client, so it must not import the database or the event client.
+
+export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
+export const COMMENT_POSTED = 'comment/posted';
+
+export const getProposalPath = ({
+  decisionSlug,
+  proposalProfileId,
+}: {
+  decisionSlug: string;
+  proposalProfileId: string;
+}): string => `/decisions/${decisionSlug}/proposal/${proposalProfileId}`;
+
+export const proposalCommentSnapshotSchema = z.object({
+  commenterName: z.string(),
+  proposalTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string(),
+  commentExcerpt: z.string(),
+});
+
+export type ProposalCommentSnapshot = z.infer<
+  typeof proposalCommentSnapshotSchema
+>;
+
+export const getPostPath = ({
+  organizationSlug,
+  postId,
+}: {
+  organizationSlug: string;
+  postId: string;
+}): string => `/profile/${organizationSlug}/posts/${postId}`;
+
+export const getDecisionUpdatesPath = ({
+  decisionSlug,
+}: {
+  decisionSlug: string;
+}): string => `/decisions/${decisionSlug}?panel=updates`;
+
+export const postCommentSnapshotSchema = z.object({
+  commenterName: z.string(),
+  commentExcerpt: z.string(),
+  parentExcerpt: z.string(),
+  parentPostId: z.string(),
+  organizationSlug: z.string().nullable(),
+  decisionSlug: z.string().nullable(),
+  threadPostId: z.string(),
+});
+
+export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
+
+export interface NotificationView {
+  read: (
+    snapshot: unknown,
+  ) => { snapshot: unknown; href: string | null } | null;
+}
+
+const defineView = <TSnapshot>(
+  schema: z.ZodType<TSnapshot>,
+  buildHref: (snapshot: TSnapshot) => string | null,
+): NotificationView => ({
+  read: (raw) => {
+    const parsed = schema.safeParse(raw);
+    return parsed.success
+      ? { snapshot: parsed.data, href: buildHref(parsed.data) }
+      : null;
+  },
+});
+
+const notificationViews: Record<string, NotificationView> = {
+  [PROPOSAL_COMMENT_POSTED]: defineView(
+    proposalCommentSnapshotSchema,
+    ({ decisionSlug, proposalProfileId }) =>
+      decisionSlug
+        ? getProposalPath({ decisionSlug, proposalProfileId })
+        : null,
+  ),
+  [COMMENT_POSTED]: defineView(
+    postCommentSnapshotSchema,
+    ({ organizationSlug, decisionSlug, threadPostId }) => {
+      if (organizationSlug) {
+        return getPostPath({ organizationSlug, postId: threadPostId });
+      }
+      return decisionSlug ? getDecisionUpdatesPath({ decisionSlug }) : null;
+    },
+  ),
+};
+
+export const getNotificationView = (verb: string): NotificationView | null =>
+  Object.hasOwn(notificationViews, verb)
+    ? (notificationViews[verb] ?? null)
+    : null;

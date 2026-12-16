@@ -98,6 +98,17 @@ export function getPreviousPhases<Phase extends { phaseId: string }>(
   return (source.phases ?? []).slice(0, index);
 }
 
+export function getPhaseThenPreviousPhases<Phase extends { phaseId: string }>({
+  source,
+  phaseId,
+}: {
+  source: PhaseSource<Phase>;
+  phaseId: string;
+}): Phase[] {
+  const index = getPhaseIndex(source, phaseId);
+  return (source.phases ?? []).slice(0, index + 1).reverse();
+}
+
 /**
  * True when the phase `phaseId` is strictly before `currentStateId` in the
  * phase ordering — i.e. the instance has moved past it, so anything the phase

@@ -9,6 +9,7 @@ import {
 import { logger } from '@op/logging';
 
 import { CommonError } from '../../utils';
+import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertProposalSubmittable } from './assertProposalSubmittable';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { normalizeProposalCategories } from './proposalDataSchema';
@@ -77,6 +78,7 @@ export const finalizeProposalSubmission = async ({
       db: tx,
       instanceId: instance.id,
     });
+    assertDecisionOpen({ status: locked.status });
     const current = await tx.query.proposals.findFirst({
       where: { id: existingProposal.id },
       columns: { shortCode: true },

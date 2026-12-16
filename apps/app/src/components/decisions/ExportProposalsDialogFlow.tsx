@@ -16,7 +16,10 @@ import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSu
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
 import { ExportProposalsReviewStepSuspense } from './ExportProposalsReviewStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
-import type { ProposalExportScope } from './proposalExportScope';
+import type {
+  ProposalExportAllScope,
+  ProposalExportScope,
+} from './proposals/proposalExportScope';
 import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
 import {
   type ExportProposalsRunState,
@@ -33,6 +36,8 @@ interface ExportProposalsDialogFlowProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
+  /** What the pick step lists. */
+  exportScope?: ProposalExportAllScope;
   proposalScope: ProposalExportScope;
   onProposalScopeChange: (proposalScope: ProposalExportScope) => void;
   chosenFieldKeys: ReadonlySet<string>;
@@ -52,6 +57,7 @@ export const ExportProposalsDialogFlow = ({
   run,
   description,
   proposalCount,
+  exportScope = 'phase',
   proposalScope,
   onProposalScopeChange,
   chosenFieldKeys,
@@ -116,6 +122,7 @@ export const ExportProposalsDialogFlow = ({
           {steps.step === 'pick' && proposalCount != null ? (
             <ExportProposalsPickStepSuspense
               processInstanceId={processInstanceId}
+              exportScope={exportScope}
               proposalCount={proposalCount}
               pickedIds={proposalScope.pickedIds}
               onPickedIdsChange={steps.handlePickedIdsChange}

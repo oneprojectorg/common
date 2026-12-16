@@ -4,6 +4,7 @@ import {
   createDecisionInstance,
   createProposal,
   getSeededTemplate,
+  grantInstanceVoterRole,
   testVotingPhaseSchema,
 } from '@op/common/testing/data';
 import {
@@ -61,12 +62,17 @@ test.describe('Ranked voting with a voter budget', () => {
     org,
   }) => {
     const template = await getSeededTemplate();
-    const { instance, slug, name } = await createDecisionInstance({
+    const { instance, slug, name, profileId } = await createDecisionInstance({
       processId: template.id,
       ownerProfileId: org.organizationProfile.id,
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: rankedBudgetSchema,
+    });
+    await grantInstanceVoterRole({
+      instanceProfileId: profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
     });
 
     const proposals = await Promise.all(
@@ -431,12 +437,17 @@ async function openVotingPhase({
   schema: DecisionSchemaDefinition;
 }) {
   const template = await getSeededTemplate();
-  const { instance, slug, name } = await createDecisionInstance({
+  const { instance, slug, name, profileId } = await createDecisionInstance({
     processId: template.id,
     ownerProfileId: org.organizationProfile.id,
     authUserId: org.adminUser.authUserId,
     email: org.adminUser.email,
     schema,
+  });
+  await grantInstanceVoterRole({
+    instanceProfileId: profileId,
+    authUserId: org.adminUser.authUserId,
+    email: org.adminUser.email,
   });
   await createProposal({
     processInstanceId: instance.id,

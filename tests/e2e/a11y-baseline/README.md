@@ -68,7 +68,7 @@ Currently scans 21 routes (see `PUBLIC_ROUTES`, `STATIC_AUTH_ROUTES`, and `seedD
 
 - 5 public — login, privacy, terms, community commitments, Columbus addendum
 - 8 static authenticated — home, updates, decisions index, create process wizard, profile index, search, org index, 404
-- 8 dynamic authenticated (seeded inline) — org page, org relationships, user profile, decision detail/editor, process admin, proposal view/editor
+- 8 dynamic authenticated (seeded inline) — org page, org relationships, user profile, process page, old decision overview (through the e2e old-page switch), decision editor, proposal view/editor
 
 ## Troubleshooting
 

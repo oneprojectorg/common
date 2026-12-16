@@ -152,5 +152,8 @@ export const listProposalSubmitters = async ({
         total: Number(totalRows[0]?.value ?? 0),
       };
     },
+    options: {
+      skipMemCache: true,
+    },
   });
 };

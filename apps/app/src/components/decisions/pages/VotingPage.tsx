@@ -14,6 +14,8 @@ import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
 import { useDecisionTranslation } from '../DecisionTranslationContext';
 import { MemberParticipationFacePile } from '../MemberParticipationFacePile';
+import { PrintBallotsAction } from '../PaperBallot/PrintBallotsAction';
+import { usePaperBallotsTab } from '../PaperBallot/usePaperBallotsTab';
 import { ProposalListSkeleton } from '../ProposalListSkeleton';
 import { ProposalsList } from '../ProposalsList';
 import { VotingProgressStats } from '../VotingProgressStats';
@@ -35,6 +37,7 @@ export function VotingPage({
   const locale = useLocale();
   const timeZone = useDisplayTimeZone();
   const translation = useDecisionTranslation();
+  const paperBallotsTab = usePaperBallotsTab();
 
   const [[instance, voteStatus, { items: submitters, total }]] =
     trpc.useSuspenseQueries((t) => [
@@ -101,7 +104,9 @@ export function VotingPage({
             markup={!!translation?.additionalInfo}
             description={actionBarDescription}
             showSubmitButton={false}
-          />
+          >
+            <PrintBallotsAction />
+          </DecisionActionBar>
         </div>
       </DecisionHeroBanner>
 
@@ -121,6 +126,7 @@ export function VotingPage({
               currentPhase={currentPhase}
               pinOffset={pinOffset}
               showFilterTabs
+              extraTab={paperBallotsTab}
             />
           </Suspense>
         </div>

@@ -27,21 +27,35 @@ export type VerifyChannelCodeResult =
 export function useSignInChannels() {
   const supabase = createSBBrowserClient();
   const utils = trpc.useUtils();
+  const { mutateAsync: syncEmailChange } =
+    trpc.account.syncEmailChange.useMutation();
 
-  const refreshAccount = useCallback(async (): Promise<boolean> => {
-    let { error } = await supabase.auth.refreshSession();
-    if (error) {
-      ({ error } = await supabase.auth.refreshSession());
-    }
-    if (error) {
-      // the change is applied in GoTrue; only the session still carries the old value
-      logger.error('settings: refreshSession failed after a channel change', {
-        error,
-      });
-    }
-    await utils.account.getMyAccount.invalidate();
-    return !error;
-  }, [supabase, utils]);
+  const refreshAccount = useCallback(
+    async (channel: SignInChannel): Promise<boolean> => {
+      let { error } = await supabase.auth.refreshSession();
+      if (error) {
+        ({ error } = await supabase.auth.refreshSession());
+      }
+      if (error) {
+        // the change is applied in GoTrue; only the session still carries the old value
+        logger.error('settings: refreshSession failed after a channel change', {
+          error,
+        });
+      }
+      if (channel === 'email') {
+        try {
+          await syncEmailChange();
+        } catch (syncError) {
+          logger.error('settings: syncing an email change failed', {
+            error: syncError,
+          });
+        }
+      }
+      await utils.account.getMyAccount.invalidate();
+      return !error;
+    },
+    [supabase, utils, syncEmailChange],
+  );
 
   const requestChannelCode = useCallback(
     async ({
@@ -79,7 +93,7 @@ export function useSignInChannels() {
         return { ok: false, reason: 'unknown' };
       }
       if (data.user && isApplied(data.user)) {
-        const refreshed = await refreshAccount();
+        const refreshed = await refreshAccount(channel);
         return { ok: true, needsOtp: false, refreshed };
       }
       return { ok: true, needsOtp: true, refreshed: true };
@@ -130,7 +144,7 @@ export function useSignInChannels() {
         return { ok: false, reason: 'unknown' };
       }
 
-      const refreshed = await refreshAccount();
+      const refreshed = await refreshAccount(channel);
       return { ok: true, pendingOtherEmailCode: false, refreshed };
     },
     [supabase, refreshAccount],

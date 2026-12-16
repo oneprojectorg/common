@@ -35,6 +35,12 @@ vi.mock('@op/db/client', () => ({
 }));
 
 vi.mock('@op/db/schema', () => ({
+  ProcessStatus: {
+    DRAFT: 'draft',
+    PUBLISHED: 'published',
+    COMPLETED: 'completed',
+    CANCELLED: 'cancelled',
+  },
   ProposalStatus: { DRAFT: 'draft', SUBMITTED: 'submitted' },
   processInstances: {},
   proposals: {},

@@ -13,6 +13,7 @@ import {
   emptyBlobPhases,
   testMinimalSchema,
 } from '@op/common/testing';
+import { grantInstanceReviewerRole } from '@op/common/testing/data';
 import { and, db, eq, isNull, sql } from '@op/db/client';
 import {
   ProcessStatus,
@@ -353,10 +354,17 @@ describe('with instanceData.phases empty', () => {
       processSchema: reviewSchema,
     });
     const instanceId = setup.instance.instance.id;
-    const author = await testData.createMemberUser({
-      organization: setup.organization,
-      instanceProfileIds: [setup.instance.profileId],
-    });
+    const [author] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+      grantInstanceReviewerRole({
+        instanceProfileId: setup.instance.profileId,
+        authUserId: setup.user.id,
+        email: setup.userEmail,
+      }),
+    ]);
     const proposal = await testData.createProposal({
       userEmail: author.email,
       processInstanceId: instanceId,

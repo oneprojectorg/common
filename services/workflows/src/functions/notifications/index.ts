@@ -1,3 +1,5 @@
+export * from './outboxRelay';
+export * from './outboxPrune';
 export * from './sendReactionNotification';
 export * from './sendProfileInviteEmails';
 export * from './sendProposalSubmittedNotification';
@@ -11,7 +13,9 @@ export * from './sendReviewSubmittedNotification';
 export * from './sendDecisionUpdateNotification';
 export * from './sendContentFlaggedNotification';
 export * from './sendPostCommentNotification';
-export * from './sendProposalCommentNotification';
+export * from './handleCommentPosted';
+export * from './handleProposalCommentPosted';
+export * from './sendProposalCommentEmails';
 export * from './sendProposalMergedNotification';
 export * from './sendProposalRejectedNotification';
 export * from './sendDecisionResultNotifications';

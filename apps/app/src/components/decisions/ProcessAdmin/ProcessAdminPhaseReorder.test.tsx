@@ -47,6 +47,7 @@ vi.mock('@op/api/client', () => ({
       decision: { getDecisionBySlug: { invalidate } },
     }),
     decision: {
+      updateDecisionInstance: { useMutation: () => ({ mutate: vi.fn() }) },
       reorderPhases: {
         useMutation: (hook: MutationHook) => {
           captured.hook = hook;
@@ -184,7 +185,8 @@ const withoutDates = (phase: StoredPhase): StoredPhase => ({
   startDate: undefined,
   endDate: undefined,
 });
-const first = withoutDates(collect);
+// Without its submit rule, so the first phase can move like the rest.
+const first = { ...withoutDates(collect), rules: undefined };
 const second = withoutDates(review);
 const third = withoutDates(vote);
 const undated = [first, second, third];
@@ -210,14 +212,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ProcessAdminPhaseReorder', () => {
-  it('offers a named drag handle on every phase but the results phase on a draft', () => {
+  it('offers a named drag handle on every phase but the submissions and results phases on a draft', () => {
     renderRail();
 
     expect(
       screen
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Move Collect', 'Move Review', 'Move Vote']);
+    ).toEqual(['Move Review', 'Move Vote']);
   });
 
   it('backs each movable card so a dragged card hides the one beneath it', () => {
@@ -252,7 +254,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('previews the order and lists the phases whose dates move before writing', async () => {
     renderRail();
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('Moving Vote shifts phase dates');
@@ -279,36 +281,39 @@ describe('ProcessAdminPhaseReorder', () => {
     const user = userEvent.setup();
     renderRail();
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
     await user.click(
       await screen.findByRole('button', { name: 'Update dates' }),
     );
 
-    expect(mutate).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      phases: [
-        {
-          phaseId: 'row-collect',
-          startDate: at('2026-03-01'),
-          endDate: at('2026-03-10'),
-        },
-        {
-          phaseId: 'row-vote',
-          startDate: at('2026-03-11'),
-          endDate: at('2026-03-25'),
-        },
-        {
-          phaseId: 'row-review',
-          startDate: at('2026-03-26'),
-          endDate: at('2026-03-30'),
-        },
-        {
-          phaseId: 'row-results',
-          startDate: at('2026-03-31'),
-          endDate: at('2026-03-31'),
-        },
-      ],
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        phases: [
+          {
+            phaseId: 'row-collect',
+            startDate: at('2026-03-01'),
+            endDate: at('2026-03-10'),
+          },
+          {
+            phaseId: 'row-vote',
+            startDate: at('2026-03-11'),
+            endDate: at('2026-03-25'),
+          },
+          {
+            phaseId: 'row-review',
+            startDate: at('2026-03-26'),
+            endDate: at('2026-03-30'),
+          },
+          {
+            phaseId: 'row-results',
+            startDate: at('2026-03-31'),
+            endDate: at('2026-03-31'),
+          },
+        ],
+      },
+      { onSuccess: expect.any(Function) },
+    );
     expect(screen.getByText('Vote 2026-03-11')).toBeTruthy();
   });
 
@@ -316,7 +321,7 @@ describe('ProcessAdminPhaseReorder', () => {
     const user = userEvent.setup();
     renderRail();
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
     await user.click(
       await screen.findByRole('button', { name: 'Keep current order' }),
     );
@@ -333,14 +338,17 @@ describe('ProcessAdminPhaseReorder', () => {
     move([second, first, third], second);
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(mutate).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      phases: [second, first, third].map(({ id }) => ({
-        phaseId: id,
-        startDate: undefined,
-        endDate: undefined,
-      })),
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        phases: [second, first, third].map(({ id }) => ({
+          phaseId: id,
+          startDate: undefined,
+          endDate: undefined,
+        })),
+      },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('keeps phases up to the current one and results out of the sortable list', () => {
@@ -366,37 +374,40 @@ describe('ProcessAdminPhaseReorder', () => {
     expect(rowNames()).toEqual(['Collect', 'Vote', 'Review', 'Results']);
     await user.click(screen.getByRole('button', { name: 'Update dates' }));
 
-    expect(mutate).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      phases: [
-        {
-          phaseId: 'row-collect',
-          startDate: at('2026-03-01'),
-          endDate: at('2026-03-10'),
-        },
-        {
-          phaseId: 'row-vote',
-          startDate: at('2026-03-11'),
-          endDate: at('2026-03-25'),
-        },
-        {
-          phaseId: 'row-review',
-          startDate: at('2026-03-26'),
-          endDate: at('2026-03-30'),
-        },
-        {
-          phaseId: 'row-results',
-          startDate: at('2026-03-31'),
-          endDate: at('2026-03-31'),
-        },
-      ],
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        phases: [
+          {
+            phaseId: 'row-collect',
+            startDate: at('2026-03-01'),
+            endDate: at('2026-03-10'),
+          },
+          {
+            phaseId: 'row-vote',
+            startDate: at('2026-03-11'),
+            endDate: at('2026-03-25'),
+          },
+          {
+            phaseId: 'row-review',
+            startDate: at('2026-03-26'),
+            endDate: at('2026-03-30'),
+          },
+          {
+            phaseId: 'row-results',
+            startDate: at('2026-03-31'),
+            endDate: at('2026-03-31'),
+          },
+        ],
+      },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('explains a move when the current phase is missing and writes nothing', async () => {
     renderRail({ currentStateId: 'gone' });
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
 
     const alert = await screen.findByRole('alertdialog');
     expect(alert.textContent).toContain("Phases can't be reordered");
@@ -408,7 +419,7 @@ describe('ProcessAdminPhaseReorder', () => {
     const user = userEvent.setup();
     renderRail({ currentStateId: 'gone' });
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
     await user.click(await screen.findByRole('button', { name: 'Got it' }));
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -417,7 +428,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('closes the dialog without writing when the phases change under it', async () => {
     const { rerenderWith } = renderRail();
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
     await screen.findByRole('dialog');
     rerenderWith([
       { ...collect, endDate: at('2026-03-09') },
@@ -447,7 +458,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('keeps the dialog open when a refetch brings the same phases back', async () => {
     const { rerenderWith } = renderRail();
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
     await screen.findByRole('dialog');
     rerenderWith([{ ...collect }, { ...review }, { ...vote }, { ...results }]);
 
@@ -500,7 +511,7 @@ describe('ProcessAdminPhaseReorder', () => {
     const user = userEvent.setup();
     renderRail();
 
-    move([collect, vote, review], vote);
+    move([vote, review], vote);
     await user.click(
       await screen.findByRole('button', { name: 'Keep current order' }),
     );

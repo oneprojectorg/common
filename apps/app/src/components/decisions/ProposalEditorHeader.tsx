@@ -11,7 +11,7 @@ import { LuArrowLeft, LuCheck, LuUserPlus } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import { LocaleChooser } from '../LocaleChooser';
+import { VisitorLocaleChooser } from '../LocaleChooser';
 import { UserAvatarMenu } from '../SiteHeader';
 import { ReviewNotesButton } from './ReviewNotesButton';
 import { useOptionalReviewNotes } from './ReviewNotesContext';
@@ -127,7 +127,7 @@ export function ProposalEditorHeader({
                 : t('decisions.proposals.submitAction')}
             </Button>
           )}
-          <LocaleChooser />
+          <VisitorLocaleChooser />
           {/* No avatar or login for visitors/anonymous. */}
           {canInteract ? <UserAvatarMenu className="hidden sm:block" /> : null}
         </div>

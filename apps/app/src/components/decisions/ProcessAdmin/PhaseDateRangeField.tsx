@@ -8,20 +8,33 @@ import type { PhaseWindow } from './usePhaseDraft';
 export function PhaseDateRangeField({
   labelId,
   placeholder,
+  endPlaceholder,
+  startPrompt,
+  endPrompt,
+  errorMessage,
   value,
   saved,
   earlierWindows,
   describedBy,
   disabled = false,
+  open,
+  onOpenChange,
   onChange,
 }: {
   labelId: string;
   placeholder: string;
+  endPlaceholder: string;
+  startPrompt: string;
+  endPrompt: string;
+  errorMessage?: string;
   value: PhaseWindow;
   saved: PhaseWindow;
   earlierWindows: PhaseWindow[];
   describedBy?: string;
   disabled?: boolean;
+  /** Leave out to let the picker keep its own open state. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onChange: (value: PhaseWindow) => void;
 }) {
   const start = toCalendarDay(value.startDate);
@@ -31,7 +44,11 @@ export function PhaseDateRangeField({
   const commit = (range: DateRange | undefined) => {
     const from = range?.from;
     const to = range?.to;
-    if (!from || !to) {
+    if (!from) {
+      return;
+    }
+    if (!to) {
+      onChange({ startDate: toStoredStart(from) });
       return;
     }
     // Picking the saved days again restores their stored times, so the window is no longer an edit.
@@ -53,9 +70,15 @@ export function PhaseDateRangeField({
       minDate={firstFree}
       defaultMonth={firstFree}
       placeholder={placeholder}
+      endPlaceholder={endPlaceholder}
+      startPrompt={startPrompt}
+      endPrompt={endPrompt}
+      errorMessage={errorMessage}
       aria-labelledby={labelId}
       aria-describedby={describedBy}
       disabled={disabled}
+      open={open}
+      onOpenChange={onOpenChange}
     />
   );
 }

@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { LuCheck, LuTrash2 } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { DragHandle } from '../Sortable/DragHandle';
@@ -16,6 +15,8 @@ export interface PhaseConfigRowProps {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   /** Override the derived state (defaults to `Boolean(startDate && endDate)`). */
   isConfigured?: boolean;
   notConfiguredLabel?: string;
@@ -42,6 +43,7 @@ export function PhaseConfigRow({
   startDate,
   endDate,
   locale,
+  timeZone,
   isConfigured,
   notConfiguredLabel = 'Not configured yet.',
   actionLabel,
@@ -52,7 +54,6 @@ export function PhaseConfigRow({
   showDragHandle = true,
   className,
 }: PhaseConfigRowProps) {
-  const timeZone = useDisplayTimeZone();
   const hasDates = Boolean(startDate && endDate);
   const configured = isConfigured ?? hasDates;
   const resolvedActionLabel =

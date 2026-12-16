@@ -22,8 +22,8 @@ import { QueryInvalidationSubscriber } from '../components/QueryInvalidationSubs
 import { I18nProvider } from '../lib/i18n';
 import { getLocaleDirection } from '../lib/i18n/config';
 import { getCookieConsentRequired } from '../utils/cookieConsent';
-// Side-effect import: emits the @font-face rules and Latin preloads on every route.
-import './fonts';
+// Importing the module emits the @font-face rules and Latin preloads on every route.
+import { gnuMicr } from './fonts';
 
 export const metadata: Metadata = {
   metadataBase: new URL(OPURLConfig('APP').ENV_URL),
@@ -74,7 +74,7 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
   const dir = getLocaleDirection(locale);
 
   return (
-    <html lang={locale} dir={dir} className="h-full">
+    <html lang={locale} dir={dir} className={`h-full ${gnuMicr.variable}`}>
       <TRPCProvider ssrCookies={ssrCookies}>
         <QueryInvalidationSubscriber />
         <body className="h-full overflow-x-hidden text-base text-foreground antialiased">

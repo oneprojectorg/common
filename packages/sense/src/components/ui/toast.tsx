@@ -108,7 +108,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={cn(
-        'flex h-full items-center gap-1.5 p-4 transition-opacity duration-400 data-behind:opacity-0 data-behind:not-data-expanded:pointer-events-none data-expanded:opacity-100',
+        'flex h-full items-center gap-3 py-3.5 ps-4 pe-3.5 transition-opacity duration-400 data-behind:opacity-0 data-behind:not-data-expanded:pointer-events-none data-expanded:opacity-100',
         className,
       )}
       {...props}
@@ -157,7 +157,7 @@ function ToastAction({
 function ToastClose({
   className,
   children,
-  render = <Button variant="outline" size="icon-xs" />,
+  render = <Button variant="ghost" size="icon-sm" />,
   ...props
 }: ToastPrimitive.Close.Props) {
   return (
@@ -165,12 +165,12 @@ function ToastClose({
       data-slot="toast-close"
       render={render}
       className={cn(
-        "absolute start-0 top-0 z-1 size-5 -translate-x-1/3 -translate-y-1/3 rounded-full bg-popover text-foreground after:absolute after:-inset-1 after:content-[''] rtl:translate-x-1/3",
+        'shrink-0 text-muted-foreground hover:text-foreground',
         className,
       )}
       {...props}
     >
-      {children ?? <LuX className="size-3" aria-hidden="true" />}
+      {children ?? <LuX className="size-4" aria-hidden="true" />}
     </ToastPrimitive.Close>
   );
 }
@@ -200,7 +200,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   return (
     <span
       data-slot="toast-icon"
-      className="-ms-0.75 me-1 flex size-4 shrink-0 items-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+      className="flex size-4 shrink-0 items-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-5"
     >
       {icon}
     </span>
@@ -223,13 +223,13 @@ function ToastList({
       swipeDirection={['down', direction === 'rtl' ? 'left' : 'right']}
     >
       <ToastContent>
-        <ToastClose aria-label={closeLabel} />
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <ToastTitle />
           <ToastDescription />
         </div>
         {toastItem.actionProps ? <ToastAction /> : null}
+        <ToastClose aria-label={closeLabel} />
       </ToastContent>
     </ToastRoot>
   ));

@@ -1,9 +1,10 @@
 'use client';
 
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { trpc } from '@op/api/client';
 import type { Role } from '@op/api/encoders';
 import type { DecisionRolePermissions } from '@op/common';
-import { useDebouncedCallback, useMediaQuery } from '@op/hooks';
+import { useDebouncedCallback } from '@op/hooks';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,7 +43,6 @@ import {
   TableRow,
 } from '@op/sense/Table';
 import { toast } from '@op/sense/Toast';
-import { screens } from '@op/styles/constants';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   LuCheck,
@@ -796,7 +796,7 @@ function RolesTable({
 }) {
   const t = useTranslations();
   const utils = trpc.useUtils();
-  const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
+  const isBelowMd = useIsBelow('md');
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const [roleToEdit, setRoleToEdit] = useState<Role | null>(null);
 
@@ -841,7 +841,7 @@ function RolesTable({
 
   return (
     <>
-      {isMobile ? (
+      {isBelowMd ? (
         <div className="flex flex-col gap-4">
           {roles.map((role) =>
             roleToEdit?.id === role.id ? (

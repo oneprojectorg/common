@@ -2,9 +2,11 @@ import { InngestTestEngine } from '@inngest/test';
 import {
   type SmsProvider,
   confirmPhoneSignupCode,
+  countSmsSegments,
   createConfirmedPhoneAccount,
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
+  formatSmsLanguageMenu,
   getPhoneSignupState,
   getSmsProvider,
   isServerFeatureEnabled,
@@ -18,6 +20,12 @@ vi.mock('@op/common', async () => {
   const { parseProposalCodes } = await vi.importActual<
     Pick<typeof import('@op/common'), 'parseProposalCodes'>
   >('@op/common/src/services/sms/parseProposalCodes');
+  const { formatSmsLanguageMenu } = await vi.importActual<
+    Pick<typeof import('@op/common'), 'formatSmsLanguageMenu'>
+  >('@op/common/src/services/sms/smsLanguageMenu');
+  const { countSmsSegments } = await vi.importActual<
+    Pick<typeof import('@op/common'), 'countSmsSegments'>
+  >('@op/common/src/services/sms/text');
   class ValidationError extends Error {}
   return {
     confirmPhoneSignupCode: vi.fn(),
@@ -30,6 +38,8 @@ vi.mock('@op/common', async () => {
     recordPhoneSignupConsent: vi.fn(),
     requestPhoneSignupCode: vi.fn(),
     PHONE_SIGNUP_REPLY_WINDOW_MINUTES: 10,
+    countSmsSegments,
+    formatSmsLanguageMenu,
     parseProposalCodes,
     parsePhoneNumber: (value: string) => value,
     safeParsePhoneNumber: (value: string) =>
@@ -44,6 +54,7 @@ vi.mock('@op/common', async () => {
   };
 });
 
+import { AUTH_SMS_OTP_LENGTH } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
@@ -52,6 +63,7 @@ import { handleUnknownSmsSignup } from './handleUnknownSmsSignup';
 type SendSms = NonNullable<SmsProvider['sendSms']>;
 
 const FROM = '+15005550006';
+const SIGNUP_CODE = '4829130000'.slice(0, AUTH_SMS_OTP_LENGTH);
 const LINE_PHONE = parsePhoneNumber('+15005550999');
 const LINE = {
   id: 'line-1',
@@ -192,6 +204,99 @@ describe('handleUnknownSmsSignup', () => {
     expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { label: 'the code itself', body: SIGNUP_CODE },
+    { label: 'the code with surrounding spaces', body: ` ${SIGNUP_CODE} ` },
+  ])(
+    'given $label races the finished signup, then it is not forwarded as a command',
+    async ({ body }) => {
+      vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
+      vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
+      const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+      const { result, ctx } = await t.execute({
+        events: [
+          onLine({
+            from: FROM,
+            code: SIGNUP_CODE,
+            body,
+            authUserId: null,
+            messageSid: 'SM-code-racing',
+          }),
+        ],
+      });
+
+      expect(result).toEqual({ message: 'confirmation code, not forwarded' });
+      expect(ctx.step.sendEvent).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { label: 'one digit too many', keyword: null, body: `${SIGNUP_CODE}7` },
+    {
+      label: 'a letter in place of a digit',
+      keyword: null,
+      body: `${SIGNUP_CODE.slice(1)}a`,
+    },
+    { label: 'a keyword', keyword: 'remove' as const, body: SIGNUP_CODE },
+    { label: 'no body', keyword: null, body: null },
+  ])(
+    'given a code-length text with $label in the confirmation gap, then it is still forwarded',
+    async ({ keyword, body }) => {
+      vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
+      vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
+      const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+      const { result } = await t.execute({
+        events: [
+          onLine({
+            from: FROM,
+            keyword,
+            body,
+            authUserId: null,
+            messageSid: 'SM-near-code-racing',
+          }),
+        ],
+        steps: [{ id: 'forward-confirmed-command', handler: () => ({}) }],
+      });
+
+      expect(result).toEqual({ message: 'known number, forwarded' });
+    },
+  );
+
+  it('given a multi-pick text in the confirmation gap, then it is still forwarded', async () => {
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result, ctx } = await t.execute({
+      events: [
+        onLine({
+          from: FROM,
+          code: '105230',
+          body: '105 230',
+          authUserId: null,
+          messageSid: 'SM-picks-racing',
+        }),
+      ],
+      steps: [{ id: 'forward-confirmed-command', handler: () => ({}) }],
+    });
+
+    expect(result).toEqual({ message: 'known number, forwarded' });
+    expect(ctx.step.sendEvent).toHaveBeenCalledWith(
+      'forward-confirmed-command',
+      expect.objectContaining({
+        id: 'sms-inbound-SM-picks-racing-forward',
+        data: expect.objectContaining({
+          from: FROM,
+          body: '105 230',
+          authUserId: 'auth-user-1',
+          code: null,
+        }),
+      }),
+    );
+  });
+
   it('skips a number whose web signup attempt is in its reply window, so the text cannot steal it', async () => {
     vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
     vi.mocked(getPhoneSignupState).mockResolvedValue({
@@ -229,11 +334,32 @@ describe('handleUnknownSmsSignup', () => {
     });
     expect(requestPhoneSignupCode).not.toHaveBeenCalled();
     expect(confirmPhoneSignupCode).not.toHaveBeenCalled();
-    expect(sendSms).toHaveBeenCalledTimes(1);
+    expect(sendSms).toHaveBeenCalledTimes(2);
     const welcome = vi.mocked(sendSms).mock.calls[0]?.[0];
     expect(welcome?.body).toContain('Terms of Service');
     expect(welcome?.body).toContain('STOP');
     expect(welcome?.body).toContain('Text VOTE to register');
+    expect(welcome?.body).not.toContain(formatSmsLanguageMenu('en'));
+    expect(vi.mocked(sendSms).mock.calls[1]?.[0]?.body).toBe(
+      formatSmsLanguageMenu('en'),
+    );
+  });
+
+  it('given the welcome and the menu go as two sends, then together they bill fewer segments than one combined send would', async () => {
+    const sendSms = unknownNumberWithProvider(
+      vi.fn<SendSms>().mockResolvedValue(accepted),
+    );
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    await t.execute({ events: [onLine({ from: FROM })] });
+
+    const welcome = vi.mocked(sendSms).mock.calls[0]?.[0]?.body ?? '';
+    const menu = vi.mocked(sendSms).mock.calls[1]?.[0]?.body ?? '';
+    expect(welcome).not.toBe('');
+    expect(menu).not.toBe('');
+    expect(countSmsSegments(welcome) + countSmsSegments(menu)).toBeLessThan(
+      countSmsSegments(`${welcome}\n${menu}`),
+    );
   });
 
   it('reports sending as unavailable when no Messaging Service is configured', async () => {
@@ -350,7 +476,7 @@ describe('handleUnknownSmsSignup', () => {
       authUserId: 'auth-user-2',
       replayed: false,
     });
-    expect(vi.mocked(sendSms).mock.calls.at(-1)?.[0]?.body).toContain(
+    expect(vi.mocked(sendSms).mock.calls[0]?.[0]?.body).toContain(
       'Text VOTE to register',
     );
     expect(ctx.step.sendEvent).not.toHaveBeenCalled();
@@ -372,7 +498,7 @@ describe('handleUnknownSmsSignup', () => {
       authUserId: 'auth-user-2',
       replayed: true,
     });
-    expect(vi.mocked(sendSms).mock.calls.at(-1)?.[0]?.body).toContain(
+    expect(vi.mocked(sendSms).mock.calls[0]?.[0]?.body).toContain(
       'Text VOTE to register',
     );
     expect(ctx.step.sendEvent).toHaveBeenCalledWith(
@@ -401,7 +527,7 @@ describe('handleUnknownSmsSignup', () => {
       authUserId: 'auth-user-2',
       replayed: true,
     });
-    const welcome = vi.mocked(sendSms).mock.calls.at(-1)?.[0];
+    const welcome = vi.mocked(sendSms).mock.calls[0]?.[0];
     expect(welcome?.body).toContain('Terms of Service');
     expect(welcome?.body).not.toContain('Text VOTE to register');
     expect(ctx.step.sendEvent).toHaveBeenCalledWith(
@@ -459,8 +585,12 @@ describe('handleUnknownSmsSignup', () => {
       authUserId: 'auth-user-2',
       replayed: false,
     });
-    expect(vi.mocked(sendSms).mock.calls.at(-1)?.[0]?.body).toContain(
+    expect(sendSms).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(sendSms).mock.calls[0]?.[0]?.body).toContain(
       'Text VOTE to register',
+    );
+    expect(vi.mocked(sendSms).mock.calls[0]?.[0]?.body).not.toContain(
+      formatSmsLanguageMenu('en'),
     );
     expect(ctx.step.sendEvent).not.toHaveBeenCalled();
   });
@@ -492,7 +622,7 @@ describe('handleUnknownSmsSignup', () => {
     });
     expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
     expect(recordPhoneSignupConsent).not.toHaveBeenCalled();
-    expect(sendSms).toHaveBeenCalledTimes(2);
+    expect(sendSms).toHaveBeenCalledTimes(3);
   });
 
   it('given a parked run, when GoTrue refuses to send the code, then the signup aborts without texting', async () => {

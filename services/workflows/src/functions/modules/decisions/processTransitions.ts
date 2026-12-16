@@ -1,4 +1,8 @@
-import { processDecisionsTransitions } from '@op/common';
+import { flushAnalytics } from '@op/analytics';
+import {
+  completeEndedDecisions,
+  processDecisionsTransitions,
+} from '@op/common';
 import { inngest } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -16,7 +20,14 @@ export const processTransitions = inngest.createFunction(
   { cron: '0 0 * * *' },
   async ({ step }) => {
     const result = await step.run('process-phase-transitions', async () => {
-      return await processDecisionsTransitions();
+      try {
+        return await processDecisionsTransitions();
+      } finally {
+        // Send the phase events before the step ends, even when it fails.
+        await flushAnalytics().catch((error) => {
+          logger.error('Failed to flush analytics events', { error });
+        });
+      }
     });
 
     if (result.failed > 0) {
@@ -27,10 +38,25 @@ export const processTransitions = inngest.createFunction(
       });
     }
 
+    const completion = await step.run('complete-ended-decisions', async () => {
+      return await completeEndedDecisions();
+    });
+
+    if (completion.failed > 0) {
+      logger.error('Some ended decisions failed to complete', {
+        completed: completion.completed,
+        failed: completion.failed,
+        errors: completion.errors,
+      });
+    }
+
     return {
       processed: result.processed,
       failed: result.failed,
       errors: result.errors,
+      completedDecisions: completion.completed,
+      completionFailed: completion.failed,
+      completionErrors: completion.errors,
     };
   },
 );

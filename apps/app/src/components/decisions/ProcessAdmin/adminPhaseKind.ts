@@ -4,9 +4,8 @@ import {
   getPhaseIndex,
   getPresetRules,
   isDevelopPhase,
-  isReviewPhase,
   isSubmitPhase,
-  isVotingPhase,
+  resolvePhaseKind,
 } from '@op/common/client';
 
 import type { ProcessAdminStatus } from './processAdminStatus';
@@ -21,6 +20,9 @@ const ADD_PHASE_KINDS = [
 
 export type AdminPhaseKind = (typeof ADD_PHASE_KINDS)[number];
 
+/** Stands for the develop placeholder where a phase's stored id is expected. */
+export const DEVELOP_PLACEHOLDER_ID = 'develop-placeholder';
+
 type PhaseRules = NonNullable<DecisionPhase['rules']>;
 
 const PRESET_BY_KIND: Record<AdminPhaseKind, PhaseRulesPreset> = {
@@ -31,22 +33,19 @@ const PRESET_BY_KIND: Record<AdminPhaseKind, PhaseRulesPreset> = {
   Results: 'results',
 };
 
+const KIND_BY_PRESET: Record<PhaseRulesPreset, AdminPhaseKind> = {
+  submissions: 'Collect',
+  review: 'Review',
+  develop: 'Develop',
+  voting: 'Vote',
+  results: 'Results',
+};
+
 export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
-  if (isReviewPhase(phase)) {
-    return 'Review';
-  }
-  if (isSubmitPhase(phase)) {
-    return 'Collect';
-  }
-  if (isDevelopPhase(phase)) {
-    return 'Develop';
-  }
-  if (isVotingPhase(phase)) {
-    return 'Vote';
-  }
-  return 'Results';
+  return KIND_BY_PRESET[resolvePhaseKind(phase)];
 }
 
+/** Submissions and Results return only for a process that lacks one, such as an older blank process. */
 export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {
@@ -88,7 +87,10 @@ export function isPhaseKindBlocked(
   phases: DecisionPhase[],
   kind: AdminPhaseKind,
 ): boolean {
-  return kind === 'Develop' && !phases.some(isSubmitPhase);
+  return (
+    kind === 'Develop' &&
+    !hasSubmitPhaseBefore(phases, getNewPhaseIndex(phases))
+  );
 }
 
 export function getPhaseKindRules(kind: AdminPhaseKind): PhaseRules {
@@ -99,4 +101,90 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
   const last = phases.at(-1);
 
   return last !== undefined && getAdminPhaseKind(last) === 'Results';
+}
+
+export type PhaseDeleteBlock =
+  | { reason: 'results' | 'onlyPhase' | 'started' | 'finished' }
+  | { reason: 'developSource'; dependents: DecisionPhase[] };
+
+export function getPhaseDeleteBlock({
+  status,
+  phases,
+  index,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  index: number;
+  currentStateId: string | null | undefined;
+}): PhaseDeleteBlock | null {
+  if (status !== 'draft' && status !== 'live') {
+    return { reason: 'finished' };
+  }
+  if (index === phases.length - 1 && endsWithResults(phases)) {
+    return { reason: 'results' };
+  }
+  if (phases.length <= 1) {
+    return { reason: 'onlyPhase' };
+  }
+  if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
+    return { reason: 'started' };
+  }
+  const dependents = getPhasesLosingSource(phases, index);
+
+  return dependents.length > 0 ? { reason: 'developSource', dependents } : null;
+}
+
+export function getPhasesLosingSource(
+  phases: DecisionPhase[],
+  index: number,
+): DecisionPhase[] {
+  const deleted = phases[index];
+  if (!deleted || !isSubmitPhase(deleted)) {
+    return [];
+  }
+  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
+
+  return remaining.filter(
+    (phase, position) =>
+      position >= index &&
+      isDevelopPhase(phase) &&
+      !hasSubmitPhaseBefore(remaining, position),
+  );
+}
+
+function hasSubmitPhaseBefore(phases: DecisionPhase[], index: number): boolean {
+  return phases.slice(0, index).some(isSubmitPhase);
+}
+
+export function isPastPhase({
+  status,
+  phases,
+  index,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  index: number;
+  currentStateId: string | null | undefined;
+}): boolean {
+  return index < getCurrentPhaseIndex({ status, phases, currentStateId });
+}
+
+/** -1 before the process starts; a current phase missing from the list counts as past every phase. */
+function getCurrentPhaseIndex({
+  status,
+  phases,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  currentStateId: string | null | undefined;
+}): number {
+  if (status === 'draft' || !currentStateId) {
+    return -1;
+  }
+  const currentIndex = getPhaseIndex({ phases }, currentStateId);
+
+  return currentIndex === -1 ? phases.length : currentIndex;
 }

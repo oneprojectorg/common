@@ -328,13 +328,19 @@ export function RubricEditorContent({
 
   const overallRecommendationEnabled = hasOverallRecommendation(template);
 
-  const handleOverallRecommendationToggle = useCallback((enabled: boolean) => {
-    setTemplate((prev) =>
-      enabled
-        ? enableOverallRecommendation(prev)
-        : disableOverallRecommendation(prev),
-    );
-  }, []);
+  const handleOverallRecommendationToggle = useCallback(
+    (enabled: boolean) => {
+      setTemplate((prev) =>
+        enabled
+          ? enableOverallRecommendation(
+              prev,
+              t('decisions.processBuilder.overallRecommendationLabel'),
+            )
+          : disableOverallRecommendation(prev),
+      );
+    },
+    [t],
+  );
 
   return (
     <div className="flex h-full flex-col">

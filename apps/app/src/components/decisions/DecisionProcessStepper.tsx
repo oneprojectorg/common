@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
+import type { DevelopPlaceholderState } from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
 export function DecisionProcessStepper({
@@ -15,12 +16,15 @@ export function DecisionProcessStepper({
   currentStateId,
   instanceId,
   isAdmin,
+  developPlaceholder,
   className = '',
 }: {
   phases: ProcessPhase[];
   currentStateId: string;
   instanceId: string;
   isAdmin?: boolean;
+  /** Names the skipped placeholder in the advance confirmation. Omit when the process has none. */
+  developPlaceholder?: DevelopPlaceholderState | null;
   className?: string;
 }) {
   const locale = useLocale();
@@ -64,6 +68,7 @@ export function DecisionProcessStepper({
     currentPhaseName,
     nextPhaseName,
     currentPhaseEndDate,
+    developPlaceholder,
   });
 
   const transformedPhases: Phase[] = useMemo(
@@ -104,6 +109,7 @@ export function DecisionProcessStepper({
         currentPhaseId={currentStateId}
         className={className}
         locale={locale}
+        timeZone="UTC"
         onTransition={isAdmin ? requestAdvance : undefined}
       />
       {advanceConfirm}

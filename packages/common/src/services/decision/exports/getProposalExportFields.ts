@@ -1,5 +1,6 @@
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import { getSchemaFieldTitle } from '../proposalDataSchema';
+import { templateCollectsLocationNote } from '../templateLocation';
 import type { ProposalTemplateSchema } from '../types';
 
 export type ProposalExportFixedFieldType =
@@ -49,8 +50,9 @@ export const PROPOSAL_EXPORT_FIXED_FIELDS = [
     label: 'Address',
     listed: true,
     type: 'location',
-    companions: ['latitude', 'longitude'],
+    companions: ['locationNote', 'latitude', 'longitude'],
   },
+  { key: 'locationNote', label: 'Location Note', listed: false },
   { key: 'latitude', label: 'Latitude', listed: false },
   { key: 'longitude', label: 'Longitude', listed: false },
   { key: 'status', label: 'Status', listed: true, type: 'setByCommon' },
@@ -99,15 +101,25 @@ export function getTemplateFieldKey(fieldKey: string): string | undefined {
 export function getProposalExportFields(
   proposalTemplate: ProposalTemplateSchema | null | undefined,
 ): ProposalExportField[] {
-  const usedLabels = new Set<string>(
-    PROPOSAL_EXPORT_FIXED_FIELDS.map(({ label }) => label),
-  );
+  const fixedFields = getProposalExportFixedFields([proposalTemplate]);
+  const usedLabels = new Set<string>(fixedFields.map(({ label }) => label));
 
   return [
-    ...PROPOSAL_EXPORT_FIXED_FIELDS,
+    ...fixedFields,
     ...getCustomFields({ proposalTemplate, usedLabels }),
     ...PROPOSAL_EXPORT_LINK_FIELDS,
   ];
+}
+
+export function getProposalExportFixedFields(
+  proposalTemplates: (ProposalTemplateSchema | null | undefined)[],
+): ProposalExportField[] {
+  if (proposalTemplates.some(templateCollectsLocationNote)) {
+    return [...PROPOSAL_EXPORT_FIXED_FIELDS];
+  }
+  return PROPOSAL_EXPORT_FIXED_FIELDS.filter(
+    ({ key }) => key !== 'locationNote',
+  );
 }
 
 export function claimUniqueHeader({

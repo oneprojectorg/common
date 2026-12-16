@@ -6,7 +6,7 @@ import {
   proposalCategories,
   proposals,
 } from '@op/db/schema';
-import { type NormalizedRole, checkPermission, permission } from 'access-zones';
+import { type RoleOrGrant, checkPermission, permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import {
@@ -48,7 +48,7 @@ export interface ProposalListScope {
   instance: InstanceWithPhases<InstanceScopeRow>;
   currentProfileId: string | undefined;
   canManageProposals: boolean;
-  profileRoles: NormalizedRole[];
+  profileRoles: RoleOrGrant[];
   /**
    * True when the resolved scope can't match any proposal (unreached phase or
    * an empty category). Callers should short-circuit to an empty result.
@@ -282,7 +282,7 @@ export const resolveProposalListScope = async ({
   // only on the instance row (already fetched), so there's no ordering
   // dependency — the auth check still throws on failure, just slightly later.
   const accessPromise: Promise<{
-    profileRoles: NormalizedRole[];
+    profileRoles: RoleOrGrant[];
     canManageProposals: boolean;
   }> = (async () => {
     if (skipAccessCheck) {

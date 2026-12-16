@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { analyzeError, useConnectionStatus } from '@/utils/connectionErrors';
 import { trackUserInvited } from '@/utils/inviteAnalytics';
@@ -26,21 +25,23 @@ import { InviteNewOrganization } from './InviteNewOrganization';
 import { InviteToExistingOrganization } from './InviteToExistingOrganization';
 import { isValidEmail, parseEmails } from './emailUtils';
 import { useAdminOrganizations } from './useAdminOrganizations';
+import { useCanInviteNewOrganizations } from './useCanInviteNewOrganizations';
 
 type InviteTab = 'existing' | 'new';
 
 /**
  * Invite people to Common — either to an organization the viewer administers or
  * as a brand new organization. Purely controlled: the opener lives with the
- * caller (today the header's Create menu, which only renders it while the
- * active profile is an organization).
+ * caller, which picks the tab each opening starts on.
  */
 export const InviteUserModal = ({
   isOpen: isModalOpen,
   onOpenChange: setIsModalOpen,
+  initialTab = 'existing',
 }: {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  initialTab?: InviteTab;
 }) => {
   const [emails, setEmails] = useState('');
   const [emailBadges, setEmailBadges] = useState<string[]>([]);
@@ -50,15 +51,16 @@ export const InviteUserModal = ({
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [lastInvitedEmail, setLastInvitedEmail] = useState('');
   const [invitedCount, setInvitedCount] = useState(0);
-  const [activeTab, setActiveTab] = useState<InviteTab>('existing');
+  const [invitedOrganizationId, setInvitedOrganizationId] = useState<
+    string | undefined
+  >();
+  const [activeTab, setActiveTab] = useState<InviteTab>(initialTab);
   const t = useTranslations();
   const { user } = useRequiredUser();
   const isOnline = useConnectionStatus();
   const organizationItems = useAdminOrganizations();
 
-  const inviteUserEnabled =
-    useFeatureFlag('invite_admin_user') ||
-    user.currentOrganization?.networkOrganization;
+  const inviteUserEnabled = useCanInviteNewOrganizations();
 
   // Follow the profile switcher. This modal stays mounted across a switch, so
   // initialising only when empty left the previous org's id in state, and that
@@ -66,6 +68,8 @@ export const InviteUserModal = ({
   useEffect(() => {
     setSelectedOrganization(user.currentOrganization?.id ?? '');
   }, [user.currentOrganization?.id]);
+
+  const tab = inviteUserEnabled ? activeTab : 'existing';
 
   const collectEmails = () => [...emailBadges, ...parseEmails(emails).emails];
 
@@ -98,16 +102,23 @@ export const InviteUserModal = ({
         });
       }
 
-      handleInviteSuccess(result.details?.successful ?? []);
+      handleInviteSuccess(
+        result.details?.successful ?? [],
+        variables.organizationId,
+      );
     },
     onError: (error) => {
       handleInviteError(error, t('org.inviteSendError'));
     },
   });
 
-  const handleInviteSuccess = (invitedEmails: string[]) => {
+  const handleInviteSuccess = (
+    invitedEmails: string[],
+    organizationId: string | undefined,
+  ) => {
     setLastInvitedEmail(invitedEmails[0] ?? '');
     setInvitedCount(invitedEmails.length);
+    setInvitedOrganizationId(organizationId);
 
     setEmails('');
     setEmailBadges([]);
@@ -144,7 +155,7 @@ export const InviteUserModal = ({
     }
 
     inviteUser.mutate(
-      activeTab === 'new'
+      tab === 'new'
         ? {
             emails: recipients,
             ...(personalMessage ? { personalMessage } : {}),
@@ -194,67 +205,75 @@ export const InviteUserModal = ({
   // empty id fails the input schema and surfaces as a raw validation error.
   const canSend =
     (emails.trim().length > 0 || emailBadges.length > 0) &&
-    (activeTab === 'new' || Boolean(selectedOrganization && selectedRoleId));
+    (tab === 'new' || Boolean(selectedOrganization && selectedRoleId));
+
+  const addToMyOrganization = (
+    <Suspense
+      fallback={
+        <div className="animate-pulse">{t('org.inviteRolesLoading')}</div>
+      }
+    >
+      <InviteToExistingOrganization
+        emails={emails}
+        setEmails={setEmails}
+        emailBadges={emailBadges}
+        setEmailBadges={setEmailBadges}
+        selectedRoleId={selectedRoleId}
+        setSelectedRoleId={setSelectedRoleId}
+        selectedOrganization={selectedOrganization}
+        setSelectedOrganization={setSelectedOrganization}
+      />
+    </Suspense>
+  );
 
   return (
     <>
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActiveTab(initialTab);
+          }
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t('org.inviteTitle')}</DialogTitle>
           </DialogHeader>
           <ErrorBoundary>
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-scroll p-6">
-              <Tabs
-                value={activeTab}
-                onValueChange={(value) => {
-                  if (value === 'existing' || value === 'new') {
-                    setActiveTab(value);
-                  }
-                }}
-              >
-                {/* Negative margin + matching padding let the tab strip scroll
-                    edge to edge inside the padded dialog; the rule is sticky so
-                    it stays full width as the strip scrolls under it. */}
-                <div className="-mx-6 mb-2 no-scrollbar min-w-full overflow-x-scroll px-6">
-                  <TabsList
-                    variant="line"
-                    aria-label={t('org.inviteOptionsLabel')}
-                  >
-                    <TabsTrigger value="existing">
-                      {t('org.inviteToMyOrgTab')}
-                    </TabsTrigger>
-                    {inviteUserEnabled ? (
+              {inviteUserEnabled ? (
+                <Tabs
+                  value={tab}
+                  onValueChange={(value) => {
+                    if (value === 'existing' || value === 'new') {
+                      setActiveTab(value);
+                    }
+                  }}
+                >
+                  {/* Negative margin + matching padding let the tab strip scroll
+                      edge to edge inside the padded dialog; the rule is sticky so
+                      it stays full width as the strip scrolls under it. */}
+                  <div className="-mx-6 mb-2 no-scrollbar min-w-full overflow-x-scroll px-6">
+                    <TabsList
+                      variant="line"
+                      aria-label={t('org.inviteOptionsLabel')}
+                    >
+                      <TabsTrigger value="existing">
+                        {t('org.inviteToMyOrgTab')}
+                      </TabsTrigger>
                       <TabsTrigger value="new">
                         {t('org.inviteNewOrgTab')}
                       </TabsTrigger>
-                    ) : null}
-                  </TabsList>
-                  <hr className="sticky start-0" />
-                </div>
+                    </TabsList>
+                    <hr className="sticky start-0" />
+                  </div>
 
-                <TabsContent value="existing">
-                  <Suspense
-                    fallback={
-                      <div className="animate-pulse">
-                        {t('org.inviteRolesLoading')}
-                      </div>
-                    }
-                  >
-                    <InviteToExistingOrganization
-                      emails={emails}
-                      setEmails={setEmails}
-                      emailBadges={emailBadges}
-                      setEmailBadges={setEmailBadges}
-                      selectedRoleId={selectedRoleId}
-                      setSelectedRoleId={setSelectedRoleId}
-                      selectedOrganization={selectedOrganization}
-                      setSelectedOrganization={setSelectedOrganization}
-                    />
-                  </Suspense>
-                </TabsContent>
+                  <TabsContent value="existing">
+                    {addToMyOrganization}
+                  </TabsContent>
 
-                {inviteUserEnabled ? (
                   <TabsContent value="new">
                     <InviteNewOrganization
                       emails={emails}
@@ -265,8 +284,10 @@ export const InviteUserModal = ({
                       setPersonalMessage={setPersonalMessage}
                     />
                   </TabsContent>
-                ) : null}
-              </Tabs>
+                </Tabs>
+              ) : (
+                addToMyOrganization
+              )}
             </div>
             <DialogFooter>
               <Button
@@ -285,7 +306,10 @@ export const InviteUserModal = ({
 
       <InviteSuccessModal
         isOpen={isSuccessModalOpen}
-        onClose={() => setIsSuccessModalOpen(false)}
+        onClose={() => {
+          setActiveTab(initialTab);
+          setIsSuccessModalOpen(false);
+        }}
         onInviteMore={() => {
           setIsSuccessModalOpen(false);
           setIsModalOpen(true);
@@ -295,9 +319,9 @@ export const InviteUserModal = ({
         // The org actually invited to, which since the select lists every
         // organization the viewer administers is not necessarily the active one.
         organizationName={
-          (activeTab === 'existing'
+          (invitedOrganizationId
             ? organizationItems.find(
-                (item) => item.value === selectedOrganization,
+                (item) => item.value === invitedOrganizationId,
               )?.label
             : undefined) || 'Common'
         }

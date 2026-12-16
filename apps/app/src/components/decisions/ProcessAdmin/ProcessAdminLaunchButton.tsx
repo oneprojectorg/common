@@ -2,13 +2,19 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
-import { type ProposalTemplateSchema, isPhaseReady } from '@op/common/client';
+import {
+  type ProposalTemplateSchema,
+  getInstanceProcessNoun,
+  hasAboutText,
+  isPhaseReady,
+} from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAboutDraft } from './AboutDraftContext';
 import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 
@@ -40,8 +46,16 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
     processInstanceId: instance.id,
     phases: instance.phases.slice(0, 1),
   });
-  const blocker = getLaunchBlocker({ instance, proposalForms });
-  const hint = blocker === null ? null : t(blocker);
+  const aboutDraft = useAboutDraft();
+  const blocker = getLaunchBlocker({
+    instance,
+    proposalForms,
+    aboutHasText: aboutDraft.hasText,
+  });
+  const hint =
+    blocker === 'launchBlockedNoDescription'
+      ? t(blocker, { section: t('aboutHeading') })
+      : blocker && t(blocker);
 
   if (hint !== null && isDialogOpen) {
     setIsDialogOpen(false);
@@ -51,12 +65,26 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
     <>
       <LaunchTrigger
         hint={hint}
-        onLaunch={hint === null ? () => setIsDialogOpen(true) : undefined}
+        onLaunch={
+          hint === null
+            ? () => {
+                aboutDraft.flushRef.current?.();
+                setIsDialogOpen(true);
+              }
+            : undefined
+        }
       />
       <ProcessAdminLaunchDialog
         slug={slug}
         instanceId={instance.id}
         isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
+        expectedParticipants={
+          instance.instanceData.config?.expectedParticipants ?? null
+        }
+        expectedProposals={
+          instance.instanceData.config?.expectedProposals ?? null
+        }
+        noun={getInstanceProcessNoun(instance.instanceData)}
         isOpen={isDialogOpen}
         onOpenChange={setIsDialogOpen}
       />
@@ -103,23 +131,33 @@ function LaunchTrigger({
 }
 
 function getLaunchBlocker({
-  instance: { phases, instanceData },
+  instance: { phases, instanceData, description },
   proposalForms,
+  aboutHasText,
 }: {
   instance: ProcessInstanceWithPhases;
   proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
-}): 'launchBlockedNoPhases' | 'launchBlockedFirstPhase' | null {
+  aboutHasText?: boolean;
+}) {
   const [firstPhase] = phases;
 
   if (!firstPhase) {
     return 'launchBlockedNoPhases';
   }
 
-  return isPhaseReady({
-    phase: firstPhase,
-    decision: instanceData,
-    proposalForm: proposalForms.get(firstPhase.phaseId),
-  })
-    ? null
-    : 'launchBlockedFirstPhase';
+  if (
+    !isPhaseReady({
+      phase: firstPhase,
+      decision: instanceData,
+      proposalForm: proposalForms.get(firstPhase.phaseId),
+    })
+  ) {
+    return 'launchBlockedFirstPhase';
+  }
+
+  const hasAbout =
+    aboutHasText ??
+    hasAboutText({ body: instanceData.overview?.body, description });
+
+  return hasAbout ? null : 'launchBlockedNoDescription';
 }

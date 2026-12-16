@@ -1,7 +1,6 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import { SYSTEM_FIELD_KEYS } from '@op/common/client';
 import type {
   ProposalTemplateSchema,
   XFormatPropertySchema,
@@ -29,11 +28,13 @@ import {
   addField as addFieldToTemplate,
   changeFieldType,
   createDefaultTemplate,
+  createFieldId,
   ensureLockedFields,
+  getEditableFields,
+  getFieldIdForType,
   getField,
   getFieldErrors,
   getFieldSchema,
-  getFields,
   removeField as removeFieldFromTemplate,
   renameField,
   reorderFields as reorderTemplateFields,
@@ -150,10 +151,7 @@ export function TemplateEditorContent({
 
   // Derive field views from the template, excluding locked system fields
   // that are always rendered separately above the sortable list.
-  const fields = useMemo(
-    () => getFields(template).filter((f) => !SYSTEM_FIELD_KEYS.has(f.id)),
-    [template],
-  );
+  const fields = useMemo(() => getEditableFields(template), [template]);
 
   // Location is single-instance: it lives at a fixed key, so a second one
   // would overwrite the first. Once the template has one, every other card
@@ -495,28 +493,6 @@ export function TemplateEditorContent({
 
 /** Stable identity so a card without disabled types doesn't re-render. */
 const EMPTY_FIELD_TYPES: FieldType[] = [];
-
-function createFieldId(): string {
-  return crypto.randomUUID().slice(0, 8);
-}
-
-/**
- * The property key a field must use once it is a given type.
- *
- * A field becoming a location takes `LOCATION_FIELD_KEY`, and one leaving the
- * type hands it back and gets a fresh id. The CSV export addresses the
- * location field by that literal key rather than by its x-format — see
- * `renameField` for what breaks in each direction if the key doesn't follow.
- */
-function getFieldIdForType(fieldId: string, type: FieldType): string {
-  if (type === 'location') {
-    return LOCATION_FIELD_KEY;
-  }
-  if (fieldId === LOCATION_FIELD_KEY) {
-    return createFieldId();
-  }
-  return fieldId;
-}
 
 function renameInSet(
   ids: Set<string>,

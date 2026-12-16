@@ -1,5 +1,6 @@
 import { ValidationError } from '../../utils';
 import { getPresetRules } from './getPresetRules';
+import { PROCESS_TYPES } from './schemas/createInstance';
 import type {
   CreateInstanceInput,
   InstancePhaseInput,
@@ -31,11 +32,15 @@ const PIPELINE_BY_KIND: Record<PhaseKind, SelectionPipeline | undefined> = {
   results: undefined,
 };
 
+type PhaseStepInput = InstancePhaseInput & { kind: PhaseKind };
+
+/** Leaves out every develop step: it is not a phase. */
 export function composeInstanceTemplate(
   draft: CreateInstanceInput,
 ): DecisionSchemaDefinition {
-  const last = draft.phases.length - 1;
-  const [head, ...tail] = withUniqueIds(draft.phases).map((phase, index) =>
+  const phases = draft.phases.filter(isPhaseStep);
+  const last = phases.length - 1;
+  const [head, ...tail] = withUniqueIds(phases).map((phase, index) =>
     composePhase({ ...phase, isLast: index === last }),
   );
 
@@ -70,6 +75,11 @@ export const composedTemplateId = ({
   type,
 }: Pick<CreateInstanceInput, 'type'>): string => `composed:${type}`;
 
+export const parseComposedTemplateType = (
+  templateId: unknown,
+): ProcessType | undefined =>
+  PROCESS_TYPES.find((type) => composedTemplateId({ type }) === templateId);
+
 function processLevel(draft: CreateInstanceInput) {
   const config: ProcessConfig = { hideBudget: draft.type === 'other' };
 
@@ -86,7 +96,7 @@ function composePhase({
   name,
   id,
   isLast,
-}: InstancePhaseInput & { id: string; isLast: boolean }): PhaseDefinition {
+}: PhaseStepInput & { id: string; isLast: boolean }): PhaseDefinition {
   const selectionPipeline = PIPELINE_BY_KIND[kind];
 
   return {
@@ -100,8 +110,8 @@ function composePhase({
 
 // A kind can repeat (ideas, then built-up proposals), and ids must not.
 function withUniqueIds(
-  phases: readonly InstancePhaseInput[],
-): Array<InstancePhaseInput & { id: string }> {
+  phases: readonly PhaseStepInput[],
+): Array<PhaseStepInput & { id: string }> {
   const seen = new Map<PhaseKind, number>();
 
   return phases.map((phase) => {
@@ -113,4 +123,8 @@ function withUniqueIds(
       id: count === 1 ? phase.kind : `${phase.kind}-${count}`,
     };
   });
+}
+
+function isPhaseStep(step: InstancePhaseInput): step is PhaseStepInput {
+  return step.kind !== 'develop';
 }

@@ -1,6 +1,15 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import {
+  randomCaseArbitrary,
+  smsArgumentArbitrary,
+  smsCarrierTerminatorsArbitrary,
+  smsCarrierWordArbitrary,
+  smsWhitespaceArbitrary,
+} from '../../../testing/arbitraries';
 import { parseCarrierKeyword } from './parseCarrierKeyword';
+import { parseSmsCommand } from './parseSmsCommand';
 
 describe('parseCarrierKeyword', () => {
   it.each([
@@ -51,5 +60,51 @@ describe('parseCarrierKeyword', () => {
     'please stop',
   ])('given %j, when parsed, then it is not a carrier keyword', (body) => {
     expect(parseCarrierKeyword(body)).toBeNull();
+  });
+});
+
+describe('parseCarrierKeyword properties', () => {
+  const casedCarrierWordArbitrary = smsCarrierWordArbitrary.chain(
+    ({ type, word }) =>
+      fc.record({ type: fc.constant(type), cased: randomCaseArbitrary(word) }),
+  );
+
+  it('reads a carrier word in any case, padding and closing marks', () => {
+    fc.assert(
+      fc.property(
+        casedCarrierWordArbitrary,
+        smsCarrierTerminatorsArbitrary,
+        smsWhitespaceArbitrary,
+        ({ type, cased }, terminators, padding) => {
+          expect(
+            parseCarrierKeyword(`${padding}${cased}${terminators}${padding}`),
+          ).toBe(type);
+        },
+      ),
+    );
+  });
+
+  it('reads no carrier keyword when more words follow the carrier word', () => {
+    fc.assert(
+      fc.property(
+        casedCarrierWordArbitrary,
+        smsArgumentArbitrary,
+        ({ cased }, words) => {
+          expect(parseCarrierKeyword(`${cased} ${words}`)).toBeNull();
+        },
+      ),
+    );
+  });
+
+  it('never reads a carrier word as an SMS command', () => {
+    fc.assert(
+      fc.property(
+        casedCarrierWordArbitrary,
+        smsCarrierTerminatorsArbitrary,
+        ({ cased }, terminators) => {
+          expect(parseSmsCommand(`${cased}${terminators}`).keyword).toBeNull();
+        },
+      ),
+    );
   });
 });

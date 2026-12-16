@@ -6,9 +6,10 @@ import {
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { ProcessPhaseFormSchemaType, ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { loadPhaseFormLinks } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -115,10 +116,22 @@ describe.concurrent('createInstance', () => {
         schema: DEFAULT_PROPOSAL_FORM,
       }),
     ]);
-    expect(rows.map(({ data }) => data.formSchemaId)).toEqual([
+    expect(rows.map(({ formSchemas }) => formSchemas[0]?.id)).toEqual([
       forms[0]?.id,
       undefined,
       undefined,
+    ]);
+    expect(
+      await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
+    ).toEqual([
+      [
+        {
+          formSchemaId: forms[0]?.id,
+          type: ProcessPhaseFormSchemaType.PROPOSAL,
+        },
+      ],
+      [],
+      [],
     ]);
   });
 
@@ -137,13 +150,14 @@ describe.concurrent('createInstance', () => {
     testData.trackProfileForCleanup(result.id);
     const instanceId = result.processInstance.id;
     const [submissions] = await loadPhaseRows(instanceId);
-    const formSchemaId = submissions?.data.formSchemaId;
+    const formSchemaId = submissions?.formSchemas[0]?.id;
     if (!submissions || !formSchemaId) {
       throw new Error('The submissions phase has no form row');
     }
 
     await caller.decision.updateDecisionInstance({
       instanceId,
+      description: 'A grant round for neighbourhood projects',
       status: ProcessStatus.PUBLISHED,
     });
     const proposal = await testData.createProposal({

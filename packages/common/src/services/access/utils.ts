@@ -1,4 +1,4 @@
-import { NormalizedRole } from 'access-zones';
+import type { AccessGrant, NormalizedRole } from 'access-zones';
 
 // Manual type definitions to work around Zod 3->4 upgrade incompatibility
 type AccessZone = {
@@ -137,3 +137,28 @@ export const getNormalizedRoles = (
       access,
     };
   });
+
+type DirectZonePermission = {
+  permission: number;
+  accessZone: Pick<AccessZone, 'name'>;
+};
+
+/**
+ * Folds a member's direct permission rows into at most one grant. A grant is
+ * not a role: it has no id and no name.
+ */
+export const getNormalizedDirectPermissions = (
+  zonePermissions: DirectZonePermission[],
+): AccessGrant[] => {
+  const access: Record<string, number> = {};
+
+  for (const zonePermission of zonePermissions) {
+    if (zonePermission.permission === 0) {
+      continue;
+    }
+    const zoneName = zonePermission.accessZone.name;
+    access[zoneName] = (access[zoneName] ?? 0) | zonePermission.permission;
+  }
+
+  return Object.keys(access).length === 0 ? [] : [{ access }];
+};

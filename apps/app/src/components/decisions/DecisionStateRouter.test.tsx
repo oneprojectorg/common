@@ -55,6 +55,14 @@ vi.mock('./pages/ResultsPage', () => ({
     <div>results page showing {display}</div>
   ),
 }));
+vi.mock('./pages/VotingPage', () => ({
+  VotingPage: () => <div>voting page</div>,
+}));
+vi.mock('./PaperBallot/PaperBallotsProvider', () => ({
+  PaperBallotsProvider: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="paper-ballots">{children}</div>
+  ),
+}));
 vi.mock('./pages/FinalPhaseManualSelectionPage', () => ({
   FinalPhaseManualSelectionPage: () => <div>final selection page</div>,
 }));
@@ -91,6 +99,11 @@ const votePhase: Phase = {
   phaseId: 'vote',
   name: 'Vote',
   rules: { voting: { submit: true } },
+};
+
+const paperBallotVotePhase: Phase = {
+  ...votePhase,
+  rules: { voting: { submit: true, externalBallots: true } },
 };
 
 const resultsPhase: Phase = {
@@ -247,5 +260,40 @@ describe('DecisionStateRouter', () => {
       selectionsAreConfirmed: true,
     });
     expect(screen.getByText('results page showing titles')).toBeTruthy();
+  });
+
+  it('gives an admin paper ballots when the voting phase allows external ballots', () => {
+    renderRouter({
+      phases: [paperBallotVotePhase, resultsPhase],
+      currentStateId: 'vote',
+      access: { admin: true },
+      selectionsAreConfirmed: true,
+    });
+
+    expect(screen.getByTestId('paper-ballots').textContent).toBe('voting page');
+  });
+
+  it('gives an admin no paper ballots when the voting phase does not allow them', () => {
+    renderRouter({
+      phases: [votePhase, resultsPhase],
+      currentStateId: 'vote',
+      access: { admin: true },
+      selectionsAreConfirmed: true,
+    });
+
+    expect(screen.getByText('voting page')).toBeTruthy();
+    expect(screen.queryByTestId('paper-ballots')).toBeNull();
+  });
+
+  it('gives a voter no paper ballots', () => {
+    renderRouter({
+      phases: [paperBallotVotePhase, resultsPhase],
+      currentStateId: 'vote',
+      access: { vote: true },
+      selectionsAreConfirmed: true,
+    });
+
+    expect(screen.getByText('voting page')).toBeTruthy();
+    expect(screen.queryByTestId('paper-ballots')).toBeNull();
   });
 });

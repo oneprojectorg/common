@@ -12,6 +12,7 @@ export default {
           ...commonColors,
           charcoal: '#3A4649',
           gray1: '#EDEEEE',
+          gray2: '#DEE0E1',
           gray4: '#606A6C',
         },
         primary: {

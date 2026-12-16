@@ -4,6 +4,8 @@ import { linkifyText } from '@/utils/linkDetection';
 import {
   DEFAULT_MONEY_CURRENCY,
   ProposalReviewState,
+  type RubricReviewData,
+  type RubricTemplateSchema,
   type SchemaOption,
   type XFormatPropertySchema,
   buildMoneyFieldAnswer,
@@ -96,6 +98,58 @@ export function OwnReviewRubricForm() {
   );
 }
 
+/** The rubric as a reviewer meets it, for an admin to try: answers stay in this component. */
+export function RubricFormPreview({
+  rubricTemplate,
+  anonymousFeedback,
+}: {
+  rubricTemplate: RubricTemplateSchema;
+  /** Whether reviewers can add feedback for the author. */
+  anonymousFeedback: boolean;
+}) {
+  const t = useTranslations();
+  const [values, setValues] = useState<RubricReviewData['answers']>({});
+  const [rationales, setRationales] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState('');
+  const untitled = t('decisions.processBuilder.untitledField');
+  const fields = compileRubricSchema(rubricTemplate).map((field) =>
+    field.schema.title?.trim()
+      ? field
+      : { ...field, schema: { ...field.schema, title: untitled } },
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      {fields.map((field) => (
+        <RubricCriterionSection
+          key={field.key}
+          field={field}
+          maxPoints={getCriterionMaxPoints(rubricTemplate, field.key) ?? 0}
+          value={values[field.key]}
+          onChange={(value) =>
+            setValues((current) => ({ ...current, [field.key]: value }))
+          }
+          rationaleValue={rationales[field.key] ?? ''}
+          onRationaleChange={(value) =>
+            setRationales((current) => ({ ...current, [field.key]: value }))
+          }
+          rationalePlaceholder={
+            isOverallRecommendationField(field.key)
+              ? t('decisions.review.overallNotesPlaceholder')
+              : t('decisions.review.criterionNotesPlaceholder')
+          }
+        />
+      ))}
+      <TotalScoreCard rubricTemplate={rubricTemplate} values={values} />
+      <FeedbackToAuthorSection
+        value={feedback}
+        canAdd={anonymousFeedback}
+        onChange={setFeedback}
+      />
+    </div>
+  );
+}
+
 /**
  * Schema-driven review rubric form renderer (the reviewer's own review).
  *
@@ -120,9 +174,6 @@ function MyReviewForm() {
   } = useReviewForm();
   const fields = compileRubricSchema(template);
 
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(
-    overallComment.length > 0,
-  );
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
   const revisionAlert =
@@ -200,23 +251,11 @@ function MyReviewForm() {
 
         <TotalScoreCard rubricTemplate={template} values={values} />
 
-        {isFeedbackOpen ? (
-          <section className="border-t pt-6">
-            <FeedbackToAuthorField
-              value={overallComment}
-              onChange={handleOverallCommentChange}
-            />
-          </section>
-        ) : anonymousFeedback ? (
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => setIsFeedbackOpen(true)}
-          >
-            <LuPlus className="size-4" />
-            {t('decisions.review.feedbackToAuthorLabel')}
-          </Button>
-        ) : null}
+        <FeedbackToAuthorSection
+          value={overallComment}
+          canAdd={anonymousFeedback}
+          onChange={handleOverallCommentChange}
+        />
       </div>
     </>
   );
@@ -414,6 +453,41 @@ function RubricRationaleField({
   );
 }
 
+/** Feedback for the author, behind an add button. A comment already written stays open even when no new one can be added. */
+function FeedbackToAuthorSection({
+  value,
+  canAdd,
+  onChange,
+}: {
+  value: string;
+  canAdd: boolean;
+  onChange: (value: string) => void;
+}) {
+  const t = useTranslations();
+  const [isOpen, setIsOpen] = useState(value.length > 0);
+
+  if (isOpen) {
+    return (
+      <section className="border-t pt-6">
+        <FeedbackToAuthorField value={value} onChange={onChange} />
+      </section>
+    );
+  }
+  if (!canAdd) {
+    return null;
+  }
+  return (
+    <Button
+      variant="outline"
+      className="w-full"
+      onClick={() => setIsOpen(true)}
+    >
+      <LuPlus className="size-4" />
+      {t('decisions.review.feedbackToAuthorLabel')}
+    </Button>
+  );
+}
+
 /**
  * Feedback shared with the author after the review phase — one field for the
  * whole review rather than per criterion.
@@ -531,6 +605,7 @@ function RubricFieldInput({
         const recOptions = parseSchemaOptions(field.schema);
         return (
           <RadioGroup
+            name={controlId}
             aria-labelledby={labelledBy}
             aria-describedby={describedBy}
             value={typeof value === 'string' ? value : undefined}
@@ -544,7 +619,7 @@ function RubricFieldInput({
                 <Field
                   key={optionValue}
                   orientation="horizontal"
-                  className="w-auto"
+                  className="relative w-auto"
                 >
                   <RadioGroupItem id={optionId} value={optionValue} />
                   <FieldLabel htmlFor={optionId} className="font-normal">
@@ -563,6 +638,7 @@ function RubricFieldInput({
         // "Multiple choice" holds exactly one value, so radios, not checkboxes.
         return (
           <RadioGroup
+            name={controlId}
             aria-labelledby={labelledBy}
             aria-describedby={describedBy}
             value={typeof value === 'string' ? value : undefined}
@@ -613,6 +689,7 @@ function RubricFieldInput({
                   control={
                     <Checkbox
                       id={optionId}
+                      name={controlId}
                       checked={selected.includes(optionValue)}
                       onCheckedChange={(checked) => {
                         // Rebuilt from the schema's option order, not from

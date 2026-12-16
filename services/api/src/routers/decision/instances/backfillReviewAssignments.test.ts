@@ -192,8 +192,14 @@ describe.concurrent('backfillReviewAssignments', () => {
     const { setup, instance } = await createReviewInstance(testData);
     const reviewerRole = await createReviewerRole(instance.profileId);
 
-    // reviewerA reviews from the start; lateReviewer joins mid-phase.
-    const [reviewerA, lateReviewer] = await Promise.all([
+    // reviewerA and reviewerB review from the start; lateReviewer joins
+    // mid-phase.
+    const [reviewerA, , lateReviewer] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+        roleIds: { [instance.profileId]: reviewerRole.id },
+      }),
       testData.createMemberUser({
         organization: setup.organization,
         instanceProfileIds: [instance.profileId],

@@ -1,3 +1,9 @@
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Label } from '@op/sense/Label';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -39,13 +45,19 @@ export const WithDescriptions: Story = {
   render: () => (
     <RadioGroup defaultValue="starter" className="max-w-sm gap-3">
       {plans.map(([value, title, description]) => (
-        <div key={value} className="flex items-start gap-2">
-          <RadioGroupItem value={value} id={`radio-plan-${value}`} />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`radio-plan-${value}`}>{title}</Label>
-            <p className="text-sm text-muted-foreground">{description}</p>
-          </div>
-        </div>
+        <Field key={value} orientation="horizontal">
+          <RadioGroupItem
+            value={value}
+            id={`radio-plan-${value}`}
+            aria-describedby={`radio-plan-${value}-description`}
+          />
+          <FieldContent>
+            <FieldLabel htmlFor={`radio-plan-${value}`}>{title}</FieldLabel>
+            <FieldDescription id={`radio-plan-${value}-description`}>
+              {description}
+            </FieldDescription>
+          </FieldContent>
+        </Field>
       ))}
     </RadioGroup>
   ),

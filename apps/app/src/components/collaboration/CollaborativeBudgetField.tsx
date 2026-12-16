@@ -21,12 +21,13 @@ interface CollaborativeBudgetFieldProps {
   maxAmount?: number;
   initialValue?: BudgetData | null;
   onChange?: (budget: BudgetData | null) => void;
+  currency?: string;
 }
 
 /**
  * Collaborative budget input synced via Yjs XmlFragment.
- * Stores `MoneyAmount` (`{ amount, currency }`) as a JSON string in the shared doc
- * for future multi-currency support.
+ * Stores `MoneyAmount` (`{ amount, currency }`) as a JSON string in the shared
+ * doc.
  *
  * Rendered as a permanently-visible labelled number input with a currency-symbol
  * addon. The input is half the form column's width (Figma: 272 of 544).
@@ -39,6 +40,7 @@ export function CollaborativeBudgetField({
   maxAmount,
   initialValue = null,
   onChange,
+  currency = DEFAULT_MONEY_CURRENCY,
 }: CollaborativeBudgetFieldProps) {
   const t = useTranslations();
   const { ydoc } = useCollaborativeDoc();
@@ -66,7 +68,6 @@ export function CollaborativeBudgetField({
   }, [onChange]);
 
   const budgetAmount = budget?.amount ?? null;
-  const currency = budget?.currency ?? DEFAULT_MONEY_CURRENCY;
   const currencySymbol = useMemo(() => getCurrencySymbol(currency), [currency]);
 
   const placeholderText = maxAmount

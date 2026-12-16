@@ -4,6 +4,7 @@ import {
 } from '@op/common';
 import { RejectionReason } from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { grantInstanceReviewerRole } from '@op/common/testing/data';
 import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
@@ -109,10 +110,17 @@ async function seedInstance(
   });
   const instanceId = setup.instance.instance.id;
 
-  const author = await testData.createMemberUser({
-    organization: setup.organization,
-    instanceProfileIds: [setup.instance.profileId],
-  });
+  const [author] = await Promise.all([
+    testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    }),
+    grantInstanceReviewerRole({
+      instanceProfileId: setup.instance.profileId,
+      authUserId: setup.user.id,
+      email: setup.userEmail,
+    }),
+  ]);
 
   const [first, second, caller, [creator]] = await Promise.all([
     testData.createProposal({

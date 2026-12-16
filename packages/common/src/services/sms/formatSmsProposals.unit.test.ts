@@ -15,6 +15,7 @@ describe('formatSmsProposalPage', () => {
           { code: 108, title: 'Linden rec center evening hours', cost: null },
         ],
         hasMore: true,
+        locale: 'en',
       }),
     ).toEqual([
       'Proposals:\n214 Fifth Ave crosswalk lighting ($85000)\n108 Linden rec center evening hours\nText MORE for the next page.',
@@ -26,12 +27,15 @@ describe('formatSmsProposalPage', () => {
       formatSmsProposalPage({
         items: [{ code: 371, title: 'Tree planting', cost: '$150000' }],
         hasMore: false,
+        locale: 'en',
       }),
     ).toEqual(['Proposals:\n371 Tree planting ($150000)']);
   });
 
   it('given an empty ballot, then one text says so and points at SHOW', () => {
-    expect(formatSmsProposalPage({ items: [], hasMore: false })).toEqual([
+    expect(
+      formatSmsProposalPage({ items: [], hasMore: false, locale: 'en' }),
+    ).toEqual([
       'No proposals are on the ballot yet. Text SHOW to see your decisions.',
     ]);
   });
@@ -40,6 +44,7 @@ describe('formatSmsProposalPage', () => {
     const [body] = formatSmsProposalPage({
       items: [{ code: 101, title: 'x'.repeat(200), cost: '$1' }],
       hasMore: false,
+      locale: 'en',
     });
 
     expect(body).toContain('...');
@@ -56,6 +61,7 @@ describe('formatSmsProposalInfo', () => {
         title: 'Fifth Ave crosswalk lighting',
         cost: '$85000',
         summary: 'Lights at the Fifth Avenue crossing.',
+        locale: 'en',
       }),
     ).toEqual([
       '214 "Fifth Ave crosswalk lighting" ($85000)\nLights at the Fifth Avenue crossing.\nText 214 to add it to your ballot.',
@@ -69,6 +75,7 @@ describe('formatSmsProposalInfo', () => {
         title: 'Linden rec center evening hours',
         cost: null,
         summary: null,
+        locale: 'en',
       }),
     ).toEqual([
       '108 "Linden rec center evening hours"\nNo summary.\nText 108 to add it to your ballot.',
@@ -81,6 +88,7 @@ describe('formatSmsProposalInfo', () => {
       title: 'Long',
       cost: null,
       summary: 'word '.repeat(600),
+      locale: 'en',
     });
 
     expect(parts).toHaveLength(1);
@@ -92,9 +100,10 @@ describe('formatSmsProposalInfo', () => {
 describe('formatSmsAttestation', () => {
   it('given the attestation text, then the member is told to reply AGREE after it', () => {
     expect(
-      formatSmsAttestation(
-        'I affirm that I meet the eligibility requirements.',
-      ),
+      formatSmsAttestation({
+        text: 'I affirm that I meet the eligibility requirements.',
+        locale: 'en',
+      }),
     ).toEqual([
       'I affirm that I meet the eligibility requirements.\nReply AGREE to affirm.',
     ]);

@@ -1,8 +1,8 @@
 'use client';
 
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { linkifyText } from '@/utils/linkDetection';
 import type { XFormatPropertySchema } from '@op/common/client';
-import { useMediaQuery } from '@op/hooks';
 import {
   Field,
   FieldDescription,
@@ -12,7 +12,6 @@ import {
 } from '@op/sense/Field';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
-import { screens } from '@op/styles/constants';
 import { useId } from 'react';
 
 import { EnumSelectField } from './EnumSelectField';
@@ -41,7 +40,7 @@ export function GridField({
   onChange: (value: unknown) => void;
 }) {
   const fieldId = useId();
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`) ?? false;
+  const isMobile = useIsMobile();
   const description = linkifyText(
     translation?.fieldDescriptions[name] ?? field.description,
   );

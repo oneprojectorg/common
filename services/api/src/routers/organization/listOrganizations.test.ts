@@ -1,6 +1,6 @@
 import { TestOrganizationDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { links, organizations, projects } from '@op/db/schema';
+import { links, organizations } from '@op/db/schema';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -205,7 +205,7 @@ describe.concurrent('organization.list', () => {
     ]);
   });
 
-  it('preserves the nested relation shape (projects, links, whereWeWork, profile) after hydration', async ({
+  it('preserves the nested relation shape (links, whereWeWork, profile) after hydration', async ({
     task,
     onTestFinished,
   }) => {
@@ -214,14 +214,6 @@ describe.concurrent('organization.list', () => {
       users: { admin: 1 },
     });
 
-    const [project] = await db
-      .insert(projects)
-      .values({
-        name: 'Two-step project',
-        slug: `two-step-project-${organization.id}`,
-        organizationId: organization.id,
-      })
-      .returning({ id: projects.id });
     const [link] = await db
       .insert(links)
       .values({
@@ -230,12 +222,6 @@ describe.concurrent('organization.list', () => {
       })
       .returning({ id: links.id });
 
-    // projects FK is ON DELETE SET NULL, so the org cascade won't remove it —
-    // clean it up explicitly. links cascade with the org.
-    onTestFinished(async () => {
-      await db.delete(projects).where(eq(projects.id, project!.id));
-    });
-
     const { session } = await createIsolatedSession(adminUser.email);
     const caller = createCaller(await createTestContextWithSession(session));
 
@@ -243,7 +229,6 @@ describe.concurrent('organization.list', () => {
     const found = result.items.find((item) => item.id === organization.id);
 
     expect(found).toBeDefined();
-    expect(found?.projects?.some((p) => p.id === project!.id)).toBe(true);
     expect(found?.links.some((l) => l.id === link!.id)).toBe(true);
     // whereWeWork must be flattened to a locations array, never undefined.
     expect(Array.isArray(found?.whereWeWork)).toBe(true);

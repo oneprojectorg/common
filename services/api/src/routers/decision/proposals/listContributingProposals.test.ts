@@ -1,6 +1,12 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { ProposalStatus, Visibility, proposals } from '@op/db/schema';
+import {
+  ProposalRelationshipType,
+  ProposalStatus,
+  Visibility,
+  proposalRelationships,
+  proposals,
+} from '@op/db/schema';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -331,6 +337,216 @@ describe.concurrent('listContributingProposals', () => {
       source.id,
     ]);
     expect(memberResult.items).toEqual([]);
+  });
+});
+
+async function insertDevelopedEdge({
+  instanceId,
+  sourceProposalId,
+  targetProposalId,
+  createdAt = new Date(),
+  deletedAt,
+}: {
+  instanceId: string;
+  sourceProposalId: string;
+  targetProposalId: string;
+  createdAt?: Date;
+  deletedAt?: Date;
+}) {
+  await db.insert(proposalRelationships).values({
+    processInstanceId: instanceId,
+    sourceProposalId,
+    targetProposalId,
+    relationshipType: ProposalRelationshipType.DEVELOPED,
+    createdAt: createdAt.toISOString(),
+    deletedAt: deletedAt?.toISOString(),
+  });
+}
+
+describe.concurrent('listContributingProposals for a developed proposal', () => {
+  it('lists the proposals it was developed from', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, source, target, caller } =
+      await createMergeableProposals(testData);
+
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+
+    const result = await caller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      id: source.id,
+      relationshipType: ProposalRelationshipType.DEVELOPED,
+      previewText: 'Our community faces challenges with food security.',
+    });
+  });
+
+  it('lists merged and developed sources together in edge order', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source, target, caller } =
+      await createMergeableProposals(testData);
+    const mergedSource = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Merged Idea', description: 'Merges in' },
+      status: ProposalStatus.SHORTLISTED,
+    });
+
+    // Older than the merge below, so it comes first.
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+      createdAt: new Date(Date.now() - 60 * 60 * 1000),
+    });
+    await caller.decision.mergeProposals({
+      sourceProposalId: mergedSource.id,
+      targetProposalId: target.id,
+    });
+
+    const result = await caller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(
+      result.items.map(({ id, relationshipType }) => ({
+        id,
+        relationshipType,
+      })),
+    ).toEqual([
+      { id: source.id, relationshipType: ProposalRelationshipType.DEVELOPED },
+      {
+        id: mergedSource.id,
+        relationshipType: ProposalRelationshipType.MERGED,
+      },
+    ]);
+  });
+
+  it('lists a source with both a developed and a merged edge once, as developed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, source, target, caller } =
+      await createMergeableProposals(testData);
+
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+    await caller.decision.mergeProposals({
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+
+    const result = await caller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(
+      result.items.map(({ id, relationshipType }) => ({
+        id,
+        relationshipType,
+      })),
+    ).toEqual([
+      { id: source.id, relationshipType: ProposalRelationshipType.DEVELOPED },
+    ]);
+  });
+
+  it('does not list ideas merged into a source', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source, target, caller } =
+      await createMergeableProposals(testData);
+    const ideaMergedIntoSource = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Earlier Idea', description: 'Merges away' },
+      status: ProposalStatus.SHORTLISTED,
+    });
+
+    await caller.decision.mergeProposals({
+      sourceProposalId: ideaMergedIntoSource.id,
+      targetProposalId: source.id,
+    });
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+
+    const result = await caller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(result.items.map((proposal) => proposal.id)).toEqual([source.id]);
+  });
+
+  it('does not list a source whose developed edge was deleted', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, source, target, caller } =
+      await createMergeableProposals(testData);
+
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+      deletedAt: new Date(),
+    });
+
+    const result = await caller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('omits a source the caller cannot read', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source, target } =
+      await createMergeableProposals(testData);
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+
+    await insertDevelopedEdge({
+      instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+    await db
+      .update(proposals)
+      .set({ visibility: Visibility.HIDDEN })
+      .where(eq(proposals.id, source.id));
+
+    const memberCaller = await createAuthenticatedCaller(member.email);
+    const result = await memberCaller.decision.listContributingProposals({
+      proposalId: target.id,
+    });
+
+    expect(result.items).toEqual([]);
   });
 });
 

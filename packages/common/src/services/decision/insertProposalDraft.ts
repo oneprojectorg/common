@@ -15,6 +15,7 @@ import type { User } from '@op/supabase/lib';
 
 import { CommonError } from '../../utils';
 import { generateUniqueProfileSlug } from '../profile/utils';
+import { assertDecisionOpenForWrite } from './assertDecisionOpen';
 import { processProposalContent } from './proposalContentProcessor';
 import type { ProposalDataInput } from './proposalDataSchema';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
@@ -54,6 +55,8 @@ export const insertProposalDraft = async ({
   formSchemaId: string | null;
 }) => {
   const authUserId = user.id;
+
+  await assertDecisionOpenForWrite({ tx, instanceId: processInstanceId });
 
   const slug = await generateUniqueProfileSlug({
     name: proposalTitle,

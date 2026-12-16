@@ -6,9 +6,13 @@ import {
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
+  getPhaseDeleteBlock,
+  getPhasesLosingSource,
   getPhaseKindRules,
+  isPastPhase,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
+import type { ProcessAdminStatus } from './processAdminStatus';
 
 const phase = { id: 'row-1', slug: 'a1b2c3d4', phaseId: 'phase-1' };
 
@@ -36,6 +40,7 @@ describe('getAdminPhaseKind', () => {
     [{ proposals: { submit: true } }, 'Collect'],
     [{ proposals: { develop: true } }, 'Develop'],
     [{ voting: { submit: true } }, 'Vote'],
+    [{ proposals: { develop: true }, voting: { submit: true } }, 'Vote'],
     [{}, 'Results'],
   ])('reads the kind from the capabilities %j', (rules, kind) => {
     expect(getAdminPhaseKind({ ...phase, rules })).toBe(kind);
@@ -105,38 +110,25 @@ describe('getPhaseKindRules', () => {
 });
 
 describe('getAddablePhaseKinds', () => {
-  it('offers every kind on an empty process', () => {
-    expect(getAddablePhaseKinds([])).toEqual([
-      'Collect',
-      'Review',
-      'Develop',
-      'Vote',
-      'Results',
-    ]);
-  });
-
-  it('drops collecting once the process collects', () => {
-    expect(getAddablePhaseKinds(phasesOf('Collect', 'Vote'))).toEqual([
-      'Review',
-      'Develop',
-      'Vote',
-      'Results',
-    ]);
-  });
-
-  it('drops results once the process reports', () => {
-    expect(getAddablePhaseKinds(phasesOf('Vote', 'Results'))).toEqual([
-      'Collect',
-      'Review',
-      'Develop',
-      'Vote',
-    ]);
-  });
-
-  it('still offers results when only a phase before the last has no capabilities', () => {
-    expect(getAddablePhaseKinds(phasesOf('Results', 'Vote'))).toContain(
-      'Results',
-    );
+  it.each<[string, AdminPhaseKind[], AdminPhaseKind[]]>([
+    [
+      'Submissions to Results',
+      ['Collect', 'Results'],
+      ['Review', 'Develop', 'Vote'],
+    ],
+    ['no phases', [], ['Collect', 'Review', 'Develop', 'Vote', 'Results']],
+    [
+      'no Submissions',
+      ['Vote', 'Results'],
+      ['Collect', 'Review', 'Develop', 'Vote'],
+    ],
+    [
+      'no Results at the end',
+      ['Collect', 'Vote'],
+      ['Review', 'Develop', 'Vote', 'Results'],
+    ],
+  ])('offers what a process with %s lacks', (_, kinds, addable) => {
+    expect(getAddablePhaseKinds(phasesOf(...kinds))).toEqual(addable);
   });
 
   it('counts a reviewing phase that also takes proposals as collecting', () => {
@@ -230,4 +222,168 @@ describe('canAddPhase', () => {
       );
     },
   );
+});
+
+describe('getPhaseDeleteBlock', () => {
+  const phases = phasesOf('Collect', 'Review', 'Vote', 'Results');
+
+  const blocksOf = (
+    status: ProcessAdminStatus,
+    currentStateId: string | null,
+    list = phases,
+  ) =>
+    list.map(
+      (_, index) =>
+        getPhaseDeleteBlock({ status, phases: list, index, currentStateId })
+          ?.reason ?? null,
+    );
+
+  it('lets a draft delete any phase but its results phase', () => {
+    expect(blocksOf('draft', 'phase-0')).toEqual([null, null, null, 'results']);
+  });
+
+  it('keeps every phase up to the current one on a live process', () => {
+    expect(blocksOf('live', 'phase-1')).toEqual([
+      'started',
+      'started',
+      null,
+      'results',
+    ]);
+  });
+
+  it('keeps every phase when the current phase is missing', () => {
+    expect(blocksOf('live', 'gone')).toEqual([
+      'started',
+      'started',
+      'started',
+      'results',
+    ]);
+  });
+
+  it('protects only a results phase that ends the process', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Collect', 'Results', 'Results')),
+    ).toEqual([null, null, 'results']);
+    expect(blocksOf('draft', null, phasesOf('Results'))).toEqual(['results']);
+  });
+
+  it.each<ProcessAdminStatus>(['completed', 'cancelled'])(
+    'keeps every phase of a %s process',
+    (status) => {
+      expect(blocksOf(status, 'phase-0')).toEqual(Array(4).fill('finished'));
+    },
+  );
+
+  it('lets a live process with no current phase delete any phase but its results phase', () => {
+    expect(blocksOf('live', null)).toEqual([null, null, null, 'results']);
+  });
+
+  it('keeps the only submission phase before a Develop phase', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Collect', 'Develop', 'Results')),
+    ).toEqual(['developSource', null, 'results']);
+  });
+
+  it('lets a submission phase go while another one still comes before Develop', () => {
+    expect(
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Collect', 'Review', 'Collect', 'Develop', 'Results'),
+      ),
+    ).toEqual([null, null, null, null, 'results']);
+    expect(
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Collect', 'Develop', 'Collect', 'Develop'),
+      ),
+    ).toEqual(['developSource', null, null, null]);
+  });
+
+  it('keeps a submission phase that a phase both collecting and developing relies on', () => {
+    const mixed = phasesOf('Collect', 'Develop', 'Results').map((each) =>
+      each.phaseId === 'phase-1'
+        ? { ...each, rules: { proposals: { submit: true, develop: true } } }
+        : each,
+    );
+
+    expect(blocksOf('draft', null, mixed)).toEqual([
+      'developSource',
+      null,
+      'results',
+    ]);
+  });
+
+  it('does not block other deletes for a Develop phase that already had no source', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Develop', 'Review', 'Results')),
+    ).toEqual([null, null, 'results']);
+  });
+
+  it('lets a submission phase after the only Develop phase go', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Develop', 'Collect', 'Results')),
+    ).toEqual([null, null, 'results']);
+  });
+
+  it('reports a reached phase as started before its Develop dependency', () => {
+    expect(
+      blocksOf('live', 'phase-0', phasesOf('Collect', 'Develop', 'Results')),
+    ).toEqual(['started', null, 'results']);
+  });
+
+  it('keeps the only phase', () => {
+    expect(blocksOf('draft', null, phasesOf('Collect'))).toEqual(['onlyPhase']);
+  });
+});
+
+describe('getPhasesLosingSource', () => {
+  it('lists every Develop phase the delete would leave without proposals', () => {
+    const phases = phasesOf('Collect', 'Develop', 'Develop', 'Results');
+
+    expect(
+      getPhasesLosingSource(phases, 0).map((dependent) => dependent.phaseId),
+    ).toEqual(['phase-1', 'phase-2']);
+    expect(getPhasesLosingSource(phases, 1)).toEqual([]);
+  });
+
+  it('hands the delete block the Develop phases it protects', () => {
+    const phases = phasesOf('Collect', 'Develop', 'Results');
+
+    expect(
+      getPhaseDeleteBlock({
+        status: 'draft',
+        phases,
+        index: 0,
+        currentStateId: null,
+      }),
+    ).toEqual({ reason: 'developSource', dependents: [phases[1]] });
+  });
+});
+
+describe('isPastPhase', () => {
+  const phases = phasesOf('Collect', 'Review', 'Vote');
+
+  const pastOf = (status: ProcessAdminStatus, currentStateId: string | null) =>
+    phases.map((_, index) =>
+      isPastPhase({ status, phases, index, currentStateId }),
+    );
+
+  it.each<ProcessAdminStatus>(['live', 'completed', 'cancelled'])(
+    'locks only the phases before the current one on a %s process',
+    (status) => {
+      expect(pastOf(status, 'phase-1')).toEqual([true, false, false]);
+    },
+  );
+
+  it('locks nothing on a draft or before a current phase is set', () => {
+    expect(pastOf('draft', 'phase-1')).toEqual([false, false, false]);
+    expect(pastOf('draft', 'gone')).toEqual([false, false, false]);
+    expect(pastOf('live', null)).toEqual([false, false, false]);
+  });
+
+  it('locks every phase when the current phase is missing', () => {
+    expect(pastOf('live', 'gone')).toEqual([true, true, true]);
+  });
 });

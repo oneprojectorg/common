@@ -210,6 +210,63 @@ it('should handle real-time subscriptions', async () => {
 });
 ```
 
+## Property-Based Tests
+
+A property test states a rule that holds for every input. [fast-check](https://fast-check.dev/) generates the inputs and shrinks a failing input to a minimal one.
+
+- Write each property as `fc.assert(fc.property(...))` inside an `it`. Use `fc.asyncProperty` and `await` when the property calls the database.
+- Put a property in the test file of the module it covers. It follows the naming rule above.
+- Put an arbitrary (generator) that more than one file uses in `testing/arbitraries/`. Inside `@op/common`, import it by relative path; other workspaces import `@op/common/testing/arbitraries`. Production code never imports fast-check.
+- Add a property that parses the arbitrary's output with the module's zod schema, so the arbitrary cannot drift from the schema.
+- Build valid values directly. Use constrained arbitraries, `.map` and `.chain`; avoid `.filter` and `fc.pre`.
+- Draw keys and values from a small pool, so that generated paths, data and repeats collide.
+- Check the distribution with `fc.sample` before you trust a property: a property that sees only empty results proves little.
+- Prove that each property can fail: break the code on purpose, run the property, then restore the code.
+
+### Model-Based Tests
+
+A model-based test runs random sequences of service calls against the test database. After each call, it compares the result with a small in-memory model. Name the file `<name>.model.test.ts`. `src/services/decision/sms/smsBallot.model.test.ts` is an example:
+
+- Seed the decision once per test. Reset the state that the commands change at the start of each run, in the `asyncModelRun` setup.
+- Write one `fc.AsyncCommand` class for each service call. `run` updates the model, calls the service and compares the two.
+- Give each rule its own case when one rule can hide another. A budget can make a pick limit unreachable.
+- Set `numRuns` on the call. Each run makes many database calls.
+
+A failure prints the shortest command sequence that fails, for example `[add(101),move(101 to -1)]`.
+
+### Generated Database State
+
+`decisionGraphArbitrary` in `testing/arbitraries/decisionGraph.ts` generates a graph of decisions and proposals. It uses `fc.entityGraph`. Each proposal refers to one decision, so every graph is valid. Ask only for the entities that the test needs:
+
+```ts
+// Proposals only: each proposal brings or shares a decision.
+decisionGraphArbitrary({
+  pool: { decision: { maxLength: 0 }, proposal: { minLength: 1 } },
+});
+
+// Narrow a field: every decision gets a budget of 700.
+decisionGraphArbitrary({
+  fields: { decision: { voting: fc.constant({ voterBudget: 700 }) } },
+});
+```
+
+Names and titles come from `userTextArbitrary`: words in any script, with emoji and single spaces. Do not use fixed names such as `'Proposal 1'` in a property. A fixed name never finds a bug in name storage.
+
+`materializeDecisionGraph({ graph, testData })` writes the graph to the test database through the service layer. It returns each decision's ballot key and the code of each proposal. `src/services/decision/sms/votingDecisionGraph.test.ts` is an example. Each run seeds whole decisions, so set a low `numRuns`.
+
+### Settings
+
+`unitSetup.ts` and `setup.ts` call `configureFastCheck()` from `@op/vitest-config/fast-check`. Two environment variables change the fast-check defaults:
+
+| Variable      | Effect                                                     |
+| ------------- | ---------------------------------------------------------- |
+| `FC_NUM_RUNS` | Sets the number of runs for a property with no `numRuns`   |
+| `FC_SEED`     | Replays the seed that a failure message prints             |
+
+```bash
+FC_SEED=<seed> pnpm w:common test:unit -t "<test name>"
+```
+
 ## Best Practices
 
 ### Test Isolation

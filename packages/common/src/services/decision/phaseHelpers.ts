@@ -19,10 +19,13 @@ import { permission } from 'access-zones';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
+import { schemaRefSchema } from '../../schemaMapping/schema';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
+import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
 import { schemaValidator } from './schemaValidator';
 import {
+  type PhaseFormSchemaLink,
   type PhaseInstanceData,
   type PhaseSettingsSchema,
   assertSettingsMatchSchema,
@@ -39,8 +42,11 @@ import {
   getStartedPhasesChange,
 } from './utils/phaseOrder';
 
-// phaseId and name live on the phase's profile.
-export type PhaseData = Omit<PhaseInstanceData, 'phaseId' | 'name'>;
+// phaseId and name live on the phase's profile, formSchemas in the link table.
+export type PhaseData = Omit<
+  PhaseInstanceData,
+  'phaseId' | 'name' | 'formSchemas'
+>;
 
 // TODO: drop phaseId from row data once every reference uses the row id.
 type PhaseRowData = PhaseData & { phaseId?: string };
@@ -52,6 +58,7 @@ export interface ProcessPhaseWithProfile {
   profileId: string;
   sortOrder: number;
   data: PhaseRowData;
+  formSchemas: PhaseFormSchemaLink[];
   name: string;
   slug: string;
 }
@@ -154,12 +161,33 @@ export const assertStartedPhasesKept = ({
   }
 };
 
+export const assertPhaseRowDates = ({
+  rows,
+  previousRows,
+}: {
+  rows: ProcessPhaseWithProfile[];
+  previousRows: ProcessPhaseWithProfile[];
+}): void => {
+  const previousById = new Map(previousRows.map((row) => [row.id, row]));
+  for (const row of rows) {
+    if (
+      hasPhaseDatesChanged({
+        stored: previousById.get(row.id)?.data,
+        merged: row.data,
+      })
+    ) {
+      assertPhaseEndsOnOrAfterStart({ data: row.data, phaseLabel: row.name });
+    }
+  }
+};
+
 export const toInstanceDataPhase = (
   phase: ProcessPhaseWithProfile,
 ): PhaseInstanceData => ({
   ...phase.data,
   phaseId: phaseIdOf(phase),
   name: phase.name,
+  formSchemas: phase.formSchemas,
 });
 
 // TODO: drop once transitions are keyed on phase rows alone.
@@ -242,24 +270,79 @@ export const readPhaseSettings = (data: unknown): PhaseSettingsFields => {
   };
 };
 
+export const assertPhaseEndsOnOrAfterStart = ({
+  data,
+  phaseLabel,
+}: {
+  data: unknown;
+  phaseLabel: string;
+}): void => {
+  if (
+    !isJsonObject(data) ||
+    typeof data.startDate !== 'string' ||
+    typeof data.endDate !== 'string'
+  ) {
+    return;
+  }
+  if (Date.parse(data.endDate) < Date.parse(data.startDate)) {
+    throw new ValidationError(
+      `Phase "${phaseLabel}" cannot end before it starts`,
+      { endDate: 'End the phase on or after its start date' },
+    );
+  }
+};
+
+const hasPhaseDatesChanged = ({
+  stored,
+  merged,
+}: {
+  stored: unknown;
+  merged: unknown;
+}): boolean => {
+  const before = isJsonObject(stored) ? stored : {};
+  const after = isJsonObject(merged) ? merged : {};
+  return (
+    !isSameInstant(before.startDate, after.startDate) ||
+    !isSameInstant(before.endDate, after.endDate)
+  );
+};
+
+const isSameInstant = (a: unknown, b: unknown): boolean => {
+  if (typeof a !== 'string' || typeof b !== 'string') {
+    return a === b;
+  }
+  const parsedA = Date.parse(a);
+  const parsedB = Date.parse(b);
+  if (Number.isNaN(parsedA) || Number.isNaN(parsedB)) {
+    return a === b;
+  }
+  return parsedA === parsedB;
+};
+
 export const getPhaseAsDecisionAdmin = async ({
   user,
   phaseId,
 }: {
   user: User;
   phaseId: string;
-}): Promise<{ profileId: string; processInstanceId: string }> => {
+}): Promise<{
+  profileId: string;
+  processInstanceId: string;
+  decisionProfileId: string;
+  isDraft: boolean;
+  data: PhaseRowData;
+}> => {
   const phase = await db.query.processPhases.findFirst({
     where: { id: phaseId },
-    columns: { profileId: true, processInstanceId: true },
-    with: { processInstance: { columns: { profileId: true } } },
+    columns: { profileId: true, processInstanceId: true, data: true },
+    with: { processInstance: { columns: { profileId: true, status: true } } },
   });
 
   if (!phase) {
     throw new NotFoundError('Phase', phaseId);
   }
 
-  await assertDecisionAdmin({
+  const decisionProfileId = await assertDecisionAdmin({
     user,
     decisionProfileId: phase.processInstance.profileId,
   });
@@ -267,6 +350,9 @@ export const getPhaseAsDecisionAdmin = async ({
   return {
     profileId: phase.profileId,
     processInstanceId: phase.processInstanceId,
+    decisionProfileId,
+    isDraft: phase.processInstance.status === ProcessStatus.DRAFT,
+    data: toPhaseRowData(phase.data),
   };
 };
 
@@ -276,7 +362,7 @@ export const assertDecisionAdmin = async ({
 }: {
   user: User;
   decisionProfileId: string | null;
-}): Promise<void> => {
+}): Promise<string> => {
   // Legacy instances can lack a profile.
   if (!decisionProfileId) {
     throw new CommonError('Decision profile not found');
@@ -287,6 +373,8 @@ export const assertDecisionAdmin = async ({
     profileId: decisionProfileId,
     permissions: { decisions: permission.ADMIN },
   });
+
+  return decisionProfileId;
 };
 
 // Callers authorize first. Settings are unchecked: legacy instance data can
@@ -297,6 +385,7 @@ export const insertPhase = async ({
   name,
   sortOrder,
   data,
+  formSchemas = [],
   generateSlug = generatePhaseSlug,
 }: {
   tx: TransactionType;
@@ -304,9 +393,15 @@ export const insertPhase = async ({
   name: string;
   sortOrder: number;
   data?: PhaseRowData;
+  // The forms the new phase is created with; each gets a link row.
+  formSchemas?: PhaseFormSchemaLink[];
   // Only tests pass this, to force slug clashes.
   generateSlug?: () => string;
-}): Promise<{ phase: ProcessPhase; profile: Profile }> => {
+}): Promise<{
+  phase: ProcessPhase;
+  profile: Profile;
+  formSchemas: PhaseFormSchemaLink[];
+}> => {
   const profile = await insertPhaseProfile({ tx, name, generateSlug });
 
   const [phase] = await tx
@@ -323,7 +418,16 @@ export const insertPhase = async ({
     throw new CommonError('Failed to create phase');
   }
 
-  return { phase, profile };
+  for (const { id, type } of formSchemas) {
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phase.id,
+      formSchemaId: id,
+      type,
+    });
+  }
+
+  return { phase, profile, formSchemas };
 };
 
 // Upserts rows keyed on phaseId; a phase left out is deleted with its profile.
@@ -349,7 +453,7 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    const { name: _name, ...data } = phase;
+    const { name: _name, formSchemas, ...data } = phase;
     const name = getPhaseProfileName(phase);
 
     if (!current) {
@@ -359,12 +463,14 @@ export const reconcilePhases = async ({
         name,
         sortOrder,
         data,
+        formSchemas,
       });
       rows.push({
         id: inserted.phase.id,
         profileId: inserted.profile.id,
         sortOrder,
         data,
+        formSchemas: inserted.formSchemas,
         name: inserted.profile.name,
         slug: inserted.profile.slug,
       });
@@ -516,9 +622,33 @@ const listPhaseRowsByInstance = async ({
       asc(processPhases.id),
     );
 
+  const links =
+    rows.length === 0
+      ? []
+      : await db.query.processPhaseFormSchemas.findMany({
+          where: { processPhaseId: { in: rows.map(({ id }) => id) } },
+          columns: { processPhaseId: true, formSchemaId: true, type: true },
+        });
+  const linksByPhase = new Map<string, typeof links>();
+  for (const link of links) {
+    linksByPhase.set(link.processPhaseId, [
+      ...(linksByPhase.get(link.processPhaseId) ?? []),
+      link,
+    ]);
+  }
+
   for (const { processInstanceId, data, ...phase } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
-    phases.push({ ...phase, data: toPhaseRowData(data) });
+    phases.push({
+      ...phase,
+      data: toPhaseRowData(data),
+      formSchemas: (linksByPhase.get(phase.id) ?? []).map(
+        ({ formSchemaId, type }) => ({
+          id: formSchemaId,
+          type: schemaRefSchema.shape.type.parse(type),
+        }),
+      ),
+    });
     phasesByInstance.set(processInstanceId, phases);
   }
 
@@ -532,12 +662,15 @@ const isPhaseRowData = (value: unknown): value is PhaseRowData =>
   isJsonObject(value);
 
 // No phase field is nullable, but older rows can hold null; read it as unset so one row cannot fail a whole response.
-const toPhaseRowData = (value: unknown): PhaseRowData => {
+// `formSchemaId` is dropped: rows written before the link table hold it until a script removes it.
+export const toPhaseRowData = (value: unknown): PhaseRowData => {
   if (!isJsonObject(value)) {
     return {};
   }
   const data = Object.fromEntries(
-    Object.entries(value).filter(([, field]) => field !== null),
+    Object.entries(value).filter(
+      ([key, field]) => field !== null && key !== 'formSchemaId',
+    ),
   );
   return isPhaseRowData(data) ? data : {};
 };

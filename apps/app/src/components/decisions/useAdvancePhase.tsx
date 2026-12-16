@@ -5,6 +5,10 @@ import dynamic from 'next/dynamic';
 import { usePostHog } from 'posthog-js/react';
 import { type ReactNode, useCallback, useState } from 'react';
 
+import { useTranslations } from '@/lib/i18n';
+
+import type { DevelopPlaceholderState } from './developPlaceholder';
+
 // Loaded on the first advance request, never at page load: the confirm dialog
 // (Modal/Sheet/Toast + the mutation) is admin-only, so the non-admin viewers
 // who make up nearly all decision-page traffic never fetch this chunk.
@@ -18,6 +22,8 @@ const AdvancePhaseConfirm = dynamic(
 
 interface UseAdvancePhaseArgs {
   instanceId: string;
+  /** Decision slug the admin lands on after the advance. Omit to stay on the current page. */
+  decisionSlug?: string;
   /** Phase the process is currently in (the one being advanced out of). */
   currentPhaseId: string;
   /** Phase the process advances into. Undefined when there is no next phase. */
@@ -27,6 +33,8 @@ interface UseAdvancePhaseArgs {
   nextPhaseName: string;
   /** Current phase end date, for the "advanced before deadline" tracking flag. */
   currentPhaseEndDate?: string;
+  /** The confirmation says when the advance skips it. */
+  developPlaceholder?: DevelopPlaceholderState | null;
 }
 
 interface UseAdvancePhaseResult {
@@ -40,18 +48,21 @@ interface UseAdvancePhaseResult {
  * Owns the "advance to the next phase" flow shared by the phase stepper and the
  * overview phase timeline: PostHog tracking plus the lazily-loaded confirm
  * dialog (which owns the `transitionFromPhase` mutation and the toast +
- * refresh on success). Consumers render `advanceConfirm` and call
+ * navigation on success). Consumers render `advanceConfirm` and call
  * `requestAdvance` from whatever affordance triggers the advance.
  */
 export function useAdvancePhase({
   instanceId,
+  decisionSlug,
   currentPhaseId,
   nextPhaseId,
   currentPhaseName,
   nextPhaseName,
   currentPhaseEndDate,
+  developPlaceholder,
 }: UseAdvancePhaseArgs): UseAdvancePhaseResult {
   const posthog = usePostHog();
+  const t = useTranslations('decisions');
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   // Mount gate for the lazy chunk: stays false until the first advance
@@ -81,12 +92,22 @@ export function useAdvancePhase({
     setIsConfirmOpen(true);
   }, [posthog, getTrackingProps]);
 
+  const isSkippingDevelopPlaceholder =
+    developPlaceholder?.isSkipped === false &&
+    developPlaceholder.beforePhaseId === nextPhaseId;
+
   const advanceConfirm = hasRequestedAdvance ? (
     <AdvancePhaseConfirm
       instanceId={instanceId}
+      decisionSlug={decisionSlug}
       currentPhaseId={currentPhaseId}
       currentPhaseName={currentPhaseName}
       nextPhaseName={nextPhaseName}
+      skippedPhaseName={
+        isSkippingDevelopPlaceholder
+          ? t('developPlaceholderName', { noun: developPlaceholder.noun })
+          : undefined
+      }
       isOpen={isConfirmOpen}
       onClose={() => setIsConfirmOpen(false)}
       onDismissWithoutAdvance={() =>

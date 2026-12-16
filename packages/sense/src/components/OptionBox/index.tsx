@@ -46,6 +46,13 @@ interface OptionBoxProps {
  * The styling is `FieldLabel variant="box"`; this only wires the control to its
  * label. The control sits inside a real `<label>`, so the whole box is clickable
  * and the input keeps its native behaviour.
+ *
+ * The box is `relative` so a named control's hidden input (Base UI positions it
+ * `absolute`) stays beside its option: a label click focuses that input, and in
+ * a scroll container it would otherwise scroll to wherever the input landed.
+ * Give the control's group a `name` — without one Base UI pins the input to
+ * `fixed; top: 0`, which a transformed ancestor such as a dialog turns into the
+ * top of its content.
  */
 function OptionBox({
   htmlFor,
@@ -60,9 +67,11 @@ function OptionBox({
 }: OptionBoxProps) {
   // A description already needs the block; so does anything that has to sit at
   // an edge, since the label is what takes up the slack between them.
+  // `gap-1` cancels the title's `-mb-1` trim, so the description sits right
+  // under the title's line box, matching a `Field` row beside a control.
   const content =
     description || controlPlacement === 'end' || accessory ? (
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <FieldTitle>{label}</FieldTitle>
         {description ? (
           <FieldDescription>{description}</FieldDescription>
@@ -77,7 +86,7 @@ function OptionBox({
       variant="box"
       htmlFor={htmlFor}
       dir={dir}
-      className={cn(width === 'hug' && 'w-fit', className)}
+      className={cn('relative', width === 'hug' && 'w-fit', className)}
     >
       {/* Deliberately no `FieldContent` around the description. The horizontal
           Field adds `mt-1` to a checkbox/radio when it sees one

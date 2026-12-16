@@ -29,6 +29,14 @@ export const Channels = {
   decisionInstance: (instanceId: string) =>
     `decisionInstance:${instanceId}` as const,
 
+  /**
+   * Channel for a decision's external ballot batches. Subscribed to by
+   * decision.listExternalBallotBatches and decision.getExternalBallotOptions (the next
+   * ballot number), broadcast to by decision.createExternalBallotBatch.
+   */
+  decisionExternalBallotBatches: (instanceId: string) =>
+    `decisionExternalBallotBatches:${instanceId}` as const,
+
   decisionProposals: (instanceId: string) =>
     `decisionProposals:${instanceId}` as const,
 
@@ -41,6 +49,9 @@ export const Channels = {
    */
   decisionProposalLikes: (instanceId: string, likerKey: string) =>
     `decisionProposalLikes:${instanceId}:${likerKey}` as const,
+
+  // Notifications are private: build this only through getNotificationChannels.
+  notifications: (userKey: string) => `notifications:${userKey}` as const,
 
   reviewAssignment: (assignmentId: string) =>
     `reviewAssignment:${assignmentId}` as const,
@@ -136,6 +147,9 @@ export type OrgRelationshipRequestChannel = ReturnType<
 export type DecisionInstanceChannel = ReturnType<
   typeof Channels.decisionInstance
 >;
+export type DecisionExternalBallotBatchesChannel = ReturnType<
+  typeof Channels.decisionExternalBallotBatches
+>;
 export type DecisionProposalsChannel = ReturnType<
   typeof Channels.decisionProposals
 >;
@@ -145,6 +159,7 @@ export type DecisionProposalChannel = ReturnType<
 export type DecisionProposalLikesChannel = ReturnType<
   typeof Channels.decisionProposalLikes
 >;
+export type NotificationsChannel = ReturnType<typeof Channels.notifications>;
 export type ReviewAssignmentChannel = ReturnType<
   typeof Channels.reviewAssignment
 >;
@@ -181,9 +196,11 @@ export type ChannelName =
   | ProfileJoinRequestChannel
   | OrgRelationshipRequestChannel
   | DecisionInstanceChannel
+  | DecisionExternalBallotBatchesChannel
   | DecisionProposalsChannel
   | DecisionProposalChannel
   | DecisionProposalLikesChannel
+  | NotificationsChannel
   | ReviewAssignmentChannel
   | ReviewAssignmentsChannel
   | ProfilePostsChannel

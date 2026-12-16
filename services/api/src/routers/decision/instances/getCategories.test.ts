@@ -12,6 +12,10 @@ import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
+  insertPhaseFormLink,
+  setStalePhaseFormKey,
+} from '../../../test/helpers/formSchemaTestUtils';
+import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
   expectPassesAccessTierGate,
@@ -120,6 +124,91 @@ async function injectInstanceCategories(
       },
     })
     .where(eq(processInstances.id, instanceId));
+}
+
+function firstPhaseId(instanceData: { phases?: { phaseId: string }[] }) {
+  const phaseId = instanceData.phases?.[0]?.phaseId;
+  if (!phaseId) {
+    throw new Error('Test instance has no phases');
+  }
+  return phaseId;
+}
+
+function phaseIds(instanceData: { phases?: { phaseId: string }[] }) {
+  const ids = (instanceData.phases ?? []).map(({ phaseId }) => phaseId);
+  if (ids.length < 2) {
+    throw new Error('Test instance has fewer than two phases');
+  }
+  return ids;
+}
+
+function singleCategoryForm(labels: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      category: {
+        type: ['string', 'null'],
+        'x-format': 'dropdown',
+        oneOf: [
+          ...labels.map((label) => ({ const: label, title: label })),
+          { const: null, title: '' },
+        ],
+      },
+    },
+  };
+}
+
+function multipleCategoryForm(labels: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      category: {
+        type: 'array',
+        'x-format': 'dropdown',
+        items: {
+          type: 'string',
+          oneOf: labels.map((label) => ({ const: label, title: label })),
+        },
+      },
+    },
+  };
+}
+
+async function createDecisionWithTwoProposalForms({
+  testData,
+  termLabel,
+  onTestFinished,
+}: {
+  testData: TestDecisionsDataManager;
+  termLabel: string;
+  onTestFinished: (fn: () => void | Promise<void>) => void;
+}) {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instanceId = setup.instance.instance.id;
+  await seedProposalTaxonomy([termLabel], onTestFinished);
+  const phaseId = firstPhaseId(setup.instance.instance.instanceData);
+  const [first, second] = await Promise.all(
+    ['First form', 'Second form'].map((name) =>
+      testData.createFormSchema({
+        processInstanceId: instanceId,
+        name,
+        schema: singleCategoryForm([termLabel]),
+      }),
+    ),
+  );
+  if (!first || !second) {
+    throw new Error('Expected two form rows');
+  }
+  await testData.setPhaseFormSchemaId({
+    instanceId,
+    phaseId,
+    formSchemaId: first.id,
+  });
+  await insertPhaseFormLink({ instanceId, phaseId, formSchemaId: second.id });
+  return { setup, instanceId };
 }
 
 describe.concurrent('getCategories permissions', () => {
@@ -365,6 +454,255 @@ describe.concurrent('getCategories category matching', () => {
         termUri: 'water-access',
       }),
     );
+  });
+
+  it('lists the category choices of the forms its phases and proposals use after config.categories, once each', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const { termRecords } = await seedProposalTaxonomy(
+      ['Coastal Restoration', 'Youth Sports', 'Public Art'],
+      onTestFinished,
+    );
+    await injectInstanceCategories(instanceId, [
+      { id: 'cat-1', label: 'Coastal Restoration', description: '' },
+    ]);
+
+    const phaseForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: multipleCategoryForm([
+        'Youth Sports',
+        'Coastal Restoration',
+        'Youth Sports',
+      ]),
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: phaseForm.id,
+    });
+    const proposalForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Earlier form',
+      schema: singleCategoryForm(['Public Art']),
+    });
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Mural' },
+      formSchemaId: proposalForm.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([
+      expect.objectContaining({ id: termRecords[0]!.id }),
+      expect.objectContaining({ id: termRecords[1]!.id }),
+      expect.objectContaining({ id: termRecords[2]!.id }),
+    ]);
+  });
+
+  it('lists the category choices of a phase form when config.categories is empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const { termRecords } = await seedProposalTaxonomy(
+      ['Wetland Trails'],
+      onTestFinished,
+    );
+    const form = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: singleCategoryForm(['Wetland Trails']),
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: form.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([
+      expect.objectContaining({
+        id: termRecords[0]!.id,
+        name: 'Wetland Trails',
+      }),
+    ]);
+  });
+
+  it('leaves out the choices of the form that a leftover pointer of a phase row names', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    await seedProposalTaxonomy(['Pointer Gardens'], onTestFinished);
+    const form = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Pointed form',
+      schema: singleCategoryForm(['Pointer Gardens']),
+    });
+    await setStalePhaseFormKey({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: form.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('leaves out the choices of a form no phase or proposal uses, and a phase form with no category', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    await seedProposalTaxonomy(['Night Markets'], onTestFinished);
+    // The form of a deleted phase stays behind with no phase pointing at it.
+    await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Deleted phase form',
+      schema: singleCategoryForm(['Night Markets']),
+    });
+    const noCategoryForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: { type: 'object', properties: {} },
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: noCategoryForm.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('lists the choices of a form that two phases use once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const { termRecords } = await seedProposalTaxonomy(
+      ['Bike Lanes'],
+      onTestFinished,
+    );
+    const form = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Shared form',
+      schema: singleCategoryForm(['Bike Lanes']),
+    });
+    for (const phaseId of phaseIds(setup.instance.instance.instanceData)) {
+      await testData.setPhaseFormSchemaId({
+        instanceId,
+        phaseId,
+        formSchemaId: form.id,
+      });
+    }
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual(
+      termRecords.map(({ id }) =>
+        expect.objectContaining({ id, name: 'Bike Lanes' }),
+      ),
+    );
+  });
+
+  it('refuses with a conflict when a phase links two proposal forms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId } = await createDecisionWithTwoProposalForms({
+      testData,
+      termLabel: 'Tool Library',
+      onTestFinished,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getCategories({ processInstanceId: instanceId }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+  });
+
+  it('refuses a caller with no access with the access error, not the conflict, when a phase links two proposal forms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId } = await createDecisionWithTwoProposalForms({
+      testData,
+      termLabel: 'Seed Library',
+      onTestFinished,
+    });
+    const outsiderUser = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [],
+    });
+    await db
+      .delete(organizationUsers)
+      .where(eq(organizationUsers.authUserId, outsiderUser.authUserId));
+
+    const [signedOutCaller, outsiderCaller] = await Promise.all([
+      createTestContextWithSession(null).then(createCaller),
+      createAuthenticatedCaller(outsiderUser.email),
+    ]);
+
+    for (const caller of [signedOutCaller, outsiderCaller]) {
+      await expect(
+        caller.decision.getCategories({ processInstanceId: instanceId }),
+      ).rejects.toMatchObject({
+        cause: { name: 'UnauthorizedError', statusCode: 403 },
+      });
+    }
   });
 
   it('should return empty array when instance has no config.categories', async ({

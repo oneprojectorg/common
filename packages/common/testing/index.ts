@@ -6,6 +6,7 @@ export {
   createIsolatedSession,
   createIsolatedTestClient,
   createTestUser,
+  deleteTestAuthUser,
   getCurrentTestSession,
   insertTestData,
   signInTestUser,
@@ -15,6 +16,7 @@ export {
 } from './supabase';
 
 export { TestDecisionsDataManager } from './helpers/TestDecisionsDataManager';
+export { completeDecisionDuring } from './helpers/completeDecisionDuring';
 export {
   addResultsPhase,
   createDevelopPhaseSetup,
@@ -24,6 +26,8 @@ export {
 export {
   emptyBlobPhases,
   loadPhaseRows,
+  loadStoredPhaseFormKeys,
+  setPhaseProposalForm,
   syncPhaseRows,
 } from './helpers/phaseRowFixtures';
 export { TestJoinProfileRequestDataManager } from './helpers/TestJoinProfileRequestDataManager';

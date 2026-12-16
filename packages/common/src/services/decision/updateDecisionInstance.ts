@@ -1,5 +1,8 @@
-import { trackAdminSetProcess, trackAdminSetRubric } from '@op/analytics';
-import { OPURLConfig } from '@op/core';
+import {
+  trackAdminSetProcess,
+  trackAdminSetRubric,
+  trackProcessLaunched,
+} from '@op/analytics';
 import { type TransactionType, db, eq } from '@op/db/client';
 import {
   type ProcessInstance,
@@ -8,16 +11,23 @@ import {
   processInstances,
   profiles,
 } from '@op/db/schema';
-import { Events, event } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
-import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  CommonError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
+import { isRecord } from '../../utils/isRecord';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
+import { parseComposedTemplateType } from './composeInstanceTemplate';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
+import { sendDecisionInvites } from './decisionInvites';
 import {
   type InstanceDataUpdate,
   type PhaseEndDateChange,
@@ -26,6 +36,7 @@ import {
   hasNonPhaseUpdate,
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
+import { hasPendingSelection } from './hasPendingSelection';
 import { getPhases } from './instancePhases';
 import {
   type LockedProcessInstance,
@@ -33,21 +44,25 @@ import {
 } from './lockProcessInstance';
 import {
   type ProcessPhaseWithProfile,
-  phaseIdOf,
   reconcilePhases,
   toInstanceDataPhase,
 } from './phaseHelpers';
-import { writePhasesInTx } from './phaseWrites';
+import { writeDevelopPlaceholder, writePhasesInTx } from './phaseWrites';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import { schemaValidator } from './schemaValidator';
 import type {
   DecisionInstanceData,
+  DevelopPlaceholder,
   InstanceOverviewUpdate,
+  PhaseInstanceData,
   PhaseOverride,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
 import type { RubricTemplateSchema } from './types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
+import { hasAboutText } from './utils/aboutText';
+import { isDecisionComplete } from './utils/decisionCompletion';
+import { resolvePhaseKind } from './utils/phaseSettings';
 
 /**
  * Updates a decision process instance.
@@ -63,6 +78,7 @@ export const updateDecisionInstance = async ({
   phases,
   proposalTemplate,
   rubricTemplate,
+  developPlaceholder,
   user,
 }: {
   instanceId: string;
@@ -80,6 +96,8 @@ export const updateDecisionInstance = async ({
   proposalTemplate?: Record<string, unknown>;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: RubricTemplateSchema;
+  /** Where the develop placeholder sits; `null` removes it. Omit to keep it as stored. */
+  developPlaceholder?: DevelopPlaceholder | null;
   user: User;
 }) => {
   // Fetch existing instance
@@ -150,7 +168,11 @@ export const updateDecisionInstance = async ({
   const hasDataUpdate =
     hasNonPhaseUpdate(instanceDataFields) ||
     hasPhaseUpdates(instanceDataFields);
-  if (Object.keys(updateData).length === 0 && !hasDataUpdate) {
+  if (
+    Object.keys(updateData).length === 0 &&
+    !hasDataUpdate &&
+    developPlaceholder === undefined
+  ) {
     return {
       profile: await getDecisionProfile(profileId),
       phaseEndDateChanges: [],
@@ -177,15 +199,79 @@ export const updateDecisionInstance = async ({
         })
       : { phaseEndDateChanges: [] };
 
+    if (
+      isBeingPublished &&
+      !hasAboutText({
+        body: getStoredOverviewBody(saved.instanceData ?? locked.instanceData),
+        description: description ?? locked.description,
+      })
+    ) {
+      throw new ValidationError('Add a description before launching');
+    }
+
+    const publishedPhases = isBeingPublished
+      ? await getPublishedPhases({ tx, instanceId, locked, saved })
+      : [];
+
+    if (status === ProcessStatus.COMPLETED) {
+      if (
+        locked.status !== ProcessStatus.PUBLISHED &&
+        locked.status !== ProcessStatus.COMPLETED
+      ) {
+        throw new ValidationError('Only a published decision can be completed');
+      }
+      const { currentStateId } = locked;
+      const nextPhases = saved.phases
+        ? saved.phases.map(toInstanceDataPhase)
+        : await getPhases({
+            instance: { id: instanceId, instanceData: locked.instanceData },
+            db: tx,
+          });
+      if (
+        !currentStateId ||
+        !isDecisionComplete({
+          phases: nextPhases,
+          currentStateId,
+          now: new Date().toISOString(),
+        })
+      ) {
+        throw new ValidationError(
+          'A decision completes only in its ended last phase',
+        );
+      }
+      if (
+        await hasPendingSelection({
+          dbClient: tx,
+          instanceId,
+          instanceData: locked.instanceData,
+          currentStateId,
+          phases: nextPhases,
+        })
+      ) {
+        throw new ValidationError(
+          'The selection into the last phase awaits an admin confirmation',
+        );
+      }
+    }
+
+    const revertsCompletion =
+      status === undefined &&
+      locked.status === ProcessStatus.COMPLETED &&
+      saved.phases !== undefined &&
+      !isDecisionComplete({
+        phases: saved.phases.map(toInstanceDataPhase),
+        currentStateId: locked.currentStateId,
+        now: new Date().toISOString(),
+      });
+
     // A draft starts on its first phase, whatever its current phase still names.
-    const firstPhaseId = isBeingPublished
-      ? await getFirstPhaseId({ tx, instanceId, locked, saved })
-      : undefined;
+    const firstPhaseId = publishedPhases[0]?.phaseId;
 
     const [updatedInstance] = await tx
       .update(processInstances)
       .set({
         ...updateData,
+        ...(revertsCompletion && { status: ProcessStatus.PUBLISHED }),
         ...(saved.instanceData && { instanceData: saved.instanceData }),
         ...(firstPhaseId && { currentStateId: firstPhaseId }),
         updatedAt: new Date().toISOString(),
@@ -195,6 +281,15 @@ export const updateDecisionInstance = async ({
 
     if (!updatedInstance) {
       throw new CommonError('Failed to update decision process instance');
+    }
+
+    // After the instanceData write above, which would overwrite it.
+    if (developPlaceholder !== undefined) {
+      await writeDevelopPlaceholder({
+        tx,
+        processInstanceId: instanceId,
+        developPlaceholder: developPlaceholder ?? undefined,
+      });
     }
 
     await updateDecisionProfile({
@@ -213,14 +308,35 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
-    return { ...saved, isBeingPublished };
+    return { ...saved, isBeingPublished, publishedPhases, updatedInstance };
   });
 
   const profile = await getDecisionProfile(profileId);
 
   if (written.isBeingPublished) {
-    await sendQueuedInvites({ profileId, profileSlug: profile.slug });
+    await sendQueuedInvites(profileId);
     waitUntil(trackAdminSetProcess(user.id, instanceId));
+    const { stewardProfileId: launchedStewardProfileId, instanceData } =
+      written.updatedInstance;
+    waitUntil(
+      (async () => {
+        const organization = launchedStewardProfileId
+          ? await db.query.organizations.findFirst({
+              where: { profileId: launchedStewardProfileId },
+              columns: { id: true },
+            })
+          : undefined;
+        await trackProcessLaunched(user.id, instanceId, {
+          process_type: parseComposedTemplateType(
+            isRecord(instanceData) ? instanceData.templateId : undefined,
+          ),
+          owner_profile_id: existingInstance.ownerProfileId,
+          organization_id: organization?.id,
+          phase_count: written.publishedPhases.length,
+          phase_kinds: written.publishedPhases.map(resolvePhaseKind),
+        });
+      })(),
+    );
   }
 
   if (rubricTemplate !== undefined) {
@@ -235,6 +351,16 @@ export const updateDecisionInstance = async ({
     didPublish: written.isBeingPublished,
   };
 };
+
+function getStoredOverviewBody(
+  instanceData: unknown,
+): string | Record<string, unknown> | undefined {
+  if (!isRecord(instanceData) || !isRecord(instanceData.overview)) {
+    return undefined;
+  }
+  const { body } = instanceData.overview;
+  return typeof body === 'string' || isRecord(body) ? body : undefined;
+}
 
 function assertValidTemplates({
   proposalTemplate,
@@ -338,7 +464,7 @@ interface SavedInstanceData {
 }
 
 // Reuses the rows the save just wrote; reads them only when the save left phases alone.
-async function getFirstPhaseId({
+async function getPublishedPhases({
   tx,
   instanceId,
   locked,
@@ -348,17 +474,15 @@ async function getFirstPhaseId({
   instanceId: string;
   locked: LockedProcessInstance;
   saved: SavedInstanceData;
-}): Promise<string | undefined> {
+}): Promise<PhaseInstanceData[]> {
   if (saved.phases) {
-    const [first] = saved.phases;
-    return first && phaseIdOf(first);
+    return saved.phases.map(toInstanceDataPhase);
   }
 
-  const [first] = await getPhases({
+  return getPhases({
     instance: { id: instanceId, instanceData: locked.instanceData },
     db: tx,
   });
-  return first?.phaseId;
 }
 
 // Phases go to rows; instanceData keeps the phases it was created with.
@@ -445,13 +569,7 @@ async function saveInstanceData({
   };
 }
 
-async function sendQueuedInvites({
-  profileId,
-  profileSlug,
-}: {
-  profileId: string;
-  profileSlug: string | null;
-}) {
+async function sendQueuedInvites(profileId: string) {
   const queuedInvites = await db.query.profileInvites.findMany({
     where: {
       profileId,
@@ -463,31 +581,7 @@ async function sendQueuedInvites({
     },
   });
 
-  const [firstInvite] = queuedInvites;
-  if (!firstInvite) {
-    return;
-  }
-
-  const baseUrl = OPURLConfig('APP').ENV_URL;
-  const inviteUrl = profileSlug
-    ? `${baseUrl}/decisions/${profileSlug}/invite`
-    : baseUrl;
-
-  // notifiedAt is set by the Inngest workflow after successful email delivery
-  await event.send({
-    name: Events.profileInviteSent.name,
-    data: {
-      senderProfileId: firstInvite.invitedBy,
-      inviteIds: queuedInvites.map((invite) => invite.id),
-      invitations: queuedInvites.map((invite) => ({
-        email: invite.email,
-        inviterName: invite.inviter?.name || 'A team member',
-        profileName: invite.profile.name,
-        inviteUrl,
-        personalMessage: invite.message ?? undefined,
-      })),
-    },
-  });
+  await sendDecisionInvites(queuedInvites);
 }
 
 async function assertCanChangeSteward({

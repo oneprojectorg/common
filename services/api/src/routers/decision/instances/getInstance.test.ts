@@ -1,4 +1,5 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { grantInstanceProfileAdminRole } from '@op/common/testing/data';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -8,6 +9,7 @@ import {
   expectFailsAccessTierGate,
   expectPassesAccessTierGate,
 } from '../../../test/helpers/gating/decision';
+import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createWizardDraft } from '../../../test/helpers/wizardDraftTestUtils';
 import {
   createIsolatedSession,
@@ -23,28 +25,80 @@ async function createAuthenticatedCaller(email: string) {
 }
 
 describe.concurrent('getInstance', () => {
-  it('should return full access for a profile admin', async ({
+  it.for([
+    { preset: 'submissions', action: 'submitProposals' },
+    { preset: 'review', action: 'review' },
+    { preset: 'voting', action: 'vote' },
+    { preset: 'develop', action: 'developProposals' },
+  ] as const)(
+    'gives a profile admin the $action action of the current phase only once they are added to it',
+    async ({ preset, action }, { task, onTestFinished }) => {
+      const { phase, adminCaller, adminEmail } = await setupInviteePhase(
+        task,
+        onTestFinished,
+        preset,
+      );
+      const loadAccess = async () =>
+        (
+          await adminCaller.decision.getInstance({
+            instanceId: phase.processInstanceId,
+          })
+        ).access;
+
+      expect(await loadAccess()).toMatchObject({
+        admin: true,
+        inviteMembers: true,
+        submitProposals: false,
+        vote: false,
+        review: false,
+        developProposals: false,
+      });
+
+      await adminCaller.decision.addPhaseInvitee({
+        phaseId: phase.id,
+        email: adminEmail,
+      });
+
+      expect(await loadAccess()).toMatchObject({ admin: true, [action]: true });
+    },
+  );
+
+  it('gives a profile admin the admin capabilities and keeps the actions their role holds', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-
-    // grantAccess: true uses isAdmin=true which assigns the Admin role (profile.ADMIN)
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
-      grantAccess: true,
+      grantAccess: false,
+    });
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+    // The role holds READ + SUBMIT_PROPOSALS + VOTE on decisions, no ADMIN.
+    await grantInstanceProfileAdminRole({
+      instanceProfileId: setup.instance.profileId,
+      authUserId: member.authUserId,
+      email: member.email,
     });
 
-    const instance = setup.instance;
-
-    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const caller = await createAuthenticatedCaller(member.email);
     const result = await caller.decision.getInstance({
-      instanceId: instance.instance.id,
+      instanceId: setup.instance.instance.id,
     });
 
-    expect(result.access?.admin).toBe(true);
-    expect(result.access?.submitProposals).toBe(true);
-    expect(result.access?.vote).toBe(true);
+    expect(result.access).toEqual({
+      create: true,
+      read: true,
+      update: true,
+      delete: true,
+      admin: true,
+      inviteMembers: true,
+      submitProposals: true,
+      vote: true,
+      review: false,
+      developProposals: false,
+    });
   });
 
   it('should return limited access for a member (non-admin) user', async ({

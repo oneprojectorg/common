@@ -11,6 +11,7 @@ import {
   createConfirmedPhoneAccount,
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
+  formatSmsLanguageMenu,
   getPhoneSignupState,
   isServerFeatureEnabled,
   parsePhoneNumber,
@@ -19,17 +20,14 @@ import {
   recordPhoneSignupConsent,
   requestPhoneSignupCode,
 } from '@op/common';
+import { AUTH_SMS_OTP_LENGTH } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 import type { GetStepTools } from 'inngest';
 
 import { remainingReplyWindow } from './replyWindow';
-import {
-  SMS_THROTTLE_LIMIT,
-  SMS_THROTTLE_PERIOD,
-  smsNumberRateLimit,
-} from './smsInboundLimits';
+import { smsNumberRateLimit, smsNumberThrottle } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
   SMS_UNAVAILABLE_RESULT,
@@ -72,10 +70,7 @@ export const handleUnknownSmsSignup = inngest.createFunction(
   {
     id: 'handleUnknownSmsSignup',
     rateLimit: smsNumberRateLimit('event.data.from'),
-    throttle: {
-      limit: SMS_THROTTLE_LIMIT,
-      period: SMS_THROTTLE_PERIOD,
-    },
+    throttle: smsNumberThrottle('event.data.from'),
     debounce: {
       key: 'event.data.from',
       period: DEBOUNCE_PERIOD,
@@ -169,6 +164,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
 
     if (state.status === 'confirmed') {
       if (inbound.authUserId === null) {
+        if (isBareSignupCode(inbound)) {
+          logger.info('Confirmation-code reply not forwarded as a command');
+          return { message: 'confirmation code, not forwarded' };
+        }
         // The webhook saw no account, so handleSMSCommand skipped this text;
         // the account was confirmed between receipt and this run. Forward the
         // text with the account so it is answered exactly once.
@@ -312,6 +311,21 @@ export const handleUnknownSmsSignup = inngest.createFunction(
         authUserId,
         reason: welcomeResult.reason,
       });
+    } else if (confirmedAccount.commandsEnabled) {
+      // The menu rides its own send: its Arabic and Bengali force UCS-2, and
+      // appended to the welcome they re-encode the whole text, which bills
+      // more segments than the two sends do apart.
+      const menuResult = await sendText(
+        'send-language-menu',
+        'Language menu',
+        formatSmsLanguageMenu('en'),
+      );
+      if (menuResult.status === 'rejected') {
+        logger.warn('Language menu permanently rejected', {
+          authUserId,
+          reason: menuResult.reason,
+        });
+      }
     }
 
     if (replaying) {
@@ -330,6 +344,19 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     return { message: 'account created', authUserId, replayed: replaying };
   },
 );
+
+const DIGITS_ONLY = /^\d+$/;
+const isBareSignupCode = (text: {
+  keyword: string | null;
+  body: string | null;
+}): boolean => {
+  const body = text.body?.trim() ?? '';
+  return (
+    text.keyword === null &&
+    body.length === AUTH_SMS_OTP_LENGTH &&
+    DIGITS_ONLY.test(body)
+  );
+};
 
 const confirmSignupCodeOverSms = async ({
   step,

@@ -1,9 +1,13 @@
 import type { TransactionType } from '@op/db/client';
-import { formSchemas } from '@op/db/schema';
+import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
 import { CommonError } from '../../utils';
-import type { PhaseInstanceData } from './schemas/instanceData';
+import type {
+  PhaseFormSchemaLink,
+  PhaseInstanceData,
+} from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
@@ -51,6 +55,22 @@ export const insertFormSchema = async ({
   return created.id;
 };
 
+export const insertPhaseFormSchemaLink = async ({
+  tx,
+  processPhaseId,
+  formSchemaId,
+  type,
+}: {
+  tx: TransactionType;
+  processPhaseId: string;
+  formSchemaId: string;
+  type: PhaseFormSchemaLink['type'];
+}): Promise<void> => {
+  await tx
+    .insert(processPhaseFormSchemas)
+    .values({ processPhaseId, formSchemaId, type });
+};
+
 /**
  * Creates the form row of a new phase that collects proposals, from the form
  * the phase resolves to: its own template, else `template`, else the default.
@@ -64,10 +84,13 @@ export const insertCollectingPhaseForm = async ({
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemaId'>;
+  phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemas'>;
   template: ProposalTemplateSchema | null;
 }): Promise<string | undefined> => {
-  if (phase.formSchemaId !== undefined || !collectsProposals(phase)) {
+  if (
+    getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null ||
+    !collectsProposals(phase)
+  ) {
     return undefined;
   }
 
@@ -103,7 +126,7 @@ export const attachPhaseForms = async ({
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
     const listed = phaseIds?.has(phase.phaseId) ?? true;
-    if (!listed || phase.formSchemaId !== undefined) {
+    if (!listed || getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null) {
       withForms.push(phase);
       continue;
     }
@@ -122,7 +145,11 @@ export const attachPhaseForms = async ({
           phase,
           template: instanceTemplate,
         });
-    withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);
+    withForms.push(
+      formSchemaId
+        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
+        : phase,
+    );
   }
   return withForms;
 };

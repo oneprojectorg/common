@@ -26,8 +26,8 @@ import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
 import {
   claimUniqueHeader,
   getProposalExportFields,
+  getProposalExportFixedFields,
   getTemplateFieldKey,
-  PROPOSAL_EXPORT_FIXED_FIELDS,
   PROPOSAL_EXPORT_LINK_FIELDS,
   type ProposalExportField,
   type ProposalExportFixedFieldKey,
@@ -274,7 +274,7 @@ function resolveCustomFieldValues(
   return values;
 }
 
-// Flat one-column-per-field CSV row builder; the count is 17 independent
+// Flat one-column-per-field CSV row builder; the count is independent
 // optional-chaining/fallback expressions, not branching logic, and splitting
 // it further would only obscure the column list.
 // fallow-ignore-next-line complexity
@@ -322,6 +322,7 @@ function buildProposalValues({
     currency: proposalData.budget?.currency ?? '',
     categories: formatProposalCategories(proposalData.category),
     address: proposalData.location?.address ?? '',
+    locationNote: proposalData.location?.note ?? '',
     latitude: place?.lat ?? '',
     longitude: place?.lng ?? '',
     status: p.status,
@@ -532,10 +533,6 @@ function formatReviewAnswer({
     .filter((text) => text !== '');
 }
 
-const FIXED_FIELD_LABELS = PROPOSAL_EXPORT_FIXED_FIELDS.map(
-  ({ label }) => label,
-);
-
 const LINK_FIELD_LABELS = PROPOSAL_EXPORT_LINK_FIELDS.map(({ label }) => label);
 
 const REVIEW_LINK_COLUMNS = ['Review Links'];
@@ -701,15 +698,17 @@ const toCustomFields = (
 
 /** The proposal's own columns: the selected fixed, template and link fields. */
 function getProposalColumns({
+  fixedFields,
   customFieldColumns,
   proposalFields,
 }: {
+  fixedFields: ProposalExportField[];
   customFieldColumns: CustomFieldColumn[];
   proposalFields?: string[];
 }) {
   return selectFields({
     fields: [
-      ...PROPOSAL_EXPORT_FIXED_FIELDS,
+      ...fixedFields,
       ...toCustomFields(customFieldColumns),
       ...PROPOSAL_EXPORT_LINK_FIELDS,
     ],
@@ -718,9 +717,15 @@ function getProposalColumns({
 }
 
 /** The source columns: every fixed and template field, header prefixed. */
-function getSourceColumns(sourceCustomFieldColumns: CustomFieldColumn[]) {
+function getSourceColumns({
+  sourceFixedFields,
+  sourceCustomFieldColumns,
+}: {
+  sourceFixedFields: ProposalExportField[];
+  sourceCustomFieldColumns: CustomFieldColumn[];
+}) {
   return [
-    ...PROPOSAL_EXPORT_FIXED_FIELDS,
+    ...sourceFixedFields,
     ...toCustomFields(sourceCustomFieldColumns),
   ].map(({ key, label }) => ({
     key: sourceRowKey(key),
@@ -760,8 +765,17 @@ export async function generateProposalsCsv({
   const isReviewRequested =
     includeReviews || !includePhasesWithoutReviews || reviewPhases.length > 0;
   const reviewLinkColumns = isReviewRequested ? REVIEW_LINK_COLUMNS : [];
+  const fixedFields = getProposalExportFixedFields(
+    rows.map((row) => row.proposal.proposalTemplate),
+  );
+  const sourceProposals = rows.flatMap((row) =>
+    row.sources.map((source) => source.proposal),
+  );
+  const sourceFixedFields = getProposalExportFixedFields(
+    sourceProposals.map((source) => source.proposalTemplate),
+  );
   const usedHeaders = new Set<string>([
-    ...FIXED_FIELD_LABELS,
+    ...fixedFields.map(({ label }) => label),
     ...LINK_FIELD_LABELS,
     ...reviewLinkColumns,
     ...reviewRecordColumns,
@@ -779,14 +793,12 @@ export async function generateProposalsCsv({
   // Prefixed later, so source headers only need to be unique among themselves.
   const sourceCustomFieldColumns = includeSources
     ? collectCustomFieldColumns({
-        proposals: rows.flatMap((row) =>
-          row.sources.map((source) => source.proposal),
-        ),
-        usedHeaders: new Set(FIXED_FIELD_LABELS),
+        proposals: sourceProposals,
+        usedHeaders: new Set(sourceFixedFields.map(({ label }) => label)),
       })
     : [];
   const sourceColumns = includeSources
-    ? getSourceColumns(sourceCustomFieldColumns)
+    ? getSourceColumns({ sourceFixedFields, sourceCustomFieldColumns })
     : [];
 
   const csvRows = rows.flatMap((row) => {
@@ -834,7 +846,11 @@ export async function generateProposalsCsv({
     header: true,
     quoted: true,
     columns: [
-      ...getProposalColumns({ customFieldColumns, proposalFields }),
+      ...getProposalColumns({
+        fixedFields,
+        customFieldColumns,
+        proposalFields,
+      }),
       ...sourceColumns,
       ...toFixedColumns(reviewRecordColumns),
       ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),

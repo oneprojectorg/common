@@ -452,11 +452,16 @@ interface OptionRow {
  * every change; row ids are the stored option ids so relabels/reorders never
  * break saved answers.
  */
-function SingleSelectCriterionConfig({
+export function SingleSelectCriterionConfig({
   criterion,
+  errorId,
+  marksEmptyInvalid = false,
   onUpdateOptions,
 }: {
   criterion: CriterionView;
+  /** The element describing the options' errors, linked from each option. */
+  errorId?: string;
+  marksEmptyInvalid?: boolean;
   onUpdateOptions: (options: SelectOption[]) => void;
 }) {
   const t = useTranslations();
@@ -599,7 +604,14 @@ function SingleSelectCriterionConfig({
                   className="text-muted-foreground hover:text-muted-foreground"
                 />
                 <Input
+                  aria-label={t('decisions.processBuilder.optionNumber', {
+                    number: index + 1,
+                  })}
                   value={option.value}
+                  aria-invalid={
+                    (marksEmptyInvalid && !option.value.trim()) || undefined
+                  }
+                  aria-describedby={errorId}
                   onChange={(e) =>
                     handleUpdateOption(option.id, e.target.value)
                   }

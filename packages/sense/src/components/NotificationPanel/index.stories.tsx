@@ -26,7 +26,7 @@ export const ResponsiveActions: Story = {
   render: () => (
     <div className="w-[36rem] max-w-full">
       <NotificationPanel>
-        <NotificationPanelHeader title="Active Decisions" count={1} />
+        <NotificationPanelHeader title="Active processes" count={1} />
         <NotificationPanelList>
           <NotificationPanelItem>
             <ProfileItem
@@ -73,7 +73,7 @@ export const Stacked: Story = {
     <div className="flex w-[36rem] flex-col gap-8">
       <RequestsPanel />
       <NotificationPanel>
-        <NotificationPanelHeader title="Active Decisions" count={1} />
+        <NotificationPanelHeader title="Active processes" count={1} />
         <NotificationPanelList>
           <NotificationPanelItem>
             <ProfileItem

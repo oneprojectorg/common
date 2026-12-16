@@ -154,7 +154,7 @@ async function createDecisionInReview({
 }
 
 test.describe('Locale chooser in headers', () => {
-  test('appears on the proposal reviews page', async ({
+  test('stays off the proposal reviews page for a signed-in user', async ({
     authenticatedPage: page,
     org,
     supabaseAdmin,
@@ -169,7 +169,41 @@ test.describe('Locale chooser in headers', () => {
       `/en/decisions/${instance.slug}/proposal/${proposal.profileId}/reviews`,
       { waitUntil: 'domcontentloaded' },
     );
-    await expectLocaleChooser(page);
+    await expect(
+      page.getByRole('link', { name: 'Back', exact: true }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole('button', { name: LOCALE_CHOOSER_NAME }),
+    ).toHaveCount(0);
+  });
+
+  test('leaves the review page to Settings for a signed-in reviewer', async ({
+    page,
+    org,
+    supabaseAdmin,
+  }, testInfo) => {
+    const { instance, assignment, reviewer } = await createDecisionInReview({
+      org,
+      supabaseAdmin,
+      testId: `locale-signed-in-${testInfo.workerIndex}-${Date.now()}`,
+    });
+
+    await authenticateAsUser(page, {
+      email: reviewer.email,
+      password: TEST_USER_DEFAULT_PASSWORD,
+    });
+    await page.goto(`/en/decisions/${instance.slug}/reviews/${assignment.id}`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(page.getByTestId('user-menu-trigger')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole('button', { name: LOCALE_CHOOSER_NAME }),
+    ).toHaveCount(0);
   });
 
   test('appears on the decision forbidden screen', async ({
@@ -208,7 +242,7 @@ test.describe('Locale chooser in headers', () => {
     await expectLocaleChooser(page);
   });
 
-  test('stays on screen at a phone width with every review action shown', async ({
+  test('keeps the review header on screen at a phone width', async ({
     browser,
     org,
     supabaseAdmin,
@@ -232,22 +266,16 @@ test.describe('Locale chooser in headers', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    const chooser = page.getByRole('button', { name: LOCALE_CHOOSER_NAME });
-    await expect(chooser).toBeVisible({ timeout: 30_000 });
     // Request revision and Submit review are both in the row at this width.
     await expect(
       page.getByRole('button', { name: 'Request revision' }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 30_000 });
 
     const header = page.locator('header').first();
     const overflow = await header.evaluate(
       (el) => el.scrollWidth - el.clientWidth,
     );
     expect(overflow).toBe(0);
-
-    const box = await chooser.boundingBox();
-    expect(box).not.toBeNull();
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
 
     await context.close();
   });

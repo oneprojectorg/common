@@ -1,0 +1,365 @@
+import {
+  type XFormatPropertySchema,
+  parseSchemaOptions,
+} from '@op/common/client';
+import { describe, expect, it } from 'vitest';
+
+import {
+  type ProposalTemplateSchema,
+  LOCATION_FIELD_KEY,
+  addBudgetField,
+  addCategoryField,
+  setCategoryMultiple,
+  ensureTitleField,
+  getEditableFields,
+  getFieldIdForType,
+  getFormFields,
+  countFieldsWithErrors,
+  getFieldErrors,
+  setBudgetCurrency,
+  setBudgetMaximum,
+} from './proposalTemplate';
+
+const template = (
+  properties: ProposalTemplateSchema['properties'],
+  required: string[] = [],
+): ProposalTemplateSchema => ({
+  type: 'object',
+  properties,
+  'x-field-order': Object.keys(properties ?? {}),
+  required,
+});
+
+const title: XFormatPropertySchema = {
+  type: 'string',
+  title: 'Title',
+  'x-format': 'short-text',
+};
+const goal: XFormatPropertySchema = {
+  type: 'string',
+  title: 'Goal',
+  'x-format': 'short-text',
+};
+const choice = (options: string[]): XFormatPropertySchema => ({
+  type: 'string',
+  title: 'Area',
+  'x-format': 'dropdown',
+  oneOf: options.map((option) => ({ const: option, title: option })),
+});
+
+describe('getEditableFields', () => {
+  it('leaves out the title, category and budget', () => {
+    const fields = getEditableFields(
+      template({
+        title,
+        category: { ...choice(['A', 'B']), title: 'Category' },
+        budget: { type: 'number', title: 'Budget', 'x-format': 'money' },
+        goal,
+      }),
+    );
+
+    expect(fields.map((field) => field.id)).toEqual(['goal']);
+  });
+});
+
+describe('the budget maximum', () => {
+  const budget: XFormatPropertySchema = {
+    type: 'number',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+
+  it.each([0, 0.5, -100])('fails a budget whose maximum is %s', (maximum) => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, budget: { ...budget, maximum } }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([1, 250.5])('passes a budget whose maximum is %s', (maximum) => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, budget: { ...budget, maximum } }),
+      ),
+    ).toBe(0);
+  });
+
+  it('passes a budget with no maximum', () => {
+    expect(countFieldsWithErrors(template({ title, budget }))).toBe(0);
+  });
+
+  it('is left out of getFieldErrors, which the old builder reads', () => {
+    const form = template({ title, budget: { ...budget, maximum: 0 } });
+
+    expect(getFormFields(form).flatMap(getFieldErrors)).toEqual([]);
+  });
+});
+
+describe('getFieldErrors', () => {
+  it('leaves the character limit to the phase admin, as the old builder reads it', () => {
+    const form = template({ title, goal: { ...goal, maxLength: 0 } });
+
+    expect(getFormFields(form).flatMap(getFieldErrors)).toEqual([]);
+    expect(countFieldsWithErrors(form)).toBe(1);
+  });
+});
+
+describe('countFieldsWithErrors', () => {
+  it.each([-5, 0, 2.5])(
+    'fails a text field whose character limit is %s',
+    (maxLength) => {
+      expect(
+        countFieldsWithErrors(
+          template({ title, goal: { ...goal, maxLength } }),
+        ),
+      ).toBe(1);
+    },
+  );
+
+  it('fails a long text field whose character limit is 0', () => {
+    expect(
+      countFieldsWithErrors(
+        template({
+          title,
+          goal: { ...goal, 'x-format': 'long-text', maxLength: 0 },
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([1, 300])(
+    'passes a text field whose character limit is %s',
+    (maxLength) => {
+      expect(
+        countFieldsWithErrors(
+          template({ title, goal: { ...goal, maxLength } }),
+        ),
+      ).toBe(0);
+    },
+  );
+
+  it('passes a text field with no character limit, and a choice list carrying a stray one', () => {
+    expect(
+      countFieldsWithErrors(
+        template({
+          title,
+          goal,
+          area: { ...choice(['A', 'B']), maxLength: 0 },
+        }),
+      ),
+    ).toBe(0);
+  });
+
+  it('passes a form whose fields are named and whose choice lists are filled', () => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, goal, area: choice(['A', 'B']) }),
+      ),
+    ).toBe(0);
+  });
+
+  it('fails a field with no name', () => {
+    expect(
+      countFieldsWithErrors(template({ title, goal: { ...goal, title: ' ' } })),
+    ).toBe(1);
+  });
+
+  it.each([
+    ['an empty choice', ['A', '']],
+    ['a single choice', ['A']],
+  ])('fails a choice list with %s', (_, options) => {
+    expect(
+      countFieldsWithErrors(template({ title, area: choice(options) })),
+    ).toBe(1);
+  });
+
+  it('fails a category with no options, and passes one with a single option', () => {
+    const category = (options: string[]): XFormatPropertySchema => ({
+      ...choice(options),
+      title: 'Category',
+    });
+
+    expect(
+      countFieldsWithErrors(template({ title, category: category([]) })),
+    ).toBe(1);
+    expect(
+      countFieldsWithErrors(template({ title, category: category(['Parks']) })),
+    ).toBe(0);
+    expect(
+      countFieldsWithErrors(template({ title, area: choice(['Parks']) })),
+    ).toBe(1);
+  });
+
+  it.each([[''], ['  ']])(
+    'fails a category with an empty option %j',
+    (value) => {
+      expect(
+        countFieldsWithErrors(
+          template({
+            title,
+            category: { ...choice([value]), title: 'Category' },
+          }),
+        ),
+      ).toBe(1);
+    },
+  );
+
+  it('fails a category with two choices of the same name in any casing', () => {
+    expect(
+      countFieldsWithErrors(
+        template({
+          title,
+          category: { ...choice(['Parks', ' parks']), title: 'Category' },
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it('reads the options of a category that takes several answers', () => {
+    const several: XFormatPropertySchema = {
+      type: 'array',
+      title: 'Category',
+      'x-format': 'dropdown',
+      items: { type: 'string', oneOf: [] },
+    };
+
+    expect(countFieldsWithErrors(template({ title, category: several }))).toBe(
+      1,
+    );
+  });
+
+  it('ignores the fixed fields', () => {
+    expect(
+      countFieldsWithErrors(template({ title: { ...title, title: '' } })),
+    ).toBe(0);
+  });
+});
+
+describe('ensureTitleField', () => {
+  it('adds a required title first to a form that has none', () => {
+    const form = ensureTitleField(template({ goal }, ['goal']), 'Title');
+
+    expect(form['x-field-order']).toEqual(['title', 'goal']);
+    expect(form.required).toEqual(['title', 'goal']);
+    expect(form.properties?.title).toMatchObject({
+      title: 'Title',
+      'x-format': 'short-text',
+    });
+  });
+
+  it('lists the title as required once when the form required it without declaring it', () => {
+    const form = ensureTitleField(
+      { ...template({ goal }, ['title']), 'x-field-order': ['title', 'goal'] },
+      'Title',
+    );
+
+    expect(form.required).toEqual(['title']);
+    expect(form['x-field-order']).toEqual(['title', 'goal']);
+  });
+
+  it('makes an optional title required without moving or renaming it', () => {
+    const form = ensureTitleField(
+      template({ goal, title: { ...title, title: 'Name' } }),
+      'Title',
+    );
+
+    expect(form['x-field-order']).toEqual(['goal', 'title']);
+    expect(form.required).toEqual(['title']);
+    expect(form.properties?.title?.title).toBe('Name');
+  });
+
+  it('returns a form that already has a required title unchanged', () => {
+    const form = template({ title, goal }, ['title']);
+
+    expect(ensureTitleField(form, 'Title')).toBe(form);
+  });
+});
+
+describe('getFieldIdForType', () => {
+  it('gives a location field the location key', () => {
+    expect(getFieldIdForType('abc', 'location')).toBe(LOCATION_FIELD_KEY);
+  });
+
+  it('gives a field leaving the location type a fresh key', () => {
+    const id = getFieldIdForType(LOCATION_FIELD_KEY, 'short_text');
+
+    expect(id).not.toBe(LOCATION_FIELD_KEY);
+    expect(id).toHaveLength(8);
+  });
+
+  it('keeps any other field’s key', () => {
+    expect(getFieldIdForType('abc', 'dropdown')).toBe('abc');
+  });
+});
+
+describe('the budget', () => {
+  it('lists the budget in its place with its currency and maximum', () => {
+    const form = setBudgetMaximum(
+      setBudgetCurrency(
+        addBudgetField(template({ title, goal }), 'Funding'),
+        'EUR',
+      ),
+      500,
+    );
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'goal',
+      'budget',
+    ]);
+    expect(getFormFields(form)[1]).toMatchObject({
+      fieldType: 'budget',
+      label: 'Funding',
+      currency: 'EUR',
+      max: 500,
+    });
+  });
+
+  it('keeps the currency when the maximum clears', () => {
+    const form = setBudgetMaximum(
+      setBudgetMaximum(
+        setBudgetCurrency(addBudgetField(template({ title }), 'Budget'), 'GBP'),
+        100,
+      ),
+      undefined,
+    );
+
+    expect(form.properties?.budget).toEqual({
+      type: 'object',
+      title: 'Budget',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'GBP' },
+      },
+    });
+  });
+
+  it('needs a name like any other field', () => {
+    const form = addBudgetField(template({ title }), ' ');
+
+    expect(countFieldsWithErrors(form)).toBe(1);
+  });
+});
+
+describe('category options', () => {
+  it.each([false, true])(
+    'saves choices without the spaces around them (several answers: %s)',
+    (allowMultiple) => {
+      const form = setCategoryMultiple(
+        addCategoryField(
+          template({ title }),
+          { labels: [' Parks ', 'Housing  '] },
+          'Category',
+        ),
+        allowMultiple,
+      );
+
+      expect(
+        parseSchemaOptions(form.properties?.category).map(
+          (option) => option.value,
+        ),
+      ).toEqual(['Parks', 'Housing']);
+    },
+  );
+});

@@ -27,6 +27,14 @@ export * from './deletePhase';
 export * from './reorderPhases';
 export * from './updatePhase';
 export { DEFAULT_PROPOSAL_FORM } from './phaseFormSchemas';
+export * from './listPhaseInvitees';
+export * from './getPhaseInviteeCounts';
+export * from './addPhaseInvitee';
+export * from './removePhaseInvitee';
+export * from './resendPhaseInvite';
+export * from './copyPhaseInvitees';
+export * from './sendPhaseInvites';
+export { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecisionPermission';
 
 // Instance management
 export * from './createInstanceFromTemplate';
@@ -37,6 +45,7 @@ export * from './updateDecisionInstance';
 export * from './listInstances';
 export * from './listLegacyInstances';
 export * from './getInstance';
+export * from './getEffectiveProposalForm';
 export * from './getPhaseFormSchemas';
 export * from './listDecisionProfiles';
 export * from './getDecisionBySlug';
@@ -65,6 +74,7 @@ export * from './createTransitionsForProcess';
 export * from './updateTransitionsForProcess';
 export * from './instancePhases';
 export * from './transitionMonitor';
+export { completeEndedDecisions } from './completeEndedDecisions';
 
 // Results processing
 export * from './processResults';
@@ -220,6 +230,8 @@ export * from './utils/phaseReorder';
 // Phase-scoped template resolution
 export * from './utils/phaseTemplates';
 
+export { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
+
 // Voting management
 export * from './voting';
 export * from './votingEligibility';
@@ -252,6 +264,7 @@ export type {
   PhaseDefinition,
   PhaseReviewSettings,
   PhaseRules,
+  PhaseRulesPatch,
   ProcessConfig,
   ReviewsPolicy,
   ReviewsScope,
@@ -271,5 +284,6 @@ export * from './forwardGeocode';
 export * from './voterEnrolment';
 export * from './geocoder';
 export * from './ballotDraft';
+export * from './externalBallotBatches';
 export * from './fieldUnit';
 export * from './chatSession';

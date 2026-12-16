@@ -96,28 +96,6 @@ export const notSuperseded = ({
   );
 
 /**
- * The proposals merged into `targetProposalId`, in merge order. That order
- * lives on the edge rather than on `proposals`, so every caller that wants it
- * has to read it from here.
- *
- * Returns ids only — the rows they name still need the caller's own visibility
- * filter before anything derived from them is surfaced.
- */
-export async function getMergedSourceProposalIds({
-  targetProposalId,
-}: {
-  targetProposalId: string;
-}): Promise<string[]> {
-  const edges = await db
-    .select({ sourceProposalId: proposalRelationships.sourceProposalId })
-    .from(proposalRelationships)
-    .where(liveMergeInto(targetProposalId))
-    .orderBy(proposalRelationships.createdAt, proposalRelationships.id);
-
-  return edges.map((edge) => edge.sourceProposalId);
-}
-
-/**
  * The proposals merged into `targetProposalId` that the caller could open,
  * with the profile each one is named by, in merge order.
  *

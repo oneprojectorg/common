@@ -21,7 +21,8 @@
   },
   "dependencies": {
     "he": "^1.2.0",
-    "p-queue": "^8.1.0"
+    "p-queue": "^8.1.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@op/typescript-config": "workspace:*",

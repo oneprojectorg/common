@@ -1,12 +1,12 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { getPublicUrl } from '@/utils';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { trpc } from '@op/api/client';
 import { EntityType, Profile } from '@op/api/encoders';
-import { useAuthLogout, useMediaQuery } from '@op/hooks';
+import { useAuthLogout } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -27,7 +27,6 @@ import {
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { Separator } from '@op/sense/Separator';
 import { cn } from '@op/sense/lib/utils';
-import { screens } from '@op/styles/constants';
 import dynamic from 'next/dynamic';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
@@ -35,16 +34,22 @@ import {
   LuChevronDown,
   LuCircleHelp,
   LuPencil,
+  LuPlus,
+  LuSend,
   LuSettings,
 } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { InviteUserModal } from '../InviteUserModal';
+import { useCanInviteNewOrganizations } from '../InviteUserModal/useCanInviteNewOrganizations';
+import { CreateOrganizationModal } from '../Profile/ProfileDetails/CreateOrganizationModal';
 import { UpdateProfileModal } from '../Profile/ProfileDetails/UpdateProfile/UpdateProfileModal';
 import { ProfileAvatarLink } from '../ProfileAvatarLink';
 import { ProfileSwitchingModal } from '../ProfileSwitchingModal';
+import { SUPPORT_URL } from '../SupportLink';
 
-// behind a flag and rarely opened, so it stays out of every page's header chunk
+// rarely opened, so it stays out of every page's header chunk
 const SettingsModal = dynamic(
   () => import('../SettingsModal').then((module) => module.SettingsModal),
   { ssr: false },
@@ -153,6 +158,10 @@ const ProfileMenuRow = ({
 // `font-normal` undoes Button's `font-strong` in the mobile sheet.
 const MENU_ROW_CLASS =
   'flex h-10 w-full cursor-pointer items-center justify-start gap-2 rounded-xs px-2 py-0 text-start text-sm font-normal text-foreground outline-none';
+
+// The legal links sit below Log out as shorter, quieter rows, so they are one
+// click away without competing with the menu's actions.
+const LEGAL_ROW_CLASS = 'h-8 text-muted-foreground';
 
 // On desktop the rows are real menu items (roving keyboard focus); in the
 // mobile sheet base-ui menu items can't mount, so they fall back to buttons /
@@ -278,11 +287,15 @@ const AvatarMenuContent = ({
   onProfileSwitch,
   onEditProfile,
   onOpenSettings,
+  onCreateOrganization,
+  onInviteOthers,
 }: {
   asMenuItem?: boolean;
   onClose?: () => void;
   onEditProfile: () => void;
   onOpenSettings: () => void;
+  onCreateOrganization: () => void;
+  onInviteOthers: () => void;
   onProfileSwitch?: (profile: {
     name: string;
     avatarImage?: { name: string } | null;
@@ -291,7 +304,9 @@ const AvatarMenuContent = ({
   const t = useTranslations();
   const { user } = useRequiredUser();
   const logout = useAuthLogout();
-  const isSettingsEnabled = useFeatureFlag('settings_modal');
+  const canInviteOthers =
+    useCanInviteNewOrganizations() &&
+    user.currentProfile?.type === EntityType.ORG;
 
   const { data: profilesData } = trpc.account.getUserProfiles.useQuery();
   const profiles = profilesData?.items;
@@ -357,43 +372,42 @@ const AvatarMenuContent = ({
         <ActionRow asMenuItem={asMenuItem} onClick={onEditProfile}>
           <LuPencil className="size-4" /> {t('shell.editProfileAction')}
         </ActionRow>
-        {isSettingsEnabled && (
+        {user.isAnonymous ? null : (
           <ActionRow asMenuItem={asMenuItem} onClick={onOpenSettings}>
             <LuSettings className="size-4" /> {t('shell.settingsAction')}
           </ActionRow>
         )}
       </MenuSection>
 
-      {profiles?.length ? (
-        <>
-          <MenuDivider asMenuItem={asMenuItem} />
-          <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
-            <MenuLabel asMenuItem={asMenuItem}>
-              {t('shell.profilesMenuHeading')}
-            </MenuLabel>
-            {[...(orgProfiles ?? []), ...(userProfiles ?? [])].map(
-              (profile) => (
-                <ProfileMenuRow
-                  key={profile.id}
-                  profile={profile}
-                  asMenuItem={asMenuItem}
-                  onClose={onClose}
-                  onProfileSwitch={onProfileSwitch}
-                />
-              ),
-            )}
-          </MenuSection>
-        </>
-      ) : null}
+      <MenuDivider asMenuItem={asMenuItem} />
+      <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
+        <MenuLabel asMenuItem={asMenuItem}>
+          {t('shell.profilesMenuHeading')}
+        </MenuLabel>
+        {[...(orgProfiles ?? []), ...(userProfiles ?? [])].map((profile) => (
+          <ProfileMenuRow
+            key={profile.id}
+            profile={profile}
+            asMenuItem={asMenuItem}
+            onClose={onClose}
+            onProfileSwitch={onProfileSwitch}
+          />
+        ))}
+        <ActionRow asMenuItem={asMenuItem} onClick={onCreateOrganization}>
+          <LuPlus className="size-4" /> {t('shell.createOrganizationAction')}
+        </ActionRow>
+      </MenuSection>
 
       <MenuDivider asMenuItem={asMenuItem} />
 
       <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
-        <LinkRow
-          asMenuItem={asMenuItem}
-          href="https://oneprojectorg.notion.site/Common-Support-Hub-a9ef0b6622538269927c01e51045638b"
-          onClick={onClose}
-        >
+        {canInviteOthers ? (
+          <ActionRow asMenuItem={asMenuItem} onClick={onInviteOthers}>
+            <LuSend className="size-4 rtl:-scale-x-100" />{' '}
+            {t('shell.inviteOthersAction')}
+          </ActionRow>
+        ) : null}
+        <LinkRow asMenuItem={asMenuItem} href={SUPPORT_URL} onClick={onClose}>
           <LuCircleHelp className="size-4" /> {t('shell.supportLinkLabel')}
         </LinkRow>
       </MenuSection>
@@ -415,6 +429,31 @@ const AvatarMenuContent = ({
           {t('shell.logOutAction')}
         </ActionRow>
       </MenuSection>
+
+      <MenuDivider asMenuItem={asMenuItem} />
+
+      {/* Not locale-prefixed: the policy pages live at `/info/*`, outside the
+          `[locale]` segment, so they stay readable without a session. */}
+      <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
+        <LinkRow
+          asMenuItem={asMenuItem}
+          href="/info/privacy"
+          className={LEGAL_ROW_CLASS}
+          onClick={onClose}
+        >
+          {t('Privacy Policy')}
+          <span className="sr-only"> {t('shell.newTabHint')}</span>
+        </LinkRow>
+        <LinkRow
+          asMenuItem={asMenuItem}
+          href="/info/tos"
+          className={LEGAL_ROW_CLASS}
+          onClick={onClose}
+        >
+          {t('Terms of Service')}
+          <span className="sr-only"> {t('shell.newTabHint')}</span>
+        </LinkRow>
+      </MenuSection>
     </>
   );
 };
@@ -422,11 +461,15 @@ const AvatarMenuContent = ({
 export const UserAvatarMenu = ({ className }: { className?: string }) => {
   const t = useTranslations();
   const { user } = useRequiredUser();
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
+  const [isInvitingOthers, setIsInvitingOthers] = useState(false);
+  // mounts on menu open so the chunk is loaded before Settings is picked
+  const [shouldMountSettings, setShouldMountSettings] = useState(false);
   const [isSwitchingProfile, setIsSwitchingProfile] = useState(false);
   const [switchingToProfile, setSwitchingToProfile] = useState<{
     name: string;
@@ -447,16 +490,38 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
     setIsDrawerOpen(false);
   };
 
+  const handleMenuOpenChange = (open: boolean) => {
+    setIsMenuOpen(open);
+    if (open) {
+      setShouldMountSettings(true);
+    }
+  };
+
+  const handleDrawerOpenChange = (open: boolean) => {
+    setIsDrawerOpen(open);
+    if (open) {
+      setShouldMountSettings(true);
+    }
+  };
+
   const openSettings = () => {
     closeMenus();
     setIsSettingsOpen(true);
   };
 
-  const settingsModalEnabled = useFeatureFlag('settings_modal');
-
   const openEditProfile = () => {
     closeMenus();
     setIsEditingProfile(true);
+  };
+
+  const openCreateOrganization = () => {
+    closeMenus();
+    setIsCreatingOrganization(true);
+  };
+
+  const openInviteOthers = () => {
+    closeMenus();
+    setIsInvitingOthers(true);
   };
 
   // Hide modal when profile actually changes
@@ -499,13 +564,22 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
         isOpen={isEditingProfile}
         setIsOpen={setIsEditingProfile}
       />
+      <CreateOrganizationModal
+        isOpen={isCreatingOrganization}
+        onOpenChange={setIsCreatingOrganization}
+      />
+      <InviteUserModal
+        isOpen={isInvitingOthers}
+        onOpenChange={setIsInvitingOthers}
+        initialTab="new"
+      />
       <ProfileSwitchingModal
         isOpen={isSwitchingProfile}
         avatarImage={switchingToProfile?.avatarImage}
         profileName={switchingToProfile?.name}
         onOpenChange={setIsSwitchingProfile}
       />
-      {settingsModalEnabled ? (
+      {shouldMountSettings ? (
         <SettingsModal open={isSettingsOpen} onOpenChange={setIsSettingsOpen} />
       ) : null}
     </>
@@ -514,12 +588,13 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
   if (isMobile) {
     return (
       <>
-        <Dialog open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
+        <Dialog open={isDrawerOpen} onOpenChange={handleDrawerOpenChange}>
           <DialogTrigger
             render={
               <Button
                 variant="ghost"
                 size="icon"
+                data-testid="user-menu-trigger"
                 className={cn('relative size-10 rounded-full p-0', className)}
               />
             }
@@ -539,6 +614,8 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
                 onClose={() => setIsDrawerOpen(false)}
                 onEditProfile={openEditProfile}
                 onOpenSettings={openSettings}
+                onCreateOrganization={openCreateOrganization}
+                onInviteOthers={openInviteOthers}
                 onProfileSwitch={handleProfileSwitch}
               />
             </div>
@@ -551,7 +628,7 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
 
   return (
     <>
-      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+      <DropdownMenu open={isMenuOpen} onOpenChange={handleMenuOpenChange}>
         <DropdownMenuTrigger
           data-testid="user-menu-trigger"
           render={
@@ -575,6 +652,8 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
             onClose={() => setIsMenuOpen(false)}
             onEditProfile={openEditProfile}
             onOpenSettings={openSettings}
+            onCreateOrganization={openCreateOrganization}
+            onInviteOthers={openInviteOthers}
             onProfileSwitch={handleProfileSwitch}
           />
         </DropdownMenuContent>

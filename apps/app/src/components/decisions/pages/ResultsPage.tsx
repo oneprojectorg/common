@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { ProposalFilter } from '@op/api/encoders';
+import { type DecisionAccess, ProposalFilter } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   type ResultsDisplay,
@@ -37,6 +37,7 @@ import {
   FinalPhaseSubmissionSuccessDialog,
   QUERY_PARAM as RESULTS_LIVE_QUERY_PARAM,
 } from '../FinalPhaseSubmissionSuccessDialog';
+import { HowResultsWereCountedButton } from '../HowResultsWereCountedButton';
 import { MyBallot, NoVoteFound } from '../MyBallot';
 import {
   ProcessSurveyModal,
@@ -52,6 +53,7 @@ import { ResultsStats } from '../ResultsStats';
 interface ResultsPageInstance {
   name: string;
   description: string | null;
+  access?: DecisionAccess | null;
   process?: {
     description: string | null;
   } | null;
@@ -63,7 +65,6 @@ interface ResultsPageInstance {
       rules?: { voting?: { submit?: boolean } };
     }[];
     overview?: { heroImage?: string } | null;
-    proposalTemplate?: ProposalTemplateSchema | null;
   } | null;
 }
 
@@ -85,6 +86,7 @@ function ResultsPageLegacy({
       profileSlug={profileSlug}
       display={display}
       instance={instance}
+      proposalTemplate={null}
       isLegacy
     />
   );
@@ -119,6 +121,14 @@ export function ResultsPage({
     );
   }
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
+  if (!instance.currentStateId) {
+    throw new Error('ResultsPage: instance has no currentStateId');
+  }
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId: instanceId,
+      phaseId: instance.currentStateId,
+    });
   return (
     <ResultsPageContent
       instanceId={instanceId}
@@ -126,6 +136,7 @@ export function ResultsPage({
       decisionSlug={decisionSlug}
       display={display}
       instance={instance}
+      proposalTemplate={formSchema?.schema ?? null}
       pinOffset={pinOffset}
     />
   );
@@ -137,6 +148,7 @@ function ResultsPageContent({
   decisionSlug,
   display,
   instance,
+  proposalTemplate,
   isLegacy = false,
   pinOffset,
 }: {
@@ -145,6 +157,7 @@ function ResultsPageContent({
   decisionSlug?: string;
   display: ResultsDisplay;
   instance: ResultsPageInstance;
+  proposalTemplate: ProposalTemplateSchema | null;
   isLegacy?: boolean;
   pinOffset?: number;
 }) {
@@ -186,9 +199,7 @@ function ResultsPageContent({
   });
 
   const heroImagePath = instance.instanceData?.overview?.heroImage;
-  const processCurrency = getTemplateBudgetCurrency(
-    instance.instanceData?.proposalTemplate,
-  );
+  const processCurrency = getTemplateBudgetCurrency(proposalTemplate);
   const hasHeroImage = Boolean(heroImagePath);
 
   return (
@@ -208,6 +219,16 @@ function ResultsPageContent({
             hasImage={hasHeroImage}
             showTranslateLink={false}
           />
+
+          {/* Optional: the list below reports a failed results query. */}
+          <APIErrorBoundary fallbacks={{ default: () => null }}>
+            <Suspense fallback={null}>
+              <HowResultsWereCountedButton
+                instanceId={instanceId}
+                className="self-center"
+              />
+            </Suspense>
+          </APIErrorBoundary>
 
           {['cowop', 'one-project'].includes(profileSlug) ? (
             <DecisionActionBar
@@ -282,6 +303,7 @@ function ResultsPageContent({
                   pinnedFilter={ProposalFilter.ALL}
                   phase="results"
                   pinOffset={pinOffset}
+                  canExportProcess={instance.access?.admin ?? false}
                 />
               </Suspense>
             </DecisionResultsTabPanel>

@@ -38,6 +38,9 @@ test.describe('Login by phone', () => {
     await codeField.fill('000000');
     await expect(codeAlert).toContainText('code', { timeout: 20000 });
     await expect(codeField).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      page.getByRole('button', { name: 'Verify and continue' }),
+    ).toBeEnabled();
 
     await codeField.fill('1');
     await expect(codeField).not.toHaveAttribute('aria-invalid', 'true');

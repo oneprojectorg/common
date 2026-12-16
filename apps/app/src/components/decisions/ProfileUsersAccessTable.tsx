@@ -1,6 +1,7 @@
 'use client';
 
 import { useCanLinkToProfile } from '@/hooks/useCanLinkToProfile';
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { trpc } from '@op/api/client';
 import type { ProfileInvite } from '@op/api/encoders';
 import type { ProfileUser } from '@op/common/client';
@@ -72,7 +73,6 @@ export const ProfileUsersAccessTable = ({
   isError,
   onRetry,
   roles,
-  isMobile,
   invites,
   processName,
   isDraft,
@@ -84,12 +84,12 @@ export const ProfileUsersAccessTable = ({
   isError: boolean;
   onRetry: () => void;
   roles: { id: string; name: string }[];
-  isMobile: boolean;
   invites: ProfileInvite[];
   processName?: string;
   isDraft: boolean;
 }) => {
   const t = useTranslations();
+  const isBelowMd = useIsBelow('md');
 
   if (isError) {
     return (
@@ -119,7 +119,7 @@ export const ProfileUsersAccessTable = ({
     );
   }
 
-  return isMobile ? (
+  return isBelowMd ? (
     <MobileProfileUsersContent
       profileUsers={profileUsers}
       isLoading={isLoading}

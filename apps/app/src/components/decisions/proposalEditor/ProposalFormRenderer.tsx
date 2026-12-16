@@ -4,6 +4,8 @@ import { linkifyText } from '@/utils/linkDetection';
 import {
   PROPOSAL_TITLE_MAX_LENGTH,
   formatProposalCategories,
+  getLocationNoteMaxLength,
+  getMoneyFieldCurrency,
   isDistrictCategoryLabel,
   parseCategoryFragmentValue,
   parseSchemaOptions,
@@ -260,6 +262,7 @@ function renderField(
         maxAmount={schema.maximum}
         initialValue={key === 'budget' ? draft.budget : null}
         onChange={(value) => onFieldChange(key, value)}
+        currency={getMoneyFieldCurrency(schema)}
       />
     );
   }
@@ -332,6 +335,7 @@ function renderField(
             }
             profileId={decisionProfileId}
             defaultMapView={schema['x-map-default']}
+            noteMaxLength={getLocationNoteMaxLength(schema)}
             onChange={(value) => onFieldChange(key, value)}
           />
         </LabeledFieldSet>

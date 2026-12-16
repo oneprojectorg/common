@@ -286,7 +286,10 @@ export async function seedDevelopedEntryDocument({
   }
 }
 
-/** A rule with a nested source path or an expression has no fragment to copy. */
+/**
+ * A rule with a nested source path or an expression has no fragment to copy.
+ * `budget` is written as text instead, so it carries the target's currency.
+ */
 function getFragmentRules({
   mappings,
   sourcePhaseId,
@@ -310,7 +313,10 @@ function getFragmentRules({
     )
     .flatMap((mapping) => mapping.fields)
     .flatMap(({ from, to }) =>
-      typeof from === 'string' && keys.has(to) && !from.includes('.')
+      typeof from === 'string' &&
+      keys.has(to) &&
+      !from.includes('.') &&
+      to !== 'budget'
         ? [{ from, to }]
         : [],
     );

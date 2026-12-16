@@ -21,6 +21,11 @@ import {
 } from '../../utils';
 import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
+import {
+  assertDecisionOpen,
+  assertDecisionOpenForWrite,
+  isDecisionClosed,
+} from './assertDecisionOpen';
 import { getBallotProposalFilter } from './getBallotProposalFilter';
 import type { ProposalCosts } from './getProposalCosts';
 import {
@@ -200,6 +205,7 @@ async function getVotingInstance(processInstanceId: string) {
       processId: true,
       instanceData: true,
       currentStateId: true,
+      status: true,
     },
   });
 
@@ -386,6 +392,8 @@ export const submitVote = async ({
       ],
     });
 
+    assertDecisionOpen({ status: processInstance.status });
+
     const phaseConfig = getCurrentPhaseConfig(processInstance);
 
     if (!phaseConfig) {
@@ -484,6 +492,11 @@ export const submitVote = async ({
 
     // Use transaction to create vote submission and join table entries
     const result = await db.transaction(async (tx) => {
+      await assertDecisionOpenForWrite({
+        tx,
+        instanceId: data.processInstanceId,
+      });
+
       // Create the vote submission
       const [voteSubmission] = await tx
         .insert(decisionsVoteSubmissions)
@@ -656,7 +669,10 @@ export const getVotingStatus = async ({
         costUnit: cap?.unit,
         ranked: phaseConfig.ranked,
         schemaType: schemaResult.schemaType,
-        isReadOnly: !!voteSubmission || !votingConfig.allowDecisions,
+        isReadOnly:
+          !!voteSubmission ||
+          !votingConfig.allowDecisions ||
+          isDecisionClosed({ status: processInstance.status }),
       },
     };
   } catch (error) {

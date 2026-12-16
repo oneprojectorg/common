@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/lib/client.ts",
-    "./instrumentation": "./src/lib/instrumentation.ts"
+    "./instrumentation": "./src/lib/instrumentation.ts",
+    "./testing": "./src/testing/tracing.ts"
   },
   "main": "src/index.ts",
   "scripts": {
@@ -32,6 +33,9 @@
   "devDependencies": {
     "@op/typescript-config": "workspace:*",
     "@op/vitest-config": "workspace:*",
+    "@opentelemetry/context-async-hooks": "^2.7.0",
+    "@opentelemetry/core": "^2.7.0",
+    "@opentelemetry/sdk-trace-base": "^2.7.0",
     "@vitest/coverage-istanbul": "catalog:",
     "next": "catalog:",
     "typescript": "7.0.2",

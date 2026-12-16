@@ -5,7 +5,7 @@ import {
   reflowPhaseDates,
 } from '@op/common/client';
 
-import { endsWithResults } from './adminPhaseKind';
+import { endsWithResults, getAdminPhaseKind } from './adminPhaseKind';
 
 export type StoredPhase = DecisionPhase & { id: string };
 
@@ -27,7 +27,13 @@ type PhaseReorderPlan =
 export type PendingReorder = Omit<
   Extract<PhaseReorderPlan, { kind: 'reorder' }>,
   'kind'
-> & { moved: StoredPhase; scheduleKey: string; ordered: StoredPhase[] };
+> & {
+  moved: StoredPhase;
+  scheduleKey: string;
+  ordered: StoredPhase[];
+  /** The develop placeholder's new anchor. Omit when it keeps its anchor. */
+  developPlaceholderBeforePhaseId?: string;
+};
 
 export function getScheduleKey({
   phases,
@@ -114,4 +120,41 @@ function getDateShifts({
 
 export function getResultsPhaseId(phases: StoredPhase[]): string | null {
   return endsWithResults(phases) ? (phases.at(-1)?.phaseId ?? null) : null;
+}
+
+/** A process opens with its Submissions phase, so that phase stays first the way Results stays last. */
+export function getOpeningSubmissionsPhaseId(
+  phases: StoredPhase[],
+): string | null {
+  const first = phases[0];
+  return first && getAdminPhaseKind(first) === 'Collect' ? first.phaseId : null;
+}
+
+/**
+ * The phase the develop placeholder goes in front of, given how many movable
+ * phases are above it. It needs a phase before and after it, so it moves to
+ * the nearest such slot; null when the rail has no such slot.
+ */
+export function getDevelopPlaceholderAnchor({
+  phasesAbove,
+  movable,
+  hasLeading,
+  trailingPhaseId,
+}: {
+  phasesAbove: number;
+  movable: StoredPhase[];
+  /** Whether locked phases sit above the movable ones. */
+  hasLeading: boolean;
+  /** The first locked phase below the movable ones, if any. */
+  trailingPhaseId: string | null;
+}): string | null {
+  const first = hasLeading ? 0 : 1;
+  const last = trailingPhaseId === null ? movable.length - 1 : movable.length;
+  if (first > last) {
+    return null;
+  }
+
+  const slot = Math.min(Math.max(phasesAbove, first), last);
+
+  return movable[slot]?.phaseId ?? trailingPhaseId;
 }

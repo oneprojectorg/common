@@ -39,7 +39,10 @@ import { MobileViewSwitch } from './MobileViewSwitch';
 import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
-import { ProposalFilterTabs } from './ProposalFilterTabs';
+import {
+  type ProposalFilterExtraTab,
+  ProposalFilterTabs,
+} from './ProposalFilterTabs';
 import {
   ProposalCardSkeleton,
   ProposalListSkeletonGrid,
@@ -91,6 +94,8 @@ export interface ProposalsListProps {
   proposalsHidden?: boolean;
   /** Opt-in: a surface with its own tab row would stack two. */
   showFilterTabs?: boolean;
+  /** A tab after the filter tabs; needs `showFilterTabs`. */
+  extraTab?: ProposalFilterExtraTab;
   /**
    * The caller's tab row owns the audience axis: no tab bar here, and the
    * filter comes from this rather than the URL.
@@ -107,6 +112,8 @@ export interface ProposalsListProps {
    * value to clear the Overview/Current toggle; other routes use the default.
    */
   pinOffset?: number;
+  /** An admin of the process: the export covers the whole process, not the current phase. */
+  canExportProcess?: boolean;
 }
 
 export type ProposalsLoaderRenderProps = {
@@ -297,6 +304,8 @@ const ProposalsListContent = ({
   pinOffset,
   phase,
   showFilterTabs = false,
+  extraTab,
+  canExportProcess = false,
   filters,
   allProposals,
   total,
@@ -358,10 +367,20 @@ const ProposalsListContent = ({
     list.scrollIntoView({ block: 'start' });
   }, [queryParams, pinOffset]);
 
-  const [[{ items: categories }, instance]] = trpc.useSuspenseQueries((t) => [
-    t.decision.getCategories({ processInstanceId: instanceId }),
-    t.decision.getInstance({ instanceId }),
-  ]);
+  const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
+  const { currentStateId } = instance;
+  if (!currentStateId) {
+    throw new Error('ProposalsList: instance has no currentStateId');
+  }
+  const [[{ items: categories }, { formSchema }]] = trpc.useSuspenseQueries(
+    (t) => [
+      t.decision.getCategories({ processInstanceId: instanceId }),
+      t.decision.getEffectiveProposalForm({
+        processInstanceId: instanceId,
+        phaseId: currentStateId,
+      }),
+    ],
+  );
 
   // Same derivation ProposalsGrid uses to swap in the ballot: the phase
   // capability, falling back to the voting-status endpoint.
@@ -380,7 +399,7 @@ const ProposalsListContent = ({
     effectiveView,
     hasMapView,
     handleViewChange,
-  } = useProposalViewMode(instance.instanceData?.proposalTemplate, {
+  } = useProposalViewMode(formSchema?.schema, {
     defaultView: 'map',
     views:
       isVotingEnabled || isMobile ? BROWSE_VIEWS_WITHOUT_FEED : PROPOSAL_VIEWS,
@@ -395,7 +414,8 @@ const ProposalsListContent = ({
   // as `boolean | undefined` so the control stays hidden while flags load
   // instead of appearing and then vanishing.
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
-  const canExportProposals = canManageProposals && exportEnabled;
+  const canExportProposals =
+    (canManageProposals || canExportProcess) && exportEnabled;
 
   const { data: revisionRequestsData } =
     trpc.decision.listProposalsRevisionRequests.useQuery(
@@ -635,12 +655,13 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && instance.currentStateId && (
+          {canExportProposals && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
-                phaseId={instance.currentStateId}
+                phaseId={currentStateId}
                 proposalCount={totalProposalCount}
+                exportScope={canExportProcess ? 'process' : 'phase'}
               />
             </FilterBarActions>
           )}
@@ -679,6 +700,7 @@ const ProposalsListContent = ({
           items={availableFilters}
           value={proposalFilter}
           onValueChange={setProposalFilter}
+          extraTab={extraTab}
         >
           {listBody}
         </ProposalFilterTabs>

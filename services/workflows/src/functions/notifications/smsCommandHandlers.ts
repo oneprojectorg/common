@@ -1,17 +1,12 @@
 import { trackSmsEvent } from '@op/analytics/sms';
 import {
   type Geocode,
+  type SupportedLocale,
   NotFoundError,
-  SMS_BALLOT_OUTSIDE_SCOPE_MESSAGE,
-  SMS_BALLOT_UNAVAILABLE_MESSAGE,
-  SMS_INFO_NEEDS_CODE_MESSAGE,
-  SMS_MOVE_USAGE_MESSAGE,
-  SMS_PROPOSALS_NEEDS_DECISION_MESSAGE,
-  SMS_REMOVE_USAGE_MESSAGE,
-  SMS_VOTE_NEEDS_DECISION_MESSAGE,
   type SmsBallotRefusal,
   type SmsBallotSummary,
   type SmsComposedReply,
+  type SmsPickChange,
   type SmsPrepared,
   UnauthorizedError,
   addSmsBallotPicks,
@@ -36,11 +31,24 @@ import {
   findSmsBrowseSlugHint,
   findVoterEnrolment,
   formatUnitAmount,
+  formatSmsLanguageConfirmation,
+  formatSmsLanguageMenu,
+  setUserLocale,
+  translateSmsAttestation,
+  translateSmsProposalTitles,
   isProposalCode,
   isVoterEnrolled,
   parseProposalCodes,
+  parseSmsLanguageSelection,
   pendingEnrolmentStep,
   formatSmsAddressLookupFailed,
+  formatSmsBallotOutsideScope,
+  formatSmsBallotUnavailable,
+  formatSmsInfoNeedsCode,
+  formatSmsMoveUsage,
+  formatSmsProposalsNeedsDecision,
+  formatSmsRemoveUsage,
+  formatSmsVoteNeedsDecision,
   formatSmsAddressNotFound,
   formatSmsAddressOutside,
   formatSmsAddressResolved,
@@ -105,7 +113,7 @@ export interface ChatLine {
 
 export interface SmsCommandContext {
   step: GetStepTools<typeof inngest>;
-  account: { authUserId: string };
+  account: { authUserId: string; locale: SupportedLocale };
   argument: string | null;
   body: string | null;
   line: ChatLine | null;
@@ -151,8 +159,9 @@ const deliverAll = async ({
 const notFoundReply = (
   deliver: SmsDeliver,
   echoedSlug: string | null,
+  locale: SupportedLocale,
 ): Promise<SmsCommandResult> =>
-  deliverAll({ deliver, ...composeSmsNotFoundReply(echoedSlug) });
+  deliverAll({ deliver, ...composeSmsNotFoundReply(echoedSlug, locale) });
 
 // Sends a composed reply, then saves the browse cursor it carries. The
 // cursor write runs in its own step: a retry after the send must not
@@ -188,11 +197,20 @@ const swallowUnreadable = async <T>(
   }
 };
 
-export const infoHelp: SmsCommandHandler = ({ deliver }) =>
-  deliverAll({ deliver, ...composeSmsCommandListReply() });
+export const infoHelp: SmsCommandHandler = ({ account, deliver }) =>
+  deliverAll({ deliver, ...composeSmsCommandListReply(account.locale) });
+
+export const language: SmsCommandHandler = async ({ account, deliver }) => {
+  const failed = await deliver(
+    'send-language-menu',
+    'Language menu',
+    formatSmsLanguageMenu(account.locale),
+  );
+  return failed ?? { message: 'language menu sent' };
+};
 
 export const show: SmsCommandHandler = async (context) => {
-  const { step, deliver } = context;
+  const { step, account, deliver } = context;
   const resolved =
     context.prepared?.command === 'show'
       ? context.prepared.data
@@ -200,7 +218,7 @@ export const show: SmsCommandHandler = async (context) => {
           resolveSmsShow(context, context.argument),
         );
 
-  const composed = composeSmsShowReply(resolved);
+  const composed = composeSmsShowReply(resolved, account.locale);
   const result = await deliverAll({ deliver, ...composed });
   return composed.count !== undefined && result.message === composed.message
     ? { ...result, count: composed.count }
@@ -216,7 +234,7 @@ export const vote: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-vote-needs-decision',
       label: 'Vote needs a decision',
-      bodies: [SMS_VOTE_NEEDS_DECISION_MESSAGE],
+      bodies: [formatSmsVoteNeedsDecision(account.locale)],
       message: 'vote needs a decision',
     });
   }
@@ -259,7 +277,11 @@ export const vote: SmsCommandHandler = async (context) => {
             kind: 'pending_agree' as const,
             name: decision.name,
             termLabel: pending.termLabel,
-            attestation: rule.attestation,
+            attestation: await translateSmsAttestation({
+              instanceId: decision.instanceId,
+              attestation: rule.attestation,
+              locale: account.locale,
+            }),
           }
         : { kind: 'pending_welcome' as const, name: decision.name };
     }
@@ -283,7 +305,11 @@ export const vote: SmsCommandHandler = async (context) => {
     return {
       kind: 'started' as const,
       name: decision.name,
-      attestation: rule.attestation,
+      attestation: await translateSmsAttestation({
+        instanceId: decision.instanceId,
+        attestation: rule.attestation,
+        locale: account.locale,
+      }),
       waitingOn: await pendingEnrolmentStep({
         processInstanceId: decision.instanceId,
         taxonomyTermId: started.taxonomyTermId,
@@ -306,6 +332,7 @@ export const vote: SmsCommandHandler = async (context) => {
         termLabel,
         decisionName: name,
         attestation,
+        locale: account.locale,
       }),
       message,
     });
@@ -315,19 +342,25 @@ export const vote: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-enrolment-welcome',
       label: 'Registration welcome',
-      bodies: formatSmsEnrolmentWelcome(name),
+      bodies: formatSmsEnrolmentWelcome({
+        decisionName: name,
+        locale: account.locale,
+      }),
       message: 'enrolment started',
     });
 
   switch (resolved.kind) {
     case 'not_found':
-      return notFoundReply(deliver, context.argument);
+      return notFoundReply(deliver, context.argument, account.locale);
     case 'closed':
       return deliverAll({
         deliver,
         stepId: 'send-voting-closed',
         label: 'Voting closed reply',
-        bodies: formatSmsVotingClosed(resolved.name),
+        bodies: formatSmsVotingClosed({
+          decisionName: resolved.name,
+          locale: account.locale,
+        }),
         message: 'voting closed',
       });
     case 'no_enrolment':
@@ -335,12 +368,14 @@ export const vote: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-no-enrolment-needed',
         label: 'No enrolment needed reply',
-        bodies: formatSmsNoEnrolmentNeeded(
-          resolved.name,
-          context.line?.instanceId === resolved.instanceId
-            ? null
-            : resolved.slug,
-        ),
+        bodies: formatSmsNoEnrolmentNeeded({
+          decisionName: resolved.name,
+          slug:
+            context.line?.instanceId === resolved.instanceId
+              ? null
+              : resolved.slug,
+          locale: account.locale,
+        }),
         message: 'no enrolment needed',
       });
     case 'pending_agree':
@@ -365,6 +400,7 @@ export const vote: SmsCommandHandler = async (context) => {
             context.line?.instanceId === resolved.instanceId
               ? null
               : resolved.slug,
+          locale: account.locale,
         }),
         message: 'already enrolled',
       });
@@ -391,7 +427,7 @@ export const agree: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-nothing-to-affirm',
       label: 'Nothing to affirm reply',
-      bodies: formatSmsNothingToAffirm(),
+      bodies: formatSmsNothingToAffirm(account.locale),
       message: 'nothing to affirm',
     });
 
@@ -450,6 +486,7 @@ export const agree: SmsCommandHandler = async (context) => {
       termLabel: resolved.termLabel,
       budget: resolved.budget,
       slug: line?.instanceId === resolved.instanceId ? null : resolved.slug,
+      locale: account.locale,
     }),
     message: 'enrolled',
   });
@@ -460,11 +497,29 @@ export const agree: SmsCommandHandler = async (context) => {
 // belongs to another decision, so one unfinished registration elsewhere never
 // swallows a vote here.
 export const freeText: SmsCommandHandler = async (context) => {
-  const { step, line, deliver } = context;
+  const { step, account, line, deliver } = context;
   const address = context.body?.trim();
 
   if (!address) {
-    return sendSmsHelp(deliver, line !== null);
+    return sendSmsHelp(deliver, line !== null, account.locale);
+  }
+
+  const languagePick = parseSmsLanguageSelection(address);
+  if (languagePick !== null) {
+    // The saved result stays an object so a run resumed across a deploy can
+    // still read the locale from this step's earlier { applied, locale } shape.
+    const { locale } = await step.run('apply-language-selection', async () => ({
+      locale: await setUserLocale({
+        authUserId: account.authUserId,
+        locale: languagePick,
+      }),
+    }));
+    const failed = await deliver(
+      'send-language-confirmation',
+      'Language confirmation',
+      formatSmsLanguageConfirmation(locale),
+    );
+    return failed ?? { message: 'language set' };
   }
 
   const codes = parseProposalCodes(address);
@@ -484,7 +539,7 @@ export const freeText: SmsCommandHandler = async (context) => {
         );
 
   if (resolved.kind !== 'awaiting_address') {
-    return sendSmsHelp(deliver, line !== null);
+    return sendSmsHelp(deliver, line !== null, account.locale);
   }
 
   return resolveAddress(context, address, resolved);
@@ -512,7 +567,7 @@ const resolveAddress = async (
         deliver,
         stepId: 'send-address-not-found',
         label: 'Address not found reply',
-        bodies: formatSmsAddressNotFound(),
+        bodies: formatSmsAddressNotFound(account.locale),
         message: 'address not found',
       });
     case 'lookup_failed':
@@ -520,7 +575,7 @@ const resolveAddress = async (
         deliver,
         stepId: 'send-address-lookup-failed',
         label: 'Address lookup failed reply',
-        bodies: formatSmsAddressLookupFailed(),
+        bodies: formatSmsAddressLookupFailed(account.locale),
         message: 'address lookup failed',
       });
     case 'outside':
@@ -528,7 +583,10 @@ const resolveAddress = async (
         deliver,
         stepId: 'send-address-outside',
         label: 'Address outside reply',
-        bodies: formatSmsAddressOutside(pending.name),
+        bodies: formatSmsAddressOutside({
+          decisionName: pending.name,
+          locale: account.locale,
+        }),
         message: 'address outside',
       });
     case 'resolved':
@@ -540,6 +598,7 @@ const resolveAddress = async (
           termLabel: resolution.boundary?.name ?? null,
           decisionName: pending.name,
           attestation: pending.attestation,
+          locale: account.locale,
         }),
         message: 'address resolved',
       });
@@ -549,11 +608,12 @@ const resolveAddress = async (
 export const sendSmsHelp = (
   deliver: SmsDeliver,
   onLine: boolean,
+  locale: SupportedLocale,
 ): Promise<SmsCommandResult> =>
-  deliverAll({ deliver, ...composeSmsHelpReply(onLine) });
+  deliverAll({ deliver, ...composeSmsHelpReply(onLine, locale) });
 
 export const proposals: SmsCommandHandler = async (context) => {
-  const { step, deliver } = context;
+  const { step, account, deliver } = context;
   const slug = context.argument ?? context.line?.slug;
 
   if (!slug) {
@@ -561,7 +621,7 @@ export const proposals: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-proposals-needs-decision',
       label: 'Proposals needs a decision',
-      bodies: [SMS_PROPOSALS_NEEDS_DECISION_MESSAGE],
+      bodies: [formatSmsProposalsNeedsDecision(account.locale)],
       message: 'proposals needs a decision',
     });
   }
@@ -579,6 +639,7 @@ export const proposals: SmsCommandHandler = async (context) => {
       resolved,
       { argument: context.argument, slug },
       context.line,
+      account.locale,
     ),
   );
 };
@@ -590,7 +651,12 @@ const refuseBallotRead = (
 ): Promise<SmsCommandResult> =>
   deliverAll({
     deliver: context.deliver,
-    ...composeSmsBallotRefusalReply(refusal, instanceId, context.line),
+    ...composeSmsBallotRefusalReply(
+      refusal,
+      instanceId,
+      context.line,
+      context.account.locale,
+    ),
   });
 
 export const more: SmsCommandHandler = async (context) => {
@@ -605,12 +671,12 @@ export const more: SmsCommandHandler = async (context) => {
 
   return deliverComposed(
     context,
-    composeSmsNextPageReply(resolved, context.line),
+    composeSmsNextPageReply(resolved, context.line, context.account.locale),
   );
 };
 
 export const info: SmsCommandHandler = async (context) => {
-  const { step, deliver } = context;
+  const { step, account, deliver } = context;
   const code =
     context.argument && isProposalCode(context.argument)
       ? Number(context.argument)
@@ -621,7 +687,7 @@ export const info: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-info-needs-code',
       label: 'Info needs a code',
-      bodies: [SMS_INFO_NEEDS_CODE_MESSAGE],
+      bodies: [formatSmsInfoNeedsCode(account.locale)],
       message: 'info needs a code',
     });
   }
@@ -635,7 +701,12 @@ export const info: SmsCommandHandler = async (context) => {
 
   return deliverAll({
     deliver,
-    ...composeSmsProposalInfoReply(resolved, code, context.line),
+    ...composeSmsProposalInfoReply(
+      resolved,
+      code,
+      context.line,
+      account.locale,
+    ),
   });
 };
 
@@ -648,13 +719,69 @@ const formatMoney = (
     : null;
 
 const sendBallotCastGuard = (
-  { deliver, line }: SmsCommandContext,
+  { account, deliver, line }: SmsCommandContext,
   instanceId: string,
 ): Promise<SmsCommandResult> =>
-  deliverAll({ deliver, ...composeSmsBallotCastGuardReply(instanceId, line) });
+  deliverAll({
+    deliver,
+    ...composeSmsBallotCastGuardReply(instanceId, line, account.locale),
+  });
 
-const sendBallotNeedsDecision = (deliver: SmsDeliver) =>
-  deliverAll({ deliver, ...composeSmsBallotNeedsDecisionReply() });
+const sendBallotNeedsDecision = (
+  deliver: SmsDeliver,
+  locale: SupportedLocale,
+): Promise<SmsCommandResult> =>
+  deliverAll({ deliver, ...composeSmsBallotNeedsDecisionReply(locale) });
+
+const translatePickResults = async (
+  value: Awaited<ReturnType<typeof addSmsBallotPicks>>,
+  locale: SupportedLocale,
+): Promise<Awaited<ReturnType<typeof addSmsBallotPicks>>> => {
+  const titles = await translateSmsProposalTitles({
+    proposals: value.results.flatMap((result) =>
+      'pick' in result ? [result.pick] : [],
+    ),
+    locale,
+  });
+  return {
+    ...value,
+    results: value.results.map((result) =>
+      'pick' in result
+        ? {
+            ...result,
+            pick: {
+              ...result.pick,
+              title: titles[result.pick.id] ?? result.pick.title,
+            },
+          }
+        : result,
+    ),
+  };
+};
+
+const translatePickChange = async <T extends { change: SmsPickChange }>(
+  value: T,
+  locale: SupportedLocale,
+): Promise<T> => {
+  const { change } = value;
+  if (!('pick' in change)) {
+    return value;
+  }
+  const titles = await translateSmsProposalTitles({
+    proposals: [change.pick],
+    locale,
+  });
+  return {
+    ...value,
+    change: {
+      ...change,
+      pick: {
+        ...change.pick,
+        title: titles[change.pick.id] ?? change.pick.title,
+      },
+    },
+  };
+};
 
 type PickOutcome =
   | { kind: 'done'; result: SmsCommandResult }
@@ -678,6 +805,16 @@ const pickByCodes = async (
 
   const resolved = await step.run('apply-picks', async () => {
     const gate = await resolveSmsFreeTextGate(context, codes);
+    if (gate.kind === 'awaiting_address') {
+      return {
+        ...gate,
+        attestation: await translateSmsAttestation({
+          instanceId: gate.instanceId,
+          attestation: gate.attestation,
+          locale: account.locale,
+        }),
+      };
+    }
     if (gate.kind !== 'none') {
       return gate;
     }
@@ -732,7 +869,7 @@ const pickByCodes = async (
     return {
       kind: 'picked' as const,
       instanceId,
-      picked: picked.value,
+      picked: await translatePickResults(picked.value, account.locale),
       unknownSlug,
     };
   });
@@ -745,9 +882,9 @@ const pickByCodes = async (
     case 'awaiting_address':
       return resolved;
     case 'help':
-      return done(sendSmsHelp(deliver, line !== null));
+      return done(sendSmsHelp(deliver, line !== null, account.locale));
     case 'needs_decision':
-      return done(sendBallotNeedsDecision(deliver));
+      return done(sendBallotNeedsDecision(deliver, account.locale));
     case 'cast':
       return done(sendBallotCastGuard(context, resolved.instanceId));
     case 'unavailable':
@@ -756,7 +893,7 @@ const pickByCodes = async (
           deliver,
           stepId: 'send-ballot-unavailable',
           label: 'Ballot unavailable reply',
-          bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
+          bodies: [formatSmsBallotUnavailable(account.locale)],
           message: 'decision not found',
         }),
       );
@@ -766,7 +903,10 @@ const pickByCodes = async (
           deliver,
           stepId: 'send-voting-closed',
           label: 'Voting closed reply',
-          bodies: formatSmsVotingClosed(resolved.name),
+          bodies: formatSmsVotingClosed({
+            decisionName: resolved.name,
+            locale: account.locale,
+          }),
           message: 'voting closed',
         }),
       );
@@ -777,10 +917,12 @@ const pickByCodes = async (
           stepId: 'send-register-first',
           label: 'Register first reply',
           bodies: [
-            formatSmsRegisterFirst(
-              resolved.name,
-              line?.instanceId === resolved.instanceId ? null : resolved.slug,
-            ),
+            formatSmsRegisterFirst({
+              decisionName: resolved.name,
+              slug:
+                line?.instanceId === resolved.instanceId ? null : resolved.slug,
+              locale: account.locale,
+            }),
           ],
           message: 'register first',
         }),
@@ -795,7 +937,7 @@ const pickByCodes = async (
 };
 
 const sendPicksReply = async (
-  { deliver }: SmsCommandContext,
+  { account, deliver }: SmsCommandContext,
   {
     picked,
     unknownSlug,
@@ -817,6 +959,7 @@ const sendPicksReply = async (
           })),
           remaining: formatMoney(summary, summary.remaining),
           firstPick: !hadPicks,
+          locale: account.locale,
         })
       : []),
     ...results.flatMap((r) => {
@@ -828,19 +971,26 @@ const sendPicksReply = async (
             title: r.pick.title,
             cost: formatMoney(summary, r.pick.cost) ?? '',
             remaining: formatMoney(summary, r.remaining) ?? '',
+            locale: account.locale,
           });
         case 'duplicate':
           return formatSmsPickDuplicate({
             title: r.pick.title,
             position: r.position,
+            locale: account.locale,
           });
         case 'limit_reached':
           return formatSmsPickLimitReached({
             title: r.pick.title,
             limit: r.limit,
+            locale: account.locale,
           });
         case 'unknown':
-          return formatSmsProposalNotOnBallot(r.code, unknownSlug);
+          return formatSmsProposalNotOnBallot({
+            code: r.code,
+            slug: unknownSlug,
+            locale: account.locale,
+          });
       }
     }),
   ];
@@ -868,7 +1018,7 @@ const sendBallot = async (
   context: SmsCommandContext,
   review: boolean,
 ): Promise<SmsCommandResult> => {
-  const { step, deliver } = context;
+  const { step, account, deliver } = context;
 
   const resolved =
     context.prepared?.command === 'ballot-summary'
@@ -879,7 +1029,12 @@ const sendBallot = async (
 
   return deliverAll({
     deliver,
-    ...composeSmsBallotSummaryReply(resolved, review, context.line),
+    ...composeSmsBallotSummaryReply(
+      resolved,
+      review,
+      context.line,
+      account.locale,
+    ),
   });
 };
 
@@ -899,7 +1054,7 @@ export const remove: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-remove-usage',
       label: 'Remove usage',
-      bodies: [SMS_REMOVE_USAGE_MESSAGE],
+      bodies: [formatSmsRemoveUsage(account.locale)],
       message: 'remove needs a code',
     });
   }
@@ -921,13 +1076,16 @@ export const remove: SmsCommandHandler = async (context) => {
         }),
     });
     return removed.ok
-      ? { kind: 'removed' as const, value: removed.value }
+      ? {
+          kind: 'removed' as const,
+          value: await translatePickChange(removed.value, account.locale),
+        }
       : { kind: 'refused' as const, refusal: removed, instanceId };
   });
 
   switch (resolved.kind) {
     case 'needs_decision':
-      return sendBallotNeedsDecision(deliver);
+      return sendBallotNeedsDecision(deliver, account.locale);
     case 'cast':
       return sendBallotCastGuard(context, resolved.instanceId);
     case 'refused':
@@ -943,7 +1101,7 @@ export const remove: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-not-on-ballot',
         label: 'Not on ballot reply',
-        bodies: [formatSmsNotOnYourBallot(code)],
+        bodies: [formatSmsNotOnYourBallot({ code, locale: account.locale })],
         message: 'pick not on ballot',
       })
     : deliverAll({
@@ -954,6 +1112,7 @@ export const remove: SmsCommandHandler = async (context) => {
           formatSmsPickRemoved({
             title: change.pick.title,
             remaining: formatMoney(summary, summary.remaining),
+            locale: account.locale,
           }),
         ],
         message: 'pick removed',
@@ -976,7 +1135,7 @@ export const move: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-move-usage',
       label: 'Move usage',
-      bodies: [SMS_MOVE_USAGE_MESSAGE],
+      bodies: [formatSmsMoveUsage(account.locale)],
       message: 'move needs a code and a position',
     });
   }
@@ -999,13 +1158,16 @@ export const move: SmsCommandHandler = async (context) => {
         }),
     });
     return moved.ok
-      ? { kind: 'moved' as const, value: moved.value }
+      ? {
+          kind: 'moved' as const,
+          value: await translatePickChange(moved.value, account.locale),
+        }
       : { kind: 'refused' as const, refusal: moved, instanceId };
   });
 
   switch (resolved.kind) {
     case 'needs_decision':
-      return sendBallotNeedsDecision(deliver);
+      return sendBallotNeedsDecision(deliver, account.locale);
     case 'cast':
       return sendBallotCastGuard(context, resolved.instanceId);
     case 'refused':
@@ -1021,7 +1183,7 @@ export const move: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-not-on-ballot',
         label: 'Not on ballot reply',
-        bodies: [formatSmsNotOnYourBallot(code)],
+        bodies: [formatSmsNotOnYourBallot({ code, locale: account.locale })],
         message: 'pick not on ballot',
       })
     : deliverAll({
@@ -1032,6 +1194,7 @@ export const move: SmsCommandHandler = async (context) => {
           formatSmsPickMoved({
             title: change.pick.title,
             position: change.position,
+            locale: account.locale,
           }),
         ],
         message: 'pick moved',
@@ -1138,14 +1301,17 @@ export const submit: SmsCommandHandler = async (context) => {
 
   switch (resolved.kind) {
     case 'needs_decision':
-      return sendBallotNeedsDecision(deliver);
+      return sendBallotNeedsDecision(deliver, account.locale);
     case 'submitted':
       return deliverAll({
         deliver,
         stepId: 'send-ballot-submitted',
         label: 'Ballot submitted reply',
         bodies: [
-          formatSmsBallotSubmitted(line?.instanceId === resolved.instanceId),
+          formatSmsBallotSubmitted({
+            onLine: line?.instanceId === resolved.instanceId,
+            locale: account.locale,
+          }),
         ],
         message: 'ballot submitted',
       });
@@ -1155,9 +1321,10 @@ export const submit: SmsCommandHandler = async (context) => {
         stepId: 'send-ballot-already-in',
         label: 'Ballot already in reply',
         bodies: [
-          formatSmsBallotAlreadySubmitted(
-            line?.instanceId === resolved.instanceId,
-          ),
+          formatSmsBallotAlreadySubmitted({
+            onLine: line?.instanceId === resolved.instanceId,
+            locale: account.locale,
+          }),
         ],
         message: 'ballot already submitted',
       });
@@ -1166,7 +1333,12 @@ export const submit: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-ballot-empty',
         label: 'Ballot empty reply',
-        bodies: [formatSmsBallotEmptySubmit(resolved.slug)],
+        bodies: [
+          formatSmsBallotEmptySubmit({
+            slug: resolved.slug,
+            locale: account.locale,
+          }),
+        ],
         message: 'ballot empty',
       });
     case 'unavailable':
@@ -1174,7 +1346,7 @@ export const submit: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-ballot-unavailable',
         label: 'Ballot unavailable reply',
-        bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
+        bodies: [formatSmsBallotUnavailable(account.locale)],
         message: 'decision not found',
       });
     case 'register_first':
@@ -1183,10 +1355,12 @@ export const submit: SmsCommandHandler = async (context) => {
         stepId: 'send-register-first',
         label: 'Register first reply',
         bodies: [
-          formatSmsRegisterFirst(
-            resolved.name,
-            line?.instanceId === resolved.instanceId ? null : resolved.slug,
-          ),
+          formatSmsRegisterFirst({
+            decisionName: resolved.name,
+            slug:
+              line?.instanceId === resolved.instanceId ? null : resolved.slug,
+            locale: account.locale,
+          }),
         ],
         message: 'register first',
       });
@@ -1195,7 +1369,7 @@ export const submit: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-ballot-outside-scope',
         label: 'Ballot outside scope reply',
-        bodies: [SMS_BALLOT_OUTSIDE_SCOPE_MESSAGE],
+        bodies: [formatSmsBallotOutsideScope(account.locale)],
         message: 'ballot outside scope',
       });
     case 'refused':
@@ -1203,7 +1377,12 @@ export const submit: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-ballot-refused',
         label: 'Ballot refused reply',
-        bodies: [formatSmsBallotRefused(resolved.reason)],
+        bodies: [
+          formatSmsBallotRefused({
+            reason: resolved.reason,
+            locale: account.locale,
+          }),
+        ],
         message: 'ballot refused',
       });
   }

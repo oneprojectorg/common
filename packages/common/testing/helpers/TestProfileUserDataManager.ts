@@ -13,7 +13,12 @@ import { randomUUID } from 'crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
-import { createTestUser, supabaseTestAdminClient } from '../supabase';
+import {
+  createTestUser,
+  deleteTestAuthUser,
+  supabaseTestAdminClient,
+} from '../supabase';
+import { deleteOutboxRowsByAuthors } from './outboxCleanup';
 
 interface GenerateTestProfileOptions {
   users?: {
@@ -230,16 +235,20 @@ export class TestProfileUserDataManager {
    * Creates an auth user without adding them to the profile.
    * Useful for testing addUser endpoint.
    */
+  /** An email no account uses yet. `createStandaloneUser` signs it up. */
+  reserveEmail(emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN): string {
+    return this.generateEmail('Newcomer', emailDomain);
+  }
+
   async createStandaloneUser(
     emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN,
+    email: string = this.generateEmail('Standalone', emailDomain),
   ): Promise<{
     authUserId: string;
     email: string;
     userProfileId: string;
   }> {
     this.ensureCleanupRegistered();
-
-    const email = this.generateEmail('Standalone', emailDomain);
 
     const authUser = await createTestUser(email).then((res) => res.user);
 
@@ -266,6 +275,35 @@ export class TestProfileUserDataManager {
       email: authUser.email,
       userProfileId: userRecord.profileId,
     };
+  }
+
+  /** Adds a new auth user to the profile as a member that holds no role. */
+  async createMemberWithoutRole({
+    profileId,
+  }: {
+    profileId: string;
+  }): Promise<Omit<GeneratedProfileUser, 'role'>> {
+    const standaloneUser = await this.createStandaloneUser();
+
+    const [profileUser] = await db
+      .insert(profileUsers)
+      .values({
+        authUserId: standaloneUser.authUserId,
+        profileId,
+        email: standaloneUser.email,
+        name: 'Test User Without Role',
+      })
+      .returning();
+
+    if (!profileUser) {
+      throw new Error(
+        `Failed to create profile user for ${standaloneUser.email}`,
+      );
+    }
+
+    this.createdProfileUserIds.push(profileUser.id);
+
+    return { ...standaloneUser, profileUserId: profileUser.id };
   }
 
   /**
@@ -357,6 +395,7 @@ export class TestProfileUserDataManager {
     }
 
     // 4. Delete profiles by exact IDs (cascades to profileUsers -> profileUserToAccessRoles)
+    await deleteOutboxRowsByAuthors(this.createdProfileIds);
     if (this.createdProfileIds.length > 0) {
       await db
         .delete(profiles)
@@ -366,9 +405,7 @@ export class TestProfileUserDataManager {
     // 5. Delete auth users by exact IDs (cascades to users table)
     if (this.createdAuthUserIds.length > 0) {
       const deleteResults = await Promise.allSettled(
-        this.createdAuthUserIds.map((userId) =>
-          supabaseTestAdminClient.auth.admin.deleteUser(userId),
-        ),
+        this.createdAuthUserIds.map((userId) => deleteTestAuthUser(userId)),
       );
 
       const failures = deleteResults.filter((r) => r.status === 'rejected');

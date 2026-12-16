@@ -34,18 +34,13 @@ export function DecisionHero({
   return (
     <div className={cn('flex flex-col gap-2 text-center', className)}>
       {showTranslateLink ? <DecisionTranslateLink hasImage={hasImage} /> : null}
-      {titleSlot ??
-        (hasImage ? (
-          <Header1 className="text-white">
-            <bdi>{title}</bdi>
-          </Header1>
-        ) : (
-          <GradientHeader gradient={gradient}>
-            <Header1>
-              <bdi>{title}</bdi>
-            </Header1>
-          </GradientHeader>
-        ))}
+      {titleSlot ?? (
+        <DecisionHeroTitle
+          title={title}
+          gradient={gradient}
+          hasImage={hasImage}
+        />
+      )}
 
       {description && (
         <div
@@ -64,5 +59,27 @@ export function DecisionHero({
 
       {children}
     </div>
+  );
+}
+
+export function DecisionHeroTitle({
+  title,
+  gradient,
+  hasImage,
+}: {
+  title: string | ReactNode;
+  gradient?: string;
+  hasImage: boolean;
+}) {
+  return hasImage ? (
+    <Header1 className="text-white">
+      <bdi>{title}</bdi>
+    </Header1>
+  ) : (
+    <GradientHeader gradient={gradient}>
+      <Header1>
+        <bdi>{title}</bdi>
+      </Header1>
+    </GradientHeader>
   );
 }
