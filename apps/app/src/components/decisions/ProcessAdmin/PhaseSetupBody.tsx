@@ -22,7 +22,7 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { CategorySettings } from '../proposalTemplate';
+import type { CategorySettings } from '../proposalFormSchema';
 import type { RubricUpdate } from '../reviewFormSchema';
 import { AdminEmptyState } from './AdminEmptyState';
 import type { FieldDeleteBlock } from './AdminFieldCard';

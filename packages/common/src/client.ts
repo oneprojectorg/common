@@ -280,9 +280,9 @@ export {
 } from './services/resources/schemas';
 export {
   SYSTEM_FIELD_KEYS,
-  getProposalTemplateFieldOrder,
-  type ProposalTemplateFieldOrder,
-} from './services/decision/getProposalTemplateFieldOrder';
+  getFormSchemaFieldOrder,
+  type FormSchemaFieldOrder,
+} from './services/decision/getFormSchemaFieldOrder';
 export { getProposalFragmentNames } from './services/decision/getProposalFragmentNames';
 export {
   templateCollectsLocation,
@@ -337,7 +337,7 @@ export {
   getFieldAmount,
   sumAmounts,
 } from './services/decision/fieldUnit';
-export { readProposalTemplate } from './services/decision/readProposalTemplate';
+export { readFormJsonSchema } from './services/decision/readFormJsonSchema';
 export { assembleProposalData } from './services/decision/assembleProposalData';
 export { relaxLocationCategoryRequirement } from './services/decision/relaxLocationCategoryRequirement';
 export {

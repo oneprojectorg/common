@@ -5,7 +5,7 @@ import {
   isRankedVoting,
 } from '@op/common/client';
 
-import { BUDGET_FIELD_KEY } from '../proposalTemplate';
+import { BUDGET_FIELD_KEY } from '../proposalFormSchema';
 
 export const VOTING_METHODS = ['simple', 'knapsack', 'rank'] as const;
 

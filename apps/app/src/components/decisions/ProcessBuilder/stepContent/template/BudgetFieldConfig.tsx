@@ -24,7 +24,7 @@ import {
   getFieldSchema,
   isFieldRequired,
   setFieldRequired,
-} from '../../../proposalTemplate';
+} from '../../../proposalFormSchema';
 
 // The picker's curated option list, not a validation registry — symbols are
 // derived per-viewer via the shared getCurrencySymbol.

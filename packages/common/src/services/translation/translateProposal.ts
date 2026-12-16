@@ -1,8 +1,8 @@
 import type { User } from '@op/supabase/lib';
 import type { TranslatableEntry } from '@op/translation';
 
+import { SYSTEM_FIELD_KEYS } from '../decision/getFormSchemaFieldOrder';
 import { getProposal } from '../decision/getProposal';
-import { SYSTEM_FIELD_KEYS } from '../decision/getProposalTemplateFieldOrder';
 import { buildProposalListPreview } from '../decision/proposalListPreview';
 import type { FormJsonSchema } from '../decision/types';
 import type { SupportedLocale } from './locales';

@@ -3,9 +3,9 @@ import { getTextPreview } from '@op/core';
 import type { JSONContent } from '@tiptap/core';
 
 import { assembleProposalData } from './assembleProposalData';
+import { SYSTEM_FIELD_KEYS } from './getFormSchemaFieldOrder';
 import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
 import type { ProposalDocumentContent } from './getProposalDocumentsContent';
-import { SYSTEM_FIELD_KEYS } from './getProposalTemplateFieldOrder';
 import { type BudgetData, normalizeBudget } from './proposalDataSchema';
 import { tiptapDocToPlainText } from './tiptapDocToPlainText';
 import type { FormJsonSchema, XFormat } from './types';

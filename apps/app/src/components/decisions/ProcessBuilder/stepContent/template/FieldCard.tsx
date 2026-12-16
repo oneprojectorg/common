@@ -32,7 +32,7 @@ import { LuTrash2 } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 
-import type { FieldType, FieldView } from '../../../proposalTemplate';
+import type { FieldType, FieldView } from '../../../proposalFormSchema';
 import {
   FIELD_CATEGORIES,
   FIELD_TYPE_REGISTRY,

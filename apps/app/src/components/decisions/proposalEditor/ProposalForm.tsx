@@ -29,7 +29,7 @@ import {
 } from '../../collaboration';
 import { compileProposalSchema } from '../forms/proposal';
 import type { FieldDescriptor } from '../forms/types';
-import { schemaHasOptions } from '../proposalTemplate';
+import { schemaHasOptions } from '../proposalFormSchema';
 import { ProposalFormRenderer } from './ProposalFormRenderer';
 import { useOptionalVersionPreview } from './VersionPreviewContext';
 import { handleMutationError } from './handleMutationError';

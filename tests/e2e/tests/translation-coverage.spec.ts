@@ -138,7 +138,7 @@ const REVIEW_SCHEMA = {
 } satisfies DecisionSchemaDefinition;
 
 /** Minimal rubric so the review page does not `notFound()`. Never interacted with. */
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: ['innovation'],
   'x-field-order': ['innovation'],
@@ -217,7 +217,7 @@ test.describe('UGC translation coverage', () => {
         headline: OVERVIEW_HEADLINE_ES,
         description: OVERVIEW_DESCRIPTION_ES,
       },
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -517,7 +517,7 @@ test.describe('UGC translation coverage', () => {
         headline: OVERVIEW_HEADLINE_EN,
         description: OVERVIEW_DESCRIPTION_EN,
       },
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -585,7 +585,7 @@ test.describe('UGC translation coverage', () => {
         headline: PHASE_HEADLINE_ES,
         description: PHASE_DESCRIPTION_ES,
       },
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -649,7 +649,7 @@ test.describe('UGC translation coverage', () => {
         headline: OVERVIEW_HEADLINE_EN,
         description: OVERVIEW_DESCRIPTION_EN,
       },
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const proposal = await createProposal({
@@ -760,7 +760,7 @@ test.describe('UGC translation coverage', () => {
       supabaseAdmin,
       testId,
       currentStateId: 'review',
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -827,7 +827,7 @@ test.describe('UGC translation coverage', () => {
       supabaseAdmin,
       testId,
       currentStateId: 'review',
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: reviewer } = await createInstanceMember({

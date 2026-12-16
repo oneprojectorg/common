@@ -6,7 +6,7 @@ import {
   getTemplateFieldKey,
 } from '@op/common/client';
 
-import { type FieldType, getFieldType } from './proposalTemplate';
+import { type FieldType, getFieldType } from './proposalFormSchema';
 
 export type ProposalExportFieldType = FieldType | ProposalExportFixedFieldType;
 

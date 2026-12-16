@@ -66,7 +66,7 @@ const REVIEW_SCHEMA = {
 } satisfies DecisionSchemaDefinition;
 
 // Only here to unblock the review page's notFound() on a null reviewFormSchema.
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: ['innovation'],
   'x-field-order': ['innovation'],
@@ -110,7 +110,7 @@ test.describe('Review — author notes accordion', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: author } = await createInstanceMember({

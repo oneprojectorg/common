@@ -12,7 +12,7 @@ import type { MoneyAmount } from '../../money';
 import { NotFoundError } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { normalizeBudget } from './proposalDataSchema';
-import { readProposalTemplate } from './readProposalTemplate';
+import { readFormJsonSchema } from './readFormJsonSchema';
 import { getTemplateBudgetCurrency } from './templateBudget';
 
 type ResultsStats = {
@@ -56,7 +56,7 @@ export const getResultsStats = async ({
   });
 
   const processCurrency = getTemplateBudgetCurrency(
-    readProposalTemplate(instance[0].instanceData),
+    readFormJsonSchema(instance[0].instanceData),
   );
 
   // The cache key is the instance id alone, so the access assert must run

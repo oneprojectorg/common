@@ -28,7 +28,7 @@ import { SaveStatusIndicator } from '@/components/decisions/ProcessBuilder/compo
 import type { SectionProps } from '@/components/decisions/ProcessBuilder/contentRegistry';
 import type { ProcessBuilderInstanceData } from '@/components/decisions/ProcessBuilder/stores/useProcessBuilderStore';
 import { useProcessBuilderStore } from '@/components/decisions/ProcessBuilder/stores/useProcessBuilderStore';
-import { ensureLockedFields } from '@/components/decisions/proposalTemplate';
+import { ensureLockedFields } from '@/components/decisions/proposalFormSchema';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 const CATEGORY_TITLE_MAX_LENGTH = 50;

@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import en from '../../../../../lib/i18n/dictionaries/en.json';
-import { getField } from '../../../proposalTemplate';
+import { getField } from '../../../proposalFormSchema';
 import { FieldConfigText } from './FieldConfigText';
 
 const goal = (maxLength: number): XFormatPropertySchema => ({

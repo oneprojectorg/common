@@ -20,7 +20,7 @@ import {
   reorderEditableFields,
   setBudgetCurrency,
   setBudgetMaximum,
-} from './proposalTemplate';
+} from './proposalFormSchema';
 
 const template = (
   properties: FormJsonSchema['properties'],

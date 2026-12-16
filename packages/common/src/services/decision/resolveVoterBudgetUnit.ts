@@ -3,10 +3,10 @@ import type { AmountUnit } from '@op/types/amountUnit';
 
 import { getVoterBudgetUnit } from './fieldUnit';
 import {
-  type ProposalTemplateInstance,
-  getFormSchemaTemplates,
-  resolveInstanceTemplate,
-} from './resolveProposalTemplate';
+  type LegacyFormSchemaSource,
+  getFormJsonSchemas,
+  resolveLegacyInstanceFormSchema,
+} from './resolveProposalFormSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
@@ -19,7 +19,7 @@ export async function resolveVoterBudgetUnit({
   voterCostField,
   db,
 }: {
-  instance: ProposalTemplateInstance & {
+  instance: LegacyFormSchemaSource & {
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
@@ -34,7 +34,7 @@ export async function resolveVoterBudgetUnit({
       ),
     ),
   ];
-  const forms = await getFormSchemaTemplates(formSchemaIds, db);
+  const forms = await getFormJsonSchemas(formSchemaIds, db);
 
   const fromPhases = getVoterBudgetUnit({
     templates: formSchemaIds.map((formSchemaId) => forms.get(formSchemaId)),
@@ -45,7 +45,7 @@ export async function resolveVoterBudgetUnit({
     return fromPhases;
   }
 
-  const instanceTemplate = await resolveInstanceTemplate(instance, db);
+  const instanceTemplate = await resolveLegacyInstanceFormSchema(instance, db);
 
   return getVoterBudgetUnit({ templates: [instanceTemplate], voterCostField });
 }

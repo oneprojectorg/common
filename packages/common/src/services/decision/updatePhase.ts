@@ -35,7 +35,7 @@ import {
 import { writePhasesWithLock } from './phaseWrites';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
-import { readProposalTemplate } from './readProposalTemplate';
+import { readFormJsonSchema } from './readFormJsonSchema';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';
@@ -219,7 +219,7 @@ export const updatePhase = async ({
         await assertPhaseVoterCostField({
           instanceData: {
             proposalTemplate:
-              readProposalTemplate(stored.instanceData) ?? undefined,
+              readFormJsonSchema(stored.instanceData) ?? undefined,
             phases: phases.map(toInstanceDataPhase),
           },
           processId: stored.processId,

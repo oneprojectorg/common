@@ -44,7 +44,7 @@ import {
   setFieldRequired,
   updateFieldDescription,
   updateFieldLabel,
-} from '../proposalTemplate';
+} from '../proposalFormSchema';
 import { updateProperty } from '../templateUtils';
 import { AdminAddFieldMenu } from './AdminAddFieldMenu';
 import { AdminChoicesEditor } from './AdminChoicesEditor';

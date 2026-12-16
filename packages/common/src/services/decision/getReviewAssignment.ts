@@ -5,7 +5,7 @@ import { generateProposalHtml } from './generateProposalHtml';
 import { getProposalAttachmentsWithSignedUrls } from './getProposalAttachmentsWithSignedUrls';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 import {
   assertReviewAssignmentContext,
   canEditSubmittedReview,
@@ -38,7 +38,7 @@ export async function getReviewAssignment({
 
   const proposalSnapshot = resolveAssignmentProposal(assignment);
 
-  const proposalTemplate = await resolveProposalTemplate(
+  const proposalTemplate = await resolveProposalFormSchema(
     instance.instanceData,
     instance.processId,
     assignment.proposal.formSchemaId,

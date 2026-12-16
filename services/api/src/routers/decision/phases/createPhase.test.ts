@@ -621,7 +621,7 @@ describe.concurrent('createPhase', () => {
       // In a variable: the input type no longer has this key.
       const data = {
         rules: { proposals: { submit: true } },
-        rubricTemplate: RUBRIC_TEMPLATE,
+        rubricTemplate: REVIEW_FORM_SCHEMA,
       };
       const added = await adminCaller.decision.createPhase({
         instanceId,
@@ -988,7 +988,7 @@ const expectRejectedAndNothingWritten = async (
   await expectNoProfileNamed(name);
 };
 
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object' as const,
   properties: {
     score: { type: 'integer' as const, minimum: 1, maximum: 5 },

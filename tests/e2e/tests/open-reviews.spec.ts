@@ -97,7 +97,7 @@ function makeReviewSchema(openReviews: boolean): DecisionSchemaDefinition {
  * max(innovation) + max(feasibility) = 5 + 3 = 8. Mirrors the review-summary
  * rubric so submitted scores render the same "N/8pts" shape.
  */
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: ['innovation', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   'x-field-order': ['innovation', 'feasibility', OVERALL_RECOMMENDATION_KEY],
@@ -313,7 +313,7 @@ test.describe('Open Reviews', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     // Two reviewers, each a member + granted the Reviewer role (READ + REVIEW).
@@ -506,7 +506,7 @@ test.describe('Open Reviews', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { user: reviewer } = await createInstanceMember({

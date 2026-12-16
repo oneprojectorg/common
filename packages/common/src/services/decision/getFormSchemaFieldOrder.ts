@@ -4,7 +4,7 @@ import type { FormJsonSchema } from './types';
 /** Property keys that get special UI treatment (rendered in the header, not as dynamic fields). */
 export const SYSTEM_FIELD_KEYS = new Set(['title', 'budget', 'category']);
 
-export interface ProposalTemplateFieldOrder {
+export interface FormSchemaFieldOrder {
   all: string[];
   customKeys: string[];
 }
@@ -14,10 +14,10 @@ export interface ProposalTemplateFieldOrder {
  * or category missing from the order, or a budget without `x-format: money`,
  * goes after the title or the budget.
  */
-export function getProposalTemplateFieldOrder(
-  proposalTemplate: FormJsonSchema,
-): ProposalTemplateFieldOrder {
-  const properties = proposalTemplate.properties ?? {};
+export function getFormSchemaFieldOrder(
+  formSchema: FormJsonSchema,
+): FormSchemaFieldOrder {
+  const properties = formSchema.properties ?? {};
   const has = (key: string) => Object.hasOwn(properties, key);
   const budget = has('budget') ? properties.budget : undefined;
   const isPinned = (key: string) =>
@@ -26,7 +26,7 @@ export function getProposalTemplateFieldOrder(
   const isOrderable = (key: string) => has(key) && !isPinned(key);
 
   const ordered = [
-    ...new Set((proposalTemplate['x-field-order'] ?? []).filter(isOrderable)),
+    ...new Set((formSchema['x-field-order'] ?? []).filter(isOrderable)),
   ];
 
   let previousSystemKey: string | undefined;

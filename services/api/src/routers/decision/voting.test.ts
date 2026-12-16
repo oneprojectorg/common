@@ -80,7 +80,7 @@ const pricedFieldSchemas = {
   cost: { type: 'number', title: 'Cost', 'x-unit': DOTS },
 } satisfies Record<PricedField, unknown>;
 
-function buildProposalTemplate(pricedFields: PricedField[]) {
+function buildProposalFormSchema(pricedFields: PricedField[]) {
   return {
     type: 'object',
     properties: {
@@ -111,7 +111,7 @@ function buildVotingSchema({
     name: 'Voting Test Schema',
     description: 'Schema for voting integration tests',
     ...(pricedFields && {
-      proposalTemplate: buildProposalTemplate(pricedFields),
+      proposalTemplate: buildProposalFormSchema(pricedFields),
     }),
     phases: [
       {
@@ -1038,7 +1038,7 @@ describe.concurrent('getVotingStatus budget unit', () => {
     const dotsForm = await testData.createFormSchema({
       processInstanceId: instance.instance.id,
       name: 'Ballot',
-      schema: buildProposalTemplate(['cost']),
+      schema: buildProposalFormSchema(['cost']),
     });
     await testData.setPhaseFormSchemaId({
       instanceId: instance.instance.id,

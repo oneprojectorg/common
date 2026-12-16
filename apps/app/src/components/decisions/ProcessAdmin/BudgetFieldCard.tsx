@@ -8,7 +8,7 @@ import { useId } from 'react';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import type { BudgetFieldView } from '../proposalTemplate';
+import type { BudgetFieldView } from '../proposalFormSchema';
 import { AdminFieldBasics } from './AdminFieldBasics';
 import { AdminFieldCard, type FieldDeleteBlock } from './AdminFieldCard';
 import { AdminFieldErrors, getErrorAria, pickErrors } from './AdminFieldErrors';

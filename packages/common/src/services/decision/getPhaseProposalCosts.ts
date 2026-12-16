@@ -9,7 +9,7 @@ import {
   priceProposals,
 } from './getProposalCosts';
 import { parseProposalData } from './proposalDataSchema';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type {
   PhaseProposalCosts,
@@ -36,7 +36,7 @@ export async function getPhaseProposalCosts({
   proposals: Proposal[];
 }): Promise<PhaseProposalCosts> {
   const voterCostField = getVoterCostField(phase);
-  const templateOf = await resolveProposalTemplates({
+  const templateOf = await resolveProposalFormSchemas({
     proposals,
     instance: { instanceData, processId },
   });

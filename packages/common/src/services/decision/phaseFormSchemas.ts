@@ -2,7 +2,7 @@ import type { TransactionType } from '@op/db/client';
 import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
-import { isProposalTemplate } from './readProposalTemplate';
+import { isFormJsonSchema } from './readFormJsonSchema';
 import type {
   PhaseFormSchemaLink,
   PhaseInstanceData,
@@ -186,7 +186,7 @@ export const attachPhaseForms = async ({
 export const assertRubricReadable = (
   rubric: FormJsonSchema,
 ): FormJsonSchema => {
-  if (!isProposalTemplate(rubric)) {
+  if (!isFormJsonSchema(rubric)) {
     throw new ValidationError('The rubric is not a valid form', {
       formSchemas:
         'Give properties as an object and x-field-order as a list of field names',

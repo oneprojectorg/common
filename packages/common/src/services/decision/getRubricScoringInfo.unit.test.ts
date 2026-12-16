@@ -14,7 +14,7 @@ import type { FormJsonSchema } from './types';
  *
  * Expected: totalPoints = 10, 2 scored criteria.
  */
-const seiRubricTemplate = {
+const seiReviewFormSchema = {
   type: 'object',
   'x-field-order': [
     'innovation',
@@ -95,7 +95,7 @@ const seiRubricTemplate = {
 
 describe('getRubricScoringInfo', () => {
   it('returns correct scoring info for SEI-style rubric', () => {
-    const info = getRubricScoringInfo(seiRubricTemplate);
+    const info = getRubricScoringInfo(seiReviewFormSchema);
 
     expect(info.totalPoints).toBe(10);
     expect(info.criteria).toHaveLength(6);
@@ -107,7 +107,7 @@ describe('getRubricScoringInfo', () => {
   });
 
   it('produces correct summary counts keyed by x-format', () => {
-    const info = getRubricScoringInfo(seiRubricTemplate);
+    const info = getRubricScoringInfo(seiReviewFormSchema);
 
     expect(info.summary).toEqual({
       dropdown: 4,

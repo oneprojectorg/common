@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 
 import { ConflictError } from '../../utils';
 import {
-  resolveEffectiveProposalTemplate,
-  resolveProposalTemplate,
-} from './resolveProposalTemplate';
+  resolveEffectiveProposalFormSchema,
+  resolveProposalFormSchema,
+} from './resolveProposalFormSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { FormJsonSchema } from './types';
 
@@ -17,7 +17,7 @@ const proposalTemplate = {
   fields: [{ id: 'title', type: 'text', label: 'Title' }],
 };
 
-describe.concurrent('resolveProposalTemplate', () => {
+describe.concurrent('resolveProposalFormSchema', () => {
   it('keeps the instance and its snapshot when the template is deleted', async ({
     task,
     onTestFinished,
@@ -40,16 +40,16 @@ describe.concurrent('resolveProposalTemplate', () => {
     expect(orphan?.instanceData).toMatchObject({ proposalTemplate });
 
     await expect(
-      resolveProposalTemplate(instance.instance.instanceData, null, null),
+      resolveProposalFormSchema(instance.instance.instanceData, null, null),
     ).resolves.toEqual(proposalTemplate);
   });
 
   it('has no template-level fallback without a template', async () => {
-    await expect(resolveProposalTemplate({}, null, null)).resolves.toBeNull();
+    await expect(resolveProposalFormSchema({}, null, null)).resolves.toBeNull();
   });
 });
 
-describe.concurrent('resolveEffectiveProposalTemplate', () => {
+describe.concurrent('resolveEffectiveProposalFormSchema', () => {
   const template = (title: string): FormJsonSchema => ({
     type: 'object',
     properties: { title: { type: 'string', title } },
@@ -64,7 +64,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     phases: PhaseInstanceData[];
     phaseId: string;
   }) =>
-    resolveEffectiveProposalTemplate({
+    resolveEffectiveProposalFormSchema({
       instance: {
         instanceData: { proposalTemplate: instanceTemplate },
         processId: null,
@@ -85,7 +85,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     ).resolves.toEqual({
       formSchemaId: null,
       formSchemaName: null,
-      template: instanceTemplate,
+      schema: instanceTemplate,
     });
   });
 
@@ -105,7 +105,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     ).resolves.toEqual({
       formSchemaId: null,
       formSchemaName: null,
-      template: instanceTemplate,
+      schema: instanceTemplate,
     });
   });
 
@@ -118,7 +118,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     ).resolves.toEqual({
       formSchemaId: null,
       formSchemaName: null,
-      template: instanceTemplate,
+      schema: instanceTemplate,
     });
   });
 
@@ -152,7 +152,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     ).resolves.toEqual({
       formSchemaId: form.id,
       formSchemaName: 'Develop form',
-      template: linkedTemplate,
+      schema: linkedTemplate,
     });
   });
 
@@ -190,7 +190,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     ).resolves.toEqual({
       formSchemaId: form.id,
       formSchemaName: 'Submission form',
-      template: linkedTemplate,
+      schema: linkedTemplate,
     });
   });
 

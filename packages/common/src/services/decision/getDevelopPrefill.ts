@@ -28,9 +28,9 @@ import {
   isProposalReadable,
 } from './proposalVisibility';
 import {
-  resolveProposalTemplate,
-  resolveProposalTemplates,
-} from './resolveProposalTemplate';
+  resolveProposalFormSchema,
+  resolveProposalFormSchemas,
+} from './resolveProposalFormSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { getTemplateBudgetCurrency } from './templateBudget';
 import type { FormJsonSchema } from './types';
@@ -175,7 +175,7 @@ export const buildDevelopPrefill = async ({
   const [targetForm, decisionRoles] = await Promise.all([
     // The form a proposal stamped with the phase's form is read under;
     // `createDevelopedProposal` stamps it.
-    resolveProposalTemplate(
+    resolveProposalFormSchema(
       instance.instanceData,
       instance.processId,
       getPhaseFormSchemaId({ phase: targetPhase, type: 'proposal' }),
@@ -443,7 +443,7 @@ const getAssembledProposalData = async ({
     formSchemaId: string | null;
   }>;
 }): Promise<Map<string, unknown>> => {
-  const templateFor = await resolveProposalTemplates({
+  const templateFor = await resolveProposalFormSchemas({
     proposals,
     instance,
   });

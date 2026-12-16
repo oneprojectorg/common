@@ -1,4 +1,4 @@
-import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
+import { getFormSchemaFieldOrder } from '../getFormSchemaFieldOrder';
 import { getSchemaFieldTitle } from '../proposalDataSchema';
 import { templateCollectsLocationNote } from '../templateLocation';
 import type { FormJsonSchema } from '../types';
@@ -155,7 +155,7 @@ function getCustomFields({
 
   const properties = proposalTemplate.properties;
 
-  return getProposalTemplateFieldOrder(proposalTemplate)
+  return getFormSchemaFieldOrder(proposalTemplate)
     .customKeys.filter((key) => key !== 'location')
     .map((key) => ({
       key: toCustomFieldKey(key),

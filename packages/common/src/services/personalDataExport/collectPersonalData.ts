@@ -18,7 +18,7 @@ import { NotFoundError } from '../../utils';
 import { getProposalDocumentsContent } from '../decision/getProposalDocumentsContent';
 import { parseProposalData } from '../decision/proposalDataSchema';
 import { buildProposalListPreview } from '../decision/proposalListPreview';
-import { resolveProposalTemplate } from '../decision/resolveProposalTemplate';
+import { resolveProposalFormSchema } from '../decision/resolveProposalFormSchema';
 import {
   PERSONAL_DATA_EXPORT_MAX_ROWS_PER_SECTION,
   PERSONAL_DATA_EXPORT_TEMPLATE_CONCURRENCY,
@@ -277,7 +277,7 @@ const readProposals = async (profileId: string) => {
       async ([templateKey, { instanceData, processId, formSchemaId }]) =>
         [
           templateKey,
-          await resolveProposalTemplate(
+          await resolveProposalFormSchema(
             instanceData as Record<string, unknown> | null,
             processId,
             formSchemaId,

@@ -29,7 +29,7 @@ import {
 import { isAnonymousAuthor } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 import { FormJsonSchema } from './types';
 import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
 
@@ -161,7 +161,7 @@ export const getProposal = async ({
     }
   }
 
-  const proposalTemplate = await resolveProposalTemplate(
+  const proposalTemplate = await resolveProposalFormSchema(
     proposal.processInstance.instanceData,
     proposal.processInstance.processId,
     proposal.formSchemaId,

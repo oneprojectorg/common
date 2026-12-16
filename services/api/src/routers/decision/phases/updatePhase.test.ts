@@ -48,14 +48,14 @@ import {
   createChannelRecordingCaller,
 } from '../../../test/supabase-utils';
 
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object' as const,
   properties: {
     score: { type: 'integer' as const, minimum: 1, maximum: 5 },
   },
 };
 
-const CHANGED_RUBRIC_TEMPLATE = {
+const CHANGED_REVIEW_FORM_SCHEMA = {
   type: 'object' as const,
   properties: {
     score: { type: 'integer' as const, minimum: 1, maximum: 10 },
@@ -219,7 +219,7 @@ describe.concurrent('updatePhase', () => {
     // In a variable: the input type no longer has this key.
     const data = {
       description: 'Pitch an idea',
-      rubricTemplate: RUBRIC_TEMPLATE,
+      rubricTemplate: REVIEW_FORM_SCHEMA,
     };
     const result = await adminCaller.decision.updatePhase({
       phaseId: phase.id,
@@ -2356,7 +2356,7 @@ describe.concurrent('updatePhase', () => {
       task,
       onTestFinished,
     }) => {
-      const save = (rubric: typeof RUBRIC_TEMPLATE) => ({
+      const save = (rubric: typeof REVIEW_FORM_SCHEMA) => ({
         formSchemas: [{ type: 'review' as const, schema: rubric }],
       });
       const { adminCaller, instanceId, initial, setup } = await setupDecision(
@@ -2366,12 +2366,12 @@ describe.concurrent('updatePhase', () => {
 
       const saved = await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: save(RUBRIC_TEMPLATE),
+        data: save(REVIEW_FORM_SCHEMA),
       });
       const [created] = await loadFormRows(instanceId);
       expect(created).toMatchObject({
         name: 'Rubric',
-        schema: RUBRIC_TEMPLATE,
+        schema: REVIEW_FORM_SCHEMA,
       });
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         {
@@ -2382,17 +2382,17 @@ describe.concurrent('updatePhase', () => {
       const storedData = await loadPhaseData(initial.id);
       expect(storedData).not.toHaveProperty('rubricTemplate');
       expect(storedData).not.toHaveProperty('reviewFormSchema');
-      expect(saved.data.reviewFormSchema).toEqual(RUBRIC_TEMPLATE);
+      expect(saved.data.reviewFormSchema).toEqual(REVIEW_FORM_SCHEMA);
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-        RUBRIC_TEMPLATE,
+        REVIEW_FORM_SCHEMA,
       );
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: save(CHANGED_RUBRIC_TEMPLATE),
+        data: save(CHANGED_REVIEW_FORM_SCHEMA),
       });
       expect(await loadFormRows(instanceId)).toEqual([
-        { ...created, schema: CHANGED_RUBRIC_TEMPLATE },
+        { ...created, schema: CHANGED_REVIEW_FORM_SCHEMA },
       ]);
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         {
@@ -2404,7 +2404,7 @@ describe.concurrent('updatePhase', () => {
         'rubricTemplate',
       );
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-        CHANGED_RUBRIC_TEMPLATE,
+        CHANGED_REVIEW_FORM_SCHEMA,
       );
     });
 
@@ -2419,7 +2419,7 @@ describe.concurrent('updatePhase', () => {
       await setStalePhaseRubric({
         instanceId,
         phaseId: 'initial',
-        rubricTemplate: RUBRIC_TEMPLATE,
+        rubricTemplate: REVIEW_FORM_SCHEMA,
       });
 
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toBeUndefined();
@@ -2436,18 +2436,18 @@ describe.concurrent('updatePhase', () => {
       await setStalePhaseRubric({
         instanceId,
         phaseId: 'initial',
-        rubricTemplate: RUBRIC_TEMPLATE,
+        rubricTemplate: REVIEW_FORM_SCHEMA,
       });
 
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
         data: {
-          formSchemas: [{ type: 'review', schema: CHANGED_RUBRIC_TEMPLATE }],
+          formSchemas: [{ type: 'review', schema: CHANGED_REVIEW_FORM_SCHEMA }],
         },
       });
 
       const [row] = await loadFormRows(instanceId);
-      expect(row?.schema).toEqual(CHANGED_RUBRIC_TEMPLATE);
+      expect(row?.schema).toEqual(CHANGED_REVIEW_FORM_SCHEMA);
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.REVIEW },
       ]);
@@ -2455,7 +2455,7 @@ describe.concurrent('updatePhase', () => {
         'rubricTemplate',
       );
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-        CHANGED_RUBRIC_TEMPLATE,
+        CHANGED_REVIEW_FORM_SCHEMA,
       );
     });
 
@@ -2469,16 +2469,16 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+        data: { formSchemas: [{ type: 'review', schema: REVIEW_FORM_SCHEMA }] },
       });
       await setStalePhaseRubric({
         instanceId,
         phaseId: 'initial',
-        rubricTemplate: CHANGED_RUBRIC_TEMPLATE,
+        rubricTemplate: CHANGED_REVIEW_FORM_SCHEMA,
       });
 
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-        RUBRIC_TEMPLATE,
+        REVIEW_FORM_SCHEMA,
       );
     });
 
@@ -2492,12 +2492,12 @@ describe.concurrent('updatePhase', () => {
       );
       await adminCaller.decision.updatePhase({
         phaseId: initial.id,
-        data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+        data: { formSchemas: [{ type: 'review', schema: REVIEW_FORM_SCHEMA }] },
       });
       const second = await insertFormSchema({
         processInstanceId: instanceId,
         name: 'Second rubric',
-        schema: CHANGED_RUBRIC_TEMPLATE,
+        schema: CHANGED_REVIEW_FORM_SCHEMA,
       });
       await db.insert(processPhaseFormSchemas).values({
         processPhaseId: initial.id,
@@ -2524,7 +2524,7 @@ describe.concurrent('updatePhase', () => {
         data: {
           formSchemas: [
             { type: 'proposal', schema: entrySchema },
-            { type: 'review', name: 'Scoring', schema: RUBRIC_TEMPLATE },
+            { type: 'review', name: 'Scoring', schema: REVIEW_FORM_SCHEMA },
           ],
         },
       });
@@ -2533,7 +2533,7 @@ describe.concurrent('updatePhase', () => {
       const proposalRow = rows.find(({ name }) => name === 'Proposal');
       const rubricRow = rows.find(({ name }) => name === 'Scoring');
       expect(rows).toHaveLength(2);
-      expect(rubricRow?.schema).toEqual(RUBRIC_TEMPLATE);
+      expect(rubricRow?.schema).toEqual(REVIEW_FORM_SCHEMA);
       const links = await loadPhaseFormLinks(initial.id);
       expect(links).toHaveLength(2);
       expect(links).toEqual(
@@ -2555,8 +2555,8 @@ describe.concurrent('updatePhase', () => {
         conflict: 'two review forms',
         data: {
           formSchemas: [
-            { type: 'review' as const, schema: RUBRIC_TEMPLATE },
-            { type: 'review' as const, schema: CHANGED_RUBRIC_TEMPLATE },
+            { type: 'review' as const, schema: REVIEW_FORM_SCHEMA },
+            { type: 'review' as const, schema: CHANGED_REVIEW_FORM_SCHEMA },
           ],
         },
       },
@@ -2567,7 +2567,7 @@ describe.concurrent('updatePhase', () => {
             {
               type: 'review' as const,
               id: randomUUID(),
-              schema: RUBRIC_TEMPLATE,
+              schema: REVIEW_FORM_SCHEMA,
             },
           ],
         },
@@ -2604,7 +2604,9 @@ describe.concurrent('updatePhase', () => {
       await expect(
         caller.decision.updatePhase({
           phaseId: phase.id,
-          data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+          data: {
+            formSchemas: [{ type: 'review', schema: REVIEW_FORM_SCHEMA }],
+          },
         }),
       ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
       expect(await loadPhaseFormLinks(phase.id)).toEqual([]);

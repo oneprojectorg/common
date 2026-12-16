@@ -2,7 +2,7 @@ import {
   type FormJsonSchema,
   SYSTEM_FIELD_KEYS,
   type XFormat,
-  getProposalTemplateFieldOrder,
+  getFormSchemaFieldOrder,
 } from '@op/common/client';
 
 import type { FieldDescriptor } from './types';
@@ -25,7 +25,7 @@ export function compileProposalSchema(
     }
   }
 
-  const { all } = getProposalTemplateFieldOrder(proposalTemplate);
+  const { all } = getFormSchemaFieldOrder(proposalTemplate);
   const requiredSet = new Set(proposalTemplate.required ?? []);
 
   return all.flatMap((key): FieldDescriptor[] => {

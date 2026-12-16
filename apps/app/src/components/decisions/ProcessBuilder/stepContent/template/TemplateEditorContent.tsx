@@ -38,7 +38,7 @@ import {
   setFieldRequired,
   updateFieldDescription,
   updateFieldLabel,
-} from '@/components/decisions/proposalTemplate';
+} from '@/components/decisions/proposalFormSchema';
 
 import { BudgetFieldConfig } from './BudgetFieldConfig';
 import {

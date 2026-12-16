@@ -50,7 +50,7 @@ import {
   excludeRejectedUnlessAsked,
   isLikedByProfile,
 } from './proposalVisibility';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import type { AllProposalsFilter } from './schemas/proposal';
 import { getCategoryFilterIds } from './utils/categoryFilter';
 
@@ -217,7 +217,7 @@ export const listAllProposals = async ({
   const hasMore = proposalList.length > limit;
   const pageItems = hasMore ? proposalList.slice(0, limit) : proposalList;
 
-  const templateFor = await resolveProposalTemplates({
+  const templateFor = await resolveProposalFormSchemas({
     proposals: pageItems,
     instance,
   });

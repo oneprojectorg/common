@@ -2,7 +2,7 @@ import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../../utils';
-import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
+import { getFormSchemaFieldOrder } from '../getFormSchemaFieldOrder';
 import { getPhases } from '../instancePhases';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import {
@@ -78,9 +78,7 @@ export const listReviewAnswersForExport = async ({
     if (!phaseReviewFormSchema) {
       return [];
     }
-    const fieldKeys = getProposalTemplateFieldOrder(
-      phaseReviewFormSchema,
-    ).all.filter(
+    const fieldKeys = getFormSchemaFieldOrder(phaseReviewFormSchema).all.filter(
       (fieldKey) =>
         !reviewFields ||
         reviewFields.some(

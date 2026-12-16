@@ -7,7 +7,7 @@ import {
   getUnitLabel,
   getVoterBudgetUnit,
   getVoterCostField,
-  readProposalTemplate,
+  readFormJsonSchema,
   type ProcessNoun,
 } from '@op/common/client';
 import { NumberField } from '@op/sense/NumberField';
@@ -238,7 +238,7 @@ function PricedVoterBudgetFieldSuspense({
   const unit = getVoterBudgetUnit({
     templates: [
       ...phases.map(({ phaseId }) => forms.get(phaseId)).reverse(),
-      readProposalTemplate({ proposalTemplate: instanceTemplate }),
+      readFormJsonSchema({ proposalTemplate: instanceTemplate }),
     ],
     voterCostField,
   });

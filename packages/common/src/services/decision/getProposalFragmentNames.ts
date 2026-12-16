@@ -1,4 +1,4 @@
-import { getProposalTemplateFieldOrder } from './getProposalTemplateFieldOrder';
+import { getFormSchemaFieldOrder } from './getFormSchemaFieldOrder';
 import type { FormJsonSchema } from './types';
 
 /**
@@ -16,7 +16,7 @@ export function getProposalFragmentNames(
     return ['default'];
   }
 
-  const { all } = getProposalTemplateFieldOrder(proposalTemplate);
+  const { all } = getFormSchemaFieldOrder(proposalTemplate);
   const fragments: string[] = [];
 
   for (const key of all) {

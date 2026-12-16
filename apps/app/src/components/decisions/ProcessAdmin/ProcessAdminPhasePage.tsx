@@ -47,7 +47,7 @@ import {
   type CategorySettings,
   countFieldsWithErrors,
   hasBudgetField,
-} from '../proposalTemplate';
+} from '../proposalFormSchema';
 import { countCriteriaWithErrors } from '../reviewFormSchema';
 import { focusFirstFieldError } from './AdminFieldErrors';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';

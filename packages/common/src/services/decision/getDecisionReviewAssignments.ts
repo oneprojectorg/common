@@ -11,7 +11,7 @@ import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getCategoriesByProposalIds } from './listProposalsWithReviewAggregates';
 import { type BudgetData, parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import { eligibleAssignmentPredicate } from './reviews/assignmentEligibility';
 import {
   type AdminDecisionReviewAssignments,
@@ -173,7 +173,7 @@ export async function getDecisionReviewAssignments({
 
   // Needed to read preview text out of the document fragments, exactly like
   // the proposal list reads.
-  const templateFor = await resolveProposalTemplates({
+  const templateFor = await resolveProposalFormSchemas({
     proposals: assignedProposals,
     instance,
   });

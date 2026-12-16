@@ -14,7 +14,7 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
-import type { CategorySettings } from '../proposalTemplate';
+import type { CategorySettings } from '../proposalFormSchema';
 import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
 

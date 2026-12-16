@@ -25,7 +25,7 @@ import {
   getProposalReadContext,
   isProposalReadable,
 } from './proposalVisibility';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import type { ListContributingProposalsInput } from './schemas/contributingProposals';
 
 /**
@@ -114,7 +114,7 @@ export async function listContributingProposals({
     throw new NotFoundError('Decision instance', proposal.processInstanceId);
   }
 
-  const templateFor = await resolveProposalTemplates({
+  const templateFor = await resolveProposalFormSchemas({
     proposals: rows,
     instance,
   });

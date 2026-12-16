@@ -71,7 +71,7 @@ const REVIEW_SCHEMA = {
   ],
 } satisfies DecisionSchemaDefinition;
 
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: ['innovation'],
   'x-field-order': ['innovation'],
@@ -108,7 +108,7 @@ async function createDecisionInReview({
     authUserId: org.adminUser.authUserId,
     email: org.adminUser.email,
     schema: REVIEW_SCHEMA,
-    reviewFormSchema: RUBRIC_TEMPLATE,
+    reviewFormSchema: REVIEW_FORM_SCHEMA,
   });
 
   // Both routes 403 on a stateless instance.

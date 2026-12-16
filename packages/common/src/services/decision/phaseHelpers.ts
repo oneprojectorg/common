@@ -24,7 +24,7 @@ import { schemaRefSchema } from '../../schemaMapping/schema';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
-import { getFormSchemaTemplates } from './resolveProposalTemplate';
+import { getFormJsonSchemas } from './resolveProposalFormSchema';
 import { schemaValidator } from './schemaValidator';
 import {
   type PhaseFormSchemaLink,
@@ -644,7 +644,7 @@ const listPhaseRowsByInstance = async ({
     ]);
   }
 
-  const rubricsById = await getFormSchemaTemplates(
+  const rubricsById = await getFormJsonSchemas(
     links
       .filter(({ type }) => type === ProcessPhaseFormSchemaType.REVIEW)
       .map(({ formSchemaId }) => formSchemaId),

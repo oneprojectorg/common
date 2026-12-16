@@ -31,8 +31,8 @@ import {
 } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import { resolveProposalListScope } from './resolveProposalListScope';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
 import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
 
 export interface ListProposalsInput {
@@ -272,7 +272,7 @@ export const listProposals = async ({
   type ProposalListItem = (typeof proposalList)[number];
 
   const [templateFor, advanceTarget] = await Promise.all([
-    resolveProposalTemplates({
+    resolveProposalFormSchemas({
       proposals: proposalList,
       instance,
     }),

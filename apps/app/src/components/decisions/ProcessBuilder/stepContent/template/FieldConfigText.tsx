@@ -10,7 +10,7 @@ import {
   getErrorAria,
   pickErrors,
 } from '../../../ProcessAdmin/AdminFieldErrors';
-import { DEFAULT_TEXT_FIELD_MAX_LENGTH } from '../../../proposalTemplate';
+import { DEFAULT_TEXT_FIELD_MAX_LENGTH } from '../../../proposalFormSchema';
 import type { FieldConfigProps } from './fieldRegistry';
 
 // The character limit must be at least this many characters.

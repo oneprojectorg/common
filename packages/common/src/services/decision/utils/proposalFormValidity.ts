@@ -1,4 +1,4 @@
-import { SYSTEM_FIELD_KEYS } from '../getProposalTemplateFieldOrder';
+import { SYSTEM_FIELD_KEYS } from '../getFormSchemaFieldOrder';
 import { parseSchemaOptions } from '../proposalDataSchema';
 import type { FormJsonSchema, XFormatPropertySchema } from '../types';
 

@@ -29,7 +29,7 @@ import { getInstance } from './getInstance';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIds } from './proposal/history';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import { isReviewOutOfDate } from './review/staleness';
 import {
   canEditSubmittedReview,
@@ -344,7 +344,7 @@ export async function listAssignmentsForReviewer({
   const hasMore = rows.length > limit;
   const assignments = hasMore ? rows.slice(0, limit) : rows;
 
-  const templateFor = await resolveProposalTemplates({
+  const templateFor = await resolveProposalFormSchemas({
     proposals: assignments.map((assignment) => assignment.proposal),
     instance,
   });

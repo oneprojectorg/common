@@ -201,8 +201,8 @@ export * from './reverseGeocode';
 export * from './templateLocation';
 export * from './rubric/money';
 export * from './extractProposalText';
-export * from './resolveProposalTemplate';
-export * from './getProposalTemplateFieldOrder';
+export * from './resolveProposalFormSchema';
+export * from './getFormSchemaFieldOrder';
 export * from './getRubricScoringInfo';
 export * from './tiptapExtensions';
 
