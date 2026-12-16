@@ -1,18 +1,6 @@
 'use client';
 
 import type { ProcessNoun, ProposalTemplateSchema } from '@op/common/client';
-import { Button } from '@op/sense/Button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@op/sense/Dialog';
-import { LuEye } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -21,6 +9,7 @@ import { compileProposalSchema } from '../forms/proposal';
 import { ProposalFormRenderer } from '../proposalEditor/ProposalFormRenderer';
 import type { ProposalDraftFields } from '../proposalEditor/useProposalDraft';
 import { ensureTitleField } from '../proposalTemplate';
+import { PhasePreviewDialog } from './PhasePreviewDialog';
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
@@ -50,37 +39,16 @@ export function PhaseFormPreview({
   const t = useTranslations();
 
   return (
-    <Dialog>
-      <DialogTrigger
-        render={<Button variant="link" size="inline" className="text-label" />}
-      >
-        <LuEye className="size-3.5" aria-hidden />
-        {t('decisions.processAdmin.formPreview')}
-      </DialogTrigger>
-      <DialogContent className="overflow-hidden sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {t('decisions.processAdmin.formPreviewTitle', { noun })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('decisions.processAdmin.formPreviewDescription', { noun })}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          <LocalCollaborativeDocProvider>
-            <PreviewFields
-              form={form}
-              decisionProfileId={decisionProfileId}
-            />
-          </LocalCollaborativeDocProvider>
-        </div>
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
-            {t('Close')}
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <PhasePreviewDialog
+      title={t('decisions.processAdmin.formPreviewTitle', { noun })}
+      description={t('decisions.processAdmin.formPreviewDescription', {
+        noun,
+      })}
+    >
+      <LocalCollaborativeDocProvider>
+        <PreviewFields form={form} decisionProfileId={decisionProfileId} />
+      </LocalCollaborativeDocProvider>
+    </PhasePreviewDialog>
   );
 }
 
