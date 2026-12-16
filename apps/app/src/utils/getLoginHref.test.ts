@@ -17,7 +17,17 @@ describe('getLoginHref', () => {
     );
   });
 
+  it('round-trips a path with a space and brackets through the query string', () => {
+    const attempted = `${PATH}/my proposal(1)`;
+    const href = getLoginHref({ attempted });
+
+    expect(
+      new URL(href, 'https://example.com').searchParams.get('redirect'),
+    ).toBe(attempted);
+  });
+
   it.each([
+    ['no path', null],
     ['an empty path', ''],
     ['an off-site path', '//evil.example.com'],
   ])('drops the return path for %s', (_, attempted) => {

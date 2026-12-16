@@ -9,7 +9,7 @@ export function getLoginHref({
   attempted,
   linkMode = false,
 }: {
-  attempted: string;
+  attempted: string | null;
   linkMode?: boolean;
 }): string {
   const params = new URLSearchParams();

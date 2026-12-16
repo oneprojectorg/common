@@ -70,7 +70,7 @@ export const LinkAccountPanel = () => {
 
   // "Already have an account? Log in" — a real full account can't be linked
   // onto the anon user, so that path drops link mode and goes to normal login.
-  const regularLoginHref = getLoginHref({ attempted: redirectParam ?? '' });
+  const regularLoginHref = getLoginHref({ attempted: redirectParam });
 
   // After linking, route through onboarding with the page to return to.
   // `redirectParam` carries the locale prefix the locale-less /login route lacks.
