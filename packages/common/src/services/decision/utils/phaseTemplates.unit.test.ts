@@ -1,28 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RubricTemplateSchema } from '../types';
-import { getPhaseRubricTemplate } from './phaseTemplates';
+import type { FormJsonSchema } from '../types';
+import { getPhaseReviewFormSchema } from './phaseTemplates';
 
-const phaseRubric: RubricTemplateSchema = {
+const phaseRubric: FormJsonSchema = {
   type: 'object',
   properties: { viability: { type: 'integer' } },
 };
 
-const instanceRubric: RubricTemplateSchema = {
+const instanceRubric: FormJsonSchema = {
   type: 'object',
   properties: { impact: { type: 'integer' } },
 };
 
-describe('getPhaseRubricTemplate', () => {
+describe('getPhaseReviewFormSchema', () => {
   it('returns the rubric of the named phase', () => {
     const instanceData = {
       phases: [
-        { phaseId: 'feasibility', rubricTemplate: phaseRubric },
+        { phaseId: 'feasibility', reviewFormSchema: phaseRubric },
         { phaseId: 'community' },
       ],
     };
 
-    expect(getPhaseRubricTemplate(instanceData, 'feasibility')).toBe(
+    expect(getPhaseReviewFormSchema(instanceData, 'feasibility')).toBe(
       phaseRubric,
     );
   });
@@ -31,22 +31,22 @@ describe('getPhaseRubricTemplate', () => {
     const instanceData = {
       rubricTemplate: instanceRubric,
       phases: [
-        { phaseId: 'feasibility', rubricTemplate: phaseRubric },
+        { phaseId: 'feasibility', reviewFormSchema: phaseRubric },
         { phaseId: 'community' },
       ],
     };
 
-    expect(getPhaseRubricTemplate(instanceData, 'community')).toBeNull();
+    expect(getPhaseReviewFormSchema(instanceData, 'community')).toBeNull();
   });
 
   it('returns null for an unknown phase and when no phase is named', () => {
     const instanceData = {
       rubricTemplate: instanceRubric,
-      phases: [{ phaseId: 'review', rubricTemplate: phaseRubric }],
+      phases: [{ phaseId: 'review', reviewFormSchema: phaseRubric }],
     };
 
-    expect(getPhaseRubricTemplate(instanceData, 'nope')).toBeNull();
-    expect(getPhaseRubricTemplate(instanceData, undefined)).toBeNull();
-    expect(getPhaseRubricTemplate({}, 'review')).toBeNull();
+    expect(getPhaseReviewFormSchema(instanceData, 'nope')).toBeNull();
+    expect(getPhaseReviewFormSchema(instanceData, undefined)).toBeNull();
+    expect(getPhaseReviewFormSchema({}, 'review')).toBeNull();
   });
 });

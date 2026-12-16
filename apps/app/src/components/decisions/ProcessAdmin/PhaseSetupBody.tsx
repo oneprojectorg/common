@@ -23,7 +23,7 @@ import { useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import type { CategorySettings } from '../proposalTemplate';
-import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
+import type { FormJsonSchema, RubricUpdate } from '../reviewFormSchema';
 import { AdminEmptyState } from './AdminEmptyState';
 import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
@@ -67,8 +67,8 @@ export function PhaseSetupBody({
   saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
-  rubric: RubricTemplateSchema;
-  savedRubric: RubricTemplateSchema;
+  rubric: FormJsonSchema;
+  savedRubric: FormJsonSchema;
   onRubricChange: (update: RubricUpdate) => void;
   reviewsConfig: ReviewsConfig;
 }) {
@@ -164,8 +164,8 @@ function PhaseSetupContent({
   saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
-  rubric: RubricTemplateSchema;
-  savedRubric: RubricTemplateSchema;
+  rubric: FormJsonSchema;
+  savedRubric: FormJsonSchema;
   onRubricChange: (update: RubricUpdate) => void;
 }) {
   switch (kind) {

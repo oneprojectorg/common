@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createReviewScenario,
@@ -177,7 +174,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 /**
  * The proposal title displayed on cards is resolved from the collab doc
@@ -224,7 +221,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { assignment } = await createReviewScenario({
@@ -619,7 +616,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { assignment } = await createReviewScenario({
@@ -690,7 +687,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { assignment } = await createReviewScenario({
@@ -748,7 +745,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { assignment } = await createReviewScenario({

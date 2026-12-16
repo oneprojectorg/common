@@ -48,7 +48,7 @@ import {
   countFieldsWithErrors,
   hasBudgetField,
 } from '../proposalTemplate';
-import { countCriteriaWithErrors } from '../rubricTemplate';
+import { countCriteriaWithErrors } from '../reviewFormSchema';
 import { focusFirstFieldError } from './AdminFieldErrors';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';

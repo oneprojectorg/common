@@ -3,7 +3,7 @@ import {
   type DecisionInstanceData,
   type DecisionSchemaDefinition,
   type PhaseDefinition,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   simpleVoting,
 } from '@op/common';
 import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
@@ -105,13 +105,13 @@ const PHASE_RUBRIC = {
   properties: {
     viability: { type: 'integer', title: 'Viability', maximum: 3 },
   },
-} satisfies RubricTemplateSchema;
+} satisfies FormJsonSchema;
 
 const TEMPLATE_RUBRIC = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: { impact: { type: 'integer', title: 'Impact', maximum: 5 } },
-} satisfies RubricTemplateSchema;
+} satisfies FormJsonSchema;
 
 describe.concurrent('createInstanceFromTemplate', () => {
   it('should create an instance from a template with default phases', async ({
@@ -242,7 +242,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
         phaseId: row.data.phaseId,
         reviewLinks: row.formSchemas.filter(({ type }) => type === 'review')
           .length,
-        rubric: row.data.rubricTemplate,
+        rubric: row.data.reviewFormSchema,
       })),
     ).toEqual([
       { phaseId: 'submission', reviewLinks: 0, rubric: undefined },
@@ -256,6 +256,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
     });
     for (const { data } of stored) {
       expect(data).not.toHaveProperty('rubricTemplate');
+      expect(data).not.toHaveProperty('reviewFormSchema');
     }
     const forms = await caller.decision.getPhaseFormSchemas({
       processInstanceId,
@@ -301,7 +302,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
     );
     expect(reviewLinkIds.map((ids) => ids.length)).toEqual([0, 1, 1, 0]);
     expect(reviewLinkIds[1]?.[0]).not.toBe(reviewLinkIds[2]?.[0]);
-    expect(rows.map((row) => row.data.rubricTemplate)).toEqual([
+    expect(rows.map((row) => row.data.reviewFormSchema)).toEqual([
       undefined,
       TEMPLATE_RUBRIC,
       TEMPLATE_RUBRIC,

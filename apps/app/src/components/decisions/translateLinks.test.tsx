@@ -2,7 +2,7 @@
 import {
   type ProposalReview,
   ProposalReviewState,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
 } from '@op/common/client';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -159,7 +159,7 @@ describe('the review link', () => {
         oneOf: [{ const: 1, title: '1' }],
       },
     },
-  } as const satisfies RubricTemplateSchema;
+  } as const satisfies FormJsonSchema;
 
   const review: ProposalReview = {
     id: 'review-1',
@@ -175,7 +175,9 @@ describe('the review link', () => {
   it('translates the reviewer notes and feedback, not the rubric', async () => {
     const user = userEvent.setup();
     render(
-      withIntl(<SubmittedReviewView rubricTemplate={rubric} review={review} />),
+      withIntl(
+        <SubmittedReviewView reviewFormSchema={rubric} review={review} />,
+      ),
     );
 
     await user.click(seeTranslation());

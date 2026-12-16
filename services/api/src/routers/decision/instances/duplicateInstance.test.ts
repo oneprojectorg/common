@@ -370,7 +370,7 @@ describe.concurrent('duplicateInstance', () => {
         expect(
           copyForms.find(({ id }) => id === reviewLinks[0]?.id),
         ).toMatchObject({ name: 'Rubric', schema: PHASE_RUBRIC });
-        expect(copyFirst?.data.rubricTemplate).toEqual(PHASE_RUBRIC);
+        expect(copyFirst?.data.reviewFormSchema).toEqual(PHASE_RUBRIC);
         expect(
           copySecond?.formSchemas.filter(({ type }) => type === 'review'),
         ).toEqual([]);
@@ -379,6 +379,7 @@ describe.concurrent('duplicateInstance', () => {
           columns: { data: true },
         });
         expect(storedCopyFirst?.data).not.toHaveProperty('rubricTemplate');
+        expect(storedCopyFirst?.data).not.toHaveProperty('reviewFormSchema');
         const { instanceData: copyData } = await loadInstanceData(
           duplicate.processInstance.id,
         );
@@ -458,7 +459,7 @@ describe.concurrent('duplicateInstance', () => {
           formSchemas.filter(({ type }) => type === 'review'),
         ),
       ).toEqual([]);
-      expect(rows.map(({ data }) => data.rubricTemplate)).toEqual(
+      expect(rows.map(({ data }) => data.reviewFormSchema)).toEqual(
         rows.map(() => undefined),
       );
     });
@@ -901,7 +902,7 @@ describe.concurrent('duplicateInstance', () => {
     const fullPhases = await loadPhaseRows(fullCopy.processInstance.id);
     expect(
       fullPhases.find((p) => (p.data.phaseId ?? p.slug) === 'submission')?.data
-        .rubricTemplate,
+        .reviewFormSchema,
     ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
 
     // Minimal-phase branch: identity-only phases still carry the rubric.
@@ -915,7 +916,7 @@ describe.concurrent('duplicateInstance', () => {
     const minimalPhase = (
       await loadPhaseRows(minimalCopy.processInstance.id)
     ).find((p) => (p.data.phaseId ?? p.slug) === 'submission');
-    expect(minimalPhase?.data.rubricTemplate).toMatchObject({
+    expect(minimalPhase?.data.reviewFormSchema).toMatchObject({
       properties: { viability: { title: 'Viability' } },
     });
     expect(minimalPhase?.data.rules).toBeUndefined();
@@ -963,7 +964,7 @@ describe.concurrent('duplicateInstance', () => {
     });
     const instanceData = instance!.instanceData as DecisionInstanceData;
     for (const phase of instanceData.phases) {
-      expect(phase.rubricTemplate).toBeUndefined();
+      expect(phase.reviewFormSchema).toBeUndefined();
     }
   });
 

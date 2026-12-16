@@ -36,7 +36,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   DecisionSchemaDefinition,
   ProposalTemplateSchema,
-  RubricTemplateSchema,
+  FormJsonSchema,
 } from '../../src';
 import {
   addUserToOrganization,
@@ -233,7 +233,7 @@ export const testReviewPhaseSchema = {
 } satisfies DecisionSchemaDefinition;
 
 /** One scored criterion: enough for a review screen to render its form. */
-export const testRubricTemplate = {
+export const testReviewFormSchema = {
   type: 'object',
   required: ['feasibility'],
   'x-field-order': ['feasibility'],
@@ -251,7 +251,7 @@ export const testRubricTemplate = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 export interface CreateDecisionProcessOptions {
   /** Profile ID of the user creating the process */
@@ -344,7 +344,7 @@ export interface CreateDecisionInstanceOptions {
   /** Phase the instance starts in. Defaults to the schema's first phase. */
   currentStateId?: string;
   /** Rubric every phase gets as its own review form, which writes phase rows; a review screen needs one. */
-  rubricTemplate?: RubricTemplateSchema;
+  reviewFormSchema?: FormJsonSchema;
   phaseSettings?: Record<string, Record<string, unknown>>;
   /**
    * Also writes the phases as `decision_process_phases` rows. The process
@@ -385,7 +385,7 @@ export async function createDecisionInstance(
     slug,
     phaseHeadlines,
     currentStateId,
-    rubricTemplate,
+    reviewFormSchema,
     phaseSettings,
     storePhaseRows = false,
   } = opts;
@@ -482,10 +482,10 @@ export async function createDecisionInstance(
       })
     : {};
 
-  if (rubricTemplate) {
+  if (reviewFormSchema) {
     await setInstanceRubricForms({
       instanceId: processInstance.id,
-      rubricTemplate,
+      reviewFormSchema,
     });
   }
 
@@ -515,10 +515,10 @@ export async function createDecisionInstance(
  */
 export async function setInstanceRubricForms({
   instanceId,
-  rubricTemplate,
+  reviewFormSchema,
 }: {
   instanceId: string;
-  rubricTemplate: RubricTemplateSchema;
+  reviewFormSchema: FormJsonSchema;
 }): Promise<void> {
   const instance = await getDecisionInstance(instanceId);
   if (!(await hasPhaseRows(instanceId))) {
@@ -538,7 +538,7 @@ export async function setInstanceRubricForms({
       .values({
         processInstanceId: instanceId,
         name: 'Rubric',
-        schema: rubricTemplate,
+        schema: reviewFormSchema,
       })
       .returning({ id: formSchemas.id });
     if (!form) {

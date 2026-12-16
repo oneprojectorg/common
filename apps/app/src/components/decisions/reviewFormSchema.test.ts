@@ -2,16 +2,13 @@ import type { XFormatPropertySchema } from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import { compileRubricSchema } from './forms/rubric';
-import type {
-  RubricCriterionType,
-  RubricTemplateSchema,
-} from './rubricTemplate';
+import type { RubricCriterionType, FormJsonSchema } from './reviewFormSchema';
 import {
   YES_NO_VALUES,
   addCriterion,
   changeCriterionType,
   createCriterionJsonSchema,
-  createEmptyRubricTemplate,
+  createEmptyReviewFormSchema,
   enableOverallRecommendation,
   getCriteria,
   getCriterion,
@@ -31,7 +28,7 @@ import {
   updateCriterionDescription,
   updateScoreLabel,
   withYesNoDefaults,
-} from './rubricTemplate';
+} from './reviewFormSchema';
 
 // Every builder-creatable type. `money` and `multi_select` are
 // template-authored — `createCriterionJsonSchema` throws for both — so they are
@@ -46,8 +43,13 @@ const ALL_TYPES: RubricCriterionType[] = [
 function templateWithCriterion(
   type: RubricCriterionType,
   criterionId = 'crit1',
-): RubricTemplateSchema {
-  return addCriterion(createEmptyRubricTemplate(), criterionId, type, 'Label');
+): FormJsonSchema {
+  return addCriterion(
+    createEmptyReviewFormSchema(),
+    criterionId,
+    type,
+    'Label',
+  );
 }
 
 describe('createCriterionJsonSchema / inferCriterionType round-trip', () => {
@@ -272,7 +274,7 @@ describe('changeCriterionType', () => {
 
 describe('getCriteria', () => {
   it('exposes options on single-select criteria and empty arrays elsewhere', () => {
-    let template = createEmptyRubricTemplate();
+    let template = createEmptyReviewFormSchema();
     template = addCriterion(template, 'score1', 'scored', 'Score');
     template = addCriterion(template, 'multi1', 'single_select', 'Department');
     template = setSelectOptions(
@@ -299,7 +301,7 @@ describe('getCriteria', () => {
   // those as an empty rubric.
   it('returns criteria for a rubric with no x-field-order', () => {
     const ordered = addCriterion(
-      addCriterion(createEmptyRubricTemplate(), 'impact', 'scored', 'Impact'),
+      addCriterion(createEmptyReviewFormSchema(), 'impact', 'scored', 'Impact'),
       'notes',
       'long_text',
       'Notes',
@@ -311,7 +313,7 @@ describe('getCriteria', () => {
 
   it('appends criteria that x-field-order omits', () => {
     const ordered = addCriterion(
-      addCriterion(createEmptyRubricTemplate(), 'impact', 'scored', 'Impact'),
+      addCriterion(createEmptyReviewFormSchema(), 'impact', 'scored', 'Impact'),
       'notes',
       'long_text',
       'Notes',
@@ -339,8 +341,8 @@ const MONEY_SCHEMA: XFormatPropertySchema = {
   additionalProperties: false,
 };
 
-function templateWithMoneyCriterion(): RubricTemplateSchema {
-  let template = createEmptyRubricTemplate();
+function templateWithMoneyCriterion(): FormJsonSchema {
+  let template = createEmptyReviewFormSchema();
   template = addCriterion(template, 'scored1', 'scored', 'Impact');
   template = {
     ...template,
@@ -420,7 +422,7 @@ describe('money criteria', () => {
 });
 
 describe('withYesNoDefaults', () => {
-  function template(): RubricTemplateSchema {
+  function template(): FormJsonSchema {
     let t = templateWithCriterion('yes_no', 'boundaries');
     t = addCriterion(t, 'impact', 'scored', 'Impact');
     t = addCriterion(t, 'notes', 'long_text', 'Notes');
@@ -482,7 +484,7 @@ describe('multi_select', () => {
     },
   };
 
-  function multiSelectTemplate(): RubricTemplateSchema {
+  function multiSelectTemplate(): FormJsonSchema {
     return {
       type: 'object',
       'x-field-order': ['department'],
@@ -545,7 +547,7 @@ describe('multi_select', () => {
 describe('countCriteriaWithErrors', () => {
   it('accepts a rubric whose every field is named', () => {
     const template = addCriterion(
-      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
+      addCriterion(createEmptyReviewFormSchema(), 'a', 'scored', 'Feasibility'),
       'b',
       'single_select',
       'Fit',
@@ -557,7 +559,7 @@ describe('countCriteriaWithErrors', () => {
 
   it('refuses a rubric with a field that has no name', () => {
     const template = addCriterion(
-      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
+      addCriterion(createEmptyReviewFormSchema(), 'a', 'scored', 'Feasibility'),
       'b',
       'yes_no',
       '  ',
@@ -568,7 +570,7 @@ describe('countCriteriaWithErrors', () => {
 
   it('refuses a rubric with a choice list of fewer than two choices', () => {
     const template = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'a',
       'single_select',
       'Fit',
@@ -581,7 +583,7 @@ describe('countCriteriaWithErrors', () => {
   it('counts each broken field once, and the overall recommendation with them', () => {
     const template = enableOverallRecommendation(
       addCriterion(
-        addCriterion(createEmptyRubricTemplate(), 'a', 'yes_no', ''),
+        addCriterion(createEmptyReviewFormSchema(), 'a', 'yes_no', ''),
         'b',
         'single_select',
         '',
@@ -597,7 +599,7 @@ describe('countCriteriaWithErrors', () => {
 describe('enableOverallRecommendation', () => {
   it('puts the recommendation last for reviewers when the rubric has no field order', () => {
     const { 'x-field-order': _order, ...unordered } = addCriterion(
-      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'A'),
+      addCriterion(createEmptyReviewFormSchema(), 'a', 'scored', 'A'),
       'b',
       'yes_no',
       'B',
@@ -618,7 +620,7 @@ describe('reorderCriteria', () => {
     const template = enableOverallRecommendation(
       addCriterion(
         addCriterion(
-          addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'A'),
+          addCriterion(createEmptyReviewFormSchema(), 'a', 'scored', 'A'),
           'b',
           'yes_no',
           'B',
@@ -644,7 +646,7 @@ describe('reorderCriteria', () => {
 describe('setRatingMaximum', () => {
   const rated = () => {
     const template = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'r',
       'scored',
       'Feasible',
@@ -715,7 +717,7 @@ describe('setRatingMaximum', () => {
 
   it('resizes as usual a rating the saved rubric does not have', () => {
     const labels = getCriterionScoreLabels(
-      setRatingMaximum(rated(), 'r', 3, createEmptyRubricTemplate()),
+      setRatingMaximum(rated(), 'r', 3, createEmptyReviewFormSchema()),
       'r',
     );
 

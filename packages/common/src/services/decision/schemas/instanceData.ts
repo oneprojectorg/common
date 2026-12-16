@@ -9,7 +9,7 @@ import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
+import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
 import type { UiSchema } from './types';
 import type {
   DecisionSchemaDefinition,
@@ -50,12 +50,22 @@ export function getInstancePhases(
 }
 
 // Blob phases written before the link table hold their proposal form as `formSchemaId`.
-type BlobPhase = PhaseInstanceData & { formSchemaId?: string };
+type BlobPhase = PhaseInstanceData & {
+  formSchemaId?: string;
+  rubricTemplate?: unknown;
+};
 
-/** A blob phase has no row, so no link: its pointer becomes its `formSchemas`. */
+/**
+ * A blob phase has no row, so no link: its pointer becomes its `formSchemas`.
+ * A rubric it stores is dropped, as only a review link gives one.
+ */
 export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
   getInstancePhases(instanceData).map(
-    ({ formSchemaId, ...phase }: BlobPhase): PhaseInstanceData =>
+    ({
+      formSchemaId,
+      rubricTemplate: _storedRubric,
+      ...phase
+    }: BlobPhase): PhaseInstanceData =>
       formSchemaId
         ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
         : phase,
@@ -97,8 +107,11 @@ export interface PhaseInstanceData {
   startDate?: string;
   endDate?: string;
   settings?: Record<string, unknown>;
-  /** Phase-specific rubric; resolve via `getPhaseRubricTemplate`, never directly. */
-  rubricTemplate?: RubricTemplateSchema;
+  /**
+   * The form of the phase's review link. The phase loader sets it; it is never
+   * stored in phase data. Resolve via `getPhaseReviewFormSchema`.
+   */
+  reviewFormSchema?: FormJsonSchema;
   /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read
@@ -166,7 +179,7 @@ export interface DecisionInstanceData {
   /** Proposal template (JSON Schema) */
   proposalTemplate?: ProposalTemplateSchema;
   /** Rubric template (JSON Schema defining evaluation criteria) */
-  rubricTemplate?: RubricTemplateSchema;
+  rubricTemplate?: FormJsonSchema;
   developPlaceholder?: DevelopPlaceholder;
 }
 
@@ -236,7 +249,7 @@ export function createInstanceDataFromTemplate(input: {
           selectionPipeline: phase.selectionPipeline,
         }),
         ...(phase.settings && { settingsSchema: phase.settings }),
-        ...(phase.rubricTemplate && { rubricTemplate: phase.rubricTemplate }),
+        ...(phase.rubricTemplate && { reviewFormSchema: phase.rubricTemplate }),
         ...(override?.startDate && {
           startDate: override.startDate,
         }),

@@ -4,7 +4,7 @@ import {
   OVERALL_RECOMMENDATION_KEY,
   ProposalReviewAssignmentStatus,
   type ProposalWithSubmittedReviews,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SubmittedReviewItem,
   parseSchemaOptions,
 } from '@op/common/client';
@@ -35,7 +35,7 @@ import { recommendationIntent } from './recommendationIntent';
 interface ReviewerListProps {
   proposalWithReviews: ProposalWithSubmittedReviews;
   reviews: SubmittedReviewItem[];
-  rubricTemplate: RubricTemplateSchema | null;
+  reviewFormSchema: FormJsonSchema | null;
   rubricSummary: RubricSummary;
   onSelectAssignment: (assignmentId: string) => void;
   hideSummaryHeader?: boolean;
@@ -50,7 +50,7 @@ type PendingReviewer =
 export function ReviewerList({
   proposalWithReviews,
   reviews,
-  rubricTemplate,
+  reviewFormSchema,
   rubricSummary,
   onSelectAssignment,
   hideSummaryHeader,
@@ -70,12 +70,12 @@ export function ReviewerList({
 
   const recommendationOptions = useMemo(
     () =>
-      hasOverallRecommendation && rubricTemplate
+      hasOverallRecommendation && reviewFormSchema
         ? parseSchemaOptions(
-            rubricTemplate.properties?.[OVERALL_RECOMMENDATION_KEY],
+            reviewFormSchema.properties?.[OVERALL_RECOMMENDATION_KEY],
           )
         : [],
-    [hasOverallRecommendation, rubricTemplate],
+    [hasOverallRecommendation, reviewFormSchema],
   );
 
   const groups = useMemo(() => {

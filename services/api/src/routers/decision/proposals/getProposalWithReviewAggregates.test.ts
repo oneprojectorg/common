@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
   createProposalReview,
@@ -34,7 +31,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: RubricTemplateSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   properties: {
@@ -122,7 +119,7 @@ async function seedTwoPhaseReviews(testData: TestReviewsDataManager) {
   const context = await testData.createContext({
     processSchema: twoReviewPhaseSchema,
   });
-  await testData.setRubricTemplate(context, rubricTemplate);
+  await testData.setReviewFormSchema(context, reviewFormSchema);
 
   const feasibilityScenario = await testData.createReviewAssignment({
     context,
@@ -242,7 +239,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await advanceToReviewPhase(context.instance.instance.id);
 
     // Reviewer A: SUBMITTED. Reviewer B: DRAFT. Reviewer C: assigned but no
@@ -333,7 +330,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await advanceToReviewPhase(context.instance.instance.id);
 
     const firstScenario = await testData.createReviewAssignment({
@@ -427,7 +424,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setPhaseOpenReviews(
       context.instance.instance.id,
       'review',
@@ -473,7 +470,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setPhaseOpenReviews(
       context.instance.instance.id,
       'review',
@@ -507,7 +504,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setPhaseOpenReviews(
       context.instance.instance.id,
       'review',
@@ -563,7 +560,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setPhaseOpenReviews(
       context.instance.instance.id,
       'review',
@@ -614,7 +611,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setPhaseOpenReviews(
       context.instance.instance.id,
       'review',
@@ -646,7 +643,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setPhaseOpenReviews(
       context.instance.instance.id,
       'review',
@@ -723,7 +720,7 @@ describe.concurrent('getProposalWithReviewAggregates out-of-date reviews', () =>
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await advanceToReviewPhase(context.instance.instance.id);
 
     const staleScenario = await testData.createReviewAssignment({
@@ -826,7 +823,7 @@ describe.concurrent('getProposalWithReviewAggregates out-of-date reviews', () =>
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await advanceToReviewPhase(context.instance.instance.id);
 
     const scenario = await testData.createReviewAssignment({

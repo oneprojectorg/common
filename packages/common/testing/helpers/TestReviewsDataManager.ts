@@ -12,7 +12,7 @@ import {
 } from '@op/db/schema';
 import { eq } from 'drizzle-orm';
 
-import { type RubricTemplateSchema, createDecisionRole } from '../../src';
+import { type FormJsonSchema, createDecisionRole } from '../../src';
 import {
   assertInstancePhase,
   invalidateDecisionInstance,
@@ -308,9 +308,9 @@ export class TestReviewsDataManager {
   }
 
   /** Gives every phase of the instance that has no rubric yet its own review form with this rubric. */
-  async setRubricTemplate(
+  async setReviewFormSchema(
     context: ReviewAssignmentContext,
-    rubricTemplate: RubricTemplateSchema,
+    reviewFormSchema: FormJsonSchema,
   ) {
     const instanceId = context.instance.instance.id;
     const rows = await loadPhaseRows(instanceId);
@@ -322,7 +322,7 @@ export class TestReviewsDataManager {
         await this.setPhaseRubricForm(
           instanceId,
           phaseIdOf(row),
-          rubricTemplate,
+          reviewFormSchema,
         );
       }
     }
@@ -332,7 +332,7 @@ export class TestReviewsDataManager {
   async setPhaseRubricForm(
     instanceId: string,
     phaseId: string,
-    rubricTemplate: RubricTemplateSchema,
+    reviewFormSchema: FormJsonSchema,
   ) {
     const row = (await loadPhaseRows(instanceId)).find(
       (phase) => phaseIdOf(phase) === phaseId,
@@ -345,7 +345,7 @@ export class TestReviewsDataManager {
       .values({
         processInstanceId: instanceId,
         name: 'Rubric',
-        schema: rubricTemplate,
+        schema: reviewFormSchema,
       })
       .returning({ id: formSchemas.id });
     if (!form) {

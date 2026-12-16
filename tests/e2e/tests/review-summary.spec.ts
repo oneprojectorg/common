@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createInstanceMember,
@@ -129,7 +126,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 const PROPOSAL_TITLE = 'Community Solar Initiative';
 
@@ -181,7 +178,7 @@ test.describe('Review Summary page', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     // Four reviewers — two "Yes" voters, one "Maybe", one unsubmitted (no
@@ -426,7 +423,7 @@ test.describe('Review Summary page', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     // Reviewer == the org admin: the proposal-keyed URL resolves to Review
@@ -651,7 +648,7 @@ test.describe('Review Summary page', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { proposal, assignment } = await createReviewScenario({
@@ -729,7 +726,7 @@ test.describe('Review Summary page', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { proposal } = await createReviewScenario({
@@ -801,7 +798,7 @@ test.describe('Review Summary page', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({

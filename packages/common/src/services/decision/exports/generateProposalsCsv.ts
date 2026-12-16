@@ -467,7 +467,7 @@ function collectReviewAnswerColumns({
         includePhasesWithoutReviews || reviewedPhaseIds.has(phase.phaseId),
     )
     .flatMap((phase) => {
-      const properties = phase.rubricTemplate.properties ?? {};
+      const properties = phase.reviewFormSchema.properties ?? {};
       return phase.fieldKeys.map((fieldKey) => ({
         phaseId: phase.phaseId,
         fieldKey,

@@ -1,10 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type {
-  RubricTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Header1 } from '@op/sense/Header';
 import { Sortable } from '@op/sense/Sortable';
@@ -24,11 +21,11 @@ import type {
   CriterionView,
   RubricCriterionType,
   SelectOption,
-} from '@/components/decisions/rubricTemplate';
+} from '@/components/decisions/reviewFormSchema';
 import {
   addCriterion,
   changeCriterionType,
-  createEmptyRubricTemplate,
+  createEmptyReviewFormSchema,
   disableOverallRecommendation,
   enableOverallRecommendation,
   ensureOverallRecommendationLast,
@@ -46,7 +43,7 @@ import {
   updateCriterionLabel,
   updateScoreLabel,
   updateScoredMaxPoints,
-} from '@/components/decisions/rubricTemplate';
+} from '@/components/decisions/reviewFormSchema';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 import {
@@ -74,11 +71,10 @@ export function RubricEditorContent({
     if (saved && Object.keys(saved.properties ?? {}).length > 0) {
       return saved;
     }
-    return createEmptyRubricTemplate();
+    return createEmptyReviewFormSchema();
   }, [storeRubricTemplate, instanceData?.rubricTemplate]);
 
-  const [template, setTemplate] =
-    useState<RubricTemplateSchema>(initialTemplate);
+  const [template, setTemplate] = useState<FormJsonSchema>(initialTemplate);
   const isInitialLoadRef = useRef(true);
 
   // Validation: "show on blur, clear on change"

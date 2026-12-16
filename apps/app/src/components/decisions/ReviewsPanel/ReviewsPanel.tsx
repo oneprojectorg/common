@@ -3,7 +3,7 @@
 import {
   OVERALL_RECOMMENDATION_KEY,
   type ProposalWithSubmittedReviews,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SubmittedReviewItem,
   getRubricScoringInfo,
 } from '@op/common/client';
@@ -34,7 +34,7 @@ export interface ReminderScope {
 
 interface ReviewsPanelProps {
   proposalWithReviews: ProposalWithSubmittedReviews;
-  rubricTemplate: RubricTemplateSchema | null;
+  reviewFormSchema: FormJsonSchema | null;
   selectedAssignmentId: string | null;
   onSelectAssignment: (assignmentId: string | null) => void;
   /** When set, that reviewer's review is omitted from the list and detail. */
@@ -55,7 +55,7 @@ interface ReviewsPanelProps {
 
 export function ReviewsPanel({
   proposalWithReviews,
-  rubricTemplate,
+  reviewFormSchema,
   selectedAssignmentId,
   onSelectAssignment,
   excludeProfileId,
@@ -65,23 +65,23 @@ export function ReviewsPanel({
   reminderScope,
 }: ReviewsPanelProps) {
   const rubricSummary = useMemo<RubricSummary>(() => {
-    if (!rubricTemplate) {
+    if (!reviewFormSchema) {
       return {
         totalPoints: 0,
         hasScoring: false,
         hasOverallRecommendation: false,
       };
     }
-    const info = getRubricScoringInfo(rubricTemplate);
+    const info = getRubricScoringInfo(reviewFormSchema);
     const hasOverallRecommendation = Boolean(
-      rubricTemplate.properties?.[OVERALL_RECOMMENDATION_KEY],
+      reviewFormSchema.properties?.[OVERALL_RECOMMENDATION_KEY],
     );
     return {
       totalPoints: info.totalPoints,
       hasScoring: info.criteria.some((c) => c.scored),
       hasOverallRecommendation,
     };
-  }, [rubricTemplate]);
+  }, [reviewFormSchema]);
 
   const visibleReviews = useMemo<SubmittedReviewItem[]>(
     () =>
@@ -99,11 +99,11 @@ export function ReviewsPanel({
       ) ?? null)
     : null;
 
-  if (selectedReview && rubricTemplate) {
+  if (selectedReview && reviewFormSchema) {
     return (
       <ReviewerDetail
         item={selectedReview}
-        rubricTemplate={rubricTemplate}
+        reviewFormSchema={reviewFormSchema}
         rubricSummary={rubricSummary}
         onBack={() => onSelectAssignment(null)}
       />
@@ -114,7 +114,7 @@ export function ReviewsPanel({
     <ReviewerList
       proposalWithReviews={proposalWithReviews}
       reviews={visibleReviews}
-      rubricTemplate={rubricTemplate}
+      reviewFormSchema={reviewFormSchema}
       rubricSummary={rubricSummary}
       onSelectAssignment={onSelectAssignment}
       hideSummaryHeader={hideSummaryHeader}

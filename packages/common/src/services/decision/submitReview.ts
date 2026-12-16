@@ -51,11 +51,14 @@ export async function submitReview({
     context.assignment.phaseId,
   );
 
-  if (!context.rubricTemplate) {
+  if (!context.reviewFormSchema) {
     throw new ValidationError('Rubric template not found for this assignment');
   }
 
-  schemaValidator.assertRubricData(context.rubricTemplate, reviewData.answers);
+  schemaValidator.assertRubricData(
+    context.reviewFormSchema,
+    reviewData.answers,
+  );
 
   const submittedAt = new Date().toISOString();
 
@@ -106,7 +109,7 @@ export async function submitReview({
 
   const processInstanceId = context.assignment.processInstanceId;
 
-  const scoredCriterionKeys = getRubricScoringInfo(context.rubricTemplate)
+  const scoredCriterionKeys = getRubricScoringInfo(context.reviewFormSchema)
     .criteria.filter((criterion) => criterion.scored)
     .map((criterion) => criterion.key);
   const scored = getSubmittedReviewScore(review, scoredCriterionKeys);

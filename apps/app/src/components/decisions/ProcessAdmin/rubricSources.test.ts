@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { addCriterion, createEmptyRubricTemplate } from '../rubricTemplate';
+import { addCriterion, createEmptyReviewFormSchema } from '../reviewFormSchema';
 import { type RubricSourceDecision, getRubricSources } from './rubricSources';
 
 const rubric = addCriterion(
-  createEmptyRubricTemplate(),
+  createEmptyReviewFormSchema(),
   'clarity',
   'scored',
   'Clarity',
@@ -26,7 +26,7 @@ describe('getRubricSources', () => {
         decision('a', {
           phases: [
             { phaseId: 'collect', name: 'Collect' },
-            { phaseId: 'review', name: 'Review', rubricTemplate: rubric },
+            { phaseId: 'review', name: 'Review', reviewFormSchema: rubric },
           ],
         }),
       ],
@@ -49,18 +49,18 @@ describe('getRubricSources', () => {
       getRubricSources({
         decisions: [
           decision('current', {
-            phases: [{ phaseId: 'review', rubricTemplate: rubric }],
+            phases: [{ phaseId: 'review', reviewFormSchema: rubric }],
           }),
           decision(
             'a',
-            { phases: [{ phaseId: 'review', rubricTemplate: rubric }] },
+            { phases: [{ phaseId: 'review', reviewFormSchema: rubric }] },
             false,
           ),
           decision('b', {
             phases: [
               {
                 phaseId: 'review',
-                rubricTemplate: createEmptyRubricTemplate(),
+                reviewFormSchema: createEmptyReviewFormSchema(),
               },
             ],
           }),

@@ -30,7 +30,7 @@ export async function getReviewAssignment({
     isReviewOutOfDate,
     review,
     revisionRequest,
-    rubricTemplate,
+    reviewFormSchema,
   } = await assertReviewAssignmentContext({
     assignmentId,
     user,
@@ -94,7 +94,7 @@ export async function getReviewAssignment({
         htmlContent,
       },
     },
-    rubricTemplate,
+    reviewFormSchema,
     review,
     revisionRequest,
     canEditReview: canEditSubmittedReview({ assignment, instance, review }),

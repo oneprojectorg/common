@@ -5,7 +5,7 @@ import {
   DEFAULT_MONEY_CURRENCY,
   ProposalReviewState,
   type RubricReviewData,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type SchemaOption,
   type XFormatPropertySchema,
   buildMoneyFieldAnswer,
@@ -54,7 +54,7 @@ import {
   getCriterionMaxPoints,
   getSelectedOptionValues,
   inferCriterionType,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import { useReviewForm } from './ReviewFormContext';
 import { FormShell, TotalScoreCard } from './ReviewFormShell';
 import { type PreviousReviewPhase, ReviewTabs } from './ReviewTabs';
@@ -100,10 +100,10 @@ export function OwnReviewRubricForm() {
 
 /** The rubric as a reviewer meets it, for an admin to try: answers stay in this component. */
 export function RubricFormPreview({
-  rubricTemplate,
+  reviewFormSchema,
   anonymousFeedback,
 }: {
-  rubricTemplate: RubricTemplateSchema;
+  reviewFormSchema: FormJsonSchema;
   /** Whether reviewers can add feedback for the author. */
   anonymousFeedback: boolean;
 }) {
@@ -112,7 +112,7 @@ export function RubricFormPreview({
   const [rationales, setRationales] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
   const untitled = t('decisions.processBuilder.untitledField');
-  const fields = compileRubricSchema(rubricTemplate).map((field) =>
+  const fields = compileRubricSchema(reviewFormSchema).map((field) =>
     field.schema.title?.trim()
       ? field
       : { ...field, schema: { ...field.schema, title: untitled } },
@@ -124,7 +124,7 @@ export function RubricFormPreview({
         <RubricCriterionSection
           key={field.key}
           field={field}
-          maxPoints={getCriterionMaxPoints(rubricTemplate, field.key) ?? 0}
+          maxPoints={getCriterionMaxPoints(reviewFormSchema, field.key) ?? 0}
           value={values[field.key]}
           onChange={(value) =>
             setValues((current) => ({ ...current, [field.key]: value }))
@@ -140,7 +140,7 @@ export function RubricFormPreview({
           }
         />
       ))}
-      <TotalScoreCard rubricTemplate={rubricTemplate} values={values} />
+      <TotalScoreCard reviewFormSchema={reviewFormSchema} values={values} />
       <FeedbackToAuthorSection
         value={feedback}
         canAdd={anonymousFeedback}
@@ -160,7 +160,7 @@ function MyReviewForm() {
   const t = useTranslations();
   const {
     reviewSettings: { anonymousFeedback },
-    rubricTemplate: template,
+    reviewFormSchema: template,
     values,
     rationales,
     overallComment,
@@ -213,10 +213,10 @@ function MyReviewForm() {
       <>
         {revisionAlert}
         <SubmittedReviewView
-          rubricTemplate={template}
+          reviewFormSchema={template}
           review={review}
           scoreSlot={
-            <TotalScoreCard rubricTemplate={template} values={values} />
+            <TotalScoreCard reviewFormSchema={template} values={values} />
           }
         />
       </>
@@ -249,7 +249,7 @@ function MyReviewForm() {
           />
         ))}
 
-        <TotalScoreCard rubricTemplate={template} values={values} />
+        <TotalScoreCard reviewFormSchema={template} values={values} />
 
         <FeedbackToAuthorSection
           value={overallComment}

@@ -10,12 +10,9 @@ import { checkPermission, permission } from 'access-zones';
 import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
 import { getProfileAccessRolesWithOrgFallback } from '../access';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
-import {
-  type PhaseFormOptions,
-  createDecisionInstance,
-} from './createInstanceFromTemplate';
+import { createDecisionInstance } from './createInstanceFromTemplate';
 import { resolvePhases } from './instancePhases';
-import type { CopiedForm } from './phaseFormSchemas';
+import type { CopiedForm, ProposalFormOptions } from './phaseFormSchemas';
 import { resolvePhaseProposalTemplate } from './resolveProposalTemplate';
 import type {
   DecisionInstanceData,
@@ -165,7 +162,7 @@ async function getPhaseFormsToCopy({
 }: {
   source: SourceWithPhases;
   include: DuplicateInstanceIncludeFlags;
-}): Promise<PhaseFormOptions> {
+}): Promise<ProposalFormOptions> {
   const phaseIds = source.phases
     .filter(
       (phase) => getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null,
@@ -348,8 +345,8 @@ function copyPhaseDetails(
     };
   }
 
-  if (include.reviewRubric && phase.rubricTemplate) {
-    copied.rubricTemplate = phase.rubricTemplate;
+  if (include.reviewRubric && phase.reviewFormSchema) {
+    copied.reviewFormSchema = phase.reviewFormSchema;
   }
 
   return copied;
@@ -362,8 +359,8 @@ function copyPhaseReference(
   return {
     phaseId: phase.phaseId,
     name: phase.name,
-    ...(include.reviewRubric && phase.rubricTemplate
-      ? { rubricTemplate: phase.rubricTemplate }
+    ...(include.reviewRubric && phase.reviewFormSchema
+      ? { reviewFormSchema: phase.reviewFormSchema }
       : {}),
   };
 }

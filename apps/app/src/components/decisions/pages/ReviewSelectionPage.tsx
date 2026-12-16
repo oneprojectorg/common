@@ -2,7 +2,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { type InstancePhaseData, type ProcessInstance } from '@op/api/encoders';
 import {
-  getPhaseRubricTemplate,
+  getPhaseReviewFormSchema,
   getRubricScoringInfo,
   isLastPhase,
   templateCollectsBudget,
@@ -34,11 +34,11 @@ export function ReviewSelectionPage({
 
   // Match the loaded table's column set so the skeleton doesn't flash an
   // extra Score column that shifts away when Suspense resolves.
-  const rubricTemplate = instance.instanceData
-    ? getPhaseRubricTemplate(instance.instanceData, previousPhaseId)
+  const reviewFormSchema = instance.instanceData
+    ? getPhaseReviewFormSchema(instance.instanceData, previousPhaseId)
     : null;
-  const showScore = rubricTemplate
-    ? getRubricScoringInfo(rubricTemplate).criteria.some((c) => c.scored)
+  const showScore = reviewFormSchema
+    ? getRubricScoringInfo(reviewFormSchema).criteria.some((c) => c.scored)
     : false;
 
   const [{ formSchema }] =

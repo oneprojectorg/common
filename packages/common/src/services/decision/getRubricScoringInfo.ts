@@ -1,4 +1,4 @@
-import type { RubricTemplateSchema, XFormat } from './types';
+import type { FormJsonSchema, XFormat } from './types';
 
 /**
  * Well-known key for the optional "Overall Recommendation" criterion.
@@ -48,7 +48,7 @@ export interface RubricScoringInfo {
  * (score aggregation later).
  */
 export function getRubricScoringInfo(
-  schema: RubricTemplateSchema,
+  schema: FormJsonSchema,
 ): RubricScoringInfo {
   const properties = schema.properties ?? {};
 

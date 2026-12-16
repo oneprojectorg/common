@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createInstanceMember,
@@ -156,7 +153,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 /**
  * `signIn` opens a context per user and closes them in teardown, which runs
@@ -220,7 +217,7 @@ test.describe('UGC translation coverage', () => {
         headline: OVERVIEW_HEADLINE_ES,
         description: OVERVIEW_DESCRIPTION_ES,
       },
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -520,7 +517,7 @@ test.describe('UGC translation coverage', () => {
         headline: OVERVIEW_HEADLINE_EN,
         description: OVERVIEW_DESCRIPTION_EN,
       },
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -588,7 +585,7 @@ test.describe('UGC translation coverage', () => {
         headline: PHASE_HEADLINE_ES,
         description: PHASE_DESCRIPTION_ES,
       },
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -652,7 +649,7 @@ test.describe('UGC translation coverage', () => {
         headline: OVERVIEW_HEADLINE_EN,
         description: OVERVIEW_DESCRIPTION_EN,
       },
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const proposal = await createProposal({
@@ -763,7 +760,7 @@ test.describe('UGC translation coverage', () => {
       supabaseAdmin,
       testId,
       currentStateId: 'review',
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -830,7 +827,7 @@ test.describe('UGC translation coverage', () => {
       supabaseAdmin,
       testId,
       currentStateId: 'review',
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({
@@ -1018,7 +1015,7 @@ async function seedDecision({
   currentStateId,
   overview,
   phaseCopy,
-  rubricTemplate,
+  reviewFormSchema,
 }: {
   org: CreateOrganizationResult;
   supabaseAdmin: SupabaseClient;
@@ -1028,7 +1025,7 @@ async function seedDecision({
   overview?: { headline: string; description: string };
   /** Author-written copy for one phase — what the phase hero renders. */
   phaseCopy?: { phaseId: string; headline: string; description: string };
-  rubricTemplate?: RubricTemplateSchema;
+  reviewFormSchema?: FormJsonSchema;
 }) {
   const template = await getSeededTemplate();
 
@@ -1069,10 +1066,10 @@ async function seedDecision({
     })
     .where(eq(processInstances.id, instance.instance.id));
   // After the phase copy above: the rubric forms need phase rows, which are made from it.
-  if (rubricTemplate) {
+  if (reviewFormSchema) {
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate,
+      reviewFormSchema,
     });
   }
 

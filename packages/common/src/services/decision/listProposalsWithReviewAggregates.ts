@@ -35,8 +35,8 @@ import {
   type ProposalsWithReviewAggregatesList,
   proposalsWithReviewAggregatesListSchema,
 } from './schemas/reviews';
-import type { RubricTemplateSchema } from './types';
-import { getPhaseRubricTemplate } from './utils/phaseTemplates';
+import type { FormJsonSchema } from './types';
+import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 // ── Input schema ───────────────────────────────────────────────────────
 
@@ -82,12 +82,12 @@ export async function listProposalsWithReviewAggregates(
 
   // Scoring follows the effective phase's rubric (the list is always
   // phase-scoped: explicit `phaseId`, else the current phase).
-  const rubricTemplate = getPhaseRubricTemplate(
+  const reviewFormSchema = getPhaseReviewFormSchema(
     { phases: instance.phases },
     phaseId,
   );
-  const scoredCriterionKeys = rubricTemplate
-    ? getRubricScoringInfo(rubricTemplate)
+  const scoredCriterionKeys = reviewFormSchema
+    ? getRubricScoringInfo(reviewFormSchema)
         .criteria.filter((c) => c.scored)
         .map((c) => c.key)
     : [];
@@ -106,7 +106,7 @@ export async function listProposalsWithReviewAggregates(
       processInstanceId,
       phaseId,
       scoredCriterionKeys,
-      rubricTemplate,
+      reviewFormSchema,
       instance,
     });
   }
@@ -133,7 +133,7 @@ export async function listProposalsWithReviewAggregates(
       !isLastPhase(instance.currentStateId, instance.phases),
     phaseProposalIds,
     scoredCriterionKeys,
-    rubricTemplate,
+    reviewFormSchema,
     instance,
   });
 }
@@ -146,7 +146,7 @@ async function listProposalsFiltered({
   processInstanceId,
   phaseId,
   scoredCriterionKeys,
-  rubricTemplate,
+  reviewFormSchema,
   instance,
 }: {
   proposalIds: string[];
@@ -154,7 +154,7 @@ async function listProposalsFiltered({
   processInstanceId: string;
   phaseId: string | undefined;
   scoredCriterionKeys: string[];
-  rubricTemplate: RubricTemplateSchema | null;
+  reviewFormSchema: FormJsonSchema | null;
   instance: ProposalTemplateInstance;
 }): Promise<ProposalsWithReviewAggregatesList> {
   const phaseProposalIdSet = new Set(phaseProposalIds);
@@ -163,7 +163,7 @@ async function listProposalsFiltered({
   );
 
   if (filteredProposalIds.length === 0) {
-    return { items: [], rubricTemplate };
+    return { items: [], reviewFormSchema };
   }
 
   const [storedProposals, categoriesByProposalId, currentHistoryIdByProposal] =
@@ -201,7 +201,7 @@ async function listProposalsFiltered({
 
   return proposalsWithReviewAggregatesListSchema.parse({
     items,
-    rubricTemplate,
+    reviewFormSchema,
   });
 }
 
@@ -214,7 +214,7 @@ async function listPhaseProposalsWithAggregates({
   isEditable,
   phaseProposalIds,
   scoredCriterionKeys,
-  rubricTemplate,
+  reviewFormSchema,
   instance,
 }: {
   processInstanceId: string;
@@ -222,11 +222,11 @@ async function listPhaseProposalsWithAggregates({
   isEditable: boolean;
   phaseProposalIds: string[];
   scoredCriterionKeys: string[];
-  rubricTemplate: RubricTemplateSchema | null;
+  reviewFormSchema: FormJsonSchema | null;
   instance: ProposalTemplateInstance;
 }): Promise<ProposalsWithReviewAggregatesList> {
   if (phaseProposalIds.length === 0) {
-    return { items: [], rubricTemplate };
+    return { items: [], reviewFormSchema };
   }
 
   const storedRows = await db.query.proposals.findMany({
@@ -245,7 +245,7 @@ async function listPhaseProposalsWithAggregates({
   });
 
   if (storedRows.length === 0) {
-    return { items: [], rubricTemplate };
+    return { items: [], reviewFormSchema };
   }
 
   const rowProposalIds = storedRows.map((p) => p.id);
@@ -268,7 +268,7 @@ async function listPhaseProposalsWithAggregates({
 
   return proposalsWithReviewAggregatesListSchema.parse({
     items,
-    rubricTemplate,
+    reviewFormSchema,
   });
 }
 

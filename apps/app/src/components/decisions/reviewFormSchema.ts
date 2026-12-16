@@ -1,7 +1,7 @@
 /**
- * Rubric Template — JSON Schema utilities.
+ * Review form schema (rubric) — JSON Schema utilities.
  *
- * Uses `RubricTemplateSchema` from `@op/common`. Field ordering is stored as a
+ * Uses `FormJsonSchema` from `@op/common`. Field ordering is stored as a
  * top-level `x-field-order` array. Per-criterion widget selection is driven by
  * `x-format` on each property (consumed by the renderer's rubric field logic).
  *
@@ -9,10 +9,7 @@
  * This file adds rubric-specific logic: criterion types, scored config, and
  * type inference from schema shape.
  */
-import type {
-  RubricTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import {
   OVERALL_RECOMMENDATION_KEY,
   RECOMMENDATION_OPTION,
@@ -39,11 +36,9 @@ import {
   updatePropertyLabel,
 } from './templateUtils';
 
-export type { RubricTemplateSchema };
+export type { FormJsonSchema };
 
-export type RubricUpdate = (
-  rubric: RubricTemplateSchema,
-) => RubricTemplateSchema;
+export type RubricUpdate = (rubric: FormJsonSchema) => FormJsonSchema;
 
 // ---------------------------------------------------------------------------
 // Criterion types
@@ -302,7 +297,7 @@ export function inferCriterionType(
  * way, so "skipped" is not a state the reviewer can see or express.
  */
 export function withYesNoDefaults(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   answers: Record<string, unknown>,
 ): Record<string, unknown> {
   const seeded = { ...answers };
@@ -325,7 +320,7 @@ export function withYesNoDefaults(
  * builder consistent with the reviewer-facing `compileRubricSchema`, which
  * would otherwise render criteria the builder shows as an empty rubric.
  */
-export function getCriterionOrder(template: RubricTemplateSchema): string[] {
+export function getCriterionOrder(template: FormJsonSchema): string[] {
   const order = getPropertyOrder(template);
   const ordered = new Set(order);
 
@@ -338,14 +333,14 @@ export function getCriterionOrder(template: RubricTemplateSchema): string[] {
 }
 
 export function getCriterionSchema(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): XFormatPropertySchema | undefined {
   return getPropertySchema(template, criterionId);
 }
 
 export function getCriterionType(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): RubricCriterionType | undefined {
   const schema = getCriterionSchema(template, criterionId);
@@ -356,28 +351,28 @@ export function getCriterionType(
 }
 
 export function getCriterionLabel(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): string {
   return getPropertyLabel(template, criterionId);
 }
 
 export function getCriterionDescription(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): string | undefined {
   return getPropertyDescription(template, criterionId);
 }
 
 export function isCriterionRequired(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): boolean {
   return isPropertyRequired(template, criterionId);
 }
 
 export function getCriterionMaxPoints(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): number | undefined {
   const schema = getCriterionSchema(template, criterionId);
@@ -388,7 +383,7 @@ export function getCriterionMaxPoints(
 }
 
 export function getCriterionScoreLabels(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): string[] {
   const schema = getCriterionSchema(template, criterionId);
@@ -421,7 +416,7 @@ export function getSelectedOptionValues(value: unknown): string[] {
  * Empty for other criterion types.
  */
 export function getCriterionOptions(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): SelectOption[] {
   const schema = getCriterionSchema(template, criterionId);
@@ -440,7 +435,7 @@ export function getCriterionOptions(
 // ---------------------------------------------------------------------------
 
 export function getCriterion(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
 ): CriterionView | undefined {
   const criterionType = getCriterionType(template, criterionId);
@@ -460,7 +455,7 @@ export function getCriterion(
   };
 }
 
-export function getCriteria(template: RubricTemplateSchema): CriterionView[] {
+export function getCriteria(template: FormJsonSchema): CriterionView[] {
   const order = getCriterionOrder(template);
   const criteria: CriterionView[] = [];
   for (const id of order) {
@@ -510,9 +505,7 @@ export function getCriterionErrors(criterion: CriterionView): TranslationKey[] {
 }
 
 /** Every field of the review form, the overall recommendation last. */
-export function getAllCriteria(
-  template: RubricTemplateSchema,
-): CriterionView[] {
+export function getAllCriteria(template: FormJsonSchema): CriterionView[] {
   const recommendation = getCriterion(template, OVERALL_RECOMMENDATION_KEY);
   return [
     ...getCriteria(template),
@@ -521,9 +514,7 @@ export function getAllCriteria(
 }
 
 /** The review form's fields with an error, the overall recommendation included. */
-export function countCriteriaWithErrors(
-  template: RubricTemplateSchema,
-): number {
+export function countCriteriaWithErrors(template: FormJsonSchema): number {
   return getAllCriteria(template).filter(
     (criterion) => getCriterionErrors(criterion).length > 0,
   ).length;
@@ -534,12 +525,12 @@ export function countCriteriaWithErrors(
 // ---------------------------------------------------------------------------
 
 export function addCriterion(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   type: RubricCriterionType,
   label: string,
   selectOptionLabels?: string[],
-): RubricTemplateSchema {
+): FormJsonSchema {
   const jsonSchema = {
     ...createCriterionJsonSchema(type, selectOptionLabels),
     title: label,
@@ -548,17 +539,17 @@ export function addCriterion(
 }
 
 export function removeCriterion(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
-): RubricTemplateSchema {
+): FormJsonSchema {
   return removeProperty(template, criterionId);
 }
 
 /** Ids left out of `newOrder` follow it, and the overall recommendation stays last. */
 export function reorderCriteria(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   newOrder: string[],
-): RubricTemplateSchema {
+): FormJsonSchema {
   return ensureOverallRecommendationLast(
     reorderProperties(template, [
       ...newOrder,
@@ -568,26 +559,26 @@ export function reorderCriteria(
 }
 
 export function updateCriterionLabel(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   label: string,
-): RubricTemplateSchema {
+): FormJsonSchema {
   return updatePropertyLabel(template, criterionId, label);
 }
 
 export function updateCriterionDescription(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   description: string | undefined,
-): RubricTemplateSchema {
+): FormJsonSchema {
   return updatePropertyDescription(template, criterionId, description);
 }
 
 export function setCriterionRequired(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   required: boolean,
-): RubricTemplateSchema {
+): FormJsonSchema {
   return setPropertyRequired(template, criterionId, required);
 }
 
@@ -597,11 +588,11 @@ export function setCriterionRequired(
  * No-op for money criteria (template-authored).
  */
 export function changeCriterionType(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   newType: RubricCriterionType,
   selectOptionLabels?: string[],
-): RubricTemplateSchema {
+): FormJsonSchema {
   if (getCriterionType(template, criterionId) === 'money') {
     return template;
   }
@@ -623,16 +614,16 @@ export function changeCriterionType(
  * Used for restoring cached scored config, etc.
  */
 export function updateCriterionJsonSchema(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   updates: Partial<XFormatPropertySchema>,
-): RubricTemplateSchema {
+): FormJsonSchema {
   return updateProperty(template, criterionId, (s) => ({ ...s, ...updates }));
 }
 
 /** What a criterion of `type` sets beyond the type itself: a rating's scale and labels, or a choice's options. */
 export function getCriterionTypeSettings(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   type: RubricCriterionType,
 ): Partial<XFormatPropertySchema> | undefined {
@@ -655,10 +646,10 @@ export function getCriterionTypeSettings(
  * labels where possible and generating defaults for new levels.
  */
 export function updateScoredMaxPoints(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   newMax: number,
-): RubricTemplateSchema {
+): FormJsonSchema {
   const schema = getCriterionSchema(template, criterionId);
   if (!schema || schema.type !== 'integer') {
     return template;
@@ -685,11 +676,11 @@ export function updateScoredMaxPoints(
  * not an array index.
  */
 export function updateScoreLabel(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   scoreValue: number,
   label: string,
-): RubricTemplateSchema {
+): FormJsonSchema {
   const schema = getCriterionSchema(template, criterionId);
   if (!schema || schema.type !== 'integer' || !Array.isArray(schema.oneOf)) {
     return template;
@@ -710,11 +701,11 @@ export function updateScoreLabel(
  * Back at the maximum `savedTemplate` holds for it, the rating takes every saved label again.
  */
 export function setRatingMaximum(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   maximum: number,
-  savedTemplate?: RubricTemplateSchema,
-): RubricTemplateSchema {
+  savedTemplate?: FormJsonSchema,
+): FormJsonSchema {
   const current = getCriterionMaxPoints(template, criterionId);
   if (current === undefined || current === maximum) {
     return template;
@@ -743,10 +734,10 @@ export function setRatingMaximum(
  * multi-select is template-authored, so nothing edits its options here.
  */
 export function setSelectOptions(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   criterionId: string,
   options: SelectOption[],
-): RubricTemplateSchema {
+): FormJsonSchema {
   const schema = getCriterionSchema(template, criterionId);
   if (!schema || inferCriterionType(schema) !== 'single_select') {
     return template;
@@ -769,16 +760,14 @@ export function setSelectOptions(
 
 export { OVERALL_RECOMMENDATION_KEY };
 
-export function hasOverallRecommendation(
-  template: RubricTemplateSchema,
-): boolean {
+export function hasOverallRecommendation(template: FormJsonSchema): boolean {
   return OVERALL_RECOMMENDATION_KEY in (template.properties ?? {});
 }
 
 export function enableOverallRecommendation(
-  template: RubricTemplateSchema,
+  template: FormJsonSchema,
   title: string,
-): RubricTemplateSchema {
+): FormJsonSchema {
   if (hasOverallRecommendation(template)) {
     return template;
   }
@@ -799,8 +788,8 @@ export function enableOverallRecommendation(
 }
 
 export function disableOverallRecommendation(
-  template: RubricTemplateSchema,
-): RubricTemplateSchema {
+  template: FormJsonSchema,
+): FormJsonSchema {
   return removeProperty(template, OVERALL_RECOMMENDATION_KEY);
 }
 
@@ -809,8 +798,8 @@ export function disableOverallRecommendation(
  * `x-field-order`. No-op when absent.
  */
 export function ensureOverallRecommendationLast(
-  template: RubricTemplateSchema,
-): RubricTemplateSchema {
+  template: FormJsonSchema,
+): FormJsonSchema {
   const order = getPropertyOrder(template);
   if (!order.includes(OVERALL_RECOMMENDATION_KEY)) {
     return template;
@@ -829,7 +818,7 @@ export function ensureOverallRecommendationLast(
 /**
  * Creates an empty rubric template with no criteria.
  */
-export function createEmptyRubricTemplate(): RubricTemplateSchema {
+export function createEmptyReviewFormSchema(): FormJsonSchema {
   return {
     type: 'object',
     properties: {},

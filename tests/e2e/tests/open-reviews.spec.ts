@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createInstanceMember,
@@ -142,7 +139,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 const PROPOSAL_TITLE = 'Community Solar Initiative';
 
@@ -316,7 +313,7 @@ test.describe('Open Reviews', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     // Two reviewers, each a member + granted the Reviewer role (READ + REVIEW).
@@ -509,7 +506,7 @@ test.describe('Open Reviews', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const { user: reviewer } = await createInstanceMember({

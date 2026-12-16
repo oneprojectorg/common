@@ -14,10 +14,10 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import {
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type RubricUpdate,
-  createEmptyRubricTemplate,
-} from '../rubricTemplate';
+  createEmptyReviewFormSchema,
+} from '../reviewFormSchema';
 import { toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
 import { withoutMethodRules } from './votingMethod';
@@ -33,8 +33,8 @@ interface PhaseFields {
   rules: PhaseRules;
   /** The form participants fill in: the phase's form row, else the template the server falls back to. */
   form: ProposalTemplateSchema | undefined;
-  /** The phase's review form, else the rubric the server falls back to, else an empty one. */
-  rubric: RubricTemplateSchema;
+  /** The phase's review form, else an empty one. */
+  rubric: FormJsonSchema;
   /** Only a saved phase is invite only: the flag and the invitees live on its row. */
   inviteOnly: boolean;
 }
@@ -297,14 +297,14 @@ function getPhaseFields({
 }: {
   phase: DecisionPhase;
   form: ProposalTemplateSchema | undefined;
-  rubric: RubricTemplateSchema | undefined;
+  rubric: FormJsonSchema | undefined;
 }): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
     form,
-    rubric: rubric ?? createEmptyRubricTemplate(),
+    rubric: rubric ?? createEmptyReviewFormSchema(),
     inviteOnly: phase.id !== null && phase.inviteOnly !== false,
   };
 }

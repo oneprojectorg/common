@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createInstanceMember,
@@ -89,7 +86,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 test.describe('Review — shared revision request view', () => {
   test('an open request pauses nobody: both reviewers submit, both read every request, and only the owner can cancel', async ({
@@ -300,7 +297,7 @@ async function setUpSharedRevisionScenario({
     .where(eq(processInstances.id, instance.instance.id));
   await setInstanceRubricForms({
     instanceId: instance.instance.id,
-    rubricTemplate: RUBRIC_TEMPLATE,
+    reviewFormSchema: RUBRIC_TEMPLATE,
   });
 
   const { user: author } = await createInstanceMember({

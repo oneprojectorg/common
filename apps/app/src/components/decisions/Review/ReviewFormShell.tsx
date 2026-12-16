@@ -1,4 +1,4 @@
-import type { RubricReviewData, RubricTemplateSchema } from '@op/common/client';
+import type { RubricReviewData, FormJsonSchema } from '@op/common/client';
 import { getRubricScoringInfo } from '@op/common/client';
 import { Card } from '@op/sense/Card';
 import { Header3 } from '@op/sense/Header';
@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { getCriteria } from '../rubricTemplate';
+import { getCriteria } from '../reviewFormSchema';
 
 export function FormShell({ children }: { children: ReactNode }) {
   const t = useTranslations();
@@ -21,15 +21,15 @@ export function FormShell({ children }: { children: ReactNode }) {
 }
 
 export function TotalScoreCard({
-  rubricTemplate,
+  reviewFormSchema,
   values,
 }: {
-  rubricTemplate: RubricTemplateSchema;
+  reviewFormSchema: FormJsonSchema;
   values: RubricReviewData['answers'];
 }) {
   const t = useTranslations();
-  const criteria = getCriteria(rubricTemplate);
-  const scoringInfo = getRubricScoringInfo(rubricTemplate);
+  const criteria = getCriteria(reviewFormSchema);
+  const scoringInfo = getRubricScoringInfo(reviewFormSchema);
   const { totalPoints } = scoringInfo;
 
   // A rubric with no scored criteria (all qualitative) has no total to show.

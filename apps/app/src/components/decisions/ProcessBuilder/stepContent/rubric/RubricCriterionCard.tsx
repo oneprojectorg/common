@@ -35,7 +35,7 @@ import type {
   CriterionView,
   RubricCriterionType,
   SelectOption,
-} from '@/components/decisions/rubricTemplate';
+} from '@/components/decisions/reviewFormSchema';
 
 import {
   CRITERION_TYPES,

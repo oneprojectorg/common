@@ -16,7 +16,7 @@ import {
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
-  rubricTemplateSchema,
+  reviewFormJsonSchemaSchema,
   selectionPipelineSchema,
 } from '@op/common/client';
 import type { JSONContent, PhaseSettingsSchema } from '@op/common/client';
@@ -206,7 +206,7 @@ const phaseDefinitionEncoder = z.object({
   selectionPipeline: selectionPipelineEncoder.optional(),
   settings: jsonSchemaEncoder.optional(),
   // Phase-specific rubric (overrides the schema-level rubricTemplate)
-  rubricTemplate: rubricTemplateSchema.optional(),
+  rubricTemplate: reviewFormJsonSchemaSchema.optional(),
   // Instance-specific dates (merged from instanceData.phases)
   startDate: z.string().optional(),
   endDate: z.string().optional(),
@@ -249,7 +249,7 @@ export const decisionSchemaDefinitionEncoder = z.object({
   phases: z.array(phaseDefinitionEncoder).min(1),
   // Optional proposal template for budget/field configuration (legacy compatibility)
   proposalTemplate: jsonSchemaEncoder.optional(),
-  rubricTemplate: rubricTemplateSchema.optional(),
+  rubricTemplate: reviewFormJsonSchemaSchema.optional(),
 });
 
 /** Decision process encoder */
@@ -315,8 +315,8 @@ export const instancePhaseDataEncoder = z.object({
   selectionPipeline: selectionPipelineEncoder.optional(),
   settingsSchema: jsonSchemaEncoder.optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
-  // The rubric of the phase's review link; resolve via getPhaseRubricTemplate.
-  rubricTemplate: rubricTemplateSchema.optional(),
+  // The form of the phase's review link; resolve via getPhaseReviewFormSchema.
+  reviewFormSchema: reviewFormJsonSchemaSchema.optional(),
   // Absent means the phase is open to every participant.
   inviteOnly: z.boolean().optional(),
 });
@@ -408,7 +408,7 @@ const instanceDataWithSchemaEncoder = z.object({
   templateDescription: z.string().optional(),
   phases: z.array(instancePhaseDataEncoder).optional(),
   proposalTemplate: jsonSchemaEncoder.optional(),
-  rubricTemplate: rubricTemplateSchema.optional(),
+  rubricTemplate: reviewFormJsonSchemaSchema.optional(),
   developPlaceholder: developPlaceholderSchema.optional().catch(undefined),
 });
 
@@ -656,7 +656,7 @@ export const createInstanceFromTemplateInputSchema = z.object({
 const instancePhaseDataInputEncoder = instancePhaseDataEncoder
   // Only updatePhase sets inviteOnly: a save of whole phases would write back a stale flag.
   // A rubric is a form row, not phase data.
-  .omit({ inviteOnly: true, rubricTemplate: true })
+  .omit({ inviteOnly: true, reviewFormSchema: true })
   .extend({
     name: phaseNameInputSchema.optional(),
     startDate: z.string().datetime({ offset: true }).optional(),

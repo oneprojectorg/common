@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  RubricTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createInstanceMember,
@@ -115,7 +112,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 /**
  * The revised proposal's title before and after the revision. Only the pane
@@ -306,7 +303,7 @@ async function seedMixedVersionReviews({
     .where(eq(processInstances.id, instance.instance.id));
   await setInstanceRubricForms({
     instanceId: instance.instance.id,
-    rubricTemplate: RUBRIC_TEMPLATE,
+    reviewFormSchema: RUBRIC_TEMPLATE,
   });
 
   return { instance, revised, untouched };

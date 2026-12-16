@@ -93,7 +93,7 @@ function ProposalReviews({ phaseId }: { phaseId: string }) {
   return (
     <ReviewsPanel
       proposalWithReviews={proposalWithReviews}
-      rubricTemplate={proposalWithReviews.rubricTemplate}
+      reviewFormSchema={proposalWithReviews.reviewFormSchema}
       selectedAssignmentId={selectedAssignmentId}
       onSelectAssignment={handleSelectAssignment}
       title={null}

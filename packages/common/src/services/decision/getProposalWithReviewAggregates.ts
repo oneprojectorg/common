@@ -19,7 +19,7 @@ import {
   type ProposalWithSubmittedReviews,
   proposalWithSubmittedReviewsSchema,
 } from './schemas/reviews';
-import { getPhaseRubricTemplate } from './utils/phaseTemplates';
+import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 export const getProposalWithReviewAggregatesInputSchema =
   instanceOptionalPhaseRefSchema.extend({
@@ -53,12 +53,12 @@ export async function getProposalWithReviewAggregates(
 
   // Resolved by the effective phase so each phase's reviews are scored (and
   // rendered by clients) against that phase's rubric.
-  const rubricTemplate = getPhaseRubricTemplate(
+  const reviewFormSchema = getPhaseReviewFormSchema(
     { phases: instance.phases },
     phaseId,
   );
-  const scoredCriterionKeys = rubricTemplate
-    ? getRubricScoringInfo(rubricTemplate)
+  const scoredCriterionKeys = reviewFormSchema
+    ? getRubricScoringInfo(reviewFormSchema)
         .criteria.filter((c) => c.scored)
         .map((c) => c.key)
     : [];
@@ -122,6 +122,6 @@ export async function getProposalWithReviewAggregates(
     aggregates,
     categories: categoriesByProposalId.get(proposal.id) ?? [],
     reviews,
-    rubricTemplate,
+    reviewFormSchema,
   });
 }

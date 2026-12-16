@@ -127,8 +127,8 @@ export class SchemaValidator {
    * Validate rubric data against a rubric template schema.
    * Throws ValidationError if validation fails.
    */
-  assertRubricData(rubricTemplate: JSONSchema7, rubricData: unknown): void {
-    this.validateDataOrThrow(rubricTemplate, rubricData, 'Rubric');
+  assertRubricData(reviewFormSchema: JSONSchema7, rubricData: unknown): void {
+    this.validateDataOrThrow(reviewFormSchema, rubricData, 'Rubric');
   }
 
   /**

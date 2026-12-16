@@ -5,7 +5,7 @@
  * template, the client its wire `instanceData`. Client-safe: no server-only
  * imports.
  */
-import type { RubricTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 
 /**
  * Phase-first template resolution. An unknown or omitted `phaseId` resolves
@@ -36,19 +36,19 @@ export function resolvePhaseTemplate<
  * `review` link, else null. There is no instance-level rubric. Every review
  * read/write path resolves its rubric through here.
  */
-export function getPhaseRubricTemplate(
+export function getPhaseReviewFormSchema(
   source: {
     phases?: ReadonlyArray<{
       phaseId: string;
-      rubricTemplate?: RubricTemplateSchema;
+      reviewFormSchema?: FormJsonSchema;
     }>;
   },
   phaseId: string | undefined,
-): RubricTemplateSchema | null {
+): FormJsonSchema | null {
   return resolvePhaseTemplate(
     source,
     phaseId,
-    (phase) => phase.rubricTemplate,
+    (phase) => phase.reviewFormSchema,
     undefined,
   );
 }

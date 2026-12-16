@@ -82,7 +82,7 @@ export function PhaseReviews({
   return (
     <ReviewsPanel
       proposalWithReviews={proposalWithReviews}
-      rubricTemplate={proposalWithReviews.rubricTemplate}
+      reviewFormSchema={proposalWithReviews.reviewFormSchema}
       selectedAssignmentId={selectedAssignmentId}
       onSelectAssignment={handleSelectAssignment}
       excludeProfileId={excludeProfileId}

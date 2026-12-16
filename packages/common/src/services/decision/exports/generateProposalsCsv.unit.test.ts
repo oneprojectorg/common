@@ -1,7 +1,7 @@
 import { parse } from 'csv-parse/sync';
 import { describe, expect, it } from 'vitest';
 
-import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
+import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
 import {
   type ProposalExportRow,
   type ProposalForExport,
@@ -69,7 +69,7 @@ const makeProposal = (
   overrides: Partial<ProposalForExport> = {},
 ): ProposalForExport => ({ ...baseProposal, ...overrides });
 
-const rubric: RubricTemplateSchema = {
+const rubric: FormJsonSchema = {
   type: 'object',
   properties: {
     topic: {
@@ -104,7 +104,7 @@ const makeReviewPhase = (
 ): ReviewPhaseForExport => ({
   phaseId: 'review',
   name: 'Review',
-  rubricTemplate: rubric,
+  reviewFormSchema: rubric,
   fieldKeys: ['feasible', 'topic', 'notes'],
   ...overrides,
 });
@@ -1405,7 +1405,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
 describe('generateProposalsCsv answer formatting', () => {
   it('writes money as amount and currency, a location without an address as its point, and any other value as text', async () => {
-    const answerRubric: RubricTemplateSchema = {
+    const answerRubric: FormJsonSchema = {
       type: 'object',
       properties: {
         cost: { type: 'object', title: 'Cost', 'x-format': 'money' },
@@ -1434,7 +1434,7 @@ describe('generateProposalsCsv answer formatting', () => {
       ],
       reviewPhases: [
         makeReviewPhase({
-          rubricTemplate: answerRubric,
+          reviewFormSchema: answerRubric,
           fieldKeys: ['cost', 'badCost', 'site', 'flag', 'extra'],
         }),
       ],
@@ -1614,7 +1614,7 @@ describe('generateProposalsCsv review rows', () => {
   });
 
   it("fills only the answer columns of the review's own phase when two phases have different rubrics", async () => {
-    const votingRubric: RubricTemplateSchema = {
+    const votingRubric: FormJsonSchema = {
       type: 'object',
       properties: { score: { type: 'string', title: 'Score' } },
       'x-field-order': ['score'],
@@ -1633,7 +1633,7 @@ describe('generateProposalsCsv review rows', () => {
         makeReviewPhase({
           phaseId: 'voting',
           name: 'Voting',
-          rubricTemplate: votingRubric,
+          reviewFormSchema: votingRubric,
           fieldKeys: ['score'],
         }),
       ],

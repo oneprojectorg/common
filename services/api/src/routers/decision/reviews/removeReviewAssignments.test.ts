@@ -1,4 +1,4 @@
-import type { RubricTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import { TestReviewsDataManager } from '@op/common/testing';
 import {
   ProposalReviewAssignmentStatus,
@@ -23,7 +23,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 const createCaller = createCallerFactory(appRouter);
 
 /** Minimal rubric, so the reviewer can start a review. */
-const rubricTemplate: RubricTemplateSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -63,7 +63,7 @@ async function createRemovableAssignment(
     status: opts.status ?? ProposalReviewAssignmentStatus.PENDING,
     phaseId: opts.phaseId,
   });
-  await testData.setRubricTemplate(created.context, rubricTemplate);
+  await testData.setReviewFormSchema(created.context, reviewFormSchema);
 
   return {
     testData,

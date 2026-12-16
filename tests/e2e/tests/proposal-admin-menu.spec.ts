@@ -9,7 +9,7 @@ import {
   grantInstanceReviewerRole,
   testMinimalSchema,
   testReviewPhaseSchema,
-  testRubricTemplate,
+  testReviewFormSchema,
 } from '@op/common/testing/data';
 import { ProposalStatus } from '@op/db/schema';
 import type { Browser } from '@playwright/test';
@@ -165,7 +165,7 @@ test.describe('Proposal page admin menu', () => {
       email: org.adminUser.email,
       schema: testReviewPhaseSchema,
       currentStateId: 'review',
-      rubricTemplate: testRubricTemplate,
+      reviewFormSchema: testReviewFormSchema,
     });
 
     const testId = `proposal-admin-menu-review-screen-${Date.now()}`;
@@ -240,7 +240,7 @@ test.describe('Proposal page admin menu', () => {
       email: org.adminUser.email,
       schema: testReviewPhaseSchema,
       currentStateId: 'review',
-      rubricTemplate: testRubricTemplate,
+      reviewFormSchema: testReviewFormSchema,
     });
 
     const testId = `proposal-admin-menu-review-progress-${Date.now()}`;

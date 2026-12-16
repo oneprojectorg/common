@@ -9,13 +9,13 @@ import {
   type RubricReviewData,
   rubricReviewDataSchema,
 } from '../schemas/reviews';
-import type { RubricTemplateSchema } from '../types';
-import { getPhaseRubricTemplate } from '../utils/phaseTemplates';
+import type { FormJsonSchema } from '../types';
+import { getPhaseReviewFormSchema } from '../utils/phaseTemplates';
 
 export interface ReviewPhaseForExport {
   phaseId: string;
   name: string;
-  rubricTemplate: RubricTemplateSchema;
+  reviewFormSchema: FormJsonSchema;
   /** The requested fields this phase's rubric has, in rubric field order. */
   fieldKeys: string[];
 }
@@ -71,15 +71,15 @@ export const listReviewAnswersForExport = async ({
   const phases = await getPhases({ instance });
 
   const rubricPhases = phases.flatMap((phase): ReviewPhaseForExport[] => {
-    const phaseRubricTemplate = getPhaseRubricTemplate(
+    const phaseReviewFormSchema = getPhaseReviewFormSchema(
       { phases },
       phase.phaseId,
     );
-    if (!phaseRubricTemplate) {
+    if (!phaseReviewFormSchema) {
       return [];
     }
     const fieldKeys = getProposalTemplateFieldOrder(
-      phaseRubricTemplate,
+      phaseReviewFormSchema,
     ).all.filter(
       (fieldKey) =>
         !reviewFields ||
@@ -96,7 +96,7 @@ export const listReviewAnswersForExport = async ({
       {
         phaseId: phase.phaseId,
         name: phase.name || phase.phaseId,
-        rubricTemplate: phaseRubricTemplate,
+        reviewFormSchema: phaseReviewFormSchema,
         fieldKeys,
       },
     ];

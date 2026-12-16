@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getRubricScoringInfo } from './getRubricScoringInfo';
-import type { RubricTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * SEI-style rubric template fixture.
@@ -91,7 +91,7 @@ const seiRubricTemplate = {
     },
   },
   required: ['innovation', 'feasibility', 'meetsEligibility'],
-} as const satisfies RubricTemplateSchema;
+} as const satisfies FormJsonSchema;
 
 describe('getRubricScoringInfo', () => {
   it('returns correct scoring info for SEI-style rubric', () => {
@@ -117,7 +117,7 @@ describe('getRubricScoringInfo', () => {
   });
 
   it('handles empty schema gracefully', () => {
-    const schema: RubricTemplateSchema = { type: 'object' };
+    const schema: FormJsonSchema = { type: 'object' };
     const info = getRubricScoringInfo(schema);
 
     expect(info.criteria).toEqual([]);
@@ -126,7 +126,7 @@ describe('getRubricScoringInfo', () => {
   });
 
   it('handles schema with no properties', () => {
-    const schema: RubricTemplateSchema = { type: 'object', properties: {} };
+    const schema: FormJsonSchema = { type: 'object', properties: {} };
     const info = getRubricScoringInfo(schema);
 
     expect(info.criteria).toEqual([]);
@@ -134,7 +134,7 @@ describe('getRubricScoringInfo', () => {
   });
 
   it('excludes __overall_recommendation field from criteria and summary', () => {
-    const schema: RubricTemplateSchema = {
+    const schema: FormJsonSchema = {
       type: 'object',
       properties: {
         innovation: {
@@ -173,7 +173,7 @@ describe('getRubricScoringInfo', () => {
   });
 
   it('treats single-select criteria as unscored without changing totalPoints', () => {
-    const schema: RubricTemplateSchema = {
+    const schema: FormJsonSchema = {
       type: 'object',
       properties: {
         innovation: {
@@ -212,7 +212,7 @@ describe('getRubricScoringInfo', () => {
   });
 
   it('treats non-integer types as qualitative (0 points)', () => {
-    const schema: RubricTemplateSchema = {
+    const schema: FormJsonSchema = {
       type: 'object',
       properties: {
         numberField: {

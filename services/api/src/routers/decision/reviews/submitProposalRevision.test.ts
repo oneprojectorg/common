@@ -1,4 +1,4 @@
-import type { RubricTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   completeDecisionDuring,
   createReviewAssignment,
@@ -29,7 +29,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: RubricTemplateSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -132,7 +132,7 @@ describe.concurrent('submitProposalRevision', () => {
       title: 'Paused and Completed',
       status: ProposalReviewAssignmentStatus.IN_PROGRESS,
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
 
     const originalHistoryId = await getLatestProposalHistoryId({
       proposalId: created.proposal.id,

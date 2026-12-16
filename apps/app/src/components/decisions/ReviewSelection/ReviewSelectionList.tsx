@@ -97,7 +97,7 @@ export function ReviewSelectionList({
     currentPhaseId: instance.currentStateId,
   });
 
-  const [{ items, rubricTemplate }] =
+  const [{ items, reviewFormSchema }] =
     trpc.decision.listWithReviewAggregates.useSuspenseQuery({
       processInstanceId,
       phaseId: previousPhaseId,
@@ -119,15 +119,15 @@ export function ReviewSelectionList({
   const utils = trpc.useUtils();
 
   const { totalPoints, hasScoring } = useMemo(() => {
-    if (!rubricTemplate) {
+    if (!reviewFormSchema) {
       return { totalPoints: 0, hasScoring: false };
     }
-    const info = getRubricScoringInfo(rubricTemplate);
+    const info = getRubricScoringInfo(reviewFormSchema);
     return {
       totalPoints: info.totalPoints,
       hasScoring: info.criteria.some((c) => c.scored),
     };
-  }, [rubricTemplate]);
+  }, [reviewFormSchema]);
 
   const selectedProposals = useMemo(
     () =>

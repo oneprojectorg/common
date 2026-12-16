@@ -51,23 +51,18 @@ export interface XFormatPropertySchema extends JSONSchema7 {
   'x-field-order'?: string[];
 }
 
-/** JSON Schema 7 extended with proposal template vendor extensions. */
-export interface ProposalTemplateSchema extends JSONSchema7 {
+/**
+ * A form as JSON Schema 7 with our vendor extensions: a phase's proposal form
+ * or its review form (rubric).
+ */
+export interface FormJsonSchema extends JSONSchema7 {
   [key: string]: unknown;
   properties?: Record<string, XFormatPropertySchema>;
   'x-field-order'?: string[];
 }
 
-// ---------------------------------------------------------------------------
-// Rubric template types
-// ---------------------------------------------------------------------------
-
-/** JSON Schema 7 extended with rubric template vendor extensions. */
-export interface RubricTemplateSchema extends JSONSchema7 {
-  [key: string]: unknown;
-  properties?: Record<string, XFormatPropertySchema>;
-  'x-field-order'?: string[];
-}
+/** The proposal side keeps its name until `proposalTemplate` is renamed. */
+export type ProposalTemplateSchema = FormJsonSchema;
 
 // Process Schema Structure
 export interface ProcessSchema {

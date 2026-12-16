@@ -25,7 +25,7 @@ import {
   OVERALL_RECOMMENDATION_KEY,
   type CriterionView,
   type RubricCriterionType,
-  type RubricTemplateSchema,
+  type FormJsonSchema,
   type RubricUpdate,
   addCriterion,
   changeCriterionType,
@@ -44,7 +44,7 @@ import {
   updateCriterionDescription,
   updateCriterionJsonSchema,
   updateCriterionLabel,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import { AdminAddFieldMenu } from './AdminAddFieldMenu';
 import { AdminEmptyState } from './AdminEmptyState';
 import { AdminFieldBasics } from './AdminFieldBasics';
@@ -112,8 +112,8 @@ export function PhaseRubricEditor({
   onChange,
 }: {
   processInstanceId: string;
-  rubric: RubricTemplateSchema;
-  savedRubric: RubricTemplateSchema;
+  rubric: FormJsonSchema;
+  savedRubric: FormJsonSchema;
   disabled: boolean;
   saveAttempt: number;
   onChange: (update: RubricUpdate) => void;
