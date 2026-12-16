@@ -33,12 +33,41 @@ export const loadStoredPhaseFormKeys = async (
 };
 
 /** Replaces the proposal form link of a phase row. */
-export const setPhaseProposalForm = async ({
+export const setPhaseProposalForm = ({
   processPhaseId,
   formSchemaId,
 }: {
   processPhaseId: string;
   formSchemaId: string;
+}): Promise<void> =>
+  replacePhaseFormLink({
+    processPhaseId,
+    formSchemaId,
+    type: ProcessPhaseFormSchemaType.PROPOSAL,
+  });
+
+/** Replaces the rubric (`review`) form link of a phase row. */
+export const setPhaseReviewForm = ({
+  processPhaseId,
+  formSchemaId,
+}: {
+  processPhaseId: string;
+  formSchemaId: string;
+}): Promise<void> =>
+  replacePhaseFormLink({
+    processPhaseId,
+    formSchemaId,
+    type: ProcessPhaseFormSchemaType.REVIEW,
+  });
+
+const replacePhaseFormLink = async ({
+  processPhaseId,
+  formSchemaId,
+  type,
+}: {
+  processPhaseId: string;
+  formSchemaId: string;
+  type: ProcessPhaseFormSchemaType;
 }): Promise<void> => {
   await db.transaction(async (tx) => {
     await tx
@@ -46,14 +75,12 @@ export const setPhaseProposalForm = async ({
       .where(
         and(
           eq(processPhaseFormSchemas.processPhaseId, processPhaseId),
-          eq(processPhaseFormSchemas.type, ProcessPhaseFormSchemaType.PROPOSAL),
+          eq(processPhaseFormSchemas.type, type),
         ),
       );
-    await tx.insert(processPhaseFormSchemas).values({
-      processPhaseId,
-      formSchemaId,
-      type: ProcessPhaseFormSchemaType.PROPOSAL,
-    });
+    await tx
+      .insert(processPhaseFormSchemas)
+      .values({ processPhaseId, formSchemaId, type });
   });
 };
 

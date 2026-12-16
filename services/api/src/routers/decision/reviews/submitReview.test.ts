@@ -62,6 +62,26 @@ const rubricTemplate: RubricTemplateSchema = {
   required: ['impact'],
 };
 
+/** A second rubric that `rubricTemplate`'s answers do not satisfy. */
+const feasibilityRubricTemplate: RubricTemplateSchema = {
+  type: 'object',
+  'x-field-order': ['feasibility'],
+  properties: {
+    feasibility: {
+      type: 'integer',
+      title: 'Feasibility',
+      'x-format': 'dropdown',
+      minimum: 1,
+      maximum: 3,
+      oneOf: [
+        { const: 1, title: 'Low' },
+        { const: 3, title: 'High' },
+      ],
+    },
+  },
+  required: ['feasibility'],
+};
+
 const singleSelectRubricTemplate: RubricTemplateSchema = {
   type: 'object',
   'x-field-order': ['department'],
@@ -579,6 +599,84 @@ describe.concurrent('submitReview', () => {
       where: { assignmentId: created.assignment.id },
     });
     expect(review?.reviewedProposalHistoryId).toBeNull();
+  });
+
+  it('stamps a first direct submit with the phase rubric form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await createAssignmentWithRubric(testData);
+    const formSchemaId = await testData.setPhaseRubricForm(
+      created.context.instance.instance.id,
+      'review',
+      rubricTemplate,
+    );
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    await reviewerCaller.decision.submitReview({
+      assignmentId: created.assignment.id,
+      reviewData: { answers: { impact: 3 }, rationales: {} },
+    });
+
+    const review = await db.query.proposalReviews.findFirst({
+      where: { assignmentId: created.assignment.id },
+    });
+    expect(review?.state).toBe(ProposalReviewState.SUBMITTED);
+    expect(review?.formSchemaId).toBe(formSchemaId);
+  });
+
+  it('keeps the stamp of a draft at submit after the phase links another rubric form, and stamps a new review with the new form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await createAssignmentWithRubric(testData);
+    const instanceId = created.context.instance.instance.id;
+    const firstFormSchemaId = await testData.setPhaseRubricForm(
+      instanceId,
+      'review',
+      rubricTemplate,
+    );
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    await reviewerCaller.decision.saveReviewDraft({
+      assignmentId: created.assignment.id,
+      reviewData: { answers: { impact: 2 }, rationales: {} },
+    });
+
+    const secondFormSchemaId = await testData.setPhaseRubricForm(
+      instanceId,
+      'review',
+      feasibilityRubricTemplate,
+    );
+    await reviewerCaller.decision.submitReview({
+      assignmentId: created.assignment.id,
+      reviewData: { answers: { feasibility: 3 }, rationales: {} },
+    });
+
+    const stampedReview = await db.query.proposalReviews.findFirst({
+      where: { assignmentId: created.assignment.id },
+    });
+    expect(stampedReview?.state).toBe(ProposalReviewState.SUBMITTED);
+    expect(stampedReview?.formSchemaId).toBe(firstFormSchemaId);
+
+    const next = await testData.createReviewAssignment({
+      context: created.context,
+    });
+    await reviewerCaller.decision.submitReview({
+      assignmentId: next.assignment.id,
+      reviewData: { answers: { feasibility: 3 }, rationales: {} },
+    });
+
+    const newReview = await db.query.proposalReviews.findFirst({
+      where: { assignmentId: next.assignment.id },
+    });
+    expect(newReview?.formSchemaId).toBe(secondFormSchemaId);
   });
 });
 

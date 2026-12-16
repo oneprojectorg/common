@@ -20,6 +20,7 @@ import type {
   DecisionInstanceData,
   PhaseInstanceData,
 } from './schemas/instanceData';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { isInstanceCurrentPhase } from './utils/instance';
 import { isPhaseAtOrBefore } from './utils/phaseOrder';
 import { getPhaseReviewSettings } from './utils/phaseSettings';
@@ -444,6 +445,9 @@ export async function assertReviewAssignmentContext({
   }
 
   const review = assignment.reviews[0] ?? null;
+  const phase = instance.phases.find(
+    ({ phaseId }) => phaseId === assignment.phaseId,
+  );
 
   return {
     assignment,
@@ -459,6 +463,9 @@ export async function assertReviewAssignmentContext({
       currentProposalHistoryId,
     }),
     revisionRequest: getActiveRevisionRequest(assignment.requests),
+    phaseReviewFormSchemaId: phase
+      ? getPhaseFormSchemaId({ phase, type: 'review' })
+      : null,
     // Reviews are validated and rendered against the rubric of the phase
     // their assignment belongs to.
     rubricTemplate: getPhaseRubricTemplate(

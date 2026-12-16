@@ -12,6 +12,7 @@ import { waitUntil } from '@vercel/functions';
 import { eq, ne } from 'drizzle-orm';
 
 import { ValidationError } from '../../utils';
+import { keepReviewFormSchemaId } from './review/keepReviewFormSchemaId';
 import {
   assertReviewAssignmentContext,
   assertReviewAssignmentPhaseIsCurrent,
@@ -69,6 +70,7 @@ export async function saveReviewDraft({
         reviewData,
         overallComment: overallComment ?? null,
         submittedAt: null,
+        formSchemaId: context.phaseReviewFormSchemaId,
         ...reviewedHistoryValues,
       })
       .onConflictDoUpdate({
@@ -77,6 +79,7 @@ export async function saveReviewDraft({
           reviewData,
           overallComment: overallComment ?? null,
           ...reviewedHistoryValues,
+          formSchemaId: keepReviewFormSchemaId,
         },
         // Atomic guard against a late-arriving draft overwriting a row that
         // was submitted after this request's early state check passed. When
