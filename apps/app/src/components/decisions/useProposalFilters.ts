@@ -56,7 +56,6 @@ export const useProposalFilters = ({
   ]);
   const hasVoted = voteStatus?.hasVoted ?? false;
 
-  // A single-category link from before multi-select still parses as one item.
   const [categoryParam, setSelectedCategories] = useQueryState(
     'category',
     parseAsArrayOf(parseAsString, CATEGORY_KEY_SEPARATOR).withDefault(
