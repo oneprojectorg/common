@@ -152,7 +152,9 @@ function ReviewFormProviderInner({
   } = reviewAssignment;
 
   if (!reviewFormSchema) {
-    throw new Error(`Review assignment ${assignmentId} has no rubric template`);
+    throw new Error(
+      `Review assignment ${assignmentId} has no review form schema`,
+    );
   }
 
   const [{ items: openRequestItems }] =
