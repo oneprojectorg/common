@@ -1341,7 +1341,6 @@ describe('ProcessAdminOverview', () => {
     ['no form', { submit: true }, undefined],
     ['an optional title', { submit: true }, titleOptional],
     ['a field with no label', { submit: true }, unlabelled],
-    ['only a title', { submit: true }, titleOnly],
     ['a develop phase with no form', { develop: true }, undefined],
   ])(
     'holds the launch while the first phase collects proposals under %s',
@@ -1360,6 +1359,17 @@ describe('ProcessAdminOverview', () => {
       );
     },
   );
+
+  it('launches when the first phase collects proposals under only a title', () => {
+    seed({
+      ...draftWithDescription,
+      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
+      forms: { submit: titleOnly },
+    });
+    renderOverview();
+
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+  });
 
   it('asks the server for the form of the first phase in this decision', () => {
     seed({
