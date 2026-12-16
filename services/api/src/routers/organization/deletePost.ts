@@ -1,4 +1,6 @@
 import { deletePostById, getNotificationChannelsForSource } from '@op/common';
+import { realtime } from '@op/realtime/server';
+import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -18,6 +20,6 @@ export const deletePost = router({
         ids: [input.id],
       });
       await deletePostById({ postId: input.id, user: ctx.user });
-      ctx.registerMutationChannels(bells);
+      waitUntil(realtime.publishMany(bells, { mutationId: ctx.requestId }));
     }),
 });
