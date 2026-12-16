@@ -25,6 +25,7 @@ import {
   posts,
 } from '@op/db/schema';
 import { Events } from '@op/events';
+import { realtime } from '@op/realtime/server';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -449,10 +450,18 @@ describe('bell refresh on deletion', () => {
     const { caller, mutationChannels } = await createChannelRecordingCaller(
       member.email,
     );
+    const publishMany = vi.spyOn(realtime, 'publishMany');
+    onTestFinished(() => {
+      publishMany.mockRestore();
+    });
 
     await caller.organization.deletePost({ id: replyId });
 
     expect(mutationChannels).not.toContain(parentAuthorBell);
+    expect(publishMany).toHaveBeenCalledWith(
+      expect.arrayContaining([parentAuthorBell]),
+      { mutationId: 'test-request-id' },
+    );
   });
 
   it('keeps other recipients’ bells out of the proposal author’s delete response', async ({
@@ -488,10 +497,18 @@ describe('bell refresh on deletion', () => {
     const { caller, mutationChannels } = await createChannelRecordingCaller(
       setup.userEmail,
     );
+    const publishMany = vi.spyOn(realtime, 'publishMany');
+    onTestFinished(() => {
+      publishMany.mockRestore();
+    });
 
     await caller.decision.deleteProposal({ proposalId: proposal.id });
 
     expect(mutationChannels).not.toContain(otherRecipientBell);
+    expect(publishMany).toHaveBeenCalledWith(
+      expect.arrayContaining([otherRecipientBell]),
+      { mutationId: 'test-request-id' },
+    );
   });
 });
 
