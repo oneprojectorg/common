@@ -1401,6 +1401,7 @@
       "showAllProposalsAction": "Show all proposals",
       "totalAwardedLabel": "Total awarded",
       "sortFundingOrder": "Funding order",
+      "sortRankedOrder": "Ranked order",
       "placeLabel": "Place",
       "votersLabel": "Voters",
       "votersCount": "{count, plural, one {# voter} other {# voters}}",

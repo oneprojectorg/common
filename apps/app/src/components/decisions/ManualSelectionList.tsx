@@ -122,6 +122,8 @@ export const ManualSelectionList = ({
   // intro explains points, so it needs a count that has them.
   const isCountedByPoints =
     selectionCount?.some((row) => row.rankPoints != null) ?? false;
+  const isCountedByBudget =
+    selectionCount?.some((row) => row.cost !== undefined) ?? false;
   // Funding order goes when the count does; the server's answer stands in.
   const sortOrder =
     (chosenSortOrder === 'funding' && !hasCount
@@ -422,7 +424,7 @@ export const ManualSelectionList = ({
         ) : null}
         <ManualSelectionToolbar
           count={candidates.length}
-          hasFundingOrder={hasCount}
+          countOrder={getCountOrder({ hasCount, isCountedByBudget })}
           categories={categories}
           filters={toolbarFilters}
           onChange={handleToolbarChange}
@@ -483,6 +485,19 @@ export const ManualSelectionList = ({
     </ProposalCardDialogProvider>
   );
 };
+
+function getCountOrder({
+  hasCount,
+  isCountedByBudget,
+}: {
+  hasCount: boolean;
+  isCountedByBudget: boolean;
+}): 'funding' | 'ranked' | undefined {
+  if (!hasCount) {
+    return undefined;
+  }
+  return isCountedByBudget ? 'funding' : 'ranked';
+}
 
 function getSelectionDialogTrackingProps({
   instanceId,

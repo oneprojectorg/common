@@ -26,8 +26,8 @@ export interface SelectionCandidates {
    */
   pipelinePickIds: string[];
   /**
-   * The held pipeline's count for every pool proposal its budget walked, in
-   * its order: the picks, the ones it skipped and the ones the budget never
+   * The held pipeline's count for every pool proposal it counted, in its
+   * order: the picks and, under a budget, the ones it skipped or never
    * reached. Empty without such a pipeline.
    */
   selectionCount: SelectionCountRow[];

@@ -1,7 +1,7 @@
 import { amountUnitSchema } from '@op/types/amountUnit';
 import { z } from 'zod';
 
-/** One proposal as a budget block walked it, selected or not. */
+/** One proposal as the selection pipeline counted it, selected or not. */
 export const selectionCountRowSchema = z.object({
   proposalId: z.string(),
   /** 1-based place in the pipeline's order. */
@@ -11,9 +11,10 @@ export const selectionCountRowSchema = z.object({
   voteCount: z.number(),
   /** Voters who ranked it first. */
   firstRankCount: z.number(),
-  cost: z.number(),
+  /** Absent, like `budgetAvailable`, when no budget block ran. */
+  cost: z.number().optional(),
   /** Budget left when the walk reached the proposal. */
-  budgetAvailable: z.number(),
+  budgetAvailable: z.number().optional(),
   /**
    * What `cost` and `budgetAvailable` are in: a currency, or a custom unit
    * such as points. Absent when the walk priced no proposal, and on counts
@@ -25,8 +26,8 @@ export const selectionCountRowSchema = z.object({
 
 /**
  * What a transition's selection pipeline counted for every proposal it walked.
- * Kept on the transition, so the selection screen can show the proposals the
- * budget skipped next to the ones it took.
+ * Kept on the transition, so the selection screen can show the count, and the
+ * proposals a budget skipped next to the ones it took.
  */
 export const selectionCountSchema = z.object({
   rows: z.array(selectionCountRowSchema),

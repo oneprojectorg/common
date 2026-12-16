@@ -181,9 +181,12 @@ export async function advancePhase(
       selected,
       isPlacedByBudget: context.walked !== undefined,
     });
-    selectionCount = context.walked && {
+    // Without a budget walk, the ranked order is the count.
+    const counted =
+      context.walked ?? (selected.some(hasRankPoints) ? selected : undefined);
+    selectionCount = counted && {
       rows: toSelectionCountRows({
-        walked: context.walked,
+        counted,
         selectedIds: new Set(selectedProposalIds),
         voteData: proposalMetrics,
       }),
@@ -273,19 +276,24 @@ export async function advancePhase(
   };
 }
 
+const hasRankPoints = (proposal: Proposal): boolean =>
+  readNumber(getPipelineMetadata(proposal).rankPoints) !== null;
+
 function toSelectionCountRows({
-  walked,
+  counted,
   selectedIds,
   voteData,
 }: {
-  walked: Proposal[];
+  counted: Proposal[];
   selectedIds: ReadonlySet<string>;
   voteData: Record<string, VoteAggregation>;
 }): SelectionCountRow[] {
-  return walked.map((proposal, index) => {
+  return counted.map((proposal, index) => {
     const metadata = getPipelineMetadata(proposal);
     const votes = voteData[proposal.id];
     const unit = amountUnitSchema.safeParse(metadata.unit);
+    const cost = readNumber(metadata.cost);
+    const budgetAvailable = readNumber(metadata.budgetAvailable);
 
     return {
       proposalId: proposal.id,
@@ -293,8 +301,8 @@ function toSelectionCountRows({
       rankPoints: readNumber(metadata.rankPoints),
       voteCount: votes?.voteCount ?? 0,
       firstRankCount: votes?.rankCounts[1] ?? 0,
-      cost: readNumber(metadata.cost) ?? 0,
-      budgetAvailable: readNumber(metadata.budgetAvailable) ?? 0,
+      ...(cost !== null && { cost }),
+      ...(budgetAvailable !== null && { budgetAvailable }),
       ...(unit.success && { unit: unit.data }),
       isSelected: selectedIds.has(proposal.id),
     };

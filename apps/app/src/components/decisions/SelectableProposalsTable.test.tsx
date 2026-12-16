@@ -188,6 +188,44 @@ describe('SelectableProposalsTable with a count', () => {
   });
 });
 
+describe('SelectableProposalsTable with a count that ran no budget', () => {
+  const rankedCount = new Map(
+    [...count.values()].map(
+      ({ cost, budgetAvailable, ...ranked }): [string, SelectionCountRow] => [
+        ranked.proposalId,
+        { ...ranked, isSelected: true },
+      ],
+    ),
+  );
+
+  it('shows each place and its points without a cost or a budget line', () => {
+    renderTable(['garden', 'library', 'mural'], { count: rankedCount });
+
+    expect(screen.getByRole('columnheader', { name: 'Points' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Cost' })).toBeNull();
+    const orchard = screen.getByText('Orchard').closest('tr');
+    expect(orchard?.textContent).toContain('4');
+    expect(orchard?.textContent).toContain('6');
+    expect(
+      screen.queryByRole('button', { name: /below the budget line/ }),
+    ).toBeNull();
+    expect(screen.queryByText('The count selected this.')).toBeNull();
+  });
+
+  it('keeps the proposals the count left out in view', () => {
+    const topTwo = new Map(
+      [...rankedCount].filter(([, item]) => item.position <= 2),
+    );
+    renderTable(['garden', 'library'], { count: topTwo });
+
+    expect(screen.getByText('Mural')).toBeTruthy();
+    expect(screen.getByText('Orchard')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /below the budget line/ }),
+    ).toBeNull();
+  });
+});
+
 describe('SelectableProposalsTable without a count', () => {
   it('shows amount and category in place of the count columns', () => {
     renderTable([], { count: undefined, isCountOrder: false });

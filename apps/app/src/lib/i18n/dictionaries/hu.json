@@ -1401,6 +1401,7 @@
       "showAllProposalsAction": "Összes javaslat megjelenítése",
       "totalAwardedLabel": "Összesen odaítélve",
       "sortFundingOrder": "Finanszírozási sorrend",
+      "sortRankedOrder": "Rangsor szerinti sorrend",
       "placeLabel": "Helyezés",
       "votersLabel": "Szavazók",
       "votersCount": "{count, plural, one {# szavazó} other {# szavazó}}",
