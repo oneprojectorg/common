@@ -58,7 +58,6 @@ interface PendingAdmin {
   /** The picked email, lowercased. */
   key: string;
   name: string;
-  /** Starts in the invites list, and moves once the lookup says which list the pick joins. */
   row: PendingMember | PendingInvite;
 }
 
@@ -76,7 +75,6 @@ interface PendingInvite {
   list: 'invites';
   option: InviteOption;
   movedInvite?: ProfileInvite;
-  /** The lookup has not yet said whether the pick is promoted or invited. */
   isLookingUp?: boolean;
 }
 
@@ -189,7 +187,6 @@ function AdminsList({
       );
     const name = option.name;
     let failureMessage = t.rich('adminAddFailed', { name, bdi });
-    // Shows the row at once, as an invite until the lookup says whether the pick is promoted.
     setPendingAdmins((current) => [
       ...current,
       { key, name, row: { list: 'invites', option, isLookingUp: true } },
@@ -402,7 +399,7 @@ function PersonOrEmailPicker({
   );
   const { options, typedOption, isFetching, isError, isAwaitingResults } =
     useInviteeSearch({ typed, unavailable });
-  // Someone staged here can become an admin elsewhere before Add.
+  // A staged person can become an admin elsewhere before Add.
   const toAdd = [...staged, ...(typedOption ? [typedOption] : [])].filter(
     (option) => !takenEmails.has(option.value),
   );
@@ -423,7 +420,6 @@ function PersonOrEmailPicker({
     onAdd(toAdd);
     setStaged([]);
     setQuery('');
-    // The button disables once nothing is left to add, which would drop focus.
     inputRef.current?.focus();
   };
 
@@ -441,8 +437,7 @@ function PersonOrEmailPicker({
             unavailable={unavailable}
             placeholder={t('adminAddPlaceholder')}
             onOpenChange={(open, { reason }) => {
-              // Leaving the input closes the results and clears it, so a typed email meant for Add
-              // becomes a chip instead of being lost.
+              // Closing the results clears the input; keep a typed email for Add.
               if (
                 !open &&
                 typedOption &&
@@ -456,7 +451,6 @@ function PersonOrEmailPicker({
             inputDescriptionId={hintId}
           />
         </div>
-        {/* h-12.5 is the picker's one-line height: a 32px input line, 8px padding and a 1px border on each side. */}
         <Button
           className="h-12.5"
           disabled={toAdd.length === 0}

@@ -166,7 +166,7 @@ const renderPanel = () => {
   return userEvent.setup();
 };
 
-/** The email row isolates the address, so its direction cannot reorder the sentence. */
+// The email row isolates the address with bidi marks.
 const emailOptionName = (email: string) => `Invite \u2068${email}\u2069`;
 
 const pickEmail = async (
@@ -1272,7 +1272,6 @@ describe('ProcessAdminsPanel', () => {
       }),
     );
     await user.type(input, 'cy@example.org');
-    // Tab closes the results, which stages the typed email, and lands on Add.
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Add' }),
