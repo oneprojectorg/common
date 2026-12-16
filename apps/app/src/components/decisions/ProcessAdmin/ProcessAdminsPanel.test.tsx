@@ -166,19 +166,23 @@ const renderPanel = () => {
   return userEvent.setup();
 };
 
+// The email row isolates the address with bidi marks.
+const emailOptionName = (email: string) => `Invite \u2068${email}\u2069`;
+
 const pickEmail = async (
   user: ReturnType<typeof userEvent.setup>,
   email: string,
 ) => {
   await user.type(
     screen.getByRole('combobox', {
-      name: 'Search people on Common, or type an email address',
+      name: 'Invite admins',
     }),
     email,
   );
   await user.click(
-    await screen.findByRole('option', { name: `Invite ${email}` }),
+    await screen.findByRole('option', { name: emailOptionName(email) }),
   );
+  await user.click(screen.getByRole('button', { name: 'Add' }));
 };
 
 const toastMarkup = (spy: Mock) =>
@@ -221,7 +225,7 @@ const person = (id: string, name: string) => ({
 
 const searchBox = () =>
   screen.getByRole('combobox', {
-    name: 'Search people on Common, or type an email address',
+    name: 'Invite admins',
   });
 
 const removeVia = async (
@@ -363,6 +367,7 @@ describe('ProcessAdminsPanel', () => {
 
     await user.type(searchBox(), 'pa');
     await user.click(await screen.findByRole('option', { name: /Paul/ }));
+    await user.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(spies.lookup).toHaveBeenCalledWith({
       profileId: 'profile-1',
@@ -579,7 +584,7 @@ describe('ProcessAdminsPanel', () => {
     expect(
       screen
         .getByRole('combobox', {
-          name: 'Search people on Common, or type an email address',
+          name: 'Invite admins',
         })
         .hasAttribute('disabled'),
     ).toBe(false);
@@ -621,6 +626,57 @@ describe('ProcessAdminsPanel', () => {
     expect(
       ['Me', 'Paul', 'Zed', 'anna@', 'mia@', 'zoe@'].map(position),
     ).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('shows every added person in the list before the lookup answers, as an invite until it says to promote', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+      member({ id: 'zed', name: 'Zed', roles: [ADMIN] }),
+      member({ id: 'paul', name: 'Paul', roles: [REVIEWER] }),
+    ];
+    data.invites = [
+      { id: 'inv-a', email: 'anna@example.org', accessRoleId: ADMIN },
+    ];
+    data.searchResults = [{ results: [person('paul', 'Paul')] }];
+    const lookup = deferred();
+    spies.lookup.mockImplementationOnce(async ({ query }) => {
+      await lookup.promise;
+      return { items: data.members.filter((m) => m.email?.includes(query)) };
+    });
+    spies.lookup.mockImplementationOnce(() => new Promise(() => {}));
+    spies.updateUserRoles.mockReturnValueOnce(new Promise(() => {}));
+    const user = renderPanel();
+    const input = searchBox();
+
+    await user.type(input, 'pa');
+    await user.click(await screen.findByRole('option', { name: /Paul/ }));
+    await user.type(input, 'mia@example.org');
+    await user.click(
+      await screen.findByRole('option', {
+        name: emailOptionName('mia@example.org'),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    const rowTexts = () =>
+      screen.getAllByRole('listitem').map((row) => row.textContent ?? '');
+    const position = (text: string) =>
+      rowTexts().findIndex((row) => row.includes(text));
+    expect(['Me', 'Zed', 'anna@', 'mia@', 'Paul'].map(position)).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
+    const paulRow = screen.getAllByRole('listitem')[position('Paul')];
+    expect(paulRow?.getAttribute('aria-busy')).toBe('true');
+    expect(paulRow?.textContent).toContain('Adding…');
+    expect(paulRow?.textContent).not.toContain('Invited');
+
+    lookup.resolve();
+
+    await waitFor(() => expect(position('Paul')).toBe(1));
+    expect(spies.updateUserRoles).toHaveBeenCalledWith({
+      profileUserId: 'pu-paul',
+      roleIds: [REVIEWER, ADMIN],
+    });
   });
 
   it('takes the pending admin back out when the grant fails', async () => {
@@ -1069,7 +1125,9 @@ describe('ProcessAdminsPanel', () => {
 
     await user.type(input, '.org');
     expect(
-      await screen.findByRole('option', { name: 'Invite fresh@example.org' }),
+      await screen.findByRole('option', {
+        name: emailOptionName('fresh@example.org'),
+      }),
     ).toBeTruthy();
   });
 
@@ -1093,14 +1151,16 @@ describe('ProcessAdminsPanel', () => {
 
     await user.type(input, 'new@example.org');
     expect(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
+      await screen.findByRole('option', {
+        name: emailOptionName('new@example.org'),
+      }),
     ).toBeTruthy();
 
     await user.clear(input);
     await user.type(input, email);
     expect(await screen.findByText('No results')).toBeTruthy();
     expect(
-      screen.queryByRole('option', { name: `Invite ${email}` }),
+      screen.queryByRole('option', { name: emailOptionName(email) }),
     ).toBeNull();
   });
 
@@ -1151,7 +1211,9 @@ describe('ProcessAdminsPanel', () => {
     await user.type(searchBox(), 'bob@example.org');
 
     expect(
-      await screen.findByRole('option', { name: 'Invite bob@example.org' }),
+      await screen.findByRole('option', {
+        name: emailOptionName('bob@example.org'),
+      }),
     ).toBeTruthy();
     expect(screen.queryByRole('option', { name: /Alice/ })).toBeNull();
   });
@@ -1164,5 +1226,116 @@ describe('ProcessAdminsPanel', () => {
     expect(
       screen.getByText('This process has no admin role to add people to.'),
     ).toBeTruthy();
+  });
+
+  it('stages a pick as a chip and adds no one until Add is selected', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    const user = renderPanel();
+    const addButton = screen.getByRole('button', { name: 'Add' });
+    expect(addButton.hasAttribute('disabled')).toBe(true);
+
+    await user.type(searchBox(), 'fresh@example.org');
+    await user.click(
+      await screen.findByRole('option', {
+        name: emailOptionName('fresh@example.org'),
+      }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Remove fresh@example.org' }),
+    ).toBeTruthy();
+    expect(spies.lookup).not.toHaveBeenCalled();
+    expect(spies.invite).not.toHaveBeenCalled();
+    expect(addButton.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('adds every staged person and the email still typed on leaving the input, then gives focus back to the input', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    spies.invite.mockResolvedValue({ details: { failed: [] } });
+    const user = renderPanel();
+    const input = searchBox();
+
+    await user.type(input, 'ann@example.org');
+    await user.click(
+      await screen.findByRole('option', {
+        name: emailOptionName('ann@example.org'),
+      }),
+    );
+    await user.type(input, 'bob@example.org');
+    await user.click(
+      await screen.findByRole('option', {
+        name: emailOptionName('bob@example.org'),
+      }),
+    );
+    await user.type(input, 'cy@example.org');
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add' }),
+    );
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(spies.invite).toHaveBeenCalledTimes(3));
+    expect(
+      spies.invite.mock.calls.map(([input]) => input.invitations[0].email),
+    ).toEqual(['ann@example.org', 'bob@example.org', 'cy@example.org']);
+    expect(
+      screen.queryByRole('button', { name: 'Remove ann@example.org' }),
+    ).toBeNull();
+    expect(input).toHaveProperty('value', '');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('stages no more people than profile.invite takes in a minute', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    spies.invite.mockResolvedValue({ details: { failed: [] } });
+    const user = renderPanel();
+
+    await user.click(searchBox());
+    await user.paste(
+      Array.from({ length: 12 }, (_, index) => `p${index}@example.org`).join(
+        ' ',
+      ),
+    );
+
+    expect(screen.getAllByRole('button', { name: /^Remove p/ })).toHaveLength(
+      10,
+    );
+    expect(
+      screen.getByText('You can add up to 10 people at a time.'),
+    ).toBeTruthy();
+    await user.type(searchBox(), 'fresh@example.org');
+    expect(screen.queryByRole('option')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(spies.invite).toHaveBeenCalledTimes(10));
+  });
+
+  it('does not offer a staged email again', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    const user = renderPanel();
+    const input = searchBox();
+
+    await user.type(input, 'fresh@example.org');
+    await user.click(
+      await screen.findByRole('option', {
+        name: emailOptionName('fresh@example.org'),
+      }),
+    );
+    await user.type(input, 'fresh@example.org');
+
+    expect(await screen.findByText('No results')).toBeTruthy();
+    expect(
+      screen.queryByRole('option', {
+        name: emailOptionName('fresh@example.org'),
+      }),
+    ).toBeNull();
   });
 });
