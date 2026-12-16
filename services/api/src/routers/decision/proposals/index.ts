@@ -13,6 +13,7 @@ import { getDevelopConfirmStateRouter } from './getDevelopConfirmState';
 import { getExportStatusRouter } from './getExportStatus';
 import { getLatestSelectionForProposalRouter } from './getLatestSelection';
 import { getProposalAdvanceTargetRouter } from './getProposalAdvanceTarget';
+import { getProposalFilterCountsRouter } from './getProposalFilterCounts';
 import { getProposalWithReviewAggregatesRouter } from './getProposalWithReviewAggregates';
 import { getReviewedVersionRouter } from './getReviewedVersion';
 import { listProposalsRouter } from './list';
@@ -48,6 +49,7 @@ export const proposalsRouter = mergeRouters(
   getReviewedVersionRouter,
   listProposalsRouter,
   listProposalLocationsRouter,
+  getProposalFilterCountsRouter,
   listProposalRelationshipsRouter,
   listContributingProposalsRouter,
   listDevelopSourcesRouter,

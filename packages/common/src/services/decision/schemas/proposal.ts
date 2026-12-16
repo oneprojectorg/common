@@ -232,6 +232,27 @@ export const proposalLocationsSchema = list(proposalSchema);
 export type ProposalLocations = z.infer<typeof proposalLocationsSchema>;
 
 /**
+ * Response from `decision.getProposalFilterCounts`: how many proposals each
+ * filter-sheet option would show. Each section's counts keep every other active
+ * filter but drop the section's own pick. `liked` is null without a profile.
+ */
+export const proposalFilterCountsSchema = z.object({
+  statuses: z.object({
+    all: z.number(),
+    notAdvanced: z.number(),
+    liked: z.number().nullable(),
+  }),
+  categories: z.array(
+    z.object({
+      categoryId: z.string(),
+      count: z.number(),
+    }),
+  ),
+});
+
+export type ProposalFilterCounts = z.infer<typeof proposalFilterCountsSchema>;
+
+/**
  * Input schema for `decision.listAllProposals`. Returns every valid submission
  * regardless of phase scoping, so there are no phase/voting filters. Rejected
  * proposals are left out unless `status` asks for them.

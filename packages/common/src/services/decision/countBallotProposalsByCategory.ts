@@ -1,6 +1,7 @@
-import { and, countDistinct, db, eq, inArray, isNotNull } from '@op/db/client';
+import { and, inArray, isNotNull } from '@op/db/client';
 import { proposalCategories, proposals } from '@op/db/schema';
 
+import { countProposalsByCategory } from './countProposalsByCategory';
 import { getBallotProposalFilter } from './getBallotProposalFilter';
 import type { PhaseScopedInstance } from './getProposalsForPhase';
 
@@ -25,25 +26,11 @@ export async function countBallotProposalsByCategory({
     return new Map();
   }
 
-  // db.select: GROUP BY over a join, which db.query cannot express.
-  const rows = await db
-    .select({
-      taxonomyTermId: proposalCategories.taxonomyTermId,
-      total: countDistinct(proposals.id),
-    })
-    .from(proposals)
-    .innerJoin(
-      proposalCategories,
-      eq(proposalCategories.proposalId, proposals.id),
-    )
-    .where(
-      and(
-        filter.where(proposals),
-        isNotNull(proposals.shortCode),
-        inArray(proposalCategories.taxonomyTermId, taxonomyTermIds),
-      ),
-    )
-    .groupBy(proposalCategories.taxonomyTermId);
-
-  return new Map(rows.map((row) => [row.taxonomyTermId, row.total]));
+  return countProposalsByCategory(
+    and(
+      filter.where(proposals),
+      isNotNull(proposals.shortCode),
+      inArray(proposalCategories.taxonomyTermId, taxonomyTermIds),
+    ),
+  );
 }

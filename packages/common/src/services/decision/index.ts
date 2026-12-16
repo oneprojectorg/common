@@ -136,6 +136,7 @@ export * from './listDevelopSources';
 export * from './proposalAuthor';
 export * from './projectProposalLocation';
 export * from './listProposalLocations';
+export * from './getProposalFilterCounts';
 export * from './listAllProposals';
 export * from './assignReviewsToReviewer';
 export * from './assignPhaseReviews';
