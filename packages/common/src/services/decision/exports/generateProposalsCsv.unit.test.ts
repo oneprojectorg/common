@@ -61,7 +61,7 @@ const baseProposal: ProposalForExport = {
   followersCount: 0,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
-  proposalTemplate: template,
+  formSchema: template,
   documentContent: undefined,
 };
 
@@ -228,7 +228,7 @@ describe('generateProposalsCsv description column', () => {
   it('still reads the legacy single `default` fragment', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: null,
+        formSchema: null,
         documentContent: {
           type: 'json',
           fragments: { default: paragraph('A legacy untemplated proposal.') },
@@ -307,7 +307,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('resolves budget/category/location from the live document over a stale snapshot', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        formSchema: templateWithResolvableFields,
         proposalData: {
           category: ['Housing'],
           budget: { amount: 100, currency: 'USD' },
@@ -361,7 +361,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('keeps the snapshot budget when the document fragment is unparseable', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        formSchema: templateWithResolvableFields,
         proposalData: {
           category: [],
           budget: { amount: 100, currency: 'USD' },
@@ -394,7 +394,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithUntypedCategory,
+        formSchema: templateWithUntypedCategory,
         proposalData: {
           category: ['Housing'],
           attachmentIds: [],
@@ -428,7 +428,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithMultiCategory,
+        formSchema: templateWithMultiCategory,
         proposalData: { category: ['Housing'], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -448,7 +448,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('keeps the snapshot budget when a legacy numeric field resolves to the ambiguous zero sentinel', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithLegacyBudget,
+        formSchema: templateWithLegacyBudget,
         proposalData: {
           category: [],
           budget: { amount: 5000, currency: 'USD' },
@@ -470,7 +470,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('keeps the snapshot currency when a legacy numeric field resolves a new amount', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithLegacyBudget,
+        formSchema: templateWithLegacyBudget,
         proposalData: {
           category: [],
           budget: { amount: 100, currency: 'EUR' },
@@ -494,7 +494,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('adopts a moved pin while keeping the old address until it re-geocodes', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        formSchema: templateWithResolvableFields,
         proposalData: {
           category: [],
           // A previously-geocoded place — `placeLat`/`placeLng` pin the old
@@ -530,7 +530,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('keeps the old address when the document resolves a place id but no address', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        formSchema: templateWithResolvableFields,
         proposalData: {
           category: [],
           location: { lat: 1, lng: 1, address: '456 Elm St' },
@@ -554,7 +554,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('writes the snapshot location note to the Location Note column', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithLocationNote,
+        formSchema: templateWithLocationNote,
         proposalData: {
           category: [],
           location: {
@@ -576,7 +576,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('takes the location note from the live document when the snapshot has none', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithLocationNote,
+        formSchema: templateWithLocationNote,
         proposalData: {
           category: [],
           location: { lat: 1, lng: 1, address: '456 Elm St' },
@@ -600,7 +600,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('leaves the location note empty when the author cleared it in the live document', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithLocationNote,
+        formSchema: templateWithLocationNote,
         proposalData: {
           category: [],
           location: {
@@ -627,7 +627,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('writes an empty location note when the template collects a note but the proposal has no location', async () => {
     const row = parseSingleRow(
       await generateCsv([
-        makeProposal({ proposalTemplate: templateWithLocationNote }),
+        makeProposal({ formSchema: templateWithLocationNote }),
       ]),
     );
 
@@ -637,7 +637,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   it('has no Location Note column when no template collects a note', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithResolvableFields,
+        formSchema: templateWithResolvableFields,
         proposalData: {
           category: [],
           location: { lat: 1, lng: 1, note: 'stale-snapshot-note' },
@@ -657,7 +657,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
         makeProposal({
           id: 'with-note',
           formSchemaId: 'note-template',
-          proposalTemplate: templateWithLocationNote,
+          formSchema: templateWithLocationNote,
           proposalData: {
             category: [],
             location: { lat: 1, lng: 1, note: 'Across the full district' },
@@ -731,7 +731,7 @@ describe('generateProposalsCsv custom template fields', () => {
   it('gives a second long-text field its own column instead of only merging it into Description', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithTwoTextFields,
+        formSchema: templateWithTwoTextFields,
         proposalData: { category: [], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -754,7 +754,7 @@ describe('generateProposalsCsv custom template fields', () => {
   it('exports a custom dropdown field resolved from the live document', async () => {
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithCustomFields,
+        formSchema: templateWithCustomFields,
         proposalData: { category: [], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -780,7 +780,7 @@ describe('generateProposalsCsv custom template fields', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithCustomFields,
+        formSchema: templateWithCustomFields,
         proposalData: proposalDataWithStipend,
         documentContent: {
           type: 'json',
@@ -811,7 +811,7 @@ describe('generateProposalsCsv custom template fields', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithStatusField,
+        formSchema: templateWithStatusField,
         proposalData: { category: [], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -854,7 +854,7 @@ describe('generateProposalsCsv custom template fields', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithDuplicateTitles,
+        formSchema: templateWithDuplicateTitles,
         proposalData: { category: [], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -892,7 +892,7 @@ describe('generateProposalsCsv custom template fields', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithChainedCollision,
+        formSchema: templateWithChainedCollision,
         proposalData: { category: [], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -932,7 +932,7 @@ describe('generateProposalsCsv custom template fields', () => {
 
     const csv = await generateCsv([
       makeProposal({
-        proposalTemplate: templateWithRadioField,
+        formSchema: templateWithRadioField,
         proposalData: { category: [], attachmentIds: [] },
         documentContent: {
           type: 'json',
@@ -983,7 +983,7 @@ describe('generateProposalsCsv custom field named like a fixed column', () => {
       await generateCsv([
         makeProposal({
           shortCode: 214,
-          proposalTemplate: templateWithCodeField,
+          formSchema: templateWithCodeField,
           proposalData: { title: 'Lighting', Code: 'custom answer' },
         }),
       ]),
@@ -1686,7 +1686,7 @@ describe('generateProposalsCsv source rows', () => {
         attachmentIds: [],
         impact: `Impact of ${title}`,
       },
-      proposalTemplate: sourceTemplate,
+      formSchema: sourceTemplate,
     }),
     reviews,
     hasSubmittedReview: reviews.length > 0,
@@ -1747,7 +1747,7 @@ describe('generateProposalsCsv source rows', () => {
       proposal: {
         ...source.proposal,
         formSchemaId: 'note-template',
-        proposalTemplate: noteTemplate,
+        formSchema: noteTemplate,
         proposalData: {
           category: [],
           attachmentIds: [],
@@ -1766,7 +1766,7 @@ describe('generateProposalsCsv source rows', () => {
       await generateCsvFromRows({
         rows: [
           makeRow({
-            proposal: makeProposal({ proposalTemplate: noteTemplate }),
+            proposal: makeProposal({ formSchema: noteTemplate }),
             sources: [makeSource({ id: 'source-b', title: 'B' })],
           }),
         ],
@@ -1939,7 +1939,7 @@ describe('generateProposalsCsv field selection', () => {
           formSchemaId: 'source-template',
           profile: { name: 'A' },
           proposalData: { category: [], attachmentIds: [], impact: 'Shade' },
-          proposalTemplate: sourceTemplate,
+          formSchema: sourceTemplate,
         }),
         reviews: [],
         hasSubmittedReview: false,

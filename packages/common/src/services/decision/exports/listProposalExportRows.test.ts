@@ -283,7 +283,7 @@ describe.concurrent('listProposalExportRows', () => {
           title: source.proposal.profile?.name,
           status: source.proposal.status,
           hasSubmitter: Boolean(source.proposal.submittedBy?.name),
-          hasTemplate: Boolean(source.proposal.proposalTemplate),
+          hasTemplate: Boolean(source.proposal.formSchema),
           hasProposalData: Boolean(source.proposal.proposalData),
         })),
       ),

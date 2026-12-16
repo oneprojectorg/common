@@ -109,7 +109,7 @@ export function ProposalFormProvider({
   const userName =
     user.profile?.name ?? t('decisions.proposals.anonymousAuthor');
 
-  const proposalTemplate = proposal.proposalTemplate ?? null;
+  const proposalTemplate = proposal.formSchema ?? null;
 
   if (!proposalTemplate) {
     throw new Error('Proposal template not found');

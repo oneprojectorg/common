@@ -38,7 +38,7 @@ export async function getReviewAssignment({
 
   const proposalSnapshot = resolveAssignmentProposal(assignment);
 
-  const proposalTemplate = await resolveProposalFormSchema(
+  const proposalFormSchema = await resolveProposalFormSchema(
     instance.instanceData,
     instance.processId,
     assignment.proposal.formSchemaId,
@@ -56,7 +56,7 @@ export async function getReviewAssignment({
           {
             id: proposalSnapshot.id,
             proposalData: proposalSnapshot.proposalData,
-            proposalTemplate,
+            proposalTemplate: proposalFormSchema,
             collaborationDocVersionId:
               proposalSnapshot.proposalData.collaborationDocVersionId,
           },
@@ -85,16 +85,16 @@ export async function getReviewAssignment({
   return reviewAssignmentExtendedSchema.parse({
     assignment: {
       ...assignment,
+      formSchema: reviewFormSchema,
       proposal: {
         ...proposalSnapshot,
         ...relationshipInfo,
         attachments: proposalAttachments,
-        proposalTemplate,
+        formSchema: proposalFormSchema,
         documentContent,
         htmlContent,
       },
     },
-    reviewFormSchema,
     review,
     revisionRequest,
     canEditReview: canEditSubmittedReview({ assignment, instance, review }),

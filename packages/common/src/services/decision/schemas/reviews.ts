@@ -110,8 +110,9 @@ export const proposalReviewSchema = z.object({
 });
 
 export const reviewAssignmentExtendedSchema = z.object({
-  assignment: proposalReviewAssignmentSchema,
-  reviewFormSchema: reviewFormJsonSchemaSchema.nullable(),
+  assignment: proposalReviewAssignmentSchema.extend({
+    formSchema: reviewFormJsonSchemaSchema.nullable(),
+  }),
   review: proposalReviewSchema.nullable(),
   revisionRequest: proposalReviewRequestSchema.nullable(),
   canEditReview: z.boolean(),

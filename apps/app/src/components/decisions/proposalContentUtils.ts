@@ -89,7 +89,7 @@ export function getProposalContentPreview(
 /** The proposal fields {@link resolveProposalSystemFields} reads. */
 export type ProposalSystemFieldSource = Pick<
   Proposal,
-  'proposalData' | 'proposalTemplate' | 'documentContent'
+  'proposalData' | 'formSchema' | 'documentContent'
 >;
 
 /**
@@ -105,7 +105,7 @@ export function resolveProposalSystemFields(
 ) {
   const fallback = parseProposalData(proposal.proposalData);
 
-  const template = proposal.proposalTemplate;
+  const template = proposal.formSchema;
   if (proposal.documentContent?.type !== 'json' || !template) {
     return fallback;
   }

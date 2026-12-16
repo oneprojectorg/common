@@ -399,17 +399,17 @@ export async function listAssignmentsForReviewer({
         ...assignment,
         proposal: {
           ...proposalSnapshot,
-          proposalTemplate: templateFor(proposalSnapshot.id),
+          formSchema: templateFor(proposalSnapshot.id),
           documentContent,
           htmlContent,
         },
+        // From the assignment's own phase, each of which can carry a rubric.
+        formSchema: getPhaseFormSchema({
+          phases: instance.phases,
+          phaseId: assignment.phaseId,
+          type: 'review',
+        }),
       },
-      // From the assignment's own phase, each of which can carry a rubric.
-      reviewFormSchema: getPhaseFormSchema({
-        phases: instance.phases,
-        phaseId: assignment.phaseId,
-        type: 'review',
-      }),
       review,
       revisionRequest: getActiveRevisionRequest(assignment.requests),
       canEditReview: canEditSubmittedReview({ assignment, instance, review }),

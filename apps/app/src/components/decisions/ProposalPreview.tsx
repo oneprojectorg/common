@@ -117,7 +117,7 @@ export function ProposalPreview({
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
 
-  const proposalTemplate = proposal.proposalTemplate ?? null;
+  const proposalTemplate = proposal.formSchema ?? null;
 
   const isDraft = proposal.status === ProposalStatus.DRAFT;
   // Draft has its own banner above, so don't also badge it as hidden.

@@ -159,7 +159,7 @@ export const proposalSchema = z.object({
   selectionRank: z.number().nullable().optional(),
   voteCount: z.number().nullable().optional(),
   allocated: z.string().nullable().optional(),
-  proposalTemplate: z
+  formSchema: z
     .custom<FormJsonSchema>(
       (value) =>
         typeof value === 'object' && value !== null && !Array.isArray(value),

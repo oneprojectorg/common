@@ -266,14 +266,14 @@ export const listAllProposals = async ({
       : proposal.profile;
     const relationshipInfo = relationshipData.get(proposal.profileId);
 
-    const proposalTemplate = templateFor(proposal.id);
+    const formSchema = templateFor(proposal.id);
 
     // List rows ship a precomputed plain-text preview plus fragment-resolved
     // system fields instead of the full document fragments.
     const parsedProposalData = parseProposalData(proposal.proposalData);
     const { previewText, systemFieldOverrides } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate,
+      proposalTemplate: formSchema,
       existingBudget: parsedProposalData.budget,
     });
 
@@ -300,7 +300,7 @@ export const listAllProposals = async ({
       isSelected: selectedIds.has(proposal.id),
       isFlagged: flaggedIds.has(proposal.id),
       previewText: previewText ?? undefined,
-      proposalTemplate,
+      formSchema,
     };
   });
 

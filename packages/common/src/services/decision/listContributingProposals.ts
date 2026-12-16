@@ -157,10 +157,10 @@ export async function listContributingProposals({
       const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
 
       const parsedProposalData = parseProposalData(row.proposalData);
-      const proposalTemplate = templateFor(row.id);
+      const formSchema = templateFor(row.id);
       const { previewText, systemFieldOverrides } = buildProposalListPreview({
         documentContent: documentContentMap.get(row.id),
-        proposalTemplate,
+        proposalTemplate: formSchema,
         existingBudget: parsedProposalData.budget,
       });
 
@@ -179,7 +179,7 @@ export async function listContributingProposals({
           submittedBy,
           profile,
           previewText: previewText ?? undefined,
-          proposalTemplate,
+          formSchema,
         },
       ];
     }),

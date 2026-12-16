@@ -1122,7 +1122,7 @@ describe.concurrent('getProposal', () => {
 
     // Verify the proposalTemplate was resolved from process_schema.
     // Legacy templates retain their enum format in the schema.
-    expect(result.proposalTemplate).toMatchObject({
+    expect(result.formSchema).toMatchObject({
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1211,7 +1211,7 @@ describe.concurrent('getProposal', () => {
     });
 
     // Verify the proposalTemplate was resolved from process_schema
-    expect(result.proposalTemplate).toMatchObject({
+    expect(result.formSchema).toMatchObject({
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1299,7 +1299,7 @@ describe.concurrent('getProposal', () => {
 
     // Verify the proposalTemplate was resolved from process_schema.
     // Legacy templates retain their enum format in the schema.
-    expect(result.proposalTemplate).toMatchObject({
+    expect(result.formSchema).toMatchObject({
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1942,8 +1942,8 @@ describe.concurrent('getProposal: form schema rows', () => {
     ]);
 
     expect(readOnRow.formSchemaId).toBe(row.id);
-    expect(readOnRow.proposalTemplate).toEqual(entrySchema);
+    expect(readOnRow.formSchema).toEqual(entrySchema);
     expect(readOnInstance.formSchemaId).toBeNull();
-    expect(readOnInstance.proposalTemplate).toEqual(instanceTemplate);
+    expect(readOnInstance.formSchema).toEqual(instanceTemplate);
   });
 });

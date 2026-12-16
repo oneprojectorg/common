@@ -82,7 +82,7 @@ export function DevelopProposalRoute({
     );
   }
 
-  const template = proposal.proposalTemplate ?? null;
+  const template = proposal.formSchema ?? null;
 
   if (!template) {
     throw new Error('Proposal template not found');

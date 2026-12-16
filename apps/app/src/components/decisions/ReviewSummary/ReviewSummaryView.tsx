@@ -217,7 +217,7 @@ export function ReviewSummaryView({
   // results, so advancing a proposal there also awards it an amount.
   const footerAwardsAmounts =
     isLastPhase(instance.currentStateId, instance.instanceData?.phases ?? []) &&
-    templateCollectsBudget(proposal.proposalTemplate);
+    templateCollectsBudget(proposal.formSchema);
 
   const currentProposalPane = (
     <ProposalPreview
@@ -374,7 +374,7 @@ export function ReviewSummaryView({
             phases: instance.instanceData?.phases,
             currentPhaseId: instance.currentStateId,
           })}
-          currency={getTemplateBudgetCurrency(proposal.proposalTemplate)}
+          currency={getTemplateBudgetCurrency(proposal.formSchema)}
         />
       )}
     </div>
