@@ -127,9 +127,7 @@ export const PrintBallotsDialog = ({
           // The dialog takes focus, not its first field.
           initialFocus={popupRef}
           className={cn(
-            // transition-none: the dialog sets a duration, which would animate
-            // the width between the steps.
-            'transition-none sm:max-w-dialog sm:overflow-hidden',
+            'sm:max-w-dialog sm:overflow-hidden',
             step === 'setup' ? 'sm:w-140' : 'sm:w-180',
           )}
         >
