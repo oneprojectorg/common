@@ -6,8 +6,14 @@ import {
   useTiptapCollab,
 } from '@/hooks/useTiptapCollab';
 import type { TiptapCollabProvider } from '@tiptap-pro/provider';
-import { type ReactNode, createContext, useContext } from 'react';
-import type { Doc } from 'yjs';
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { Doc } from 'yjs';
 
 /**
  * Context value for collaborative document editing.
@@ -26,8 +32,15 @@ interface CollaborativeDocContextValue {
   user: CollabUser;
 }
 
-const CollaborativeDocContext =
-  createContext<CollaborativeDocContextValue | null>(null);
+/**
+ * What the context holds: a connected document, or a local one with no
+ * provider (see {@link LocalCollaborativeDocProvider}).
+ */
+type DocContextValue =
+  | CollaborativeDocContextValue
+  | (Omit<CollaborativeDocContextValue, 'provider'> & { provider: null });
+
+const CollaborativeDocContext = createContext<DocContextValue | null>(null);
 
 interface CollaborativeDocProviderProps {
   /** Unique document identifier for collaboration */
@@ -80,9 +93,42 @@ export function CollaborativeDocProvider({
   );
 }
 
+/**
+ * Renders collaborative fields against a Yjs document that lives only in this
+ * browser tab: no provider, no server, nothing saved. For previews that need
+ * the real fields to be usable, such as an admin trying out a proposal form.
+ * The document is discarded on unmount.
+ */
+export function LocalCollaborativeDocProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [ydoc] = useState(() => new Doc());
+
+  useEffect(() => () => ydoc.destroy(), [ydoc]);
+
+  return (
+    <CollaborativeDocContext.Provider
+      value={{
+        ydoc,
+        provider: null,
+        status: 'disconnected',
+        isSynced: true,
+        user: LOCAL_USER,
+      }}
+    >
+      {children}
+    </CollaborativeDocContext.Provider>
+  );
+}
+
+const LOCAL_USER: CollabUser = { name: '', color: '' };
+
+/** The connected document. Throws outside a `CollaborativeDocProvider`. */
 export function useCollaborativeDoc(): CollaborativeDocContextValue {
   const ctx = useContext(CollaborativeDocContext);
-  if (!ctx) {
+  if (!ctx?.provider) {
     throw new Error(
       'useCollaborativeDoc must be used within a CollaborativeDocProvider',
     );
@@ -90,6 +136,22 @@ export function useCollaborativeDoc(): CollaborativeDocContextValue {
   return ctx;
 }
 
+/** The connected document, or null outside a `CollaborativeDocProvider`. */
 export function useOptionalCollaborativeDoc(): CollaborativeDocContextValue | null {
-  return useContext(CollaborativeDocContext);
+  const ctx = useContext(CollaborativeDocContext);
+  return ctx?.provider ? ctx : null;
+}
+
+/**
+ * The document a field binds to, connected or local. `provider` is null in a
+ * local document, so a field adds cursors and snapshots only when it is set.
+ */
+export function useCollaborativeFieldDoc(): DocContextValue {
+  const ctx = useContext(CollaborativeDocContext);
+  if (!ctx) {
+    throw new Error(
+      'Collaborative fields must be used within a CollaborativeDocProvider or LocalCollaborativeDocProvider',
+    );
+  }
+  return ctx;
 }

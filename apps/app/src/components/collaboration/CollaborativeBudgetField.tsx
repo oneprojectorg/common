@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useCollaborativeDoc } from './CollaborativeDocContext';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 
 interface CollaborativeBudgetFieldProps {
   /** Visible field label. Falls back to "Funding amount". */
@@ -43,7 +43,7 @@ export function CollaborativeBudgetField({
   currency = DEFAULT_MONEY_CURRENCY,
 }: CollaborativeBudgetFieldProps) {
   const t = useTranslations();
-  const { ydoc } = useCollaborativeDoc();
+  const { ydoc } = useCollaborativeFieldDoc();
 
   const initialBudgetValue =
     initialValue !== null

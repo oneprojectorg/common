@@ -13,7 +13,7 @@ import { useMemo } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useCollaborativeDoc } from './CollaborativeDocContext';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 
 export interface CollaborativeEditorProps {
   /** The Yjs field name to bind to (defaults to 'default' for main content) */
@@ -47,7 +47,7 @@ export const CollaborativeEditor = ({
   ariaDescribedBy,
 }: CollaborativeEditorProps) => {
   const t = useTranslations('editor');
-  const { ydoc, provider, user } = useCollaborativeDoc();
+  const { ydoc, provider, user } = useCollaborativeFieldDoc();
   const resolvedPlaceholder = placeholder ?? t('editorPlaceholder');
 
   // Build collaborative extensions with cursor support
@@ -55,11 +55,12 @@ export const CollaborativeEditor = ({
     () => [
       ...extensions,
       Collaboration.configure({ document: ydoc, field }),
-      CollaborationCaret.configure({
-        provider,
-        user,
-      }),
-      Snapshot.configure({ provider }),
+      ...(provider
+        ? [
+            CollaborationCaret.configure({ provider, user }),
+            Snapshot.configure({ provider }),
+          ]
+        : []),
     ],
     [extensions, ydoc, field, provider, user],
   );

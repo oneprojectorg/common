@@ -10,7 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { LabeledFieldSet } from '@/components/decisions/forms/LabeledFieldSet';
 
-import { useCollaborativeDoc } from './CollaborativeDocContext';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 
 const EMPTY_KEY = '__none__';
 
@@ -49,7 +49,7 @@ export function CollaborativeDropdownField({
   required = false,
 }: CollaborativeDropdownFieldProps) {
   const t = useTranslations();
-  const { ydoc } = useCollaborativeDoc();
+  const { ydoc } = useCollaborativeFieldDoc();
   const idPrefix = useId();
   const legendId = useId();
 

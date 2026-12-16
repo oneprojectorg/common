@@ -9,7 +9,7 @@ import { useEffect, useId, useMemo, useRef } from 'react';
 
 import { LabeledFieldSet } from '@/components/decisions/forms/LabeledFieldSet';
 
-import { useCollaborativeDoc } from './CollaborativeDocContext';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 
 interface MultiSelectOption {
   value: string;
@@ -45,7 +45,7 @@ export function CollaborativeMultiSelectField({
   description,
   required,
 }: CollaborativeMultiSelectFieldProps) {
-  const { ydoc } = useCollaborativeDoc();
+  const { ydoc } = useCollaborativeFieldDoc();
   const idPrefix = useId();
   const [syncedValue, setSyncedValue] = useCollaborativeFragment(
     ydoc,

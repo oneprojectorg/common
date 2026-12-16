@@ -10,7 +10,7 @@ import { CollaborativeBudgetField } from './CollaborativeBudgetField';
 let ydoc = new Y.Doc();
 
 vi.mock('./CollaborativeDocContext', () => ({
-  useCollaborativeDoc: () => ({ ydoc }),
+  useCollaborativeFieldDoc: () => ({ ydoc }),
 }));
 
 afterEach(() => {

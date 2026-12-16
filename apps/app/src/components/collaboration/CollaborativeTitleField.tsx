@@ -23,7 +23,7 @@ import {
 import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from './CharacterCounter';
-import { useCollaborativeDoc } from './CollaborativeDocContext';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 
 interface CollaborativeTitleFieldProps {
   /** Visible field label. Falls back to "Proposal name". */
@@ -61,7 +61,7 @@ export function CollaborativeTitleField({
   onChange,
 }: CollaborativeTitleFieldProps) {
   const t = useTranslations('decisions.proposals');
-  const { ydoc, provider, user } = useCollaborativeDoc();
+  const { ydoc, provider, user } = useCollaborativeFieldDoc();
   const resolvedPlaceholder = placeholder ?? t('untitledProposal');
   const labelId = useId();
   const counterId = useId();
@@ -91,10 +91,7 @@ export function CollaborativeTitleField({
         document: ydoc,
         field: 'title',
       }),
-      CollaborationCaret.configure({
-        provider,
-        user,
-      }),
+      ...(provider ? [CollaborationCaret.configure({ provider, user })] : []),
     ],
     [ydoc, provider, user, resolvedPlaceholder],
   );
