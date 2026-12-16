@@ -20,6 +20,7 @@ export const SearchField = ({
   className,
   label,
   maxLength = 200,
+  autoFocus,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -27,6 +28,7 @@ export const SearchField = ({
   className?: string;
   label: string;
   maxLength?: number;
+  autoFocus?: boolean;
 }) => {
   const t = useTranslations();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,6 +45,7 @@ export const SearchField = ({
         className="[&::-webkit-search-cancel-button]:hidden"
         value={value}
         maxLength={maxLength}
+        autoFocus={autoFocus}
         placeholder={label}
         aria-label={label}
         onChange={(event) => onChange(event.target.value)}

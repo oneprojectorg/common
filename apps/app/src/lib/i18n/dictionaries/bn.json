@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "সম্পূর্ণ প্রস্তাব খুলুন",
       "sheetLoadErrorTitle": "এই প্রস্তাবটি লোড করা যায়নি",
       "sheetLoadErrorHint": "এটি সরিয়ে ফেলা হয়ে থাকতে পারে, অথবা এতে আপনার প্রবেশাধিকার নাও থাকতে পারে।",
-      "sheetSectionsLabel": "প্রস্তাবনার অংশ"
+      "sheetSectionsLabel": "প্রস্তাবনার অংশ",
+      "filterAction": "ফিল্টার",
+      "sortAction": "সাজান",
+      "activeFilterCount": "{count, plural, one {#টি ফিল্টার প্রয়োগ করা হয়েছে} other {#টি ফিল্টার প্রয়োগ করা হয়েছে}}",
+      "statusSectionLabel": "অবস্থা",
+      "showSectionLabel": "দেখান",
+      "categorySectionLabel": "বিভাগ",
+      "clearAllFiltersAction": "সব মুছুন",
+      "showResultsAction": "{count, plural, one {#টি প্রস্তাব দেখান} other {#টি প্রস্তাব দেখান}}"
     },
     "decisionsLabel": "সিদ্ধান্ত",
     "decisionLabel": "প্রক্রিয়া",

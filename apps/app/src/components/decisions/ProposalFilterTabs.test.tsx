@@ -26,6 +26,12 @@ const renderTabs = (extraTab?: Pick<ProposalFilterExtraTab, 'isSelected'>) =>
         items={items}
         value={ProposalFilter.ALL}
         onValueChange={onValueChange}
+        renderBar={(tabList) => (
+          <div>
+            {tabList}
+            <p>toolbar</p>
+          </div>
+        )}
         extraTab={
           extraTab && {
             id: 'paper-ballots',
@@ -55,6 +61,7 @@ describe('ProposalFilterTabs', () => {
       'My submissions',
     ]);
     expect(screen.getByText('proposal list')).toBeTruthy();
+    expect(screen.getByText('toolbar')).toBeTruthy();
   });
 
   it('adds the extra tab after the filter tabs and keeps the list while it is not selected', () => {
@@ -80,6 +87,7 @@ describe('ProposalFilterTabs', () => {
     ).toBe('true');
     expect(screen.getByText('printed batches')).toBeTruthy();
     expect(screen.queryByText('proposal list')).toBeNull();
+    expect(screen.queryByText('toolbar')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'All proposals' }));
 

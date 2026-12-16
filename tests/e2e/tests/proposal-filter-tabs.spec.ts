@@ -148,27 +148,27 @@ test.describe('Proposal filter tabs', () => {
     });
     await expect(filterTabs.getByRole('tab')).toHaveCount(2);
 
-    // Beside them, the status axis as its own select.
-    const statusSelect = authenticatedPage.getByRole('combobox', {
+    // The status axis is its own section of the filter sheet.
+    await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
+    const statusOptions = authenticatedPage.getByRole('radiogroup', {
       name: 'Filter by status',
     });
-    await expect(statusSelect).toBeVisible();
+    await expect(statusOptions).toBeVisible();
 
-    await statusSelect.click();
     // Status only: the tabs own who the proposals belong to, so that question
     // must not also be answerable here.
     await expect(
-      authenticatedPage.getByRole('option', { name: 'Not advanced' }),
+      statusOptions.getByRole('radio', { name: 'Not advanced' }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('option', { name: 'Liked' }),
+      statusOptions.getByRole('radio', { name: 'Liked' }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('option', { name: 'My proposals' }),
+      statusOptions.getByRole('radio', { name: 'My proposals' }),
     ).toHaveCount(0);
     await authenticatedPage.keyboard.press('Escape');
     await expect(
-      authenticatedPage.getByRole('option', { name: 'Not advanced' }),
+      authenticatedPage.getByRole('dialog', { name: 'Filter proposals' }),
     ).toBeHidden();
 
     await myTab.click();
@@ -194,6 +194,35 @@ test.describe('Proposal filter tabs', () => {
 
     await allTab.click();
     await expect(theirs).toBeVisible({ timeout: 15_000 });
+  });
+
+  /** Tabs wider than the screen scroll into reach instead of being clipped. */
+  test('keeps every tab reachable on a narrow screen', async ({
+    authenticatedPage,
+    org,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 240, height: 800 });
+    const { slug, name } = await createListingWithOneOwnProposal(org);
+
+    await authenticatedPage.goto(`/en/decisions/${slug}/current`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(
+      authenticatedPage.getByRole('heading', { name, level: 2 }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    const myTab = authenticatedPage.getByRole('tab', { name: 'My proposals' });
+    await expect(myTab).toBeVisible({ timeout: 15_000 });
+
+    // Positive control: the trailing tab starts past the screen's edge.
+    const before = await myTab.boundingBox();
+    if (!before) {
+      throw new Error('Expected the "My proposals" tab to lay out');
+    }
+    expect(before.x + before.width).toBeGreaterThan(240);
+
+    await myTab.click();
+    await expect(myTab).toHaveAttribute('aria-selected', 'true');
   });
 
   /** A link carrying the filter arrives with the matching tab already active. */
@@ -263,12 +292,11 @@ test.describe('Proposal filter tabs', () => {
     await expect(mineOpen).toBeVisible({ timeout: 15_000 });
     await expect(mineRejected).toBeHidden();
 
+    await authenticatedPage.getByRole('button', { name: /^Filter/ }).click();
     await authenticatedPage
-      .getByRole('combobox', { name: 'Filter by status' })
+      .getByRole('radio', { name: 'Not advanced' })
       .click();
-    await authenticatedPage
-      .getByRole('option', { name: 'Not advanced' })
-      .click();
+    await authenticatedPage.keyboard.press('Escape');
 
     // Mine and not advanced: the open one of mine goes, and so does the other
     // side's rejected one. Either filter alone would have kept one of them.
@@ -302,12 +330,14 @@ test.describe('Proposal filter tabs', () => {
     await expect(liked).toBeVisible({ timeout: 30_000 });
     await expect(notLiked).toBeVisible();
 
-    const statusSelect = authenticatedPage.getByRole('combobox', {
-      name: 'Filter by status',
+    const likedOption = authenticatedPage.getByRole('radio', { name: 'Liked' });
+    const filterButton = authenticatedPage.getByRole('button', {
+      name: /^Filter/,
     });
-    await statusSelect.click();
-    await authenticatedPage.getByRole('option', { name: 'Liked' }).click();
-    await expect(statusSelect).toHaveText(/Liked/);
+    await filterButton.click();
+    await likedOption.click();
+    await expect(likedOption).toBeChecked();
+    await authenticatedPage.keyboard.press('Escape');
     await expect(authenticatedPage).toHaveURL(/[?&]proposalStatus=liked(&|$)/);
     // Nothing liked yet.
     await expect(liked).toBeHidden({ timeout: 15_000 });
@@ -339,7 +369,9 @@ test.describe('Proposal filter tabs', () => {
 
     // The URL carries the filter, so a reload lands back on the same list.
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
-    await expect(statusSelect).toHaveText(/Liked/, { timeout: 30_000 });
+    await expect(filterButton).toHaveAccessibleName(/1 filter applied/, {
+      timeout: 30_000,
+    });
     await expect(liked).toBeVisible({ timeout: 30_000 });
     await expect(notLiked).toBeHidden();
 

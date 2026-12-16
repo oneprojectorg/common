@@ -51,6 +51,8 @@ interface ExportProposalsDialogProps {
   onOpenChange: (open: boolean) => void;
   triggerLabel: string;
   isTriggerDisabled?: boolean;
+  /** Below `sm` the trigger shows its icon alone; the label stays its accessible name. */
+  isTriggerCompact?: boolean;
   size?: ExportProposalsDialogSize;
   children: ReactNode;
 }
@@ -80,16 +82,24 @@ export const ExportProposalsDialog = ({
   onOpenChange,
   triggerLabel,
   isTriggerDisabled = false,
+  isTriggerCompact = false,
   size = 'default',
   children,
 }: ExportProposalsDialogProps) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogTrigger
-      render={<Button variant="outline" />}
+      render={
+        <Button
+          variant="outline"
+          className={cn(isTriggerCompact && 'max-sm:size-11 max-sm:px-0')}
+        />
+      }
       disabled={isTriggerDisabled}
     >
       <LuArrowDownToLine aria-hidden />
-      {triggerLabel}
+      <span className={cn(isTriggerCompact && 'max-sm:sr-only')}>
+        {triggerLabel}
+      </span>
     </DialogTrigger>
     <DialogContent
       showCloseButton={false}

@@ -1751,7 +1751,15 @@
       "openFullProposalAction": "Fur soo jeedinta oo dhan",
       "sheetLoadErrorTitle": "Lama soo bixin karin soo jeedintan",
       "sheetLoadErrorHint": "Waxaa laga yaabaa in la saaray, ama aadan marin u lahayn.",
-      "sheetSectionsLabel": "Qaybaha soo jeedinta"
+      "sheetSectionsLabel": "Qaybaha soo jeedinta",
+      "filterAction": "Shaandhee",
+      "sortAction": "Kala sooc",
+      "activeFilterCount": "{count, plural, one {# shaandhe ayaa la dabaqay} other {# shaandhe ayaa la dabaqay}}",
+      "statusSectionLabel": "Xaaladda",
+      "showSectionLabel": "Muuji",
+      "categorySectionLabel": "Qaybta",
+      "clearAllFiltersAction": "Tirtir dhammaan",
+      "showResultsAction": "{count, plural, one {Muuji # soo jeedin} other {Muuji # soo jeedimo}}"
     },
     "decisionsLabel": "Go'aamada",
     "decisionLabel": "Hab",

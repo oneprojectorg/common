@@ -30,11 +30,7 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  FilterBarActions,
-  FilterBarEnd,
-  type FilterBarSelectControl,
-} from './FilterBar';
+import { FilterBarEnd, type FilterBarSelectControl } from './FilterBar';
 import { MobileViewSwitch } from './MobileViewSwitch';
 import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
@@ -47,17 +43,17 @@ import {
   ProposalCardSkeleton,
   ProposalListSkeletonGrid,
 } from './ProposalListSkeleton';
+import { ProposalViewToggle } from './ProposalViewToggle';
 import { ProposalsFeedView } from './ProposalsFeedView';
 import {
   MyProposalsHeader,
   ProposalsListHeader,
-  ProposalsViewSwitch,
 } from './ProposalsFilterBarParts';
 import { NoProposalsFound, ProposalsGrid } from './ProposalsGrid';
 import {
   type ProposalControls,
-  ProposalsListFilterBar,
-} from './ProposalsListFilterBar';
+  ProposalsListToolbar,
+} from './ProposalsListToolbar';
 import {
   ProposalsMapView,
   ProposalsMapWithLocations,
@@ -340,6 +336,8 @@ const ProposalsListContent = ({
     hasActiveFilter,
     canClearFilters,
     clearFilters,
+    activeFilterCount,
+    clearSheetFilters,
   } = filters;
   const isInReviewPhase = !!currentPhase && isReviewPhase(currentPhase);
   const isInVotingPhase = !!currentPhase && isVotingPhase(currentPhase);
@@ -645,54 +643,63 @@ const ProposalsListContent = ({
 
   const viewSwitch =
     availableViews.length > 1 ? (
-      <ProposalsViewSwitch
-        view={{
-          value: effectiveView,
-          views: availableViews,
-          onChange: handleViewChange,
-        }}
-      />
+      // Desktop-only: below `sm` the floating `MobileViewSwitch` takes its place.
+      <div className="hidden sm:flex">
+        <ProposalViewToggle
+          value={effectiveView}
+          views={availableViews}
+          onChange={handleViewChange}
+        />
+      </div>
     ) : null;
 
   const mobileViewSwitch = hasMapView ? (
     <MobileViewSwitch view={effectiveView} onChange={handleViewChange} />
   ) : null;
 
-  const listBody = (
-    <>
-      {/* Kept on an empty list too: "Not advanced" can hold what the list
-          doesn't, such as proposals earlier phases left behind. */}
-      {hideFilters ? (
-        <StickyFilterBar pinOffset={pinOffset}>
-          {customHeader ?? <MyProposalsHeader />}
-          {/* Kept so a `?view=` link into this phase still has a way out. */}
-          {viewSwitch ? <FilterBarEnd>{viewSwitch}</FilterBarEnd> : null}
-        </StickyFilterBar>
-      ) : (
-        <ProposalsListFilterBar
-          pinOffset={pinOffset}
-          header={
-            customHeader ?? (
-              <ProposalsListHeader count={total} total={totalProposalCount} />
-            )
-          }
-          controls={controls}
-          leadingSelect={leadingSelect}
-        >
-          {viewSwitch}
-          {canExportProposals && (
-            <FilterBarActions>
-              <PhaseProposalsExportAction
-                processInstanceId={queryParams.processInstanceId}
-                phaseId={currentStateId}
-                proposalCount={totalProposalCount}
-                exportScope={canExportProcess ? 'process' : 'phase'}
-              />
-            </FilterBarActions>
-          )}
-        </ProposalsListFilterBar>
-      )}
+  // Kept on an empty list too: "Not advanced" can hold what the list doesn't,
+  // such as proposals earlier phases left behind.
+  const renderBar = (tabs?: ReactNode) =>
+    hideFilters ? (
+      <StickyFilterBar pinOffset={pinOffset}>
+        {customHeader ?? <MyProposalsHeader />}
+        {/* Kept so a `?view=` link into this phase still has a way out. */}
+        {viewSwitch ? <FilterBarEnd>{viewSwitch}</FilterBarEnd> : null}
+      </StickyFilterBar>
+    ) : (
+      <ProposalsListToolbar
+        pinOffset={pinOffset}
+        tabs={tabs}
+        header={
+          customHeader ?? (
+            <ProposalsListHeader count={total} total={totalProposalCount} />
+          )
+        }
+        controls={controls}
+        filterSelect={{
+          ...leadingSelect,
+          sectionLabel: tabsOwnAudience
+            ? t('decisions.proposals.statusSectionLabel')
+            : t('decisions.proposals.showSectionLabel'),
+        }}
+        activeFilterCount={activeFilterCount}
+        onClearFilters={clearSheetFilters}
+        resultCount={total}
+      >
+        {canExportProposals && (
+          <PhaseProposalsExportAction
+            processInstanceId={queryParams.processInstanceId}
+            phaseId={currentStateId}
+            proposalCount={totalProposalCount}
+            exportScope={canExportProcess ? 'process' : 'phase'}
+          />
+        )}
+        {viewSwitch}
+      </ProposalsListToolbar>
+    );
 
+  const listViews = (
+    <>
       {isVotingEnabled ? (
         <VotingBallotProvider
           instanceId={instanceId}
@@ -735,11 +742,15 @@ const ProposalsListContent = ({
           value={proposalFilter}
           onValueChange={setProposalFilter}
           extraTab={extraTab}
+          renderBar={renderBar}
         >
-          {listBody}
+          {listViews}
         </ProposalFilterTabs>
       ) : (
-        listBody
+        <>
+          {renderBar()}
+          {listViews}
+        </>
       )}
     </div>
   );

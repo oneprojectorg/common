@@ -73,6 +73,9 @@ test.describe('Vote selection across filters', () => {
     ).toBeVisible();
 
     await authenticatedPage
+      .getByRole('button', { name: 'Search proposals' })
+      .click();
+    await authenticatedPage
       .getByRole('searchbox', { name: 'Search proposals' })
       .fill('bike path');
     await expect(ballotToggle('Downtown Mural')).toBeHidden({
