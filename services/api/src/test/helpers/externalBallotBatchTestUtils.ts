@@ -59,6 +59,21 @@ const DISTRICT_SEVEN_RING: [number, number][] = [
   [10, 10],
 ];
 
+const DEVELOP_PHASE = {
+  id: 'develop',
+  name: 'Develop',
+  rules: {
+    proposals: { submit: true, develop: true },
+    voting: { submit: false, externalBallots: true },
+    advancement: { method: 'manual' as const, needsApproval: false },
+  },
+  // Selects the proposals that leave the phase; no ballot states its budget.
+  selectionPipeline: {
+    version: '1.0.0',
+    blocks: [{ id: 'fit', type: 'budget' as const, budget: 400_000 }],
+  },
+};
+
 /** Submission, then a ranked voting phase that spends a budget, then results. */
 export function buildBallotSchema({
   ranked = true,
@@ -112,7 +127,8 @@ export function buildBallotSchema({
 /**
  * A published decision whose admin is `setup.user`, with one submitted
  * proposal per seed (short codes 101, 102, … in seed order), advanced into
- * its voting phase unless `advance` is false.
+ * its voting phase unless `advance` is false. With `hasDevelopPhase` it stops
+ * in a develop phase that allows external ballots, its selection confirmed.
  */
 export async function setupBallotDecision(
   testData: TestDecisionsDataManager,
@@ -120,9 +136,12 @@ export async function setupBallotDecision(
     proposals: seeds,
     budget,
     advance = true,
+    hasDevelopPhase = false,
     beforeProposals,
     ...schemaOptions
   }: BallotSchemaOptions & {
+    /** True adds a develop phase ("develop") between submission and voting. */
+    hasDevelopPhase?: boolean;
     proposals: BallotProposalSeed[];
     /** The budget the voting phase's pipeline spends, in USD. */
     budget?: number;
@@ -131,11 +150,19 @@ export async function setupBallotDecision(
     beforeProposals?: (decision: { profileId: string }) => Promise<void>;
   },
 ) {
+  const schema = buildBallotSchema(schemaOptions);
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
-    processSchema: buildBallotSchema(schemaOptions),
+    processSchema: hasDevelopPhase
+      ? {
+          ...schema,
+          phases: schema.phases.flatMap((phase) =>
+            phase.id === 'voting' ? [DEVELOP_PHASE, phase] : [phase],
+          ),
+        }
+      : schema,
   });
   const instanceId = setup.instance.instance.id;
   const profileId = setup.instance.profileId;
@@ -172,10 +199,10 @@ export async function setupBallotDecision(
     const advanced = await testData.advancePhase({
       instanceId,
       fromPhaseId: 'submission',
-      toPhaseId: 'voting',
+      toPhaseId: hasDevelopPhase ? 'develop' : 'voting',
     });
     if (advanced.conflict) {
-      throw new Error(`Instance ${instanceId} did not advance to voting`);
+      throw new Error(`Instance ${instanceId} did not advance`);
     }
   }
 

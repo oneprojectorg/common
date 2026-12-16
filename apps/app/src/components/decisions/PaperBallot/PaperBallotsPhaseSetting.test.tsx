@@ -67,9 +67,20 @@ describe('PaperBallotsPhaseSetting', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('renders nothing on a phase that takes no votes', () => {
-    const { container } = renderSetting({ proposals: { submit: true } });
+  it.each([
+    { kind: 'review', rules: { reviews: { submit: true } } },
+    { kind: 'results', rules: {} },
+  ])('renders nothing on a $kind phase', ({ rules }) => {
+    const { container } = renderSetting(rules);
 
     expect(container.textContent).toBe('');
+  });
+
+  it('offers paper ballots on a phase that takes no votes', () => {
+    renderSetting({ proposals: { submit: true } });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Paper ballots' }));
+
+    expect(onVotingChange).toHaveBeenCalledWith({ externalBallots: true });
   });
 });

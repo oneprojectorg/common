@@ -8,7 +8,6 @@ import {
   collectsProposals,
   hasOpenReviews,
   isReviewPhase,
-  isVotingPhase,
   type ProcessNoun,
   resolveReviewSettings,
 } from '@op/common/client';
@@ -29,6 +28,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
+import { canPrintPaperBallots } from '../PaperBallot/PaperBallotsPhaseSetting';
 import { SettingsCard } from './ProcessAdminPhaseSettings';
 
 export type ReviewsConfig = Parameters<
@@ -166,7 +166,7 @@ function getPhaseOptions(
   if (isReviewPhase(phase)) {
     options.push('blindReview', 'revisionRequests');
   }
-  if (isVotingPhase(phase) && isPaperBallotsEnabled) {
+  if (isPaperBallotsEnabled && canPrintPaperBallots(phase)) {
     options.push('paperBallots');
   }
   return options;

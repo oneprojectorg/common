@@ -85,11 +85,7 @@ export async function getExternalBallotRules({
 
   const phase = getInstanceCurrentPhase(instance);
 
-  if (!phase || !isVotingPhase(phase)) {
-    return { blocker: 'not_voting_phase' };
-  }
-
-  if (!allowsExternalBallots(phase)) {
+  if (!phase || !allowsExternalBallots(phase)) {
     return { blocker: 'not_enabled' };
   }
 
@@ -212,11 +208,11 @@ export async function getExternalBallot({
     proposals.length,
   );
   // The pipeline spends one budget over the whole decision; a ballot for one
-  // category states that same total.
-  const budgetAmount = getSelectionBudget({
-    pipeline: phase.selectionPipeline,
-    settings,
-  });
+  // category states that same total. The pipeline of a phase that takes no
+  // votes selects proposals, and its budget is not one a voter spends.
+  const budgetAmount = isVotingPhase(phase)
+    ? getSelectionBudget({ pipeline: phase.selectionPipeline, settings })
+    : null;
   const voterBudgetAmount = getVoterBudget(phase);
   const [budget, voterBudget] = await Promise.all(
     [budgetAmount, voterBudgetAmount].map((amount) =>
@@ -282,7 +278,7 @@ async function assertBallotCategory({
   if (!taxonomyTermId) {
     if (isCategoryRequired) {
       throw new ValidationError(
-        'This voting phase has one ballot for each category. Choose the category to issue.',
+        'This phase has one ballot for each category. Choose the category to issue.',
       );
     }
 
@@ -293,7 +289,7 @@ async function assertBallotCategory({
 
   if (!category) {
     throw new ValidationError(
-      'taxonomyTermId is not a category this voting phase has a ballot for.',
+      'taxonomyTermId is not a category this phase has a ballot for.',
     );
   }
 

@@ -106,6 +106,14 @@ const paperBallotVotePhase: Phase = {
   rules: { voting: { submit: true, externalBallots: true } },
 };
 
+const paperBallotDevelopPhase: Phase = {
+  ...developPhase,
+  rules: {
+    proposals: { develop: true },
+    voting: { externalBallots: true },
+  },
+};
+
 const resultsPhase: Phase = {
   phaseId: 'results',
   name: 'Results',
@@ -271,6 +279,30 @@ describe('DecisionStateRouter', () => {
     });
 
     expect(screen.getByTestId('paper-ballots').textContent).toBe('voting page');
+  });
+
+  it('gives an admin paper ballots in a develop phase that allows external ballots, once its proposals are published', () => {
+    renderRouter({
+      phases: [reviewPhase, paperBallotDevelopPhase, votePhase, resultsPhase],
+      currentStateId: 'develop',
+      access: { admin: true },
+      selectionsAreConfirmed: true,
+    });
+
+    expect(screen.getByTestId('paper-ballots').textContent).toBe(
+      'standard page',
+    );
+  });
+
+  it('gives an admin no paper ballots while the develop phase is still developed', () => {
+    renderRouter({
+      phases: [reviewPhase, paperBallotDevelopPhase, votePhase, resultsPhase],
+      currentStateId: 'develop',
+      access: { admin: true },
+    });
+
+    expect(screen.getByText('develop admin page')).toBeTruthy();
+    expect(screen.queryByTestId('paper-ballots')).toBeNull();
   });
 
   it('gives an admin no paper ballots when the voting phase does not allow them', () => {

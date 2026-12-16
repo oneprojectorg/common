@@ -11,7 +11,7 @@ import {
   isVotingPhase,
 } from '@op/common/client';
 import { notFound } from 'next/navigation';
-import { useCallback } from 'react';
+import { type ReactNode, useCallback } from 'react';
 
 import { CategoryTermMessagesProvider } from './CategoryTermMessagesProvider';
 import { PaperBallotsProvider } from './PaperBallot/PaperBallotsProvider';
@@ -132,6 +132,14 @@ function DecisionPage({
   const isVotingEnabled = !!currentPhase && isVotingPhase(currentPhase);
   const isReviewEnabled = !!currentPhase && isReviewPhase(currentPhase);
   const isAdmin = Boolean(instance.access?.admin);
+  const withPaperBallots = (page: ReactNode) =>
+    isAdmin && currentPhase && allowsExternalBallots(currentPhase) ? (
+      <PaperBallotsProvider processInstanceId={instanceId}>
+        {page}
+      </PaperBallotsProvider>
+    ) : (
+      page
+    );
 
   if (!instance.selectionsAreConfirmed) {
     // A develop phase whose inbound selection is pending is the window in
@@ -221,21 +229,13 @@ function DecisionPage({
   }
 
   if (isVotingEnabled) {
-    const votingPage = (
+    return withPaperBallots(
       <VotingPage
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
         pinOffset={pinOffset}
-      />
-    );
-
-    return isAdmin && allowsExternalBallots(currentPhase) ? (
-      <PaperBallotsProvider processInstanceId={instanceId}>
-        {votingPage}
-      </PaperBallotsProvider>
-    ) : (
-      votingPage
+      />,
     );
   }
 
@@ -253,13 +253,13 @@ function DecisionPage({
     );
   }
 
-  return (
+  return withPaperBallots(
     <StandardDecisionPage
       instanceId={instanceId}
       slug={slug}
       decisionSlug={decisionSlug}
       pinOffset={pinOffset}
-    />
+    />,
   );
 }
 

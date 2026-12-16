@@ -123,8 +123,8 @@ describe.concurrent('getExternalBallotOptions', () => {
 
   it.for([
     {
-      blocker: 'not_voting_phase',
-      when: 'the decision is not in a voting phase',
+      blocker: 'not_enabled',
+      when: 'the current phase does not allow external ballots',
       options: { advance: false },
     },
     {

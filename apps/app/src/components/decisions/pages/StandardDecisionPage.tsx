@@ -22,6 +22,8 @@ import { useDecisionTranslation } from '../DecisionTranslationContext';
 import { HiddenProposalsBanner } from '../HiddenProposalsBanner';
 import { ManualSelectionList } from '../ManualSelectionList';
 import { MemberParticipationFacePile } from '../MemberParticipationFacePile';
+import { PrintBallotsAction } from '../PaperBallot/PrintBallotsAction';
+import { usePaperBallotsTab } from '../PaperBallot/usePaperBallotsTab';
 import { ProposalListSkeleton } from '../ProposalListSkeleton';
 import { ProposalsList } from '../ProposalsList';
 
@@ -40,6 +42,7 @@ export function StandardDecisionPage({
 }) {
   const t = useTranslations();
   const translation = useDecisionTranslation();
+  const paperBallotsTab = usePaperBallotsTab();
 
   const [[instance, { items: submitters, total }]] = trpc.useSuspenseQueries(
     (t) => [
@@ -105,7 +108,9 @@ export function StandardDecisionPage({
             description={actionBarDescription}
             markup={!!translation?.additionalInfo}
             showSubmitButton={allowProposals && canSubmitProposal}
-          />
+          >
+            <PrintBallotsAction />
+          </DecisionActionBar>
         </div>
       </DecisionHeroBanner>
 
@@ -188,6 +193,7 @@ export function StandardDecisionPage({
                   proposalsHidden={proposalsHidden}
                   pinOffset={pinOffset}
                   showFilterTabs
+                  extraTab={paperBallotsTab}
                 />
               </Suspense>
             </APIErrorBoundary>

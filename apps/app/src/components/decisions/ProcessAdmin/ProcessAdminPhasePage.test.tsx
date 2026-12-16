@@ -2738,18 +2738,37 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('offers no paper ballots while the flag is off, or on a phase that takes no votes', () => {
+  it('offers a phase that takes no votes paper ballots and saves the rule on that phase', () => {
+    query.phases = [develop, vote];
+    renderPage('b7a6c5d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Paper ballots' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-develop',
+        data: { rulesPatch: { voting: { externalBallots: true } } },
+      },
+    ]);
+  });
+
+  it('offers no paper ballots while the flag is off, or on a review or results phase', () => {
     featureFlags.off.add('paper-ballots');
-    query.phases = [review, vote];
+    query.phases = [review, vote, results];
     renderPage('e5f6a7b8');
 
     expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
 
-    cleanup();
     featureFlags.off.clear();
-    renderPage('a1b2c3d4');
+    for (const slug of ['a1b2c3d4', 'f0e1d2c3']) {
+      cleanup();
+      renderPage(slug);
 
-    expect(screen.queryByRole('switch', { name: 'Paper ballots' })).toBeNull();
+      expect(
+        screen.queryByRole('switch', { name: 'Paper ballots' }),
+      ).toBeNull();
+    }
   });
 
   it('starts a review phase blind, and opens its reviews once switching it off is confirmed', async () => {
