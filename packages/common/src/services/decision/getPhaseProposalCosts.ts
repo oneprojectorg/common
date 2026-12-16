@@ -15,7 +15,7 @@ import type {
   PhaseProposalCosts,
   ProposalCost,
 } from './selectionPipeline/types';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getVoterCostField } from './utils/phaseSettings';
 
 /**
@@ -41,7 +41,7 @@ export async function getPhaseProposalCosts({
     instance: { instanceData, processId },
   });
 
-  const byTemplate = new Map<ProposalTemplateSchema | null, Proposal[]>();
+  const byTemplate = new Map<FormJsonSchema | null, Proposal[]>();
   for (const proposal of proposals) {
     const template = templateOf(proposal.id);
     const group = byTemplate.get(template);

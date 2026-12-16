@@ -6,7 +6,7 @@ import { type ProcessInstance, ProposalStatus } from '@op/api/encoders';
 import {
   type Proposal,
   type ProposalDataInput,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   type SchemaValidationResult,
   parseProposalData,
 } from '@op/common/client';
@@ -189,7 +189,7 @@ function ProposalFormStateProvider({
   proposal: Proposal;
   isEditMode: boolean;
   collaborationDocId: string;
-  proposalTemplate: ProposalTemplateSchema;
+  proposalTemplate: FormJsonSchema;
   children: ReactNode;
 }) {
   const t = useTranslations();

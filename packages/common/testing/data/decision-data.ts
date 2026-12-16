@@ -33,11 +33,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import type {
-  DecisionSchemaDefinition,
-  ProposalTemplateSchema,
-  FormJsonSchema,
-} from '../../src';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '../../src';
 import {
   addUserToOrganization,
   createOrganization,
@@ -331,7 +327,7 @@ export interface CreateDecisionInstanceOptions {
   /** Whether to grant admin access (defaults to true) */
   grantAdminAccess?: boolean;
   /** Optional override for proposalTemplate in instanceData (for testing legacy templates) */
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
   /** Optional explicit slug. When omitted, a unique `test-instance-<uuid>` slug is generated. */
   slug?: string;
   /**

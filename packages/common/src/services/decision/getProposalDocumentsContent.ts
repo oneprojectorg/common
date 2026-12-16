@@ -8,7 +8,7 @@ import pMap from 'p-map';
 
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { parseProposalData } from './proposalDataSchema';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Proposal document content can be either TipTap JSON or legacy HTML, or a
@@ -55,7 +55,7 @@ export async function getProposalDocumentsContent(
   proposals: Array<{
     id: string;
     proposalData: unknown;
-    proposalTemplate?: ProposalTemplateSchema | null;
+    proposalTemplate?: FormJsonSchema | null;
     collaborationDocVersionId?: number;
   }>,
   options: GetProposalDocumentsContentOptions = {},
@@ -66,7 +66,7 @@ export async function getProposalDocumentsContent(
   const proposalsWithCollabDoc: Array<{
     id: string;
     collaborationDocId: string;
-    proposalTemplate?: ProposalTemplateSchema | null;
+    proposalTemplate?: FormJsonSchema | null;
     collaborationDocVersionId?: number;
   }> = [];
 

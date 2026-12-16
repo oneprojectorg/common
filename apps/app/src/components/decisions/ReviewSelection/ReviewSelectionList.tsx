@@ -4,7 +4,7 @@ import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
 import type {
   ProposalAllocation,
-  ProposalTemplateSchema,
+  FormJsonSchema,
   ResultNotificationMessages,
 } from '@op/common/client';
 import {
@@ -56,7 +56,7 @@ export function ReviewSelectionList({
   previousPhaseId: string;
   /** Show the budget column. Derived by the page so the skeleton agrees. */
   showBudget: boolean;
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
   /**
    * Confirming publishes results instead of advancing anyone, so the admin
    * composes the copy mailed to every author first. Derived by the page,

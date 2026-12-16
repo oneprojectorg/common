@@ -1,10 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type {
-  ProposalTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import { Header2 } from '@op/sense/Header';
@@ -106,8 +103,7 @@ export function TemplateEditorContent({
     requireCategorySelection,
   ]);
 
-  const [template, setTemplate] =
-    useState<ProposalTemplateSchema>(initialTemplate);
+  const [template, setTemplate] = useState<FormJsonSchema>(initialTemplate);
 
   // Track which fields are expanded — multiple can be open simultaneously
   const [expandedFieldIds, setExpandedFieldIds] = useState<Set<string>>(

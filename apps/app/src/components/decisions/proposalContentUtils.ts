@@ -1,6 +1,6 @@
 import {
   type Proposal,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   SYSTEM_FIELD_KEYS,
   type XFormat,
   assembleProposalData,
@@ -28,7 +28,7 @@ const TEXT_FORMATS = new Set<XFormat>(['short-text', 'long-text']);
  */
 export function getProposalContentPreview(
   documentContent: DocumentContent | undefined,
-  proposalTemplate: ProposalTemplateSchema | undefined,
+  proposalTemplate: FormJsonSchema | undefined,
 ): string | null {
   if (!documentContent) {
     return null;

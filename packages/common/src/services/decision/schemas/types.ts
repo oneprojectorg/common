@@ -5,7 +5,7 @@ import type { JSONSchema7 } from 'json-schema';
 import { z } from 'zod';
 
 import type { SelectionPipeline } from '../selectionPipeline/types';
-import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 
 /** Form hints keyed by field name, such as `'ui:widget'`; nested fields nest. */
 export type UiSchema = { [key: string]: string | boolean | UiSchema };
@@ -212,7 +212,7 @@ export interface DecisionSchemaDefinition {
   config?: ProcessConfig;
 
   /** Proposal template (JSON Schema) */
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
 
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: FormJsonSchema;

@@ -1,9 +1,7 @@
 import { isRecord } from '../../utils/isRecord';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
-export const isProposalTemplate = (
-  value: unknown,
-): value is ProposalTemplateSchema =>
+export const isProposalTemplate = (value: unknown): value is FormJsonSchema =>
   isRecord(value) &&
   (value.properties === undefined || isRecord(value.properties)) &&
   (value['x-field-order'] === undefined ||
@@ -14,9 +12,7 @@ export const isProposalTemplate = (
  * The proposal template held under `proposalTemplate` in an instance's data
  * or a process's schema, if any.
  */
-export const readProposalTemplate = (
-  data: unknown,
-): ProposalTemplateSchema | null =>
+export const readProposalTemplate = (data: unknown): FormJsonSchema | null =>
   isRecord(data) && isProposalTemplate(data.proposalTemplate)
     ? data.proposalTemplate
     : null;

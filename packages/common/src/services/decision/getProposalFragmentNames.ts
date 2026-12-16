@@ -1,5 +1,5 @@
 import { getProposalTemplateFieldOrder } from './getProposalTemplateFieldOrder';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Derives the TipTap Cloud fragment names to fetch server-side from a proposal template schema.
@@ -8,7 +8,7 @@ import type { ProposalTemplateSchema } from './types';
  * compatibility with legacy single-fragment documents.
  */
 export function getProposalFragmentNames(
-  proposalTemplate: ProposalTemplateSchema,
+  proposalTemplate: FormJsonSchema,
 ): string[] {
   const properties = proposalTemplate.properties;
 

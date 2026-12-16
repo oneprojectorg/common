@@ -5,7 +5,7 @@ import type {
   PhaseOverride,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 export interface InstanceDataUpdate {
   config?: ProcessConfig;
@@ -69,7 +69,7 @@ export function getUpdatedInstanceData({
         }),
         // The API hands over a generic JSON Schema; the stored shape is the template type.
         ...(proposalTemplate !== undefined && {
-          proposalTemplate: proposalTemplate as ProposalTemplateSchema,
+          proposalTemplate: proposalTemplate as FormJsonSchema,
         }),
       },
     }),

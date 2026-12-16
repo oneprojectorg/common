@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import {
   getProposalFieldIssues,
   isProposalFormValid,
@@ -11,7 +11,7 @@ const summary = { type: 'string', title: 'Summary', 'x-format': 'long-text' };
 const options = (...values: string[]) =>
   values.map((value) => ({ const: value, title: value }));
 
-const valid: ProposalTemplateSchema = {
+const valid: FormJsonSchema = {
   type: 'object',
   required: ['title'],
   properties: { title, summary },

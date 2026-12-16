@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-import type {
-  ProposalTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,7 +19,7 @@ const renderConfig = (
   saveTimeErrors?: Parameters<typeof FieldConfigText>[0]['saveTimeErrors'],
   schema = goal(-5),
 ) => {
-  const template: ProposalTemplateSchema = {
+  const template: FormJsonSchema = {
     type: 'object',
     properties: { goal: schema },
     'x-field-order': ['goal'],

@@ -4,7 +4,7 @@ import {
   parseCategoryFragmentValue,
   schemaAllowsMultipleSelection,
 } from './proposalDataSchema';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Builds the flat data object that the JSON Schema validator expects from
@@ -17,7 +17,7 @@ import type { ProposalTemplateSchema } from './types';
  * - Everything else with no `x-format`: attempt `JSON.parse`, fall back to string
  */
 export function assembleProposalData(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fragmentTexts: Record<string, string>,
 ): Record<string, unknown> {
   const properties = template.properties;

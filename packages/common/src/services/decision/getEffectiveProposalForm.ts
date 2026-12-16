@@ -3,7 +3,7 @@ import type { User } from '@op/supabase/lib';
 import { getInstance } from './getInstance';
 import { resolveEffectiveProposalTemplate } from './resolveProposalTemplate';
 import type { InstancePhaseRef } from './schemas/instance';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 export const getEffectiveProposalForm = async ({
   processInstanceId,
@@ -13,7 +13,7 @@ export const getEffectiveProposalForm = async ({
   id: string | null;
   name: string | null;
   type: 'proposal';
-  schema: ProposalTemplateSchema;
+  schema: FormJsonSchema;
 } | null> => {
   const instance = await getInstance({ instanceId: processInstanceId, user });
   // No phase check: old-format instances store no `phaseId` and some current phases are not configured,

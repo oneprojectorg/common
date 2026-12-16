@@ -3,7 +3,7 @@
 import type { PhaseRules } from '@op/api/encoders';
 import {
   type ProcessNoun,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   type ResultsDisplay,
   getResultsDisplay,
   resolveReviewSettings,
@@ -23,7 +23,7 @@ import { useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import type { CategorySettings } from '../proposalTemplate';
-import type { FormJsonSchema, RubricUpdate } from '../reviewFormSchema';
+import type { RubricUpdate } from '../reviewFormSchema';
 import { AdminEmptyState } from './AdminEmptyState';
 import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
@@ -60,13 +60,13 @@ export function PhaseSetupBody({
   isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
-  form: ProposalTemplateSchema | undefined;
+  form: FormJsonSchema | undefined;
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
-  onFormChange: (form: ProposalTemplateSchema) => void;
+  onFormChange: (form: FormJsonSchema) => void;
   rubric: FormJsonSchema;
   savedRubric: FormJsonSchema;
   onRubricChange: (update: RubricUpdate) => void;
@@ -157,13 +157,13 @@ function PhaseSetupContent({
   isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
-  form: ProposalTemplateSchema | undefined;
+  form: FormJsonSchema | undefined;
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
-  onFormChange: (form: ProposalTemplateSchema) => void;
+  onFormChange: (form: FormJsonSchema) => void;
   rubric: FormJsonSchema;
   savedRubric: FormJsonSchema;
   onRubricChange: (update: RubricUpdate) => void;

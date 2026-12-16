@@ -1,4 +1,4 @@
-import type { ProposalTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createProposal,
@@ -44,7 +44,7 @@ const TWO_FIELD_TEMPLATE = {
       'x-format': 'long-text' as const,
     },
   },
-} satisfies ProposalTemplateSchema;
+} satisfies FormJsonSchema;
 
 test.describe('Proposal Editor Bubble Menu', () => {
   test('per-field bubble menu applies formatting to the selection', async ({

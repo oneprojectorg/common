@@ -6,11 +6,11 @@ import {
   templateCollectsLocation,
   templateCollectsLocationNote,
 } from './templateLocation';
-import type { ProposalTemplateSchema, XFormatPropertySchema } from './types';
+import type { FormJsonSchema, XFormatPropertySchema } from './types';
 
 describe('templateCollectsLocation', () => {
   it('returns true when a property has the location x-format', () => {
-    const template: ProposalTemplateSchema = {
+    const template: FormJsonSchema = {
       type: 'object',
       properties: {
         title: { type: 'string', 'x-format': 'short-text' },
@@ -22,7 +22,7 @@ describe('templateCollectsLocation', () => {
   });
 
   it('returns false when no property collects a location', () => {
-    const template: ProposalTemplateSchema = {
+    const template: FormJsonSchema = {
       type: 'object',
       properties: {
         title: { type: 'string', 'x-format': 'short-text' },
@@ -76,9 +76,7 @@ describe('getLocationNoteMaxLength', () => {
 });
 
 describe('templateCollectsLocationNote', () => {
-  const templateWith = (
-    where: XFormatPropertySchema,
-  ): ProposalTemplateSchema => ({
+  const templateWith = (where: XFormatPropertySchema): FormJsonSchema => ({
     type: 'object',
     properties: {
       title: { type: 'string', 'x-format': 'short-text' },

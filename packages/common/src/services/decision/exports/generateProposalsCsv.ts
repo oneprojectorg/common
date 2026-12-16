@@ -22,7 +22,7 @@ import {
 } from '../proposalListPreview';
 import type { Proposal } from '../schemas/proposal';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
-import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
+import type { FormJsonSchema, XFormatPropertySchema } from '../types';
 import {
   claimUniqueHeader,
   getProposalExportFields,
@@ -256,7 +256,7 @@ function formatCustomFieldValue(
  */
 function resolveCustomFieldValues(
   snapshot: ProposalData,
-  proposalTemplate: ProposalTemplateSchema | null,
+  proposalTemplate: FormJsonSchema | null,
   overrides: Record<string, unknown>,
   columns: CustomFieldColumn[],
 ): Record<string, string> {

@@ -1,4 +1,4 @@
-import type { ProposalTemplateSchema } from '@op/common/client';
+import type { FormJsonSchema } from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,7 +7,7 @@ import {
   getListedProposalExportFields,
 } from './proposalExportFields';
 
-const template: ProposalTemplateSchema = {
+const template: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['title', 'summary', 'theme', 'location', 'score'],
   properties: {

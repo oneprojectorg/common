@@ -1,6 +1,6 @@
 import { DEFAULT_MONEY_CURRENCY } from '../../money';
 import { resolveMoneyFieldCurrency } from './rubric/money';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Whether a proposal template collects a budget — i.e. has a `budget` key in
@@ -8,7 +8,7 @@ import type { ProposalTemplateSchema } from './types';
  * budget toggle is switched off, so presence is the source of truth.
  */
 export function templateCollectsBudget(
-  template: ProposalTemplateSchema | null | undefined,
+  template: FormJsonSchema | null | undefined,
 ): boolean {
   return Boolean(template?.properties && 'budget' in template.properties);
 }
@@ -18,7 +18,7 @@ export function templateCollectsBudget(
  * budget field pins, else the default.
  */
 export function getTemplateBudgetCurrency(
-  template: ProposalTemplateSchema | null | undefined,
+  template: FormJsonSchema | null | undefined,
 ): string {
   const budget = template?.properties?.budget;
   return budget ? resolveMoneyFieldCurrency(budget) : DEFAULT_MONEY_CURRENCY;

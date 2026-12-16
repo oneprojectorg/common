@@ -9,7 +9,7 @@ import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
-import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import type { UiSchema } from './types';
 import type {
   DecisionSchemaDefinition,
@@ -177,7 +177,7 @@ export interface DecisionInstanceData {
   templateDescription?: string;
   phases: PhaseInstanceData[];
   /** Proposal template (JSON Schema) */
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: FormJsonSchema;
   developPlaceholder?: DevelopPlaceholder;

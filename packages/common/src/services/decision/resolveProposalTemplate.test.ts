@@ -11,7 +11,7 @@ import {
   resolveProposalTemplate,
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 const proposalTemplate = {
   fields: [{ id: 'title', type: 'text', label: 'Title' }],
@@ -50,7 +50,7 @@ describe.concurrent('resolveProposalTemplate', () => {
 });
 
 describe.concurrent('resolveEffectiveProposalTemplate', () => {
-  const template = (title: string): ProposalTemplateSchema => ({
+  const template = (title: string): FormJsonSchema => ({
     type: 'object',
     properties: { title: { type: 'string', title } },
   });

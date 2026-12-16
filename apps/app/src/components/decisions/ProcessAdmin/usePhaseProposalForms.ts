@@ -1,9 +1,6 @@
 import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
-import {
-  type ProposalTemplateSchema,
-  collectsProposals,
-} from '@op/common/client';
+import { type FormJsonSchema, collectsProposals } from '@op/common/client';
 import { useDeferredValue } from 'react';
 
 /** The form each phase that collects proposals is written under, by phase key. */
@@ -13,7 +10,7 @@ export function usePhaseProposalForms({
 }: {
   processInstanceId: string;
   phases: ReadonlyArray<Pick<DecisionPhase, 'phaseId' | 'rules'>>;
-}): ReadonlyMap<string, ProposalTemplateSchema | undefined> {
+}): ReadonlyMap<string, FormJsonSchema | undefined> {
   // Deferred, so a newly added phase loads its form behind the current rail.
   const phaseIds = useDeferredValue(
     phases

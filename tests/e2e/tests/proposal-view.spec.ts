@@ -1,4 +1,4 @@
-import type { ProposalTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createProposal,
@@ -111,7 +111,7 @@ test.describe('Proposal View', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
-      proposalTemplate: newSchemaTemplate as ProposalTemplateSchema,
+      proposalTemplate: newSchemaTemplate as FormJsonSchema,
     });
 
     const proposal = await createProposal({
@@ -380,7 +380,7 @@ test.describe('Proposal View', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
-      proposalTemplate: legacyProposalTemplate as ProposalTemplateSchema,
+      proposalTemplate: legacyProposalTemplate as FormJsonSchema,
     });
 
     // Legacy proposal: raw HTML in `description`, no collaborationDocId

@@ -7,7 +7,7 @@ import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { parseProposalData } from './proposalDataSchema';
 import { schemaValidator } from './schemaValidator';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Validates proposal data against a proposal template schema.
@@ -24,7 +24,7 @@ import type { ProposalTemplateSchema } from './types';
  * @throws {CommonError} when TipTap credentials are missing for a collab-doc proposal
  */
 export async function validateProposalAgainstTemplate(
-  proposalTemplate: ProposalTemplateSchema,
+  proposalTemplate: FormJsonSchema,
   proposalData: unknown,
   title: string | undefined,
   { profileId }: { profileId: string },

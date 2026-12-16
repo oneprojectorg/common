@@ -36,7 +36,7 @@ import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
 } from './schemas/phaseName';
-import type { ProposalTemplateSchema, FormJsonSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import {
   CURRENT_PHASE_MISSING,
@@ -223,7 +223,7 @@ export const assertPhaseSchemasCompile = ({
   proposalTemplate,
   settingsSchema,
 }: Pick<PhaseData, 'reviewFormSchema' | 'settingsSchema'> & {
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
 }): void => {
   if (reviewFormSchema) {
     schemaValidator.validateJsonSchema(reviewFormSchema);

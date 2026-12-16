@@ -11,12 +11,12 @@ import {
   type ProposalDocumentContent,
   getProposalDocumentsContent,
 } from './getProposalDocumentsContent';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 const USD: AmountUnit = { kind: 'currency', code: 'USD' };
 const DOTS: AmountUnit = { kind: 'custom', label: 'dots' };
 
-const template: ProposalTemplateSchema = {
+const template: FormJsonSchema = {
   type: 'object',
   properties: {
     title: { type: 'string', 'x-format': 'short-text' },

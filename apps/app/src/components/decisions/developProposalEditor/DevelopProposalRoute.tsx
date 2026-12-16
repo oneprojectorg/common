@@ -9,7 +9,7 @@ import {
 } from '@op/api/encoders';
 import {
   type Proposal,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   getPreviousReviewPhases,
   hasOpenReviews,
 } from '@op/common/client';
@@ -370,7 +370,7 @@ function ReadOnlyFields({
   decisionProfileId,
 }: {
   initialProposal: Proposal;
-  template: ProposalTemplateSchema;
+  template: FormJsonSchema;
   decisionProfileId: string | null;
 }) {
   const { proposal, documentState } = useLiveProposalDocument(initialProposal);

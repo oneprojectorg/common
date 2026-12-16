@@ -1,5 +1,5 @@
 import { isMoneyFieldSchema } from './rubric/money';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /** Property keys that get special UI treatment (rendered in the header, not as dynamic fields). */
 export const SYSTEM_FIELD_KEYS = new Set(['title', 'budget', 'category']);
@@ -15,7 +15,7 @@ export interface ProposalTemplateFieldOrder {
  * goes after the title or the budget.
  */
 export function getProposalTemplateFieldOrder(
-  proposalTemplate: ProposalTemplateSchema,
+  proposalTemplate: FormJsonSchema,
 ): ProposalTemplateFieldOrder {
   const properties = proposalTemplate.properties ?? {};
   const has = (key: string) => Object.hasOwn(properties, key);

@@ -1,6 +1,6 @@
 import { SYSTEM_FIELD_KEYS } from '../getProposalTemplateFieldOrder';
 import { parseSchemaOptions } from '../proposalDataSchema';
-import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
+import type { FormJsonSchema, XFormatPropertySchema } from '../types';
 
 export const PROPOSAL_TITLE_FIELD = 'title';
 
@@ -52,7 +52,7 @@ export function getProposalFieldIssues(
  * form editor flags. A title-only form is valid, as `updatePhase` saves it.
  */
 export function isProposalFormValid(
-  form: ProposalTemplateSchema | null | undefined,
+  form: FormJsonSchema | null | undefined,
 ): boolean {
   const properties = form?.properties ?? {};
   const keys = Object.keys(properties);

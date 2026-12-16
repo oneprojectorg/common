@@ -33,7 +33,7 @@ import {
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { getTemplateBudgetCurrency } from './templateBudget';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
 
@@ -265,7 +265,7 @@ const assertTargetFields = ({
   targetSchema,
   mappings,
 }: {
-  targetForm: ProposalTemplateSchema | null;
+  targetForm: FormJsonSchema | null;
   targetSchema: SchemaRef;
   mappings: SchemaMapping[];
 }): void => {

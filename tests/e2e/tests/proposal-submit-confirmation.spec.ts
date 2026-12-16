@@ -1,7 +1,4 @@
-import type {
-  DecisionSchemaDefinition,
-  ProposalTemplateSchema,
-} from '@op/common';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createProposal,
@@ -33,7 +30,7 @@ const TITLE_ONLY_TEMPLATE = {
       'x-format': 'short-text' as const,
     },
   },
-} satisfies ProposalTemplateSchema;
+} satisfies FormJsonSchema;
 
 /**
  * Records every `decision.submitProposal` request the page fires, so a test can

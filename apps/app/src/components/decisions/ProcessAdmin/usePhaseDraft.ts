@@ -6,15 +6,11 @@ import type {
   PhaseRules,
   PhaseRulesPatch,
 } from '@op/api/encoders';
-import type {
-  PhaseRulesSectionPatch,
-  ProposalTemplateSchema,
-} from '@op/common/client';
+import type { PhaseRulesSectionPatch, FormJsonSchema } from '@op/common/client';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import {
-  type FormJsonSchema,
   type RubricUpdate,
   createEmptyReviewFormSchema,
 } from '../reviewFormSchema';
@@ -32,7 +28,7 @@ interface PhaseFields {
   window: PhaseWindow;
   rules: PhaseRules;
   /** The form participants fill in: the phase's form row, else the template the server falls back to. */
-  form: ProposalTemplateSchema | undefined;
+  form: FormJsonSchema | undefined;
   /** The phase's review form, else an empty one. */
   rubric: FormJsonSchema;
   /** Only a saved phase is invite only: the flag and the invitees live on its row. */
@@ -249,7 +245,7 @@ export function usePhaseDraft({
     setName: (name: string) => updateDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
       updateDraft((current) => ({ ...current, window })),
-    setForm: (form: ProposalTemplateSchema) =>
+    setForm: (form: FormJsonSchema) =>
       updateDraft((current) => ({ ...current, form })),
     editRules: (patch: PhaseRules) =>
       updateDraft((current) => ({
@@ -296,7 +292,7 @@ function getPhaseFields({
   rubric,
 }: {
   phase: DecisionPhase;
-  form: ProposalTemplateSchema | undefined;
+  form: FormJsonSchema | undefined;
   rubric: FormJsonSchema | undefined;
 }): PhaseFields {
   return {

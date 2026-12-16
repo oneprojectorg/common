@@ -1,7 +1,7 @@
 import {
   Channels,
   type PhaseData,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   buildCategorySchema,
 } from '@op/common';
 import {
@@ -1222,11 +1222,11 @@ describe.concurrent('updatePhase', () => {
   });
 
   describe('voter budget', () => {
-    const titleOnly: ProposalTemplateSchema = {
+    const titleOnly: FormJsonSchema = {
       type: 'object',
       properties: { title: { type: 'string' } },
     };
-    const pricedBudget: ProposalTemplateSchema = {
+    const pricedBudget: FormJsonSchema = {
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1234,7 +1234,7 @@ describe.concurrent('updatePhase', () => {
       },
     };
 
-    const pricedForm: ProposalTemplateSchema = {
+    const pricedForm: FormJsonSchema = {
       ...pricedBudget,
       required: ['title'],
     };
@@ -2135,7 +2135,7 @@ describe.concurrent('updatePhase', () => {
       expect(await loadFormRows(instanceId)).toEqual([]);
     });
 
-    it.for<{ form: string; schema: ProposalTemplateSchema }>([
+    it.for<{ form: string; schema: FormJsonSchema }>([
       { form: 'has no title field', schema: FORM_WITHOUT_TITLE },
       {
         form: 'does not require its title',
@@ -2635,7 +2635,7 @@ const PROPOSAL_TEMPLATE = {
   properties: { budget: { type: 'number' as const, minimum: 0 } },
 };
 
-const categoryForm = (...labels: string[]): ProposalTemplateSchema => ({
+const categoryForm = (...labels: string[]): FormJsonSchema => ({
   ...entrySchema,
   properties: {
     ...entrySchema.properties,
@@ -2687,7 +2687,7 @@ const expectPhase = async (
   expect(row?.data).toEqual(expected.data);
 };
 
-const FORM_WITHOUT_TITLE: ProposalTemplateSchema = {
+const FORM_WITHOUT_TITLE: FormJsonSchema = {
   type: 'object',
   required: ['ballotDescription'],
   'x-field-order': ['ballotDescription'],
@@ -2702,7 +2702,7 @@ async function setupDecision(
   {
     status,
     proposalTemplate = instanceTemplate,
-  }: { status?: ProcessStatus; proposalTemplate?: ProposalTemplateSchema } = {},
+  }: { status?: ProcessStatus; proposalTemplate?: FormJsonSchema } = {},
 ) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
   const setup = await testData.createDecisionSetup({

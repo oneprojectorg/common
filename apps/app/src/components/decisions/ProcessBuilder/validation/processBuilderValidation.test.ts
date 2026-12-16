@@ -1,7 +1,4 @@
-import type {
-  ProposalTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import { validateAll } from './processBuilderValidation';
@@ -19,8 +16,8 @@ const budget = (maximum: number): XFormatPropertySchema => ({
   maximum,
 });
 const proposalTemplate = (
-  properties: ProposalTemplateSchema['properties'],
-): ProposalTemplateSchema => ({
+  properties: FormJsonSchema['properties'],
+): FormJsonSchema => ({
   type: 'object',
   properties,
   'x-field-order': Object.keys(properties ?? {}),

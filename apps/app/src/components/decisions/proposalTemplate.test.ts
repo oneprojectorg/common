@@ -5,7 +5,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   LOCATION_FIELD_KEY,
   addBudgetField,
   addCategoryField,
@@ -23,9 +23,9 @@ import {
 } from './proposalTemplate';
 
 const template = (
-  properties: ProposalTemplateSchema['properties'],
+  properties: FormJsonSchema['properties'],
   required: string[] = [],
-): ProposalTemplateSchema => ({
+): FormJsonSchema => ({
   type: 'object',
   properties,
   'x-field-order': Object.keys(properties ?? {}),

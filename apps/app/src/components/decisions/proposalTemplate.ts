@@ -1,7 +1,7 @@
 /**
  * Proposal Template — JSON Schema utilities.
  *
- * Uses `ProposalTemplateSchema` from `@op/common`. Field ordering is stored as a
+ * Uses `FormJsonSchema` from `@op/common`. Field ordering is stored as a
  * top-level `x-field-order` array. Per-field widget selection is driven by `x-format`
  * on each property (consumed by the renderer's FORMAT_REGISTRY).
  *
@@ -14,7 +14,7 @@
  */
 import {
   DEFAULT_MONEY_CURRENCY,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
   getMoneyFieldCurrency,
@@ -40,7 +40,7 @@ import {
   updatePropertyLabel,
 } from './templateUtils';
 
-export type { ProposalTemplateSchema };
+export type { FormJsonSchema };
 
 export type FieldType = 'short_text' | 'long_text' | 'dropdown' | 'location';
 
@@ -116,14 +116,11 @@ const X_FORMAT_TO_FIELD_TYPE: Record<string, FieldType> = {
 // Field type → JSON Schema creator
 // ---------------------------------------------------------------------------
 
-function withXFormat(
-  schema: ProposalTemplateSchema,
-  xFormat: string,
-): ProposalTemplateSchema {
+function withXFormat(schema: FormJsonSchema, xFormat: string): FormJsonSchema {
   return { ...schema, 'x-format': xFormat };
 }
 
-export function createFieldJsonSchema(type: FieldType): ProposalTemplateSchema {
+export function createFieldJsonSchema(type: FieldType): FormJsonSchema {
   switch (type) {
     case 'short_text':
       return withXFormat(
@@ -173,21 +170,21 @@ export function createFieldJsonSchema(type: FieldType): ProposalTemplateSchema {
 // Readers
 // ---------------------------------------------------------------------------
 
-function asSchema(def: unknown): ProposalTemplateSchema | undefined {
+function asSchema(def: unknown): FormJsonSchema | undefined {
   if (typeof def === 'object' && def !== null) {
-    return def as ProposalTemplateSchema;
+    return def as FormJsonSchema;
   }
   return undefined;
 }
 
-export function getFieldOrder(template: ProposalTemplateSchema): string[] {
+export function getFieldOrder(template: FormJsonSchema): string[] {
   return getPropertyOrder(template);
 }
 
 export function getFieldSchema(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
-): ProposalTemplateSchema | undefined {
+): FormJsonSchema | undefined {
   // Use asSchema to handle legacy schemas where properties may not match
   // the XFormatPropertySchema type exactly.
   const props = template.properties;
@@ -197,9 +194,7 @@ export function getFieldSchema(
   return asSchema(props[fieldId]);
 }
 
-export function hasBudgetField(
-  template: ProposalTemplateSchema | undefined,
-): boolean {
+export function hasBudgetField(template: FormJsonSchema | undefined): boolean {
   return (
     template !== undefined &&
     getFieldSchema(template, BUDGET_FIELD_KEY) !== undefined
@@ -207,7 +202,7 @@ export function hasBudgetField(
 }
 
 export function getFieldType(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): FieldType | undefined {
   const schema = getFieldSchema(template, fieldId);
@@ -222,28 +217,28 @@ export function getFieldType(
 }
 
 export function getFieldLabel(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): string {
   return getPropertyLabel(template, fieldId);
 }
 
 export function getFieldDescription(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): string | undefined {
   return getPropertyDescription(template, fieldId);
 }
 
 export function isFieldRequired(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): boolean {
   return isPropertyRequired(template, fieldId);
 }
 
 export function getFieldOptions(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): { id: string; value: string }[] {
   const schema = getFieldSchema(template, fieldId);
@@ -263,7 +258,7 @@ export function getFieldOptions(
 export { schemaHasOptions };
 
 export function getFieldMin(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): number | undefined {
   const schema = getFieldSchema(template, fieldId);
@@ -271,7 +266,7 @@ export function getFieldMin(
 }
 
 export function getFieldMax(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): number | undefined {
   const schema = getFieldSchema(template, fieldId);
@@ -279,7 +274,7 @@ export function getFieldMax(
 }
 
 export function getFieldIsCurrency(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): boolean {
   const schema = getFieldSchema(template, fieldId);
@@ -291,7 +286,7 @@ export function getFieldIsCurrency(
 // ---------------------------------------------------------------------------
 
 export function getField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
 ): FieldView | undefined {
   const fieldType = getFieldType(template, fieldId);
@@ -315,18 +310,14 @@ export function getField(
 }
 
 /** The fields an admin edits: every field except the fixed title, category and budget. */
-export function getEditableFields(
-  template: ProposalTemplateSchema,
-): FieldView[] {
+export function getEditableFields(template: FormJsonSchema): FieldView[] {
   return getFields(template).filter(
     (field) => !SYSTEM_FIELD_KEYS.has(field.id),
   );
 }
 
 /** The fields the phase form editor lists: the editable ones, the budget and the category. */
-export function getFormFields(
-  template: ProposalTemplateSchema,
-): FormFieldView[] {
+export function getFormFields(template: FormJsonSchema): FormFieldView[] {
   return getProposalTemplateFieldOrder(template).all.flatMap(
     (id): FormFieldView[] => {
       if (id === BUDGET_FIELD_KEY) {
@@ -343,9 +334,7 @@ export function getFormFields(
 }
 
 /** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */
-function getBudgetField(
-  template: ProposalTemplateSchema,
-): BudgetFieldView | undefined {
+function getBudgetField(template: FormJsonSchema): BudgetFieldView | undefined {
   const schema = getFieldSchema(template, BUDGET_FIELD_KEY);
   if (schema?.['x-format'] !== 'money') {
     return undefined;
@@ -361,7 +350,7 @@ function getBudgetField(
   };
 }
 
-export function getFields(template: ProposalTemplateSchema): FieldView[] {
+export function getFields(template: FormJsonSchema): FieldView[] {
   const order = getFieldOrder(template);
   const fields: FieldView[] = [];
   for (const id of order) {
@@ -455,9 +444,7 @@ export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
   return errors;
 }
 
-export function countFieldsWithErrors(
-  template: ProposalTemplateSchema,
-): number {
+export function countFieldsWithErrors(template: FormJsonSchema): number {
   return getFormFields(template).filter(
     (field) => getPhaseFieldErrors(field).length > 0,
   ).length;
@@ -490,20 +477,20 @@ export function getFieldIdForType(fieldId: string, type: FieldType): string {
 }
 
 export function addField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
   type: FieldType,
   label: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   const jsonSchema = { ...createFieldJsonSchema(type), title: label };
   return addProperty(template, fieldId, jsonSchema);
 }
 
 /** Adds the budget the way the old builder does: an amount in the default currency. */
 export function addBudgetField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   title: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return addProperty(template, BUDGET_FIELD_KEY, {
     type: 'object',
     title,
@@ -517,9 +504,9 @@ export function addBudgetField(
 
 /** Keeps the currency as its schema's default, which participants' answers start from. */
 export function setBudgetCurrency(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   currency: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
     const properties = schema.properties ?? {};
     const existing = properties.currency;
@@ -538,9 +525,9 @@ export function setBudgetCurrency(
 }
 
 export function setBudgetMaximum(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   max: number | undefined,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
     const { maximum: previousMaximum, ...withoutMaximum } = schema;
     return max === undefined
@@ -550,24 +537,24 @@ export function setBudgetMaximum(
 }
 
 export function removeField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return removeProperty(template, fieldId);
 }
 
 export function reorderFields(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   newOrder: string[],
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return reorderProperties(template, newOrder);
 }
 
 /** Reorders the given fields among their own places, leaving every other field where it is. */
 export function reorderEditableFields(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   editableIds: string[],
-): ProposalTemplateSchema {
+): FormJsonSchema {
   const editable = new Set(editableIds);
   let next = 0;
   const order = getFieldOrder(template).map((id) =>
@@ -577,26 +564,26 @@ export function reorderEditableFields(
 }
 
 export function updateFieldLabel(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
   label: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return updatePropertyLabel(template, fieldId, label);
 }
 
 export function updateFieldDescription(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
   description: string | undefined,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return updatePropertyDescription(template, fieldId, description);
 }
 
 export function changeFieldType(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
   newType: FieldType,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return updateProperty(template, fieldId, (existing) => {
     const fresh = createFieldJsonSchema(newType);
     return {
@@ -639,19 +626,19 @@ export function changeFieldType(
  * carry on working.
  */
 export function renameField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fromId: string,
   toId: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return renameProperty(template, fromId, toId);
 }
 
 /** Adds a required single-answer category with the process's choices, or one empty choice to fill in when it has none. */
 export function addCategoryField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   settings: CategorySettings,
   title: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
   return setCategoryOptions(
     setPropertyRequired(added, CATEGORY_FIELD_KEY, true),
@@ -662,10 +649,10 @@ export function addCategoryField(
 
 /** Keeps whether the category takes one answer or several unless told otherwise. */
 export function setCategoryOptions(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   labels: string[],
   allowMultiple?: boolean,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
     buildCategorySchema(
       labels.map((label) => label.trim()),
@@ -679,9 +666,9 @@ export function setCategoryOptions(
 }
 
 export function setCategoryMultiple(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   allowMultiple: boolean,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return setCategoryOptions(
     template,
     getCategoryLabels(template),
@@ -690,10 +677,10 @@ export function setCategoryMultiple(
 }
 
 export function setFieldRequired(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   fieldId: string,
   required: boolean,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   const next = setPropertyRequired(template, fieldId, required);
   // A required multiple-choice category also needs its minItems rebuilt.
   return fieldId === CATEGORY_FIELD_KEY
@@ -701,7 +688,7 @@ export function setFieldRequired(
     : next;
 }
 
-function getCategoryLabels(template: ProposalTemplateSchema): string[] {
+function getCategoryLabels(template: FormJsonSchema): string[] {
   return getFieldOptions(template, CATEGORY_FIELD_KEY).map(
     (option) => option.value,
   );
@@ -714,15 +701,15 @@ function getCategoryLabels(template: ProposalTemplateSchema): string[] {
 function createLockedFieldSchema(
   xFormat: string,
   title: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return withXFormat({ type: 'string', title }, xFormat);
 }
 
 /** Adds the locked title field first when the template has none, and keeps it required. */
 export function ensureTitleField(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   titleLabel: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   if (getFieldSchema(template, 'title')) {
     return isFieldRequired(template, 'title')
       ? template
@@ -757,8 +744,8 @@ export function ensureTitleField(
 export function createDefaultTemplate(
   summaryLabel: string,
   titleLabel: string,
-): ProposalTemplateSchema {
-  const base: ProposalTemplateSchema = {
+): FormJsonSchema {
+  const base: FormJsonSchema = {
     type: 'object',
     properties: {
       title: createLockedFieldSchema('short-text', titleLabel),
@@ -783,7 +770,7 @@ export function createDefaultTemplate(
  * template editor.
  */
 export function ensureLockedFields(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   options: {
     titleLabel: string;
     categoryLabel: string;
@@ -792,7 +779,7 @@ export function ensureLockedFields(
     /** When true, the category field is included in the template. Defaults to true. */
     requireCategorySelection?: boolean;
   },
-): ProposalTemplateSchema {
+): FormJsonSchema {
   let result = template;
 
   // Ensure title exists

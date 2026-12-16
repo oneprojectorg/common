@@ -10,7 +10,7 @@ import { resolveProposalTemplate } from './resolveProposalTemplate';
 import { setProposalCategories } from './setProposalCategories';
 import { submitProposal } from './submitProposal';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { validateProposalAgainstTemplate } from './validateProposalAgainstTemplate';
 
 // Mock every imported module the function touches so we can drive execution to
@@ -103,7 +103,7 @@ const LOCATION = { lat: 39.96, lng: -82.99 };
 const BOUNDARY = { id: 'b1', name: 'District 7', taxonomyTermId: 't7' };
 
 /** A template whose `location` field carries the location x-format. */
-function locationTemplate(): ProposalTemplateSchema {
+function locationTemplate(): FormJsonSchema {
   return {
     type: 'object',
     properties: {

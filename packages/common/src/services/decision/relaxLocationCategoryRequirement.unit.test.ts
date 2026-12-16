@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { relaxLocationCategoryRequirement } from './relaxLocationCategoryRequirement';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 function template(options: {
   category?: 'single' | 'multi';
   withLocation?: boolean;
   required?: string[];
-}): ProposalTemplateSchema {
+}): FormJsonSchema {
   const { category, withLocation = true, required } = options;
-  const properties: NonNullable<ProposalTemplateSchema['properties']> = {};
+  const properties: NonNullable<FormJsonSchema['properties']> = {};
 
   if (withLocation) {
     properties.location = { type: 'object', 'x-format': 'location' };

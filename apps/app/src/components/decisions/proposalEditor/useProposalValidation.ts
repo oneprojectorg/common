@@ -5,7 +5,7 @@ import {
   relaxLocationCategoryRequirement,
   schemaValidator,
 } from '@op/common/client';
-import type { ProposalTemplateSchema } from '@op/common/client';
+import type { FormJsonSchema } from '@op/common/client';
 import { useCallback } from 'react';
 import * as Y from 'yjs';
 import type { Doc } from 'yjs';
@@ -93,7 +93,7 @@ function extractFragmentTexts(
  */
 export function useProposalValidation(
   ydoc: Doc,
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
 ): { validate: () => SchemaValidationResult } {
   const validate = useCallback((): SchemaValidationResult => {
     const fragmentNames = getProposalFragmentNames(template);

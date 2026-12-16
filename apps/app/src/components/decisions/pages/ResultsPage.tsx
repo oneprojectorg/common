@@ -5,7 +5,7 @@ import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { type DecisionAccess, ProposalFilter } from '@op/api/encoders';
 import {
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   type ResultsDisplay,
   getTemplateBudgetCurrency,
   hasVotingPhase,
@@ -157,7 +157,7 @@ function ResultsPageContent({
   decisionSlug?: string;
   display: ResultsDisplay;
   instance: ResultsPageInstance;
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
   isLegacy?: boolean;
   pinOffset?: number;
 }) {

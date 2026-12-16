@@ -18,7 +18,7 @@ import {
   type FieldType,
   type FormFieldView,
   type CategorySettings,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   BUDGET_FIELD_KEY,
   CATEGORY_FIELD_KEY,
   addBudgetField,
@@ -66,7 +66,7 @@ import { CategoryFieldCard } from './CategoryFieldCard';
  */
 const FORM_FIELD_TYPES: FieldType[] = ['long_text', 'dropdown', 'location'];
 
-const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
+const EMPTY_FORM: FormJsonSchema = { type: 'object', properties: {} };
 
 export function PhaseFormEditor({
   form = EMPTY_FORM,
@@ -76,12 +76,12 @@ export function PhaseFormEditor({
   saveAttempt,
   onFormChange,
 }: {
-  form?: ProposalTemplateSchema;
+  form?: FormJsonSchema;
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   saveAttempt: number;
-  onFormChange: (form: ProposalTemplateSchema) => void;
+  onFormChange: (form: FormJsonSchema) => void;
 }) {
   const t = useTranslations();
   const addFieldRef = useRef<HTMLButtonElement>(null);
@@ -116,9 +116,8 @@ export function PhaseFormEditor({
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
-  const edit = (
-    update: (current: ProposalTemplateSchema) => ProposalTemplateSchema,
-  ) => onFormChange(ensureTitleField(update(form), titleLabel));
+  const edit = (update: (current: FormJsonSchema) => FormJsonSchema) =>
+    onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
     const id = getFieldIdForType(createFieldId(), type);
@@ -433,9 +432,9 @@ function getTypeLabelKey(type: FieldType): TranslationKey {
 }
 
 function withLocationRequired(
-  form: ProposalTemplateSchema,
+  form: FormJsonSchema,
   id: string,
-): ProposalTemplateSchema {
+): FormJsonSchema {
   return id === LOCATION_FIELD_KEY ? setFieldRequired(form, id, true) : form;
 }
 

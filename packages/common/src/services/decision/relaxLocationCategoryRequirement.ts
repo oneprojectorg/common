@@ -1,5 +1,5 @@
 import { templateCollectsLocation } from './templateLocation';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Client validation only: for a location-collecting template the category is
@@ -16,8 +16,8 @@ import type { ProposalTemplateSchema } from './types';
  * submit payload.
  */
 export function relaxLocationCategoryRequirement(
-  template: ProposalTemplateSchema,
-): ProposalTemplateSchema {
+  template: FormJsonSchema,
+): FormJsonSchema {
   const categorySchema = template.properties?.category;
 
   if (!templateCollectsLocation(template) || !categorySchema) {

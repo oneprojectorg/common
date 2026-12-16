@@ -5,7 +5,7 @@ import type {
   PhaseInviteeCounts,
 } from '@op/api/encoders';
 import {
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   reviewFormJsonSchemaSchema,
 } from '@op/common/client';
 import { APP_NAME } from '@op/core';
@@ -27,7 +27,6 @@ import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocalePr
 import en from '../../../lib/i18n/dictionaries/en.json';
 import {
   OVERALL_RECOMMENDATION_KEY,
-  type FormJsonSchema,
   addCriterion,
   createEmptyReviewFormSchema,
   enableOverallRecommendation,
@@ -68,7 +67,7 @@ interface CachedDecision {
     instanceData: {
       config: unknown;
       phases?: undefined;
-      proposalTemplate?: ProposalTemplateSchema;
+      proposalTemplate?: FormJsonSchema;
       templateId?: string;
     };
   };
@@ -103,9 +102,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
             reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
           }
         | undefined;
-      phaseForm: ProposalTemplateSchema | undefined;
+      phaseForm: FormJsonSchema | undefined;
       phaseFormId: string | null;
-      instanceTemplate: ProposalTemplateSchema | undefined;
+      instanceTemplate: FormJsonSchema | undefined;
       templateId: string | undefined;
       error: Error | null;
       pending: boolean;
@@ -243,7 +242,7 @@ type PhaseForm = {
   id: string | null;
   name: null;
   type: 'proposal' | 'review';
-  schema: ProposalTemplateSchema;
+  schema: FormJsonSchema;
 };
 
 type AssignmentsData = {
@@ -943,7 +942,7 @@ const collect = {
   rules: { proposals: { submit: true } },
 };
 
-const form: ProposalTemplateSchema = {
+const form: FormJsonSchema = {
   type: 'object',
   properties: {
     title: {
@@ -1148,7 +1147,7 @@ describe('ProcessAdminPhasePage', () => {
     const budgetField = () =>
       screen.findByRole('textbox', { name: 'Budget to spend' });
     const isSaveBlocked = () => saveButton().matches('[aria-disabled="true"]');
-    const pricedForm: ProposalTemplateSchema = {
+    const pricedForm: FormJsonSchema = {
       ...form,
       properties: {
         ...form.properties,
@@ -1404,7 +1403,7 @@ describe('ProcessAdminPhasePage', () => {
       expect(await budgetField()).toHaveProperty('disabled', true);
     });
 
-    const submissionsForm: ProposalTemplateSchema = {
+    const submissionsForm: FormJsonSchema = {
       ...pricedForm,
       'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
     };

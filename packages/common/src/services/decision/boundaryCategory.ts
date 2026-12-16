@@ -7,7 +7,7 @@ import {
 } from './proposalDataSchema';
 import { listBoundaryLabels, resolveBoundary } from './resolveBoundary';
 import { templateCollectsLocation } from './templateLocation';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 /**
  * Resolves the council-district category **label** for a proposal's location:
@@ -84,7 +84,7 @@ export async function withBoundaryCategoryLabel(
  * validates. Scoped to the proposal's decision profile.
  */
 export async function fillCategoryFromBoundary(
-  template: ProposalTemplateSchema,
+  template: FormJsonSchema,
   data: Record<string, unknown>,
   { profileId }: { profileId: string },
 ): Promise<Record<string, unknown>> {
