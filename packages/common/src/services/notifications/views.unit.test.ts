@@ -103,6 +103,26 @@ describe('reply notification view', () => {
     );
   });
 
+  it('links a reply in a proposal comment thread to the proposal', () => {
+    const snapshot = {
+      ...replySnapshot,
+      decisionSlug: 'neighbourhood-fund',
+      proposalProfileId: 'profile-1',
+    };
+
+    expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/profile-1',
+    );
+  });
+
+  it('reads a reply snapshot recorded before it carried the proposal', () => {
+    const snapshot = { ...replySnapshot, decisionSlug: 'neighbourhood-fund' };
+
+    expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund?panel=updates',
+    );
+  });
+
   it('gives no link when the parent post has neither an organization nor a decision', () => {
     expect(
       getNotificationView(COMMENT_POSTED)?.read(replySnapshot)?.href,
