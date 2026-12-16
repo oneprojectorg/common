@@ -5,6 +5,11 @@ import { assertWalledGardenAccess } from './walledGarden';
 
 const mocks = vi.hoisted(() => ({
   headers: { 'x-pathname': '' },
+  trackEvent: vi.fn(),
+}));
+
+vi.mock('@op/analytics', () => ({
+  trackEvent: mocks.trackEvent,
 }));
 
 vi.mock('next/headers', () => ({
@@ -46,6 +51,7 @@ const outsider = makeUser({});
 describe('assertWalledGardenAccess', () => {
   beforeEach(() => {
     mocks.headers = { 'x-pathname': NEW_PATH };
+    mocks.trackEvent.mockReset();
   });
 
   it.each([
@@ -72,6 +78,38 @@ describe('assertWalledGardenAccess', () => {
     await expect(assertWalledGardenAccess(outsider)).rejects.toThrow(
       'FORBIDDEN',
     );
+  });
+
+  it('records the forbidden account and path in PostHog', async () => {
+    await expect(assertWalledGardenAccess(outsider)).rejects.toThrow(
+      'FORBIDDEN',
+    );
+
+    expect(mocks.trackEvent).toHaveBeenCalledExactlyOnceWith({
+      distinctId: outsider.authUserId,
+      event: 'walled_garden_forbidden',
+      properties: { path: NEW_PATH },
+    });
+  });
+
+  it('still forbids the account when PostHog fails', async () => {
+    mocks.trackEvent.mockRejectedValueOnce(new Error('PostHog down'));
+
+    await expect(assertWalledGardenAccess(outsider)).rejects.toThrow(
+      'FORBIDDEN',
+    );
+  });
+
+  it.each([
+    ['a signed-out visitor', null],
+    ['a network member', member],
+    ['an outsider when non-members are allowed', outsider],
+  ])('records nothing for %s', async (_, user) => {
+    await assertWalledGardenAccess(user, { allowNonMembers: true }).catch(
+      () => undefined,
+    );
+
+    expect(mocks.trackEvent).not.toHaveBeenCalled();
   });
 
   it('admits an outsider when non-members are allowed', async () => {
