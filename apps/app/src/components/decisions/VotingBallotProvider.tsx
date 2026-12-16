@@ -113,8 +113,9 @@ export const VotingBallotProvider = ({
 
   // Determine voting state
   const hasVoted = voteStatus?.hasVoted || false;
-  const isReadOnly = hasVoted || !canVote;
   const votingConfiguration = voteStatus?.votingConfiguration;
+  const isReadOnly =
+    hasVoted || !canVote || (votingConfiguration?.isReadOnly ?? false);
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
   const ranked = votingConfiguration?.ranked ?? false;
   const isBallotRanked = voteStatus?.voteSubmission?.ranked ?? false;
