@@ -83,8 +83,21 @@ jobs:
         id: pr
         env:
           PR_FILE: ${{ runner.temp }}/in/pr.txt
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
         run: |
           set -uo pipefail
+          # A run cancelled by a newer run on the same commit leaves that run
+          # to publish; the head-SHA check below can't tell the two apart.
+          if [ "$RUN_CONCLUSION" = cancelled ]; then
+            others=$(gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?head_sha=$HEAD_SHA&event=pull_request_target&per_page=100" \
+              --jq "[.workflow_runs[] | select(.id != $RUN_ID and .conclusion != \"cancelled\")] | length" || true)
+            if [ "${others:-0}" -gt 0 ]; then
+              echo "Another run tests $HEAD_SHA and will publish; skipping."
+              exit 0
+            fi
+          fi
           claimed=$( (tr -cd '0-9' < "$PR_FILE" | head -c 9) 2>/dev/null || true)
           if [ -z "$claimed" ]; then
             claimed=$(gh api "/repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" \
