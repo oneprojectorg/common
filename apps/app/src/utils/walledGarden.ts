@@ -16,10 +16,13 @@ import { forbidden, redirect } from 'next/navigation';
  * through `useClaimAccount`, which deliberately bypasses the invite-only
  * allow-list that `account.login` enforces.
  */
-export async function requireRealAccount(
-  user: CommonUser | null | undefined,
-  { linkAnonymous = false }: { linkAnonymous?: boolean } = {},
-): Promise<CommonUser> {
+export async function assertRealAccount({
+  user,
+  linkAnonymous = false,
+}: {
+  user: CommonUser | null | undefined;
+  linkAnonymous?: boolean;
+}): Promise<CommonUser> {
   if (user && !user.isAnonymous) {
     return user;
   }
@@ -62,7 +65,7 @@ export async function assertWalledGardenAccess(
   user: CommonUser | null | undefined,
   { allowNonMembers = false }: { allowNonMembers?: boolean } = {},
 ): Promise<CommonUser> {
-  const account = await requireRealAccount(user);
+  const account = await assertRealAccount({ user });
 
   if (!allowNonMembers && !account.isNetworkMember) {
     forbidden();

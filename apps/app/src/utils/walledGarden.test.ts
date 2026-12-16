@@ -1,7 +1,7 @@
 import type { CommonUser } from '@op/api/encoders';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { assertWalledGardenAccess, requireRealAccount } from './walledGarden';
+import { assertWalledGardenAccess, assertRealAccount } from './walledGarden';
 
 const mocks = vi.hoisted(() => {
   const headers: Record<string, string> = { 'x-pathname': '' };
@@ -92,25 +92,27 @@ describe('assertWalledGardenAccess', () => {
   });
 });
 
-describe('requireRealAccount', () => {
+describe('assertRealAccount', () => {
   beforeEach(() => {
     mocks.headers = { 'x-pathname': NEW_PATH };
   });
 
   it('returns a real account untouched', async () => {
-    await expect(requireRealAccount(outsider)).resolves.toBe(outsider);
+    await expect(assertRealAccount({ user: outsider })).resolves.toBe(outsider);
   });
 
   it.each([
     ['a signed-out visitor', null],
     ['an undefined user', undefined],
   ])('sends %s to login with the return path', async (_, user) => {
-    await expect(requireRealAccount(user)).rejects.toThrow(LOGIN_WITH_RETURN);
+    await expect(assertRealAccount({ user: user })).rejects.toThrow(
+      LOGIN_WITH_RETURN,
+    );
   });
 
   it('sends an anonymous session to link mode only when asked', async () => {
     await expect(
-      requireRealAccount(anonymous, { linkAnonymous: true }),
+      assertRealAccount({ user: anonymous, linkAnonymous: true }),
     ).rejects.toThrow(
       `REDIRECT /login?link=1&redirect=${encodeURIComponent(NEW_PATH)}`,
     );
@@ -118,7 +120,7 @@ describe('requireRealAccount', () => {
 
   // Link mode bypasses the invite-only allow-list, so it stays off by default.
   it('leaves an anonymous session on the plain panel by default', async () => {
-    await expect(requireRealAccount(anonymous)).rejects.toThrow(
+    await expect(assertRealAccount({ user: anonymous })).rejects.toThrow(
       new Error(LOGIN_WITH_RETURN),
     );
   });
@@ -126,7 +128,7 @@ describe('requireRealAccount', () => {
   it('carries the query string so a deep link survives the bounce', async () => {
     mocks.headers = { 'x-pathname': NEW_PATH, 'x-search': '?proposal=abc' };
 
-    await expect(requireRealAccount(null)).rejects.toThrow(
+    await expect(assertRealAccount({ user: null })).rejects.toThrow(
       `REDIRECT /login?redirect=${encodeURIComponent(`${NEW_PATH}?proposal=abc`)}`,
     );
   });
@@ -135,7 +137,7 @@ describe('requireRealAccount', () => {
     mocks.headers = { 'x-pathname': '//evil.example.com' };
 
     await expect(
-      requireRealAccount(anonymous, { linkAnonymous: true }),
+      assertRealAccount({ user: anonymous, linkAnonymous: true }),
     ).rejects.toThrow(/^REDIRECT \/login\?link=1$/);
   });
 });

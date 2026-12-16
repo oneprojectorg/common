@@ -1,5 +1,5 @@
 import { getUser } from '@/utils/getUser';
-import { requireRealAccount } from '@/utils/walledGarden';
+import { assertRealAccount } from '@/utils/walledGarden';
 import { createClient } from '@op/api/serverClient';
 import { CommonError } from '@op/common';
 import { forbidden, notFound } from 'next/navigation';
@@ -15,7 +15,7 @@ export const loadDecision = cache(async (slug: string) => {
     const cause = error instanceof Error ? error.cause : null;
     if (cause instanceof CommonError && cause.statusCode === 403) {
       // A 403 hides whether the decision exists; signing in may still grant access.
-      await requireRealAccount(await getUser(), { linkAnonymous: true });
+      await assertRealAccount({ user: await getUser(), linkAnonymous: true });
       forbidden();
     }
     if (cause instanceof CommonError && cause.statusCode === 404) {

@@ -27,9 +27,9 @@ import {
  * applies immediately (no OTP screen) and navigates straight to
  * /start?promote=1. The OTP branch is not coverable here.
  *
- * The logged-out + non-public case isn't asserted: a no-session visitor on a
- * non-public decision gets the forbidden screen, which doesn't render the
- * decision header at all.
+ * The logged-out + non-public case isn't asserted here: a no-session visitor
+ * on a non-public decision is redirected to /login before the header renders
+ * (covered in walled-garden-access.spec.ts and process-admin-shell.spec.ts).
  */
 test.describe('Join account flow (public decision header)', () => {
   // Start with no session; tests establish their own auth state.
