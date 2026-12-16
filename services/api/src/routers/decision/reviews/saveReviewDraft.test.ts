@@ -13,6 +13,7 @@ import { db } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { setStalePhaseRubric } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -482,41 +483,32 @@ describe.concurrent('saveReviewDraft', () => {
     expect(secondSave?.formSchemaId).not.toBe(secondFormSchemaId);
   });
 
-  it('leaves a draft saved under a phase without a rubric form unstamped, and stamps it on the next save after the phase links one', async ({
+  it('refuses a draft on a phase whose rubric is stored only in its data', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
-    const created = await createAssignmentWithRubric(testData);
+    const created = await testData.createReviewAssignment();
+    await setStalePhaseRubric({
+      instanceId: created.context.instance.instance.id,
+      phaseId: 'review',
+      rubricTemplate,
+    });
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
     );
-    await reviewerCaller.decision.saveReviewDraft({
-      assignmentId: created.assignment.id,
-      reviewData: { answers: { impact: 2 }, rationales: {} },
-    });
-
-    const unstamped = await db.query.proposalReviews.findFirst({
-      where: { assignmentId: created.assignment.id },
-    });
-    expect(unstamped?.state).toBe(ProposalReviewState.DRAFT);
-    expect(unstamped?.formSchemaId).toBeNull();
-
-    const formSchemaId = await testData.setPhaseRubricForm(
-      created.context.instance.instance.id,
-      'review',
-      rubricTemplate,
-    );
-    await reviewerCaller.decision.saveReviewDraft({
-      assignmentId: created.assignment.id,
-      reviewData: { answers: { impact: 3 }, rationales: {} },
-    });
-
-    const stamped = await db.query.proposalReviews.findFirst({
-      where: { assignmentId: created.assignment.id },
-    });
-    expect(stamped?.formSchemaId).toBe(formSchemaId);
+    await expect(
+      reviewerCaller.decision.saveReviewDraft({
+        assignmentId: created.assignment.id,
+        reviewData: { answers: { impact: 2 }, rationales: {} },
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    expect(
+      await db.query.proposalReviews.findFirst({
+        where: { assignmentId: created.assignment.id },
+      }),
+    ).toBeUndefined();
   });
 
   it('stamps a draft with the rubric form of a phase that has no rubric in its data, and keeps the stamp on submit', async ({

@@ -130,6 +130,22 @@ export const setStalePhaseRubric = async ({
     .where(eq(processPhases.id, await getPhaseRowId({ instanceId, phaseId })));
 };
 
+/** Writes a rubric into the instance data, as decisions saved before phase rubrics hold it. */
+export const setStaleInstanceRubric = async ({
+  instanceId,
+  rubricTemplate,
+}: {
+  instanceId: string;
+  rubricTemplate: Record<string, unknown>;
+}) => {
+  await db
+    .update(processInstances)
+    .set({
+      instanceData: sql`${processInstances.instanceData} || ${JSON.stringify({ rubricTemplate })}::jsonb`,
+    })
+    .where(eq(processInstances.id, instanceId));
+};
+
 export const getPhaseRowId = async ({
   instanceId,
   phaseId,

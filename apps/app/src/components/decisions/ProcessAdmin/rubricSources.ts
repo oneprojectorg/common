@@ -10,7 +10,6 @@ export interface RubricSourceDecision {
     id: string;
     access?: { admin: boolean };
     instanceData: {
-      rubricTemplate?: RubricTemplateSchema;
       phases?: {
         phaseId: string;
         name?: string;
@@ -23,16 +22,14 @@ export interface RubricSourceDecision {
 interface RubricSource {
   key: string;
   processName: string;
-  /** The phase the form belongs to; absent for a process-wide form. */
-  phaseName?: string;
+  phaseName: string;
   rubric: RubricTemplateSchema;
   fieldCount: number;
 }
 
 /**
- * Every review form an admin could copy from another process: the process-wide
- * one and each phase's own. Processes the user doesn't manage, and forms with
- * no fields, are left out.
+ * Every phase review form an admin could copy from another process. Processes
+ * the user doesn't manage, and forms with no fields, are left out.
  */
 export function getRubricSources({
   decisions,
@@ -46,7 +43,7 @@ export function getRubricSources({
     if (!access?.admin || id === currentProcessInstanceId) {
       return [];
     }
-    const phaseSources = (instanceData.phases ?? []).flatMap((phase) =>
+    return (instanceData.phases ?? []).flatMap((phase) =>
       phase.rubricTemplate
         ? toSource({
             key: `${id}:${phase.phaseId}`,
@@ -56,14 +53,6 @@ export function getRubricSources({
           })
         : [],
     );
-    const processSources = instanceData.rubricTemplate
-      ? toSource({
-          key: id,
-          processName: decision.name,
-          rubric: instanceData.rubricTemplate,
-        })
-      : [];
-    return [...processSources, ...phaseSources];
   });
 }
 

@@ -10,6 +10,7 @@ import {
   createReviewScenario,
   getSeededTemplate,
   reviseProposal,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import {
   ProposalReviewState,
@@ -301,14 +302,12 @@ async function seedMixedVersionReviews({
 
   await db
     .update(processInstances)
-    .set({
-      instanceData: {
-        ...(instance.instance.instanceData as Record<string, unknown>),
-        rubricTemplate: RUBRIC_TEMPLATE,
-      },
-      currentStateId: stopOn,
-    })
+    .set({ currentStateId: stopOn })
     .where(eq(processInstances.id, instance.instance.id));
+  await setInstanceRubricForms({
+    instanceId: instance.instance.id,
+    rubricTemplate: RUBRIC_TEMPLATE,
+  });
 
   return { instance, revised, untouched };
 }

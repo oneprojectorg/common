@@ -6,15 +6,12 @@ import {
   getFormSchemaRows,
   resolveInstanceTemplate,
 } from './resolveProposalTemplate';
-import type { PhaseInstanceData } from './schemas/instanceData';
 import type {
   GetPhaseFormSchemasInput,
   PhaseFormSchema,
 } from './schemas/phaseFormSchemas';
-import type { RubricTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
-import { getPhaseRubricTemplate } from './utils/phaseTemplates';
 
 type Instance = Awaited<ReturnType<typeof getInstance>>;
 
@@ -44,7 +41,7 @@ export const getPhaseFormSchemas = async ({
   const forms = await Promise.all(
     links.map(async ({ type: formType, formSchemaId }) => {
       if (formSchemaId === null) {
-        return getUnlinkedPhaseForm({ instance, phase, type: formType });
+        return getUnlinkedPhaseForm({ instance, type: formType });
       }
       const row = rows.get(formSchemaId);
       if (!row) {
@@ -62,35 +59,18 @@ export const getPhaseFormSchemas = async ({
   return forms.filter((form) => form !== null);
 };
 
-/** The fallback form of a phase with no link of `type`, with no id. */
+/** The fallback form of a phase with no link of `type`, with no id. A rubric has no fallback. */
 const getUnlinkedPhaseForm = async ({
   instance,
-  phase,
   type,
 }: {
   instance: Instance;
-  phase: PhaseInstanceData;
   type: PhaseFormSchema['type'];
 }): Promise<PhaseFormSchema | null> => {
-  const schema =
-    type === 'proposal'
-      ? await resolveInstanceTemplate(instance)
-      : getReviewFormFallback({ instance, phase });
+  if (type === 'review') {
+    return null;
+  }
+  const schema = await resolveInstanceTemplate(instance);
 
   return schema ? { id: null, name: null, type, schema } : null;
 };
-
-const getReviewFormFallback = ({
-  instance,
-  phase,
-}: {
-  instance: Instance;
-  phase: PhaseInstanceData;
-}): RubricTemplateSchema | null =>
-  getPhaseRubricTemplate(
-    {
-      rubricTemplate: instance.instanceData.rubricTemplate,
-      phases: instance.phases,
-    },
-    phase.phaseId,
-  );

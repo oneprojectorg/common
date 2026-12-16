@@ -11,7 +11,6 @@ type FieldsTemplate = { properties?: Record<string, unknown> } | undefined;
  */
 export function isPhaseReady({
   phase,
-  decision,
   proposalForm,
 }: {
   phase: {
@@ -20,17 +19,13 @@ export function isPhaseReady({
     rules?: PhaseRules;
     rubricTemplate?: FieldsTemplate;
   };
-  decision: { rubricTemplate?: FieldsTemplate };
   proposalForm: ProposalTemplateSchema | null | undefined;
 }): boolean {
   if (!phase.startDate || !phase.endDate) {
     return false;
   }
 
-  if (
-    isReviewPhase(phase) &&
-    !hasFields(phase.rubricTemplate ?? decision.rubricTemplate)
-  ) {
+  if (isReviewPhase(phase) && !hasFields(phase.rubricTemplate)) {
     return false;
   }
 

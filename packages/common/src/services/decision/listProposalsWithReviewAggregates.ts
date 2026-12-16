@@ -83,10 +83,7 @@ export async function listProposalsWithReviewAggregates(
   // Scoring follows the effective phase's rubric (the list is always
   // phase-scoped: explicit `phaseId`, else the current phase).
   const rubricTemplate = getPhaseRubricTemplate(
-    {
-      rubricTemplate: instance.instanceData.rubricTemplate,
-      phases: instance.phases,
-    },
+    { phases: instance.phases },
     phaseId,
   );
   const scoredCriterionKeys = rubricTemplate

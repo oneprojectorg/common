@@ -2408,7 +2408,7 @@ describe.concurrent('updatePhase', () => {
       );
     });
 
-    it('reads a rubric that a phase row stores in its data when the phase has no review link', async ({
+    it('reads no rubric that a phase row stores in its data when the phase has no review link', async ({
       task,
       onTestFinished,
     }) => {
@@ -2422,9 +2422,7 @@ describe.concurrent('updatePhase', () => {
         rubricTemplate: RUBRIC_TEMPLATE,
       });
 
-      expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
-        RUBRIC_TEMPLATE,
-      );
+      expect(await loadSlugPhaseRubric(adminCaller, setup)).toBeUndefined();
     });
 
     it('moves a rubric that a phase row stores in its data to a form row when the rubric is saved', async ({

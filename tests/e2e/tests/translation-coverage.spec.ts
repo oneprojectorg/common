@@ -3,14 +3,15 @@ import type {
   RubricTemplateSchema,
 } from '@op/common';
 import {
-  type CreateOrganizationResult,
   createDecisionInstance,
   createInstanceMember,
+  type CreateOrganizationResult,
   createProposal,
   createProposalReview,
   createReviewScenario,
   getSeededTemplate,
   grantInstanceReviewerRole,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import {
   ProposalReviewAssignmentStatus,
@@ -1049,7 +1050,6 @@ async function seedDecision({
     .set({
       instanceData: {
         ...seededData,
-        ...(rubricTemplate ? { rubricTemplate } : {}),
         ...(overview ? { overview } : {}),
         ...(phaseCopy
           ? {
@@ -1068,6 +1068,13 @@ async function seedDecision({
       currentStateId,
     })
     .where(eq(processInstances.id, instance.instance.id));
+  // After the phase copy above: the rubric forms need phase rows, which are made from it.
+  if (rubricTemplate) {
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate,
+    });
+  }
 
   const { user: author } = await createInstanceMember({
     supabaseAdmin,

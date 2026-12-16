@@ -1,6 +1,7 @@
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import {
   EntityType,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   ProfileRelationshipType,
   ProposalStatus,
@@ -10,7 +11,9 @@ import {
   decisionBoundaries,
   decisionPhoneNumbers,
   decisionProcesses,
+  formSchemas,
   processInstances,
+  processPhaseFormSchemas,
   processPhases,
   profileRelationships,
   profileUserToAccessRoles,
@@ -340,7 +343,7 @@ export interface CreateDecisionInstanceOptions {
   phaseHeadlines?: Record<string, string>;
   /** Phase the instance starts in. Defaults to the schema's first phase. */
   currentStateId?: string;
-  /** Rubric every review phase scores against; a review screen needs one. */
+  /** Rubric every phase gets as its own review form, which writes phase rows; a review screen needs one. */
   rubricTemplate?: RubricTemplateSchema;
   phaseSettings?: Record<string, Record<string, unknown>>;
   /**
@@ -410,7 +413,6 @@ export async function createDecisionInstance(
     templateVersion: schema.version,
     templateName: schema.name,
     templateDescription: schema.description,
-    rubricTemplate,
     phases: schema.phases.map((phase, index) => ({
       phaseId: phase.id,
       name: phase.name,
@@ -480,6 +482,13 @@ export async function createDecisionInstance(
       })
     : {};
 
+  if (rubricTemplate) {
+    await setInstanceRubricForms({
+      instanceId: processInstance.id,
+      rubricTemplate,
+    });
+  }
+
   // 3. Grant the user access to the decision profile
   if (grantAdminAccess) {
     await grantDecisionProfileAccess({
@@ -497,6 +506,86 @@ export async function createDecisionInstance(
     name,
     phaseSlugs,
   };
+}
+
+/**
+ * Gives every phase row of the instance its own review form with this rubric,
+ * the only place a rubric is read from. An instance without phase rows first
+ * gets them from its current `instanceData.phases`.
+ */
+export async function setInstanceRubricForms({
+  instanceId,
+  rubricTemplate,
+}: {
+  instanceId: string;
+  rubricTemplate: RubricTemplateSchema;
+}): Promise<void> {
+  const instance = await getDecisionInstance(instanceId);
+  if (!(await hasPhaseRows(instanceId))) {
+    await insertPhaseRows({
+      processInstanceId: instanceId,
+      phases: readBlobPhases(instance.instanceData),
+    });
+  }
+
+  const rows = await db
+    .select({ id: processPhases.id })
+    .from(processPhases)
+    .where(eq(processPhases.processInstanceId, instanceId));
+  for (const { id } of rows) {
+    const [form] = await db
+      .insert(formSchemas)
+      .values({
+        processInstanceId: instanceId,
+        name: 'Rubric',
+        schema: rubricTemplate,
+      })
+      .returning({ id: formSchemas.id });
+    if (!form) {
+      throw new Error(`Failed to create the rubric form of phase row ${id}`);
+    }
+    await db.insert(processPhaseFormSchemas).values({
+      processPhaseId: id,
+      formSchemaId: form.id,
+      type: ProcessPhaseFormSchemaType.REVIEW,
+    });
+  }
+}
+
+async function hasPhaseRows(processInstanceId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: processPhases.id })
+    .from(processPhases)
+    .where(eq(processPhases.processInstanceId, processInstanceId))
+    .limit(1);
+  return row !== undefined;
+}
+
+function readBlobPhases(
+  instanceData: unknown,
+): { phaseId: string; name: string }[] {
+  const phases =
+    typeof instanceData === 'object' &&
+    instanceData !== null &&
+    'phases' in instanceData &&
+    Array.isArray(instanceData.phases)
+      ? instanceData.phases
+      : [];
+  return phases.map((phase: unknown) => {
+    if (
+      typeof phase !== 'object' ||
+      phase === null ||
+      !('phaseId' in phase) ||
+      typeof phase.phaseId !== 'string'
+    ) {
+      throw new Error('A blob phase has no phaseId');
+    }
+    const name =
+      'name' in phase && typeof phase.name === 'string'
+        ? phase.name
+        : phase.phaseId;
+    return { ...phase, phaseId: phase.phaseId, name };
+  });
 }
 
 // Mirrors what reconcilePhases in @op/common writes for a phase it mints.

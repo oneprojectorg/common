@@ -6,7 +6,6 @@ import {
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
 import type { DecisionInstanceData } from './schemas/instanceData';
-import type { RubricTemplateSchema } from './types';
 
 const existing = (): DecisionInstanceData => ({
   config: { hideBudget: false, categories: [] },
@@ -261,21 +260,16 @@ describe('getUpdatedInstanceData', () => {
     ]);
   });
 
-  it('replaces the templates wholesale', () => {
+  it('replaces the proposal template wholesale', () => {
     const proposalTemplate = { type: 'object', properties: {} };
-    const rubricTemplate: RubricTemplateSchema = {
-      type: 'object',
-      properties: { score: { type: 'number' } },
-    };
 
     const result = getUpdatedInstanceData({
       existing: existing(),
       existingPhases: existing().phases,
-      update: { proposalTemplate, rubricTemplate },
+      update: { proposalTemplate },
     });
 
     expect(result.instanceData?.proposalTemplate).toBe(proposalTemplate);
-    expect(result.instanceData?.rubricTemplate).toBe(rubricTemplate);
     expect(result.phaseEndDateChanges).toEqual([]);
   });
 });
@@ -285,9 +279,6 @@ describe('hasNonPhaseUpdate', () => {
     expect(hasNonPhaseUpdate({ config: {} })).toBe(true);
     expect(hasNonPhaseUpdate({ overview: {} })).toBe(true);
     expect(hasNonPhaseUpdate({ proposalTemplate: {} })).toBe(true);
-    expect(
-      hasNonPhaseUpdate({ rubricTemplate: { type: 'object', properties: {} } }),
-    ).toBe(true);
     expect(hasNonPhaseUpdate({ phases: [{ phaseId: 'voting' }] })).toBe(false);
     expect(hasNonPhaseUpdate({})).toBe(false);
   });

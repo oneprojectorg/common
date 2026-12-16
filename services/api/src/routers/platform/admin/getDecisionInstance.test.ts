@@ -1,13 +1,17 @@
 import {
   TestDecisionsDataManager,
   TestOrganizationDataManager,
+  TestReviewsDataManager,
 } from '@op/common/testing';
 import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { platformAdminRouter } from '.';
-import { setStalePhaseFormKey } from '../../../test/helpers/formSchemaTestUtils';
+import {
+  setStaleInstanceRubric,
+  setStalePhaseFormKey,
+} from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeAccessTierGating,
@@ -169,6 +173,37 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
     for (const phase of phases) {
       expect(phase).not.toHaveProperty('formSchemas');
     }
+  });
+
+  it('reports a rubric only once a phase has a review form, not for one stored in the instance data', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const rubricTemplate = {
+      type: 'object' as const,
+      properties: { impact: { type: 'integer' as const, title: 'Impact' } },
+    };
+    await setStaleInstanceRubric({ instanceId, rubricTemplate });
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+
+    expect(
+      (await caller.getDecisionInstance({ instanceId })).config.hasRubric,
+    ).toBe(false);
+
+    await reviewsData.setPhaseRubricForm(instanceId, 'initial', rubricTemplate);
+
+    expect(
+      (await caller.getDecisionInstance({ instanceId })).config.hasRubric,
+    ).toBe(true);
   });
 
   it('throws NotFound for an unknown instance id', async ({

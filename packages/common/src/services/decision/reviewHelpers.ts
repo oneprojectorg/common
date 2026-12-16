@@ -469,10 +469,7 @@ export async function assertReviewAssignmentContext({
     // Reviews are validated and rendered against the rubric of the phase
     // their assignment belongs to.
     rubricTemplate: getPhaseRubricTemplate(
-      {
-        rubricTemplate: instance.instanceData.rubricTemplate,
-        phases: instance.phases,
-      },
+      { phases: instance.phases },
       assignment.phaseId,
     ),
   };

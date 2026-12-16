@@ -1,4 +1,7 @@
-import type { DecisionSchemaDefinition } from '@op/common';
+import type {
+  DecisionSchemaDefinition,
+  RubricTemplateSchema,
+} from '@op/common';
 import {
   type CreateOrganizationResult,
   createDecisionInstance,
@@ -89,7 +92,7 @@ const RUBRIC_TEMPLATE = {
       ],
     },
   },
-};
+} as const satisfies RubricTemplateSchema;
 
 async function createDecisionInReview({
   org,
@@ -108,19 +111,14 @@ async function createDecisionInReview({
     authUserId: org.adminUser.authUserId,
     email: org.adminUser.email,
     schema: REVIEW_SCHEMA,
+    rubricTemplate: RUBRIC_TEMPLATE,
   });
 
   // Both routes 403 on a stateless instance.
   const [, { user: reviewer }] = await Promise.all([
     db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id)),
     createInstanceMember({
       supabaseAdmin,

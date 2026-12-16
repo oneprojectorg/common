@@ -671,8 +671,7 @@ const listPhaseRowsByInstance = async ({
   return phasesByInstance;
 };
 
-// The review link wins. Temporary: a phase with no link reads the rubric its
-// row stores until the rubric backfill has run.
+// A rubric the row data still stores is ignored: only the review link gives one.
 const withLinkedRubric = ({
   data,
   formSchemas,
@@ -686,15 +685,16 @@ const withLinkedRubric = ({
     phase: { formSchemas },
     type: 'review',
   });
+  const { rubricTemplate: _storedRubric, ...dataWithoutRubric } = data;
   if (formSchemaId === null) {
-    return data;
+    return dataWithoutRubric;
   }
 
   const rubricTemplate = rubricsById.get(formSchemaId);
   if (!rubricTemplate) {
     throw new NotFoundError('Form schema', formSchemaId);
   }
-  return { ...data, rubricTemplate };
+  return { ...dataWithoutRubric, rubricTemplate };
 };
 
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>

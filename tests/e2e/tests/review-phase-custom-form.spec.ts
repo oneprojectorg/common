@@ -8,6 +8,7 @@ import {
   createReviewScenario,
   getSeededTemplate,
   grantInstanceReviewerRole,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import { customFormSubmissions, processInstances } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
@@ -105,14 +106,12 @@ test.describe('Review phase custom form', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const author = {
       profileId: org.organizationProfile.id,

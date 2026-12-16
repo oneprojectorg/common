@@ -85,7 +85,6 @@ const detailInstanceData = z
     templateName: z.string().optional(),
     templateVersion: z.string().optional(),
     proposalTemplate: z.unknown().optional(),
-    rubricTemplate: z.unknown().optional(),
   })
   .partial();
 
@@ -166,7 +165,9 @@ export const getDecisionInstanceRouter = router({
           isPrivate: instanceData.config?.isPrivate ?? false,
           hideBudget: instanceData.config?.hideBudget ?? false,
           hasProposalTemplate: instanceData.proposalTemplate != null,
-          hasRubric: instanceData.rubricTemplate != null,
+          hasRubric: resolved.phases.some(
+            (phase) => phase.rubricTemplate !== undefined,
+          ),
           // Unset resolves to on (getPhaseReviewSettings); display must match.
           reviewsAllowRevisions:
             instanceData.config?.reviewsAllowRevisions ?? true,

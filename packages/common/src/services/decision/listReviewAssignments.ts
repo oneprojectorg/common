@@ -406,10 +406,7 @@ export async function listAssignmentsForReviewer({
       },
       // From the assignment's own phase, each of which can carry a rubric.
       rubricTemplate: getPhaseRubricTemplate(
-        {
-          rubricTemplate: instance.instanceData.rubricTemplate,
-          phases: instance.phases,
-        },
+        { phases: instance.phases },
         assignment.phaseId,
       ),
       review,

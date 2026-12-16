@@ -315,8 +315,7 @@ export const instancePhaseDataEncoder = z.object({
   selectionPipeline: selectionPipelineEncoder.optional(),
   settingsSchema: jsonSchemaEncoder.optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
-  // Phase-specific rubric; resolve via getPhaseRubricTemplate (instance-level
-  // rubricTemplate is the fallback)
+  // The rubric of the phase's review link; resolve via getPhaseRubricTemplate.
   rubricTemplate: rubricTemplateSchema.optional(),
   // Absent means the phase is open to every participant.
   inviteOnly: z.boolean().optional(),
@@ -745,8 +744,6 @@ export const updateDecisionInstanceInputSchema = z.object({
   phases: z.array(instancePhaseDataInputEncoder).optional(),
   /** Proposal template (JSON Schema) */
   proposalTemplate: jsonSchemaEncoder.optional(),
-  /** Rubric template (JSON Schema defining evaluation criteria) */
-  rubricTemplate: rubricTemplateSchema.optional(),
   /** Where the develop placeholder sits; `null` removes it. Absent keeps it as stored. */
   developPlaceholder: developPlaceholderSchema.nullable().optional(),
 });

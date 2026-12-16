@@ -23,37 +23,30 @@ describe('isPhaseReady', () => {
     expect(
       isPhaseReady({
         phase: { ...dated, endDate: undefined },
-        decision: {},
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
         phase: { ...dated, startDate: null },
-        decision: {},
         proposalForm: null,
       }),
     ).toBe(false);
-    expect(
-      isPhaseReady({ phase: dated, decision: {}, proposalForm: null }),
-    ).toBe(true);
+    expect(isPhaseReady({ phase: dated, proposalForm: null })).toBe(true);
   });
 
   it('needs a valid form on a phase that collects or develops proposals', () => {
     for (const proposals of [{ submit: true }, { develop: true }]) {
       const phase = { ...dated, rules: { proposals } };
 
-      expect(isPhaseReady({ phase, decision: {}, proposalForm: null })).toBe(
-        false,
-      );
+      expect(isPhaseReady({ phase, proposalForm: null })).toBe(false);
       expect(
         isPhaseReady({
           phase,
-          decision: {},
           proposalForm: { ...proposalForm, required: [] },
         }),
       ).toBe(false);
-      expect(isPhaseReady({ phase, decision: {}, proposalForm })).toBe(true);
+      expect(isPhaseReady({ phase, proposalForm })).toBe(true);
     }
   });
 
@@ -61,48 +54,24 @@ describe('isPhaseReady', () => {
     expect(
       isPhaseReady({
         phase: { ...dated, rules: { voting: { submit: true } } },
-        decision: {},
         proposalForm: null,
       }),
     ).toBe(true);
   });
 
-  it('needs a criterion on a review phase', () => {
+  it("needs a criterion in a review phase's own rubric", () => {
     const reviewing = { ...dated, rules: { reviews: { submit: true } } };
 
-    expect(isPhaseReady({ phase: reviewing, decision: {}, proposalForm })).toBe(
-      false,
-    );
-    expect(
-      isPhaseReady({
-        phase: reviewing,
-        decision: { rubricTemplate: emptyRubric },
-        proposalForm: null,
-      }),
-    ).toBe(false);
-    expect(
-      isPhaseReady({
-        phase: reviewing,
-        decision: { rubricTemplate: rubric },
-        proposalForm: null,
-      }),
-    ).toBe(true);
-  });
-
-  it("takes a review phase's own rubric over the decision's", () => {
-    const reviewing = { ...dated, rules: { reviews: { submit: true } } };
-
+    expect(isPhaseReady({ phase: reviewing, proposalForm })).toBe(false);
     expect(
       isPhaseReady({
         phase: { ...reviewing, rubricTemplate: emptyRubric },
-        decision: { rubricTemplate: rubric },
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
         phase: { ...reviewing, rubricTemplate: rubric },
-        decision: {},
         proposalForm: null,
       }),
     ).toBe(true);
@@ -116,15 +85,13 @@ describe('isPhaseReady', () => {
 
     expect(
       isPhaseReady({
-        phase: both,
-        decision: { rubricTemplate: rubric },
+        phase: { ...both, rubricTemplate: rubric },
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
-        phase: both,
-        decision: { rubricTemplate: rubric },
+        phase: { ...both, rubricTemplate: rubric },
         proposalForm,
       }),
     ).toBe(true);

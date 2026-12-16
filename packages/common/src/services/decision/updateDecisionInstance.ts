@@ -1,8 +1,4 @@
-import {
-  trackAdminSetProcess,
-  trackAdminSetRubric,
-  trackProcessLaunched,
-} from '@op/analytics';
+import { trackAdminSetProcess, trackProcessLaunched } from '@op/analytics';
 import { type TransactionType, db, eq } from '@op/db/client';
 import {
   type ProcessInstance,
@@ -58,7 +54,6 @@ import type {
   PhaseOverride,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
-import type { RubricTemplateSchema } from './types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 import { hasAboutText } from './utils/aboutText';
 import { isDecisionComplete } from './utils/decisionCompletion';
@@ -77,7 +72,6 @@ export const updateDecisionInstance = async ({
   overview,
   phases,
   proposalTemplate,
-  rubricTemplate,
   developPlaceholder,
   user,
 }: {
@@ -94,8 +88,6 @@ export const updateDecisionInstance = async ({
   phases?: PhaseOverride[];
   /** Proposal template (JSON Schema) */
   proposalTemplate?: Record<string, unknown>;
-  /** Rubric template (JSON Schema defining evaluation criteria) */
-  rubricTemplate?: RubricTemplateSchema;
   /** Where the develop placeholder sits; `null` removes it. Omit to keep it as stored. */
   developPlaceholder?: DevelopPlaceholder | null;
   user: User;
@@ -123,7 +115,9 @@ export const updateDecisionInstance = async ({
     permissions: { decisions: permission.ADMIN },
   });
 
-  assertValidTemplates({ proposalTemplate, rubricTemplate });
+  if (proposalTemplate !== undefined) {
+    schemaValidator.validateJsonSchema(proposalTemplate);
+  }
 
   // Build update data
   const updateData: Record<string, unknown> = {};
@@ -156,7 +150,6 @@ export const updateDecisionInstance = async ({
     overview,
     phases,
     proposalTemplate,
-    rubricTemplate,
   };
 
   if (config !== undefined) {
@@ -339,10 +332,6 @@ export const updateDecisionInstance = async ({
     );
   }
 
-  if (rubricTemplate !== undefined) {
-    waitUntil(trackAdminSetRubric(user.id, instanceId));
-  }
-
   return {
     profile,
     // The rows this save left, so the caller can skip reading them again.
@@ -360,22 +349,6 @@ function getStoredOverviewBody(
   }
   const { body } = instanceData.overview;
   return typeof body === 'string' || isRecord(body) ? body : undefined;
-}
-
-function assertValidTemplates({
-  proposalTemplate,
-  rubricTemplate,
-}: {
-  proposalTemplate?: Record<string, unknown>;
-  rubricTemplate?: RubricTemplateSchema;
-}) {
-  if (proposalTemplate !== undefined) {
-    schemaValidator.validateJsonSchema(proposalTemplate);
-  }
-
-  if (rubricTemplate !== undefined) {
-    schemaValidator.validateJsonSchema(rubricTemplate);
-  }
 }
 
 async function updateDecisionProfile({

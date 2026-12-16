@@ -115,7 +115,6 @@ const timeline = (isEditing: boolean) => (
       canManage
       currentStateId={null}
       hasStarted={false}
-      templates={{}}
       isEditing={isEditing}
       reorder={{ instanceId: 'instance-1', isDraft: true }}
     />
@@ -204,7 +203,6 @@ describe('ProcessAdminPhaseTimeline saving a reorder', () => {
           processInstanceId="instance-1"
           currentStateId="collect"
           hasStarted
-          templates={{}}
           isEditing={isEditing}
           canAdvance
           canManage

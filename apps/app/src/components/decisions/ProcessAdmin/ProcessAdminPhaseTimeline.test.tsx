@@ -134,7 +134,6 @@ const renderTimeline = ({
         processInstanceId="instance-1"
         currentStateId={null}
         hasStarted
-        templates={{}}
         canManage
         {...props}
       />

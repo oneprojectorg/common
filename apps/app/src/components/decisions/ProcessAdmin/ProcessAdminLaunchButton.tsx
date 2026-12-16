@@ -148,7 +148,6 @@ function getLaunchBlocker({
   if (
     !isPhaseReady({
       phase: firstPhase,
-      decision: instanceData,
       proposalForm: proposalForms.get(firstPhase.phaseId),
     })
   ) {
