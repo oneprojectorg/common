@@ -200,7 +200,7 @@ interface CustomFieldColumn {
  * `const`, not its display title); money/location values render as
  * readable text; anything else falls back to a JSON dump.
  */
-export function formatCustomFieldValue(
+function formatCustomFieldValue(
   value: unknown,
   schema: XFormatPropertySchema | undefined,
 ): string {

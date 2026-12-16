@@ -1,5 +1,5 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
-import { type RubricTemplateSchema, parseProposalData } from '@op/common';
+import { type FormJsonSchema, parseProposalData } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestReviewsDataManager,
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { uploadProposalAttachmentForTest } from '../../../test/helpers/proposalAttachmentTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
-const rubric: RubricTemplateSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   properties: {
     feasible: {
@@ -197,28 +197,33 @@ describe.concurrent('listProposalsWithContent', () => {
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
-  it('gives a developed proposal its sources with content, and each source its submitted review answers, only when asked', async ({
+  it('gives a developed proposal its sources with content, and each source its submitted reviews with their form, only when asked', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
     const processInstanceId = context.instance.instance.id;
-    await testData.setPhaseRubricTemplate(processInstanceId, 'review', rubric);
+    await testData.setPhaseRubricForm(
+      processInstanceId,
+      'review',
+      reviewFormSchema,
+    );
 
     const [{ proposal: developed }, { proposal: source, assignment }] =
       await Promise.all([
         testData.createReviewAssignment({ context, title: 'Developed' }),
         testData.createReviewAssignment({ context, title: 'Source' }),
       ]);
-    await createProposalReview({
+    const review = await createProposalReview({
       assignmentId: assignment.id,
       state: ProposalReviewState.SUBMITTED,
       submittedAt: new Date().toISOString(),
       reviewData: {
         answers: { feasible: 'yes', topic: 'Parks' },
-        rationales: {},
+        rationales: { feasible: 'Costs are clear' },
       },
+      overallComment: 'Well scoped',
     });
     await testData.createDevelopedEdge({
       context,
@@ -262,15 +267,19 @@ describe.concurrent('listProposalsWithContent', () => {
       },
     ]);
 
-    expect(
-      withReviews.items[0]?.sources?.[0]?.reviews?.map(
-        ({ answers }) => answers,
-      ),
-    ).toEqual([
-      [
-        { question: 'Feasible', answer: 'Yes' },
-        { question: 'Topic', answer: 'Parks' },
-      ],
+    expect(withReviews.items[0]?.sources?.[0]?.reviews).toEqual([
+      {
+        phaseName: 'Review & Shortlist',
+        reviewFormSchema,
+        review: expect.objectContaining({
+          id: review.id,
+          reviewData: {
+            answers: { feasible: 'yes', topic: 'Parks' },
+            rationales: { feasible: 'Costs are clear' },
+          },
+          overallComment: 'Well scoped',
+        }),
+      },
     ]);
   });
 });
