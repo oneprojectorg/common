@@ -14,6 +14,10 @@ import { db } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import {
+  setStaleInstanceRubric,
+  setStalePhaseRubric,
+} from '../../../test/helpers/formSchemaTestUtils';
 import { loadPhaseRows } from '../../../test/helpers/phaseTestUtils';
 import {
   createIsolatedSession,
@@ -24,17 +28,16 @@ import { createCallerFactory } from '../../../trpcFactory';
 const createCaller = createCallerFactory(appRouter);
 
 /**
- * Per-phase rubric templates: two back-to-back review phases where the
- * feasibility phase carries its own rubric (phase-level field) while the
- * community phase falls back to the instance-level rubric. Covers assignment
- * context resolution, phase-scoped aggregates, submit/edit validation, and
- * the instance-level fallback.
+ * Per-phase rubric templates: two back-to-back review phases, each with its
+ * own review form. Covers assignment context resolution, phase-scoped
+ * aggregates, submit/edit validation, and a phase whose rubric is stored
+ * only in data, which reads none.
  */
 
 const FEASIBILITY_PHASE = 'feasibility';
 const COMMUNITY_PHASE = 'community';
 
-/** Instance-level rubric — what the community (current) phase reviews against. */
+/** What the community (current) phase reviews against; every phase starts with it. */
 const instanceRubric: RubricTemplateSchema = {
   type: 'object',
   'x-field-order': ['impact', 'feasibility', OVERALL_RECOMMENDATION_KEY],
@@ -134,8 +137,8 @@ function seedMockCollab(proposal: { proposalData: unknown }) {
 }
 
 /**
- * Instance on the community phase: instance-level rubric set, feasibility
- * phase carrying its own rubric override.
+ * Instance on the community phase: every phase has the instance rubric,
+ * except the feasibility phase, which has its own.
  */
 async function createTwoRubricContext(testData: TestReviewsDataManager) {
   const context = await testData.createContext({
@@ -143,7 +146,7 @@ async function createTwoRubricContext(testData: TestReviewsDataManager) {
   });
   const instanceId = context.instance.instance.id;
   await testData.setRubricTemplate(context, instanceRubric);
-  await testData.setPhaseRubricTemplate(
+  await testData.setPhaseRubricForm(
     instanceId,
     FEASIBILITY_PHASE,
     feasibilityRubric,
@@ -314,7 +317,6 @@ describe.concurrent('per-phase rubric templates', () => {
     const communityResult = await communityCaller.decision.getReviewAssignment({
       assignmentId: communityAssignment.id,
     });
-    // No phase-level rubric on the community phase → instance-level fallback.
     expect(communityResult.rubricTemplate).toMatchObject({
       properties: { impact: { title: 'Impact' } },
     });
@@ -434,7 +436,7 @@ describe.concurrent('per-phase rubric templates', () => {
     expect(feasibilityResult.reviews).toHaveLength(1);
     expect(feasibilityResult.reviews[0]!.score).toBe(3);
 
-    // Community phase: instance-level fallback, score = impact + feasibility.
+    // Community phase: score = impact + feasibility.
     const communityResult =
       await adminCaller.decision.getProposalWithReviewAggregates({
         processInstanceId: instanceId,
@@ -448,8 +450,7 @@ describe.concurrent('per-phase rubric templates', () => {
     expect(communityResult.reviews[0]!.overallRecommendation).toBe('yes');
 
     // Admin omitting phaseId defaults to the current (community) phase:
-    // its rubric (instance fallback) and only its review — never a blend
-    // across phases.
+    // its rubric and only its review — never a blend across phases.
     const defaultPhaseResult =
       await adminCaller.decision.getProposalWithReviewAggregates({
         processInstanceId: instanceId,
@@ -490,7 +491,7 @@ describe.concurrent('per-phase rubric templates', () => {
       properties: { viability: { title: 'Viability' } },
     });
 
-    // Effective phase defaults to the current (community) phase → fallback.
+    // Effective phase defaults to the current (community) phase.
     const currentPhaseList =
       await adminCaller.decision.listWithReviewAggregates({
         processInstanceId: instanceId,
@@ -575,7 +576,7 @@ describe.concurrent('per-phase rubric templates', () => {
     expect(updated.reviewData.answers).toEqual({ viability: 3 });
   });
 
-  it('uses the instance rubric for every phase when none carries its own', async ({
+  it('reads no rubric for a phase whose rubric is stored only in its data or the instance data', async ({
     task,
     onTestFinished,
   }) => {
@@ -584,34 +585,30 @@ describe.concurrent('per-phase rubric templates', () => {
       processSchema: twoReviewPhaseSchema,
     });
     const instanceId = context.instance.instance.id;
-    await testData.setRubricTemplate(context, instanceRubric);
-    await testData.setCurrentPhase(instanceId, COMMUNITY_PHASE);
+    await setStaleInstanceRubric({
+      instanceId,
+      rubricTemplate: instanceRubric,
+    });
+    await setStalePhaseRubric({
+      instanceId,
+      phaseId: FEASIBILITY_PHASE,
+      rubricTemplate: feasibilityRubric,
+    });
+    await testData.setCurrentPhase(instanceId, FEASIBILITY_PHASE);
 
     const scenario = await testData.createReviewAssignment({
       context,
-      title: 'Instance-level fallback parity',
+      title: 'Rubric stored only in data',
       phaseId: FEASIBILITY_PHASE,
     });
-    await createProposalReview({
-      assignmentId: scenario.assignment.id,
-      state: ProposalReviewState.SUBMITTED,
-      reviewData: {
-        answers: { impact: 7, feasibility: 4 },
-        rationales: {},
-      },
-      submittedAt: new Date().toISOString(),
-    });
-
     seedMockCollab(scenario.proposal);
     const reviewerCaller = await createAuthenticatedCaller(
       scenario.reviewer.email,
     );
-    const assignmentResult = await reviewerCaller.decision.getReviewAssignment({
+    const assignment = await reviewerCaller.decision.getReviewAssignment({
       assignmentId: scenario.assignment.id,
     });
-    expect(assignmentResult.rubricTemplate).toMatchObject({
-      properties: { impact: { title: 'Impact' } },
-    });
+    expect(assignment.rubricTemplate).toBeNull();
 
     const adminCaller = await createAuthenticatedCaller(
       context.defaultReviewer.email,
@@ -622,9 +619,12 @@ describe.concurrent('per-phase rubric templates', () => {
         proposalId: scenario.proposal.id,
         phaseId: FEASIBILITY_PHASE,
       });
-    expect(aggregates.rubricTemplate).toMatchObject({
-      properties: { impact: { title: 'Impact' } },
+    expect(aggregates.rubricTemplate).toBeNull();
+    const forms = await adminCaller.decision.getPhaseFormSchemas({
+      processInstanceId: instanceId,
+      phaseId: FEASIBILITY_PHASE,
+      type: 'review',
     });
-    expect(aggregates.aggregates.averageScore).toBe(11);
+    expect(forms.formSchemas).toEqual([]);
   });
 });

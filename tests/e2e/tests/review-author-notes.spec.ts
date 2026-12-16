@@ -10,6 +10,7 @@ import {
   getSeededTemplate,
   grantInstanceReviewerRole,
   reviseProposal,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import {
   ProposalReviewAssignmentStatus,
@@ -108,14 +109,12 @@ test.describe('Review — author notes accordion', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { user: author } = await createInstanceMember({
       supabaseAdmin,

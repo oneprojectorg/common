@@ -11,6 +11,7 @@ import {
   createRevisionRequest,
   getSeededTemplate,
   reviseProposal,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import {
   ProposalReviewRequestState,
@@ -173,17 +174,15 @@ test.describe('Review Summary page', () => {
       schema: REVIEW_SCHEMA,
     });
 
-    // Inject rubricTemplate and put the instance in the review phase.
+    // Put the instance in the review phase and give the phases a rubric.
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     // Four reviewers — two "Yes" voters, one "Maybe", one unsubmitted (no
     // review row, just an assignment).
@@ -423,14 +422,12 @@ test.describe('Review Summary page', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     // Reviewer == the org admin: the proposal-keyed URL resolves to Review
     // Progress for them, so this panel is their only way to their own form.
@@ -650,14 +647,12 @@ test.describe('Review Summary page', () => {
     // would find nothing and the row would render unlabelled.
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'results',
-      })
+      .set({ currentStateId: 'results' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { proposal, assignment } = await createReviewScenario({
       instance: { id: instance.instance.id },
@@ -730,14 +725,12 @@ test.describe('Review Summary page', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { proposal } = await createReviewScenario({
       instance: { id: instance.instance.id },
@@ -804,14 +797,12 @@ test.describe('Review Summary page', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { user: reviewer } = await createInstanceMember({
       supabaseAdmin,

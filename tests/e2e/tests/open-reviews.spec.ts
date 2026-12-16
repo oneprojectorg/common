@@ -10,6 +10,7 @@ import {
   createReviewScenario,
   getSeededTemplate,
   grantInstanceReviewerRole,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import {
   ProcessStatus,
@@ -306,19 +307,17 @@ test.describe('Open Reviews', () => {
       schema: makeReviewSchema(true),
     });
 
-    // Inject the rubric and move the instance into the (open) review phase.
+    // Move the instance into the (open) review phase and add the rubric.
     // The aggregates gate checks the instance's CURRENT phase, so this must be
     // 'review'.
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     // Two reviewers, each a member + granted the Reviewer role (READ + REVIEW).
     const { user: reviewerA } = await createInstanceMember({
@@ -506,14 +505,12 @@ test.describe('Open Reviews', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { user: reviewer } = await createInstanceMember({
       supabaseAdmin,

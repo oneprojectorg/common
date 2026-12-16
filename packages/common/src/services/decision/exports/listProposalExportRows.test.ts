@@ -75,8 +75,8 @@ describe.concurrent('listProposalExportRows', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
     const instanceId = context.instance.instance.id;
-    await testData.setPhaseRubricTemplate(instanceId, 'review', rubric);
-    await testData.setPhaseRubricTemplate(instanceId, 'voting', rubric);
+    await testData.setPhaseRubricForm(instanceId, 'review', rubric);
+    await testData.setPhaseRubricForm(instanceId, 'voting', rubric);
 
     const createWithReview = async ({
       phaseId,

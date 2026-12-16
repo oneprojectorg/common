@@ -648,24 +648,6 @@ export async function trackAdminGaveRoles(
 }
 
 /**
- * Track when an admin saves a review rubric for a decision process
- */
-export async function trackAdminSetRubric(
-  userId: string,
-  processId: string,
-  additionalProps?: Record<string, any>,
-): Promise<void> {
-  await trackEventWithContext(
-    userId,
-    'admin_set_rubric',
-    getDecisionCommonProperties({
-      decisionInstanceId: processId,
-      additionalProps,
-    }),
-  );
-}
-
-/**
  * Track when a user invites others to the platform / organization
  */
 export async function trackUserInvited(

@@ -2,7 +2,6 @@ import {
   CURRENT_PHASE_UNDELETABLE,
   type DecisionInstanceData,
   MAX_PHASES_PER_DECISION,
-  type RubricTemplateSchema,
   ValidationError,
   getPhases,
   updateDecisionInstance,
@@ -1769,7 +1768,7 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(afterData.proposalTemplate).toEqual(beforeData.proposalTemplate);
   });
 
-  it('should accept and persist a valid rubricTemplate', async ({
+  it('stores no instance-level rubric when one is sent', async ({
     task,
     onTestFinished,
   }) => {
@@ -1784,151 +1783,21 @@ describe.concurrent('updateDecisionInstance', () => {
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    const validRubricTemplate: RubricTemplateSchema = {
-      type: 'object',
-      'x-field-order': [
-        'innovation',
-        'feasibility',
-        'communityImpact',
-        'overallComments',
-      ],
-      properties: {
-        innovation: {
-          type: 'integer',
-          title: 'Innovation',
-          description: 'How innovative is the proposal?',
-          'x-format': 'dropdown',
-          minimum: 1,
-          maximum: 5,
-          oneOf: [
-            { const: 1, title: 'Poor' },
-            { const: 2, title: 'Below Average' },
-            { const: 3, title: 'Average' },
-            { const: 4, title: 'Good' },
-            { const: 5, title: 'Excellent' },
-          ],
-        },
-        feasibility: {
-          type: 'integer',
-          title: 'Feasibility',
-          description: 'How feasible is the proposal to implement?',
-          'x-format': 'dropdown',
-          minimum: 1,
-          maximum: 5,
-          oneOf: [
-            { const: 1, title: 'Poor' },
-            { const: 2, title: 'Below Average' },
-            { const: 3, title: 'Average' },
-            { const: 4, title: 'Good' },
-            { const: 5, title: 'Excellent' },
-          ],
-        },
-        communityImpact: {
-          type: 'integer',
-          title: 'Community Impact',
-          description: 'What is the expected impact on the community?',
-          'x-format': 'dropdown',
-          minimum: 1,
-          maximum: 5,
-          oneOf: [
-            { const: 1, title: 'Poor' },
-            { const: 2, title: 'Below Average' },
-            { const: 3, title: 'Average' },
-            { const: 4, title: 'Good' },
-            { const: 5, title: 'Excellent' },
-          ],
-        },
-        overallComments: {
-          type: 'string',
-          title: 'Overall Comments',
-          description: 'Provide detailed feedback for the proposer.',
-          'x-format': 'long-text',
-        },
-      },
-      required: ['innovation', 'feasibility', 'communityImpact'],
-    };
-
-    const result = await caller.decision.updateDecisionInstance({
+    await caller.decision.updateDecisionInstance({
       instanceId: instance.instance.id,
-      rubricTemplate: validRubricTemplate,
+      name: 'Renamed with a rubric',
+      // @ts-expect-error the input has no rubricTemplate
+      rubricTemplate: {
+        type: 'object',
+        properties: { impact: { type: 'integer', title: 'Impact' } },
+      },
     });
 
-    expect(result.processInstance.id).toBe(instance.instance.id);
-
-    const dbInstance = await db.query.processInstances.findFirst({
-      where: { id: instance.instance.id },
-    });
-
-    const instanceData = dbInstance!.instanceData as DecisionInstanceData;
-    expect(instanceData.rubricTemplate).toBeDefined();
-    expect(instanceData.rubricTemplate).toMatchObject({
-      'x-field-order': [
-        'innovation',
-        'feasibility',
-        'communityImpact',
-        'overallComments',
-      ],
-      required: ['innovation', 'feasibility', 'communityImpact'],
-    });
-    expect(
-      (instanceData.rubricTemplate?.properties as Record<string, unknown>)
-        ?.innovation,
-    ).toMatchObject({
-      type: 'integer',
-      'x-format': 'dropdown',
-      minimum: 1,
-      maximum: 5,
-      oneOf: [
-        { const: 1, title: 'Poor' },
-        { const: 2, title: 'Below Average' },
-        { const: 3, title: 'Average' },
-        { const: 4, title: 'Good' },
-        { const: 5, title: 'Excellent' },
-      ],
-    });
-    expect(
-      (instanceData.rubricTemplate?.properties as Record<string, unknown>)
-        ?.overallComments,
-    ).toMatchObject({ 'x-format': 'long-text' });
-  });
-
-  it('should reject an invalid rubricTemplate and not persist it', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-    });
-
-    const instance = setup.instance;
-
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-
-    const beforeInstance = await db.query.processInstances.findFirst({
-      where: { id: instance.instance.id },
-    });
-    const beforeData = beforeInstance!.instanceData as DecisionInstanceData;
-
-    // Invalid: "bogus" is not a valid JSON Schema type
-    await expect(
-      caller.decision.updateDecisionInstance({
-        instanceId: instance.instance.id,
-        // @ts-expect-error testing runtime rejection of invalid JSON Schema type
-        rubricTemplate: { type: 'bogus' },
-      }),
-    ).rejects.toMatchObject({
-      cause: { name: 'ValidationError' },
-    });
-
-    // Verify nothing was persisted
     const afterInstance = await db.query.processInstances.findFirst({
       where: { id: instance.instance.id },
     });
-    const afterData = afterInstance!.instanceData as DecisionInstanceData;
-    expect(afterData.rubricTemplate).toEqual(beforeData.rubricTemplate);
+    expect(afterInstance?.name).toBe('Renamed with a rubric');
+    expect(afterInstance?.instanceData).not.toHaveProperty('rubricTemplate');
   });
 
   it('should update phases on a published instance when some phases have no dates', async ({

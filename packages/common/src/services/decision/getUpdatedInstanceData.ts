@@ -5,14 +5,13 @@ import type {
   PhaseOverride,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
+import type { ProposalTemplateSchema } from './types';
 
 export interface InstanceDataUpdate {
   config?: ProcessConfig;
   overview?: InstanceOverviewUpdate;
   phases?: PhaseOverride[];
   proposalTemplate?: Record<string, unknown>;
-  rubricTemplate?: RubricTemplateSchema;
 }
 
 export interface PhaseEndDateChange {
@@ -27,12 +26,10 @@ export const hasNonPhaseUpdate = ({
   config,
   overview,
   proposalTemplate,
-  rubricTemplate,
 }: InstanceDataUpdate): boolean =>
   config !== undefined ||
   overview !== undefined ||
-  proposalTemplate !== undefined ||
-  rubricTemplate !== undefined;
+  proposalTemplate !== undefined;
 
 export const hasPhaseUpdates = (
   update: InstanceDataUpdate,
@@ -57,7 +54,7 @@ export function getUpdatedInstanceData({
   phases?: PhaseInstanceData[];
   phaseEndDateChanges: PhaseEndDateChange[];
 } {
-  const { config, overview, proposalTemplate, rubricTemplate } = update;
+  const { config, overview, proposalTemplate } = update;
   const phases = hasPhaseUpdates(update) ? update.phases : undefined;
 
   return {
@@ -74,7 +71,6 @@ export function getUpdatedInstanceData({
         ...(proposalTemplate !== undefined && {
           proposalTemplate: proposalTemplate as ProposalTemplateSchema,
         }),
-        ...(rubricTemplate !== undefined && { rubricTemplate }),
       },
     }),
     ...(phases && { phases: mergePhases(existingPhases, phases) }),

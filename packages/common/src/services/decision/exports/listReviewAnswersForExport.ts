@@ -1,6 +1,5 @@
 import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
-import { z } from 'zod';
 
 import { NotFoundError, ValidationError } from '../../../utils';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
@@ -9,7 +8,6 @@ import type { ProposalExportReviewField } from '../schemas/proposalExportReviewF
 import {
   type RubricReviewData,
   rubricReviewDataSchema,
-  rubricTemplateSchema,
 } from '../schemas/reviews';
 import type { RubricTemplateSchema } from '../types';
 import { getPhaseRubricTemplate } from '../utils/phaseTemplates';
@@ -38,10 +36,6 @@ interface ReviewAnswersForExport {
   /** The submitted review answers of each listed proposal. A proposal without one has no key. */
   reviewsByProposalId: Map<string, SubmittedReviewAnswers[]>;
 }
-
-const instanceRubricSchema = z.object({
-  rubricTemplate: rubricTemplateSchema.nullish(),
-});
 
 /**
  * The submitted review answers for the requested rubric fields of the listed
@@ -74,12 +68,11 @@ export const listReviewAnswersForExport = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const { rubricTemplate } = instanceRubricSchema.parse(instance.instanceData);
   const phases = await getPhases({ instance });
 
   const rubricPhases = phases.flatMap((phase): ReviewPhaseForExport[] => {
     const phaseRubricTemplate = getPhaseRubricTemplate(
-      { rubricTemplate: rubricTemplate ?? undefined, phases },
+      { phases },
       phase.phaseId,
     );
     if (!phaseRubricTemplate) {

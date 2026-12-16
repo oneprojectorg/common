@@ -1,6 +1,6 @@
 'use client';
 
-import type { DecisionPhase, InstanceData } from '@op/api/encoders';
+import type { DecisionPhase } from '@op/api/encoders';
 import { type ProcessNoun, isPhaseReady } from '@op/common/client';
 import {
   PhaseCard,
@@ -43,7 +43,6 @@ export function ProcessAdminPhaseTimeline({
   currentStateId,
   hasStarted,
   processInstanceId,
-  templates,
   developPlaceholder,
   developPlaceholderAction,
   isEditing = false,
@@ -57,7 +56,6 @@ export function ProcessAdminPhaseTimeline({
   slug: string;
   phases: DecisionPhase[];
   processInstanceId: string;
-  templates: Pick<InstanceData, 'rubricTemplate'>;
   /** Omit when the process has no develop placeholder. */
   developPlaceholder?: DevelopPlaceholderState | null;
   /** Shown at the end of the placeholder's editing card. Omit for none. */
@@ -142,7 +140,6 @@ export function ProcessAdminPhaseTimeline({
           state === 'upcoming' &&
           !isPhaseReady({
             phase,
-            decision: templates,
             proposalForm: proposalForms.get(phase.phaseId),
           }),
       };

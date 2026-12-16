@@ -34,6 +34,7 @@ export {
   grantInstanceVoterRole,
   likeProposal,
   makeDecisionPublic,
+  setInstanceRubricForms,
   SEEDED_SIMPLE_VOTING_TEMPLATE_NAME,
   SEEDED_TEMPLATE_PROFILE_SLUG,
   TEST_PERMISSION_BITS,

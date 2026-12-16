@@ -3,13 +3,14 @@ import type {
   RubricTemplateSchema,
 } from '@op/common';
 import {
-  type CreateOrganizationResult,
   createDecisionInstance,
   createInstanceMember,
+  type CreateOrganizationResult,
   createReviewAssignment,
   createReviewScenario,
   getSeededTemplate,
   grantInstanceReviewerRole,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import {
   ProposalReviewAssignmentStatus,
@@ -295,14 +296,12 @@ async function setUpSharedRevisionScenario({
 
   await db
     .update(processInstances)
-    .set({
-      instanceData: {
-        ...(instance.instance.instanceData as Record<string, unknown>),
-        rubricTemplate: RUBRIC_TEMPLATE,
-      },
-      currentStateId: 'review',
-    })
+    .set({ currentStateId: 'review' })
     .where(eq(processInstances.id, instance.instance.id));
+  await setInstanceRubricForms({
+    instanceId: instance.instance.id,
+    rubricTemplate: RUBRIC_TEMPLATE,
+  });
 
   const { user: author } = await createInstanceMember({
     supabaseAdmin,

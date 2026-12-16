@@ -16,7 +16,6 @@ import { LaunchProcessModal } from './LaunchProcessModal';
 import { useProcessBuilderAutosave } from './ProcessBuilderAutosaveContext';
 import { ProgressIndicator } from './components/ProgressIndicator';
 import { toOverviewInput, toPhasesInput } from './headlinePatch';
-import { trackRubricSaved } from './rubricAnalytics';
 import { useProcessBuilderStore } from './stores/useProcessBuilderStore';
 import { useNavigationConfig } from './useNavigationConfig';
 import { useProcessNavigation } from './useProcessNavigation';
@@ -77,10 +76,7 @@ export const ProcessBuilderFooter = ({
   const utils = trpc.useUtils();
 
   const updateInstance = trpc.decision.updateDecisionInstance.useMutation({
-    onSuccess: async (data, variables) => {
-      if (variables.rubricTemplate !== undefined) {
-        trackRubricSaved(instanceId);
-      }
+    onSuccess: async (data) => {
       toast.success(t('decisions.processBuilder.saveChangesSuccess'));
       // Clear stale store data so the editor reseeds from fresh server data
       clearInstance(decisionProfileId);
@@ -122,7 +118,6 @@ export const ProcessBuilderFooter = ({
         overview: toOverviewInput(dirtyFields?.overview),
         phases: toPhasesInput(dirtyFields?.phases),
         proposalTemplate: dirtyFields?.proposalTemplate,
-        rubricTemplate: dirtyFields?.rubricTemplate,
         config: dirtyFields?.config,
       });
     }

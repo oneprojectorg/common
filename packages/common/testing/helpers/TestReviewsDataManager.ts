@@ -18,6 +18,7 @@ import {
   invalidateDecisionInstance,
 } from '../../src/services/decision';
 import { phaseIdOf } from '../../src/services/decision/phaseHelpers';
+import { getPhaseFormSchemaId } from '../../src/services/decision/utils/getPhaseFormSchemaId';
 import {
   createInstanceMember as coreCreateInstanceMember,
   grantInstanceReviewerRole,
@@ -306,69 +307,25 @@ export class TestReviewsDataManager {
     await syncPhaseRows(instanceId, phases);
   }
 
-  /** Sets the rubric template on a process instance for review API tests. */
+  /** Gives every phase of the instance that has no rubric yet its own review form with this rubric. */
   async setRubricTemplate(
     context: ReviewAssignmentContext,
     rubricTemplate: RubricTemplateSchema,
   ) {
-    const instanceRecord = await db.query.processInstances.findFirst({
-      where: {
-        id: context.instance.instance.id,
-      },
-    });
-
-    if (!instanceRecord) {
-      throw new Error(
-        `Process instance not found: ${context.instance.instance.id}`,
-      );
+    const instanceId = context.instance.instance.id;
+    const rows = await loadPhaseRows(instanceId);
+    if (rows.length === 0) {
+      throw new Error(`Instance ${instanceId} has no phase rows`);
     }
-
-    const instanceData =
-      instanceRecord.instanceData &&
-      typeof instanceRecord.instanceData === 'object'
-        ? instanceRecord.instanceData
-        : {};
-
-    await db
-      .update(processInstances)
-      .set({
-        instanceData: {
-          ...instanceData,
+    for (const row of rows) {
+      if (getPhaseFormSchemaId({ phase: row, type: 'review' }) === null) {
+        await this.setPhaseRubricForm(
+          instanceId,
+          phaseIdOf(row),
           rubricTemplate,
-        },
-      })
-      .where(eq(processInstances.id, context.instance.instance.id));
-  }
-
-  /** Sets a phase-level rubric template (overrides the instance-level one for that phase). */
-  async setPhaseRubricTemplate(
-    instanceId: string,
-    phaseId: string,
-    rubricTemplate: RubricTemplateSchema,
-  ) {
-    const instanceRecord = await db.query.processInstances.findFirst({
-      where: { id: instanceId },
-    });
-    const instanceData =
-      (instanceRecord?.instanceData as {
-        phases?: Array<{ phaseId: string }>;
-      } | null) ?? {};
-    // Mirror the service posture: an unknown phase is a hard error, not a
-    // silent no-op. Throws NotFoundError, exactly like production reads.
-    assertInstancePhase({ instance: { instanceData }, phaseId });
-    const phases = (instanceData.phases ?? []).map((p) =>
-      p.phaseId === phaseId ? { ...p, rubricTemplate } : p,
-    );
-    await db
-      .update(processInstances)
-      .set({
-        instanceData: {
-          ...instanceData,
-          phases,
-        },
-      })
-      .where(eq(processInstances.id, instanceId));
-    await syncPhaseRows(instanceId, phases);
+        );
+      }
+    }
   }
 
   /** Saves a phase rubric as a form row and a `review` link that replaces the current one. Returns the form row id. */

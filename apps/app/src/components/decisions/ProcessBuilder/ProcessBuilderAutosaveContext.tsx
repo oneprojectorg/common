@@ -16,7 +16,6 @@ import {
 import { useTranslations } from '@/lib/i18n';
 
 import { toOverviewInput, toPhasesInput } from './headlinePatch';
-import { trackRubricSaved } from './rubricAnalytics';
 import {
   type ProcessBuilderInstanceData,
   type SaveStatus,
@@ -128,10 +127,7 @@ export function ProcessBuilderAutosaveProvider({
 
   const debouncedSaveRef = useRef<() => boolean>(null);
   const updateInstance = trpc.decision.updateDecisionInstance.useMutation({
-    onSuccess: (_data, variables) => {
-      if (variables.rubricTemplate !== undefined) {
-        trackRubricSaved(instanceId);
-      }
+    onSuccess: () => {
       markSaved(decisionProfileId);
     },
     onError: (error) => {

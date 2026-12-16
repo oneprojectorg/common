@@ -189,7 +189,6 @@ function ProcessAdminOverviewSuspense({
                 instance={instance}
                 phases={instance.phases}
                 currentStateId={instance.currentStateId}
-                templates={instance.instanceData}
                 developPlaceholder={getInstanceDevelopPlaceholder(instance)}
                 isOpen={isOpen}
                 status={status}
@@ -224,7 +223,6 @@ function ProcessAdminPhaseRail({
   instance,
   phases,
   currentStateId,
-  templates,
   developPlaceholder,
   isOpen,
   status,
@@ -232,7 +230,7 @@ function ProcessAdminPhaseRail({
   isLaunching,
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
-  'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
+  'slug' | 'phases' | 'currentStateId' | 'developPlaceholder'
 > & {
   instance: Pick<ProcessInstance, 'id'>;
   isOpen: boolean;
@@ -323,7 +321,6 @@ function ProcessAdminPhaseRail({
                 phases={phases}
                 processInstanceId={instanceId}
                 currentStateId={currentStateId}
-                templates={templates}
                 developPlaceholder={developPlaceholder}
                 developPlaceholderAction={
                   <DevelopPlaceholderLearnMore

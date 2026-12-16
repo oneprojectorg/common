@@ -32,14 +32,12 @@ export function resolvePhaseTemplate<
 }
 
 /**
- * The rubric template in effect for `phaseId`: the phase's own
- * `rubricTemplate` when set, else the instance-level one, else null. Every
- * review read/write path resolves its rubric through here — reviews are
- * always interpreted against the rubric of the phase they belong to.
+ * The rubric of `phaseId`, which the phase loader fills from the phase's
+ * `review` link, else null. There is no instance-level rubric. Every review
+ * read/write path resolves its rubric through here.
  */
 export function getPhaseRubricTemplate(
   source: {
-    rubricTemplate?: RubricTemplateSchema;
     phases?: ReadonlyArray<{
       phaseId: string;
       rubricTemplate?: RubricTemplateSchema;
@@ -51,6 +49,6 @@ export function getPhaseRubricTemplate(
     source,
     phaseId,
     (phase) => phase.rubricTemplate,
-    source.rubricTemplate,
+    undefined,
   );
 }

@@ -14,7 +14,6 @@ import {
   processInstances,
   users,
 } from '@op/db/schema';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -24,6 +23,7 @@ import {
   instanceTemplate,
   loadPhaseFormLinks,
   setStalePhaseFormKey,
+  setStaleInstanceRubric,
   setStalePhaseRubric,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
@@ -330,24 +330,11 @@ describe.concurrent('duplicateInstance', () => {
     });
 
     it.for([
-      {
-        label: 'a form row, with phases included',
-        source: 'row' as const,
-        excluded: {},
-      },
-      {
-        label: 'a form row, with phases not included',
-        source: 'row' as const,
-        excluded: { phases: false },
-      },
-      {
-        label: 'the phase data only',
-        source: 'blob' as const,
-        excluded: {},
-      },
+      { label: 'with phases included', excluded: {} },
+      { label: 'with phases not included', excluded: { phases: false } },
     ])(
-      "copies a phase rubric the source holds in $label into a form row and review link of the copy's own, and leaves the source alone",
-      async ({ source, excluded }, { task, onTestFinished }) => {
+      "copies a phase rubric form, $label, into a form row and review link of the copy's own, and leaves the source alone",
+      async ({ excluded }, { task, onTestFinished }) => {
         const { created, caller, testData } = await setupSourceWithForms(
           task,
           onTestFinished,
@@ -357,18 +344,10 @@ describe.concurrent('duplicateInstance', () => {
         if (!sourceFirst) {
           throw new Error('The source has no phase rows');
         }
-        if (source === 'row') {
-          await caller.decision.updatePhase({
-            phaseId: sourceFirst.id,
-            data: { formSchemas: [{ type: 'review', schema: PHASE_RUBRIC }] },
-          });
-        } else {
-          await setStalePhaseRubric({
-            instanceId,
-            phaseId: sourceFirst.data.phaseId ?? sourceFirst.slug,
-            rubricTemplate: PHASE_RUBRIC,
-          });
-        }
+        await caller.decision.updatePhase({
+          phaseId: sourceFirst.id,
+          data: { formSchemas: [{ type: 'review', schema: PHASE_RUBRIC }] },
+        });
         const sourceForms = await loadForms(instanceId);
         const sourceLinks = await loadPhaseFormLinks(sourceFirst.id);
 
@@ -446,11 +425,11 @@ describe.concurrent('duplicateInstance', () => {
       ).toEqual([]);
     });
 
-    it('refuses to copy a phase rubric the loader could not read back, and creates no decision', async ({
+    it('gives the copy no rubric for a source phase whose rubric is stored only in its data', async ({
       task,
       onTestFinished,
     }) => {
-      const { created, caller } = await setupSourceWithForms(
+      const { created, caller, testData } = await setupSourceWithForms(
         task,
         onTestFinished,
       );
@@ -459,27 +438,29 @@ describe.concurrent('duplicateInstance', () => {
       if (!sourceFirst) {
         throw new Error('The source has no phase rows');
       }
+      // A shape the loader would refuse proves the stored rubric is never read.
       await setStalePhaseRubric({
         instanceId,
         phaseId: sourceFirst.data.phaseId ?? sourceFirst.slug,
         rubricTemplate: { ...PHASE_RUBRIC, 'x-field-order': null },
       });
-      const name = `Duplicate of ${created.name} ${randomUUID()}`;
 
-      await expect(
-        caller.decision.duplicateInstance({
-          instanceId,
-          name,
-          include: ALL_INCLUDED,
-        }),
-      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+      const duplicate = await caller.decision.duplicateInstance({
+        instanceId,
+        name: `Duplicate of ${created.name}`,
+        include: ALL_INCLUDED,
+      });
+      testData.trackProfileForCleanup(duplicate.id);
 
+      const rows = await loadPhaseRows(duplicate.processInstance.id);
       expect(
-        await db.query.processInstances.findMany({
-          where: { name },
-          columns: { id: true },
-        }),
+        rows.flatMap(({ formSchemas }) =>
+          formSchemas.filter(({ type }) => type === 'review'),
+        ),
       ).toEqual([]);
+      expect(rows.map(({ data }) => data.rubricTemplate)).toEqual(
+        rows.map(() => undefined),
+      );
     });
 
     it('gives no form to the copy of a source phase row that holds only a leftover pointer', async ({
@@ -1012,7 +993,7 @@ describe.concurrent('duplicateInstance', () => {
       required: ['impact', 'feasibility'],
     };
 
-    await caller.decision.updateDecisionInstance({
+    await setStaleInstanceRubric({
       instanceId: source.processInstance.id,
       rubricTemplate: rubric,
     });
@@ -1044,7 +1025,7 @@ describe.concurrent('duplicateInstance', () => {
       task.id,
     );
 
-    await caller.decision.updateDecisionInstance({
+    await setStaleInstanceRubric({
       instanceId: source.processInstance.id,
       rubricTemplate: {
         type: 'object',
@@ -1453,16 +1434,11 @@ describe.concurrent('duplicateInstance', () => {
         type: 'object',
         properties: { title: { type: 'string', title: 'Title' } },
       },
-      rubricTemplate: {
-        type: 'object',
-        properties: {
-          impact: { type: 'integer', title: 'Impact', maximum: 5 },
-        },
-      },
     });
 
-    // `fieldValues` has no update endpoint and `heroImage` is deliberately
-    // rejected by the generic update, so seed both straight onto the row.
+    // `fieldValues` and `rubricTemplate` have no update endpoint and
+    // `heroImage` is deliberately rejected by the generic update, so seed
+    // them straight onto the row.
     const seeded = await db.query.processInstances.findFirst({
       where: { id: source.processInstance.id },
     });
@@ -1473,6 +1449,12 @@ describe.concurrent('duplicateInstance', () => {
         instanceData: {
           ...seededData,
           fieldValues: { proposalInfoTitle: 'How to apply' },
+          rubricTemplate: {
+            type: 'object',
+            properties: {
+              impact: { type: 'integer', title: 'Impact', maximum: 5 },
+            },
+          },
           overview: {
             ...seededData.overview,
             heroImage: `${source.processInstance.id}/overview/banner.png`,

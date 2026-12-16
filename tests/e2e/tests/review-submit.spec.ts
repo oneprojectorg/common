@@ -8,6 +8,7 @@ import {
   getSeededTemplate,
   grantInstanceReviewerRole,
   reviseProposal,
+  setInstanceRubricForms,
 } from '@op/common/testing/data';
 import { processInstances } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
@@ -216,17 +217,15 @@ test.describe('Review Submit', () => {
       email: org.adminUser.email,
     });
 
-    // Inject rubricTemplate and set current phase to "review"
+    // Set current phase to "review" and give the phases a rubric.
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { assignment } = await createReviewScenario({
       instance: { id: instance.instance.id },
@@ -616,14 +615,12 @@ test.describe('Review Submit', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { assignment } = await createReviewScenario({
       instance: { id: instance.instance.id },
@@ -679,19 +676,22 @@ test.describe('Review Submit', () => {
       schema: REVIEW_SCHEMA,
     });
 
-    // Inject rubricTemplate, set current phase to "review", and disable
-    // the reviewer's ability to request revisions on this instance.
+    // Set current phase to "review", disable the reviewer's ability to
+    // request revisions on this instance, and give the phases a rubric.
     await db
       .update(processInstances)
       .set({
         instanceData: {
           ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
           config: { reviewsAllowRevisions: false },
         },
         currentStateId: 'review',
       })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { assignment } = await createReviewScenario({
       instance: { id: instance.instance.id },
@@ -744,14 +744,12 @@ test.describe('Review Submit', () => {
 
     await db
       .update(processInstances)
-      .set({
-        instanceData: {
-          ...(instance.instance.instanceData as Record<string, unknown>),
-          rubricTemplate: RUBRIC_TEMPLATE,
-        },
-        currentStateId: 'review',
-      })
+      .set({ currentStateId: 'review' })
       .where(eq(processInstances.id, instance.instance.id));
+    await setInstanceRubricForms({
+      instanceId: instance.instance.id,
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     const { assignment } = await createReviewScenario({
       instance: { id: instance.instance.id },

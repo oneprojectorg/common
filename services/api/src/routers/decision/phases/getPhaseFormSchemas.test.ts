@@ -1,7 +1,4 @@
-import {
-  TestDecisionsDataManager,
-  TestReviewsDataManager,
-} from '@op/common/testing';
+import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { ProcessPhaseFormSchemaType, processInstances } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
@@ -16,8 +13,10 @@ import {
   loadPhaseFormLinks,
   setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
+  setStaleInstanceRubric,
   setStalePhaseFormKey,
   setStalePhaseProposalTemplate,
+  setStalePhaseRubric,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -57,7 +56,6 @@ async function setupRubricDecision(
   onTestFinished: (fn: () => void | Promise<void>) => void,
 ) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-  const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
@@ -69,25 +67,7 @@ async function setupRubricDecision(
     throw new Error('Expected the template phase rows');
   }
   const caller = await createAuthenticatedCaller(setup.userEmail);
-  return { caller, processInstanceId, initial, reviewsData };
-}
-
-/** Gives the instance a process-wide rubric, as an instance made before phase rubrics. */
-async function setInstanceRubric(
-  instanceId: string,
-  rubricTemplate: typeof PROCESS_RUBRIC_TEMPLATE,
-) {
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: instanceId },
-    columns: { instanceData: true },
-  });
-  if (!instance?.instanceData) {
-    throw new Error(`Instance ${instanceId} has no instance data`);
-  }
-  await db
-    .update(processInstances)
-    .set({ instanceData: { ...instance.instanceData, rubricTemplate } })
-    .where(eq(processInstances.id, instanceId));
+  return { caller, processInstanceId, initial };
 }
 
 /** Leaves the instance without its own template, as an instance made before templates were copied. */
@@ -516,7 +496,10 @@ describe.concurrent('getPhaseFormSchemas', () => {
       task,
       onTestFinished,
     );
-    await setInstanceRubric(processInstanceId, PROCESS_RUBRIC_TEMPLATE);
+    await setStaleInstanceRubric({
+      instanceId: processInstanceId,
+      rubricTemplate: PROCESS_RUBRIC_TEMPLATE,
+    });
     await caller.decision.updatePhase({
       phaseId: initial.id,
       data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
@@ -541,33 +524,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
-  it('returns a rubric that is only in the phase data without an id, over the process-wide rubric', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { caller, processInstanceId, reviewsData } =
-      await setupRubricDecision(task, onTestFinished);
-    await setInstanceRubric(processInstanceId, PROCESS_RUBRIC_TEMPLATE);
-    await reviewsData.setPhaseRubricTemplate(
-      processInstanceId,
-      'initial',
-      RUBRIC_TEMPLATE,
-    );
-
-    expect(
-      await caller.decision.getPhaseFormSchemas({
-        processInstanceId,
-        phaseId: 'initial',
-        type: 'review',
-      }),
-    ).toEqual({
-      formSchemas: [
-        { id: null, name: null, type: 'review', schema: RUBRIC_TEMPLATE },
-      ],
-    });
-  });
-
-  it('returns the process-wide rubric without an id for a phase with no rubric of its own', async ({
+  it('returns no rubric for a phase whose rubric is stored only in its data or the instance data', async ({
     task,
     onTestFinished,
   }) => {
@@ -575,7 +532,15 @@ describe.concurrent('getPhaseFormSchemas', () => {
       task,
       onTestFinished,
     );
-    await setInstanceRubric(processInstanceId, PROCESS_RUBRIC_TEMPLATE);
+    await setStaleInstanceRubric({
+      instanceId: processInstanceId,
+      rubricTemplate: PROCESS_RUBRIC_TEMPLATE,
+    });
+    await setStalePhaseRubric({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      rubricTemplate: RUBRIC_TEMPLATE,
+    });
 
     expect(
       await caller.decision.getPhaseFormSchemas({
@@ -583,16 +548,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
         phaseId: 'initial',
         type: 'review',
       }),
-    ).toEqual({
-      formSchemas: [
-        {
-          id: null,
-          name: null,
-          type: 'review',
-          schema: PROCESS_RUBRIC_TEMPLATE,
-        },
-      ],
-    });
+    ).toEqual({ formSchemas: [] });
   });
 
   it('returns the proposal form and then the rubric of the phase when no type is given', async ({
