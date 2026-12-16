@@ -76,6 +76,11 @@ export interface ProposalCardProps extends Omit<
   linkComponent?: ElementType<ProposalCardLinkProps>;
   /** Click handler on the title link; `preventDefault()` cancels the navigation. */
   onTitleClick?: MouseEventHandler<HTMLAnchorElement>;
+  /**
+   * `title` keeps the link on the title text, for a card whose own press does
+   * something else (a ballot toggle). Defaults to `card`, the stretched link.
+   */
+  titleHitArea?: 'card' | 'title';
   /** Header content above the title, e.g. a status badge or a translate link. */
   headerBadge?: ReactNode;
   /** Alert below the title — typically a `StatusBadge` (e.g. "Revision requested"). */
@@ -119,6 +124,7 @@ export function ProposalCard({
   href,
   linkComponent,
   onTitleClick,
+  titleHitArea = 'card',
   headerBadge,
   alert,
   aside,
@@ -208,6 +214,7 @@ export function ProposalCard({
             href={href}
             linkComponent={linkComponent}
             onClick={onTitleClick}
+            hitArea={titleHitArea}
           >
             <bdi>{title}</bdi>
           </TitleLink>
@@ -290,16 +297,18 @@ export function ProposalCard({
   );
 }
 
-/** Title content — a stretched primary link when `href` is set, else plain. */
+/** Title content — a link when `href` is set, stretched over the card unless `hitArea` is `title`. */
 function TitleLink({
   href,
   linkComponent: Link = 'a',
   onClick,
+  hitArea = 'card',
   children,
 }: {
   href?: string;
   linkComponent?: ElementType<ProposalCardLinkProps>;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
+  hitArea?: 'card' | 'title';
   children: ReactNode;
 }) {
   if (!href) {
@@ -309,7 +318,11 @@ function TitleLink({
     <Link
       href={href}
       onClick={onClick}
-      className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+      className={
+        hitArea === 'title'
+          ? 'rounded-sm transition-colors outline-none hover:text-accent-foreground focus-visible:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none'
+          : 'outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring/50'
+      }
     >
       {children}
     </Link>

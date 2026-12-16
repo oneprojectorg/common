@@ -195,9 +195,11 @@ export interface ProposalCardViewProps extends Omit<
   href?: string;
   /** Forwarded to the sense `ProposalCard` prop of the same name. */
   onTitleClick?: ComponentProps<'a'>['onClick'];
+  /** Forwarded to the sense `ProposalCard` prop of the same name. */
+  titleHitArea?: ComponentProps<typeof SenseProposalCard>['titleHitArea'];
   /** Utility-corner slot (menu / select toggle). */
   aside?: ReactNode;
-  /** Action row (Revise / Edit / Delete / Read full proposal). */
+  /** Action row (Revise / Edit / Delete). */
   actions?: ReactNode;
   /** Show the engagement counts (likes / follows / comments). */
   showMetrics?: boolean;
@@ -245,6 +247,7 @@ export const ProposalCardView = ({
   proposal,
   href,
   onTitleClick,
+  titleHitArea,
   aside,
   actions,
   showMetrics = false,
@@ -302,6 +305,7 @@ export const ProposalCardView = ({
       title={titleText}
       href={href}
       onTitleClick={onTitleClick}
+      titleHitArea={titleHitArea}
       linkComponent={Link}
       className={className}
       selected={selected}

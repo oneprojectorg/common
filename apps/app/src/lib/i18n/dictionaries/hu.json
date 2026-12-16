@@ -1705,7 +1705,6 @@
       "noProposalsFirstHint": "Ön lehet az első, aki javaslatot nyújt be! 😉",
       "myProposalsEmptyHint": "A javaslata itt jelenik meg, miután benyújtotta.",
       "adjustFiltersHint": "Próbálja módosítani a fenti szűrőbeállításokat.",
-      "readFullProposalAction": "Teljes javaslat elolvasása",
       "proposalsLoadError": "Nem sikerült betölteni a javaslatokat",
       "refreshPageHint": "Kérjük, frissítse az oldalt az újrapróbálkozáshoz.",
       "mapLoadError": "Nem sikerült betölteni a térképet. Frissítsen az újrapróbálkozáshoz.",

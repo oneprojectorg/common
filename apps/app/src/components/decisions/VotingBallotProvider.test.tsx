@@ -4,7 +4,7 @@ import type { Proposal } from '@op/common/client';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEventHandler, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../lib/i18n/dictionaries/en.json';
@@ -32,7 +32,6 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 vi.mock('@/utils/UserProvider', () => ({ useUser: () => ({ user: null }) }));
-vi.mock('@/components/ButtonLink', () => ({ ButtonLink: () => null }));
 vi.mock('./ProposalSheet/proposalSheetState', () => ({
   useOpenProposalInSheet: () => () => undefined,
 }));
@@ -44,11 +43,13 @@ vi.mock('./ProposalCard', () => ({
   ProposalCardView: ({
     proposal,
     onClick,
+    onTitleClick,
     aside,
     ...aria
   }: {
     proposal: Proposal;
     onClick?: () => void;
+    onTitleClick?: MouseEventHandler<HTMLAnchorElement>;
     aside?: ReactNode;
     role?: string;
     'aria-pressed'?: boolean;
@@ -59,6 +60,9 @@ vi.mock('./ProposalCard', () => ({
       aria-label={proposal.profile?.name ?? undefined}
       onClick={onClick}
     >
+      <a href="#proposal" onClick={onTitleClick}>
+        Read {proposal.profile?.name}
+      </a>
       {aside}
     </div>
   ),
@@ -164,6 +168,23 @@ describe('VotingBallotProvider', () => {
     render(<Ballot aboveBar={viewSwitch} />);
 
     expect(screen.getByRole('button', { name: 'List' })).toBeTruthy();
+  });
+
+  it('opens the proposal from its title without voting for it', async () => {
+    const user = userEvent.setup();
+    render(
+      <Ballot>
+        <Cards />
+      </Ballot>,
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Read Garden' }));
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Garden' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
   it('offers no ballot to a voter who has voted', () => {

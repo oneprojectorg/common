@@ -3,11 +3,8 @@
 import { type Proposal, isVotingEligible } from '@op/common/client';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { cn } from '@op/sense/lib/utils';
-import type { ComponentProps } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
-
-import { ButtonLink } from '@/components/ButtonLink';
 
 import { ProposalCardMenu, ProposalCardView } from './ProposalCard';
 import { useOpenProposalInSheet } from './ProposalSheet/proposalSheetState';
@@ -31,7 +28,7 @@ export const VotingProposalCard = ({
   className,
 }: VotingProposalCardProps) => {
   const t = useTranslations();
-  const openInSheet = useOpenProposalInSheet();
+  const openProposal = useOpenProposalInSheet()(proposal.profileId);
   const {
     canManageProposals,
     isReadOnly,
@@ -56,6 +53,8 @@ export const VotingProposalCard = ({
     return (
       <ProposalCardView
         proposal={proposal}
+        href={href}
+        onTitleClick={openProposal}
         className={className}
         aside={
           showMenu ? (
@@ -64,12 +63,6 @@ export const VotingProposalCard = ({
               canManage={canManageProposals}
             />
           ) : undefined
-        }
-        actions={
-          <ReadProposalAction
-            href={href}
-            onClick={openInSheet(proposal.profileId)}
-          />
         }
       />
     );
@@ -85,7 +78,7 @@ export const VotingProposalCard = ({
       <ProposalCardView
         proposal={proposal}
         href={href}
-        onTitleClick={openInSheet(proposal.profileId)}
+        onTitleClick={openProposal}
         selected={isVotedFor}
         headerBadge={null}
         className={className}
@@ -127,6 +120,13 @@ export const VotingProposalCard = ({
   const card = (
     <ProposalCardView
       proposal={proposal}
+      href={href}
+      titleHitArea="title"
+      onTitleClick={(event) => {
+        // The card behind is the ballot toggle; reading must not vote.
+        event.stopPropagation();
+        openProposal?.(event);
+      }}
       selected={isSelected}
       headerBadge={null}
       showTranslateLink={false}
@@ -136,7 +136,9 @@ export const VotingProposalCard = ({
       aria-label={toggleLabel}
       onClick={() => toggleProposal(proposal)}
       className={cn(
-        isUnaffordable ? 'cursor-default opacity-50' : 'cursor-pointer',
+        isUnaffordable
+          ? 'cursor-default opacity-50 hover:shadow-none'
+          : 'cursor-pointer',
         className,
       )}
       aside={
@@ -157,6 +159,11 @@ export const VotingProposalCard = ({
                   checked={isSelected}
                   // Not `disabled`: a press still explains the budget.
                   aria-disabled={isUnaffordable || undefined}
+                  className={
+                    isUnaffordable
+                      ? 'opacity-0 focus-visible:opacity-100'
+                      : undefined
+                  }
                   rank={rank}
                   onCheckedChange={() => {
                     toggleProposal(proposal);
@@ -167,12 +174,6 @@ export const VotingProposalCard = ({
             )}
           </div>
         ) : undefined
-      }
-      actions={
-        <ReadProposalAction
-          href={href}
-          onClick={openInSheet(proposal.profileId)}
-        />
       }
     />
   );
@@ -186,31 +187,5 @@ export const VotingProposalCard = ({
       <TooltipTrigger render={card} />
       <TooltipContent>{overBudgetHint}</TooltipContent>
     </Tooltip>
-  );
-};
-
-/** Opens the sheet on the voting-phase cards, whose titles are not links. */
-const ReadProposalAction = ({
-  href,
-  onClick,
-}: {
-  href: string;
-  onClick: ComponentProps<typeof ButtonLink>['onClick'];
-}) => {
-  const t = useTranslations();
-
-  return (
-    <ButtonLink
-      href={href}
-      onClick={(event) => {
-        // The card behind is the ballot toggle; reading must not vote.
-        event.stopPropagation();
-        onClick?.(event);
-      }}
-      variant="outline"
-      className="w-full"
-    >
-      {t('decisions.proposals.readFullProposalAction')}
-    </ButtonLink>
   );
 };

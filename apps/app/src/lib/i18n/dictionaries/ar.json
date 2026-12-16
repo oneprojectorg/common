@@ -1705,7 +1705,6 @@
       "noProposalsFirstHint": "يمكن أن تكون أول من يقدم مقترحًا! 😉",
       "myProposalsEmptyHint": "سترى مقترحك هنا بمجرد إرساله.",
       "adjustFiltersHint": "حاول تعديل اختيار التصفية أعلاه.",
-      "readFullProposalAction": "اقرأ المقترح الكامل",
       "proposalsLoadError": "لم نتمكن من تحميل المقترحات",
       "refreshPageHint": "يرجى تحديث الصفحة للمحاولة مرة أخرى.",
       "mapLoadError": "تعذر تحميل الخريطة. أعد التحميل للمحاولة مرة أخرى.",

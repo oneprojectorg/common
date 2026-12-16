@@ -1705,7 +1705,6 @@
       "noProposalsFirstHint": "You could be the first one to submit a proposal! 😉",
       "myProposalsEmptyHint": "You'll see your proposal here once you submit.",
       "adjustFiltersHint": "Try adjusting your filter selection above.",
-      "readFullProposalAction": "Read full proposal",
       "proposalsLoadError": "We couldn't load proposals",
       "refreshPageHint": "Please refresh the page to try again.",
       "mapLoadError": "Couldn't load the map. Refresh to try again.",

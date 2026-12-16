@@ -162,19 +162,22 @@ export const Review: Story = {
 };
 
 // Vote phase: selectable cards. The selected card gets a teal border, teal
-// title, and a filled check.
+// title, and a filled check. The card's press is the ballot toggle, so the
+// link to the proposal stays on the title.
 export const Vote: Story = {
   render: () => (
     <MasonryGrid>
       <ProposalCard
         {...base}
         title="Improve bike lane safety signage"
+        titleHitArea="title"
         selected
         aside={<SelectToggle selected />}
       />
       <ProposalCard
         {...base}
         title="Install solar panels on city hall roof"
+        titleHitArea="title"
         authors={[{ name: 'Elana Jacobs' }]}
         aside={<SelectToggle />}
       />
