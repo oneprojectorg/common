@@ -39,7 +39,6 @@ export async function generateMetadata({
       title: decisionName ? `${reviewLabel} | ${decisionName}` : reviewLabel,
     };
   } catch (error) {
-    // Auth failures interrupt; anything else falls through to empty metadata.
     await interruptForDecisionError(error);
     return {};
   }

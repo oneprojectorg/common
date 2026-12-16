@@ -4,10 +4,6 @@ import { forbidden, redirect } from 'next/navigation';
 
 import { getLoginHref } from './getLoginHref';
 
-/**
- * Returns a real account; redirects a signed-out or anonymous caller to login
- * with the attempted path. `linkAnonymous` opts into link mode (see getLoginHref).
- */
 export async function assertRealAccount({
   user,
   linkAnonymous = false,
