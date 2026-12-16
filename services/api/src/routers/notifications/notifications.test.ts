@@ -537,6 +537,46 @@ describe('notifications for replies', () => {
     );
   });
 
+  it('leaves out a reply in the thread of a deleted proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, proposal } = await seedReplyNotification(
+      task,
+      onTestFinished,
+      { parentKind: 'proposalComment' },
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.deleteProposal({ proposalId: proposal!.id });
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items).toEqual([]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 0,
+    });
+  });
+
+  it('leaves out a reply in the thread of a proposal taken down by moderation', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, proposal } = await seedReplyNotification(
+      task,
+      onTestFinished,
+      { parentKind: 'proposalComment' },
+    );
+    await detachProposalForModeration({ proposalId: proposal!.id });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items).toEqual([]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 0,
+    });
+  });
+
   it('leaves out a reply whose parent post moderation hides', async ({
     task,
     onTestFinished,
