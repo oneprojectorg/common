@@ -48,8 +48,8 @@ export function getProposalFieldIssues(
 }
 
 /**
- * A form proposals can be written under: a required title, at least one
- * other question, and no field the form editor flags.
+ * A form proposals can be written under: a required title and no field the
+ * form editor flags. A title-only form is valid, as `updatePhase` saves it.
  */
 export function isProposalFormValid(
   form: ProposalTemplateSchema | null | undefined,
@@ -60,7 +60,6 @@ export function isProposalFormValid(
   return (
     properties[PROPOSAL_TITLE_FIELD] !== undefined &&
     (form?.required ?? []).includes(PROPOSAL_TITLE_FIELD) &&
-    keys.some((key) => key !== PROPOSAL_TITLE_FIELD) &&
     keys.every(
       (key) =>
         LOCKED_FIELD_KEYS.has(key) ||

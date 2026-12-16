@@ -10,11 +10,12 @@ describe('isPhaseReady', () => {
   };
   const rubric = { properties: { clarity: {} } };
   const emptyRubric = { properties: {} };
+  const title = { type: 'string', title: 'Title', 'x-format': 'short-text' };
   const proposalForm: ProposalTemplateSchema = {
     type: 'object',
     required: ['title'],
     properties: {
-      title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+      title,
       summary: { type: 'string', title: 'Summary', 'x-format': 'long-text' },
     },
   };
@@ -47,6 +48,12 @@ describe('isPhaseReady', () => {
         }),
       ).toBe(false);
       expect(isPhaseReady({ phase, proposalForm })).toBe(true);
+      expect(
+        isPhaseReady({
+          phase,
+          proposalForm: { ...proposalForm, properties: { title } },
+        }),
+      ).toBe(true);
     }
   });
 

@@ -18,8 +18,9 @@ const valid: ProposalTemplateSchema = {
 };
 
 describe('isProposalFormValid', () => {
-  it('accepts a required title and one other question', () => {
+  it('accepts a required title, with or without other questions', () => {
     expect(isProposalFormValid(valid)).toBe(true);
+    expect(isProposalFormValid({ ...valid, properties: { title } })).toBe(true);
   });
 
   it('refuses no form at all', () => {
@@ -32,12 +33,6 @@ describe('isProposalFormValid', () => {
       false,
     );
     expect(isProposalFormValid({ ...valid, required: [] })).toBe(false);
-  });
-
-  it('refuses a form with only the title', () => {
-    expect(isProposalFormValid({ ...valid, properties: { title } })).toBe(
-      false,
-    );
   });
 
   it('ignores the locked category field, which the editor cannot fix', () => {
