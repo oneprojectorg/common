@@ -3,31 +3,20 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { EntityType } from '@op/api/encoders';
-import type { ProfileInvite, ProfileSearchResult } from '@op/api/encoders';
+import type { ProfileInvite } from '@op/api/encoders';
 import { PAGE_LIMIT, type ProfileUser, hasEmail } from '@op/common/client';
-import { useDebounce } from '@op/hooks';
 import { logger } from '@op/logging/client';
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
-import {
-  Combobox,
-  ComboboxChips,
-  ComboboxChipsInput,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-} from '@op/sense/Combobox';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Spinner } from '@op/sense/Spinner';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import {
@@ -41,15 +30,18 @@ import {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { LuEllipsisVertical, LuSearch, LuTrash2 } from 'react-icons/lu';
+import { LuEllipsisVertical, LuTrash2 } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
-import { isValidEmail } from '../emailUtils';
 import {
-  type AdminPickerOption,
+  type InviteOption,
+  InviteePicker,
+  useInviteeSearch,
+} from './InviteePicker';
+import {
   canRemoveAdmin,
   findAdminRole,
   getAdminPickAction,
@@ -60,16 +52,14 @@ interface ProcessAdminsPanelProps {
   profileId: string;
 }
 
-type PickerOption = AdminPickerOption<ProfileSearchResult>;
-
 type AvatarProfile = ComponentProps<typeof ProfileAvatar>['profile'];
 
 interface PendingAdmin {
   /** The picked email, lowercased. */
   key: string;
   name: string;
-  /** The row to show, known once the lookup says which list the pick joins. */
-  row?: PendingMember | PendingInvite;
+  /** Starts in the invites list, and moves once the lookup says which list the pick joins. */
+  row: PendingMember | PendingInvite;
 }
 
 interface PendingRemoval {
@@ -84,8 +74,10 @@ interface PendingMember {
 
 interface PendingInvite {
   list: 'invites';
-  option: PickerOption;
+  option: InviteOption;
   movedInvite?: ProfileInvite;
+  /** The lookup has not yet said whether the pick is promoted or invited. */
+  isLookingUp?: boolean;
 }
 
 export function ProcessAdminsPanel({ profileId }: ProcessAdminsPanelProps) {
@@ -168,12 +160,16 @@ function AdminsList({
   const unconfirmed = pendingAdmins.filter(
     ({ key }) => !confirmedEmails.has(key),
   );
-  const pendingMembers = unconfirmed.flatMap(({ key, row }) =>
-    row?.list === 'admins' ? [{ key, member: row.member }] : [],
-  );
-  const pendingInvites = unconfirmed.flatMap(({ key, row }) =>
-    row?.list === 'invites' ? [{ key, ...row }] : [],
-  );
+  const pendingMembers = unconfirmed
+    .flatMap(({ key, row }) =>
+      row.list === 'admins' ? [{ key, member: row.member }] : [],
+    )
+    .sort((a, b) => compareMembers(a.member, b.member));
+  const pendingInvites = unconfirmed
+    .flatMap(({ key, row }) =>
+      row.list === 'invites' ? [{ key, ...row }] : [],
+    )
+    .sort((a, b) => inServerOrder(a.key, b.key));
   const takenEmails = useMemo(
     () => new Set([...confirmedEmails, ...pendingAdmins.map(({ key }) => key)]),
     [confirmedEmails, pendingAdmins],
@@ -183,7 +179,7 @@ function AdminsList({
   const promote = trpc.profile.updateUserRoles.useMutation();
   const moveInvite = trpc.profile.updateProfileInvite.useMutation();
 
-  const handlePick = async (option: PickerOption) => {
+  const handlePick = async (option: InviteOption) => {
     const key = option.email.toLowerCase();
     const showPending = (row: PendingAdmin['row']) =>
       setPendingAdmins((current) =>
@@ -191,10 +187,13 @@ function AdminsList({
           pending.key === key ? { ...pending, row } : pending,
         ),
       );
-    const name = getOptionLabel(option);
+    const name = option.name;
     let failureMessage = t.rich('adminAddFailed', { name, bdi });
-    // Reserves the email at once; the row waits for the lookup so it appears where it will stay.
-    setPendingAdmins((current) => [...current, { key, name }]);
+    // Shows the row at once, as an invite until the lookup says whether the pick is promoted.
+    setPendingAdmins((current) => [
+      ...current,
+      { key, name, row: { list: 'invites', option, isLookingUp: true } },
+    ]);
 
     try {
       // A member already in the process is promoted, not invited again; the
@@ -284,7 +283,11 @@ function AdminsList({
       <PersonOrEmailPicker
         inputRef={pickerInputRef}
         takenEmails={takenEmails}
-        onPick={(option) => void handlePick(option)}
+        onAdd={(options) => {
+          for (const option of options) {
+            void handlePick(option);
+          }
+        }}
       />
       <ul className="flex flex-col divide-y border-t">
         {slotPending(admins, pendingMembers, (pending, admin) =>
@@ -373,136 +376,99 @@ const isFocusStranded = (control: HTMLElement | null) => {
   );
 };
 
-const getOptionLabel = (option: PickerOption) =>
-  option.kind === 'person' ? option.result.name : option.email;
-
 const compareMembers = (a: ProfileUser, b: ProfileUser) =>
   inServerOrder(a.name ?? '', b.name ?? '') ||
   inServerOrder(a.email ?? '', b.email ?? '');
 
-export function PersonOrEmailPicker({
+function PersonOrEmailPicker({
   inputRef,
   takenEmails,
-  onPick,
+  onAdd,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   takenEmails: Set<string>;
-  onPick: (option: PickerOption) => void;
+  onAdd: (options: InviteOption[]) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const tDecisions = useTranslations('decisions');
   const tShared = useTranslations();
   const inputId = useId();
+  const hintId = useId();
+  const [staged, setStaged] = useState<InviteOption[]>([]);
   const [query, setQuery] = useState('');
-  const [debouncedQuery] = useDebounce(query.trim(), 200);
-  const isSearching = debouncedQuery.length >= 2;
-
-  const {
-    data: searchResults,
-    isFetching,
-    isError,
-  } = trpc.profile.search.useQuery(
-    { q: debouncedQuery, types: [EntityType.INDIVIDUAL] },
-    { enabled: isSearching, staleTime: 30_000 },
+  const typed = query.trim();
+  const unavailable = useMemo(
+    () => new Set([...takenEmails, ...staged.map((option) => option.value)]),
+    [takenEmails, staged],
+  );
+  const { options, typedOption, isFetching, isError, isAwaitingResults } =
+    useInviteeSearch({ typed, unavailable });
+  // Someone staged here can become an admin elsewhere before Add.
+  const toAdd = [...staged, ...(typedOption ? [typedOption] : [])].filter(
+    (option) => !takenEmails.has(option.value),
   );
 
-  const typedEmail = query.trim();
-  const isAwaitingResults = debouncedQuery !== typedEmail;
-  const currentResults =
-    isSearching && !isAwaitingResults ? searchResults : undefined;
-  const options = useMemo<PickerOption[]>(() => {
-    const people = (currentResults ?? [])
-      .flatMap(({ results }) => results)
-      .flatMap((result) => {
-        const email = result.user?.email;
-        if (!email || takenEmails.has(email.toLowerCase())) {
-          return [];
-        }
-        return [{ value: result.id, kind: 'person' as const, result, email }];
-      });
-    const canAddEmail =
-      isValidEmail(typedEmail) && !takenEmails.has(typedEmail.toLowerCase());
-
-    return canAddEmail
-      ? [
-          { value: 'add-email', kind: 'email' as const, email: typedEmail },
-          ...people,
-        ]
-      : people;
-  }, [currentResults, takenEmails, typedEmail]);
-
-  let emptyContent: ReactNode = tShared('No results');
-  if (isFetching || isAwaitingResults) {
-    emptyContent = (
-      <Spinner className="size-4" aria-label={tShared('loadingProgress')} />
-    );
-  } else if (isError) {
-    emptyContent = t('adminSearchError');
+  let hint: ReactNode = t('adminAddHint');
+  if (typed.length >= 2 && options.length === 0) {
+    if (isError) {
+      hint = t('adminSearchError');
+    } else if (!isFetching && !isAwaitingResults) {
+      hint = tShared('No results');
+    }
   }
 
+  const handleAdd = () => {
+    if (toAdd.length === 0) {
+      return;
+    }
+    onAdd(toAdd);
+    setStaged([]);
+    setQuery('');
+    // The button disables once nothing is left to add, which would drop focus.
+    inputRef.current?.focus();
+  };
+
   return (
-    <Combobox
-      items={options}
-      value={[]}
-      multiple
-      filter={null}
-      onInputValueChange={(value) => setQuery(value)}
-      onValueChange={(picked: PickerOption[]) => {
-        const option = picked[picked.length - 1];
-        if (option) {
-          onPick(option);
-          setQuery('');
-        }
-      }}
-      itemToStringLabel={getOptionLabel}
-      isItemEqualToValue={(a: PickerOption, b: PickerOption) =>
-        a.value === b.value
-      }
-    >
-      <label htmlFor={inputId} className="sr-only">
-        {t('adminSearchLabel')}
-      </label>
-      <ComboboxChips className="w-full">
-        <LuSearch
-          className="size-4 shrink-0 self-center text-muted-foreground"
-          aria-hidden
-        />
-        <ComboboxChipsInput
-          ref={inputRef}
-          id={inputId}
-          placeholder={t('adminSearchPlaceholder')}
-        />
-      </ComboboxChips>
-      {isSearching ? (
-        <ComboboxContent>
-          <ComboboxEmpty>{emptyContent}</ComboboxEmpty>
-          <ComboboxList>
-            {(option: PickerOption) => (
-              <ComboboxItem key={option.value} value={option}>
-                {option.kind === 'email' ? (
-                  <span className="text-sm">
-                    {tDecisions('inviteEmailAction', { email: option.email })}
-                  </span>
-                ) : (
-                  <ProfileItem
-                    avatar={
-                      <ProfileAvatar
-                        profile={option.result}
-                        withLink={false}
-                        alt=""
-                        className="size-8 shrink-0"
-                      />
-                    }
-                    title={option.result.name}
-                    description={option.email}
-                  />
-                )}
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxContent>
-      ) : null}
-    </Combobox>
+    <Field>
+      <FieldLabel htmlFor={inputId}>{t('adminAddLabel')}</FieldLabel>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <InviteePicker
+            options={options}
+            picked={staged}
+            onPickedChange={setStaged}
+            query={query}
+            onQueryChange={setQuery}
+            unavailable={unavailable}
+            placeholder={t('adminAddPlaceholder')}
+            onOpenChange={(open, { reason }) => {
+              // Leaving the input closes the results and clears it, so a typed email meant for Add
+              // becomes a chip instead of being lost.
+              if (
+                !open &&
+                typedOption &&
+                (reason === 'focus-out' || reason === 'outside-press')
+              ) {
+                setStaged((current) => [...current, typedOption]);
+              }
+            }}
+            inputRef={inputRef}
+            inputId={inputId}
+            inputDescriptionId={hintId}
+          />
+        </div>
+        {/* h-12.5 is the picker's one-line height: a 32px input line, 8px padding and a 1px border on each side. */}
+        <Button
+          className="h-12.5"
+          disabled={toAdd.length === 0}
+          onClick={handleAdd}
+        >
+          {tShared('Add')}
+        </Button>
+      </div>
+      <FieldDescription id={hintId} aria-live="polite">
+        {hint}
+      </FieldDescription>
+    </Field>
   );
 }
 
@@ -586,8 +552,9 @@ function PendingMemberRow({ member }: { member: ProfileUser }) {
 }
 
 function PendingInviteRow({ pending }: { pending: PendingInvite }) {
+  const t = useTranslations('decisions.processAdmin');
   const tDecisions = useTranslations('decisions');
-  const { option, movedInvite } = pending;
+  const { option, movedInvite, isLookingUp } = pending;
   const invitee =
     movedInvite?.inviteeProfile ??
     (option.kind === 'person' ? option.result : undefined);
@@ -595,7 +562,9 @@ function PendingInviteRow({ pending }: { pending: PendingInvite }) {
   return (
     <AdminListRow
       {...getInviteDisplay(invitee, option.email)}
-      description={tDecisions('invitedStatus')}
+      description={
+        isLookingUp ? t('addingAdminLabel') : tDecisions('invitedStatus')
+      }
       state="adding"
     />
   );
