@@ -53,6 +53,8 @@ interface VotingBallotProviderProps {
   instanceId: string;
   permissions?: DecisionAccess | null;
   votedProposalIds?: string[];
+  /** A floating control that must stay clear of the submit bar, such as the mobile view switch. */
+  aboveBar?: ReactNode;
   children: ReactNode;
 }
 
@@ -67,6 +69,7 @@ export const VotingBallotProvider = ({
   instanceId,
   permissions,
   votedProposalIds = [],
+  aboveBar,
   children,
 }: VotingBallotProviderProps) => {
   const canVote = permissions?.vote ?? false;
@@ -243,64 +246,76 @@ export const VotingBallotProvider = ({
     >
       {children}
 
-      {!isReadOnly && (
-        <FooterBar
-          position="fixed"
-          // On mobile the bar wraps: count and submit share a row, the budget
-          // meter takes the next.
-          className="bg-muted/95 max-md:*:flex-wrap max-md:*:gap-x-3 max-md:*:gap-y-2.5 max-md:*:px-4 max-md:*:py-3"
-        >
-          <FooterBarStart className="max-md:min-w-0 max-md:flex-1 max-md:shrink">
-            {ranked ? (
-              <BallotPopover
-                ballot={selectedProposals}
-                budget={budget}
-                onBallotChange={setSelectedProposals}
-              >
-                {selectionCount}
-              </BallotPopover>
-            ) : (
-              <span className="text-base max-md:text-sm">{selectionCount}</span>
-            )}
-          </FooterBarStart>
-          <FooterBarCenter
-            className={
-              budget ? 'max-md:order-3 max-md:basis-full' : 'max-md:hidden'
-            }
+      {isReadOnly ? (
+        aboveBar
+      ) : (
+        // The bar's height changes when it wraps, so the control above rides
+        // on it instead of keeping its own offset from the screen edge.
+        <div className="fixed inset-x-0 bottom-0 z-50 [&>[data-slot=mobile-view-switch]]:static [&>[data-slot=mobile-view-switch]]:pb-4">
+          {aboveBar}
+          <FooterBar
+            position="static"
+            // On mobile the bar wraps: count and submit share a row, the budget
+            // meter takes the next.
+            className="bg-muted/95 max-md:*:flex-wrap max-md:*:gap-x-3 max-md:*:gap-y-2.5 max-md:*:px-4 max-md:*:py-3"
           >
-            {budget && (
-              <BallotBudgetMeter
-                ballot={selectedProposals}
-                budget={budget}
-                className="max-w-xl"
-              />
-            )}
-          </FooterBarCenter>
-          <FooterBarEnd>
-            <Dialog open={isVoteReviewOpen} onOpenChange={setIsVoteReviewOpen}>
-              <DialogTrigger
-                render={
-                  <Button
-                    disabled={numSelected === 0}
-                    variant="default"
-                    className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
-                  >
-                    {t('decisions.proposals.submitVotesAction')}
-                  </Button>
-                }
-              />
-              <DialogContent className="sm:max-w-xl">
-                <VoteSubmissionModal
-                  selectedProposals={selectedProposals}
-                  ranked={ranked}
+            <FooterBarStart className="max-md:min-w-0 max-md:flex-1 max-md:shrink">
+              {ranked ? (
+                <BallotPopover
+                  ballot={selectedProposals}
                   budget={budget}
-                  instanceId={instanceId}
-                  onSuccess={handleVoteSuccess}
+                  onBallotChange={setSelectedProposals}
+                >
+                  {selectionCount}
+                </BallotPopover>
+              ) : (
+                <span className="text-base max-md:text-sm">
+                  {selectionCount}
+                </span>
+              )}
+            </FooterBarStart>
+            <FooterBarCenter
+              className={
+                budget ? 'max-md:order-3 max-md:basis-full' : 'max-md:hidden'
+              }
+            >
+              {budget && (
+                <BallotBudgetMeter
+                  ballot={selectedProposals}
+                  budget={budget}
+                  className="max-w-xl"
                 />
-              </DialogContent>
-            </Dialog>
-          </FooterBarEnd>
-        </FooterBar>
+              )}
+            </FooterBarCenter>
+            <FooterBarEnd>
+              <Dialog
+                open={isVoteReviewOpen}
+                onOpenChange={setIsVoteReviewOpen}
+              >
+                <DialogTrigger
+                  render={
+                    <Button
+                      disabled={numSelected === 0}
+                      variant="default"
+                      className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
+                    >
+                      {t('decisions.proposals.submitVotesAction')}
+                    </Button>
+                  }
+                />
+                <DialogContent className="sm:max-w-xl">
+                  <VoteSubmissionModal
+                    selectedProposals={selectedProposals}
+                    ranked={ranked}
+                    budget={budget}
+                    instanceId={instanceId}
+                    onSuccess={handleVoteSuccess}
+                  />
+                </DialogContent>
+              </Dialog>
+            </FooterBarEnd>
+          </FooterBar>
+        </div>
       )}
 
       {!isReadOnly && (

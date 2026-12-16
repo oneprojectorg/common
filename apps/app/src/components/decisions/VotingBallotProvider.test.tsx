@@ -148,6 +148,24 @@ describe('VotingBallotProvider', () => {
     expect(screen.getByText('1 proposal')).toBeTruthy();
   });
 
+  it('keeps a floating control above the submit bar, and shows it without one', () => {
+    const viewSwitch = <button type="button">List</button>;
+    const { unmount } = render(<Ballot aboveBar={viewSwitch} />);
+
+    const submit = screen.getByRole('button', { name: 'Submit my votes' });
+    const list = screen.getByRole('button', { name: 'List' });
+    expect(
+      list.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(list.parentElement?.contains(submit)).toBe(true);
+
+    unmount();
+    voteStatus.current = { ...voteStatus.current, hasVoted: true };
+    render(<Ballot aboveBar={viewSwitch} />);
+
+    expect(screen.getByRole('button', { name: 'List' })).toBeTruthy();
+  });
+
   it('offers no ballot to a voter who has voted', () => {
     voteStatus.current = { ...voteStatus.current, hasVoted: true };
     render(

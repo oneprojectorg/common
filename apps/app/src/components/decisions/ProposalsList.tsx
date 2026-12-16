@@ -655,6 +655,10 @@ const ProposalsListContent = ({
       />
     ) : null;
 
+  const mobileViewSwitch = hasMapView ? (
+    <MobileViewSwitch view={effectiveView} onChange={handleViewChange} />
+  ) : null;
+
   const listBody = (
     <>
       {/* Kept on an empty list too: "Not advanced" can hold what the list
@@ -695,6 +699,7 @@ const ProposalsListContent = ({
           instanceId={instanceId}
           permissions={permissions}
           votedProposalIds={selectedProposalIds}
+          aboveBar={mobileViewSwitch}
         >
           {browseViews[browseView]}
         </VotingBallotProvider>
@@ -707,9 +712,7 @@ const ProposalsListContent = ({
           Map and feed host their own sentinel inside their card column. */}
       {browseView === 'grid' && renderScrollSentinel(null)}
 
-      {hasMapView && (
-        <MobileViewSwitch view={effectiveView} onChange={handleViewChange} />
-      )}
+      {!isVotingEnabled && mobileViewSwitch}
     </>
   );
 

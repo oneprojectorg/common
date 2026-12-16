@@ -19,7 +19,10 @@ export const MobileViewSwitch = ({
   const t = useTranslations('decisions.proposals');
 
   return (
-    <div className="fixed inset-x-0 bottom-6 z-40 flex justify-center sm:hidden">
+    <div
+      data-slot="mobile-view-switch"
+      className="fixed inset-x-0 bottom-6 z-40 flex justify-center sm:hidden"
+    >
       <Button
         variant="outline"
         onClick={() => onChange(view === 'map' ? 'grid' : 'map')}
