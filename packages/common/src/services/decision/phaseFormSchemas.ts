@@ -159,7 +159,7 @@ export const attachPhaseForms = async ({
       processInstanceId,
       phase,
       rubric:
-        phase.rubricTemplate ??
+        phase.reviewFormSchema ??
         (isReviewPhase(phase) ? instanceRubric : undefined),
     });
 
@@ -167,7 +167,9 @@ export const attachPhaseForms = async ({
       proposal: proposalFormSchemaId,
       review: reviewFormSchemaId,
     });
-    const rowPhase = reviewFormSchemaId ? withoutPhaseRubric(phase) : phase;
+    const rowPhase = reviewFormSchemaId
+      ? withoutReviewFormSchema(phase)
+      : phase;
     withForms.push(
       added.length > 0
         ? {
@@ -186,16 +188,16 @@ export const assertRubricReadable = (
 ): FormJsonSchema => {
   if (!isProposalTemplate(rubric)) {
     throw new ValidationError('The rubric is not a valid form', {
-      rubricTemplate:
+      formSchemas:
         'Give properties as an object and x-field-order as a list of field names',
     });
   }
   return rubric;
 };
 
-/** The phase without its own rubric, which a form row holds in its place. */
-export const withoutPhaseRubric = ({
-  rubricTemplate: _rubricTemplate,
+/** The phase without its review form, which a form row holds in its place. */
+export const withoutReviewFormSchema = ({
+  reviewFormSchema: _reviewFormSchema,
   ...phase
 }: PhaseInstanceData): PhaseInstanceData => phase;
 

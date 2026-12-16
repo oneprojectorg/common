@@ -27,7 +27,7 @@ const formJsonSchemaSchema = z.custom<FormJsonSchema>(
  * Probe schema — not enforced. We log when a rubric drifts from this shape so
  * we hear about bad data without breaking the response.
  */
-const rubricTemplateProbe = z
+const reviewFormJsonSchemaProbe = z
   .object({
     type: z.literal('object'),
     properties: z
@@ -46,15 +46,17 @@ const rubricTemplateProbe = z
   .passthrough();
 
 /** A form schema read as a review form: logs a rubric that drifts from the probe. */
-export const rubricTemplateSchema = formJsonSchemaSchema.transform((data) => {
-  const result = rubricTemplateProbe.safeParse(data);
-  if (!result.success) {
-    logger.error('rubricTemplate did not match expected shape', {
-      issues: result.error.issues,
-    });
-  }
-  return data;
-});
+export const reviewFormJsonSchemaSchema = formJsonSchemaSchema.transform(
+  (data) => {
+    const result = reviewFormJsonSchemaProbe.safeParse(data);
+    if (!result.success) {
+      logger.error('reviewFormSchema did not match expected shape', {
+        issues: result.error.issues,
+      });
+    }
+    return data;
+  },
+);
 
 export const phaseFormSchemaSchema = z.object({
   // Null when the schema comes from the instance or process, not a row.
@@ -83,7 +85,7 @@ const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
 
 const reviewFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('review'),
-  schema: rubricTemplateSchema,
+  schema: reviewFormJsonSchemaSchema,
 });
 
 export const phaseFormSchemaInputSchema = z.discriminatedUnion('type', [

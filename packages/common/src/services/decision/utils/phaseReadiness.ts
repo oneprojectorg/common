@@ -17,7 +17,7 @@ export function isPhaseReady({
     startDate?: string | null;
     endDate?: string | null;
     rules?: PhaseRules;
-    rubricTemplate?: FieldsTemplate;
+    reviewFormSchema?: FieldsTemplate;
   };
   proposalForm: ProposalTemplateSchema | null | undefined;
 }): boolean {
@@ -25,7 +25,7 @@ export function isPhaseReady({
     return false;
   }
 
-  if (isReviewPhase(phase) && !hasFields(phase.rubricTemplate)) {
+  if (isReviewPhase(phase) && !hasFields(phase.reviewFormSchema)) {
     return false;
   }
 

@@ -99,7 +99,7 @@ export function ReviewSummaryView({
       t.decision.getInstance({ instanceId }),
     ]);
 
-  const rubricTemplate = proposalWithReviews.rubricTemplate;
+  const reviewFormSchema = proposalWithReviews.reviewFormSchema;
 
   const { link, translation } = useTranslateProposal(proposal);
 
@@ -252,7 +252,7 @@ export function ReviewSummaryView({
       ) : (
         <ReviewsPanel
           proposalWithReviews={proposalWithReviews}
-          rubricTemplate={rubricTemplate}
+          reviewFormSchema={reviewFormSchema}
           selectedAssignmentId={selectedAssignmentId}
           onSelectAssignment={setSelectedAssignmentId}
           title={

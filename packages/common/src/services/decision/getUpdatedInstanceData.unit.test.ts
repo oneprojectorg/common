@@ -23,7 +23,7 @@ const existing = (): DecisionInstanceData => ({
       name: 'Voting',
       endDate: '2026-02-28',
       rules: { voting: { submit: true } },
-      rubricTemplate: { type: 'object', properties: {} },
+      reviewFormSchema: { type: 'object', properties: {} },
     },
   ],
   proposalTemplate: {
@@ -172,7 +172,7 @@ describe('getUpdatedInstanceData', () => {
         name: 'Final vote',
         endDate: '2026-03-31',
         rules: { voting: { submit: true } },
-        rubricTemplate: { type: 'object', properties: {} },
+        reviewFormSchema: { type: 'object', properties: {} },
       },
       { phaseId: 'results', name: 'Results' },
     ]);
@@ -215,7 +215,7 @@ describe('getUpdatedInstanceData', () => {
       name: 'Voting',
       endDate: '2026-02-28',
       rules: { voting: { submit: true } },
-      rubricTemplate: { type: 'object', properties: {} },
+      reviewFormSchema: { type: 'object', properties: {} },
     });
   });
 

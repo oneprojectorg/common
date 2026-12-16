@@ -107,7 +107,7 @@ test.describe('Review phase custom form', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      rubricTemplate: RUBRIC_TEMPLATE,
+      reviewFormSchema: RUBRIC_TEMPLATE,
     });
 
     const author = {

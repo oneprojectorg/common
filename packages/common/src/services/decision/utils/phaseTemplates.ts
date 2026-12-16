@@ -36,11 +36,11 @@ export function resolvePhaseTemplate<
  * `review` link, else null. There is no instance-level rubric. Every review
  * read/write path resolves its rubric through here.
  */
-export function getPhaseRubricTemplate(
+export function getPhaseReviewFormSchema(
   source: {
     phases?: ReadonlyArray<{
       phaseId: string;
-      rubricTemplate?: FormJsonSchema;
+      reviewFormSchema?: FormJsonSchema;
     }>;
   },
   phaseId: string | undefined,
@@ -48,7 +48,7 @@ export function getPhaseRubricTemplate(
   return resolvePhaseTemplate(
     source,
     phaseId,
-    (phase) => phase.rubricTemplate,
+    (phase) => phase.reviewFormSchema,
     undefined,
   );
 }

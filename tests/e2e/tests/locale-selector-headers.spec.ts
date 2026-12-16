@@ -108,7 +108,7 @@ async function createDecisionInReview({
     authUserId: org.adminUser.authUserId,
     email: org.adminUser.email,
     schema: REVIEW_SCHEMA,
-    rubricTemplate: RUBRIC_TEMPLATE,
+    reviewFormSchema: RUBRIC_TEMPLATE,
   });
 
   // Both routes 403 on a stateless instance.

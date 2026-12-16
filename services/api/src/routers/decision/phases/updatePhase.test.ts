@@ -2382,7 +2382,7 @@ describe.concurrent('updatePhase', () => {
       expect(await loadPhaseData(initial.id)).not.toHaveProperty(
         'rubricTemplate',
       );
-      expect(saved.data.rubricTemplate).toEqual(RUBRIC_TEMPLATE);
+      expect(saved.data.reviewFormSchema).toEqual(RUBRIC_TEMPLATE);
       expect(await loadSlugPhaseRubric(adminCaller, setup)).toEqual(
         RUBRIC_TEMPLATE,
       );
@@ -2730,7 +2730,7 @@ const loadSlugPhaseRubric = async (
   });
   return decision.processInstance.instanceData.phases?.find(
     ({ phaseId }) => phaseId === 'initial',
-  )?.rubricTemplate;
+  )?.reviewFormSchema;
 };
 
 const loadFormRows = (processInstanceId: string) =>

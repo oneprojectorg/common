@@ -29,7 +29,7 @@ export {
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
   phaseFormSchemaSchema,
-  rubricTemplateSchema,
+  reviewFormJsonSchemaSchema,
   type GetPhaseFormSchemasInput,
   type PhaseFormSchemaInput,
 } from './services/decision/schemas/phaseFormSchemas';
@@ -94,7 +94,7 @@ export {
   reflowPhaseDates,
 } from './services/decision/utils/phaseReorder';
 export {
-  getPhaseRubricTemplate,
+  getPhaseReviewFormSchema,
   resolvePhaseTemplate,
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';

@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   addCriterion,
-  createEmptyRubricTemplate,
+  createEmptyReviewFormSchema,
   updateCriterionLabel,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
 type SavedForm = { id: string | null; schema: ProposalTemplateSchema };
@@ -780,7 +780,7 @@ describe('usePhaseDraft', () => {
 
   it('seeds the rubric from the review form the server falls back to, and sends an edit as a new review form', () => {
     const processRubric = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'clarity',
       'scored',
       'Clarity',
@@ -818,7 +818,7 @@ describe('usePhaseDraft', () => {
 
   it('sends an edited rubric with the id of the phase’s review form', () => {
     const phaseRubric = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'clarity',
       'scored',
       'Is the plan clear?',
@@ -859,7 +859,7 @@ describe('usePhaseDraft', () => {
   it('starts from an empty rubric when the phase has no review form', () => {
     const { result } = renderDraft();
 
-    expect(result.current.values.rubric).toEqual(createEmptyRubricTemplate());
+    expect(result.current.values.rubric).toEqual(createEmptyReviewFormSchema());
   });
 
   it('sends a rubric edit and a rules edit in one data object', () => {
@@ -882,7 +882,7 @@ describe('usePhaseDraft', () => {
             {
               type: 'review',
               schema: addCriterion(
-                createEmptyRubricTemplate(),
+                createEmptyReviewFormSchema(),
                 'clarity',
                 'yes_no',
                 'Clarity',
@@ -924,7 +924,7 @@ describe('usePhaseDraft', () => {
             {
               type: 'review',
               schema: addCriterion(
-                createEmptyRubricTemplate(),
+                createEmptyReviewFormSchema(),
                 'clarity',
                 'yes_no',
                 'Clarity',
@@ -952,7 +952,7 @@ describe('usePhaseDraft', () => {
       required: ['title'],
     };
     const rubric = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'clarity',
       'scored',
       'Clarity',
@@ -975,7 +975,7 @@ describe('usePhaseDraft', () => {
 
   it('is not dirty once a rubric edit is set back', () => {
     const rubric = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'clarity',
       'scored',
       'Clarity',

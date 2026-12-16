@@ -18,14 +18,14 @@ import { recommendationIntent } from './recommendationIntent';
 
 interface ReviewerDetailProps {
   item: SubmittedReviewItem;
-  rubricTemplate: FormJsonSchema;
+  reviewFormSchema: FormJsonSchema;
   rubricSummary: RubricSummary;
   onBack: () => void;
 }
 
 export function ReviewerDetail({
   item,
-  rubricTemplate,
+  reviewFormSchema,
   rubricSummary,
   onBack,
 }: ReviewerDetailProps) {
@@ -36,7 +36,7 @@ export function ReviewerDetail({
       return null;
     }
     const match = findSchemaOption(
-      rubricTemplate.properties?.[OVERALL_RECOMMENDATION_KEY],
+      reviewFormSchema.properties?.[OVERALL_RECOMMENDATION_KEY],
       item.overallRecommendation,
     );
     return match?.title ?? item.overallRecommendation;
@@ -74,12 +74,12 @@ export function ReviewerDetail({
       </div>
 
       <SubmittedReviewView
-        rubricTemplate={rubricTemplate}
+        reviewFormSchema={reviewFormSchema}
         review={item.review}
         // The same row the live rubric form shows above its feedback block.
         scoreSlot={
           <TotalScoreCard
-            rubricTemplate={rubricTemplate}
+            reviewFormSchema={reviewFormSchema}
             values={item.review.reviewData.answers}
           />
         }

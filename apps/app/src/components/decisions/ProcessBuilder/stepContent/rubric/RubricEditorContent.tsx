@@ -21,11 +21,11 @@ import type {
   CriterionView,
   RubricCriterionType,
   SelectOption,
-} from '@/components/decisions/rubricTemplate';
+} from '@/components/decisions/reviewFormSchema';
 import {
   addCriterion,
   changeCriterionType,
-  createEmptyRubricTemplate,
+  createEmptyReviewFormSchema,
   disableOverallRecommendation,
   enableOverallRecommendation,
   ensureOverallRecommendationLast,
@@ -43,7 +43,7 @@ import {
   updateCriterionLabel,
   updateScoreLabel,
   updateScoredMaxPoints,
-} from '@/components/decisions/rubricTemplate';
+} from '@/components/decisions/reviewFormSchema';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 import {
@@ -71,7 +71,7 @@ export function RubricEditorContent({
     if (saved && Object.keys(saved.properties ?? {}).length > 0) {
       return saved;
     }
-    return createEmptyRubricTemplate();
+    return createEmptyReviewFormSchema();
   }, [storeRubricTemplate, instanceData?.rubricTemplate]);
 
   const [template, setTemplate] = useState<FormJsonSchema>(initialTemplate);

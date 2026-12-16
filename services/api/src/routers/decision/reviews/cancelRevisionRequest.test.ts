@@ -24,7 +24,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -94,7 +94,7 @@ describe.concurrent('cancelRevisionRequest', () => {
       title: 'Cancelled After Review',
       status: ProposalReviewAssignmentStatus.IN_PROGRESS,
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,

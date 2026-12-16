@@ -7,7 +7,7 @@
  * templates share this structure.
  *
  * Domain-specific logic (e.g. scored criteria, locked proposal fields)
- * lives in `rubricTemplate.ts` and `proposalTemplate.ts` respectively.
+ * lives in `reviewFormSchema.ts` and `proposalTemplate.ts` respectively.
  */
 import type { XFormatPropertySchema } from '@op/common/client';
 import type { JSONSchema7 } from 'json-schema';

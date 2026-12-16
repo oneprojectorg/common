@@ -46,11 +46,14 @@ export async function updateReview({
     context.assignment.phaseId,
   );
 
-  if (!context.rubricTemplate) {
+  if (!context.reviewFormSchema) {
     throw new ValidationError('Rubric template not found for this assignment');
   }
 
-  schemaValidator.assertRubricData(context.rubricTemplate, reviewData.answers);
+  schemaValidator.assertRubricData(
+    context.reviewFormSchema,
+    reviewData.answers,
+  );
 
   const { currentProposalHistoryId, isReviewOutOfDate: stale } = context;
 

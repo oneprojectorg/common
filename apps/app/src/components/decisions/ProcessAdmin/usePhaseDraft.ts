@@ -16,8 +16,8 @@ import { create } from 'zustand';
 import {
   type FormJsonSchema,
   type RubricUpdate,
-  createEmptyRubricTemplate,
-} from '../rubricTemplate';
+  createEmptyReviewFormSchema,
+} from '../reviewFormSchema';
 import { toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
 import { withoutMethodRules } from './votingMethod';
@@ -304,7 +304,7 @@ function getPhaseFields({
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
     form,
-    rubric: rubric ?? createEmptyRubricTemplate(),
+    rubric: rubric ?? createEmptyReviewFormSchema(),
     inviteOnly: phase.id !== null && phase.inviteOnly !== false,
   };
 }

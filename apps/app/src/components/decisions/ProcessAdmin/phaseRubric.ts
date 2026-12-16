@@ -1,4 +1,4 @@
-import type { FormJsonSchema } from '../rubricTemplate';
+import type { FormJsonSchema } from '../reviewFormSchema';
 
 /** The one place the rubric meets updatePhase: a review form, with the id of the phase's form row once it has one. */
 export function toPhaseRubricInput({

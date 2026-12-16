@@ -104,7 +104,7 @@ const makeReviewPhase = (
 ): ReviewPhaseForExport => ({
   phaseId: 'review',
   name: 'Review',
-  rubricTemplate: rubric,
+  reviewFormSchema: rubric,
   fieldKeys: ['feasible', 'topic', 'notes'],
   ...overrides,
 });
@@ -1434,7 +1434,7 @@ describe('generateProposalsCsv answer formatting', () => {
       ],
       reviewPhases: [
         makeReviewPhase({
-          rubricTemplate: answerRubric,
+          reviewFormSchema: answerRubric,
           fieldKeys: ['cost', 'badCost', 'site', 'flag', 'extra'],
         }),
       ],
@@ -1633,7 +1633,7 @@ describe('generateProposalsCsv review rows', () => {
         makeReviewPhase({
           phaseId: 'voting',
           name: 'Voting',
-          rubricTemplate: votingRubric,
+          reviewFormSchema: votingRubric,
           fieldKeys: ['score'],
         }),
       ],

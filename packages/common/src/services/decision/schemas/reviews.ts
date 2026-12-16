@@ -22,7 +22,7 @@ import {
   instanceOptionalPhaseRefSchema,
   instancePhaseRefSchema,
 } from './instance';
-import { rubricTemplateSchema } from './phaseFormSchemas';
+import { reviewFormJsonSchemaSchema } from './phaseFormSchemas';
 import {
   proposalProfileSchema,
   proposalSchema,
@@ -111,7 +111,7 @@ export const proposalReviewSchema = z.object({
 
 export const reviewAssignmentExtendedSchema = z.object({
   assignment: proposalReviewAssignmentSchema,
-  rubricTemplate: rubricTemplateSchema.nullable(),
+  reviewFormSchema: reviewFormJsonSchemaSchema.nullable(),
   review: proposalReviewSchema.nullable(),
   revisionRequest: proposalReviewRequestSchema.nullable(),
   canEditReview: z.boolean(),
@@ -242,7 +242,7 @@ export const proposalsWithReviewAggregatesListSchema = list(
   proposalWithAggregatesSchema,
 ).extend({
   /** The phase-resolved rubric the items' aggregates were scored against. */
-  rubricTemplate: rubricTemplateSchema.nullable(),
+  reviewFormSchema: reviewFormJsonSchemaSchema.nullable(),
 });
 
 // ── Single proposal with submitted reviews ─────────────────────────────
@@ -262,7 +262,7 @@ export const proposalWithSubmittedReviewsSchema =
   proposalWithAggregatesSchema.extend({
     reviews: z.array(submittedReviewItemSchema),
     /** The phase-resolved rubric the returned reviews were scored against. */
-    rubricTemplate: rubricTemplateSchema.nullable(),
+    reviewFormSchema: reviewFormJsonSchemaSchema.nullable(),
   });
 
 // ── Instance-level review progress (admin overview header) ─────────────

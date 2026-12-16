@@ -41,7 +41,7 @@ export {
   testDevelopSchema,
   testMinimalSchema,
   testReviewPhaseSchema,
-  testRubricTemplate,
+  testReviewFormSchema,
   testSimpleVotingSchema,
   testVotingPhaseSchema,
   type CreateDecisionPhoneNumberOptions,

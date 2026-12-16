@@ -242,7 +242,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
         phaseId: row.data.phaseId,
         reviewLinks: row.formSchemas.filter(({ type }) => type === 'review')
           .length,
-        rubric: row.data.rubricTemplate,
+        rubric: row.data.reviewFormSchema,
       })),
     ).toEqual([
       { phaseId: 'submission', reviewLinks: 0, rubric: undefined },
@@ -301,7 +301,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
     );
     expect(reviewLinkIds.map((ids) => ids.length)).toEqual([0, 1, 1, 0]);
     expect(reviewLinkIds[1]?.[0]).not.toBe(reviewLinkIds[2]?.[0]);
-    expect(rows.map((row) => row.data.rubricTemplate)).toEqual([
+    expect(rows.map((row) => row.data.reviewFormSchema)).toEqual([
       undefined,
       TEMPLATE_RUBRIC,
       TEMPLATE_RUBRIC,

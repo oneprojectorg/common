@@ -345,8 +345,8 @@ function copyPhaseDetails(
     };
   }
 
-  if (include.reviewRubric && phase.rubricTemplate) {
-    copied.rubricTemplate = phase.rubricTemplate;
+  if (include.reviewRubric && phase.reviewFormSchema) {
+    copied.reviewFormSchema = phase.reviewFormSchema;
   }
 
   return copied;
@@ -359,8 +359,8 @@ function copyPhaseReference(
   return {
     phaseId: phase.phaseId,
     name: phase.name,
-    ...(include.reviewRubric && phase.rubricTemplate
-      ? { rubricTemplate: phase.rubricTemplate }
+    ...(include.reviewRubric && phase.reviewFormSchema
+      ? { reviewFormSchema: phase.reviewFormSchema }
       : {}),
   };
 }

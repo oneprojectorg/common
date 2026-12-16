@@ -65,13 +65,13 @@ describe('isPhaseReady', () => {
     expect(isPhaseReady({ phase: reviewing, proposalForm })).toBe(false);
     expect(
       isPhaseReady({
-        phase: { ...reviewing, rubricTemplate: emptyRubric },
+        phase: { ...reviewing, reviewFormSchema: emptyRubric },
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
-        phase: { ...reviewing, rubricTemplate: rubric },
+        phase: { ...reviewing, reviewFormSchema: rubric },
         proposalForm: null,
       }),
     ).toBe(true);
@@ -85,13 +85,13 @@ describe('isPhaseReady', () => {
 
     expect(
       isPhaseReady({
-        phase: { ...both, rubricTemplate: rubric },
+        phase: { ...both, reviewFormSchema: rubric },
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
-        phase: { ...both, rubricTemplate: rubric },
+        phase: { ...both, reviewFormSchema: rubric },
         proposalForm,
       }),
     ).toBe(true);

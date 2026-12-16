@@ -175,7 +175,9 @@ describe('the review link', () => {
   it('translates the reviewer notes and feedback, not the rubric', async () => {
     const user = userEvent.setup();
     render(
-      withIntl(<SubmittedReviewView rubricTemplate={rubric} review={review} />),
+      withIntl(
+        <SubmittedReviewView reviewFormSchema={rubric} review={review} />,
+      ),
     );
 
     await user.click(seeTranslation());

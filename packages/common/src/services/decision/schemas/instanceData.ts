@@ -50,7 +50,10 @@ export function getInstancePhases(
 }
 
 // Blob phases written before the link table hold their proposal form as `formSchemaId`.
-type BlobPhase = PhaseInstanceData & { formSchemaId?: string };
+type BlobPhase = PhaseInstanceData & {
+  formSchemaId?: string;
+  rubricTemplate?: unknown;
+};
 
 /**
  * A blob phase has no row, so no link: its pointer becomes its `formSchemas`.
@@ -104,8 +107,11 @@ export interface PhaseInstanceData {
   startDate?: string;
   endDate?: string;
   settings?: Record<string, unknown>;
-  /** Phase-specific rubric; resolve via `getPhaseRubricTemplate`, never directly. */
-  rubricTemplate?: FormJsonSchema;
+  /**
+   * The form of the phase's review link. The phase loader sets it; it is never
+   * stored in phase data. Resolve via `getPhaseReviewFormSchema`.
+   */
+  reviewFormSchema?: FormJsonSchema;
   /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read
@@ -243,7 +249,7 @@ export function createInstanceDataFromTemplate(input: {
           selectionPipeline: phase.selectionPipeline,
         }),
         ...(phase.settings && { settingsSchema: phase.settings }),
-        ...(phase.rubricTemplate && { rubricTemplate: phase.rubricTemplate }),
+        ...(phase.rubricTemplate && { reviewFormSchema: phase.rubricTemplate }),
         ...(override?.startDate && {
           startDate: override.startDate,
         }),

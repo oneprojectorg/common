@@ -18,7 +18,7 @@ import { LuClipboardList, LuHistory } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { FormJsonSchema } from '../rubricTemplate';
+import type { FormJsonSchema } from '../reviewFormSchema';
 import { getRubricSources } from './rubricSources';
 
 interface SourcesStatus {

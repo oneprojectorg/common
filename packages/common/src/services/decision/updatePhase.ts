@@ -398,7 +398,7 @@ const assertFormSchemasValid = (
   }
   if (review) {
     assertRubricReadable(review.schema);
-    assertPhaseSchemasCompile({ rubricTemplate: review.schema });
+    assertPhaseSchemasCompile({ reviewFormSchema: review.schema });
   }
 
   return { proposal, review };

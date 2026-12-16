@@ -39,7 +39,7 @@ const createCaller = createCallerFactory(appRouter);
  * plus the well-known overall-recommendation field (yes/no) — its answers feed
  * `overallRecommendationCount` but not `averageScore`.
  */
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   properties: {
@@ -193,7 +193,7 @@ describe.concurrent('listWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setCurrentPhase(context.instance.instance.id, 'review');
 
     // Two proposals, each with a single reviewer assigned. The first has a
@@ -271,7 +271,7 @@ describe.concurrent('listWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setCurrentPhase(context.instance.instance.id, 'review');
 
     // Same review on both proposals; only the first is edited afterwards, so
@@ -461,7 +461,7 @@ describe.concurrent('listWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setCurrentPhase(context.instance.instance.id, 'review');
 
     const untouched = await testData.createReviewAssignment({
@@ -618,7 +618,7 @@ describe.concurrent('listWithReviewAggregates', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const context = await testData.createContext();
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
     await testData.setCurrentPhase(context.instance.instance.id, 'review');
 
     const created = await testData.createReviewAssignment({

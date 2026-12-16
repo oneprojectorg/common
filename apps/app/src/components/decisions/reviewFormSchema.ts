@@ -1,5 +1,5 @@
 /**
- * Rubric Template — JSON Schema utilities.
+ * Review form schema (rubric) — JSON Schema utilities.
  *
  * Uses `FormJsonSchema` from `@op/common`. Field ordering is stored as a
  * top-level `x-field-order` array. Per-criterion widget selection is driven by
@@ -818,7 +818,7 @@ export function ensureOverallRecommendationLast(
 /**
  * Creates an empty rubric template with no criteria.
  */
-export function createEmptyRubricTemplate(): FormJsonSchema {
+export function createEmptyReviewFormSchema(): FormJsonSchema {
   return {
     type: 'object',
     properties: {},

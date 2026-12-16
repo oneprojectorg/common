@@ -27,7 +27,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -47,8 +47,8 @@ const rubricTemplate: FormJsonSchema = {
   required: ['impact'],
 };
 
-/** A second rubric that `rubricTemplate`'s answers do not satisfy. */
-const feasibilityRubricTemplate: FormJsonSchema = {
+/** A second rubric that `reviewFormSchema`'s answers do not satisfy. */
+const feasibilityReviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['feasibility'],
   properties: {
@@ -78,7 +78,7 @@ async function createAssignmentWithRubric(
   opts: { status?: ProposalReviewAssignmentStatus } = {},
 ) {
   const created = await testData.createReviewAssignment(opts);
-  await testData.setRubricTemplate(created.context, rubricTemplate);
+  await testData.setReviewFormSchema(created.context, reviewFormSchema);
   return created;
 }
 
@@ -449,7 +449,7 @@ describe.concurrent('saveReviewDraft', () => {
     const firstFormSchemaId = await testData.setPhaseRubricForm(
       instanceId,
       'review',
-      rubricTemplate,
+      reviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -468,7 +468,7 @@ describe.concurrent('saveReviewDraft', () => {
     const secondFormSchemaId = await testData.setPhaseRubricForm(
       instanceId,
       'review',
-      feasibilityRubricTemplate,
+      feasibilityReviewFormSchema,
     );
     await reviewerCaller.decision.saveReviewDraft({
       assignmentId: created.assignment.id,
@@ -492,7 +492,7 @@ describe.concurrent('saveReviewDraft', () => {
     await setStalePhaseRubric({
       instanceId: created.context.instance.instance.id,
       phaseId: 'review',
-      rubricTemplate,
+      rubricTemplate: reviewFormSchema,
     });
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -520,7 +520,7 @@ describe.concurrent('saveReviewDraft', () => {
     const formSchemaId = await testData.setPhaseRubricForm(
       created.context.instance.instance.id,
       'review',
-      rubricTemplate,
+      reviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(

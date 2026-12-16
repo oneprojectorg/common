@@ -25,7 +25,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -53,7 +53,7 @@ async function createAuthenticatedCaller(email: string) {
 /** Submits a valid review (writable — the fixture leaves the instance on the assignment's phase). */
 async function submitEditableReview(testData: TestReviewsDataManager) {
   const created = await testData.createReviewAssignment();
-  await testData.setRubricTemplate(created.context, rubricTemplate);
+  await testData.setReviewFormSchema(created.context, reviewFormSchema);
 
   const reviewerCaller = await createAuthenticatedCaller(
     created.reviewer.email,
@@ -206,7 +206,7 @@ describe.concurrent('updateReview', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await testData.createReviewAssignment();
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,

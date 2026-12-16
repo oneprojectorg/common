@@ -45,7 +45,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -578,7 +578,7 @@ describe.concurrent('listReviewAssignments', () => {
       context: await createReviewPhaseContext(testData),
       title: 'Staleness Review',
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -636,7 +636,7 @@ describe.concurrent('listReviewAssignments', () => {
       context: await createReviewPhaseContext(testData),
       title: 'Draft Staleness Review',
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -675,7 +675,7 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Legacy Anchor Review',
       status: ProposalReviewAssignmentStatus.COMPLETED,
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     seedProposalCollab(created.proposal);
 
     // Pre-anchor-column review: submitted, no anchor, pin still set.
@@ -737,7 +737,7 @@ describe.concurrent('listReviewAssignments', () => {
       reviewer,
       title: 'Mixed Page Pending',
     });
-    await testData.setRubricTemplate(context, rubricTemplate);
+    await testData.setReviewFormSchema(context, reviewFormSchema);
 
     for (const created of [stale, current, pending]) {
       seedProposalCollab(created.proposal);
@@ -786,7 +786,7 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Unanchored Review',
       status: ProposalReviewAssignmentStatus.COMPLETED,
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     seedProposalCollab(created.proposal);
 
     await createProposalReview({
@@ -830,7 +830,7 @@ describe.concurrent('listReviewAssignments', () => {
       context: await createReviewPhaseContext(testData),
       title: 'Versionless Proposal Review',
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -864,7 +864,7 @@ describe.concurrent('listReviewAssignments', () => {
       context: await createReviewPhaseContext(testData),
       title: 'Pinless Anchored Review',
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -952,7 +952,7 @@ describe.concurrent('listReviewAssignments', () => {
     seedMockCollab(collaborationDocId);
 
     await Promise.all([
-      testData.setRubricTemplate(created.context, rubricTemplate),
+      testData.setReviewFormSchema(created.context, reviewFormSchema),
       createProposalReview({
         assignmentId: created.assignment.id,
         state: ProposalReviewState.DRAFT,
@@ -981,7 +981,7 @@ describe.concurrent('listReviewAssignments', () => {
           id: created.proposal.id,
         },
       },
-      rubricTemplate,
+      reviewFormSchema,
       review: {
         assignmentId: created.assignment.id,
         state: ProposalReviewState.DRAFT,

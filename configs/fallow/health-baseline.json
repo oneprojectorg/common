@@ -1700,7 +1700,7 @@
         "count": 2
       }
     },
-    "apps/app/src/components/decisions/rubricTemplate.ts": {
+    "apps/app/src/components/decisions/reviewFormSchema.ts": {
       "complexity_moderate": {
         "count": 1
       }
@@ -5098,7 +5098,7 @@
         "count": 1
       }
     },
-    "apps/app/src/components/decisions/rubricTemplate.ts\u0000inferCriterionType": {
+    "apps/app/src/components/decisions/reviewFormSchema.ts\u0000inferCriterionType": {
       "complexity_moderate": {
         "count": 1
       }

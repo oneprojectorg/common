@@ -18,7 +18,7 @@ import { getTemplate } from './getTemplate';
 import {
   type ProposalFormOptions,
   attachPhaseForms,
-  withoutPhaseRubric,
+  withoutReviewFormSchema,
 } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
 import { resolveInstanceTemplate } from './resolveProposalTemplate';
@@ -85,7 +85,7 @@ export const createDecisionInstance = async ({
         // Each phase rubric is a form row and not stored here.
         instanceData: {
           ...instanceData,
-          phases: instanceData.phases.map(withoutPhaseRubric),
+          phases: instanceData.phases.map(withoutReviewFormSchema),
         },
         currentStateId: instanceData.phases[0]?.phaseId ?? null,
         ownerProfileId,

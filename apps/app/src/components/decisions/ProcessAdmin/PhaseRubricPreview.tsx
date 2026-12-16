@@ -17,7 +17,7 @@ import { LuEye } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { RubricFormPreview } from '../Review/ReviewRubricForm';
-import { type FormJsonSchema, getCriterionOrder } from '../rubricTemplate';
+import { type FormJsonSchema, getCriterionOrder } from '../reviewFormSchema';
 
 /** Opens the review form as a reviewer will see it, to try before it goes out. */
 export function PhaseRubricPreview({
@@ -56,7 +56,7 @@ export function PhaseRubricPreview({
         <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4">
           {hasFields ? (
             <RubricFormPreview
-              rubricTemplate={rubric}
+              reviewFormSchema={rubric}
               anonymousFeedback={anonymousFeedback}
             />
           ) : (

@@ -33,14 +33,14 @@ import {
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { usePhaseCustomForm } from '../proposalEditor/usePhaseCustomForm';
-import { withYesNoDefaults } from '../rubricTemplate';
+import { withYesNoDefaults } from '../reviewFormSchema';
 
 const AUTOSAVE_DEBOUNCE_MS = 1000;
 
 interface ReviewFormState {
   /** Resolved review settings for the assignment's phase. */
   reviewSettings: ReviewSettings;
-  /** Rubric answers keyed by criterion id; validated against the rubricTemplate. */
+  /** Rubric answers keyed by criterion id; validated against the reviewFormSchema. */
   values: RubricReviewData['answers'];
   /** Optional free-text rationale per criterion id (always optional). */
   rationales: RubricReviewData['rationales'];
@@ -63,7 +63,7 @@ interface ReviewFormState {
   /** The submitted review predates the proposal's current version. */
   isReviewOutOfDate: boolean;
   canRequestRevision: boolean;
-  rubricTemplate: FormJsonSchema;
+  reviewFormSchema: FormJsonSchema;
   review: ProposalReview | null;
   assignment: ProposalReviewAssignment;
   handleValueChange: (key: string, value: unknown) => void;
@@ -143,7 +143,7 @@ function ReviewFormProviderInner({
   );
 
   const {
-    rubricTemplate,
+    reviewFormSchema,
     review,
     revisionRequest,
     assignment,
@@ -151,7 +151,7 @@ function ReviewFormProviderInner({
     isReviewOutOfDate,
   } = reviewAssignment;
 
-  if (!rubricTemplate) {
+  if (!reviewFormSchema) {
     throw new Error(`Review assignment ${assignmentId} has no rubric template`);
   }
 
@@ -180,7 +180,7 @@ function ReviewFormProviderInner({
   // before it is touched, so a required criterion must not need a Yes→No
   // double-tap just to record that.
   const [values, setValues] = useState<RubricReviewData['answers']>(() =>
-    withYesNoDefaults(rubricTemplate, review?.reviewData.answers ?? {}),
+    withYesNoDefaults(reviewFormSchema, review?.reviewData.answers ?? {}),
   );
   const [rationales, setRationales] = useState<RubricReviewData['rationales']>(
     review?.reviewData.rationales ?? {},
@@ -266,8 +266,8 @@ function ReviewFormProviderInner({
     });
 
   const isRubricValid = useMemo(
-    () => schemaValidator.validate(rubricTemplate, values).valid,
-    [rubricTemplate, values],
+    () => schemaValidator.validate(reviewFormSchema, values).valid,
+    [reviewFormSchema, values],
   );
 
   const handleValueChange = useCallback(
@@ -392,7 +392,7 @@ function ReviewFormProviderInner({
       ownLatestRevisionRequest: revisionRequest,
       isReviewOutOfDate,
       canRequestRevision,
-      rubricTemplate,
+      reviewFormSchema,
       review,
       assignment,
       handleValueChange,
@@ -422,7 +422,7 @@ function ReviewFormProviderInner({
       revisionRequest,
       isReviewOutOfDate,
       canRequestRevision,
-      rubricTemplate,
+      reviewFormSchema,
       review,
       assignment,
       isSubmittingWithCustomForm,

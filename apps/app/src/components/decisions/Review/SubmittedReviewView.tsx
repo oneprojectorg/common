@@ -27,7 +27,7 @@ import {
   YES_NO_VALUES,
   getSelectedOptionValues,
   inferCriterionType,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import { useReviewTranslation } from './useReviewTranslation';
 
 /**
@@ -39,11 +39,11 @@ import { useReviewTranslation } from './useReviewTranslation';
  * drill-in; only the first passes a total score, hence `scoreSlot`.
  */
 export function SubmittedReviewView({
-  rubricTemplate,
+  reviewFormSchema,
   review,
   scoreSlot,
 }: {
-  rubricTemplate: FormJsonSchema;
+  reviewFormSchema: FormJsonSchema;
   review: ProposalReview;
   /**
    * Between the criteria and the feedback block, per the design.
@@ -51,7 +51,7 @@ export function SubmittedReviewView({
   scoreSlot?: ReactNode;
 }) {
   const t = useTranslations();
-  const fields = compileRubricSchema(rubricTemplate);
+  const fields = compileRubricSchema(reviewFormSchema);
   const { answers } = review.reviewData;
   const translation = useReviewTranslation(review);
   const rationales =

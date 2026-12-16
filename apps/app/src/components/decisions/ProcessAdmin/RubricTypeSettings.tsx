@@ -13,7 +13,7 @@ import {
   setRatingMaximum,
   setSelectOptions,
   updateScoreLabel,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import {
   AdminFieldErrors,
   CHOICE_ERRORS,

@@ -6,7 +6,7 @@ import type {
 } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
-  rubricTemplateSchema,
+  reviewFormJsonSchemaSchema,
 } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import {
@@ -29,14 +29,14 @@ import {
   OVERALL_RECOMMENDATION_KEY,
   type FormJsonSchema,
   addCriterion,
-  createEmptyRubricTemplate,
+  createEmptyReviewFormSchema,
   enableOverallRecommendation,
   getCriteria,
   getCriterion,
   setRatingMaximum,
   updateCriterionLabel,
   updateScoreLabel,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import type { RubricSourceDecision } from './rubricSources';
 import { usePhaseDraftStore } from './usePhaseDraft';
@@ -305,8 +305,8 @@ vi.mock('@op/api/client', async () => {
   const readPhaseForms = (phaseId: string): PhaseForm[] => {
     // As the server: the phase's rubric, else the process-wide one.
     const rubric =
-      query.phases.find((phase) => phase.phaseId === phaseId)?.rubricTemplate ??
-      query.rubricTemplate;
+      query.phases.find((phase) => phase.phaseId === phaseId)
+        ?.reviewFormSchema ?? query.rubricTemplate;
     return [
       ...(query.phaseForm
         ? [
@@ -965,7 +965,7 @@ const form: ProposalTemplateSchema = {
 const resultsOption = (name: RegExp) => screen.getByRole('radio', { name });
 
 const clarityRubric = addCriterion(
-  addCriterion(createEmptyRubricTemplate(), 'clarity', 'scored', 'Clarity'),
+  addCriterion(createEmptyReviewFormSchema(), 'clarity', 'scored', 'Clarity'),
   'impact',
   'yes_no',
   'Impact',
@@ -977,7 +977,7 @@ const withRecommendation = enableOverallRecommendation(
 );
 
 const savedRubric = () =>
-  rubricTemplateSchema.parse(
+  reviewFormJsonSchemaSchema.parse(
     z
       .object({
         data: z.object({
@@ -2187,7 +2187,7 @@ describe('ProcessAdminPhasePage', () => {
   it('blocks a save while an edited review form has a field with no name, and says how many fields need attention', () => {
     query.phases = [review];
     const unnamed = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'clarity',
       'yes_no',
       '',
@@ -3292,7 +3292,10 @@ describe('ProcessAdminPhasePage', () => {
 
   it('names the entries after a grant process on every review setting', () => {
     query.templateId = 'composed:grant';
-    query.phases = [intake, { ...review, rubricTemplate: withRecommendation }];
+    query.phases = [
+      intake,
+      { ...review, reviewFormSchema: withRecommendation },
+    ];
     renderPage('a1b2c3d4');
 
     for (const text of [
@@ -5761,7 +5764,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('removes a field', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -5775,7 +5778,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('keeps the overall recommendation last when a field is added', () => {
-    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
     renderPage('a1b2c3d4');
 
     addField('Text');
@@ -5790,12 +5793,12 @@ describe('ProcessAdminPhasePage rubric', () => {
 
   it('prefers the phase rubric over the process rubric', () => {
     query.rubricTemplate = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'budget',
       'long_text',
       'Budget',
     );
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expect(rows()).toHaveLength(2);
@@ -5803,7 +5806,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('saves an edited field and leaves the others as they were', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -5822,7 +5825,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: updateScoreLabel(
+        reviewFormSchema: updateScoreLabel(
           updateScoreLabel(clarityRubric, 'clarity', 1, 'Unclear'),
           'clarity',
           5,
@@ -5850,7 +5853,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: updateScoreLabel(
+        reviewFormSchema: updateScoreLabel(
           setRatingMaximum(clarityRubric, 'clarity', 7),
           'clarity',
           7,
@@ -5884,7 +5887,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: labels.reduce(
+        reviewFormSchema: labels.reduce(
           (template, label, index) =>
             updateScoreLabel(template, 'clarity', index + 1, label),
           clarityRubric,
@@ -5910,7 +5913,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: updateScoreLabel(
+        reviewFormSchema: updateScoreLabel(
           updateScoreLabel(
             setRatingMaximum(clarityRubric, 'clarity', 7),
             'clarity',
@@ -5955,8 +5958,8 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: addCriterion(
-          createEmptyRubricTemplate(),
+        reviewFormSchema: addCriterion(
+          createEmptyReviewFormSchema(),
           'clarity',
           'scored',
           'Clarity',
@@ -5978,8 +5981,8 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: addCriterion(
-          createEmptyRubricTemplate(),
+        reviewFormSchema: addCriterion(
+          createEmptyReviewFormSchema(),
           'fit',
           'single_select',
           'Fit',
@@ -6005,7 +6008,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('saves a field marked required in its settings', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -6019,7 +6022,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('blocks the save while a field has no name, and says why under the name once Save is pressed', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
@@ -6066,7 +6069,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: setRatingMaximum(clarityRubric, 'clarity', 6),
+        reviewFormSchema: setRatingMaximum(clarityRubric, 'clarity', 6),
       },
     ];
     renderPage('a1b2c3d4');
@@ -6083,7 +6086,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('offers each field of a phase that can change a handle to reorder it', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expect(
@@ -6096,7 +6099,7 @@ describe('ProcessAdminPhasePage rubric', () => {
 
   it('saves a rename beside an untouched rubric that is already invalid', () => {
     query.rubricTemplate = addCriterion(
-      createEmptyRubricTemplate(),
+      createEmptyReviewFormSchema(),
       'clarity',
       'scored',
       '',
@@ -6133,19 +6136,19 @@ describe('ProcessAdminPhasePage rubric', () => {
     id,
     name,
     admin,
-    rubricTemplate = clarityRubric,
+    reviewFormSchema = clarityRubric,
   }: {
     id: string;
     name: string;
     admin: boolean;
-    rubricTemplate?: FormJsonSchema;
+    reviewFormSchema?: FormJsonSchema;
   }): RubricSourceDecision => ({
     name,
     processInstance: {
       id,
       access: { admin },
       instanceData: {
-        phases: [{ phaseId: 'shortlist', name: 'Shortlist', rubricTemplate }],
+        phases: [{ phaseId: 'shortlist', name: 'Shortlist', reviewFormSchema }],
       },
     },
   });
@@ -6241,7 +6244,7 @@ describe('ProcessAdminPhasePage rubric', () => {
         id: 'instance-2',
         name: 'Arts Fund',
         admin: true,
-        rubricTemplate: {
+        reviewFormSchema: {
           ...withRecommendation,
           'x-field-order': [OVERALL_RECOMMENDATION_KEY, 'clarity', 'impact'],
         },
@@ -6278,7 +6281,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('adds the recommendation from the menu, named and pinned after the fields', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     addField('Recommendation');
@@ -6316,7 +6319,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('renames the recommendation and blocks the save while it has no name', () => {
-    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
     renderPage('a1b2c3d4');
 
     expandField('Overall Recommendation');
@@ -6339,7 +6342,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('deletes the recommendation', () => {
-    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
     renderPage('a1b2c3d4');
 
     expandField('Overall Recommendation');
@@ -6355,7 +6358,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('previews the unsaved form as a reviewer sees it, without saving what is tried', () => {
-    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    query.phases = [{ ...review, reviewFormSchema: withRecommendation }];
     renderPage('a1b2c3d4');
     const draftKey = `${SLUG}:row-review`;
     const note = () => document.querySelector('[aria-live="polite"]');
@@ -6389,7 +6392,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('previews the feedback to the author when reviewers can give it', () => {
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
@@ -6408,7 +6411,7 @@ describe('ProcessAdminPhasePage rubric', () => {
       {
         ...review,
         rules: { reviews: { submit: true, anonymousFeedback: false } },
-        rubricTemplate: clarityRubric,
+        reviewFormSchema: clarityRubric,
       },
     ];
     renderPage('a1b2c3d4');
@@ -6425,8 +6428,8 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: addCriterion(
-          createEmptyRubricTemplate(),
+        reviewFormSchema: addCriterion(
+          createEmptyReviewFormSchema(),
           'eligible',
           'yes_no',
           '',
@@ -6462,7 +6465,7 @@ describe('ProcessAdminPhasePage rubric', () => {
       query.status = 'published';
       query.currentStateId = 'review';
       query.submittedCounts = submittedCounts;
-      query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+      query.phases = [{ ...review, reviewFormSchema: clarityRubric }, vote];
     };
     const renameClarity = () => {
       expandField('Clarity');
@@ -6573,7 +6576,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     it('saves a draft decision without asking', () => {
       query.currentStateId = 'review';
       query.submittedCounts = [1];
-      query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+      query.phases = [{ ...review, reviewFormSchema: clarityRubric }, vote];
       renderPage('a1b2c3d4');
 
       renameClarity();
@@ -6588,7 +6591,7 @@ describe('ProcessAdminPhasePage rubric', () => {
       query.currentStateId = 'collect';
       query.phases = [
         { ...collect, id: 'row-collect', slug: 'c0c0c0c0', phaseId: 'collect' },
-        { ...review, rubricTemplate: clarityRubric },
+        { ...review, reviewFormSchema: clarityRubric },
       ];
       renderPage('a1b2c3d4');
 
@@ -6641,7 +6644,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   it('shows a past phase rubric without letting it change', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }, vote];
     renderPage('a1b2c3d4');
 
     expect(screen.getByText('Clarity')).toBeTruthy();

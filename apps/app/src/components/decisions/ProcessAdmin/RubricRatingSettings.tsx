@@ -8,7 +8,7 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { CriterionView } from '../rubricTemplate';
+import type { CriterionView } from '../reviewFormSchema';
 
 const RATING_MAXIMUMS = [3, 5, 7, 10];
 const END_LABEL_MAX_LENGTH = 50;

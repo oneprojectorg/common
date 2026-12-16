@@ -44,7 +44,7 @@ import {
   updateCriterionDescription,
   updateCriterionJsonSchema,
   updateCriterionLabel,
-} from '../rubricTemplate';
+} from '../reviewFormSchema';
 import { AdminAddFieldMenu } from './AdminAddFieldMenu';
 import { AdminEmptyState } from './AdminEmptyState';
 import { AdminFieldBasics } from './AdminFieldBasics';

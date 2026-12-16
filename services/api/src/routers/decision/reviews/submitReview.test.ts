@@ -25,7 +25,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact', 'departments'],
   properties: {
@@ -62,8 +62,8 @@ const rubricTemplate: FormJsonSchema = {
   required: ['impact'],
 };
 
-/** A second rubric that `rubricTemplate`'s answers do not satisfy. */
-const feasibilityRubricTemplate: FormJsonSchema = {
+/** A second rubric that `reviewFormSchema`'s answers do not satisfy. */
+const feasibilityReviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['feasibility'],
   properties: {
@@ -82,7 +82,7 @@ const feasibilityRubricTemplate: FormJsonSchema = {
   required: ['feasibility'],
 };
 
-const singleSelectRubricTemplate: FormJsonSchema = {
+const singleSelectReviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['department'],
   properties: {
@@ -100,7 +100,7 @@ const singleSelectRubricTemplate: FormJsonSchema = {
   required: ['department'],
 };
 
-const moneyRubricTemplate: FormJsonSchema = {
+const moneyReviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['cost', 'impact'],
   properties: {
@@ -138,10 +138,10 @@ async function createAuthenticatedCaller(email: string) {
 /** Creates an assignment (in its current phase) with the rubric set. */
 async function createAssignmentWithRubric(
   testData: TestReviewsDataManager,
-  rubric: FormJsonSchema = rubricTemplate,
+  rubric: FormJsonSchema = reviewFormSchema,
 ) {
   const created = await testData.createReviewAssignment();
-  await testData.setRubricTemplate(created.context, rubric);
+  await testData.setReviewFormSchema(created.context, rubric);
   return created;
 }
 
@@ -223,7 +223,7 @@ describe.concurrent('submitReview', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await createAssignmentWithRubric(
       testData,
-      singleSelectRubricTemplate,
+      singleSelectReviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -248,7 +248,7 @@ describe.concurrent('submitReview', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await createAssignmentWithRubric(
       testData,
-      singleSelectRubricTemplate,
+      singleSelectReviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -277,7 +277,7 @@ describe.concurrent('submitReview', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await createAssignmentWithRubric(
       testData,
-      singleSelectRubricTemplate,
+      singleSelectReviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -374,7 +374,7 @@ describe.concurrent('submitReview', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await createAssignmentWithRubric(
       testData,
-      moneyRubricTemplate,
+      moneyReviewFormSchema,
     );
     await testData.setCurrentPhase(
       created.context.instance.instance.id,
@@ -469,7 +469,7 @@ describe.concurrent('submitReview', () => {
   }) => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await testData.createReviewAssignment();
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
 
     const currentHistoryId = await reviseProposal({
       proposalId: created.proposal.id,
@@ -610,7 +610,7 @@ describe.concurrent('submitReview', () => {
     const formSchemaId = await testData.setPhaseRubricForm(
       created.context.instance.instance.id,
       'review',
-      rubricTemplate,
+      reviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -638,7 +638,7 @@ describe.concurrent('submitReview', () => {
     const firstFormSchemaId = await testData.setPhaseRubricForm(
       instanceId,
       'review',
-      rubricTemplate,
+      reviewFormSchema,
     );
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -652,7 +652,7 @@ describe.concurrent('submitReview', () => {
     const secondFormSchemaId = await testData.setPhaseRubricForm(
       instanceId,
       'review',
-      feasibilityRubricTemplate,
+      feasibilityReviewFormSchema,
     );
     await reviewerCaller.decision.submitReview({
       assignmentId: created.assignment.id,

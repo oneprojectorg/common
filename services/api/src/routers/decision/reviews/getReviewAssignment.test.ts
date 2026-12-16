@@ -32,7 +32,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const rubricTemplate: FormJsonSchema = {
+const reviewFormSchema: FormJsonSchema = {
   type: 'object',
   'x-field-order': ['impact'],
   properties: {
@@ -123,7 +123,7 @@ describe.concurrent('getReviewAssignment', () => {
     const created = await testData.createReviewAssignment({
       title: 'Community Garden Expansion',
     });
-    await testData.setRubricTemplate(created.context, rubricTemplate);
+    await testData.setReviewFormSchema(created.context, reviewFormSchema);
     await testData.setCurrentPhase(
       created.context.instance.instance.id,
       'review',
@@ -220,7 +220,7 @@ describe.concurrent('getReviewAssignment', () => {
     seedMockCollab(collaborationDocId);
 
     const [, , , reviewerCaller] = await Promise.all([
-      testData.setRubricTemplate(created.context, rubricTemplate),
+      testData.setReviewFormSchema(created.context, reviewFormSchema),
       testData.attachFileToProposal({
         proposalId: created.proposal.id,
         uploadedByProfileId: created.author.profileId,
@@ -260,7 +260,7 @@ describe.concurrent('getReviewAssignment', () => {
           ]),
         },
       },
-      rubricTemplate,
+      reviewFormSchema,
       review: {
         assignmentId: created.assignment.id,
         state: ProposalReviewState.DRAFT,
