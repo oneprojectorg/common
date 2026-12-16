@@ -363,7 +363,85 @@ test.describe('Join account flow (public decision header)', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
 
-    const pendingRaw = `like:${proposal.profileId}`;
+    const currentPhaseId = instance.instance.currentStateId;
+    if (!currentPhaseId) {
+      throw new Error('Seeded decision has no current phase');
+    }
+    const pendingRaw = `like:${proposal.profileId}:${currentPhaseId}`;
+    const proofPath = `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`;
+    await page.addInitScript(
+      ({ key, value }) => {
+        window.sessionStorage.setItem(key, value);
+      },
+      {
+        key: 'pendingEngagementProof',
+        value: JSON.stringify({
+          raw: pendingRaw,
+          path: proofPath,
+          savedAt: Date.now(),
+        }),
+      },
+    );
+
+    await page.goto(`${proofPath}?resume=${encodeURIComponent(pendingRaw)}`, {
+      waitUntil: 'networkidle',
+    });
+
+    await expect(page.getByText(/couldn.t be counted/).first()).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.getByText('Your like was counted')).not.toBeVisible();
+    await expect(page).not.toHaveURL(/resume=/);
+  });
+
+  test('a carried like fails with one toast once the decision has moved to another phase', async ({
+    page,
+  }) => {
+    const suffix = randomUUID().slice(0, 6);
+    const org = await createOrganization({
+      testId: `join-phase-${suffix}`,
+      supabaseAdmin: admin,
+      users: { admin: 1, member: 0 },
+    });
+    const visitor = await createOrganization({
+      testId: `join-phase-visitor-${suffix}`,
+      supabaseAdmin: admin,
+      users: { admin: 1, member: 0 },
+    });
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+    });
+    await makeDecisionPublic({ profileId: instance.profileId });
+    const proposal = await createProposal({
+      processInstanceId: instance.instance.id,
+      submittedByProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      proposalData: {
+        title: `Phase change proposal ${suffix}`,
+      },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    const currentPhaseId = instance.instance.currentStateId;
+    const closedPhaseId = template.processSchema.phases.find(
+      (phase) => phase.id !== currentPhaseId,
+    )?.id;
+    if (!currentPhaseId || !closedPhaseId) {
+      throw new Error('Seeded decision needs two phases');
+    }
+
+    await authenticateAsUser(page, {
+      email: visitor.adminUser.email,
+      password: TEST_USER_DEFAULT_PASSWORD,
+    });
+
+    const pendingRaw = `like:${proposal.profileId}:${closedPhaseId}`;
     const proofPath = `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`;
     await page.addInitScript(
       ({ key, value }) => {

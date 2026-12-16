@@ -3,7 +3,7 @@ import { processInstances, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { NotFoundError } from '../../utils';
+import { ConflictError, NotFoundError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { decisionPermission } from './permissions';
 import { mergeTargetIds } from './proposalSupersession';
@@ -29,9 +29,11 @@ type ProposalEngagementTarget = {
 export async function assertProposalEngagementAccess({
   user,
   profileId,
+  expectedPhaseId,
 }: {
   user: User | undefined;
   profileId: string;
+  expectedPhaseId?: string;
 }): Promise<ProposalEngagementTarget> {
   const [proposal] = await db
     .select({
@@ -39,6 +41,7 @@ export async function assertProposalEngagementAccess({
       processInstanceId: proposals.processInstanceId,
       instanceProfileId: processInstances.profileId,
       instanceOwnerProfileId: processInstances.ownerProfileId,
+      currentPhaseId: processInstances.currentStateId,
       mergeTargetIds: mergeTargetIds(proposals.id),
     })
     .from(proposals)
@@ -65,6 +68,13 @@ export async function assertProposalEngagementAccess({
       { decisions: permission.ADMIN },
     ],
   });
+
+  if (
+    expectedPhaseId !== undefined &&
+    proposal.currentPhaseId !== expectedPhaseId
+  ) {
+    throw new ConflictError('The decision has moved to another phase');
+  }
 
   return {
     proposalId: proposal.id,
