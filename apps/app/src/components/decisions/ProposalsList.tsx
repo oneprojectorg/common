@@ -224,7 +224,7 @@ const ResultsPhaseProposalsLoader = ({
         processInstanceId: queryParams.processInstanceId,
         dir: queryParams.dir,
         limit: queryParams.limit,
-        categoryId: queryParams.categoryId,
+        categoryIds: queryParams.categoryIds,
         search: queryParams.search,
         status: queryParams.status,
         submittedByProfileId: queryParams.submittedByProfileId,
@@ -325,8 +325,8 @@ const ProposalsListContent = ({
     setProposalFilter,
     proposalStatus,
     setStatusFilter,
-    selectedCategory,
-    setSelectedCategory,
+    selectedCategories,
+    setSelectedCategories,
     sortOrder,
     setSortOrder,
     search,
@@ -495,12 +495,19 @@ const ProposalsListContent = ({
     search,
     setSearch,
     isSearchPending: isSearchFetching,
-    selectedCategory,
-    setSelectedCategory,
+    selectedCategories,
+    setSelectedCategories,
     sortOrder,
     setSortOrder,
     categories,
   };
+
+  const {
+    dir: _dir,
+    limit: _limit,
+    phase: _phase,
+    ...listFilter
+  } = queryParams;
 
   // One sentinel definition for both views — map mode renders it inside the
   // list column (via listFooter), grid mode below the grid. Only the loading
@@ -568,18 +575,8 @@ const ProposalsListContent = ({
               hrefFor={hrefFor}
               mapView={mapView}
               // Pins come from a dedicated all-locations query (not the loaded
-              // list pages) so the map isn't capped by the page size. Strip the
-              // list-only pagination fields from the filter.
-              locationFilter={{
-                processInstanceId: queryParams.processInstanceId,
-                categoryId: queryParams.categoryId,
-                search: queryParams.search,
-                submittedByProfileId: queryParams.submittedByProfileId,
-                votedByProfileId: queryParams.votedByProfileId,
-                likedByProfileId: queryParams.likedByProfileId,
-                status: queryParams.status,
-                notAdvanced: queryParams.notAdvanced,
-              }}
+              // list pages) so the map isn't capped by the page size.
+              locationFilter={listFilter}
               listFooter={cardColumnFooter}
               emptyState={<NoProposalsFound {...emptyStateProps} />}
             />
@@ -683,6 +680,10 @@ const ProposalsListContent = ({
             : t('decisions.proposals.showSectionLabel'),
         }}
         activeFilterCount={activeFilterCount}
+        // The counts follow the current-phase list; results reads another endpoint.
+        countsFilter={phase === 'results' ? null : listFilter}
+        // In the combined select an audience pick would skew the status counts.
+        showStatusCounts={tabsOwnAudience}
         onClearFilters={clearSheetFilters}
         resultCount={total}
       >

@@ -151,7 +151,7 @@ const build = (
     instanceId: 'instance-1',
     phase: undefined,
     currentProfileId: MY_PROFILE,
-    category: 'all-categories',
+    categories: [],
     search: '',
     sortOrder: 'newest',
     filter: ProposalFilter.ALL,
@@ -230,14 +230,14 @@ describe('buildQueryParams', () => {
   it('omits an untouched category and a blank search', () => {
     const params = build();
 
-    expect(params.categoryId).toBeUndefined();
+    expect(params.categoryIds).toBeUndefined();
     expect(params.search).toBeUndefined();
   });
 
-  it('carries a narrowed category and a typed search', () => {
-    const params = build({ category: 'cat-1', search: 'bike' });
+  it('carries the ticked categories and a typed search', () => {
+    const params = build({ categories: ['cat-1', 'cat-2'], search: 'bike' });
 
-    expect(params.categoryId).toBe('cat-1');
+    expect(params.categoryIds).toEqual(['cat-1', 'cat-2']);
     expect(params.search).toBe('bike');
   });
 
@@ -254,7 +254,7 @@ describe('isFilterActive', () => {
 
   it('is true for each axis on its own', () => {
     expect(isFilterActive(build({ search: 'bike' }))).toBe(true);
-    expect(isFilterActive(build({ category: 'cat-1' }))).toBe(true);
+    expect(isFilterActive(build({ categories: ['cat-1'] }))).toBe(true);
     expect(isFilterActive(build({ status: 'not-advanced' }))).toBe(true);
     expect(isFilterActive(build({ filter: ProposalFilter.MY_PROPOSALS }))).toBe(
       true,

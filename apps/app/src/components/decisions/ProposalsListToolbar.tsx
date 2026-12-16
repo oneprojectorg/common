@@ -1,5 +1,6 @@
 'use client';
 
+import { trpc } from '@op/api/client';
 import { SEARCH_MAX_LENGTH } from '@op/common/client';
 import {
   Accordion,
@@ -9,6 +10,7 @@ import {
 } from '@op/sense/Accordion';
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
+import { Checkbox } from '@op/sense/Checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +28,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@op/sense/Sheet';
+import { cn } from '@op/sense/lib/utils';
+import { skipToken } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { LuArrowUpDown, LuListFilter, LuSearch } from 'react-icons/lu';
 
@@ -34,15 +38,15 @@ import { useTranslations } from '@/lib/i18n';
 import { SearchField } from '@/components/SearchField';
 
 import type { FilterBarSelectControl } from './FilterBar';
+import type { ProposalLocationFilter } from './ProposalsMapView';
 import { StickyFilterBar } from './StickyFilterBar';
-import { ALL_CATEGORIES } from './proposalFilterQuery';
 
 export interface ProposalControls {
   search: string;
   setSearch: (value: string) => void;
   isSearchPending: boolean;
-  selectedCategory: string;
-  setSelectedCategory: (category: string) => void;
+  selectedCategories: string[];
+  setSelectedCategories: (categories: string[] | null) => void;
   sortOrder: string;
   setSortOrder: (sort: string) => void;
   categories: { id: string; name: string }[];
@@ -57,6 +61,8 @@ interface ProposalsListToolbarProps {
   activeFilterCount: number;
   onClearFilters: () => void;
   resultCount: number;
+  countsFilter: ProposalLocationFilter | null;
+  showStatusCounts: boolean;
   children?: ReactNode;
 }
 
@@ -69,6 +75,8 @@ export const ProposalsListToolbar = ({
   activeFilterCount,
   onClearFilters,
   resultCount,
+  countsFilter,
+  showStatusCounts,
   children,
 }: ProposalsListToolbarProps) => (
   <StickyFilterBar pinOffset={pinOffset}>
@@ -85,6 +93,8 @@ export const ProposalsListToolbar = ({
         activeFilterCount={activeFilterCount}
         onClearFilters={onClearFilters}
         resultCount={resultCount}
+        countsFilter={countsFilter}
+        showStatusCounts={showStatusCounts}
       />
       <SortMenu value={controls.sortOrder} onChange={controls.setSortOrder} />
       {children}
@@ -155,6 +165,8 @@ const FilterSheet = ({
   activeFilterCount,
   onClearFilters,
   resultCount,
+  countsFilter,
+  showStatusCounts,
 }: Pick<
   ProposalsListToolbarProps,
   | 'controls'
@@ -162,12 +174,34 @@ const FilterSheet = ({
   | 'activeFilterCount'
   | 'onClearFilters'
   | 'resultCount'
+  | 'countsFilter'
+  | 'showStatusCounts'
 >) => {
   const t = useTranslations('decisions.proposals');
   const { sectionLabel, ...statusFilter } = filterSelect;
+  const [isOpen, setIsOpen] = useState(false);
+
+  // Not suspense: the counts are decoration, and the sheet must open (and stay
+  // usable) before they land or if they fail.
+  const { data: counts } = trpc.decision.getProposalFilterCounts.useQuery(
+    isOpen && countsFilter ? countsFilter : skipToken,
+    { placeholderData: (previous) => previous },
+  );
+
+  const statusCounts: Record<string, number | null | undefined> =
+    showStatusCounts && counts
+      ? {
+          all: counts.statuses.all,
+          'not-advanced': counts.statuses.notAdvanced,
+          liked: counts.statuses.liked,
+        }
+      : {};
+  const categoryCounts = new Map(
+    counts?.categories.map((row) => [row.categoryId, row.count]),
+  );
 
   return (
-    <Sheet>
+    <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger render={<Button variant="outline" />}>
         <LuListFilter data-icon="inline-start" className="size-4" />
         {t('filterAction')}
@@ -191,27 +225,66 @@ const FilterSheet = ({
           defaultValue={['status', 'category']}
           className="min-h-0 flex-1 overflow-y-auto"
         >
-          <FilterSection
-            value="status"
-            title={sectionLabel}
-            filter={statusFilter}
-          />
-          <FilterSection
-            value="category"
-            title={t('categorySectionLabel')}
-            filter={{
-              label: t('filterByCategoryLabel'),
-              value: controls.selectedCategory,
-              onChange: controls.setSelectedCategory,
-              items: [
-                { id: ALL_CATEGORIES, label: t('allCategoriesOption') },
-                ...controls.categories.map((category) => ({
-                  id: category.id,
-                  label: <bdi>{category.name}</bdi>,
-                })),
-              ],
-            }}
-          />
+          <FilterSection value="status" title={sectionLabel}>
+            <RadioGroup
+              aria-label={statusFilter.label}
+              value={statusFilter.value}
+              onValueChange={(next) => {
+                const selected = statusFilter.items.find(
+                  (item) => item.id === next,
+                );
+                if (selected) {
+                  statusFilter.onChange(selected.id);
+                }
+              }}
+              className="gap-0"
+            >
+              {statusFilter.items.map((item) => (
+                <FilterOption
+                  key={item.id}
+                  control={
+                    <RadioGroupItem
+                      value={item.id}
+                      disabled={item.isDisabled}
+                    />
+                  }
+                  label={item.label}
+                  count={statusCounts[item.id]}
+                />
+              ))}
+            </RadioGroup>
+          </FilterSection>
+          {controls.categories.length > 0 && (
+            <FilterSection value="category" title={t('categorySectionLabel')}>
+              <div role="group" aria-label={t('filterByCategoryLabel')}>
+                {controls.categories.map((category) => (
+                  <FilterOption
+                    key={category.id}
+                    control={
+                      <Checkbox
+                        checked={controls.selectedCategories.includes(
+                          category.id,
+                        )}
+                        onCheckedChange={(checked) =>
+                          controls.setSelectedCategories(
+                            checked
+                              ? [...controls.selectedCategories, category.id]
+                              : controls.selectedCategories.filter(
+                                  (id) => id !== category.id,
+                                ),
+                          )
+                        }
+                      />
+                    }
+                    label={<bdi>{category.name}</bdi>}
+                    count={
+                      counts ? (categoryCounts.get(category.id) ?? 0) : null
+                    }
+                  />
+                ))}
+              </div>
+            </FilterSection>
+          )}
         </Accordion>
         <p className="sr-only" aria-live="polite">
           {t('proposalCount', { count: resultCount })}
@@ -236,41 +309,55 @@ const FilterSheet = ({
 const FilterSection = ({
   value,
   title,
-  filter,
+  children,
 }: {
   value: string;
   title: string;
-  filter: FilterBarSelectControl;
+  children: ReactNode;
 }) => (
   <AccordionItem value={value} className="px-6">
     <AccordionTrigger className="text-label hover:no-underline">
       {title}
     </AccordionTrigger>
-    <AccordionContent className="pb-4">
-      <RadioGroup
-        aria-label={filter.label}
-        value={filter.value}
-        onValueChange={(next) => {
-          const selected = filter.items.find((item) => item.id === next);
-          if (selected) {
-            filter.onChange(selected.id);
-          }
-        }}
-        className="gap-0"
-      >
-        {filter.items.map((item) => (
-          <label
-            key={item.id}
-            className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-2 hover:bg-muted"
-          >
-            <RadioGroupItem value={item.id} disabled={item.isDisabled} />
-            <span className="min-w-0">{item.label}</span>
-          </label>
-        ))}
-      </RadioGroup>
-    </AccordionContent>
+    <AccordionContent className="pb-4">{children}</AccordionContent>
   </AccordionItem>
 );
+
+const FilterOption = ({
+  control,
+  label,
+  count,
+}: {
+  control: ReactNode;
+  label: ReactNode;
+  count?: number | null;
+}) => {
+  const t = useTranslations('decisions.proposals');
+  const hasCount = count !== undefined && count !== null;
+
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-2 hover:bg-muted">
+      {control}
+      <span className="min-w-0">{label}</span>
+      {hasCount && (
+        <>
+          <span
+            aria-hidden
+            className={cn(
+              'ms-auto tabular-nums',
+              count === 0 && 'text-muted-foreground',
+            )}
+          >
+            {count}
+          </span>
+          <span className="sr-only">
+            {`, ${t('proposalCount', { count })}`}
+          </span>
+        </>
+      )}
+    </label>
+  );
+};
 
 const SortMenu = ({
   value,

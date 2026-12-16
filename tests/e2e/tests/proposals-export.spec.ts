@@ -9,6 +9,7 @@ import {
   profileUsers,
   profiles,
   proposalCategories,
+  taxonomies,
   taxonomyTerms,
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
@@ -179,22 +180,12 @@ test.describe('Proposals CSV export', () => {
       },
     });
 
-    // The category filter matches a taxonomy term id, not the label the template
-    // offers. `resolveProposalListScope` reads `decision_categories` and never
-    // looks at `proposalData.category`.
-    //
-    // So the category has to exist as a term, with a row joining it to the
-    // proposal it covers. Passing "Environment" straight through matches nothing
-    // and silently empties the
-    // list.
-    const [category] = await db
-      .insert(taxonomyTerms)
-      .values({ termUri: `e2e:category:${randomUUID()}`, label: 'Environment' })
-      .returning();
-
-    if (!category) {
-      throw new Error('Failed to create the category term');
-    }
+    // The list only honours a category the instance offers: a label in its
+    // config with a matching term in the shared "proposal" taxonomy.
+    const category = await seedInstanceCategory({
+      instanceId: instance.id,
+      label: `Environment ${randomUUID().slice(0, 8)}`,
+    });
 
     await db
       .insert(proposalCategories)
@@ -431,4 +422,48 @@ async function createProcessAndInstance({
   });
 
   return { instance, profile, slug, name };
+}
+
+async function seedInstanceCategory({
+  instanceId,
+  label,
+}: {
+  instanceId: string;
+  label: string;
+}) {
+  await db
+    .insert(taxonomies)
+    .values({ name: 'proposal' })
+    .onConflictDoNothing({ target: taxonomies.name });
+  const [taxonomy] = await db
+    .select({ id: taxonomies.id })
+    .from(taxonomies)
+    .where(eq(taxonomies.name, 'proposal'));
+  if (!taxonomy) {
+    throw new Error('Failed to find the proposal taxonomy');
+  }
+
+  const [term] = await db
+    .insert(taxonomyTerms)
+    .values({
+      taxonomyId: taxonomy.id,
+      termUri: label.toLowerCase().replace(/\s+/g, '-'),
+      label,
+    })
+    .returning();
+  if (!term) {
+    throw new Error('Failed to create the category term');
+  }
+
+  await db
+    .update(processInstances)
+    .set({
+      instanceData: {
+        ...instanceData,
+        config: { categories: [{ id: 'environment', label, description: '' }] },
+      },
+    })
+    .where(eq(processInstances.id, instanceId));
+
+  return term;
 }

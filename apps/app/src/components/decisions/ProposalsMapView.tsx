@@ -17,9 +17,9 @@ import type { RenderProposalCard } from './proposalViews';
 
 /** Filter for the all-locations pin query — shared with the list, minus the
  * list-only pagination fields (the map returns every located proposal). */
-interface ProposalLocationFilter {
+export interface ProposalLocationFilter {
   processInstanceId: string;
-  categoryId?: string;
+  categoryIds?: string[];
   search?: string;
   submittedByProfileId?: string;
   votedByProfileId?: string;

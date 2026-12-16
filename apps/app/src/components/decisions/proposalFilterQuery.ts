@@ -23,7 +23,7 @@ export const PROPOSALS_PAGE_LIMIT = 24;
 
 export type ProposalQueryParams = {
   processInstanceId: string;
-  categoryId?: string;
+  categoryIds?: string[];
   search?: string;
   submittedByProfileId?: string;
   votedByProfileId?: string;
@@ -98,7 +98,7 @@ export const isFilterActive = (
 ): boolean =>
   Boolean(
     params.search ||
-    params.categoryId ||
+    params.categoryIds?.length ||
     params.status ||
     params.notAdvanced ||
     params.likedByProfileId ||
@@ -113,7 +113,7 @@ interface QueryParamsInput {
   instanceId: string;
   phase: 'results' | undefined;
   currentProfileId: string | undefined;
-  category: string;
+  categories: string[];
   search: string;
   sortOrder: string;
   filter: ProposalFilter;
@@ -124,7 +124,7 @@ export const buildQueryParams = ({
   instanceId,
   phase,
   currentProfileId,
-  category,
+  categories,
   search,
   sortOrder,
   filter,
@@ -137,8 +137,8 @@ export const buildQueryParams = ({
     phase,
   };
 
-  if (category !== ALL_CATEGORIES) {
-    params.categoryId = category;
+  if (categories.length > 0) {
+    params.categoryIds = categories;
   }
 
   // Blank is omitted to keep the untouched query key.
