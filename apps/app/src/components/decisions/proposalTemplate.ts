@@ -819,34 +819,12 @@ export function ensureLockedFields(
     result = { ...result, properties: restProps };
   }
 
-  // --- Ensure x-field-order contains every property key -------------------
-  // System fields always lead in canonical order (title, category, budget).
-  // Non-system fields preserve their existing relative order. Any property
-  // key not yet in the order is appended at the end.
-  const properties = result.properties ?? {};
-  const order = getFieldOrder(result);
-
-  const systemKeys = Array.from(SYSTEM_FIELD_KEYS);
-  const systemSet = SYSTEM_FIELD_KEYS;
-
-  // System fields present in properties, in canonical order
-  const prefix = systemKeys.filter((k) => properties[k]);
-
-  // Non-system fields: keep existing order, strip stale/system keys,
-  // then append any property keys not yet present
-  const rest = order.filter((k) => !systemSet.has(k) && properties[k]);
-  const restSet = new Set(rest);
-  for (const key of Object.keys(properties)) {
-    if (!systemSet.has(key) && !restSet.has(key)) {
-      rest.push(key);
-    }
-  }
-
   result = {
     ...result,
-    'x-field-order': [...prefix, ...rest],
+    'x-field-order': getProposalTemplateFieldOrder(result).all,
   };
 
+  const properties = result.properties ?? {};
   // --- Ensure required includes title; category only when requireCategorySelection is on ---
   const currentRequired = new Set(result.required ?? []);
   currentRequired.add('title');

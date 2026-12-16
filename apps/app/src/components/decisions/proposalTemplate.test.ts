@@ -10,6 +10,7 @@ import {
   addBudgetField,
   addCategoryField,
   setCategoryMultiple,
+  ensureLockedFields,
   ensureTitleField,
   getEditableFields,
   getFieldIdForType,
@@ -102,6 +103,54 @@ describe('getFormFields', () => {
     };
 
     expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'budget',
+      'category',
+      'goal',
+    ]);
+  });
+});
+
+describe('ensureLockedFields', () => {
+  const budget: XFormatPropertySchema = {
+    type: 'object',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+  const labels = { titleLabel: 'Title', categoryLabel: 'Category' };
+
+  it('keeps the budget and category where the admin put them', () => {
+    const form = ensureLockedFields(
+      {
+        ...template({
+          title,
+          goal,
+          budget,
+          category: { ...choice(['Parks']), title: 'Category' },
+        }),
+        'x-field-order': ['title', 'goal', 'category', 'budget'],
+      },
+      { ...labels, categories: [{ label: 'Parks' }] },
+    );
+
+    expect(form['x-field-order']).toEqual([
+      'title',
+      'goal',
+      'category',
+      'budget',
+    ]);
+  });
+
+  it('puts a newly added category after the budget', () => {
+    const form = ensureLockedFields(
+      {
+        ...template({ title, budget, goal }),
+        'x-field-order': ['title', 'budget', 'goal'],
+      },
+      { ...labels, categories: [{ label: 'Parks' }] },
+    );
+
+    expect(form['x-field-order']).toEqual([
+      'title',
       'budget',
       'category',
       'goal',
