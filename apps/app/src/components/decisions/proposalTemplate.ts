@@ -323,10 +323,7 @@ export function getEditableFields(
   );
 }
 
-/**
- * The fields the phase form editor lists: the editable ones, the budget and
- * the category, in the order participants see them.
- */
+/** The fields the phase form editor lists: the editable ones, the budget and the category. */
 export function getFormFields(
   template: ProposalTemplateSchema,
 ): FormFieldView[] {

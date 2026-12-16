@@ -4,9 +4,8 @@ import type { ProposalTemplateSchema } from './types';
 export const SYSTEM_FIELD_KEYS = new Set(['title', 'budget', 'category']);
 
 export interface ProposalTemplateFieldOrder {
-  /** Every field key in the order participants see them. */
   all: string[];
-  /** The user-defined field keys, in the same order. */
+  /** The keys that are not in `SYSTEM_FIELD_KEYS`. */
   rest: string[];
 }
 
