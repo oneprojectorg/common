@@ -6,6 +6,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
+  InputGroupTextarea,
 } from '@op/sense/InputGroup';
 import {
   Select,
@@ -115,16 +116,26 @@ export function AdminFieldBasics<Type extends string>({
             {t('Description')}
           </FieldLabel>
           <InputGroup className="bg-background">
-            <InputGroupInput
+            {/* Starts one line tall and grows as the text wraps; a description
+                is one paragraph, so Enter and pasted line breaks add none. */}
+            <InputGroupTextarea
               id={`${id}-description`}
               autoFocus={!field.description}
               value={field.description ?? ''}
               maxLength={DESCRIPTION_MAX_LENGTH}
-              dir="auto"
+              rows={1}
+              className="min-h-0"
               aria-describedby={`${id}-description-count`}
-              onChange={(event) => onDescriptionChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                }
+              }}
+              onChange={(event) =>
+                onDescriptionChange(event.target.value.replace(/\r?\n/g, ' '))
+              }
             />
-            <InputGroupAddon align="inline-end">
+            <InputGroupAddon align="block-end" className="justify-end">
               <CharacterCounter
                 id={`${id}-description-count`}
                 count={field.description?.length ?? 0}
