@@ -14,6 +14,7 @@ import {
 } from './pendingEngagement';
 
 const profileId = '92bac10d-d6a6-4907-91b8-2f6f2f961afc';
+const phaseId = 'submission';
 
 describe('parseJoinParam', () => {
   it('stays closed without a join param', () => {
@@ -56,11 +57,15 @@ describe('joinPromptKeys', () => {
 });
 
 describe('pending engagement codec', () => {
-  it('round-trips a like and a follow', () => {
+  it('round-trips a like and a follow with the phase it started in', () => {
     for (const action of ['like', 'follow'] as const) {
-      const raw = serializePendingEngagement({ action, profileId });
-      expect(raw).toBe(`${action}:${profileId}`);
-      expect(parsePendingEngagement(raw)).toEqual({ action, profileId });
+      const raw = serializePendingEngagement({ action, profileId, phaseId });
+      expect(raw).toBe(`${action}:${profileId}:${phaseId}`);
+      expect(parsePendingEngagement(raw)).toEqual({
+        action,
+        profileId,
+        phaseId,
+      });
     }
   });
 
@@ -68,17 +73,28 @@ describe('pending engagement codec', () => {
     expect(parsePendingEngagement(null)).toBeNull();
     expect(parsePendingEngagement('')).toBeNull();
     expect(parsePendingEngagement('like:')).toBeNull();
-    expect(parsePendingEngagement(`vote:${profileId}`)).toBeNull();
-    expect(parsePendingEngagement('like:not-a-uuid')).toBeNull();
-    expect(parsePendingEngagement(`like:${profileId}:extra`)).toBeNull();
+    expect(parsePendingEngagement(`vote:${profileId}:${phaseId}`)).toBeNull();
+    expect(parsePendingEngagement(`like:not-a-uuid:${phaseId}`)).toBeNull();
+    expect(parsePendingEngagement(`like:${profileId}:`)).toBeNull();
+    expect(
+      parsePendingEngagement(`like:${profileId}:${phaseId}:extra`),
+    ).toBeNull();
+  });
+
+  it('rejects a pending action that does not record its phase', () => {
+    expect(parsePendingEngagement(`like:${profileId}`)).toBeNull();
   });
 });
 
 describe('withPendingEngagement', () => {
   it('appends a valid pending action to the destination', () => {
-    const raw = serializePendingEngagement({ action: 'follow', profileId });
+    const raw = serializePendingEngagement({
+      action: 'follow',
+      profileId,
+      phaseId,
+    });
     expect(withPendingEngagement('/en/decisions/x', raw)).toBe(
-      `/en/decisions/x?${PENDING_ENGAGEMENT_PARAM}=follow%3A${profileId}`,
+      `/en/decisions/x?${PENDING_ENGAGEMENT_PARAM}=follow%3A${profileId}%3A${phaseId}`,
     );
   });
 
@@ -114,7 +130,11 @@ describe('pending engagement proof storage', () => {
 
   it('round-trips a saved proof and clears it', () => {
     vi.stubGlobal('sessionStorage', makeStorage());
-    const raw = serializePendingEngagement({ action: 'like', profileId });
+    const raw = serializePendingEngagement({
+      action: 'like',
+      profileId,
+      phaseId,
+    });
     savePendingEngagementProof(raw, path);
     expect(hasPendingEngagementProof({ raw, path })).toBe(true);
     clearPendingEngagementProof();
@@ -123,7 +143,11 @@ describe('pending engagement proof storage', () => {
 
   it('refuses a proof saved for another value or another page', () => {
     vi.stubGlobal('sessionStorage', makeStorage());
-    const raw = serializePendingEngagement({ action: 'like', profileId });
+    const raw = serializePendingEngagement({
+      action: 'like',
+      profileId,
+      phaseId,
+    });
     savePendingEngagementProof(raw, path);
     expect(
       hasPendingEngagementProof({ raw: `follow:${profileId}`, path }),
@@ -135,7 +159,11 @@ describe('pending engagement proof storage', () => {
 
   it('expires an abandoned proof instead of keeping it for the tab lifetime', () => {
     vi.stubGlobal('sessionStorage', makeStorage());
-    const raw = serializePendingEngagement({ action: 'like', profileId });
+    const raw = serializePendingEngagement({
+      action: 'like',
+      profileId,
+      phaseId,
+    });
     const savedAt = Date.now();
     vi.setSystemTime(savedAt);
     savePendingEngagementProof(raw, path);
@@ -149,7 +177,11 @@ describe('pending engagement proof storage', () => {
   it('refuses a legacy or tampered stored value', () => {
     const storage = makeStorage();
     vi.stubGlobal('sessionStorage', storage);
-    const raw = serializePendingEngagement({ action: 'like', profileId });
+    const raw = serializePendingEngagement({
+      action: 'like',
+      profileId,
+      phaseId,
+    });
     storage.setItem('pendingEngagementProof', raw);
     expect(hasPendingEngagementProof({ raw, path })).toBe(false);
     storage.setItem('pendingEngagementProof', '{"raw":1,"path":2}');
@@ -183,8 +215,8 @@ describe('pending engagement proof storage', () => {
 
 describe('decideResumeStep', () => {
   const base = {
-    raw: serializePendingEngagement({ action: 'like', profileId }),
-    pending: { action: 'like', profileId } as const,
+    raw: serializePendingEngagement({ action: 'like', profileId, phaseId }),
+    pending: { action: 'like', profileId, phaseId } as const,
     hasProof: true,
     strayProof: false,
     isJoinEligible: false,
@@ -296,8 +328,8 @@ describe('decideResumeStep', () => {
   it('applies a follow against the follow flag, not the like flag', () => {
     const follow = {
       ...base,
-      raw: serializePendingEngagement({ action: 'follow', profileId }),
-      pending: { action: 'follow', profileId } as const,
+      raw: serializePendingEngagement({ action: 'follow', profileId, phaseId }),
+      pending: { action: 'follow', profileId, phaseId } as const,
       isLiked: true,
     };
     expect(decideResumeStep(follow)).toEqual({

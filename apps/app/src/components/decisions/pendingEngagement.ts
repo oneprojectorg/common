@@ -77,6 +77,7 @@ export type EngagementAction = 'like' | 'follow';
 export interface PendingEngagement {
   action: EngagementAction;
   profileId: string;
+  phaseId: string;
 }
 
 export type JoinTrigger = 'generic' | 'like' | 'follow';
@@ -84,6 +85,7 @@ export type JoinTrigger = 'generic' | 'like' | 'follow';
 const pendingEngagementSchema = z.object({
   action: z.enum(['like', 'follow']),
   profileId: z.uuid(),
+  phaseId: z.string().min(1).max(256),
 });
 
 export const parseJoinParam = (value: string | null): JoinTrigger | null => {
@@ -109,7 +111,7 @@ export const joinPromptKeys = (trigger: JoinTrigger) =>
 
 export const serializePendingEngagement = (
   pending: PendingEngagement,
-): string => `${pending.action}:${pending.profileId}`;
+): string => `${pending.action}:${pending.profileId}:${pending.phaseId}`;
 
 export const parsePendingEngagement = (
   value: string | null,
@@ -118,11 +120,15 @@ export const parsePendingEngagement = (
     return null;
   }
   const parts = value.split(':');
-  if (parts.length !== 2) {
+  if (parts.length !== 3) {
     return null;
   }
-  const [action, profileId] = parts;
-  const result = pendingEngagementSchema.safeParse({ action, profileId });
+  const [action, profileId, phaseId] = parts;
+  const result = pendingEngagementSchema.safeParse({
+    action,
+    profileId,
+    phaseId,
+  });
   return result.success ? result.data : null;
 };
 

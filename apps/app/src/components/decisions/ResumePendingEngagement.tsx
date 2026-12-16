@@ -43,6 +43,7 @@ export const ResumePendingEngagement = ({
     targetProfileId: pending?.profileId,
     enabled: Boolean(pending) && userCanInteract(user) && canEngage,
     errorToasts: false,
+    expectedPhaseId: pending?.phaseId,
   });
 
   useEffect(() => {

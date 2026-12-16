@@ -4,6 +4,7 @@ import { useRelationshipMutations } from '@/hooks/useRelationshipMutations';
 import { useUser } from '@/utils/UserProvider';
 import { isJoinEligible } from '@/utils/isJoinEligible';
 import { userCanInteract } from '@/utils/userCanInteract';
+import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
 import { usePathname, useRouter } from 'next/navigation';
@@ -68,6 +69,13 @@ export function useProposalEngagement({
   const router = useRouter();
   const pathname = usePathname();
   const canToggle = userCanInteract(user) && canEngage;
+  const canJoinToEngage = !canToggle && canEngage && isJoinEligible(user);
+
+  const { data: instance } = trpc.decision.getInstance.useQuery(
+    { instanceId: proposal.processInstanceId },
+    { enabled: canJoinToEngage },
+  );
+  const currentPhaseId = instance?.currentStateId ?? null;
 
   const { isLiked, isFollowed, stateUnknown, handleLike, handleFollow } =
     useRelationshipMutations({
@@ -77,18 +85,21 @@ export function useProposalEngagement({
     });
 
   if (!canToggle) {
-    if (canEngage && isJoinEligible(user)) {
+    if (canJoinToEngage) {
       // Plain navigation, not nuqs' useQueryState — this list-rendered path
       // must not need a Suspense boundary of its own.
       const openJoinModal = (action: EngagementAction) => () => {
         const params = new URLSearchParams(window.location.search);
-        const serialized = serializePendingEngagement({
-          action,
-          profileId: proposal.profileId,
-        });
         params.set('join', action);
-        params.set(PENDING_ENGAGEMENT_PARAM, serialized);
-        savePendingEngagementProof(serialized, pathname);
+        if (currentPhaseId) {
+          const serialized = serializePendingEngagement({
+            action,
+            profileId: proposal.profileId,
+            phaseId: currentPhaseId,
+          });
+          params.set(PENDING_ENGAGEMENT_PARAM, serialized);
+          savePendingEngagementProof(serialized, pathname);
+        }
         router.push(`${pathname}?${params.toString()}`);
       };
 

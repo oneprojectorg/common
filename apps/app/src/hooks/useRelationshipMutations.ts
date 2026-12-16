@@ -28,6 +28,7 @@ interface UseRelationshipMutationsOptions {
   invalidateQueries?: Array<{
     processInstanceId?: string;
   }>;
+  expectedPhaseId?: string;
 }
 
 // Type definitions based on the tRPC output schema
@@ -68,6 +69,7 @@ export function useRelationshipMutations({
   enabled = true,
   errorToasts = true,
   invalidateQueries = [],
+  expectedPhaseId,
 }: UseRelationshipMutationsOptions) {
   const t = useTranslations('decisions.proposals');
   const utils = trpc.useUtils();
@@ -289,11 +291,19 @@ export function useRelationshipMutations({
     // one drain.
     return requestRelationship(`${targetProfileId}:${relationshipType}`, next, {
       send: async (target) => {
-        const mutation = target
-          ? addRelationshipMutation
-          : removeRelationshipMutation;
+        if (target) {
+          await addRelationshipMutation.mutateAsync({
+            targetProfileId,
+            relationshipType,
+            expectedPhaseId,
+          });
+          return;
+        }
 
-        await mutation.mutateAsync({ targetProfileId, relationshipType });
+        await removeRelationshipMutation.mutateAsync({
+          targetProfileId,
+          relationshipType,
+        });
       },
       reconcile,
       // Toasted in the mutation's onError; the reconcile puts the cache back to
