@@ -27,6 +27,7 @@ export function PhaseRubricPreview({
 
   return (
     <PhasePreviewDialog
+      formWidth="review"
       title={t('decisions.processAdmin.rubricPreviewTitle')}
       description={t('decisions.processAdmin.rubricPreviewDescription', {
         noun,

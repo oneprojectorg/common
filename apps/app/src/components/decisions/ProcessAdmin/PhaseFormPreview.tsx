@@ -40,6 +40,7 @@ export function PhaseFormPreview({
 
   return (
     <PhasePreviewDialog
+      formWidth="proposal"
       title={t('decisions.processAdmin.formPreviewTitle', { noun })}
       description={t('decisions.processAdmin.formPreviewDescription', {
         noun,
