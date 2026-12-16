@@ -59,7 +59,8 @@ export function AdminFieldCard({
   onNewComplete: () => void;
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
-  onDelete: () => void;
+  /** No Delete button without it. */
+  onDelete?: () => void;
   deleteBlocked?: FieldDeleteBlock;
   children: ReactNode;
 } & AdminFieldCardPlacement) {
@@ -126,49 +127,55 @@ export function AdminFieldCard({
           </div>
           <AccordionContent className="flex flex-col gap-3 ps-13 pe-4 pt-3 sm:pe-10">
             {children}
-            <Separator className="mt-4" />
-            <div className="mt-1 flex items-center gap-3">
-              {settings ? (
-                <Popover>
-                  <PopoverTrigger
-                    render={
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="bg-background"
+            {settings || onDelete ? (
+              <>
+                <Separator className="mt-4" />
+                <div className="mt-1 flex items-center gap-3">
+                  {settings ? (
+                    <Popover>
+                      <PopoverTrigger
+                        render={
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="bg-background"
+                            aria-label={settingsLabel}
+                          />
+                        }
+                      >
+                        <LuSettings className="size-4" aria-hidden />
+                        {t('decisions.processAdmin.fieldSettings')}
+                      </PopoverTrigger>
+                      <PopoverContent
+                        side="bottom"
+                        align="start"
                         aria-label={settingsLabel}
-                      />
-                    }
-                  >
-                    <LuSettings className="size-4" aria-hidden />
-                    {t('decisions.processAdmin.fieldSettings')}
-                  </PopoverTrigger>
-                  <PopoverContent
-                    side="bottom"
-                    align="start"
-                    aria-label={settingsLabel}
-                    className="w-80"
-                  >
-                    <div className="flex flex-col gap-4">{settings}</div>
-                  </PopoverContent>
-                </Popover>
-              ) : null}
-              <Button
-                variant="destructive"
-                size="sm"
-                ref={deleteRef}
-                className="ms-auto"
-                aria-label={t('decisions.processAdmin.fieldDeleteFor', {
-                  field: label,
-                })}
-                onClick={() =>
-                  deleteBlocked ? setIsExplainingBlock(true) : onDelete()
-                }
-              >
-                <LuTrash2 className="size-4" aria-hidden />
-                {t('Delete')}
-              </Button>
-            </div>
+                        className="w-80"
+                      >
+                        <div className="flex flex-col gap-4">{settings}</div>
+                      </PopoverContent>
+                    </Popover>
+                  ) : null}
+                  {onDelete ? (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      ref={deleteRef}
+                      className="ms-auto"
+                      aria-label={t('decisions.processAdmin.fieldDeleteFor', {
+                        field: label,
+                      })}
+                      onClick={() =>
+                        deleteBlocked ? setIsExplainingBlock(true) : onDelete()
+                      }
+                    >
+                      <LuTrash2 className="size-4" aria-hidden />
+                      {t('Delete')}
+                    </Button>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
             {deleteBlocked ? (
               <AlertDialog
                 open={isExplainingBlock}

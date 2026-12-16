@@ -449,7 +449,8 @@ export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
 }
 
 export function countFieldsWithErrors(formSchema: FormJsonSchema): number {
-  return getFormFields(formSchema).filter(
+  const title = getField(formSchema, 'title');
+  return [...(title ? [title] : []), ...getFormFields(formSchema)].filter(
     (field) => getPhaseFieldErrors(field).length > 0,
   ).length;
 }

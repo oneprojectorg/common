@@ -2277,6 +2277,8 @@
       "fieldLocked": "Ne peut pas être modifié",
       "titleField": "Titre",
       "titleFieldDefault": "{noun, select, idea {Nom de l'idée} letter {Nom de la lettre d'intention} application {Nom de la candidature} submission {Nom de la soumission} other {Nom de la proposition}}",
+      "titleFieldPinned": "Toujours en premier",
+      "titleFieldTypeHint": "{noun, select, idea {Chaque idée a besoin d'un nom} letter {Chaque lettre d'intention a besoin d'un nom} application {Chaque candidature a besoin d'un nom} submission {Chaque soumission a besoin d'un nom} other {Chaque proposition a besoin d'un nom}}",
       "discardPhaseChangesTitle": "Abandonner vos modifications ?",
       "discardPhaseChangesDescription": "Cette phase contient des modifications non enregistrées. Si vous partez maintenant, elles seront perdues.",
       "phaseNameLabel": "Nom de la phase",

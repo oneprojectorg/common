@@ -2277,6 +2277,8 @@
       "fieldLocked": "No se puede cambiar",
       "titleField": "Título",
       "titleFieldDefault": "{noun, select, idea {Nombre de la idea} letter {Nombre de la carta de intención} application {Nombre de la solicitud} submission {Nombre del envío} other {Nombre de la propuesta}}",
+      "titleFieldPinned": "Siempre primero",
+      "titleFieldTypeHint": "{noun, select, idea {Toda idea necesita un nombre} letter {Toda carta de intención necesita un nombre} application {Toda solicitud necesita un nombre} submission {Todo envío necesita un nombre} other {Toda propuesta necesita un nombre}}",
       "discardPhaseChangesTitle": "¿Descartar tus cambios?",
       "discardPhaseChangesDescription": "Esta fase tiene cambios sin guardar. Si sales ahora, se perderán.",
       "phaseNameLabel": "Nombre de la fase",

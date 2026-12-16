@@ -1,6 +1,6 @@
 'use client';
 
-import type { XFormatPropertySchema } from '@op/common/client';
+import type { ProcessNoun, XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Sortable } from '@op/sense/Sortable';
 import { useCallback, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import {
 } from '../ProcessBuilder/stepContent/template/fieldRegistry';
 import {
   type FieldType,
+  type FieldView,
   type FormFieldView,
   type CategorySettings,
   type FormJsonSchema,
@@ -28,6 +29,7 @@ import {
   createFieldId,
   ensureTitleField,
   LOCATION_FIELD_KEY,
+  getField,
   getFieldIdForType,
   getPhaseFieldErrors,
   getFieldOrder,
@@ -68,8 +70,11 @@ const FORM_FIELD_TYPES: FieldType[] = ['long_text', 'dropdown', 'location'];
 
 const EMPTY_FORM: FormJsonSchema = { type: 'object', properties: {} };
 
+const TITLE_FIELD_KEY = 'title';
+
 export function PhaseFormEditor({
   form = EMPTY_FORM,
+  noun,
   budgetDeleteBlock,
   categorySettings,
   disabled,
@@ -77,6 +82,7 @@ export function PhaseFormEditor({
   onFormChange,
 }: {
   form?: FormJsonSchema;
+  noun: ProcessNoun;
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
@@ -96,11 +102,25 @@ export function PhaseFormEditor({
   );
   const [seenSaveAttempt, setSeenSaveAttempt] = useState(0);
   const fields = getFormFields(form);
+  const titleLabel = t('decisions.processAdmin.titleFieldDefault', { noun });
+  const titleField: FieldView = getField(form, TITLE_FIELD_KEY) ?? {
+    id: TITLE_FIELD_KEY,
+    fieldType: 'short_text',
+    label: titleLabel,
+    required: true,
+    options: [],
+    isCurrency: false,
+    isMultipleChoice: false,
+  };
+  const titleErrors = checkedIds.has(TITLE_FIELD_KEY)
+    ? getPhaseFieldErrors(titleField)
+    : undefined;
   if (seenSaveAttempt !== saveAttempt) {
+    const checked = [titleField, ...fields];
     setSeenSaveAttempt(saveAttempt);
-    setCheckedIds(new Set(fields.map((field) => field.id)));
+    setCheckedIds(new Set(checked.map((field) => field.id)));
     setExpandedIds((current) =>
-      fields.reduce(
+      checked.reduce(
         (next, field) =>
           getPhaseFieldErrors(field).length > 0
             ? withMember(next, field.id, true)
@@ -113,7 +133,6 @@ export function PhaseFormEditor({
   const hasBudget = hasBudgetField(form);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const takenTypes: FieldType[] = hasLocation ? ['location'] : [];
-  const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
   const edit = (update: (current: FormJsonSchema) => FormJsonSchema) =>
@@ -191,18 +210,20 @@ export function PhaseFormEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <AdminLockedField
-        label={t('decisions.processAdmin.titleField')}
-        isRequired
-      />
       {disabled ? (
-        fields.map((field) => (
+        <>
           <AdminLockedField
-            key={field.id}
-            label={field.label || untitledLabel}
-            isRequired={field.required}
+            label={titleField.label || untitledLabel}
+            isRequired
           />
-        ))
+          {fields.map((field) => (
+            <AdminLockedField
+              key={field.id}
+              label={field.label || untitledLabel}
+              isRequired={field.required}
+            />
+          ))}
+        </>
       ) : (
         <>
           <Accordion
@@ -211,6 +232,41 @@ export function PhaseFormEditor({
             onValueChange={(open) => setExpandedIds(new Set(open.map(String)))}
             className="gap-3"
           >
+            <AdminFieldCard
+              id={TITLE_FIELD_KEY}
+              label={titleField.label || untitledLabel}
+              isRequired
+              pinnedLabel={t('decisions.processAdmin.titleFieldPinned')}
+              errors={titleErrors}
+              isNew={false}
+              onNewComplete={clearNewField}
+            >
+              <AdminFieldBasics
+                field={titleField}
+                errors={titleErrors}
+                lockedType={{
+                  label: t('decisions.processBuilder.fieldTypeLabel'),
+                  value: t('decisions.processAdmin.titleField'),
+                  hint: t('decisions.processAdmin.titleFieldTypeHint', {
+                    noun,
+                  }),
+                }}
+                onLabelChange={(next) =>
+                  edit((current) =>
+                    updateFieldLabel(current, TITLE_FIELD_KEY, next),
+                  )
+                }
+                onDescriptionChange={(description) =>
+                  edit((current) =>
+                    updateFieldDescription(
+                      current,
+                      TITLE_FIELD_KEY,
+                      description || undefined,
+                    ),
+                  )
+                }
+              />
+            </AdminFieldCard>
             <Sortable
               items={fields}
               onChange={reorder}

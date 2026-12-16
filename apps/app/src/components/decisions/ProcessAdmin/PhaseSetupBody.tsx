@@ -221,6 +221,7 @@ function PhaseSetupContent({
       return (
         <PhaseFormEditor
           form={form}
+          noun={noun}
           budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
