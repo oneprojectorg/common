@@ -16,8 +16,8 @@ import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
 import {
+  type ProposalFormOptions,
   attachPhaseForms,
-  attachPhaseRubricForms,
   withoutPhaseRubric,
 } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
@@ -38,13 +38,8 @@ export type CreateDecisionInstanceOptions = {
   /** Defaults to DRAFT */
   status?: ProcessStatus;
   /** Omitted, no phase gets a proposal form row: the legacy builder edits the instance's template. Rubrics get rows either way. */
-  phaseForms?: PhaseFormOptions;
+  phaseForms?: ProposalFormOptions;
 };
-
-export type PhaseFormOptions = Pick<
-  Parameters<typeof attachPhaseForms>[0],
-  'phaseIds' | 'formByPhaseId'
->;
 
 export const createDecisionInstance = async ({
   processId,
@@ -87,13 +82,11 @@ export const createDecisionInstance = async ({
         name,
         description,
         // TODO: leave phases out once instanceData.phases is dropped.
-        // With phase forms, each phase rubric is a form row and not stored here.
-        instanceData: phaseForms
-          ? {
-              ...instanceData,
-              phases: instanceData.phases.map(withoutPhaseRubric),
-            }
-          : instanceData,
+        // Each phase rubric is a form row and not stored here.
+        instanceData: {
+          ...instanceData,
+          phases: instanceData.phases.map(withoutPhaseRubric),
+        },
         currentStateId: instanceData.phases[0]?.phaseId ?? null,
         ownerProfileId,
         stewardProfileId,
@@ -110,20 +103,14 @@ export const createDecisionInstance = async ({
       tx,
       processInstanceId: newInstance.id,
       existing: [],
-      phases: phaseForms
-        ? await attachPhaseForms({
-            tx,
-            processInstanceId: newInstance.id,
-            phases: instanceData.phases,
-            instanceTemplate,
-            ...phaseForms,
-          })
-        : await attachPhaseRubricForms({
-            tx,
-            processInstanceId: newInstance.id,
-            phases: instanceData.phases,
-            instanceRubric: instanceData.rubricTemplate,
-          }),
+      phases: await attachPhaseForms({
+        tx,
+        processInstanceId: newInstance.id,
+        phases: instanceData.phases,
+        ...(phaseForms
+          ? { proposalForms: { ...phaseForms, instanceTemplate } }
+          : { instanceRubric: instanceData.rubricTemplate }),
+      }),
     });
 
     const { admin: adminRole } = await createDefaultDecisionRoles({

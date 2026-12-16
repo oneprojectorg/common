@@ -17,7 +17,6 @@ import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import {
-  RUBRIC_FORM_SCHEMA_NAME,
   assertRubricReadable,
   insertFormSchema,
   insertPhaseFormSchemaLink,
@@ -144,13 +143,15 @@ export const updatePhase = async ({
           formSchema,
         }));
 
-      await writePhaseRubricFormSchema({
-        tx,
-        phaseId,
-        processInstanceId,
-        stored,
-        rubric,
-      });
+      if (rubric) {
+        await writePhaseFormSchema({
+          tx,
+          phaseId,
+          processInstanceId,
+          stored,
+          formSchema: rubric,
+        });
+      }
 
       const before = stored.phases.find((row) => row.id === phaseId);
       // Merged on the row read under the instance lock, so a rule saved since the client loaded stays.
@@ -428,6 +429,10 @@ const getSavedFormSchemaTypes = ({
   ...(rubric ? ['review' as const] : []),
 ];
 
+/**
+ * Writes a form to the row of the phase's link of its type, or to a new row
+ * and link. Returns the row's id.
+ */
 const writePhaseFormSchema = async ({
   tx,
   phaseId,
@@ -439,29 +444,33 @@ const writePhaseFormSchema = async ({
   phaseId: string;
   processInstanceId: string;
   stored: { phases: ProcessPhaseWithProfile[]; status: string | null };
-  formSchema: ProposalFormInput;
+  formSchema: PhaseFormSchemaInput;
 }): Promise<string> => {
   const storedPhase = stored.phases.find(({ id }) => id === phaseId);
-  const currentFormSchemaId = storedPhase
-    ? getPhaseFormSchemaId({ phase: storedPhase, type: 'proposal' })
-    : null;
+  if (!storedPhase) {
+    throw new NotFoundError('Phase', phaseId);
+  }
+  const currentFormSchemaId = getPhaseFormSchemaId({
+    phase: storedPhase,
+    type: formSchema.type,
+  });
 
-  if (formSchema.id === undefined) {
-    // Until the backfill: older proposals have no form row.
-    if (stored.status !== ProcessStatus.DRAFT) {
-      throw new ConflictError(
-        'A form can be added only while the decision is a draft',
-      );
-    }
-    if (currentFormSchemaId !== null) {
-      throw new ConflictError(
-        'This phase already has a form. Send its id to change it.',
-      );
-    }
+  // A review form saved without an id updates the phase's review form, if any.
+  if (formSchema.type === 'proposal' && formSchema.id === undefined) {
+    assertProposalFormCanBeAdded({
+      status: stored.status,
+      currentFormSchemaId,
+    });
+  }
+  if (formSchema.id !== undefined && formSchema.id !== currentFormSchemaId) {
+    throw FORM_SCHEMA_OF_OTHER_PHASE_ERRORS[formSchema.type]();
+  }
 
+  if (currentFormSchemaId === null) {
     const formSchemaId = await insertFormSchema({
       tx,
       processInstanceId,
+      type: formSchema.type,
       name: formSchema.name,
       schema: formSchema.schema,
     });
@@ -469,15 +478,9 @@ const writePhaseFormSchema = async ({
       tx,
       processPhaseId: phaseId,
       formSchemaId,
-      type: 'proposal',
+      type: formSchema.type,
     });
     return formSchemaId;
-  }
-
-  if (formSchema.id !== currentFormSchemaId) {
-    throw new ValidationError('The form does not belong to this phase', {
-      formSchemas: "Send the id of this phase's form",
-    });
   }
 
   const [updated] = await tx
@@ -488,99 +491,47 @@ const writePhaseFormSchema = async ({
     })
     .where(
       and(
-        eq(formSchemas.id, formSchema.id),
+        eq(formSchemas.id, currentFormSchemaId),
         eq(formSchemas.processInstanceId, processInstanceId),
       ),
     )
     .returning({ id: formSchemas.id });
   if (!updated) {
-    throw new NotFoundError('Form schema', formSchema.id);
+    throw new NotFoundError('Form schema', currentFormSchemaId);
   }
   return updated.id;
 };
 
-/** Writes the rubric to the form row of the phase's `review` link, or to a new row and link. */
-const writePhaseRubricFormSchema = async ({
-  tx,
-  phaseId,
-  processInstanceId,
-  stored,
-  rubric,
-}: {
-  tx: TransactionType;
-  phaseId: string;
-  processInstanceId: string;
-  stored: { phases: ProcessPhaseWithProfile[] };
-  // Undefined when the save does not touch the rubric.
-  rubric?: ReviewFormInput;
-}): Promise<void> => {
-  if (rubric === undefined) {
-    return;
-  }
-  const storedPhase = stored.phases.find(({ id }) => id === phaseId);
-  if (!storedPhase) {
-    throw new NotFoundError('Phase', phaseId);
-  }
-  const currentFormSchemaId = getPhaseFormSchemaId({
-    phase: storedPhase,
-    type: 'review',
-  });
-
-  if (rubric.id !== undefined && rubric.id !== currentFormSchemaId) {
-    throw new ValidationError('The rubric does not belong to this phase', {
+const FORM_SCHEMA_OF_OTHER_PHASE_ERRORS: Record<
+  SchemaRef['type'],
+  () => ValidationError
+> = {
+  proposal: () =>
+    new ValidationError('The form does not belong to this phase', {
+      formSchemas: "Send the id of this phase's form",
+    }),
+  review: () =>
+    new ValidationError('The rubric does not belong to this phase', {
       formSchemas: "Send the id of this phase's rubric, or no id",
-    });
-  }
-
-  if (currentFormSchemaId === null) {
-    const formSchemaId = await insertFormSchema({
-      tx,
-      processInstanceId,
-      name: rubric.name ?? RUBRIC_FORM_SCHEMA_NAME,
-      schema: rubric.schema,
-    });
-    await insertPhaseFormSchemaLink({
-      tx,
-      processPhaseId: phaseId,
-      formSchemaId,
-      type: 'review',
-    });
-    return;
-  }
-
-  await updateRubricFormSchema({
-    tx,
-    formSchemaId: currentFormSchemaId,
-    processInstanceId,
-    rubric,
-  });
+    }),
 };
 
-const updateRubricFormSchema = async ({
-  tx,
-  formSchemaId,
-  processInstanceId,
-  rubric,
+// Until the backfill: older proposals have no form row.
+const assertProposalFormCanBeAdded = ({
+  status,
+  currentFormSchemaId,
 }: {
-  tx: TransactionType;
-  formSchemaId: string;
-  processInstanceId: string;
-  rubric: ReviewFormInput;
-}): Promise<void> => {
-  const [updated] = await tx
-    .update(formSchemas)
-    .set({
-      schema: rubric.schema,
-      ...(rubric.name !== undefined && { name: rubric.name }),
-    })
-    .where(
-      and(
-        eq(formSchemas.id, formSchemaId),
-        eq(formSchemas.processInstanceId, processInstanceId),
-      ),
-    )
-    .returning({ id: formSchemas.id });
-  if (!updated) {
-    throw new NotFoundError('Form schema', formSchemaId);
+  status: string | null;
+  currentFormSchemaId: string | null;
+}): void => {
+  if (status !== ProcessStatus.DRAFT) {
+    throw new ConflictError(
+      'A form can be added only while the decision is a draft',
+    );
+  }
+  if (currentFormSchemaId !== null) {
+    throw new ConflictError(
+      'This phase already has a form. Send its id to change it.',
+    );
   }
 };

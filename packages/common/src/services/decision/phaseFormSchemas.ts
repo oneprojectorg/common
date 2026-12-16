@@ -12,8 +12,10 @@ import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals, isReviewPhase } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
-const PHASE_FORM_SCHEMA_NAME = 'Proposal';
-export const RUBRIC_FORM_SCHEMA_NAME = 'Rubric';
+const DEFAULT_FORM_SCHEMA_NAMES: Record<PhaseFormSchemaLink['type'], string> = {
+  proposal: 'Proposal',
+  review: 'Rubric',
+};
 
 export type CopiedForm = { name: string; schema: ProposalTemplateSchema };
 
@@ -39,11 +41,14 @@ export const DEFAULT_PROPOSAL_FORM: ProposalTemplateSchema = {
 export const insertFormSchema = async ({
   tx,
   processInstanceId,
-  name = PHASE_FORM_SCHEMA_NAME,
+  type,
+  name = DEFAULT_FORM_SCHEMA_NAMES[type],
   schema,
 }: {
   tx: TransactionType;
   processInstanceId: string;
+  type: PhaseFormSchemaLink['type'];
+  // Omitted, the form gets the default name of its type.
   name?: string;
   schema: ProposalTemplateSchema;
 }): Promise<string> => {
@@ -99,51 +104,63 @@ export const insertCollectingPhaseForm = async ({
   return insertFormSchema({
     tx,
     processInstanceId,
+    type: 'proposal',
     schema: template ?? DEFAULT_PROPOSAL_FORM,
   });
 };
 
+export type ProposalFormOptions = {
+  // Omitted, every phase is considered.
+  phaseIds?: ReadonlySet<string>;
+  // A form a phase starts with in place of the instance's.
+  formByPhaseId?: ReadonlyMap<string, CopiedForm>;
+};
+
 /**
- * Gives each listed phase that collects proposals a form row, and moves the
- * own rubric of each phase into a rubric form row. A phase with a
- * form in `formByPhaseId` gets that form whatever its rules, so a copy that
- * drops the phase's rules keeps its questions.
+ * Gives each phase a rubric form row and `review` link of its own: its own
+ * rubric, else `instanceRubric` when it is a review phase. With
+ * `proposalForms`, also gives each listed phase that collects proposals a form
+ * row; a phase with a form in `formByPhaseId` gets that form whatever its
+ * rules, so a copy that drops the phase's rules keeps its questions.
  */
 export const attachPhaseForms = async ({
   tx,
   processInstanceId,
   phases,
-  phaseIds,
-  formByPhaseId,
-  instanceTemplate,
+  proposalForms,
+  instanceRubric,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phases: readonly PhaseInstanceData[];
-  // Omitted, every phase is considered.
-  phaseIds?: ReadonlySet<string>;
-  // A form a phase starts with in place of the instance's.
-  formByPhaseId?: ReadonlyMap<string, CopiedForm>;
-  instanceTemplate: ProposalTemplateSchema | null;
+  // Omitted, no phase gets a proposal form row.
+  proposalForms?: ProposalFormOptions & {
+    instanceTemplate: ProposalTemplateSchema | null;
+  };
+  instanceRubric?: RubricTemplateSchema;
 }): Promise<PhaseInstanceData[]> => {
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
-    const listed = phaseIds?.has(phase.phaseId) ?? true;
+    const listed =
+      proposalForms !== undefined &&
+      (proposalForms.phaseIds?.has(phase.phaseId) ?? true);
     const proposalFormSchemaId =
       listed && getPhaseFormSchemaId({ phase, type: 'proposal' }) === null
         ? await insertProposalForm({
             tx,
             processInstanceId,
             phase,
-            form: formByPhaseId?.get(phase.phaseId),
-            instanceTemplate,
+            form: proposalForms.formByPhaseId?.get(phase.phaseId),
+            instanceTemplate: proposalForms.instanceTemplate,
           })
         : undefined;
     const reviewFormSchemaId = await insertPhaseRubricForm({
       tx,
       processInstanceId,
       phase,
-      rubric: phase.rubricTemplate,
+      rubric:
+        phase.rubricTemplate ??
+        (isReviewPhase(phase) ? instanceRubric : undefined),
     });
 
     const added = toPhaseFormSchemaLinks({
@@ -161,47 +178,6 @@ export const attachPhaseForms = async ({
     );
   }
   return withForms;
-};
-
-/**
- * Gives each phase a rubric form row and `review` link of its own: its own
- * rubric, else `instanceRubric` when it is a review phase. Leaves proposal
- * forms alone.
- */
-export const attachPhaseRubricForms = async ({
-  tx,
-  processInstanceId,
-  phases,
-  instanceRubric,
-}: {
-  tx: TransactionType;
-  processInstanceId: string;
-  phases: readonly PhaseInstanceData[];
-  instanceRubric?: RubricTemplateSchema;
-}): Promise<PhaseInstanceData[]> => {
-  const withRubrics: PhaseInstanceData[] = [];
-  for (const phase of phases) {
-    const reviewFormSchemaId = await insertPhaseRubricForm({
-      tx,
-      processInstanceId,
-      phase,
-      rubric:
-        phase.rubricTemplate ??
-        (isReviewPhase(phase) ? instanceRubric : undefined),
-    });
-    withRubrics.push(
-      reviewFormSchemaId
-        ? {
-            ...withoutPhaseRubric(phase),
-            formSchemas: [
-              ...(phase.formSchemas ?? []),
-              ...toPhaseFormSchemaLinks({ review: reviewFormSchemaId }),
-            ],
-          }
-        : phase,
-    );
-  }
-  return withRubrics;
 };
 
 /** Refuses a rubric that the phase loader cannot read back from its form row. */
@@ -250,7 +226,7 @@ const insertPhaseRubricForm = async ({
     ? insertFormSchema({
         tx,
         processInstanceId,
-        name: RUBRIC_FORM_SCHEMA_NAME,
+        type: 'review',
         schema: assertRubricReadable(rubric),
       })
     : undefined;
@@ -272,6 +248,7 @@ const insertProposalForm = async ({
     ? insertFormSchema({
         tx,
         processInstanceId,
+        type: 'proposal',
         name: form.name,
         schema: form.schema,
       })
