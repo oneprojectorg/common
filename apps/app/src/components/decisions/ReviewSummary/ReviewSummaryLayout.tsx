@@ -1,10 +1,11 @@
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
+import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import {
   HydrationBoundary,
   createServerUtils,
   dehydrate,
 } from '@op/api/server';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import {
   assertInstancePhase,
   getPreviousReviewPhases,
@@ -13,7 +14,7 @@ import {
   resolveReviewPhaseId,
   resolveReviewSettings,
 } from '@op/common/client';
-import { forbidden, notFound } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { ReviewSummaryView } from './ReviewSummaryView';
 
@@ -34,13 +35,7 @@ export async function ReviewSummaryLayout({
       slug: decisionSlug,
     });
   } catch (error) {
-    const cause = error instanceof Error ? error.cause : null;
-    if (cause instanceof CommonError && cause.statusCode === 403) {
-      forbidden();
-    }
-    if (cause instanceof CommonError && cause.statusCode === 404) {
-      notFound();
-    }
+    await interruptForDecisionError(error);
     throw error;
   }
 
@@ -52,7 +47,7 @@ export async function ReviewSummaryLayout({
   const canReview = Boolean(decisionProfile.processInstance.access?.review);
 
   if (!isAdmin && !canReview) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   const instanceId = decisionProfile.processInstance.id;
@@ -66,18 +61,7 @@ export async function ReviewSummaryLayout({
           profileId: proposalProfileId,
         });
       } catch (error) {
-        const cause = error instanceof Error ? error.cause : null;
-        // A missing proposal (404) or a malformed proposal id (400) is an
-        // unresolvable path → 404; a genuine access denial → 403.
-        if (
-          cause instanceof CommonError &&
-          (cause.statusCode === 404 || cause.statusCode === 400)
-        ) {
-          notFound();
-        }
-        if (cause instanceof CommonError && cause.statusCode === 403) {
-          forbidden();
-        }
+        await interruptForDecisionError(error);
         throw error;
       }
     })(),
@@ -110,7 +94,7 @@ export async function ReviewSummaryLayout({
     .map((phase) => ({ id: phase.phaseId, name: phase.name ?? phase.phaseId }));
   // Mirrors the service's `canReadPhaseReviews`.
   if (!isAdmin && !reviewSettings.openReviews) {
-    forbidden();
+    return refuseDecisionViewer();
   }
 
   // isReviewPhase guards the resolver's fallback, which returns the current

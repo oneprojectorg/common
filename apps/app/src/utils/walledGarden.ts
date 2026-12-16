@@ -1,21 +1,9 @@
 import type { CommonUser } from '@op/api/encoders';
-import { isSafeRedirectPath } from '@op/common/client';
 import { headers } from 'next/headers';
 import { forbidden, redirect } from 'next/navigation';
 
-/**
- * Returns a real account; redirects a session-less or anonymous caller to login
- * with the attempted path to return to. What a *refused* real account sees is
- * left to the caller, because it differs by surface — the closed-network gate
- * shows `forbidden()`, a public decision route its own invite-aware screen.
- *
- * `linkAnonymous` sends an anonymous caller to link mode (`/login?link=1`,
- * LinkAccountPanel) instead of the plain panel, so anything they created while
- * anonymous stays on the same auth user. Opt-in, and only correct on surfaces
- * where anonymous participation is a feature: link mode claims an account
- * through `useClaimAccount`, which deliberately bypasses the invite-only
- * allow-list that `account.login` enforces.
- */
+import { getLoginHref } from './getLoginHref';
+
 export async function assertRealAccount({
   user,
   linkAnonymous = false,
@@ -28,23 +16,17 @@ export async function assertRealAccount({
   }
 
   const requestHeaders = await headers();
-  // On decision routes the query string carries the open side panel and the
-  // proposal being read; /login re-validates the whole string.
+  // Decision routes keep the open panel and proposal in the query string.
   const attempted = `${requestHeaders.get('x-pathname') ?? ''}${
     requestHeaders.get('x-search') ?? ''
   }`;
 
-  const params = new URLSearchParams();
-  if (linkAnonymous && user?.isAnonymous) {
-    params.set('link', '1');
-  }
-  if (isSafeRedirectPath(attempted)) {
-    params.set('redirect', attempted);
-  }
-
-  const query = params.toString();
-
-  redirect(query ? `/login?${query}` : '/login');
+  redirect(
+    getLoginHref({
+      attempted,
+      linkMode: linkAnonymous && user?.isAnonymous === true,
+    }),
+  );
 }
 
 /**

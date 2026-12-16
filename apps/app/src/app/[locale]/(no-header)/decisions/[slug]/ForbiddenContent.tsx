@@ -1,11 +1,18 @@
 'use client';
 
+import { useUser } from '@/utils/UserProvider';
+import { getLoginHref } from '@/utils/getLoginHref';
 import { trpc } from '@op/api/client';
 import { EntityType } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header1, Header2 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
-import { useParams } from 'next/navigation';
+import {
+  redirect,
+  useParams,
+  usePathname,
+  useSearchParams,
+} from 'next/navigation';
 import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -129,6 +136,21 @@ const ForbiddenWithInviteCheck = () => {
 };
 
 export const ForbiddenContent = () => {
+  const { user } = useUser();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  if (!user || user.isAnonymous) {
+    const search = searchParams.toString();
+    redirect(
+      getLoginHref({
+        attempted: search ? `${pathname}?${search}` : pathname,
+        linkMode: user?.isAnonymous === true,
+      }),
+    );
+  }
+
+  // The error boundary sits below the redirect: it would otherwise catch it.
   return (
     <ErrorBoundary fallback={<NoAccessMessage />}>
       <Suspense

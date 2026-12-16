@@ -101,14 +101,18 @@ test.describe('Unreadable decision — a viewer who could sign in', () => {
   // No seeded private decision needed: an absent slug is refused identically.
   const unreadable = '/en/decisions/wg-unreadable-decision';
 
-  test('logged out → /login carrying the decision path back', async ({
-    page,
-  }) => {
-    await page.goto(unreadable);
+  for (const subpage of ['', '/edit', '/assignments']) {
+    test(`logged out on ${unreadable}${subpage} → /login carrying that page back`, async ({
+      page,
+    }) => {
+      await page.goto(`${unreadable}${subpage}`);
 
-    await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15000 });
-    expect(new URL(page.url()).searchParams.get('redirect')).toBe(unreadable);
-  });
+      await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15000 });
+      expect(new URL(page.url()).searchParams.get('redirect')).toBe(
+        `${unreadable}${subpage}`,
+      );
+    });
+  }
 
   // An anonymous visitor may already own an anon-submitted proposal, so they
   // get link mode — which keeps that content on the same auth user — rather
