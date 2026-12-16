@@ -99,7 +99,7 @@ export const ProposalsListToolbar = ({
       <SortMenu value={controls.sortOrder} onChange={controls.setSortOrder} />
       {children}
     </div>
-    {tabs ? <div className="basis-full">{header}</div> : null}
+    {tabs ? <div className="-mt-2 basis-full">{header}</div> : null}
   </StickyFilterBar>
 );
 
