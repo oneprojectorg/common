@@ -196,6 +196,35 @@ test.describe('Proposal filter tabs', () => {
     await expect(theirs).toBeVisible({ timeout: 15_000 });
   });
 
+  /** Tabs wider than the screen scroll into reach instead of being clipped. */
+  test('keeps every tab reachable on a narrow screen', async ({
+    authenticatedPage,
+    org,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 240, height: 800 });
+    const { slug, name } = await createListingWithOneOwnProposal(org);
+
+    await authenticatedPage.goto(`/en/decisions/${slug}/current`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(
+      authenticatedPage.getByRole('heading', { name, level: 2 }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    const myTab = authenticatedPage.getByRole('tab', { name: 'My proposals' });
+    await expect(myTab).toBeVisible({ timeout: 15_000 });
+
+    // Positive control: the trailing tab starts past the screen's edge.
+    const before = await myTab.boundingBox();
+    if (!before) {
+      throw new Error('Expected the "My proposals" tab to lay out');
+    }
+    expect(before.x + before.width).toBeGreaterThan(240);
+
+    await myTab.click();
+    await expect(myTab).toHaveAttribute('aria-selected', 'true');
+  });
+
   /** A link carrying the filter arrives with the matching tab already active. */
   test('selects the tab a deep link asks for', async ({
     authenticatedPage,

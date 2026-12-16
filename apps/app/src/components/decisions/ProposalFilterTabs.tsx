@@ -39,17 +39,20 @@ export const ProposalFilterTabs = ({
   const isExtraTabSelected = extraTab?.isSelected ?? false;
   const selectedTab = extraTab && isExtraTabSelected ? extraTab.id : value;
 
+  // Scrolls rather than clips when the tabs outgrow a phone's width.
   const tabList = (
-    <TabsList aria-label={t('filterProposalsLabel')}>
-      {items.map((item) => (
-        <TabsTrigger key={item.id} value={item.id} disabled={item.isDisabled}>
-          {item.label}
-        </TabsTrigger>
-      ))}
-      {extraTab ? (
-        <TabsTrigger value={extraTab.id}>{extraTab.label}</TabsTrigger>
-      ) : null}
-    </TabsList>
+    <div className="max-w-full min-w-0 overflow-x-auto">
+      <TabsList aria-label={t('filterProposalsLabel')}>
+        {items.map((item) => (
+          <TabsTrigger key={item.id} value={item.id} disabled={item.isDisabled}>
+            {item.label}
+          </TabsTrigger>
+        ))}
+        {extraTab ? (
+          <TabsTrigger value={extraTab.id}>{extraTab.label}</TabsTrigger>
+        ) : null}
+      </TabsList>
+    </div>
   );
 
   // `relative` anchors the sticky bar's pin sentinel at the bar.
