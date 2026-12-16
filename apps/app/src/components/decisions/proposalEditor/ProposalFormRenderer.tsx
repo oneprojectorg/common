@@ -411,23 +411,22 @@ export function ProposalFormRenderer({
 }: ProposalFormRendererProps) {
   const t = useTranslations();
 
-  const render = (field: FieldDescriptor) =>
-    renderField(
-      field,
-      draft,
-      decisionProfileId,
-      onFieldChange,
-      t,
-      mode,
-      previewVersionFragmentContents,
-      onEditorFocus,
-      onEditorBlur,
-    );
-
   return (
     <div className="flex flex-col gap-8">
       {fields.map((field) => (
-        <div key={field.key}>{render(field)}</div>
+        <div key={field.key}>
+          {renderField(
+            field,
+            draft,
+            decisionProfileId,
+            onFieldChange,
+            t,
+            mode,
+            previewVersionFragmentContents,
+            onEditorFocus,
+            onEditorBlur,
+          )}
+        </div>
       ))}
     </div>
   );

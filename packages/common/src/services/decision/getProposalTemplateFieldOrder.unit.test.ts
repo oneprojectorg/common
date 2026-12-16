@@ -79,23 +79,21 @@ describe('getProposalTemplateFieldOrder', () => {
     expect(all).toEqual(['title', 'summary', 'goal']);
   });
 
-  it('keeps the system and user-defined fields apart', () => {
-    const { system, rest } = getProposalTemplateFieldOrder(
+  it('lists the user-defined fields apart, in the same order', () => {
+    const { rest } = getProposalTemplateFieldOrder(
       template(
         ['title', 'budget', 'category', 'summary', 'goal'],
         ['title', 'goal', 'category', 'summary', 'budget'],
       ),
     );
 
-    expect(system).toEqual(['title', 'budget', 'category']);
     expect(rest).toEqual(['goal', 'summary']);
   });
 
   it('returns nothing for a template without properties', () => {
     expect(getProposalTemplateFieldOrder({ type: 'object' })).toEqual({
-      system: [],
-      rest: [],
       all: [],
+      rest: [],
     });
   });
 });
