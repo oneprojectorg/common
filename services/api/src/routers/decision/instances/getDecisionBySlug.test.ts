@@ -1,7 +1,16 @@
 import type { ProposalTemplateSchema, SelectionPipeline } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { processPhases } from '@op/db/schema';
+import {
+  EntityType,
+  ProcessStatus,
+  processPhases,
+  profileInvites,
+} from '@op/db/schema';
+import { ROLES } from '@op/db/seedData/accessControl';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -301,6 +310,189 @@ describe.concurrent('getDecisionBySlug', () => {
       ]),
     );
     expectNoRowFieldsInInstanceData(result.processInstance.instanceData.phases);
+  });
+});
+
+const hiddenAsMissing = {
+  cause: {
+    name: 'UnauthorizedError',
+    statusCode: 403,
+    message: 'User does not have access to this process',
+  },
+};
+
+describe.concurrent('getDecisionBySlug on a draft', () => {
+  it('hides a process set back to draft from a member who joined while it was live', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const { slug, profileId, instance } = setup.instance;
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [profileId],
+    });
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+    const memberCaller = await createAuthenticatedCaller(member.email);
+
+    await expect(
+      memberCaller.decision.getDecisionBySlug({ slug }),
+    ).resolves.toMatchObject({ slug });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: instance.id,
+      status: ProcessStatus.DRAFT,
+    });
+
+    await expect(
+      memberCaller.decision.getDecisionBySlug({ slug }),
+    ).rejects.toMatchObject(hiddenAsMissing);
+  });
+
+  it('hides a public process set back to draft from a logged-out visitor', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const { slug, profileId, instance } = setup.instance;
+    await testData.makeDecisionPublic(profileId);
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+    const visitor = createCaller(await createTestContextWithSession(null));
+
+    await expect(
+      visitor.decision.getDecisionBySlug({ slug }),
+    ).resolves.toMatchObject({ slug });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: instance.id,
+      status: ProcessStatus.DRAFT,
+    });
+
+    await expect(
+      visitor.decision.getDecisionBySlug({ slug }),
+    ).rejects.toMatchObject(hiddenAsMissing);
+  });
+
+  it('hides a draft from a member who accepted an invite to it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const userData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const { slug, profileId } = setup.instance;
+    const invitee = await userData.createStandaloneUser();
+    userData.trackProfileInvite(invitee.email, profileId);
+    const [invite] = await db
+      .insert(profileInvites)
+      .values({
+        email: invitee.email,
+        profileId,
+        profileEntityType: EntityType.DECISION,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: setup.organization.profileId,
+      })
+      .returning();
+    if (!invite) {
+      throw new Error('Failed to create invite');
+    }
+    const inviteeCaller = await createAuthenticatedCaller(invitee.email);
+
+    await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
+
+    await expect(
+      inviteeCaller.decision.getDecisionBySlug({ slug }),
+    ).rejects.toMatchObject(hiddenAsMissing);
+  });
+
+  it('hides a draft from an admin who was demoted to member', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const { slug, profileId } = setup.instance;
+    const coAdmin = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+    await testData.grantProfileAccess(
+      profileId,
+      coAdmin.authUserId,
+      coAdmin.email,
+      true,
+    );
+    const coAdminMembership = await db.query.profileUsers.findFirst({
+      where: { profileId, authUserId: coAdmin.authUserId },
+    });
+    if (!coAdminMembership) {
+      throw new Error('Failed to grant admin access');
+    }
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+    const coAdminCaller = await createAuthenticatedCaller(coAdmin.email);
+
+    await expect(
+      coAdminCaller.decision.getDecisionBySlug({ slug }),
+    ).resolves.toMatchObject({ slug });
+
+    await adminCaller.profile.updateUserRoles({
+      profileUserId: coAdminMembership.id,
+      roleIds: [ROLES.MEMBER.id],
+    });
+
+    await expect(
+      coAdminCaller.decision.getDecisionBySlug({ slug }),
+    ).rejects.toMatchObject(hiddenAsMissing);
+  });
+
+  it('lets an admin read a draft', async ({ task, onTestFinished }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const { slug } = setup.instance;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.getDecisionBySlug({ slug });
+
+    expect(result.processInstance.status).toBe(ProcessStatus.DRAFT);
+    expect(result.processInstance.access?.admin).toBe(true);
+  });
+
+  it('lets a member read a live process', async ({ task, onTestFinished }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const { slug, profileId } = setup.instance;
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [profileId],
+    });
+    const caller = await createAuthenticatedCaller(member.email);
+
+    const result = await caller.decision.getDecisionBySlug({ slug });
+
+    expect(result.processInstance.status).toBe(ProcessStatus.PUBLISHED);
+    expect(result.processInstance.access?.admin).toBe(false);
   });
 });
 
