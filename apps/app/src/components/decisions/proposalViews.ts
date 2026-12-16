@@ -19,11 +19,8 @@ export const REVIEW_ASSIGNMENT_VIEWS = ['grid', 'map'] as const;
 /**
  * What browse offers where the feed is not offered:
  *
- * - **While voting is enabled.** The ballot is state inside the grid's voting
- *   list, so swapping the grid out mid-ballot drops the reader's selections —
- *   and neither the feed nor the map renders a voting card. The map predates
- *   the toggle and keeps its place; the feed doesn't get to add a second way
- *   to lose a ballot.
+ * - **While voting is enabled.** Voters get the grid and the map; the feed is
+ *   not offered as a third place to vote.
  * - **Below `sm`.** Phones keep the floating map/list `MobileViewSwitch` and no
  *   segmented toggle, so the feed would be unreachable there — and a desktop
  *   `?view=feed` link opened on a phone falls back rather than stranding the
