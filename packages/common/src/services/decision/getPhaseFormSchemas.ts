@@ -11,7 +11,7 @@ import type {
   GetPhaseFormSchemasInput,
   PhaseFormSchema,
 } from './schemas/phaseFormSchemas';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
+import type { RubricTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
 import { getPhaseRubricTemplate } from './utils/phaseTemplates';
@@ -74,20 +74,11 @@ const getUnlinkedPhaseForm = async ({
 }): Promise<PhaseFormSchema | null> => {
   const schema =
     type === 'proposal'
-      ? await getProposalFormFallback({ instance, phase })
+      ? await resolveInstanceTemplate(instance)
       : getReviewFormFallback({ instance, phase });
 
   return schema ? { id: null, name: null, type, schema } : null;
 };
-
-const getProposalFormFallback = async ({
-  instance,
-  phase,
-}: {
-  instance: Instance;
-  phase: PhaseInstanceData;
-}): Promise<ProposalTemplateSchema | null> =>
-  phase.proposalTemplate ?? (await resolveInstanceTemplate(instance));
 
 const getReviewFormFallback = ({
   instance,

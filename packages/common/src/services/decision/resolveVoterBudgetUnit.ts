@@ -27,22 +27,17 @@ export async function resolveVoterBudgetUnit({
   db?: DbClient;
 }): Promise<AmountUnit | undefined> {
   assertInstancePhase({ instance, phaseId });
-  const searched = getPhaseThenPreviousPhases({
-    source: instance,
-    phaseId,
-  }).map((phase) => ({
-    formSchemaId: getPhaseFormSchemaId({ phase, type: 'proposal' }),
-    proposalTemplate: phase.proposalTemplate,
-  }));
-  const forms = await getFormSchemaTemplates(
-    [...new Set(searched.flatMap(({ formSchemaId }) => formSchemaId ?? []))],
-    db,
-  );
+  const formSchemaIds = [
+    ...new Set(
+      getPhaseThenPreviousPhases({ source: instance, phaseId }).flatMap(
+        (phase) => getPhaseFormSchemaId({ phase, type: 'proposal' }) ?? [],
+      ),
+    ),
+  ];
+  const forms = await getFormSchemaTemplates(formSchemaIds, db);
 
   const fromPhases = getVoterBudgetUnit({
-    templates: searched.map(({ formSchemaId, proposalTemplate }) =>
-      formSchemaId ? forms.get(formSchemaId) : proposalTemplate,
-    ),
+    templates: formSchemaIds.map((formSchemaId) => forms.get(formSchemaId)),
     voterCostField,
   });
 

@@ -5,7 +5,7 @@
  * template, the client its wire `instanceData`. Client-safe: no server-only
  * imports.
  */
-import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
+import type { RubricTemplateSchema } from '../types';
 
 /**
  * Phase-first template resolution. An unknown or omitted `phaseId` resolves
@@ -52,23 +52,5 @@ export function getPhaseRubricTemplate(
     phaseId,
     (phase) => phase.rubricTemplate,
     source.rubricTemplate,
-  );
-}
-
-export function getPhaseProposalTemplate(
-  source: {
-    proposalTemplate?: ProposalTemplateSchema;
-    phases?: ReadonlyArray<{
-      phaseId: string;
-      proposalTemplate?: ProposalTemplateSchema;
-    }>;
-  },
-  phaseId: string | undefined,
-): ProposalTemplateSchema | null {
-  return resolvePhaseTemplate(
-    source,
-    phaseId,
-    (phase) => phase.proposalTemplate,
-    source.proposalTemplate,
   );
 }

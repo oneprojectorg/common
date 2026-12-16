@@ -143,9 +143,11 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
     expect(unit).toEqual(USD);
   });
 
-  it('takes the unit from the inline template of a phase that names no form', async (context) => {
+  it('passes over a proposal template stored on a phase that names no form', async (context) => {
     const { createForm, resolveUnit } = await setUp(context);
     const usdForm = await createForm(usdTemplate);
+    // A phase read from its row still carries any `proposalTemplate` key stored in its data.
+    const storedPhase = { phaseId: 'develop', proposalTemplate: dotsTemplate };
 
     const unit = await resolveUnit({
       phases: [
@@ -153,13 +155,13 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
           phaseId: 'submission',
           formSchemas: [{ id: usdForm, type: 'proposal' }],
         },
-        { phaseId: 'develop', proposalTemplate: dotsTemplate },
+        storedPhase,
         { phaseId: 'voting' },
       ],
       instanceTemplate: pointsTemplate,
     });
 
-    expect(unit).toEqual(DOTS);
+    expect(unit).toEqual(USD);
   });
 
   it('does not search the phases after the voting phase', async (context) => {
@@ -209,7 +211,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
           phaseId: 'submission',
           formSchemas: [{ id: unpricedForm, type: 'proposal' }],
         },
-        { phaseId: 'voting', proposalTemplate: unpricedTemplate },
+        { phaseId: 'voting' },
       ],
       instanceTemplate: unpricedTemplate,
     });

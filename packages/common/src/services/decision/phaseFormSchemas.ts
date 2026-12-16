@@ -74,8 +74,8 @@ export const insertPhaseFormSchemaLink = async ({
 };
 
 /**
- * Creates the form row of a new phase that collects proposals, from the form
- * the phase resolves to: its own template, else `template`, else the default.
+ * Creates the form row of a new phase that collects proposals, from
+ * `template`, else the default.
  * Returns undefined when the phase gets no row.
  */
 export const insertCollectingPhaseForm = async ({
@@ -86,7 +86,7 @@ export const insertCollectingPhaseForm = async ({
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemas'>;
+  phase: Pick<PhaseInstanceData, 'rules' | 'formSchemas'>;
   template: ProposalTemplateSchema | null;
 }): Promise<string | undefined> => {
   if (
@@ -99,7 +99,7 @@ export const insertCollectingPhaseForm = async ({
   return insertFormSchema({
     tx,
     processInstanceId,
-    schema: phase.proposalTemplate ?? template ?? DEFAULT_PROPOSAL_FORM,
+    schema: template ?? DEFAULT_PROPOSAL_FORM,
   });
 };
 

@@ -99,8 +99,6 @@ export interface PhaseInstanceData {
   settings?: Record<string, unknown>;
   /** Phase-specific rubric; resolve via `getPhaseRubricTemplate`, never directly. */
   rubricTemplate?: RubricTemplateSchema;
-  /** Phase-specific form; resolve via `getPhaseProposalTemplate`, never directly. */
-  proposalTemplate?: ProposalTemplateSchema;
   /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read
