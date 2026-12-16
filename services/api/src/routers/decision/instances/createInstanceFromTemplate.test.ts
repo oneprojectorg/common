@@ -2,6 +2,8 @@ import { cache } from '@op/cache';
 import {
   type DecisionInstanceData,
   type DecisionSchemaDefinition,
+  type PhaseDefinition,
+  type RubricTemplateSchema,
   simpleVoting,
 } from '@op/common';
 import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
@@ -89,6 +91,27 @@ async function createSimpleTemplate(
 }
 
 const [firstPhase, ...laterPhases] = simpleVoting.phases;
+
+const mapTemplatePhases = (
+  change: (phase: PhaseDefinition) => PhaseDefinition,
+): DecisionSchemaDefinition['phases'] => [
+  change(firstPhase),
+  ...laterPhases.map(change),
+];
+
+const PHASE_RUBRIC = {
+  type: 'object',
+  'x-field-order': ['viability'],
+  properties: {
+    viability: { type: 'integer', title: 'Viability', maximum: 3 },
+  },
+} satisfies RubricTemplateSchema;
+
+const TEMPLATE_RUBRIC = {
+  type: 'object',
+  'x-field-order': ['impact'],
+  properties: { impact: { type: 'integer', title: 'Impact', maximum: 5 } },
+} satisfies RubricTemplateSchema;
 
 describe.concurrent('createInstanceFromTemplate', () => {
   it('should create an instance from a template with default phases', async ({
@@ -186,6 +209,122 @@ describe.concurrent('createInstanceFromTemplate', () => {
       instanceData.phases.map(({ name: _name, ...data }) => data),
     );
     expect(rows[0]?.name).toBe(firstName);
+  });
+
+  it("gives a phase's own template rubric a review form, and a phase without one none", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { templateId, userEmail } = await createSimpleTemplate(
+      testData,
+      task.id,
+      {
+        phases: mapTemplatePhases((phase) =>
+          phase.id === 'review'
+            ? { ...phase, rubricTemplate: PHASE_RUBRIC }
+            : phase,
+        ),
+      },
+    );
+    const caller = await createAuthenticatedCaller(userEmail);
+
+    const result = await caller.decision.createInstanceFromTemplate({
+      templateId,
+      name: `Phase Rubric ${task.id}`,
+    });
+    testData.trackProfileForCleanup(result.id);
+    const processInstanceId = result.processInstance.id;
+
+    const rows = await loadPhaseRows(processInstanceId);
+    expect(
+      rows.map((row) => ({
+        phaseId: row.data.phaseId,
+        reviewLinks: row.formSchemas.filter(({ type }) => type === 'review')
+          .length,
+        rubric: row.data.rubricTemplate,
+      })),
+    ).toEqual([
+      { phaseId: 'submission', reviewLinks: 0, rubric: undefined },
+      { phaseId: 'review', reviewLinks: 1, rubric: PHASE_RUBRIC },
+      { phaseId: 'voting', reviewLinks: 0, rubric: undefined },
+      { phaseId: 'results', reviewLinks: 0, rubric: undefined },
+    ]);
+    const stored = await db.query.processPhases.findMany({
+      where: { processInstanceId },
+      columns: { data: true },
+    });
+    for (const { data } of stored) {
+      expect(data).not.toHaveProperty('rubricTemplate');
+    }
+    const forms = await caller.decision.getPhaseFormSchemas({
+      processInstanceId,
+      phaseId: 'review',
+      type: 'review',
+    });
+    expect(forms.formSchemas).toEqual([
+      expect.objectContaining({ type: 'review', schema: PHASE_RUBRIC }),
+    ]);
+  });
+
+  it('gives each review phase its own review form with the template-level rubric, and other phases none', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { templateId, userEmail } = await createSimpleTemplate(
+      testData,
+      task.id,
+      {
+        rubricTemplate: TEMPLATE_RUBRIC,
+        phases: mapTemplatePhases((phase) =>
+          phase.id === 'review' || phase.id === 'voting'
+            ? { ...phase, rules: { ...phase.rules, reviews: { submit: true } } }
+            : phase,
+        ),
+      },
+    );
+    const caller = await createAuthenticatedCaller(userEmail);
+
+    const result = await caller.decision.createInstanceFromTemplate({
+      templateId,
+      name: `Template Rubric ${task.id}`,
+    });
+    testData.trackProfileForCleanup(result.id);
+    const processInstanceId = result.processInstance.id;
+
+    const rows = await loadPhaseRows(processInstanceId);
+    const reviewLinkIds = rows.map((row) =>
+      row.formSchemas
+        .filter(({ type }) => type === 'review')
+        .map(({ id }) => id),
+    );
+    expect(reviewLinkIds.map((ids) => ids.length)).toEqual([0, 1, 1, 0]);
+    expect(reviewLinkIds[1]?.[0]).not.toBe(reviewLinkIds[2]?.[0]);
+    expect(rows.map((row) => row.data.rubricTemplate)).toEqual([
+      undefined,
+      TEMPLATE_RUBRIC,
+      TEMPLATE_RUBRIC,
+      undefined,
+    ]);
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'review',
+        type: 'review',
+      }),
+    ).toEqual({
+      formSchemas: [
+        expect.objectContaining({ type: 'review', schema: TEMPLATE_RUBRIC }),
+      ],
+    });
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'submission',
+        type: 'review',
+      }),
+    ).toEqual({ formSchemas: [] });
   });
 
   it.for([

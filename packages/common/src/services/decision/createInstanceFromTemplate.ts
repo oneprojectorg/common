@@ -15,7 +15,11 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
-import { attachPhaseForms, withoutPhaseRubric } from './phaseFormSchemas';
+import {
+  attachPhaseForms,
+  attachPhaseRubricForms,
+  withoutPhaseRubric,
+} from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
 import { resolveInstanceTemplate } from './resolveProposalTemplate';
 import type { DecisionInstanceData } from './schemas/instanceData';
@@ -33,7 +37,7 @@ export type CreateDecisionInstanceOptions = {
   creatorEmail: string;
   /** Defaults to DRAFT */
   status?: ProcessStatus;
-  /** Omitted, no phase gets a form row: the legacy builder edits the instance's template. */
+  /** Omitted, no phase gets a proposal form row: the legacy builder edits the instance's template. Rubrics get rows either way. */
   phaseForms?: PhaseFormOptions;
 };
 
@@ -114,7 +118,12 @@ export const createDecisionInstance = async ({
             instanceTemplate,
             ...phaseForms,
           })
-        : instanceData.phases,
+        : await attachPhaseRubricForms({
+            tx,
+            processInstanceId: newInstance.id,
+            phases: instanceData.phases,
+            instanceRubric: instanceData.rubricTemplate,
+          }),
     });
 
     const { admin: adminRole } = await createDefaultDecisionRoles({

@@ -9,7 +9,7 @@ import type {
 } from './schemas/instanceData';
 import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
-import { collectsProposals } from './utils/phaseSettings';
+import { collectsProposals, isReviewPhase } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
@@ -139,16 +139,12 @@ export const attachPhaseForms = async ({
             instanceTemplate,
           })
         : undefined;
-    const reviewFormSchemaId =
-      phase.rubricTemplate &&
-      getPhaseFormSchemaId({ phase, type: 'review' }) === null
-        ? await insertFormSchema({
-            tx,
-            processInstanceId,
-            name: RUBRIC_FORM_SCHEMA_NAME,
-            schema: assertRubricReadable(phase.rubricTemplate),
-          })
-        : undefined;
+    const reviewFormSchemaId = await insertPhaseRubricForm({
+      tx,
+      processInstanceId,
+      phase,
+      rubric: phase.rubricTemplate,
+    });
 
     const added = toPhaseFormSchemaLinks({
       proposal: proposalFormSchemaId,
@@ -165,6 +161,47 @@ export const attachPhaseForms = async ({
     );
   }
   return withForms;
+};
+
+/**
+ * Gives each phase a rubric form row and `review` link of its own: its own
+ * rubric, else `instanceRubric` when it is a review phase. Leaves proposal
+ * forms alone.
+ */
+export const attachPhaseRubricForms = async ({
+  tx,
+  processInstanceId,
+  phases,
+  instanceRubric,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phases: readonly PhaseInstanceData[];
+  instanceRubric?: RubricTemplateSchema;
+}): Promise<PhaseInstanceData[]> => {
+  const withRubrics: PhaseInstanceData[] = [];
+  for (const phase of phases) {
+    const reviewFormSchemaId = await insertPhaseRubricForm({
+      tx,
+      processInstanceId,
+      phase,
+      rubric:
+        phase.rubricTemplate ??
+        (isReviewPhase(phase) ? instanceRubric : undefined),
+    });
+    withRubrics.push(
+      reviewFormSchemaId
+        ? {
+            ...withoutPhaseRubric(phase),
+            formSchemas: [
+              ...(phase.formSchemas ?? []),
+              ...toPhaseFormSchemaLinks({ review: reviewFormSchemaId }),
+            ],
+          }
+        : phase,
+    );
+  }
+  return withRubrics;
 };
 
 /** Refuses a rubric that the phase loader cannot read back from its form row. */
@@ -197,6 +234,26 @@ export const toPhaseFormSchemaLinks = ({
   ...(proposal ? [{ id: proposal, type: 'proposal' as const }] : []),
   ...(review ? [{ id: review, type: 'review' as const }] : []),
 ];
+
+const insertPhaseRubricForm = async ({
+  tx,
+  processInstanceId,
+  phase,
+  rubric,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phase: PhaseInstanceData;
+  rubric?: RubricTemplateSchema;
+}): Promise<string | undefined> =>
+  rubric && getPhaseFormSchemaId({ phase, type: 'review' }) === null
+    ? insertFormSchema({
+        tx,
+        processInstanceId,
+        name: RUBRIC_FORM_SCHEMA_NAME,
+        schema: assertRubricReadable(rubric),
+      })
+    : undefined;
 
 const insertProposalForm = async ({
   tx,

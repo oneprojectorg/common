@@ -21,7 +21,11 @@ const blobPhases = [
     startDate: '2026-01-01',
     formSchemaId: BLOB_FORM_ID,
   },
-  { phaseId: 'voting', name: 'Blob voting' },
+  {
+    phaseId: 'voting',
+    name: 'Blob voting',
+    rubricTemplate: { type: 'object', properties: { stale: {} } },
+  },
 ];
 
 const resolvedBlobPhases = [
@@ -31,7 +35,8 @@ const resolvedBlobPhases = [
     startDate: '2026-01-01',
     formSchemas: [{ id: BLOB_FORM_ID, type: 'proposal' }],
   },
-  blobPhases[1],
+  // A blob phase has no review link, so its stored rubric is dropped.
+  { phaseId: 'voting', name: 'Blob voting' },
 ];
 
 const instance = {
