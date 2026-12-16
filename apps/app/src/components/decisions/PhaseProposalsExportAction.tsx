@@ -58,6 +58,7 @@ export const PhaseProposalsExportAction = ({
       processInstanceId={processInstanceId}
       phaseId={phaseId}
       isTriggerDisabled={isEmpty}
+      isTriggerCompact
       run={run}
       description={description}
       proposalCount={proposalCount}

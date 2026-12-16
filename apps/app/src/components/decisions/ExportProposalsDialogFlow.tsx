@@ -31,6 +31,7 @@ interface ExportProposalsDialogFlowProps {
   /** The phase whose template lists the fields. */
   phaseId: string;
   isTriggerDisabled?: boolean;
+  isTriggerCompact?: boolean;
   /** Held by the caller, so the run survives a close of the dialog. */
   run: ExportProposalsRunState;
   description: string;
@@ -54,6 +55,7 @@ export const ExportProposalsDialogFlow = ({
   processInstanceId,
   phaseId,
   isTriggerDisabled,
+  isTriggerCompact,
   run,
   description,
   proposalCount,
@@ -90,6 +92,7 @@ export const ExportProposalsDialogFlow = ({
       onOpenChange={steps.handleOpenChange}
       triggerLabel={t('Export')}
       isTriggerDisabled={isTriggerDisabled}
+      isTriggerCompact={isTriggerCompact}
       size={steps.step === 'pick' ? 'wide' : 'default'}
     >
       <APIErrorBoundary
