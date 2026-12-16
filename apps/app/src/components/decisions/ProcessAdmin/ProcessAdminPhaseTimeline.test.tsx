@@ -253,6 +253,19 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(screen.getByRole('link', { name: 'Set up Submit' })).toBeTruthy();
   });
 
+  it('counts a collecting phase with a title-only form as set up', () => {
+    renderTimeline({
+      formsByPhaseId: {
+        submit: {
+          ...validForm,
+          properties: { title: validForm.properties.title },
+        },
+      },
+    });
+
+    expect(screen.queryByRole('link', { name: 'Set up Submit' })).toBeNull();
+  });
+
   it('says a phase that needs setup has no dates yet', () => {
     renderTimeline({
       currentStateId: 'submit',
