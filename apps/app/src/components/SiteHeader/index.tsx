@@ -2,6 +2,7 @@
 
 import { ClientOnly } from '@/utils/ClientOnly';
 import { useUser } from '@/utils/UserProvider';
+import { getLoginHref } from '@/utils/getLoginHref';
 import { Button } from '@op/sense/Button';
 import { SidebarTrigger } from '@op/sense/Sidebar';
 import { Skeleton } from '@op/sense/Skeleton';
@@ -41,7 +42,9 @@ export const HeaderUserMenu = ({ className }: { className?: string }) => {
       className={className}
       onClick={() =>
         window.location.assign(
-          `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+          getLoginHref({
+            attempted: window.location.pathname + window.location.search,
+          }),
         )
       }
     >
