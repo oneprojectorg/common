@@ -1,8 +1,9 @@
 import type { User } from '@op/supabase/lib';
 
+import { NotFoundError } from '../../utils';
 import { getInstance } from './getInstance';
 import {
-  getFormSchemaRow,
+  getFormSchemaRows,
   resolveInstanceTemplate,
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
@@ -30,15 +31,39 @@ export const getPhaseFormSchemas = async ({
   const types: PhaseFormSchema['type'][] = type
     ? [type]
     : ['proposal', 'review'];
+  const links = types.map((formType) => ({
+    type: formType,
+    formSchemaId: getPhaseFormSchemaId({ phase, type: formType }),
+  }));
+  const rows = await getFormSchemaRows(
+    links.flatMap(({ formSchemaId }) =>
+      formSchemaId === null ? [] : [formSchemaId],
+    ),
+  );
+
   const forms = await Promise.all(
-    types.map((formType) => getPhaseForm({ instance, phase, type: formType })),
+    links.map(async ({ type: formType, formSchemaId }) => {
+      if (formSchemaId === null) {
+        return getUnlinkedPhaseForm({ instance, phase, type: formType });
+      }
+      const row = rows.get(formSchemaId);
+      if (!row) {
+        throw new NotFoundError('Form schema', formSchemaId);
+      }
+      return {
+        id: formSchemaId,
+        name: row.name,
+        type: formType,
+        schema: row.template,
+      };
+    }),
   );
 
   return forms.filter((form) => form !== null);
 };
 
-/** The form row of the phase's link of `type`, else the fallback for `type` with no id. */
-const getPhaseForm = async ({
+/** The fallback form of a phase with no link of `type`, with no id. */
+const getUnlinkedPhaseForm = async ({
   instance,
   phase,
   type,
@@ -47,12 +72,6 @@ const getPhaseForm = async ({
   phase: PhaseInstanceData;
   type: PhaseFormSchema['type'];
 }): Promise<PhaseFormSchema | null> => {
-  const formSchemaId = getPhaseFormSchemaId({ phase, type });
-  if (formSchemaId !== null) {
-    const { name, template } = await getFormSchemaRow(formSchemaId);
-    return { id: formSchemaId, name, type, schema: template };
-  }
-
   const schema =
     type === 'proposal'
       ? await getProposalFormFallback({ instance, phase })
