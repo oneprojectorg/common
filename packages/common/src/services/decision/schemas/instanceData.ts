@@ -187,8 +187,6 @@ export interface PhaseOverride {
   startDate?: string;
   endDate?: string;
   settings?: Record<string, unknown>;
-  /** Phase rubric override; `null` clears it, `undefined` leaves it unchanged. */
-  rubricTemplate?: RubricTemplateSchema | null;
 }
 
 /**

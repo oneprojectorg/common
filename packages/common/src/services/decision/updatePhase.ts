@@ -60,11 +60,8 @@ type ClearablePhaseField = 'headline' | 'rubricTemplate';
 type ProposalFormInput = Extract<PhaseFormSchemaInput, { type: 'proposal' }>;
 type ReviewFormInput = Extract<PhaseFormSchemaInput, { type: 'review' }>;
 
-// `null` on a clearable field deletes the stored key. A rubric is sent as a review form.
-export type PhaseDataUpdate = Omit<
-  PhaseOverride,
-  'phaseId' | 'name' | 'rubricTemplate'
-> &
+// `null` on a clearable field deletes the stored key.
+export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline' | 'inviteOnly'> & {
     formSchemas?: PhaseFormSchemaInput[];
     rulesPatch?: PhaseRulesPatch;

@@ -2,7 +2,6 @@ import { mockCollab } from '@op/collab/testing';
 import {
   type DecisionSchemaDefinition,
   type RubricTemplateSchema,
-  getPhases,
 } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
@@ -574,93 +573,6 @@ describe.concurrent('per-phase rubric templates', () => {
       reviewData: { answers: { viability: 3 }, rationales: {} },
     });
     expect(updated.reviewData.answers).toEqual({ viability: 3 });
-  });
-
-  it('sets, validates, and clears a phase rubric through updateDecisionInstance', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestReviewsDataManager(task.id, onTestFinished);
-    const context = await testData.createContext({
-      processSchema: twoReviewPhaseSchema,
-    });
-    const instanceId = context.instance.instance.id;
-    await testData.setRubricTemplate(context, instanceRubric);
-
-    const adminCaller = await createAuthenticatedCaller(
-      context.defaultReviewer.email,
-    );
-
-    const currentPhases = async () => {
-      const row = await db.query.processInstances.findFirst({
-        where: { id: instanceId },
-        columns: { id: true, instanceData: true },
-      });
-      if (!row) {
-        throw new Error(`Instance ${instanceId} not found`);
-      }
-      return getPhases({ instance: row });
-    };
-    const phaseIds = (await currentPhases()).map((p) => p.phaseId);
-
-    // An invalid phase rubric (uncompilable regex pattern) is rejected
-    // before anything persists.
-    const uncompilableRubric: RubricTemplateSchema = {
-      type: 'object',
-      properties: { broken: { type: 'string', pattern: '[' } },
-    };
-    await expect(
-      adminCaller.decision.updateDecisionInstance({
-        instanceId,
-        phases: phaseIds.map((phaseId) =>
-          phaseId === FEASIBILITY_PHASE
-            ? { phaseId, rubricTemplate: uncompilableRubric }
-            : { phaseId },
-        ),
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-
-    // Set the feasibility phase's rubric; other phases stay untouched.
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      phases: phaseIds.map((phaseId) =>
-        phaseId === FEASIBILITY_PHASE
-          ? { phaseId, rubricTemplate: feasibilityRubric }
-          : { phaseId },
-      ),
-    });
-
-    let phases = await currentPhases();
-    expect(
-      phases.find((p) => p.phaseId === FEASIBILITY_PHASE)?.rubricTemplate,
-    ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
-    expect(
-      phases.find((p) => p.phaseId === COMMUNITY_PHASE)?.rubricTemplate,
-    ).toBeUndefined();
-
-    // An update that doesn't mention rubricTemplate leaves it in place.
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      phases: phaseIds.map((phaseId) => ({ phaseId, name: `n-${phaseId}` })),
-    });
-    phases = await currentPhases();
-    expect(
-      phases.find((p) => p.phaseId === FEASIBILITY_PHASE)?.rubricTemplate,
-    ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
-
-    // `null` clears the phase rubric — back to the instance-level fallback.
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      phases: phaseIds.map((phaseId) =>
-        phaseId === FEASIBILITY_PHASE
-          ? { phaseId, rubricTemplate: null }
-          : { phaseId },
-      ),
-    });
-    phases = await currentPhases();
-    expect(
-      phases.find((p) => p.phaseId === FEASIBILITY_PHASE)?.rubricTemplate,
-    ).toBeUndefined();
   });
 
   it('uses the instance rubric for every phase when none carries its own', async ({

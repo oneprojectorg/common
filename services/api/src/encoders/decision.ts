@@ -656,8 +656,9 @@ export const createInstanceFromTemplateInputSchema = z.object({
 
 /** Input schema for phase overrides with datetime validation */
 const instancePhaseDataInputEncoder = instancePhaseDataEncoder
-  // Only updatePhase sets it: a save of whole phases would write back a stale flag.
-  .omit({ inviteOnly: true })
+  // Only updatePhase sets inviteOnly: a save of whole phases would write back a stale flag.
+  // A rubric is a form row, not phase data.
+  .omit({ inviteOnly: true, rubricTemplate: true })
   .extend({
     name: phaseNameInputSchema.optional(),
     startDate: z.string().datetime({ offset: true }).optional(),
@@ -665,8 +666,6 @@ const instancePhaseDataInputEncoder = instancePhaseDataEncoder
     // Overrides the read-path encoder: `''` is rejected here rather than decoded
     // as absent, and `null` is the explicit "clear this headline".
     headline: phaseHeadlineInputEncoder,
-    // `null` clears the phase-level rubric; omitted leaves it unchanged.
-    rubricTemplate: rubricTemplateSchema.nullable().optional(),
   });
 
 const isJsonObject = (value: unknown) =>
@@ -716,9 +715,8 @@ export const decisionProfileWithPhasesEncoder = baseProfileEncoder.extend({
 });
 
 // name lives on the phase's profile; the service validates both schemas.
-// A rubric is a form row, not phase data.
 export const phaseDataInputEncoder = instancePhaseDataInputEncoder
-  .omit({ phaseId: true, name: true, rubricTemplate: true })
+  .omit({ phaseId: true, name: true })
   .extend({
     settingsSchema: z.custom<PhaseSettingsSchema>(isJsonObject).optional(),
     selectionPipeline: selectionPipelineSchema.optional(),

@@ -123,7 +123,7 @@ export const updateDecisionInstance = async ({
     permissions: { decisions: permission.ADMIN },
   });
 
-  assertValidTemplates({ proposalTemplate, rubricTemplate, phases });
+  assertValidTemplates({ proposalTemplate, rubricTemplate });
 
   // Build update data
   const updateData: Record<string, unknown> = {};
@@ -365,11 +365,9 @@ function getStoredOverviewBody(
 function assertValidTemplates({
   proposalTemplate,
   rubricTemplate,
-  phases,
 }: {
   proposalTemplate?: Record<string, unknown>;
   rubricTemplate?: RubricTemplateSchema;
-  phases?: PhaseOverride[];
 }) {
   if (proposalTemplate !== undefined) {
     schemaValidator.validateJsonSchema(proposalTemplate);
@@ -377,13 +375,6 @@ function assertValidTemplates({
 
   if (rubricTemplate !== undefined) {
     schemaValidator.validateJsonSchema(rubricTemplate);
-  }
-
-  // A null phase rubric clears it, so there is nothing to validate.
-  for (const phase of phases ?? []) {
-    if (phase.rubricTemplate != null) {
-      schemaValidator.validateJsonSchema(phase.rubricTemplate);
-    }
   }
 }
 

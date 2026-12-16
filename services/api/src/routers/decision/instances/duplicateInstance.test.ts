@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { appRouter } from '../..';
 import {
   entrySchema,
+  getPhaseRowId,
   instanceTemplate,
   loadPhaseFormLinks,
   setStalePhaseFormKey,
@@ -901,9 +902,12 @@ describe.concurrent('duplicateInstance', () => {
         viability: { type: 'integer' as const, title: 'Viability' },
       },
     };
-    await caller.decision.updateDecisionInstance({
-      instanceId: source.processInstance.id,
-      phases: [{ phaseId: 'submission', rubricTemplate: phaseRubric }],
+    await caller.decision.updatePhase({
+      phaseId: await getPhaseRowId({
+        instanceId: source.processInstance.id,
+        phaseId: 'submission',
+      }),
+      data: { formSchemas: [{ type: 'review', schema: phaseRubric }] },
     });
 
     const fullCopy = await caller.decision.duplicateInstance({
@@ -946,19 +950,24 @@ describe.concurrent('duplicateInstance', () => {
       task.id,
     );
 
-    await caller.decision.updateDecisionInstance({
-      instanceId: source.processInstance.id,
-      phases: [
-        {
-          phaseId: 'submission',
-          rubricTemplate: {
-            type: 'object',
-            properties: {
-              viability: { type: 'integer', title: 'Viability' },
+    await caller.decision.updatePhase({
+      phaseId: await getPhaseRowId({
+        instanceId: source.processInstance.id,
+        phaseId: 'submission',
+      }),
+      data: {
+        formSchemas: [
+          {
+            type: 'review',
+            schema: {
+              type: 'object',
+              properties: {
+                viability: { type: 'integer', title: 'Viability' },
+              },
             },
           },
-        },
-      ],
+        ],
+      },
     });
 
     const duplicate = await caller.decision.duplicateInstance({
