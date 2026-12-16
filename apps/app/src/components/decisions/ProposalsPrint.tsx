@@ -17,12 +17,15 @@ type ProposalSource = NonNullable<ProposalWithSources['sources']>[number];
 
 interface ProposalsPrintProps {
   proposals: ProposalWithSources[];
+  /** The export field keys each proposal prints, as the CSV export takes them. Omit to print every field. */
+  proposalFields?: readonly string[];
   onReady: () => void;
   onError: (error: unknown) => void;
 }
 
 export const ProposalsPrint = ({
   proposals,
+  proposalFields,
   onReady,
   onError,
 }: ProposalsPrintProps) => (
@@ -42,7 +45,12 @@ export const ProposalsPrint = ({
         >
           {proposals.map((proposal) => (
             <PrintSection key={proposal.id}>
-              <ProposalPreview proposal={proposal} />
+              <ProposalPreview
+                proposal={proposal}
+                shownFieldKeys={
+                  proposalFields ? new Set(proposalFields) : undefined
+                }
+              />
               {proposal.sources && proposal.sources.length > 0 ? (
                 <ProposalSourcesPrint sources={proposal.sources} />
               ) : null}

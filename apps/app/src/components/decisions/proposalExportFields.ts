@@ -2,10 +2,13 @@ import {
   type ProposalExportFixedFieldKey,
   type ProposalExportFixedFieldType,
   type FormJsonSchema,
+  type XFormat,
   getProposalExportFields,
   getTemplateFieldKey,
+  toCustomFieldKey,
 } from '@op/common/client';
 
+import { TEXT_FORMATS } from './proposalContentUtils';
 import { type FieldType, getFieldType } from './proposalFormSchema';
 import type { ProposalExportFormat } from './usePrintProposalsRun';
 
@@ -88,14 +91,38 @@ export function getExportedProposalFieldKeys({
   return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
 }
 
-export function isChoosingProposalExportFields({
-  format,
-  proposalFieldsChoice,
+/** Whether a proposal view shows the part that an export field names. Without keys, it shows every part. */
+export function isProposalExportFieldShown({
+  shownFieldKeys,
+  key,
 }: {
-  format: ProposalExportFormat;
-  proposalFieldsChoice: ProposalExportFieldsChoice;
+  shownFieldKeys?: ReadonlySet<string>;
+  key: ProposalExportFixedFieldKey;
 }): boolean {
-  return format === 'csv' && proposalFieldsChoice === 'chosen';
+  return !shownFieldKeys || shownFieldKeys.has(key);
+}
+
+/**
+ * Whether a proposal view shows a template field. As in the file, the Address
+ * columns hold a location and Description holds the text of each text field.
+ */
+export function isTemplateFieldShown({
+  shownFieldKeys,
+  field,
+}: {
+  shownFieldKeys?: ReadonlySet<string>;
+  field: { key: string; format: XFormat };
+}): boolean {
+  if (!shownFieldKeys) {
+    return true;
+  }
+  if (field.format === 'location') {
+    return shownFieldKeys.has('address');
+  }
+  return (
+    shownFieldKeys.has(toCustomFieldKey(field.key)) ||
+    (TEXT_FORMATS.has(field.format) && shownFieldKeys.has('description'))
+  );
 }
 
 function getTemplateFieldType({

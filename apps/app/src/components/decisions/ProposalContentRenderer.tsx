@@ -13,6 +13,7 @@ import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { compileProposalSchema } from './forms/proposal';
 import type { FieldDescriptor } from './forms/types';
 import { LocationMapView } from './location/LocationMapView';
+import { isTemplateFieldShown } from './proposalExportFields';
 
 interface ProposalContentRendererProps {
   /** The proposal template schema (from processSchema or instanceData). */
@@ -26,6 +27,8 @@ interface ProposalContentRendererProps {
     fieldTitles: Record<string, string>;
     fieldDescriptions: Record<string, string>;
   } | null;
+  /** Export field keys of the fields to show. Omit to show every field. */
+  shownFieldKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -41,13 +44,17 @@ export function ProposalContentRenderer({
   htmlContent,
   location,
   translatedMeta,
+  shownFieldKeys,
 }: ProposalContentRendererProps) {
   const dynamicFields = useMemo(() => {
     if (!formSchema) {
       return [];
     }
-    return compileProposalSchema(formSchema).filter((f) => !f.isSystem);
-  }, [formSchema]);
+    return compileProposalSchema(formSchema).filter(
+      (field) =>
+        !field.isSystem && isTemplateFieldShown({ shownFieldKeys, field }),
+    );
+  }, [formSchema, shownFieldKeys]);
 
   if (dynamicFields.length === 0) {
     return null;
