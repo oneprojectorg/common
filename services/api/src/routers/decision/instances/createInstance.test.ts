@@ -3,6 +3,7 @@ import {
   MAX_PHASES_PER_DECISION,
   PROCESS_NAME_MAX_LENGTH,
   PROCESS_NAME_MIN_LENGTH,
+  type ProposalTemplateSchema,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
@@ -167,8 +168,13 @@ describe.concurrent('createInstance', () => {
     });
     expect(proposal.formSchemaId).toBe(formSchemaId);
 
-    const edited = {
+    const edited: ProposalTemplateSchema = {
       ...DEFAULT_PROPOSAL_FORM,
+      properties: {
+        ...DEFAULT_PROPOSAL_FORM.properties,
+        summary: { type: 'string', title: 'Summary', 'x-format': 'long-text' },
+      },
+      'x-field-order': ['title', 'summary'],
       required: ['title', 'summary'],
     };
     await caller.decision.updatePhase({

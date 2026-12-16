@@ -28,13 +28,8 @@ export const DEFAULT_PROPOSAL_FORM: FormJsonSchema = {
       title: 'Title',
       'x-format': 'short-text',
     },
-    summary: {
-      type: 'string',
-      title: 'Summary',
-      'x-format': 'long-text',
-    },
   },
-  'x-field-order': [PROPOSAL_TITLE_FIELD, 'summary'],
+  'x-field-order': [PROPOSAL_TITLE_FIELD],
   required: [PROPOSAL_TITLE_FIELD],
 };
 
