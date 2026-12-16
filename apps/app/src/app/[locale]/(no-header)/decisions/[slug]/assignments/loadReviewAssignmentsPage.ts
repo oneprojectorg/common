@@ -1,7 +1,7 @@
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
 import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import type { DecisionAccess } from '@op/api/encoders';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import { notFound } from 'next/navigation';
 
 export interface ReviewAssignmentsPageContext {
@@ -22,7 +22,7 @@ export async function loadReviewAssignmentsPage(
   try {
     decisionProfile = await client.decision.getDecisionBySlug({ slug });
   } catch (error) {
-    await interruptForCommonError(error);
+    await interruptForDecisionError(error);
     throw error;
   }
 
@@ -52,18 +52,4 @@ export async function loadReviewAssignmentsPage(
     access,
     ownerSlug,
   };
-}
-
-// 401 joins 403 so an anonymous SSR pass is refused, not a 500.
-async function interruptForCommonError(error: unknown): Promise<void> {
-  const cause = error instanceof Error ? error.cause : null;
-  if (!(cause instanceof CommonError)) {
-    return;
-  }
-  if (cause.statusCode === 401 || cause.statusCode === 403) {
-    return refuseDecisionViewer();
-  }
-  if (cause.statusCode === 404 || cause.statusCode === 400) {
-    notFound();
-  }
 }

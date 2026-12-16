@@ -1,7 +1,7 @@
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
 import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { ProcessStatus } from '@op/api/encoders';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -51,13 +51,7 @@ const EditDecisionPage = async ({
   try {
     decisionProfile = await client.decision.getDecisionBySlug({ slug });
   } catch (error) {
-    const cause = error instanceof Error ? error.cause : null;
-    if (cause instanceof CommonError && cause.statusCode === 403) {
-      return refuseDecisionViewer();
-    }
-    if (cause instanceof CommonError && cause.statusCode === 404) {
-      notFound();
-    }
+    await interruptForDecisionError(error);
     throw error;
   }
 

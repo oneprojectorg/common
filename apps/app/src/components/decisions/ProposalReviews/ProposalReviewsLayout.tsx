@@ -1,6 +1,6 @@
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
 import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import { resolveReviewPhaseId, resolveReviewSettings } from '@op/common/client';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -52,7 +52,7 @@ export async function ProposalReviewsLayout({
       slug: decisionSlug,
     });
   } catch (error) {
-    await interruptForCommonError(error);
+    await interruptForDecisionError(error);
     throw error;
   }
 
@@ -125,7 +125,7 @@ async function ReviewerReview({
 
     assignmentId = assignments[0]?.assignment.id;
   } catch (error) {
-    await interruptForCommonError(error);
+    await interruptForDecisionError(error);
     throw error;
   }
 
@@ -148,21 +148,4 @@ async function ReviewerReview({
   return (
     <ReviewLayout decisionSlug={decisionSlug} assignmentId={assignmentId} />
   );
-}
-
-/**
- * Maps a tRPC failure to the interrupt both review layouts use. 401 joins 403 so
- * an anonymous SSR pass is refused instead of a 500.
- */
-async function interruptForCommonError(error: unknown): Promise<void> {
-  const cause = error instanceof Error ? error.cause : null;
-  if (!(cause instanceof CommonError)) {
-    return;
-  }
-  if (cause.statusCode === 401 || cause.statusCode === 403) {
-    return refuseDecisionViewer();
-  }
-  if (cause.statusCode === 404 || cause.statusCode === 400) {
-    notFound();
-  }
 }

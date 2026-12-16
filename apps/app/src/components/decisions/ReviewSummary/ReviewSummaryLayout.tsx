@@ -1,3 +1,4 @@
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
 import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
 import {
   HydrationBoundary,
@@ -5,7 +6,6 @@ import {
   dehydrate,
 } from '@op/api/server';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import {
   assertInstancePhase,
   getPreviousReviewPhases,
@@ -35,13 +35,7 @@ export async function ReviewSummaryLayout({
       slug: decisionSlug,
     });
   } catch (error) {
-    const cause = error instanceof Error ? error.cause : null;
-    if (cause instanceof CommonError && cause.statusCode === 403) {
-      return refuseDecisionViewer();
-    }
-    if (cause instanceof CommonError && cause.statusCode === 404) {
-      notFound();
-    }
+    await interruptForDecisionError(error);
     throw error;
   }
 
@@ -67,18 +61,7 @@ export async function ReviewSummaryLayout({
           profileId: proposalProfileId,
         });
       } catch (error) {
-        const cause = error instanceof Error ? error.cause : null;
-        // A missing proposal (404) or a malformed proposal id (400) is an
-        // unresolvable path → 404; a genuine access denial → 403.
-        if (
-          cause instanceof CommonError &&
-          (cause.statusCode === 404 || cause.statusCode === 400)
-        ) {
-          notFound();
-        }
-        if (cause instanceof CommonError && cause.statusCode === 403) {
-          return refuseDecisionViewer();
-        }
+        await interruptForDecisionError(error);
         throw error;
       }
     })(),

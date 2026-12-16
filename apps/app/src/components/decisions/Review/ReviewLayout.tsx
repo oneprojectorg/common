@@ -1,11 +1,10 @@
-import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
 import {
   HydrationBoundary,
   createServerUtils,
   dehydrate,
 } from '@op/api/server';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import {
   getPhaseReviewSettings,
   getPreviousReviewPhases,
@@ -13,7 +12,6 @@ import {
   type ReviewSettings,
 } from '@op/common/client';
 import { SplitPane } from '@op/sense/SplitPane';
-import { notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
 
@@ -63,22 +61,7 @@ export async function ReviewLayout({
         name: phase.name ?? phase.phaseId,
       }));
   } catch (error) {
-    // tRPC errors carry the CommonError in `cause`; local throws are the error itself.
-    const cause =
-      error instanceof CommonError
-        ? error
-        : error instanceof Error
-          ? error.cause
-          : null;
-    if (
-      cause instanceof CommonError &&
-      (cause.statusCode === 401 || cause.statusCode === 403)
-    ) {
-      return refuseDecisionViewer();
-    }
-    if (cause instanceof CommonError && cause.statusCode === 404) {
-      notFound();
-    }
+    await interruptForDecisionError(error);
     throw error;
   }
 

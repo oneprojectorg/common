@@ -1,8 +1,6 @@
-import { refuseDecisionViewer } from '@/utils/refuseDecisionViewer';
+import { interruptForDecisionError } from '@/utils/interruptForDecisionError';
 import { createClient } from '@op/api/serverClient';
-import { CommonError } from '@op/common';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
 
@@ -41,17 +39,8 @@ export async function generateMetadata({
       title: decisionName ? `${reviewLabel} | ${decisionName}` : reviewLabel,
     };
   } catch (error) {
-    // Auth failures become the same interrupts ReviewLayout uses; anything
-    // else falls through to empty metadata and lets the page render decide.
-    const cause = error instanceof Error ? error.cause : null;
-    if (cause instanceof CommonError) {
-      if (cause.statusCode === 401 || cause.statusCode === 403) {
-        return refuseDecisionViewer();
-      }
-      if (cause.statusCode === 404) {
-        notFound();
-      }
-    }
+    // Auth failures interrupt; anything else falls through to empty metadata.
+    await interruptForDecisionError(error);
     return {};
   }
 }

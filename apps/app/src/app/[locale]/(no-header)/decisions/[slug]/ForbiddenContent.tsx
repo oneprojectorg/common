@@ -1,9 +1,9 @@
 'use client';
 
+import { useUser } from '@/utils/UserProvider';
 import { getLoginHref } from '@/utils/getLoginHref';
 import { trpc } from '@op/api/client';
 import { EntityType } from '@op/api/encoders';
-import { useAuthUser } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Header1, Header2 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
@@ -135,31 +135,18 @@ const ForbiddenWithInviteCheck = () => {
   );
 };
 
-export const ForbiddenContent = () => {
-  return (
-    <Suspense fallback={<ForbiddenSkeleton />}>
-      <SignInOrForbidden />
-    </Suspense>
-  );
-};
-
 // Covers refusals thrown in the browser, which the server-side login redirect never sees.
-const SignInOrForbidden = () => {
-  const authUser = useAuthUser();
+export const ForbiddenContent = () => {
+  const { user } = useUser();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  if (authUser.isPending) {
-    return <ForbiddenSkeleton />;
-  }
-
-  const user = authUser.data?.user;
-  if (!authUser.isError && (!user || user.is_anonymous)) {
+  if (!user || user.isAnonymous) {
     const search = searchParams.toString();
     redirect(
       getLoginHref({
         attempted: search ? `${pathname}?${search}` : pathname,
-        linkMode: user?.is_anonymous === true,
+        linkMode: user?.isAnonymous === true,
       }),
     );
   }
@@ -167,15 +154,15 @@ const SignInOrForbidden = () => {
   // The error boundary sits below the redirect: it would otherwise catch it.
   return (
     <ErrorBoundary fallback={<NoAccessMessage />}>
-      <Suspense fallback={<ForbiddenSkeleton />}>
+      <Suspense
+        fallback={
+          <div className="flex size-full flex-col items-center justify-center">
+            <DecisionInvitesSkeleton />
+          </div>
+        }
+      >
         <ForbiddenWithInviteCheck />
       </Suspense>
     </ErrorBoundary>
   );
 };
-
-const ForbiddenSkeleton = () => (
-  <div className="flex size-full flex-col items-center justify-center">
-    <DecisionInvitesSkeleton />
-  </div>
-);

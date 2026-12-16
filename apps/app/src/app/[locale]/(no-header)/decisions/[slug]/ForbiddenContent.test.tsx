@@ -9,18 +9,14 @@ import { ForbiddenContent } from './ForbiddenContent';
 
 const state = vi.hoisted(() => {
   const value: {
-    auth: {
-      isPending: boolean;
-      isError: boolean;
-      data?: { user: { is_anonymous: boolean } | null };
-    };
+    user: { isAnonymous: boolean } | undefined;
     search: string;
-  } = { auth: { isPending: false, isError: false }, search: '' };
+  } = { user: undefined, search: '' };
   return value;
 });
 
-vi.mock('@op/hooks', () => ({
-  useAuthUser: () => state.auth,
+vi.mock('@/utils/UserProvider', () => ({
+  useUser: () => ({ user: state.user }),
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -68,7 +64,7 @@ describe('ForbiddenContent', () => {
   afterEach(cleanup);
 
   it('sends a signed-out viewer to login with the page and its query string', () => {
-    state.auth = { isPending: false, isError: false, data: { user: null } };
+    state.user = undefined;
     state.search = 'panel=updates';
 
     expect(renderContent).toThrow(
@@ -79,11 +75,7 @@ describe('ForbiddenContent', () => {
   });
 
   it('sends an anonymous viewer to link mode', () => {
-    state.auth = {
-      isPending: false,
-      isError: false,
-      data: { user: { is_anonymous: true } },
-    };
+    state.user = { isAnonymous: true };
 
     expect(renderContent).toThrow(
       new Error(`REDIRECT /login?link=1&redirect=${encodeURIComponent(PATH)}`),
@@ -91,23 +83,7 @@ describe('ForbiddenContent', () => {
   });
 
   it('shows a signed-in viewer the no-access screen', () => {
-    state.auth = {
-      isPending: false,
-      isError: false,
-      data: { user: { is_anonymous: false } },
-    };
-
-    renderContent();
-
-    expect(
-      screen.getByRole('heading', {
-        name: "You don't have access to this page",
-      }),
-    ).toBeTruthy();
-  });
-
-  it('shows the no-access screen when the session check fails', () => {
-    state.auth = { isPending: false, isError: true };
+    state.user = { isAnonymous: false };
 
     renderContent();
 
