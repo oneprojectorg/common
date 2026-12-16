@@ -57,7 +57,7 @@ export function PhasePreviewDialog({
         <LuEye className="size-3.5" aria-hidden />
         {t('phasePreview')}
       </DialogTrigger>
-      <DialogContent className="overflow-hidden sm:max-w-3xl">
+      <DialogContent className="overflow-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
