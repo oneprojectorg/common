@@ -23,7 +23,6 @@ import type { JSONContent, PhaseSettingsSchema } from '@op/common/client';
 import type {
   PhaseRules as CommonPhaseRules,
   PhaseRulesPatch as CommonPhaseRulesPatch,
-  ProposalTemplateSchema,
   SelectionPipeline,
 } from '@op/common/src/services/decision';
 import {
@@ -684,7 +683,6 @@ export const phaseDataEncoder = instancePhaseDataEncoder
   .omit({ phaseId: true, name: true })
   .extend({
     selectionPipeline: z.custom<SelectionPipeline>(isJsonObject).optional(),
-    proposalTemplate: z.custom<ProposalTemplateSchema>(isJsonObject).optional(),
   });
 
 export const updatedPhaseEncoder = z.object({

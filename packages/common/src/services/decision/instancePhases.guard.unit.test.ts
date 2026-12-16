@@ -18,7 +18,7 @@ const SCANNED_DIRS = [
 ];
 
 const PHASE_HELPERS =
-  'getPhaseRubricTemplate|getPhaseProposalTemplate|resolvePhaseTemplate|getPhaseReviewSettings|resolveReviewSettings|getPreviousReviewPhases|getPreviousPhases|getPhaseIndex|isPhaseAtOrBefore|hasPhaseEnded';
+  'getPhaseRubricTemplate|resolvePhaseTemplate|getPhaseReviewSettings|resolveReviewSettings|getPreviousReviewPhases|getPreviousPhases|getPhaseIndex|isPhaseAtOrBefore|hasPhaseEnded';
 
 const BLOB_READS = [
   /instanceData\??\.phases/,

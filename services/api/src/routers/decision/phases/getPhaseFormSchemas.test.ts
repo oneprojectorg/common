@@ -17,6 +17,7 @@ import {
   setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
   setStalePhaseFormKey,
+  setStalePhaseProposalTemplate,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -218,6 +219,38 @@ describe.concurrent('getPhaseFormSchemas', () => {
       instanceId: processInstanceId,
       phaseId: 'initial',
       formSchemaId: row.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).toEqual({
+      formSchemas: [
+        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+      ],
+    });
+  });
+
+  it('returns the instance template, not a proposal form stored in the data of a phase row with no link', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    await setStalePhaseProposalTemplate({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      proposalTemplate: entrySchema,
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);

@@ -41,8 +41,8 @@ export function useStoreSavedPhase(slug: string) {
       const { phases, instanceData } = current.processInstance;
       const phaseId = phases.find((phase) => phase.id === saved.id)?.phaseId;
       const stored = { ...saved.data, name: saved.name };
-      // The blob types these two apart from the row, and nothing reads them from it here.
-      const { selectionPipeline, proposalTemplate, ...storedInBlob } = stored;
+      // The blob types the pipeline apart from the row, and nothing here reads it from the blob.
+      const { selectionPipeline, ...storedInBlob } = stored;
 
       return {
         ...current,

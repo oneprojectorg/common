@@ -1,6 +1,6 @@
 import type { ProposalTemplateSchema, SelectionPipeline } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, sql } from '@op/db/client';
 import { processPhases } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -227,7 +227,7 @@ describe.concurrent('getDecisionBySlug', () => {
     expectNoRowFieldsInInstanceData(result.processInstance.instanceData.phases);
   });
 
-  it("returns each phase's whole selection pipeline and proposal template", async ({
+  it("returns each phase's whole selection pipeline and not a proposal template stored on the phase", async ({
     task,
     onTestFinished,
   }) => {
@@ -256,8 +256,13 @@ describe.concurrent('getDecisionBySlug', () => {
     };
     await testData.leaveOnlyPhaseRows(setup.instance.instance.id, {
       selectionPipeline,
-      proposalTemplate,
     });
+    await db
+      .update(processPhases)
+      .set({
+        data: sql`${processPhases.data} || ${JSON.stringify({ proposalTemplate })}::jsonb`,
+      })
+      .where(eq(processPhases.processInstanceId, setup.instance.instance.id));
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
     const result = await caller.decision.getDecisionBySlug({
@@ -266,8 +271,10 @@ describe.concurrent('getDecisionBySlug', () => {
 
     expect(result.processInstance.phases[0]).toMatchObject({
       selectionPipeline,
-      proposalTemplate,
     });
+    expect(result.processInstance.phases[0]).not.toHaveProperty(
+      'proposalTemplate',
+    );
   });
 
   it('returns a null id and slug for phases a decision has not stored yet', async ({

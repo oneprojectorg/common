@@ -94,6 +94,24 @@ export const setStalePhaseFormKey = async ({
     .where(eq(processPhases.id, await getPhaseRowId({ instanceId, phaseId })));
 };
 
+/** Writes a proposal form into a phase row's data, as the removed builder input stored it. */
+export const setStalePhaseProposalTemplate = async ({
+  instanceId,
+  phaseId,
+  proposalTemplate,
+}: {
+  instanceId: string;
+  phaseId: string;
+  proposalTemplate: ProposalTemplateSchema;
+}) => {
+  await db
+    .update(processPhases)
+    .set({
+      data: sql`${processPhases.data} || ${JSON.stringify({ proposalTemplate })}::jsonb`,
+    })
+    .where(eq(processPhases.id, await getPhaseRowId({ instanceId, phaseId })));
+};
+
 /** Writes a rubric into a phase row's data, as rows saved before the review link hold it. */
 export const setStalePhaseRubric = async ({
   instanceId,

@@ -56,7 +56,6 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
   });
   const instanceTemplate = template('Instance');
   const submissionTemplate = template('Submission');
-  const developTemplate = template('Develop');
 
   const resolve = ({
     phases,
@@ -74,46 +73,32 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
       phaseId,
     });
 
-  it('takes the template of the phase over the template of an earlier phase', async () => {
+  it('reads the instance template, not a proposal template stored on the phase', async () => {
+    // A phase read from its row still carries any `proposalTemplate` key stored in its data.
+    const storedPhase = {
+      phaseId: 'submission',
+      proposalTemplate: submissionTemplate,
+    };
+
     await expect(
-      resolve({
-        phases: [
-          { phaseId: 'submission', proposalTemplate: submissionTemplate },
-          { phaseId: 'develop', proposalTemplate: developTemplate },
-        ],
-        phaseId: 'develop',
-      }),
+      resolve({ phases: [storedPhase], phaseId: 'submission' }),
     ).resolves.toEqual({
       formSchemaId: null,
       formSchemaName: null,
-      template: developTemplate,
+      template: instanceTemplate,
     });
   });
 
-  it('takes the template of the nearest earlier phase over the instance template', async () => {
-    await expect(
-      resolve({
-        phases: [
-          { phaseId: 'submission', proposalTemplate: submissionTemplate },
-          { phaseId: 'develop', proposalTemplate: developTemplate },
-          { phaseId: 'review' },
-        ],
-        phaseId: 'review',
-      }),
-    ).resolves.toEqual({
-      formSchemaId: null,
-      formSchemaName: null,
-      template: developTemplate,
-    });
-  });
-
-  it('falls back to the instance template when no phase up to the phase has one', async () => {
+  it('falls back to the instance template when no phase up to the phase has a proposal form', async () => {
     await expect(
       resolve({
         phases: [
           { phaseId: 'submission' },
           { phaseId: 'review' },
-          { phaseId: 'results', proposalTemplate: submissionTemplate },
+          {
+            phaseId: 'results',
+            formSchemas: [{ id: randomUUID(), type: 'proposal' }],
+          },
         ],
         phaseId: 'review',
       }),
@@ -127,10 +112,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
   it('falls back to the instance template for a phase the instance does not have', async () => {
     await expect(
       resolve({
-        phases: [
-          { phaseId: 'submission', proposalTemplate: submissionTemplate },
-          { phaseId: 'develop', proposalTemplate: developTemplate },
-        ],
+        phases: [{ phaseId: 'submission' }, { phaseId: 'develop' }],
         phaseId: 'removed',
       }),
     ).resolves.toEqual({
@@ -140,7 +122,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     });
   });
 
-  it('takes the form linked to the nearest earlier phase over the template of a phase before it', async ({
+  it('takes the form linked to the nearest earlier phase', async ({
     task,
     onTestFinished,
   }) => {
@@ -158,7 +140,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     await expect(
       resolve({
         phases: [
-          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'submission' },
           {
             phaseId: 'develop',
             formSchemas: [{ id: form.id, type: 'proposal' }],
@@ -174,6 +156,44 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     });
   });
 
+  it('takes the form linked to an earlier phase over a proposal template stored on a nearer phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance } = await testData.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const linkedTemplate = template('Linked');
+    const form = await testData.createFormSchema({
+      processInstanceId: instance.instance.id,
+      name: 'Submission form',
+      schema: linkedTemplate,
+    });
+    const storedNearerPhase = {
+      phaseId: 'develop',
+      proposalTemplate: template('Stale develop'),
+    };
+
+    await expect(
+      resolve({
+        phases: [
+          {
+            phaseId: 'submission',
+            formSchemas: [{ id: form.id, type: 'proposal' }],
+          },
+          storedNearerPhase,
+          { phaseId: 'review' },
+        ],
+        phaseId: 'review',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: form.id,
+      formSchemaName: 'Submission form',
+      template: linkedTemplate,
+    });
+  });
+
   it('throws a conflict when the phase it picks has two proposal forms', async () => {
     const twoProposalForms: PhaseInstanceData['formSchemas'] = [
       { id: randomUUID(), type: 'proposal' },
@@ -183,7 +203,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     await expect(
       resolve({
         phases: [
-          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'submission' },
           { phaseId: 'develop', formSchemas: twoProposalForms },
         ],
         phaseId: 'develop',
@@ -192,7 +212,7 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
     await expect(
       resolve({
         phases: [
-          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'submission' },
           { phaseId: 'develop', formSchemas: twoProposalForms },
           { phaseId: 'review' },
         ],

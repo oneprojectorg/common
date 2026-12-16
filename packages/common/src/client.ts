@@ -93,7 +93,6 @@ export {
   reflowPhaseDates,
 } from './services/decision/utils/phaseReorder';
 export {
-  getPhaseProposalTemplate,
   getPhaseRubricTemplate,
   resolvePhaseTemplate,
 } from './services/decision/utils/phaseTemplates';

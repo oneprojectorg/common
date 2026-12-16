@@ -36,7 +36,7 @@ import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
 } from './schemas/phaseName';
-import type { RubricTemplateSchema } from './types';
+import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import {
   CURRENT_PHASE_MISSING,
@@ -222,10 +222,9 @@ export const assertPhaseSchemasCompile = ({
   rubricTemplate,
   proposalTemplate,
   settingsSchema,
-}: Pick<
-  PhaseData,
-  'rubricTemplate' | 'proposalTemplate' | 'settingsSchema'
->): void => {
+}: Pick<PhaseData, 'rubricTemplate' | 'settingsSchema'> & {
+  proposalTemplate?: ProposalTemplateSchema;
+}): void => {
   if (rubricTemplate) {
     schemaValidator.validateJsonSchema(rubricTemplate);
   }

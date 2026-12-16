@@ -30,7 +30,7 @@ export const createPhase = async ({
   name: string;
   sortOrder: number;
   // A phase's forms are `decision_form_schemas` rows, never phase data.
-  data?: Omit<PhaseData, 'proposalTemplate' | 'rubricTemplate'>;
+  data?: Omit<PhaseData, 'rubricTemplate'>;
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },

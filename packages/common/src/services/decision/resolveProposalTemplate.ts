@@ -45,7 +45,7 @@ export async function resolveProposalTemplate(
 
 /**
  * The template a proposal written in `phaseId` is read under: the phase's
- * proposal form row, else the phase's own template, else the instance's.
+ * proposal form row, else the instance's.
  * `formSchemaId` is null when no row is the source.
  */
 export async function resolvePhaseProposalTemplate({
@@ -76,7 +76,7 @@ export async function resolveEffectiveProposalTemplate({
   return resolveTemplateOfPhase({
     instance,
     phase: getPhaseThenPreviousPhases({ source: instance, phaseId }).find(
-      (phase) => hasProposalFormLink(phase) || phase.proposalTemplate,
+      hasProposalFormLink,
     ),
   });
 }
@@ -141,8 +141,7 @@ async function resolveTemplateOfPhase({
     return { formSchemaId, formSchemaName: name, template };
   }
 
-  const template =
-    phase?.proposalTemplate ?? (await resolveInstanceTemplate(instance));
+  const template = await resolveInstanceTemplate(instance);
 
   return template
     ? { formSchemaId: null, formSchemaName: null, template }
