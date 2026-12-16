@@ -23,7 +23,6 @@ export const getProposalFilterCounts = async ({
   user: User | undefined;
 }): Promise<{
   counts: ProposalFilterCounts;
-  /** The liker the Liked count was taken for. */
   currentProfileId: string | undefined;
 }> => {
   const withoutStatus: ProposalFilterCountsInput = {
