@@ -36,30 +36,23 @@ export type InviteOption =
   | { value: string; kind: 'email'; email: string; name: string };
 
 interface InviteePickerProps {
-  /** The results to offer, from `useInviteeSearch`. */
   options: InviteOption[];
   picked: InviteOption[];
-  /** Called with every pick, a removed chip, and the emails of a paste. */
   onPickedChange: (picked: InviteOption[]) => void;
   query: string;
   onQueryChange: (query: string) => void;
-  /** Lowercased emails a paste must skip. */
   unavailable: Set<string>;
-  /** Shown while nothing is picked. */
   placeholder: string;
-  /** Shown after the email row. Omit for none. */
   emailNote?: ReactNode;
   disabled?: boolean;
   onOpenChange?: (open: boolean, eventDetails: { reason: string }) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
   inputId?: string;
-  /** Omit when a visible label names the input through `inputId`. */
   inputLabel?: string;
   inputDescriptionId?: string;
   autoFocus?: boolean;
 }
 
-/** People on Common and typed or pasted emails, picked as chips. */
 export function InviteePicker({
   options,
   picked,
@@ -213,12 +206,10 @@ export function InviteePicker({
   );
 }
 
-/** Searches people on Common for the typed text, and offers the text itself once it is a valid email. */
 export function useInviteeSearch({
   typed,
   unavailable,
 }: {
-  /** The input's text, trimmed. */
   typed: string;
   unavailable: Set<string>;
 }) {
