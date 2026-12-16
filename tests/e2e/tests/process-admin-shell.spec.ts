@@ -92,7 +92,24 @@ test.describe('Process admin shell', () => {
   test.describe('signed out', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
-    test('a signed-out visitor cannot open the phase editor', async ({
+    test('a signed-out visitor is sent to login from a private decision', async ({
+      page,
+      org,
+    }) => {
+      const { instance, processPagePath } = await seedDecision(org);
+
+      await page.goto(processPagePath, { waitUntil: 'domcontentloaded' });
+
+      await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15_000 });
+      expect(new URL(page.url()).searchParams.get('redirect')).toBe(
+        processPagePath,
+      );
+      await expect(
+        page.getByRole('heading', { name: instance.name, level: 1 }),
+      ).toHaveCount(0);
+    });
+
+    test('a signed-out visitor is sent to login from the phase editor', async ({
       page,
       org,
     }) => {
@@ -100,7 +117,11 @@ test.describe('Process admin shell', () => {
 
       await page.goto(phasePath, { waitUntil: 'domcontentloaded' });
 
-      await expectForbidden(page, instance.name);
+      await expect(page).toHaveURL(/\/login\?redirect=/, { timeout: 15_000 });
+      expect(new URL(page.url()).searchParams.get('redirect')).toBe(phasePath);
+      await expect(
+        page.getByRole('heading', { name: instance.name, level: 1 }),
+      ).toHaveCount(0);
     });
   });
 });
