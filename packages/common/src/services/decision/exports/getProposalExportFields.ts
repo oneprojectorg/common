@@ -156,7 +156,7 @@ function getCustomFields({
   const properties = proposalTemplate.properties;
 
   return getProposalTemplateFieldOrder(proposalTemplate)
-    .rest.filter((key) => key !== 'location')
+    .customKeys.filter((key) => key !== 'location')
     .map((key) => ({
       key: toCustomFieldKey(key),
       label: claimUniqueHeader({

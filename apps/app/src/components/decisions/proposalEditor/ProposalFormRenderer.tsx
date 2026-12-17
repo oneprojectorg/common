@@ -396,8 +396,8 @@ function renderField(
  * each field. Version previews reuse readonly field components, while
  * editing keeps the collaborative Yjs-backed fields.
  *
- * Layout: one flat stack of labeled fields at the form's field gap — title,
- * budget, category, then the dynamic template fields in schema order.
+ * Layout: one flat stack of labeled fields at the form's field gap, in the
+ * order the fields arrive.
  */
 export function ProposalFormRenderer({
   fields,
@@ -411,36 +411,22 @@ export function ProposalFormRenderer({
 }: ProposalFormRendererProps) {
   const t = useTranslations();
 
-  const titleField = fields.find((f) => f.key === 'title');
-  const categoryField = fields.find((f) => f.key === 'category');
-  const budgetField = fields.find((f) => f.key === 'budget');
-  const dynamicFields = fields.filter((f) => !f.isSystem);
-
-  const render = (field: FieldDescriptor) =>
-    renderField(
-      field,
-      draft,
-      decisionProfileId,
-      onFieldChange,
-      t,
-      mode,
-      previewVersionFragmentContents,
-      onEditorFocus,
-      onEditorBlur,
-    );
-
   return (
     <div className="flex flex-col gap-8">
-      {titleField && render(titleField)}
-
-      {/* One flat stack at the form's field gap — every field is now a labeled
-          control of the same weight, so budget/category no longer sit in a
-          tighter sub-cluster. */}
-      {budgetField && render(budgetField)}
-      {categoryField && render(categoryField)}
-
-      {dynamicFields.map((field) => (
-        <div key={field.key}>{render(field)}</div>
+      {fields.map((field) => (
+        <div key={field.key}>
+          {renderField(
+            field,
+            draft,
+            decisionProfileId,
+            onFieldChange,
+            t,
+            mode,
+            previewVersionFragmentContents,
+            onEditorFocus,
+            onEditorBlur,
+          )}
+        </div>
       ))}
     </div>
   );

@@ -1,64 +1,55 @@
+import { isMoneyFieldSchema } from './rubric/money';
 import type { ProposalTemplateSchema } from './types';
 
 /** Property keys that get special UI treatment (rendered in the header, not as dynamic fields). */
 export const SYSTEM_FIELD_KEYS = new Set(['title', 'budget', 'category']);
 
 export interface ProposalTemplateFieldOrder {
-  system: string[];
-  rest: string[];
   all: string[];
+  customKeys: string[];
 }
 
 /**
- * Returns template field keys partitioned into system and user-defined,
- * ordered by: system fields first (title, budget, category if present),
- * then `x-field-order`, then any remaining properties.
+ * Title first, then `x-field-order`, then the remaining properties. A budget
+ * or category missing from the order, or a budget without `x-format: money`,
+ * goes after the title or the budget.
  */
 export function getProposalTemplateFieldOrder(
   proposalTemplate: ProposalTemplateSchema,
 ): ProposalTemplateFieldOrder {
-  const empty: ProposalTemplateFieldOrder = {
-    system: [],
-    rest: [],
-    all: [],
-  };
+  const properties = proposalTemplate.properties ?? {};
+  const has = (key: string) => Object.hasOwn(properties, key);
+  const budget = has('budget') ? properties.budget : undefined;
+  const isPinned = (key: string) =>
+    key === 'title' ||
+    (key === 'budget' && !!budget && !isMoneyFieldSchema(budget));
+  const isOrderable = (key: string) => has(key) && !isPinned(key);
 
-  const properties = proposalTemplate.properties;
-
-  if (!properties || Object.keys(properties).length === 0) {
-    return empty;
-  }
-
-  const fieldOrder = proposalTemplate['x-field-order'] ?? [];
-
-  const seen = new Set<string>();
-  const system: string[] = [];
-  const rest: string[] = [];
-
-  for (const key of SYSTEM_FIELD_KEYS) {
-    if (seen.has(key) || !properties[key]) {
-      continue;
-    }
-    seen.add(key);
-    system.push(key);
-  }
-
-  const orderedKeys = [
-    ...fieldOrder,
-    ...Object.keys(properties).filter((k) => !fieldOrder.includes(k)),
+  const ordered = [
+    ...new Set((proposalTemplate['x-field-order'] ?? []).filter(isOrderable)),
   ];
 
-  for (const key of orderedKeys) {
-    if (seen.has(key) || !properties[key]) {
-      continue;
+  let previousSystemKey: string | undefined;
+  for (const key of SYSTEM_FIELD_KEYS) {
+    if (key !== 'title' && has(key) && !ordered.includes(key)) {
+      const index = previousSystemKey ? ordered.indexOf(previousSystemKey) : -1;
+      ordered.splice(index + 1, 0, key);
     }
-    seen.add(key);
-    rest.push(key);
+    if (has(key)) {
+      previousSystemKey = key;
+    }
   }
 
+  for (const key of Object.keys(properties)) {
+    if (isOrderable(key) && !ordered.includes(key)) {
+      ordered.push(key);
+    }
+  }
+
+  const all = has('title') ? ['title', ...ordered] : ordered;
+
   return {
-    system,
-    rest,
-    all: [...system, ...rest],
+    all,
+    customKeys: all.filter((key) => !SYSTEM_FIELD_KEYS.has(key)),
   };
 }

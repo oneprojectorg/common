@@ -18,6 +18,7 @@ import {
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
   getMoneyFieldCurrency,
+  getProposalTemplateFieldOrder,
   parseSchemaOptions,
   schemaHasOptions,
 } from '@op/common/client';
@@ -326,17 +327,19 @@ export function getEditableFields(
 export function getFormFields(
   template: ProposalTemplateSchema,
 ): FormFieldView[] {
-  return getFieldOrder(template).flatMap((id): FormFieldView[] => {
-    if (id === BUDGET_FIELD_KEY) {
-      const budget = getBudgetField(template);
-      return budget ? [budget] : [];
-    }
-    if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
-      return [];
-    }
-    const field = getField(template, id);
-    return field ? [field] : [];
-  });
+  return getProposalTemplateFieldOrder(template).all.flatMap(
+    (id): FormFieldView[] => {
+      if (id === BUDGET_FIELD_KEY) {
+        const budget = getBudgetField(template);
+        return budget ? [budget] : [];
+      }
+      if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
+        return [];
+      }
+      const field = getField(template, id);
+      return field ? [field] : [];
+    },
+  );
 }
 
 /** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */
@@ -558,6 +561,19 @@ export function reorderFields(
   newOrder: string[],
 ): ProposalTemplateSchema {
   return reorderProperties(template, newOrder);
+}
+
+/** Reorders the given fields among their own places, leaving every other field where it is. */
+export function reorderEditableFields(
+  template: ProposalTemplateSchema,
+  editableIds: string[],
+): ProposalTemplateSchema {
+  const editable = new Set(editableIds);
+  let next = 0;
+  const order = getFieldOrder(template).map((id) =>
+    editable.has(id) ? (editableIds[next++] ?? id) : id,
+  );
+  return reorderFields(template, [...order, ...editableIds.slice(next)]);
 }
 
 export function updateFieldLabel(
@@ -816,34 +832,12 @@ export function ensureLockedFields(
     result = { ...result, properties: restProps };
   }
 
-  // --- Ensure x-field-order contains every property key -------------------
-  // System fields always lead in canonical order (title, category, budget).
-  // Non-system fields preserve their existing relative order. Any property
-  // key not yet in the order is appended at the end.
-  const properties = result.properties ?? {};
-  const order = getFieldOrder(result);
-
-  const systemKeys = Array.from(SYSTEM_FIELD_KEYS);
-  const systemSet = SYSTEM_FIELD_KEYS;
-
-  // System fields present in properties, in canonical order
-  const prefix = systemKeys.filter((k) => properties[k]);
-
-  // Non-system fields: keep existing order, strip stale/system keys,
-  // then append any property keys not yet present
-  const rest = order.filter((k) => !systemSet.has(k) && properties[k]);
-  const restSet = new Set(rest);
-  for (const key of Object.keys(properties)) {
-    if (!systemSet.has(key) && !restSet.has(key)) {
-      rest.push(key);
-    }
-  }
-
   result = {
     ...result,
-    'x-field-order': [...prefix, ...rest],
+    'x-field-order': getProposalTemplateFieldOrder(result).all,
   };
 
+  const properties = result.properties ?? {};
   // --- Ensure required includes title; category only when requireCategorySelection is on ---
   const currentRequired = new Set(result.required ?? []);
   currentRequired.add('title');

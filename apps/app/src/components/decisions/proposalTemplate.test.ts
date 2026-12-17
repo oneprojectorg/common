@@ -10,12 +10,14 @@ import {
   addBudgetField,
   addCategoryField,
   setCategoryMultiple,
+  ensureLockedFields,
   ensureTitleField,
   getEditableFields,
   getFieldIdForType,
   getFormFields,
   countFieldsWithErrors,
   getFieldErrors,
+  reorderEditableFields,
   setBudgetCurrency,
   setBudgetMaximum,
 } from './proposalTemplate';
@@ -59,6 +61,135 @@ describe('getEditableFields', () => {
     );
 
     expect(fields.map((field) => field.id)).toEqual(['goal']);
+  });
+});
+
+describe('getFormFields', () => {
+  const category = { ...choice(['A', 'B']), title: 'Category' };
+  const budget: XFormatPropertySchema = {
+    type: 'number',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+
+  it('lists the budget and category where the admin put them', () => {
+    const form: ProposalTemplateSchema = {
+      ...template({ title, goal, category, budget }),
+      'x-field-order': ['title', 'goal', 'category', 'budget'],
+    };
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'goal',
+      'category',
+      'budget',
+    ]);
+  });
+
+  it('lists a budget missing from the saved order first', () => {
+    const form: ProposalTemplateSchema = {
+      ...template({ title, goal, budget }),
+      'x-field-order': ['title', 'goal'],
+    };
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'budget',
+      'goal',
+    ]);
+  });
+
+  it('lists a category missing from the saved order after the budget', () => {
+    const form: ProposalTemplateSchema = {
+      ...template({ title, budget, goal, category }),
+      'x-field-order': ['title', 'budget', 'goal'],
+    };
+
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'budget',
+      'category',
+      'goal',
+    ]);
+  });
+});
+
+describe('ensureLockedFields', () => {
+  const budget: XFormatPropertySchema = {
+    type: 'object',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+  const labels = { titleLabel: 'Title', categoryLabel: 'Category' };
+
+  it('keeps the budget and category where the admin put them', () => {
+    const form = ensureLockedFields(
+      {
+        ...template({
+          title,
+          goal,
+          budget,
+          category: { ...choice(['Parks']), title: 'Category' },
+        }),
+        'x-field-order': ['title', 'goal', 'category', 'budget'],
+      },
+      { ...labels, categories: [{ label: 'Parks' }] },
+    );
+
+    expect(form['x-field-order']).toEqual([
+      'title',
+      'goal',
+      'category',
+      'budget',
+    ]);
+  });
+
+  it('puts a newly added category after the budget', () => {
+    const form = ensureLockedFields(
+      {
+        ...template({ title, budget, goal }),
+        'x-field-order': ['title', 'budget', 'goal'],
+      },
+      { ...labels, categories: [{ label: 'Parks' }] },
+    );
+
+    expect(form['x-field-order']).toEqual([
+      'title',
+      'budget',
+      'category',
+      'goal',
+    ]);
+  });
+});
+
+describe('reorderEditableFields', () => {
+  const summary: XFormatPropertySchema = { ...goal, title: 'Summary' };
+
+  it('keeps the budget and category in place when questions move', () => {
+    const form = reorderEditableFields(
+      {
+        ...template({ title, goal, summary }),
+        'x-field-order': ['title', 'goal', 'category', 'summary', 'budget'],
+      },
+      ['summary', 'goal'],
+    );
+
+    expect(form['x-field-order']).toEqual([
+      'title',
+      'summary',
+      'category',
+      'goal',
+      'budget',
+    ]);
+  });
+
+  it('places a question missing from the saved order where it was dragged', () => {
+    const form = reorderEditableFields(
+      {
+        ...template({ title, goal, summary }),
+        'x-field-order': ['title', 'goal'],
+      },
+      ['summary', 'goal'],
+    );
+
+    expect(form['x-field-order']).toEqual(['title', 'summary', 'goal']);
   });
 });
 
