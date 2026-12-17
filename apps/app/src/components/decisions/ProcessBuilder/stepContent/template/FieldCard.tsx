@@ -1,6 +1,9 @@
 'use client';
 
-import type { XFormatPropertySchema } from '@op/common/client';
+import {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  type XFormatPropertySchema,
+} from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   CollapsibleConfigCard,
@@ -62,8 +65,6 @@ interface FieldCardProps {
   isNew?: boolean;
   onNewComplete?: (fieldId: string) => void;
 }
-
-const DESCRIPTION_MAX_LENGTH = 500;
 
 const FIELD_TYPE_OPTIONS = FIELD_CATEGORIES.flatMap((category) =>
   category.types.map((type) => ({
@@ -220,7 +221,7 @@ export function FieldCard({
               id={fieldDescId}
               value={field.description ?? ''}
               onChange={(e) => onUpdateDescription?.(field.id, e.target.value)}
-              maxLength={DESCRIPTION_MAX_LENGTH}
+              maxLength={PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH}
               placeholder={t(
                 'decisions.processBuilder.criterionGuidancePlaceholder',
               )}
@@ -229,7 +230,7 @@ export function FieldCard({
             <InputGroupAddon align="block-end" className="justify-end">
               {t('decisions.processBuilder.characterCount', {
                 count: field.description?.length ?? 0,
-                max: DESCRIPTION_MAX_LENGTH,
+                max: PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
               })}
             </InputGroupAddon>
           </InputGroup>

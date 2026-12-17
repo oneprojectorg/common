@@ -5,6 +5,10 @@ import {
   buildCategorySchema,
 } from '@op/common';
 import {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
+} from '@op/common/client';
+import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
 } from '@op/common/testing';
@@ -248,6 +252,75 @@ describe.concurrent('updatePhase', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
     await expectPhase(phase, UNCHANGED);
+  });
+
+  it('caps field descriptions at 500 on a proposal form and 250 on a rubric', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const form = (description: string): FormJsonSchema => ({
+      type: 'object',
+      required: ['title'],
+      'x-field-order': ['title'],
+      properties: {
+        title: {
+          type: 'string',
+          title: 'Title',
+          'x-format': 'short-text',
+          description,
+        },
+      },
+    });
+
+    await expect(
+      adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: {
+          formSchemas: [
+            {
+              type: 'proposal',
+              schema: form(
+                'a'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH + 1),
+              ),
+            },
+          ],
+        },
+      }),
+    ).rejects.toThrow(/longer than 500 characters/);
+    await expect(
+      adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: {
+          formSchemas: [
+            {
+              type: 'review',
+              schema: form(
+                'a'.repeat(RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH + 1),
+              ),
+            },
+          ],
+        },
+      }),
+    ).rejects.toThrow(/longer than 250 characters/);
+    await expectPhase(phase, UNCHANGED);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: {
+        formSchemas: [
+          {
+            type: 'proposal',
+            schema: form('a'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH)),
+          },
+          {
+            type: 'review',
+            schema: form('a'.repeat(RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH)),
+          },
+        ],
+      },
+    });
+    expect(await loadPhaseFormLinks(phase.id)).toHaveLength(2);
   });
 
   it('rejects an end date before the start date', async ({

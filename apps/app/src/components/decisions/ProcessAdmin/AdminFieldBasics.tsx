@@ -1,5 +1,6 @@
 'use client';
 
+import { PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Field, FieldLabel } from '@op/sense/Field';
 import {
@@ -29,7 +30,6 @@ import {
 } from './AdminFieldErrors';
 
 const NAME_MAX_LENGTH = 120;
-const DESCRIPTION_MAX_LENGTH = 500;
 
 interface AdminFieldTypeProps<Type extends string> {
   /** The picker's label, which names what the type decides on this form. */
@@ -50,7 +50,7 @@ export function AdminFieldBasics<Type extends string>({
   type,
   namePlaceholder,
   errors,
-  descriptionMaxLength = DESCRIPTION_MAX_LENGTH,
+  descriptionMaxLength = PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
   onLabelChange,
   onDescriptionChange,
 }: {

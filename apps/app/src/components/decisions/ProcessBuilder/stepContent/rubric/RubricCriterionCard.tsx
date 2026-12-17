@@ -1,5 +1,6 @@
 'use client';
 
+import { RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   CollapsibleConfigCard,
@@ -43,8 +44,6 @@ import {
 } from './rubricCriterionRegistry';
 
 const MAX_LABEL_LENGTH = 50;
-export const RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH = 250;
-
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------

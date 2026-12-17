@@ -23,6 +23,39 @@ const formJsonSchemaSchema = z.custom<FormJsonSchema>(
     typeof value === 'object' && value !== null && !Array.isArray(value),
 );
 
+/** Characters a proposal form field description may hold. */
+export const PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH = 500;
+
+/** Characters a rubric criterion description may hold. */
+export const RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH = 250;
+
+/**
+ * Rejects a form whose field description is longer than `max`. Apply it to
+ * write inputs only: a read must still decode a form stored before the cap.
+ */
+export const refineFieldDescriptions =
+  (max: number) =>
+  (form: Record<string, unknown>, ctx: z.RefinementCtx): void => {
+    const { properties } = form;
+    if (typeof properties !== 'object' || properties === null) {
+      return;
+    }
+
+    for (const [key, field] of Object.entries(properties)) {
+      const description =
+        typeof field === 'object' && field !== null && 'description' in field
+          ? field.description
+          : undefined;
+      if (typeof description === 'string' && description.length > max) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `The description of field "${key}" is longer than ${max} characters`,
+          path: ['properties', key, 'description'],
+        });
+      }
+    }
+  };
+
 /**
  * Probe schema — not enforced. We log when a rubric drifts from this shape so
  * we hear about bad data without breaking the response.
@@ -80,12 +113,16 @@ const phaseFormSchemaEntrySchema = z.object({
 
 const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('proposal'),
-  schema: formJsonSchemaSchema,
+  schema: formJsonSchemaSchema.superRefine(
+    refineFieldDescriptions(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH),
+  ),
 });
 
 const reviewFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('review'),
-  schema: reviewFormJsonSchemaSchema,
+  schema: reviewFormJsonSchemaSchema.superRefine(
+    refineFieldDescriptions(RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH),
+  ),
 });
 
 export const phaseFormSchemaInputSchema = z.discriminatedUnion('type', [

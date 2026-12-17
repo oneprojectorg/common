@@ -1,6 +1,9 @@
 'use client';
 
-import type { XFormatPropertySchema } from '@op/common/client';
+import {
+  RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
+  type XFormatPropertySchema,
+} from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import {
   DropdownMenuItem,
@@ -19,7 +22,6 @@ import {
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import { RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH } from '../ProcessBuilder/stepContent/rubric/RubricCriterionCard';
 import { CRITERION_TYPE_REGISTRY } from '../ProcessBuilder/stepContent/rubric/rubricCriterionRegistry';
 import { FieldCardDropIndicator } from '../ProcessBuilder/stepContent/template/FieldCard';
 import {

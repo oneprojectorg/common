@@ -8,6 +8,7 @@ import {
 } from '@op/common';
 import {
   MAX_PHASE_NAME_LENGTH,
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
   STARTED_PHASES_LOCKED,
 } from '@op/common/client';
 import {
@@ -1728,6 +1729,47 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(instanceData.proposalTemplate).toBeDefined();
     expect(instanceData.proposalTemplate?.properties).toHaveProperty('title');
     expect(instanceData.proposalTemplate?.properties).toHaveProperty('budget');
+  });
+
+  it('caps a proposal template field description at 500 characters', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const template = (description: string) => ({
+      type: 'object',
+      properties: { title: { type: 'string', title: 'Title', description } },
+    });
+
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      proposalTemplate: template(
+        'a'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH),
+      ),
+    });
+
+    await expect(
+      caller.decision.updateDecisionInstance({
+        instanceId,
+        proposalTemplate: template(
+          'b'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH + 1),
+        ),
+      }),
+    ).rejects.toThrow(/longer than 500 characters/);
+
+    const dbInstance = await db.query.processInstances.findFirst({
+      where: { id: instanceId },
+    });
+    const instanceData = dbInstance!.instanceData as DecisionInstanceData;
+    expect(instanceData.proposalTemplate?.properties?.title?.description).toBe(
+      'a'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH),
+    );
   });
 
   it('should reject an invalid proposalTemplate and not persist it', async ({
