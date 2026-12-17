@@ -9,6 +9,9 @@ import * as path from 'path';
 
 import { db } from '.';
 import {
+  accessRolePermissionsOnAccessZones,
+  accessRoles,
+  accessZones,
   links,
   locations,
   organizationUserToAccessRoles,
@@ -23,6 +26,11 @@ import {
   organizationsWhereWeWork,
 } from './schema/tables/organizations.sql';
 import { seedGlobalUsers } from './seed-global-users';
+import {
+  ACCESS_ROLES,
+  ACCESS_ROLE_PERMISSIONS,
+  ACCESS_ZONES,
+} from './seedData/accessControl';
 
 // For local development, we need to load the .env.local file from the root of the monorepo
 dotenv.config({
@@ -177,11 +185,18 @@ for (const email of adminEmails) {
 // substitution layer.
 await seedGlobalUsers();
 
+await db.insert(accessZones).values(ACCESS_ZONES).onConflictDoNothing();
+await db.insert(accessRoles).values(ACCESS_ROLES).onConflictDoNothing();
+await db
+  .insert(accessRolePermissionsOnAccessZones)
+  .values(ACCESS_ROLE_PERMISSIONS)
+  .onConflictDoNothing();
+
 // Run the SQL seed scripts
 const seedDataPath = path.join(process.cwd(), 'seedData');
 
-// Execute SQL files in order: Access Roles -> Taxonomies -> Terms
-const sqlFiles = ['AccessRoles.sql', 'TaxonomiesRows.sql'];
+// Execute SQL files in order: Taxonomies -> Terms
+const sqlFiles = ['TaxonomiesRows.sql'];
 
 for (const fileName of sqlFiles) {
   const filePath = path.join(seedDataPath, fileName);
