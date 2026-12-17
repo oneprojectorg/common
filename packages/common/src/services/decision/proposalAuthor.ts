@@ -44,6 +44,10 @@ export type AuthorProfileUsers =
 
 export type AuthorPseudonymIndex = ReadonlyMap<string, number>;
 
+export function firstAuthor<T>(author: T | T[] | null | undefined) {
+  return Array.isArray(author) ? author[0] : author;
+}
+
 export const EMPTY_PSEUDONYMS: AuthorPseudonymIndex = new Map();
 
 export function getAuthorParticipantNumber(

@@ -11,7 +11,10 @@ import {
   type AuthorProfileUsers,
   type AuthorPseudonymIndex,
   EMPTY_PSEUDONYMS,
+  firstAuthor,
 } from './proposalAuthor';
+
+type AuthorWithMembers = { profileUsers?: AuthorProfileUsers };
 
 export async function getProcessPseudonymIndex({
   instanceProfileId,
@@ -19,14 +22,16 @@ export async function getProcessPseudonymIndex({
   db = defaultDb,
 }: {
   instanceProfileId: string | null | undefined;
-  authors: Array<{ profileUsers?: AuthorProfileUsers } | null | undefined>;
+  authors: Array<AuthorWithMembers | AuthorWithMembers[] | null | undefined>;
   db?: DbClient;
 }): Promise<AuthorPseudonymIndex> {
   const authUserIds = [
     ...new Set(
       authors.flatMap(
         (author) =>
-          author?.profileUsers?.map((member) => member.authUserId) ?? [],
+          firstAuthor(author)?.profileUsers?.map(
+            (member) => member.authUserId,
+          ) ?? [],
       ),
     ),
   ];

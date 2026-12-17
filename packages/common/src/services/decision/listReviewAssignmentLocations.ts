@@ -88,11 +88,7 @@ export const listReviewAssignmentLocations = async ({
 
   const authorPseudonyms = await getProcessPseudonymIndex({
     instanceProfileId: instance.profileId,
-    authors: rows.map((row) =>
-      Array.isArray(row.proposal.submittedBy)
-        ? row.proposal.submittedBy[0]
-        : row.proposal.submittedBy,
-    ),
+    authors: rows.map((row) => row.proposal.submittedBy),
   });
 
   // (instance, proposal, reviewer, phase) is unique, so no de-duplication.

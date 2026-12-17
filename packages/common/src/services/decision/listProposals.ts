@@ -294,11 +294,7 @@ export const listProposals = async ({
     getProposalRelationshipData({ profileIds, currentProfileId }),
     getProcessPseudonymIndex({
       instanceProfileId: instance.profileId,
-      authors: proposalList.map((proposal) =>
-        Array.isArray(proposal.submittedBy)
-          ? proposal.submittedBy[0]
-          : proposal.submittedBy,
-      ),
+      authors: proposalList.map((proposal) => proposal.submittedBy),
     }),
     getProposalDocumentsContent(
       proposalList.map((proposal) => {
