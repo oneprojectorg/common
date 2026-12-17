@@ -99,52 +99,51 @@ export const listProfileUsers = async ({
       : undefined;
 
   // Build cursor condition for pagination
-  type ProfileUserCursor = { id: string };
+  type ProfileUserCursor = { id: string; key: string[] };
   const decodedCursor = cursor
     ? decodeCursor<ProfileUserCursor>(cursor)
     : undefined;
+  if (
+    decodedCursor &&
+    (typeof decodedCursor.id !== 'string' ||
+      !Array.isArray(decodedCursor.key) ||
+      !decodedCursor.key.every((value) => typeof value === 'string'))
+  ) {
+    throw new CommonError('Invalid cursor');
+  }
 
   const compareOp = dir === 'asc' ? sql`>` : sql`<`;
 
-  const sortKey = (row: {
-    id: unknown;
-    name: unknown;
-    email: unknown;
-  }): SQL[] => {
-    const email = sql`COALESCE(${row.email}, '')`;
+  // A pseudonymous member sorts by what the list shows for them, so neither
+  // the order nor the cursor carries their real name or email.
+  const shown = (column: unknown) =>
+    sql`CASE WHEN ${isNotPseudonymousMember()} THEN COALESCE(${column}, '') ELSE '' END`;
+
+  const sortValues = (): SQL[] => {
     if (orderBy === 'email') {
-      return [email, sql`${row.id}`];
+      return [shown(profileUsers.email)];
     }
     if (orderBy === 'role') {
-      return [buildRoleNameSubquery(row.id), email, sql`${row.id}`];
+      return [
+        buildRoleNameSubquery(profileUsers.id),
+        shown(profileUsers.email),
+      ];
     }
-    return [sql`COALESCE(${row.name}, '')`, email, sql`${row.id}`];
+    return [shown(profileUsers.name), shown(profileUsers.email)];
   };
 
-  if (decodedCursor?.id) {
-    const cursorRow = await db.query.profileUsers.findFirst({
-      where: { id: decodedCursor.id, profileId },
-      columns: { id: true },
-    });
-    if (!cursorRow) {
-      throw new CommonError('Invalid cursor');
-    }
-  }
-
   const buildCursorCondition = () => {
-    if (!decodedCursor?.id) {
+    if (!decodedCursor) {
       return undefined;
     }
-    const cursorKey = sortKey({
-      id: decodedCursor.id,
-      name: sql`(SELECT pu.name FROM "profile_users" pu WHERE pu.id = ${decodedCursor.id})`,
-      email: sql`(SELECT pu.email FROM "profile_users" pu WHERE pu.id = ${decodedCursor.id})`,
-    });
-    const rowKey = sortKey({
-      id: profileUsers.id,
-      name: profileUsers.name,
-      email: profileUsers.email,
-    });
+    const rowKey = [...sortValues(), sql`${profileUsers.id}`];
+    const cursorKey = [
+      ...decodedCursor.key.map((value) => sql`${value}`),
+      sql`${decodedCursor.id}::uuid`,
+    ];
+    if (rowKey.length !== cursorKey.length) {
+      throw new CommonError('Invalid cursor');
+    }
     return sql`(${sql.join(rowKey, sql`, `)}) ${compareOp} (${sql.join(cursorKey, sql`, `)})`;
   };
 
@@ -197,9 +196,16 @@ export const listProfileUsers = async ({
         },
       },
     },
-    orderBy: (table, { asc, desc }) => {
+    extras: {
+      sortKey: sql<
+        string[]
+      >`ARRAY[${sql.join(sortValues(), sql`, `)}]::text[]`.as('sort_key'),
+    },
+    orderBy: (_table, { asc, desc }) => {
       const orderFn = dir === 'desc' ? desc : asc;
-      return sortKey(table).map((key) => orderFn(key));
+      return [...sortValues(), sql`${profileUsers.id}`].map((value) =>
+        orderFn(value),
+      );
     },
     limit: limit + 1,
   });
@@ -209,26 +215,31 @@ export const listProfileUsers = async ({
   const resultItems = profileUserResults.slice(0, limit);
 
   // Transform results
-  const members: ProfileUserWithRelations[] = resultItems.map((result) => {
-    const { serviceUser, roles, ...baseProfileUser } =
-      result as ProfileUserQueryResult;
-    const userProfile = serviceUser?.profile;
+  const members: ProfileUserWithRelations[] = resultItems.map(
+    ({ sortKey: _sortKey, ...result }) => {
+      const { serviceUser, roles, ...baseProfileUser } =
+        result as ProfileUserQueryResult;
+      const userProfile = serviceUser?.profile;
 
-    return {
-      ...baseProfileUser,
-      name: userProfile?.name || baseProfileUser.name,
-      about: userProfile?.bio || baseProfileUser.about,
-      profile: userProfile ?? null,
-      roles: roles.map((roleJunction) => roleJunction.accessRole),
-    };
-  });
+      return {
+        ...baseProfileUser,
+        name: userProfile?.name || baseProfileUser.name,
+        about: userProfile?.bio || baseProfileUser.about,
+        profile: userProfile ?? null,
+        roles: roles.map((roleJunction) => roleJunction.accessRole),
+      };
+    },
+  );
 
   const items = await applyMemberPseudonyms(members);
 
   const lastResult = resultItems[resultItems.length - 1];
   const buildNextCursor = (): string | null =>
     hasMore && lastResult
-      ? encodeCursor<ProfileUserCursor>({ id: lastResult.id })
+      ? encodeCursor<ProfileUserCursor>({
+          id: lastResult.id,
+          key: lastResult.sortKey,
+        })
       : null;
 
   const nextCursor = buildNextCursor();
