@@ -103,18 +103,18 @@ describe.concurrent('decision.getMyProcessVisibility', () => {
   });
 
   it(
-    'refuses a caller who cannot read the decision',
+    'answers a caller without decision access with their own empty visibility',
     { timeout: 60_000 },
     async ({ task, onTestFinished }) => {
       const setup = await setupInviteePhase(task, onTestFinished, 'voting');
       const outsider = await setup.createAccount();
       const outsiderCaller = await createAuthenticatedCaller(outsider.email);
 
-      await expect(
-        outsiderCaller.decision.getMyProcessVisibility({
+      expect(
+        await outsiderCaller.decision.getMyProcessVisibility({
           processInstanceId: setup.phase.processInstanceId,
         }),
-      ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+      ).toEqual({ isAnonymous: false, participantNumber: null });
     },
   );
 });
