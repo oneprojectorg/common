@@ -38,6 +38,10 @@ import type { TranslateFn } from '@/lib/i18n';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { TranslateLink } from '@/components/decisions/TranslateLink';
+import {
+  type AuthorNameFormatter,
+  useAuthorName,
+} from '@/components/decisions/useAuthorName';
 
 import { DiscussionModal } from '../DiscussionModal';
 import { FeedContent, FeedHeader, FeedItem, FeedMain } from '../Feed';
@@ -196,6 +200,7 @@ const PostLikeButton = ({
   const t = useTranslations();
   const locale = useLocale();
   const { user } = useUser();
+  const formatAuthorName = useAuthorName();
 
   if (!post?.id) return null;
 
@@ -211,6 +216,7 @@ const PostLikeButton = ({
         likeCount,
         locale,
         t,
+        formatName: formatAuthorName,
       })}
       canLike={userCanInteract(user)}
       onClick={() => onLikeClick(postId)}
@@ -229,6 +235,7 @@ const formatLikerTooltip = ({
   likeCount,
   locale,
   t,
+  formatName,
 }: {
   likeUsers: Post['likeUsers'];
   likeCount: number;
@@ -237,8 +244,11 @@ const formatLikerTooltip = ({
   // useTranslations>` now widens to every namespace's keys at once, which no
   // caller can satisfy.
   t: TranslateFn;
+  formatName: AuthorNameFormatter;
 }) => {
-  const named = likeUsers.map((liker) => liker.name).slice(0, 2);
+  const named = likeUsers
+    .flatMap((liker) => formatName(liker) ?? [])
+    .slice(0, 2);
 
   if (named.length === 0) {
     return null;
@@ -447,8 +457,11 @@ export const PostItem = ({
 
   // For comments (posts without organization), show the post author
   // TODO: this is too complex. We need to refactor this
+  const formatAuthorName = useAuthorName();
   const displayName =
-    post?.profile?.name ?? organization?.profile.name ?? 'Unknown User';
+    formatAuthorName(post?.profile) ??
+    organization?.profile.name ??
+    'Unknown User';
   const profile = post.profile ?? organization?.profile;
 
   return (
@@ -541,8 +554,11 @@ export const PostItemOnDetailPage = ({
 
   // For comments (posts without organization), show the post author
   // TODO: this is too complex. We need to refactor this
+  const formatAuthorName = useAuthorName();
   const displayName =
-    post?.profile?.name ?? organization?.profile.name ?? 'Unknown User';
+    formatAuthorName(post?.profile) ??
+    organization?.profile.name ??
+    'Unknown User';
   const profile = post.profile ?? organization?.profile;
 
   return (

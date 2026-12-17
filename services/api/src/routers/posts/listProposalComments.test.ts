@@ -1,4 +1,8 @@
-import { createPostOnProfile } from '@op/common';
+import {
+  createPostOnProfile,
+  setProcessVisibility,
+  toggleLike,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -427,4 +431,93 @@ describeAccessTierGating('posts.listProposalComments', {
       );
     },
   ),
+});
+
+async function createAnonymousCommenter(testData: TestDecisionsDataManager) {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instance = setup.instance.instance;
+  if (!instance.profileId) {
+    throw new Error('Test setup created an instance without a profile');
+  }
+  const member = await testData.createMemberUser({
+    organization: { id: setup.organization.id },
+    instanceProfileIds: [instance.profileId],
+  });
+  const memberProfile = await db.query.profiles.findFirst({
+    where: { id: member.profileId },
+    columns: { name: true, slug: true },
+  });
+  if (!memberProfile?.name) {
+    throw new Error('Test setup created a member without a profile name');
+  }
+  const visibility = await setProcessVisibility({
+    input: { processInstanceId: instance.id, isAnonymous: true },
+    user: member.user,
+  });
+  const proposal = await testData.createProposal({
+    userEmail: setup.userEmail,
+    processInstanceId: instance.id,
+    proposalData: { title: 'Proposal with an anonymous commenter' },
+  });
+  const adminComment = await createPostOnProfile({
+    content: 'Written by the process admin',
+    targetProfileId: proposal.profileId,
+    authUserId: setup.user.id,
+  });
+
+  return {
+    setup,
+    member,
+    memberProfile,
+    participantNumber: visibility.participantNumber,
+    proposal,
+    adminComment,
+  };
+}
+
+describe.concurrent('proposal comments by an anonymous participant', () => {
+  it('shows the commenter and liker as their participant number to the process admin', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const {
+      setup,
+      member,
+      memberProfile,
+      participantNumber,
+      proposal,
+      adminComment,
+    } = await createAnonymousCommenter(testData);
+    const memberComment = await createPostOnProfile({
+      content: 'Written while anonymous',
+      targetProfileId: proposal.profileId,
+      authUserId: member.authUserId,
+    });
+    await toggleLike({ user: member.user, postId: adminComment.id });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.posts.listProposalComments({
+      profileId: proposal.profileId,
+    });
+
+    const byId = new Map(result.items.map((item) => [item.post.id, item.post]));
+    expect(byId.get(memberComment.id)?.profile).toMatchObject({
+      name: '',
+      slug: '',
+      email: null,
+      avatarImage: null,
+      participantNumber,
+    });
+    expect(byId.get(adminComment.id)?.likeUsers).toEqual([
+      expect.objectContaining({ name: '', participantNumber }),
+    ]);
+    const payload = JSON.stringify(result);
+    expect(payload).not.toContain(memberProfile.name);
+    expect(payload).not.toContain(memberProfile.slug);
+    expect(payload).not.toContain(member.email);
+  });
 });

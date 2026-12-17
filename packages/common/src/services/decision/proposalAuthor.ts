@@ -69,7 +69,7 @@ export function isAnonymousAuthor(
   );
 }
 
-const REDACTED_AUTHOR_FIELDS = {
+export const REDACTED_AUTHOR_FIELDS = {
   slug: '',
   city: null,
   state: null,
