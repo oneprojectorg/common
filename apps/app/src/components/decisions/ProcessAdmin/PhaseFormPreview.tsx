@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProcessNoun, ProposalTemplateSchema } from '@op/common/client';
+import type { FormJsonSchema, ProcessNoun } from '@op/common/client';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -8,10 +8,10 @@ import { LocalCollaborativeDocProvider } from '../../collaboration';
 import { compileProposalSchema } from '../forms/proposal';
 import { ProposalFormRenderer } from '../proposalEditor/ProposalFormRenderer';
 import type { ProposalDraftFields } from '../proposalEditor/useProposalDraft';
-import { ensureTitleField } from '../proposalTemplate';
+import { ensureTitleField } from '../proposalFormSchema';
 import { PhasePreviewDialog } from './PhasePreviewDialog';
 
-const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
+const EMPTY_FORM: FormJsonSchema = { type: 'object', properties: {} };
 
 const EMPTY_DRAFT: ProposalDraftFields = {
   title: '',
@@ -20,11 +20,7 @@ const EMPTY_DRAFT: ProposalDraftFields = {
   location: null,
 };
 
-/**
- * Opens the proposal form as a participant will see it, to try before it goes
- * out. The fields are the participant's own, bound to a document that lives
- * only in the dialog: nothing typed is saved, and closing the dialog clears it.
- */
+/** The proposal form as a participant sees it. Nothing typed is saved. */
 export function PhaseFormPreview({
   noun,
   form = EMPTY_FORM,
@@ -32,8 +28,7 @@ export function PhaseFormPreview({
 }: {
   noun: ProcessNoun;
   /** The form as it stands in the editor, unsaved changes included. */
-  form?: ProposalTemplateSchema;
-  /** Scopes the location field's boundary to this decision. */
+  form?: FormJsonSchema;
   decisionProfileId: string | null;
 }) {
   const t = useTranslations();
@@ -57,7 +52,7 @@ function PreviewFields({
   form,
   decisionProfileId,
 }: {
-  form: ProposalTemplateSchema;
+  form: FormJsonSchema;
   decisionProfileId: string | null;
 }) {
   const t = useTranslations();
@@ -81,5 +76,4 @@ function PreviewFields({
   );
 }
 
-/** The preview keeps what is typed in its own document and reports it nowhere. */
 function ignoreChange() {}
