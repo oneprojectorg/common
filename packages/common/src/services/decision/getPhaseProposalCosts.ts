@@ -36,32 +36,32 @@ export async function getPhaseProposalCosts({
   proposals: Proposal[];
 }): Promise<PhaseProposalCosts> {
   const voterCostField = getVoterCostField(phase);
-  const templateOf = await resolveProposalFormSchemas({
+  const formSchemaOf = await resolveProposalFormSchemas({
     proposals,
     instance: { instanceData, processId },
   });
 
-  const byTemplate = new Map<FormJsonSchema | null, Proposal[]>();
+  const byFormSchema = new Map<FormJsonSchema | null, Proposal[]>();
   for (const proposal of proposals) {
-    const template = templateOf(proposal.id);
-    const group = byTemplate.get(template);
+    const formSchema = formSchemaOf(proposal.id);
+    const group = byFormSchema.get(formSchema);
     if (group) {
       group.push(proposal);
     } else {
-      byTemplate.set(template, [proposal]);
+      byFormSchema.set(formSchema, [proposal]);
     }
   }
 
-  const groups = [...byTemplate].map(([proposalTemplate, group]) => ({
-    proposalTemplate,
+  const groups = [...byFormSchema].map(([formSchema, group]) => ({
+    formSchema,
     group,
-    unit: getFieldUnit(proposalTemplate?.properties?.[voterCostField]),
+    unit: getFieldUnit(formSchema?.properties?.[voterCostField]),
   }));
 
   const priced = await Promise.all(
     groups.map(
       async ({
-        proposalTemplate,
+        formSchema,
         group,
         unit,
       }): Promise<Array<[string, ProposalCost | CommonError]>> => {
@@ -76,7 +76,7 @@ export async function getPhaseProposalCosts({
 
         const results = await priceProposals({
           proposals: group,
-          proposalTemplate,
+          formSchema,
           voterCostField,
           unit,
           otherUnit: 'throw',

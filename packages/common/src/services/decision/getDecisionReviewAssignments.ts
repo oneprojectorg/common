@@ -173,7 +173,7 @@ export async function getDecisionReviewAssignments({
 
   // Needed to read preview text out of the document fragments, exactly like
   // the proposal list reads.
-  const templateFor = await resolveProposalFormSchemas({
+  const formSchemaFor = await resolveProposalFormSchemas({
     proposals: assignedProposals,
     instance,
   });
@@ -191,7 +191,7 @@ export async function getDecisionReviewAssignments({
       assignedProposals.map((proposal) => ({
         id: proposal.id,
         proposalData: proposal.proposalData,
-        proposalTemplate: templateFor(proposal.id),
+        formSchema: formSchemaFor(proposal.id),
         collaborationDocVersionId: parseProposalData(proposal.proposalData)
           .collaborationDocVersionId,
       })),
@@ -216,7 +216,7 @@ export async function getDecisionReviewAssignments({
     const parsed = parseProposalData(proposal.proposalData);
     const { previewText, systemFieldOverrides } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate: templateFor(proposal.id),
+      formSchema: formSchemaFor(proposal.id),
       existingBudget: parsed.budget,
     });
 

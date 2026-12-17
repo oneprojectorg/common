@@ -20,13 +20,13 @@ interface SubmittableProposal {
 /** @throws {ValidationError} when the proposal cannot be submitted */
 export async function assertProposalSubmittable({
   proposal,
-  proposalTemplate,
+  formSchema,
   instance,
 }: {
   proposal: Pick<typeof proposals.$inferSelect, 'proposalData'> & {
     profile: { name: string };
   };
-  proposalTemplate: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
   instance: { profileId: string };
 }): Promise<SubmittableProposal> {
   const parsed = parseProposalData(proposal.proposalData);
@@ -34,9 +34,9 @@ export async function assertProposalSubmittable({
   // The assembled fragment values are authoritative; stored proposalData may lag the autosave.
   let assembledData: Record<string, unknown> | null = null;
 
-  if (proposalTemplate) {
+  if (formSchema) {
     assembledData = await validateProposalAgainstTemplate(
-      proposalTemplate,
+      formSchema,
       proposal.proposalData,
       proposal.profile.name,
       { profileId: instance.profileId },
@@ -50,7 +50,7 @@ export async function assertProposalSubmittable({
 
   // A template that collects a location requires one, inside a boundary when
   // the decision has boundaries.
-  if (templateCollectsLocation(proposalTemplate)) {
+  if (templateCollectsLocation(formSchema)) {
     if (!location) {
       throw new ValidationError(
         'A project location is required to submit this proposal.',

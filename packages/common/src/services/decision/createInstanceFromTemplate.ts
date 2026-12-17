@@ -53,7 +53,7 @@ export const createDecisionInstance = async ({
   status = ProcessStatus.DRAFT,
   phaseForms,
 }: CreateDecisionInstanceOptions) => {
-  const instanceTemplate = phaseForms
+  const instanceFormSchema = phaseForms
     ? await resolveLegacyInstanceFormSchema({ instanceData, processId })
     : null;
 
@@ -108,7 +108,7 @@ export const createDecisionInstance = async ({
         processInstanceId: newInstance.id,
         phases: instanceData.phases,
         ...(phaseForms
-          ? { proposalForms: { ...phaseForms, instanceTemplate } }
+          ? { proposalForms: { ...phaseForms, instanceFormSchema } }
           : { instanceRubric: instanceData.rubricTemplate }),
       }),
     });

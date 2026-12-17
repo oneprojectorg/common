@@ -51,7 +51,7 @@ export async function getBallotProposalByCode({
   }
 
   const parsed = parseProposalData(row.proposalData);
-  const [costs, proposalTemplate] = await Promise.all([
+  const [costs, formSchema] = await Promise.all([
     priceBallotProposals({ instance, proposals: [row] }),
     resolveProposalFormSchema(
       instance.instanceData,
@@ -65,7 +65,7 @@ export async function getBallotProposalByCode({
         {
           id: row.id,
           proposalData: row.proposalData,
-          proposalTemplate,
+          formSchema,
           collaborationDocVersionId: parsed.collaborationDocVersionId,
         },
       ],
@@ -74,7 +74,7 @@ export async function getBallotProposalByCode({
   ).get(row.id);
   const { previewText } = buildProposalListPreview({
     documentContent,
-    proposalTemplate,
+    formSchema,
     existingBudget: parsed.budget,
   });
   const summary = (previewText ?? parsed.description ?? '').trim();

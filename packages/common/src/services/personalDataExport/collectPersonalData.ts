@@ -264,19 +264,19 @@ const readProposals = async (profileId: string) => {
   });
 
   // A proposal with its own form reads under it, the rest under the instance's.
-  const templateKeyOf = (row: {
+  const formSchemaKeyOf = (row: {
     formSchemaId: string | null;
     processInstanceId: string;
   }) => row.formSchemaId ?? row.processInstanceId;
-  const templateSources = new Map(
-    submitted.rows.map((row) => [templateKeyOf(row), row]),
+  const formSchemaSources = new Map(
+    submitted.rows.map((row) => [formSchemaKeyOf(row), row]),
   );
-  const templates = new Map(
+  const formSchemas = new Map(
     await pMap(
-      templateSources,
-      async ([templateKey, { instanceData, processId, formSchemaId }]) =>
+      formSchemaSources,
+      async ([formSchemaKey, { instanceData, processId, formSchemaId }]) =>
         [
-          templateKey,
+          formSchemaKey,
           await resolveProposalFormSchema(
             instanceData as Record<string, unknown> | null,
             processId,
@@ -291,7 +291,7 @@ const readProposals = async (profileId: string) => {
     submitted.rows.map((row) => ({
       id: row.id,
       proposalData: row.proposalData,
-      proposalTemplate: templates.get(templateKeyOf(row)),
+      formSchema: formSchemas.get(formSchemaKeyOf(row)),
       collaborationDocVersionId:
         row.status === ProposalStatus.DRAFT
           ? undefined
@@ -311,8 +311,8 @@ const readProposals = async (profileId: string) => {
         const document = documents.get(row.id) ?? null;
         const { systemFieldOverrides } = buildProposalListPreview({
           documentContent: document ?? undefined,
-          proposalTemplate:
-            templates.get(templateKeyOf({ ...row, formSchemaId })) ?? null,
+          formSchema:
+            formSchemas.get(formSchemaKeyOf({ ...row, formSchemaId })) ?? null,
           existingBudget: snapshot.budget,
         });
 

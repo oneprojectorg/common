@@ -17,10 +17,10 @@ import type { FormJsonSchema } from './types';
  * - Everything else with no `x-format`: attempt `JSON.parse`, fall back to string
  */
 export function assembleProposalData(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fragmentTexts: Record<string, string>,
 ): Record<string, unknown> {
-  const properties = template.properties;
+  const properties = formSchema.properties;
 
   if (!properties) {
     return {};

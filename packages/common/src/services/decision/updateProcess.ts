@@ -64,24 +64,23 @@ export const updateProcess = async ({
 
       // Update the proposal template to include the new category enums
       if (data.processSchema.proposalTemplate) {
-        const currentProposalTemplate = data.processSchema
-          .proposalTemplate as any;
+        const currentFormSchema = data.processSchema.proposalTemplate as any;
         const allowMultipleCategories = Boolean(
           (data.processSchema as any)?.config?.allowMultipleCategories,
         );
         const requireCategorySelection = Boolean(
           (data.processSchema as any)?.config?.requireCategorySelection,
         );
-        const updatedProposalTemplate = {
-          ...currentProposalTemplate,
+        const updatedFormSchema = {
+          ...currentFormSchema,
           properties: {
-            ...currentProposalTemplate.properties,
+            ...currentFormSchema.properties,
             ...(categories.length > 0
               ? {
                   category: buildCategorySchema(categories, {
                     allowMultipleCategories,
                     requireCategorySelection,
-                    existing: currentProposalTemplate.properties?.category,
+                    existing: currentFormSchema.properties?.category,
                   }),
                 }
               : {}),
@@ -89,14 +88,11 @@ export const updateProcess = async ({
         };
 
         // If no categories, remove the category field from the proposal template
-        if (
-          categories.length === 0 &&
-          updatedProposalTemplate.properties.category
-        ) {
-          delete updatedProposalTemplate.properties.category;
+        if (categories.length === 0 && updatedFormSchema.properties.category) {
+          delete updatedFormSchema.properties.category;
         }
 
-        data.processSchema.proposalTemplate = updatedProposalTemplate;
+        data.processSchema.proposalTemplate = updatedFormSchema;
       }
     }
 

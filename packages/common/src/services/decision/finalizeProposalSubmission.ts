@@ -37,7 +37,7 @@ export const finalizeProposalSubmission = async ({
   instance: Pick<ProcessInstance, 'id' | 'processId'> & { profileId: string };
   instanceData: DecisionInstanceData;
 }) => {
-  const proposalTemplate = await resolveProposalFormSchema(
+  const formSchema = await resolveProposalFormSchema(
     instanceData,
     instance.processId,
     existingProposal.formSchemaId,
@@ -46,7 +46,7 @@ export const finalizeProposalSubmission = async ({
   const { assembledData, location, collaborationDocId } =
     await assertProposalSubmittable({
       proposal: existingProposal,
-      proposalTemplate,
+      formSchema,
       instance: { profileId: instance.profileId },
     });
 
@@ -69,7 +69,7 @@ export const finalizeProposalSubmission = async ({
   // data. Persisted to BOTH proposalData.category (the read/display source) and
   // the proposalCategories junction (the filter source) so they stay in sync.
   const categoryLabels =
-    assembledData && templateCollectsLocation(proposalTemplate)
+    assembledData && templateCollectsLocation(formSchema)
       ? normalizeProposalCategories(assembledData.category)
       : null;
 

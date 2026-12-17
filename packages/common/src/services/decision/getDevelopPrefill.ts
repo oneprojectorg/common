@@ -443,7 +443,7 @@ const getAssembledProposalData = async ({
     formSchemaId: string | null;
   }>;
 }): Promise<Map<string, unknown>> => {
-  const templateFor = await resolveProposalFormSchemas({
+  const formSchemaFor = await resolveProposalFormSchemas({
     proposals,
     instance,
   });
@@ -452,7 +452,7 @@ const getAssembledProposalData = async ({
     proposals.map((proposal) => ({
       id: proposal.id,
       proposalData: proposal.proposalData,
-      proposalTemplate: templateFor(proposal.id),
+      formSchema: formSchemaFor(proposal.id),
       collaborationDocVersionId: parseProposalData(proposal.proposalData)
         .collaborationDocVersionId,
     })),
@@ -475,13 +475,13 @@ const getAssembledProposalData = async ({
         return [proposal.id, {}];
       }
 
-      const proposalTemplate = templateFor(proposal.id);
+      const formSchema = formSchemaFor(proposal.id);
       return [
         proposal.id,
         resolveDocumentFieldValues({
           fragments: document.fragments,
-          proposalTemplate,
-          keys: Object.keys(proposalTemplate?.properties ?? {}),
+          formSchema,
+          keys: Object.keys(formSchema?.properties ?? {}),
         }),
       ];
     }),

@@ -11,13 +11,13 @@ import type {
  * fall inside a boundary to be submitted (see `submitProposal`).
  */
 export function templateCollectsLocation(
-  template: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): boolean {
-  if (!template?.properties) {
+  if (!formSchema?.properties) {
     return false;
   }
 
-  return Object.values(template.properties).some(
+  return Object.values(formSchema.properties).some(
     (schema) => schema['x-format'] === 'location',
   );
 }
@@ -30,13 +30,13 @@ export function templateCollectsLocation(
  * `DEFAULT_LOCATION_FIELD_MAP_VIEW`.
  */
 export function getLocationFieldMapView(
-  template: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): MapDefaultView | undefined {
-  if (!template?.properties) {
+  if (!formSchema?.properties) {
     return undefined;
   }
 
-  const locationField = Object.values(template.properties).find(
+  const locationField = Object.values(formSchema.properties).find(
     (schema) => schema['x-format'] === 'location',
   );
 
@@ -44,13 +44,13 @@ export function getLocationFieldMapView(
 }
 
 export function templateCollectsLocationNote(
-  template: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): boolean {
-  if (!template?.properties) {
+  if (!formSchema?.properties) {
     return false;
   }
 
-  return Object.values(template.properties).some(
+  return Object.values(formSchema.properties).some(
     (schema) =>
       schema['x-format'] === 'location' &&
       getLocationNoteMaxLength(schema) !== undefined,

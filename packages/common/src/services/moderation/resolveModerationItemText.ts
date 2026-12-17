@@ -57,23 +57,23 @@ export const resolveModerationItemText = async (
     }
 
     try {
-      const template = await resolveProposalFormSchema(
+      const formSchema = await resolveProposalFormSchema(
         recordOf(proposal.processInstance.instanceData),
         proposal.processInstance.processId,
         proposal.formSchemaId,
       );
       // Legacy single-fragment docs (no template) store everything under
       // `default`; template-driven docs have one fragment per field.
-      const fragmentNames = template
-        ? getProposalFragmentNames(template)
+      const fragmentNames = formSchema
+        ? getProposalFragmentNames(formSchema)
         : ['default'];
       const fragmentTexts = await getTipTapClient().getDocumentFragments(
         parsed.collaborationDocId,
         fragmentNames,
         { format: 'text' },
       );
-      const assembled = template
-        ? assembleProposalData(template, fragmentTexts)
+      const assembled = formSchema
+        ? assembleProposalData(formSchema, fragmentTexts)
         : fragmentTexts;
       return extractProposalText({ ...stored, ...recordOf(assembled) });
     } catch (error) {

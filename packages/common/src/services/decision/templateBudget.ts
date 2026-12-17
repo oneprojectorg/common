@@ -8,9 +8,9 @@ import type { FormJsonSchema } from './types';
  * budget toggle is switched off, so presence is the source of truth.
  */
 export function templateCollectsBudget(
-  template: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): boolean {
-  return Boolean(template?.properties && 'budget' in template.properties);
+  return Boolean(formSchema?.properties && 'budget' in formSchema.properties);
 }
 
 /**
@@ -18,9 +18,9 @@ export function templateCollectsBudget(
  * budget field pins, else the default.
  */
 export function getTemplateBudgetCurrency(
-  template: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): string {
-  const budget = template?.properties?.budget;
+  const budget = formSchema?.properties?.budget;
   return budget ? resolveMoneyFieldCurrency(budget) : DEFAULT_MONEY_CURRENCY;
 }
 

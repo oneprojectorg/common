@@ -291,12 +291,15 @@ async function withSubmittedSystemFields<
   proposals: T[];
   instance: LegacyFormSchemaSource;
 }): Promise<T[]> {
-  const templateFor = await resolveProposalFormSchemas({ proposals, instance });
+  const proposalFormSchemaFor = await resolveProposalFormSchemas({
+    proposals,
+    instance,
+  });
   const documentContentMap = await getProposalDocumentsContent(
     proposals.map((proposal) => ({
       id: proposal.id,
       proposalData: proposal.proposalData,
-      proposalTemplate: templateFor(proposal.id),
+      formSchema: proposalFormSchemaFor(proposal.id),
       collaborationDocVersionId:
         proposal.status === ProposalStatus.DRAFT
           ? undefined
@@ -310,7 +313,7 @@ async function withSubmittedSystemFields<
     const parsed = parseProposalData(proposal.proposalData);
     const { systemFieldOverrides } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate: templateFor(proposal.id),
+      formSchema: proposalFormSchemaFor(proposal.id),
       existingBudget: parsed.budget,
     });
     return {

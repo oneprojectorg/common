@@ -186,7 +186,7 @@ export const getProposal = async ({
         {
           id: proposal.id,
           proposalData: proposal.proposalData,
-          proposalTemplate: formSchema,
+          formSchema,
           collaborationDocVersionId,
         },
       ],

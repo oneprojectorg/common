@@ -37,7 +37,7 @@ export async function resolveVoterBudgetUnit({
   const forms = await getFormJsonSchemas(formSchemaIds, db);
 
   const fromPhases = getVoterBudgetUnit({
-    templates: formSchemaIds.map((formSchemaId) => forms.get(formSchemaId)),
+    formSchemas: formSchemaIds.map((formSchemaId) => forms.get(formSchemaId)),
     voterCostField,
   });
 
@@ -45,7 +45,13 @@ export async function resolveVoterBudgetUnit({
     return fromPhases;
   }
 
-  const instanceTemplate = await resolveLegacyInstanceFormSchema(instance, db);
+  const instanceFormSchema = await resolveLegacyInstanceFormSchema(
+    instance,
+    db,
+  );
 
-  return getVoterBudgetUnit({ templates: [instanceTemplate], voterCostField });
+  return getVoterBudgetUnit({
+    formSchemas: [instanceFormSchema],
+    voterCostField,
+  });
 }

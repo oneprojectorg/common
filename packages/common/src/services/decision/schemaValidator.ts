@@ -116,11 +116,8 @@ export class SchemaValidator {
    * Validate proposal data against a proposal template schema.
    * Throws ValidationError if validation fails.
    */
-  assertProposalData(
-    proposalTemplate: JSONSchema7,
-    proposalData: unknown,
-  ): void {
-    this.validateDataOrThrow(proposalTemplate, proposalData, 'Proposal');
+  assertProposalData(formSchema: JSONSchema7, proposalData: unknown): void {
+    this.validateDataOrThrow(formSchema, proposalData, 'Proposal');
   }
 
   /**

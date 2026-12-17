@@ -101,7 +101,7 @@ function getDocumentDescription(
   if (documentContent?.type === 'json') {
     const bodyDoc = collectProposalBodyDoc({
       fragments: documentContent.fragments,
-      proposalTemplate: proposal.formSchema ?? null,
+      formSchema: proposal.formSchema ?? null,
     });
 
     if (!bodyDoc) {
@@ -256,7 +256,7 @@ function formatCustomFieldValue(
  */
 function resolveCustomFieldValues(
   snapshot: ProposalData,
-  proposalTemplate: FormJsonSchema | null,
+  formSchema: FormJsonSchema | null,
   overrides: Record<string, unknown>,
   columns: CustomFieldColumn[],
 ): Record<string, string> {
@@ -268,7 +268,7 @@ function resolveCustomFieldValues(
     const raw = Object.hasOwn(overrides, key) ? overrides[key] : snapshot[key];
     values[toCustomFieldKey(key)] = formatCustomFieldValue(
       raw,
-      proposalTemplate?.properties?.[key],
+      formSchema?.properties?.[key],
     );
   }
   return values;
@@ -287,14 +287,14 @@ function buildProposalValues({
 }) {
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
-  const proposalTemplate = p.formSchema ?? null;
+  const formSchema = p.formSchema ?? null;
 
   // One shared fragment walk for every overridable key, fixed and custom.
   const overrides =
     documentContent?.type === 'json'
       ? resolveDocumentFieldValues({
           fragments: documentContent.fragments,
-          proposalTemplate,
+          formSchema,
           keys: [
             ...OVERRIDABLE_FIELD_KEYS,
             ...customFieldColumns.map((column) => column.key),
@@ -339,7 +339,7 @@ function buildProposalValues({
     ...fixedValues,
     ...resolveCustomFieldValues(
       snapshot,
-      proposalTemplate,
+      formSchema,
       overrides,
       customFieldColumns,
     ),

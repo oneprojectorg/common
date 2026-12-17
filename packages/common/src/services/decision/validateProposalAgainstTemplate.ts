@@ -24,7 +24,7 @@ import type { FormJsonSchema } from './types';
  * @throws {CommonError} when TipTap credentials are missing for a collab-doc proposal
  */
 export async function validateProposalAgainstTemplate(
-  proposalTemplate: FormJsonSchema,
+  formSchema: FormJsonSchema,
   proposalData: unknown,
   title: string | undefined,
   { profileId }: { profileId: string },
@@ -40,7 +40,7 @@ export async function validateProposalAgainstTemplate(
   if (parsed.collaborationDocId) {
     const client = getTipTapClient();
 
-    const fragmentNames = getProposalFragmentNames(proposalTemplate);
+    const fragmentNames = getProposalFragmentNames(formSchema);
     // Fetch JSON and extract text via `getFragmentTextFromTipTapDoc` so the
     // server reads the fragment exactly as the client's `getFragmentPlainText`
     // does. TipTap's own `format=text` endpoint serializes through ProseMirror
@@ -61,7 +61,7 @@ export async function validateProposalAgainstTemplate(
       ]),
     );
     const validationData = {
-      ...assembleProposalData(proposalTemplate, fragmentTexts),
+      ...assembleProposalData(formSchema, fragmentTexts),
       ...(storedProposalData.category !== undefined
         ? { category: storedProposalData.category }
         : {}),
@@ -75,16 +75,16 @@ export async function validateProposalAgainstTemplate(
     // before validating — the server-side replacement for the former
     // client-side auto-select. From here on the district is a normal category.
     const finalData = await fillCategoryFromBoundary(
-      proposalTemplate,
+      formSchema,
       validationData,
       { profileId },
     );
 
-    schemaValidator.assertProposalData(proposalTemplate, finalData);
+    schemaValidator.assertProposalData(formSchema, finalData);
     return finalData;
   }
 
-  schemaValidator.assertProposalData(proposalTemplate, {
+  schemaValidator.assertProposalData(formSchema, {
     ...storedProposalData,
     ...(shouldInjectTitle ? { title } : {}),
   });

@@ -114,7 +114,7 @@ export async function listContributingProposals({
     throw new NotFoundError('Decision instance', proposal.processInstanceId);
   }
 
-  const templateFor = await resolveProposalFormSchemas({
+  const formSchemaFor = await resolveProposalFormSchemas({
     proposals: rows,
     instance,
   });
@@ -126,7 +126,7 @@ export async function listContributingProposals({
         return {
           id: row.id,
           proposalData: row.proposalData,
-          proposalTemplate: templateFor(row.id),
+          formSchema: formSchemaFor(row.id),
           collaborationDocVersionId:
             row.status === ProposalStatus.DRAFT
               ? undefined
@@ -157,10 +157,10 @@ export async function listContributingProposals({
       const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
 
       const parsedProposalData = parseProposalData(row.proposalData);
-      const formSchema = templateFor(row.id);
+      const formSchema = formSchemaFor(row.id);
       const { previewText, systemFieldOverrides } = buildProposalListPreview({
         documentContent: documentContentMap.get(row.id),
-        proposalTemplate: formSchema,
+        formSchema,
         existingBudget: parsedProposalData.budget,
       });
 

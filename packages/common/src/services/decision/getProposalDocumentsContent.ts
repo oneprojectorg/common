@@ -55,7 +55,7 @@ export async function getProposalDocumentsContent(
   proposals: Array<{
     id: string;
     proposalData: unknown;
-    proposalTemplate?: FormJsonSchema | null;
+    formSchema?: FormJsonSchema | null;
     collaborationDocVersionId?: number;
   }>,
   options: GetProposalDocumentsContentOptions = {},
@@ -66,7 +66,7 @@ export async function getProposalDocumentsContent(
   const proposalsWithCollabDoc: Array<{
     id: string;
     collaborationDocId: string;
-    proposalTemplate?: FormJsonSchema | null;
+    formSchema?: FormJsonSchema | null;
     collaborationDocVersionId?: number;
   }> = [];
 
@@ -77,7 +77,7 @@ export async function getProposalDocumentsContent(
       proposalsWithCollabDoc.push({
         id: proposal.id,
         collaborationDocId: parsed.collaborationDocId,
-        proposalTemplate: proposal.proposalTemplate,
+        formSchema: proposal.formSchema,
         collaborationDocVersionId: proposal.collaborationDocVersionId,
       });
     } else if (parsed.description) {
@@ -97,11 +97,11 @@ export async function getProposalDocumentsContent(
       async ({
         id,
         collaborationDocId,
-        proposalTemplate,
+        formSchema,
         collaborationDocVersionId,
       }) => {
-        const fragmentNames = proposalTemplate
-          ? getProposalFragmentNames(proposalTemplate)
+        const fragmentNames = formSchema
+          ? getProposalFragmentNames(formSchema)
           : ['default'];
 
         try {

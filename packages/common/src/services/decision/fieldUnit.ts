@@ -129,14 +129,14 @@ export function getFieldAmount({
 
 /** The unit of `voterCostField` on the first template that prices it; pass templates nearest first. */
 export function getVoterBudgetUnit({
-  templates,
+  formSchemas,
   voterCostField,
 }: {
-  templates: ReadonlyArray<FormJsonSchema | null | undefined>;
+  formSchemas: ReadonlyArray<FormJsonSchema | null | undefined>;
   voterCostField: string;
 }): AmountUnit | undefined {
-  for (const template of templates) {
-    const unit = getFieldUnit(template?.properties?.[voterCostField]);
+  for (const formSchema of formSchemas) {
+    const unit = getFieldUnit(formSchema?.properties?.[voterCostField]);
     if (unit) {
       return unit;
     }
