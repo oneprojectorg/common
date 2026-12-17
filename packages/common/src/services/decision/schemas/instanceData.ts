@@ -69,14 +69,12 @@ export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
     }: BlobPhase): PhaseInstanceData => toStoredPhase(phase),
   );
 
-type LoadedPhaseKey = 'formSchemas';
+// The loader sets `formSchemas`; a new phase carries its rubric as `reviewFormSchema` until it is a form row.
+type UnstoredPhaseKey = 'formSchemas' | 'reviewFormSchema';
 
-/** A phase as phase data stores it: the keys only the phase loader sets are absent. */
-export type StoredPhaseInstanceData = Omit<
-  PhaseInstanceData,
-  LoadedPhaseKey
-> & {
-  [Key in LoadedPhaseKey]?: never;
+/** A phase as phase data stores it: the keys that are never stored are absent. */
+export type StoredPhaseInstanceData = Omit<PhaseInstanceData, 'formSchemas'> & {
+  [Key in UnstoredPhaseKey]?: never;
 };
 
 /** The phase without the keys only the loader sets, nor a new phase's rubric, so it can be stored. */
@@ -89,7 +87,7 @@ export const toStoredPhase = <
   formSchemas: _formSchemas,
   reviewFormSchema: _reviewFormSchema,
   ...phase
-}: T): Omit<T, LoadedPhaseKey | 'reviewFormSchema'> => phase;
+}: T): Omit<T, UnstoredPhaseKey> => phase;
 
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
 
@@ -197,7 +195,10 @@ export interface DecisionInstanceData {
 }
 
 /** A phase about to be created. Its `reviewFormSchema` becomes a review form row and is never stored. */
-export type NewPhaseInstanceData = StoredPhaseInstanceData & {
+export type NewPhaseInstanceData = Omit<
+  StoredPhaseInstanceData,
+  'reviewFormSchema'
+> & {
   reviewFormSchema?: FormJsonSchema;
 };
 

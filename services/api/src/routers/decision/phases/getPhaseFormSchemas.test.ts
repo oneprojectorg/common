@@ -177,6 +177,38 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
+  it('fails with a validation error, not not found, when a linked form of the decision does not parse', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const row = await insertFormSchema({
+      processInstanceId,
+      name: 'Malformed form',
+      schema: { type: 'object', properties: 'not an object' },
+    });
+    await insertPhaseFormLink({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      formSchemaId: row.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'final',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
   it('ignores a leftover pointer on a phase row with no link', async ({
     task,
     onTestFinished,

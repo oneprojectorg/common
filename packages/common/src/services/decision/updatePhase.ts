@@ -345,9 +345,9 @@ const withRankedChoicePipeline = ({
   clear,
 }: {
   before?: PhaseData;
-  set: Record<string, unknown>;
+  set: PhaseData;
   clear: string[];
-}): { set: Record<string, unknown>; clear: string[] } => {
+}): { set: PhaseData; clear: string[] } => {
   const change = getRankedChoicePipelineChange({
     before,
     after: toPhaseRowData({ ...before, ...set }),
