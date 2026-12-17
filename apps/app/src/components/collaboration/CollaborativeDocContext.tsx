@@ -35,11 +35,7 @@ interface CollaborativeDocContextValue {
 const CollaborativeDocContext =
   createContext<CollaborativeDocContextValue | null>(null);
 
-/**
- * What a field binds to. `provider` is null in a local document (see
- * {@link LocalCollaborativeDocProvider}), so a field adds cursors and
- * snapshots only when it is set.
- */
+/** What a field binds to. `provider` is null in a local document. */
 type CollaborativeFieldDoc = Pick<
   CollaborativeDocContextValue,
   'ydoc' | 'user'
@@ -99,12 +95,7 @@ export function CollaborativeDocProvider({
   );
 }
 
-/**
- * Renders collaborative fields against a Yjs document that lives only in this
- * browser tab: no provider, no server, nothing saved. For previews that need
- * the real fields to be usable, such as an admin trying out a proposal form.
- * The document is discarded on unmount.
- */
+/** Gives collaborative fields a Yjs document that stays in this tab: no provider, nothing saved. */
 export function LocalCollaborativeDocProvider({
   children,
 }: {
