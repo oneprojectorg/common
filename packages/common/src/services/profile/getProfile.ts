@@ -1,4 +1,4 @@
-import { aliasedTable, and, db, eq, ne } from '@op/db/client';
+import { aliasedTable, and, db, eq, ne, sql } from '@op/db/client';
 import { EntityType, authUsers, profiles, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { z } from 'zod';
@@ -61,37 +61,31 @@ export const getProfile = async ({ slug, user }: GetProfileParams) => {
     throw new NotFoundError('Profile', slug);
   }
 
-  const isAnonymous = await hasUnclaimedAccount(profile.id);
-  if (isAnonymous && !(await isOwnProfile(profile.id, user))) {
+  const { isAnonymous, isOwn } = await getAccountOwnership(profile.id, user);
+  if (isAnonymous && !isOwn) {
     throw new NotFoundError('Profile', slug);
   }
 
   return profileResultSchema.parse({ ...profile, isAnonymous });
 };
 
-const hasUnclaimedAccount = async (profileId: string): Promise<boolean> => {
-  const authAccounts = aliasedTable(authUsers, 'authAccounts');
-  const [account] = await db
-    .select({ id: users.id })
-    .from(users)
-    .innerJoin(authAccounts, eq(authAccounts.id, users.authUserId))
-    .where(
-      and(eq(users.profileId, profileId), eq(authAccounts.isAnonymous, true)),
-    )
-    .limit(1);
-  return Boolean(account);
-};
-
-const isOwnProfile = async (
+const getAccountOwnership = async (
   profileId: string,
   user: User | undefined,
-): Promise<boolean> => {
-  if (!user) {
-    return false;
-  }
-  const owner = await db._query.users.findFirst({
-    where: eq(users.authUserId, user.id),
-    columns: { profileId: true },
-  });
-  return owner?.profileId === profileId;
+): Promise<{ isAnonymous: boolean; isOwn: boolean }> => {
+  const authAccounts = aliasedTable(authUsers, 'authAccounts');
+  const [ownership] = await db
+    .select({
+      isAnonymous: sql<boolean>`coalesce(bool_or(${authAccounts.isAnonymous}), false)`,
+      isOwn: user
+        ? sql<boolean>`coalesce(bool_or(${users.authUserId} = ${user.id}), false)`
+        : sql<boolean>`false`,
+    })
+    .from(users)
+    .innerJoin(authAccounts, eq(authAccounts.id, users.authUserId))
+    .where(eq(users.profileId, profileId));
+  return {
+    isAnonymous: ownership?.isAnonymous ?? false,
+    isOwn: ownership?.isOwn ?? false,
+  };
 };
