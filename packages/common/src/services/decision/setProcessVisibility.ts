@@ -22,15 +22,10 @@ export const PARTICIPANT_NUMBER_MIN = 100;
 export const PARTICIPANT_NUMBER_MAX = 99_999;
 const MAX_NUMBER_ATTEMPTS = 10;
 
-export const getProcessVisibility = async ({
-  processInstanceId,
-  user,
-  db = defaultDb,
-}: {
-  processInstanceId: string;
-  user: User;
-  db?: DbClient;
-}): Promise<ProcessVisibility> => {
+const findVisibilityInstance = async (
+  db: DbClient,
+  processInstanceId: string,
+) => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
     columns: {
@@ -44,13 +39,19 @@ export const getProcessVisibility = async ({
   if (!instance?.profileId) {
     throw new NotFoundError('Decision instance', processInstanceId);
   }
+  return { ...instance, profileId: instance.profileId };
+};
 
-  await assertInstanceProfileAccess({
-    user,
-    instance,
-    profilePermissions: { decisions: permission.READ },
-    orgFallbackPermissions: { decisions: permission.READ },
-  });
+export const getProcessVisibility = async ({
+  processInstanceId,
+  user,
+  db = defaultDb,
+}: {
+  processInstanceId: string;
+  user: User;
+  db?: DbClient;
+}): Promise<ProcessVisibility> => {
+  const instance = await findVisibilityInstance(db, processInstanceId);
 
   const pseudonym = await db.query.processPseudonyms.findFirst({
     where: {
@@ -81,19 +82,7 @@ export const setProcessVisibility = async ({
     throw new ValidationError('Claim the account before showing a name');
   }
 
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: processInstanceId },
-    columns: {
-      id: true,
-      profileId: true,
-      ownerProfileId: true,
-      processId: true,
-      currentStateId: true,
-    },
-  });
-  if (!instance?.profileId) {
-    throw new NotFoundError('Decision instance', processInstanceId);
-  }
+  const instance = await findVisibilityInstance(db, processInstanceId);
   const profileId = instance.profileId;
 
   await assertInstanceProfileAccess({
