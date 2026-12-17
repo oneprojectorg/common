@@ -24,10 +24,12 @@ const EMPTY_DRAFT: ProposalDraftFields = {
 export function PhaseFormPreview({
   noun,
   form = EMPTY_FORM,
+  decisionProfileId,
 }: {
   noun: ProcessNoun;
   /** The form as it stands in the editor, unsaved changes included. */
   form?: FormJsonSchema;
+  decisionProfileId: string | null;
 }) {
   const t = useTranslations();
 
@@ -40,13 +42,19 @@ export function PhaseFormPreview({
       })}
     >
       <LocalCollaborativeDocProvider>
-        <PreviewFields form={form} />
+        <PreviewFields form={form} decisionProfileId={decisionProfileId} />
       </LocalCollaborativeDocProvider>
     </PhasePreviewDialog>
   );
 }
 
-function PreviewFields({ form }: { form: FormJsonSchema }) {
+function PreviewFields({
+  form,
+  decisionProfileId,
+}: {
+  form: FormJsonSchema;
+  decisionProfileId: string | null;
+}) {
   const t = useTranslations();
   const untitled = t('decisions.processBuilder.untitledField');
   // The editor always shows a Title row, even before the form has one saved.
@@ -62,8 +70,7 @@ function PreviewFields({ form }: { form: FormJsonSchema }) {
     <ProposalFormRenderer
       fields={fields}
       draft={EMPTY_DRAFT}
-      // No decision boundary on the map: the preview shows the form, not the area.
-      decisionProfileId={null}
+      decisionProfileId={decisionProfileId}
       onFieldChange={ignoreChange}
     />
   );
