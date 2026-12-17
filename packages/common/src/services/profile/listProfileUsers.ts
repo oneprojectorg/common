@@ -1,4 +1,4 @@
-import { and, db, eq, gt, inArray, lt, or, sql } from '@op/db/client';
+import { type SQL, and, db, eq, inArray, or, sql } from '@op/db/client';
 import {
   profileUserToAccessRoles,
   profileUsers,
@@ -13,6 +13,7 @@ import {
   encodeCursor,
   excludeGlobalUsers,
 } from '../../utils/db';
+import { CommonError } from '../../utils/error';
 import { type Paginated } from '../../utils/pagination';
 import { assertProfile, assertProfileAdmin } from '../assert';
 import type {
@@ -103,25 +104,48 @@ export const listProfileUsers = async ({
     ? decodeCursor<ProfileUserCursor>(cursor)
     : undefined;
 
-  const compareFn = dir === 'asc' ? gt : lt;
   const compareOp = dir === 'asc' ? sql`>` : sql`<`;
+
+  const sortKey = (row: {
+    id: unknown;
+    name: unknown;
+    email: unknown;
+  }): SQL[] => {
+    const email = sql`COALESCE(${row.email}, '')`;
+    if (orderBy === 'email') {
+      return [email, sql`${row.id}`];
+    }
+    if (orderBy === 'role') {
+      return [buildRoleNameSubquery(row.id), email, sql`${row.id}`];
+    }
+    return [sql`COALESCE(${row.name}, '')`, email, sql`${row.id}`];
+  };
+
+  if (decodedCursor?.id) {
+    const cursorRow = await db.query.profileUsers.findFirst({
+      where: { id: decodedCursor.id, profileId },
+      columns: { id: true },
+    });
+    if (!cursorRow) {
+      throw new CommonError('Invalid cursor');
+    }
+  }
 
   const buildCursorCondition = () => {
     if (!decodedCursor?.id) {
       return undefined;
     }
-    const cursorColumn = (column: 'name' | 'email') =>
-      sql`(SELECT pu.${sql.raw(column)} FROM "profile_users" pu WHERE pu.id = ${decodedCursor.id})`;
-
-    if (orderBy === 'email') {
-      return compareFn(profileUsers.email, cursorColumn('email'));
-    }
-
-    if (orderBy === 'name') {
-      return sql`(${profileUsers.name}, ${profileUsers.email}) ${compareOp} (${cursorColumn('name')}, ${cursorColumn('email')})`;
-    }
-
-    return sql`(${buildRoleNameSubquery(profileUsers.id)}, ${profileUsers.email}) ${compareOp} (${buildRoleNameSubquery(decodedCursor.id)}, ${cursorColumn('email')})`;
+    const cursorKey = sortKey({
+      id: decodedCursor.id,
+      name: sql`(SELECT pu.name FROM "profile_users" pu WHERE pu.id = ${decodedCursor.id})`,
+      email: sql`(SELECT pu.email FROM "profile_users" pu WHERE pu.id = ${decodedCursor.id})`,
+    });
+    const rowKey = sortKey({
+      id: profileUsers.id,
+      name: profileUsers.name,
+      email: profileUsers.email,
+    });
+    return sql`(${sql.join(rowKey, sql`, `)}) ${compareOp} (${sql.join(cursorKey, sql`, `)})`;
   };
 
   const cursorCondition = buildCursorCondition();
@@ -175,20 +199,7 @@ export const listProfileUsers = async ({
     },
     orderBy: (table, { asc, desc }) => {
       const orderFn = dir === 'desc' ? desc : asc;
-
-      if (orderBy === 'role') {
-        // Use shared subquery helper for consistency with cursor condition
-        const roleNameSubquery = buildRoleNameSubquery(table.id);
-        // Add email as secondary sort for consistent cursor pagination
-        return [orderFn(roleNameSubquery), orderFn(table.email)];
-      }
-
-      if (orderBy === 'email') {
-        return [orderFn(table.email)];
-      }
-
-      // Default to name, with email as secondary for consistent ordering
-      return [orderFn(table.name), orderFn(table.email)];
+      return sortKey(table).map((key) => orderFn(key));
     },
     limit: limit + 1,
   });

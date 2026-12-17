@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createIsolatedSession,
+  createIsolatedTestClient,
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
@@ -941,5 +942,96 @@ describe.concurrent('profile.users.listUsers with a pseudonymous member', () => 
     );
     expect(cursorText).not.toContain(realName);
     expect(cursorText).not.toContain(member.email);
+  });
+});
+
+describe.concurrent('profile.users.listUsers keyset pagination', () => {
+  const createCaller = createCallerFactory(usersRouter);
+
+  async function setupMembersWithSharedNames(
+    testData: TestDecisionsDataManager,
+  ) {
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const profileId = setup.instance.instance.profileId;
+    if (!profileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    for (let index = 0; index < 3; index++) {
+      const client = createIsolatedTestClient();
+      const { data, error } = await client.auth.signInAnonymously();
+      if (error || !data.user) {
+        throw new Error(`Failed to sign in anonymously: ${error?.message}`);
+      }
+      testData.trackAuthUserForCleanup(data.user.id);
+      const visitor = await db.query.users.findFirst({
+        where: { authUserId: data.user.id },
+        columns: { profileId: true },
+      });
+      if (visitor?.profileId) {
+        testData.trackProfileForCleanup(visitor.profileId);
+      }
+      await db.insert(profileUsers).values({
+        profileId,
+        authUserId: data.user.id,
+        name: 'Shared Visitor Name',
+      });
+    }
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const all = await caller.listUsers({ profileId });
+
+    return { caller, profileId, allIds: all.items.map((item) => item.id) };
+  }
+
+  for (const orderBy of ['name', 'email', 'role'] as const) {
+    it(`returns every member once when names repeat and emails are missing, ordered by ${orderBy}`, async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { caller, profileId, allIds } =
+        await setupMembersWithSharedNames(testData);
+
+      const pagedIds: string[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page <= allIds.length; page++) {
+        const result = await caller.listUsers({
+          profileId,
+          orderBy,
+          limit: 1,
+          cursor,
+        });
+        pagedIds.push(...result.items.map((item) => item.id));
+        cursor = result.next;
+        if (!cursor) {
+          break;
+        }
+      }
+
+      expect([...pagedIds].sort()).toEqual([...allIds].sort());
+    });
+  }
+
+  it('rejects a cursor whose member was removed instead of returning empty pages', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { caller, profileId } = await setupMembersWithSharedNames(testData);
+
+    const firstPage = await caller.listUsers({ profileId, limit: 1 });
+    const removedId = firstPage.items[0]?.id;
+    if (!removedId || !firstPage.next) {
+      throw new Error('Test setup expected more than one page');
+    }
+    await db.delete(profileUsers).where(eq(profileUsers.id, removedId));
+
+    await expect(
+      caller.listUsers({ profileId, limit: 1, cursor: firstPage.next }),
+    ).rejects.toThrow('Invalid cursor');
   });
 });
