@@ -736,7 +736,7 @@ describe.concurrent('createPhase', () => {
       ]);
     });
 
-    it('links the form a blob phase points at when it converts the blob phases, and stores no pointer', async ({
+    it('links no form for the pointer of a blob phase when it converts the blob phases, and stores no pointer', async ({
       task,
       onTestFinished,
     }) => {
@@ -763,18 +763,7 @@ describe.concurrent('createPhase', () => {
       const rows = await loadPhaseRows(instanceId);
       expect(
         await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
-      ).toEqual(
-        rows.map((_, index) =>
-          index === 0
-            ? [
-                {
-                  formSchemaId: form.id,
-                  type: ProcessPhaseFormSchemaType.PROPOSAL,
-                },
-              ]
-            : [],
-        ),
-      );
+      ).toEqual(rows.map(() => []));
       await expect(loadStoredPhaseFormKeys(instanceId)).resolves.toEqual(
         rows.map(() => null),
       );

@@ -57,26 +57,19 @@ type BlobPhase = PhaseInstanceData & {
 };
 
 /**
- * A blob phase has no row, so no link: its pointer goes to
- * `unlistedProposalFormSchemaIds`. Stored rubrics and form keys are dropped,
- * as only links give them.
+ * A blob phase has no row, so no link: its stored pointer, rubric and form
+ * keys are dropped, as only links give a phase its forms.
  */
 export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
   getInstancePhases(instanceData).map(
     ({
-      formSchemaId,
+      formSchemaId: _storedPointer,
       rubricTemplate: _storedRubric,
       ...phase
-    }: BlobPhase): PhaseInstanceData =>
-      formSchemaId
-        ? {
-            ...toStoredPhase(phase),
-            unlistedProposalFormSchemaIds: [formSchemaId],
-          }
-        : toStoredPhase(phase),
+    }: BlobPhase): PhaseInstanceData => toStoredPhase(phase),
   );
 
-type LoadedPhaseKey = 'formSchemas' | 'unlistedProposalFormSchemaIds';
+type LoadedPhaseKey = 'formSchemas';
 
 /** A phase as phase data stores it: the keys only the phase loader sets are absent. */
 export type StoredPhaseInstanceData = Omit<
@@ -90,12 +83,10 @@ export type StoredPhaseInstanceData = Omit<
 export const toStoredPhase = <
   T extends {
     formSchemas?: unknown;
-    unlistedProposalFormSchemaIds?: unknown;
     reviewFormSchema?: unknown;
   },
 >({
   formSchemas: _formSchemas,
-  unlistedProposalFormSchemaIds: _unlistedProposalFormSchemaIds,
   reviewFormSchema: _reviewFormSchema,
   ...phase
 }: T): Omit<T, LoadedPhaseKey | 'reviewFormSchema'> => phase;
@@ -140,12 +131,6 @@ export interface PhaseInstanceData {
    * it through `getPhaseFormSchema` and `getPhaseFormSchemaId`.
    */
   formSchemas?: PhaseFormSchemaLink[];
-  /**
-   * Proposal forms the phase points at that `formSchemas` cannot hold: a blob
-   * phase's pointer, or a linked form that does not parse. Never stored. Read
-   * it only through `getPhaseFormSchemaId`, so the resolver still loads them.
-   */
-  unlistedProposalFormSchemaIds?: string[];
   /**
    * Develop prefill mappings (ADR 0022); read only through
    * `getDevelopPrefillMappings`. Set by a setup script, not the API.

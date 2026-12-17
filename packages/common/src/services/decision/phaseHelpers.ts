@@ -14,7 +14,6 @@ import {
   processPhases,
   profiles,
 } from '@op/db/schema';
-import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 import { randomUUID } from 'node:crypto';
@@ -62,7 +61,6 @@ export interface ProcessPhaseWithProfile {
   sortOrder: number;
   data: PhaseRowData;
   formSchemas: PhaseFormSchemaLink[];
-  unlistedProposalFormSchemaIds?: string[];
   name: string;
   slug: string;
 }
@@ -192,9 +190,6 @@ export const toInstanceDataPhase = (
   phaseId: phaseIdOf(phase),
   name: phase.name,
   formSchemas: phase.formSchemas,
-  ...(phase.unlistedProposalFormSchemaIds && {
-    unlistedProposalFormSchemaIds: phase.unlistedProposalFormSchemaIds,
-  }),
 });
 
 // TODO: drop once transitions are keyed on phase rows alone.
@@ -393,7 +388,6 @@ export const insertPhase = async ({
   sortOrder,
   data,
   formSchemas = [],
-  unlistedProposalFormSchemaIds,
   generateSlug = generatePhaseSlug,
 }: {
   tx: TransactionType;
@@ -403,8 +397,6 @@ export const insertPhase = async ({
   data?: PhaseRowData;
   // The forms the new phase is created with; each gets a link row.
   formSchemas?: PhaseFormSchemaLink[];
-  // Each also gets a proposal link row; a blob phase's pointer converts this way.
-  unlistedProposalFormSchemaIds?: string[];
   // Only tests pass this, to force slug clashes.
   generateSlug?: () => string;
 }): Promise<{
@@ -428,16 +420,7 @@ export const insertPhase = async ({
     throw new CommonError('Failed to create phase');
   }
 
-  const links: Pick<PhaseFormSchemaLink, 'formSchemaId' | 'type'>[] = [
-    ...formSchemas,
-    ...(unlistedProposalFormSchemaIds ?? []).map(
-      (formSchemaId): Pick<PhaseFormSchemaLink, 'formSchemaId' | 'type'> => ({
-        formSchemaId,
-        type: 'proposal',
-      }),
-    ),
-  ];
-  for (const { formSchemaId, type } of links) {
+  for (const { formSchemaId, type } of formSchemas) {
     await insertPhaseFormSchemaLink({
       tx,
       processPhaseId: phase.id,
@@ -473,7 +456,6 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    const { formSchemas, unlistedProposalFormSchemaIds } = phase;
     const { name: _name, ...data } = toStoredPhase(phase);
     const name = getPhaseProfileName(phase);
 
@@ -484,8 +466,7 @@ export const reconcilePhases = async ({
         name,
         sortOrder,
         data,
-        formSchemas,
-        unlistedProposalFormSchemaIds,
+        formSchemas: phase.formSchemas,
       });
       rows.push({
         id: inserted.phase.id,
@@ -493,7 +474,6 @@ export const reconcilePhases = async ({
         sortOrder,
         data,
         formSchemas: inserted.formSchemas,
-        ...(unlistedProposalFormSchemaIds && { unlistedProposalFormSchemaIds }),
         name: inserted.profile.name,
         slug: inserted.profile.slug,
       });
@@ -677,34 +657,23 @@ const listPhaseRowsByInstance = async ({
 
   for (const { processInstanceId, data, ...phase } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
-    const formSchemas: PhaseFormSchemaLink[] = [];
-    const unlistedProposalFormSchemaIds: string[] = [];
-    for (const { formSchemaId, type } of linksByPhase.get(phase.id) ?? []) {
-      const linkType = schemaRefSchema.shape.type.parse(type);
-      const schema = getLinkedFormSchema({ storedSchemasById, formSchemaId });
-      if (schema) {
-        formSchemas.push({ type: linkType, formSchemaId, schema });
-        continue;
-      }
-      if (linkType === 'review') {
-        throw new ValidationError('Form schema is not a proposal template');
-      }
-      // Only a read of this proposal form fails on it, through the resolver.
-      logger.error('Linked proposal form does not parse', {
-        processPhaseId: phase.id,
+    const formSchemas = (linksByPhase.get(phase.id) ?? []).map(
+      ({ formSchemaId, type }) => ({
+        type: schemaRefSchema.shape.type.parse(type),
         formSchemaId,
-      });
-      unlistedProposalFormSchemaIds.push(formSchemaId);
-    }
+        schema: getLinkedFormSchema({
+          storedSchemasById,
+          formSchemaId,
+          processPhaseId: phase.id,
+        }),
+      }),
+    );
     // Refuses a phase with two review links, as every review read would.
     getPhaseFormSchemaId({ phase: { formSchemas }, type: 'review' });
     phases.push({
       ...phase,
       data: withoutStoredRubric(toPhaseRowData(data)),
       formSchemas,
-      ...(unlistedProposalFormSchemaIds.length > 0 && {
-        unlistedProposalFormSchemaIds,
-      }),
     });
     phasesByInstance.set(processInstanceId, phases);
   }
@@ -718,19 +687,25 @@ const withoutStoredRubric = ({
   ...data
 }: PhaseRowData & { rubricTemplate?: unknown }): PhaseRowData => data;
 
-// The linked form, or null when its stored schema does not parse.
 const getLinkedFormSchema = ({
   storedSchemasById,
   formSchemaId,
+  processPhaseId,
 }: {
   storedSchemasById: ReadonlyMap<string, unknown>;
   formSchemaId: string;
-}): FormJsonSchema | null => {
+  processPhaseId: string;
+}): FormJsonSchema => {
   if (!storedSchemasById.has(formSchemaId)) {
     throw new NotFoundError('Form schema', formSchemaId);
   }
   const schema = storedSchemasById.get(formSchemaId);
-  return isFormJsonSchema(schema) ? schema : null;
+  if (!isFormJsonSchema(schema)) {
+    throw new ValidationError(
+      `Form schema ${formSchemaId} linked to phase ${processPhaseId} is not a valid form`,
+    );
+  }
+  return schema;
 };
 
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>

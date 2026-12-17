@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { ConflictError, NotFoundError, ValidationError } from '../../utils';
+import { ConflictError } from '../../utils';
 import {
   resolveEffectiveProposalFormSchema,
   resolveProposalFormSchema,
@@ -247,44 +247,5 @@ describe.concurrent('resolveEffectiveProposalFormSchema', () => {
         phaseId: 'review',
       }),
     ).rejects.toThrow(ConflictError);
-  });
-
-  it('throws when the proposal form the phase points at outside its list does not parse', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instance } = await testData.createDecisionSetup({
-      instanceCount: 1,
-    });
-    const form = await testData.createFormSchema({
-      processInstanceId: instance.instance.id,
-      name: 'Malformed form',
-      schema: { type: 'object', properties: 'not an object' },
-    });
-
-    await expect(
-      resolve({
-        phases: [
-          { phaseId: 'submission', unlistedProposalFormSchemaIds: [form.id] },
-          { phaseId: 'review' },
-        ],
-        phaseId: 'review',
-      }),
-    ).rejects.toThrow(ValidationError);
-  });
-
-  it('throws when the pointer of a blob phase names no form', async () => {
-    await expect(
-      resolve({
-        phases: [
-          {
-            phaseId: 'submission',
-            unlistedProposalFormSchemaIds: [randomUUID()],
-          },
-        ],
-        phaseId: 'submission',
-      }),
-    ).rejects.toThrow(NotFoundError);
   });
 });

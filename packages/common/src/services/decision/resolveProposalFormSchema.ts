@@ -145,8 +145,7 @@ async function resolveProposalFormSchemaOfPhase({
 
 // A phase with two proposal links is still chosen, so `resolveProposalFormSchemaOfPhase` throws for it.
 const hasProposalFormLink = (phase: PhaseInstanceData): boolean =>
-  (phase.formSchemas ?? []).some(({ type }) => type === 'proposal') ||
-  (phase.unlistedProposalFormSchemaIds ?? []).length > 0;
+  (phase.formSchemas ?? []).some(({ type }) => type === 'proposal');
 
 export async function getFormJsonSchemas(
   formSchemaIds: readonly string[],

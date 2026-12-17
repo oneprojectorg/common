@@ -232,7 +232,6 @@ describe.concurrent('createInstanceFromTemplate', () => {
     await reviewsData.setPhaseRubricForm(sourceId, 'initial', rubric);
     const loaded = (await loadInstancePhases(sourceId)).map((phase) => ({
       ...phase,
-      unlistedProposalFormSchemaIds: [crypto.randomUUID()],
       reviewFormSchema: rubric,
     }));
     expect(loaded[0]?.formSchemas).toHaveLength(1);
@@ -258,7 +257,6 @@ describe.concurrent('createInstanceFromTemplate', () => {
     expect(stored).toHaveLength(loaded.length * 2);
     for (const phase of stored) {
       expect(phase).not.toHaveProperty('formSchemas');
-      expect(phase).not.toHaveProperty('unlistedProposalFormSchemaIds');
       expect(phase).not.toHaveProperty('reviewFormSchema');
     }
   });

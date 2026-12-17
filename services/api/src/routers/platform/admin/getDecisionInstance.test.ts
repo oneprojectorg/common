@@ -3,8 +3,7 @@ import {
   TestOrganizationDataManager,
   TestReviewsDataManager,
 } from '@op/common/testing';
-import { db, eq, sql } from '@op/db/client';
-import { ProcessStatus, processInstances } from '@op/db/schema';
+import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -176,74 +175,6 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
     }
   });
 
-  it('shows the legacy pointer of a blob phase as formSchemaId in instanceData', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      status: ProcessStatus.PUBLISHED,
-    });
-    const instanceId = setup.instance.instance.id;
-    const form = await testData.createFormSchema({
-      processInstanceId: instanceId,
-      name: 'Pointed form',
-      schema: { type: 'object', properties: {} },
-    });
-    await testData.removePhaseRows(instanceId);
-    await db
-      .update(processInstances)
-      .set({
-        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(form.id)}::jsonb)`,
-      })
-      .where(eq(processInstances.id, instanceId));
-
-    const phases = await getAdminInstanceDataPhases({
-      userEmail: setup.userEmail,
-      instanceId,
-    });
-
-    expect(phases[0]).toMatchObject({
-      phaseId: 'initial',
-      formSchemaId: form.id,
-    });
-    expectNoLoadedKeys(phases);
-  });
-
-  it('shows a linked proposal form that does not parse as formSchemaId in instanceData', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      status: ProcessStatus.PUBLISHED,
-    });
-    const instanceId = setup.instance.instance.id;
-    const form = await testData.createFormSchema({
-      processInstanceId: instanceId,
-      name: 'Malformed form',
-      schema: { type: 'object', properties: 'not an object' },
-    });
-    await testData.setPhaseFormSchemaId({
-      instanceId,
-      phaseId: 'initial',
-      formSchemaId: form.id,
-    });
-
-    const phases = await getAdminInstanceDataPhases({
-      userEmail: setup.userEmail,
-      instanceId,
-    });
-
-    expect(phases[0]).toMatchObject({
-      phaseId: 'initial',
-      formSchemaId: form.id,
-    });
-    expectNoLoadedKeys(phases);
-  });
-
   it('shows the review form of a phase as reviewFormSchema in instanceData', async ({
     task,
     onTestFinished,
@@ -341,6 +272,5 @@ const getAdminInstanceDataPhases = async ({
 const expectNoLoadedKeys = (phases: Record<string, unknown>[]) => {
   for (const phase of phases) {
     expect(phase).not.toHaveProperty('formSchemas');
-    expect(phase).not.toHaveProperty('unlistedProposalFormSchemaIds');
   }
 };

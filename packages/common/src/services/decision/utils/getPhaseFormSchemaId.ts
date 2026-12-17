@@ -3,7 +3,6 @@ import type { PhaseFormSchemaLink } from '../schemas/phaseFormSchemas';
 
 type PhaseWithFormSchemas = {
   formSchemas?: readonly PhaseFormSchemaLink[];
-  unlistedProposalFormSchemaIds?: readonly string[];
 };
 
 /**
@@ -17,19 +16,8 @@ export const getPhaseFormSchemaId = ({
 }: {
   phase: PhaseWithFormSchemas;
   type: PhaseFormSchemaLink['type'];
-}): string | null => {
-  const [formSchemaId, ...others] = [
-    ...(phase.formSchemas ?? [])
-      .filter((link) => link.type === type)
-      .map((link) => link.formSchemaId),
-    ...(type === 'proposal' ? (phase.unlistedProposalFormSchemaIds ?? []) : []),
-  ];
-  if (others.length > 0) {
-    throw new ConflictError(`A phase has more than one ${type} form`);
-  }
-
-  return formSchemaId ?? null;
-};
+}): string | null =>
+  findPhaseFormSchemaLink({ phase, type })?.formSchemaId ?? null;
 
 export const findPhaseFormSchemaLink = ({
   phase,

@@ -1,7 +1,6 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { ProcessPhaseFormSchemaType, processInstances } from '@op/db/schema';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -11,7 +10,6 @@ import {
   insertPhaseFormLink,
   instanceFormSchema,
   loadPhaseFormLinks,
-  setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
   setStaleInstanceRubric,
   setStalePhaseFormKey,
@@ -363,35 +361,6 @@ describe.concurrent('getPhaseFormSchemas', () => {
     ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
   });
 
-  it('returns the form a blob phase points at in a decision with no phase rows', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      proposalTemplate: instanceFormSchema,
-    });
-    const processInstanceId = setup.instance.instance.id;
-    const row = await insertFormSchema({
-      processInstanceId,
-      name: 'Blob form',
-      schema: entrySchema,
-    });
-    await testData.removePhaseRows(processInstanceId);
-    await setCurrentBlobPhaseFormSchema(processInstanceId, row.id);
-
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const result = await caller.decision.getPhaseFormSchemas({
-      processInstanceId,
-      phaseId: 'initial',
-      type: 'proposal',
-    });
-
-    expect(result.formSchemas.map(({ id }) => id)).toEqual([row.id]);
-  });
-
   it('returns the instance template without a row id when the phase names no form schema row', async ({
     task,
     onTestFinished,
@@ -442,32 +411,6 @@ describe.concurrent('getPhaseFormSchemas', () => {
         { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
-  });
-
-  it('throws NOT_FOUND when a blob phase names a form schema row that does not exist', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      proposalTemplate: instanceFormSchema,
-    });
-    const processInstanceId = setup.instance.instance.id;
-    // A link cannot name a missing row, so only a blob phase can.
-    await testData.removePhaseRows(processInstanceId);
-    await setCurrentBlobPhaseFormSchema(processInstanceId, randomUUID());
-
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-
-    await expect(
-      caller.decision.getPhaseFormSchemas({
-        processInstanceId,
-        phaseId: 'initial',
-        type: 'proposal',
-      }),
-    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 
   it('throws NOT_FOUND for a phase the instance does not have', async ({

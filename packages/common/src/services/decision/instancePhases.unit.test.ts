@@ -41,9 +41,8 @@ const resolvedBlobPhases = [
     phaseId: 'submission',
     name: 'Blob submission',
     startDate: '2026-01-01',
-    unlistedProposalFormSchemaIds: [BLOB_FORM_ID],
   },
-  // A blob phase has no links, so its stored rubric and form list are dropped.
+  // A blob phase has no links, so its stored pointer, rubric and form list are dropped.
   { phaseId: 'voting', name: 'Blob voting' },
 ];
 
@@ -99,7 +98,7 @@ describe('toPhases', () => {
     ]);
   });
 
-  it('falls back to the blob phases with a null id and slug, and each pointer outside the list, when there are no stored phases', () => {
+  it('falls back to the blob phases with a null id and slug, dropping each pointer, when there are no stored phases', () => {
     expect(toPhases({ instance, storedPhases: [] })).toEqual(
       resolvedBlobPhases.map((phase) => ({ ...phase, id: null, slug: null })),
     );
@@ -138,7 +137,7 @@ describe('attachPhaseRows', () => {
     expect(result.id).toBe('instance-1');
   });
 
-  it('attaches the blob phases without ids, with each pointer outside the list, when there are no stored phases', () => {
+  it('attaches the blob phases without ids, dropping each pointer, when there are no stored phases', () => {
     expect(attachPhaseRows({ instance, storedPhases: [] }).phases).toEqual(
       resolvedBlobPhases,
     );

@@ -12,7 +12,9 @@ import {
   resolvePhasesForAll,
 } from './instancePhases';
 import { insertPhase } from './phaseHelpers';
+import { resolvePhaseProposalFormSchema } from './resolveProposalFormSchema';
 import { getInstancePhases } from './schemas/instanceData';
+import type { FormJsonSchema } from './types';
 
 const expectNoRowsMessage = (processInstanceIds: string[]) =>
   expect(logger.debug).toHaveBeenCalledWith(
@@ -175,43 +177,54 @@ describe('instancePhases', () => {
     expectNoRowsMessage([withoutRows]);
   });
 
-  it('loads the phases of a decision without rows whose pointer names no form, in a list too', async ({
+  it('ignores the stored pointer of a blob phase and reads its proposal form from the instance template', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({ instanceCount: 2 });
-    const [healthy, dangling] = setup.instances.map(
+    const [healthy, withPointer] = setup.instances.map(
       ({ instance }) => instance.id,
     );
-    if (!healthy || !dangling) {
+    if (!healthy || !withPointer) {
       throw new Error('Expected two instances');
     }
-    await testData.removePhaseRows(dangling);
-    const missingFormSchemaId = randomUUID();
+    await testData.removePhaseRows(withPointer);
+    const proposalTemplate: FormJsonSchema = {
+      type: 'object',
+      properties: { title: { type: 'string', title: 'Instance' } },
+    };
     await db
       .update(processInstances)
       .set({
-        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(missingFormSchemaId)}::jsonb)`,
+        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(randomUUID())}::jsonb) || ${JSON.stringify({ proposalTemplate })}::jsonb`,
       })
-      .where(eq(processInstances.id, dangling));
-    const instance = await loadInstance(dangling);
+      .where(eq(processInstances.id, withPointer));
+    const instance = await loadInstance(withPointer);
 
     const resolved = await resolvePhases({ instance });
     const [first, second] = await resolvePhasesForAll({
       instances: [await loadInstance(healthy), instance],
     });
 
-    expect(resolved.phases[0]).toMatchObject({
-      phaseId: 'initial',
-      unlistedProposalFormSchemaIds: [missingFormSchemaId],
-    });
-    expect(resolved.phases[0]).not.toHaveProperty('formSchemas');
+    expect(resolved.phases[0]?.phaseId).toBe('initial');
+    expect(resolved.phases[0]).not.toHaveProperty('formSchemaId');
+    expect(resolved.phases[0]?.formSchemas ?? []).toEqual([]);
     expect(first?.phases.map(({ phaseId }) => phaseId)).toEqual([
       'initial',
       'final',
     ]);
     expect(second?.phases).toEqual(resolved.phases);
+    await expect(
+      resolvePhaseProposalFormSchema({
+        instance: { ...resolved, processId: null },
+        phaseId: 'initial',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: null,
+      formSchemaName: null,
+      schema: proposalTemplate,
+    });
   });
 
   it('attaches the rows as phases and never touches instanceData', async ({

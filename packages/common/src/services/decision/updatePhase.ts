@@ -223,11 +223,6 @@ export const updatePhase = async ({
                 ...row,
                 data: toPhaseRowData(phase.data),
                 formSchemas,
-                // A saved proposal form replaces one that did not parse.
-                unlistedProposalFormSchemaIds:
-                  formSchema && formSchemaId
-                    ? []
-                    : row.unlistedProposalFormSchemaIds,
                 name: profile.name,
               }
             : row,
