@@ -14,6 +14,7 @@ import {
   getProposalExtensions,
 } from '../RichTextEditor';
 import { CharacterCounter } from './CharacterCounter';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 import { CollaborativeEditor } from './CollaborativeEditor';
 
 /**
@@ -64,6 +65,7 @@ export function CollaborativeTextField({
   onEditorBlur,
 }: CollaborativeTextFieldProps) {
   const t = useTranslations();
+  const { provider } = useCollaborativeFieldDoc();
   const [charCount, setCharCount] = useState(0);
   // Held in state (not a ref) so the bubble menu renders once the editor exists.
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -151,7 +153,8 @@ export function CollaborativeTextField({
         <RichTextEditorBubbleMenu
           editor={editor}
           pluginKey={`proposalField-${fragmentName}`}
-          allowImages
+          // An image is uploaded to storage, which a local document must not do.
+          allowImages={provider !== null}
         />
         {maxLength != null && (
           <InputGroupAddon align="block-end" className="justify-end">
