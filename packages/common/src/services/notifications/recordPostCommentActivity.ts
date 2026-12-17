@@ -13,14 +13,11 @@ import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import {
-  getProposalPseudonyms,
-  proposalPseudonymKey,
-} from '../decision/getProcessPseudonymIndex';
-import {
   listOrganizationProfileRecipients,
   listProfileRecipients,
 } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { getPostAuthorPseudonyms } from '../posts/postPseudonyms';
 import { defineVerb } from './verbs/types';
 import type { PostCommentSnapshot } from './views';
 
@@ -126,15 +123,8 @@ export const getPostCommentContext = async ({
   }
 
   const proposalProfileId = proposal?.profileId ?? null;
-  const pseudonyms = proposalProfileId
-    ? await getProposalPseudonyms({
-        pairs: [{ proposalProfileId, profileId: commenter.id }],
-      })
-    : new Map<string, number>();
-  const commenterParticipantNumber = proposalProfileId
-    ? (pseudonyms.get(proposalPseudonymKey(proposalProfileId, commenter.id)) ??
-      null)
-    : null;
+  const commenterParticipantNumber =
+    (await getPostAuthorPseudonyms([postId])).get(postId) ?? null;
 
   return {
     commenter:
