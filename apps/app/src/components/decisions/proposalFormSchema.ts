@@ -18,7 +18,7 @@ import {
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
   getMoneyFieldCurrency,
-  getProposalTemplateFieldOrder,
+  getFormSchemaFieldOrder,
   parseSchemaOptions,
   schemaHasOptions,
 } from '@op/common/client';
@@ -318,7 +318,7 @@ export function getEditableFields(template: FormJsonSchema): FieldView[] {
 
 /** The fields the phase form editor lists: the editable ones, the budget and the category. */
 export function getFormFields(template: FormJsonSchema): FormFieldView[] {
-  return getProposalTemplateFieldOrder(template).all.flatMap(
+  return getFormSchemaFieldOrder(template).all.flatMap(
     (id): FormFieldView[] => {
       if (id === BUDGET_FIELD_KEY) {
         const budget = getBudgetField(template);
@@ -821,7 +821,7 @@ export function ensureLockedFields(
 
   result = {
     ...result,
-    'x-field-order': getProposalTemplateFieldOrder(result).all,
+    'x-field-order': getFormSchemaFieldOrder(result).all,
   };
 
   const properties = result.properties ?? {};

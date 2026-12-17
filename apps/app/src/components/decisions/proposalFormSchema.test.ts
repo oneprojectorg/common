@@ -73,7 +73,7 @@ describe('getFormFields', () => {
   };
 
   it('lists the budget and category where the admin put them', () => {
-    const form: ProposalTemplateSchema = {
+    const form: FormJsonSchema = {
       ...template({ title, goal, category, budget }),
       'x-field-order': ['title', 'goal', 'category', 'budget'],
     };
@@ -86,7 +86,7 @@ describe('getFormFields', () => {
   });
 
   it('lists a budget missing from the saved order first', () => {
-    const form: ProposalTemplateSchema = {
+    const form: FormJsonSchema = {
       ...template({ title, goal, budget }),
       'x-field-order': ['title', 'goal'],
     };
@@ -98,7 +98,7 @@ describe('getFormFields', () => {
   });
 
   it('lists a category missing from the saved order after the budget', () => {
-    const form: ProposalTemplateSchema = {
+    const form: FormJsonSchema = {
       ...template({ title, budget, goal, category }),
       'x-field-order': ['title', 'budget', 'goal'],
     };
