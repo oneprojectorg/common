@@ -222,6 +222,42 @@ describe('ProcessAdminPhaseReorder', () => {
     ).toEqual(['Move Review', 'Move Vote']);
   });
 
+  it('pins only the first of two Collect phases', () => {
+    const secondCollect: StoredPhase = {
+      ...collect,
+      id: 'row-second-collect',
+      slug: 'eeee5555',
+      phaseId: 'second-collect',
+      name: 'Shortlist',
+    };
+    renderRail({ phases: [collect, review, secondCollect, vote, results] });
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Move Review', 'Move Shortlist', 'Move Vote']);
+    expect(captured.sortable?.items.map((phase) => phase.id)).toEqual([
+      'row-review',
+      'row-second-collect',
+      'row-vote',
+    ]);
+  });
+
+  it('still lets a first phase that is not a Collect phase move', () => {
+    renderRail({ phases: [review, vote, results] });
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Move Review', 'Move Vote']);
+    expect(captured.sortable?.items.map((phase) => phase.id)).toEqual([
+      'row-review',
+      'row-vote',
+    ]);
+  });
+
   it('backs each movable card so a dragged card hides the one beneath it', () => {
     renderRail();
 

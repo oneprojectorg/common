@@ -14,7 +14,7 @@ const voting = {
   advancement: { method: 'manual' as const },
 };
 
-// Pitch round is the only submission phase, so Refine develops its proposals.
+// Pitch round is the only submission phase, which a process cannot lose.
 const schema = {
   id: 'phase-delete-e2e',
   version: '1.0.0',
@@ -122,7 +122,7 @@ test.describe('Process admin phase delete', () => {
     );
   });
 
-  test('the only submission phase a Develop phase depends on cannot be deleted, and Delete names that phase', async ({
+  test('the only submission phase cannot be deleted, and Delete says why', async ({
     authenticatedPage: page,
     org,
   }) => {
@@ -132,7 +132,7 @@ test.describe('Process admin phase delete', () => {
 
     await expectDeleteExplained(
       page,
-      'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
+      "Every process needs a phase that collects input, so this one can't be deleted.",
     );
   });
 });

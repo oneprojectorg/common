@@ -348,6 +348,8 @@ function ProcessAdminPhaseRail({
           <ProcessAdminAddPhaseMenu
             instance={instance}
             phases={phases}
+            status={status}
+            currentStateId={currentStateId}
             createPhase={createPhase}
             saveInstance={saveInstance}
             hasDevelopPlaceholder={developPlaceholder != null}

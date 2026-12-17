@@ -78,6 +78,30 @@ export function canAddPhase({
   );
 }
 
+/** A Collect phase goes first until a phase has started, as nothing can go before a started phase. */
+export function getAddedPhaseIndex({
+  phases,
+  kind,
+  status,
+  currentStateId,
+}: {
+  phases: DecisionPhase[];
+  kind: AdminPhaseKind;
+  status: ProcessAdminStatus;
+  currentStateId: string | null | undefined;
+}): number {
+  const hasStarted =
+    getCurrentPhaseIndex({ status, phases, currentStateId }) !== -1;
+
+  return kind === 'Collect' && !hasStarted ? 0 : getNewPhaseIndex(phases);
+}
+
+export function startsWithSubmitPhase(phases: DecisionPhase[]): boolean {
+  const first = phases[0];
+
+  return first !== undefined && isSubmitPhase(first);
+}
+
 /** Where a new phase goes: at the end, but before a results phase, which stays last. */
 export function getNewPhaseIndex(phases: DecisionPhase[]): number {
   return endsWithResults(phases) ? phases.length - 1 : phases.length;
@@ -104,7 +128,15 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
 }
 
 export type PhaseDeleteBlock =
-  | { reason: 'results' | 'onlyPhase' | 'started' | 'finished' }
+  | {
+      reason:
+        | 'results'
+        | 'onlyPhase'
+        | 'started'
+        | 'finished'
+        | 'onlyCollect'
+        | 'firstCollect';
+    }
   | { reason: 'developSource'; dependents: DecisionPhase[] };
 
 export function getPhaseDeleteBlock({
@@ -130,6 +162,13 @@ export function getPhaseDeleteBlock({
   if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
     return { reason: 'started' };
   }
+  const remaining = withoutPhase(phases, index);
+  if (phases.some(isSubmitPhase) && !remaining.some(isSubmitPhase)) {
+    return { reason: 'onlyCollect' };
+  }
+  if (startsWithSubmitPhase(phases) && !startsWithSubmitPhase(remaining)) {
+    return { reason: 'firstCollect' };
+  }
   const dependents = getPhasesLosingSource(phases, index);
 
   return dependents.length > 0 ? { reason: 'developSource', dependents } : null;
@@ -143,7 +182,7 @@ export function getPhasesLosingSource(
   if (!deleted || !isSubmitPhase(deleted)) {
     return [];
   }
-  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
+  const remaining = withoutPhase(phases, index);
 
   return remaining.filter(
     (phase, position) =>
@@ -151,6 +190,10 @@ export function getPhasesLosingSource(
       isDevelopPhase(phase) &&
       !hasSubmitPhaseBefore(remaining, position),
   );
+}
+
+function withoutPhase(phases: DecisionPhase[], index: number): DecisionPhase[] {
+  return phases.filter((_, phaseIndex) => phaseIndex !== index);
 }
 
 function hasSubmitPhaseBefore(phases: DecisionPhase[], index: number): boolean {
