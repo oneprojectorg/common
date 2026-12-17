@@ -34,15 +34,15 @@ const ALWAYS_SENT_FIELD_KEYS: ProposalExportFixedFieldKey[] = [
 ];
 
 export function getListedProposalExportFields(
-  proposalTemplate: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): ListedProposalExportField[] {
-  return getProposalExportFields(proposalTemplate)
+  return getProposalExportFields(formSchema)
     .filter(({ listed }) => listed)
     .map(({ key, label, type }) => ({
       key,
       label,
       locked: LOCKED_FIELD_KEYS.has(key),
-      type: type ?? getTemplateFieldType({ proposalTemplate, key }),
+      type: type ?? getTemplateFieldType({ formSchema, key }),
     }));
 }
 
@@ -88,15 +88,15 @@ export function getExportedProposalFieldKeys({
 }
 
 function getTemplateFieldType({
-  proposalTemplate,
+  formSchema,
   key,
 }: {
-  proposalTemplate: FormJsonSchema | null | undefined;
+  formSchema: FormJsonSchema | null | undefined;
   key: string;
 }): FieldType | undefined {
   const templateFieldKey = getTemplateFieldKey(key);
-  if (!proposalTemplate || templateFieldKey === undefined) {
+  if (!formSchema || templateFieldKey === undefined) {
     return undefined;
   }
-  return getFieldType(proposalTemplate, templateFieldKey);
+  return getFieldType(formSchema, templateFieldKey);
 }

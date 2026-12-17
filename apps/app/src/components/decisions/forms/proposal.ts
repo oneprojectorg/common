@@ -15,21 +15,21 @@ const DEFAULT_X_FORMAT: XFormat = 'short-text';
  * Resolves `x-format` on each property and tags system fields (title, category, budget).
  */
 export function compileProposalSchema(
-  proposalTemplate: FormJsonSchema,
+  formSchema: FormJsonSchema,
 ): FieldDescriptor[] {
-  const templateProperties = proposalTemplate.properties ?? {};
+  const formSchemaProperties = formSchema.properties ?? {};
 
   for (const key of REQUIRED_SYSTEM_FIELDS) {
-    if (!templateProperties[key]) {
+    if (!formSchemaProperties[key]) {
       console.error(`[compileProposalSchema] Missing system field "${key}"`);
     }
   }
 
-  const { all } = getFormSchemaFieldOrder(proposalTemplate);
-  const requiredSet = new Set(proposalTemplate.required ?? []);
+  const { all } = getFormSchemaFieldOrder(formSchema);
+  const requiredSet = new Set(formSchema.required ?? []);
 
   return all.flatMap((key): FieldDescriptor[] => {
-    const propSchema = templateProperties[key];
+    const propSchema = formSchemaProperties[key];
     if (!propSchema) {
       return [];
     }

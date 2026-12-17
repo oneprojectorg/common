@@ -89,7 +89,7 @@ export function ReviewSelectionPage({
                 instance={instance}
                 previousPhaseId={previousPhaseId}
                 showBudget={showBudget}
-                proposalTemplate={formSchema?.schema ?? null}
+                formSchema={formSchema?.schema ?? null}
                 isFinalPhase={isFinalPhase}
               />
             </Suspense>

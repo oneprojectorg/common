@@ -93,18 +93,18 @@ function extractFragmentTexts(
  */
 export function useProposalValidation(
   ydoc: Doc,
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
 ): { validate: () => SchemaValidationResult } {
   const validate = useCallback((): SchemaValidationResult => {
-    const fragmentNames = getProposalFragmentNames(template);
+    const fragmentNames = getProposalFragmentNames(formSchema);
     const fragmentTexts = extractFragmentTexts(ydoc, fragmentNames);
-    const data = assembleProposalData(template, fragmentTexts);
+    const data = assembleProposalData(formSchema, fragmentTexts);
     // For location-collecting templates the category is auto-derived from the
     // pin's district on the server, so don't block submit on a category the
     // user never selects. The server remains the authority on the requirement.
-    const validationTemplate = relaxLocationCategoryRequirement(template);
-    return schemaValidator.validate(validationTemplate, data);
-  }, [ydoc, template]);
+    const validationFormSchema = relaxLocationCategoryRequirement(formSchema);
+    return schemaValidator.validate(validationFormSchema, data);
+  }, [ydoc, formSchema]);
 
   return { validate };
 }

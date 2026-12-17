@@ -113,11 +113,11 @@ function EditProposalPageContent() {
     !!user.currentProfile?.id &&
     proposal.submittedBy?.id === user.currentProfile.id;
 
-  const proposalTemplate = proposal.formSchema ?? null;
+  const formSchema = proposal.formSchema ?? null;
 
   const fragmentNames = useMemo(
-    () => (proposalTemplate ? getProposalFragmentNames(proposalTemplate) : []),
-    [proposalTemplate],
+    () => (formSchema ? getProposalFragmentNames(formSchema) : []),
+    [formSchema],
   );
 
   const versionHistoryLabel = t('decisions.proposals.versionHistoryTitle');

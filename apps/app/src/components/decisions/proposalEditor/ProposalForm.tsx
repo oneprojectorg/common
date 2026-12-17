@@ -109,9 +109,9 @@ export function ProposalFormProvider({
   const userName =
     user.profile?.name ?? t('decisions.proposals.anonymousAuthor');
 
-  const proposalTemplate = proposal.formSchema ?? null;
+  const formSchema = proposal.formSchema ?? null;
 
-  if (!proposalTemplate) {
+  if (!formSchema) {
     throw new Error('Proposal template not found');
   }
 
@@ -123,7 +123,7 @@ export function ProposalFormProvider({
       proposal={proposal}
       isEditMode={isEditMode}
       collaborationDocId={collaborationDocId}
-      proposalTemplate={proposalTemplate}
+      formSchema={formSchema}
     >
       {children}
     </ProposalFormStateProvider>
@@ -182,14 +182,14 @@ function ProposalFormStateProvider({
   proposal,
   isEditMode,
   collaborationDocId,
-  proposalTemplate,
+  formSchema,
   children,
 }: {
   instance: ProcessInstance;
   proposal: Proposal;
   isEditMode: boolean;
   collaborationDocId: string;
-  proposalTemplate: FormJsonSchema;
+  formSchema: FormJsonSchema;
   children: ReactNode;
 }) {
   const t = useTranslations();
@@ -205,12 +205,12 @@ function ProposalFormStateProvider({
     collaborationDocId,
   });
 
-  const templateRef = useRef(proposalTemplate);
-  templateRef.current = proposalTemplate;
+  const formSchemaRef = useRef(formSchema);
+  formSchemaRef.current = formSchema;
 
-  const fields = compileProposalSchema(proposalTemplate);
+  const fields = compileProposalSchema(formSchema);
 
-  const { validate } = useProposalValidation(ydoc, proposalTemplate);
+  const { validate } = useProposalValidation(ydoc, formSchema);
 
   const updateProposalMutation = trpc.decision.updateProposal.useMutation({
     onError: (error) => handleMutationError(error, 'update', t),
@@ -253,9 +253,9 @@ function ProposalFormStateProvider({
   // waits on a confirmation dialog.
   const save = useCallback(async () => {
     const currentDraft = draftRef.current;
-    const template = templateRef.current;
+    const currentFormSchema = formSchemaRef.current;
 
-    const categorySchema = template.properties?.category;
+    const categorySchema = currentFormSchema.properties?.category;
     const hasCategories =
       typeof categorySchema === 'object' && schemaHasOptions(categorySchema);
 

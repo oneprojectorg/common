@@ -68,9 +68,10 @@ const getProposalBodyText = (proposal: ProposalTextSource): string => {
     return fromPreview;
   }
 
-  const template = proposal.formSchema ?? undefined;
+  const formSchema = proposal.formSchema ?? undefined;
   const fromDocument =
-    getProposalContentPreview(proposal.documentContent, template)?.trim() ?? '';
+    getProposalContentPreview(proposal.documentContent, formSchema)?.trim() ??
+    '';
   if (fromDocument) {
     return fromDocument;
   }
