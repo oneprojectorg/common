@@ -1016,22 +1016,42 @@ describe.concurrent('profile.users.listUsers keyset pagination', () => {
     });
   }
 
-  it('rejects a cursor whose member was removed instead of returning empty pages', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { caller, profileId } = await setupMembersWithSharedNames(testData);
+  for (const orderBy of ['name', 'email', 'role'] as const) {
+    it(`keeps paging forward after the cursor's member is removed, ordered by ${orderBy}`, async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { caller, profileId, allIds } =
+        await setupMembersWithSharedNames(testData);
 
-    const firstPage = await caller.listUsers({ profileId, limit: 1 });
-    const removedId = firstPage.items[0]?.id;
-    if (!removedId || !firstPage.next) {
-      throw new Error('Test setup expected more than one page');
-    }
-    await db.delete(profileUsers).where(eq(profileUsers.id, removedId));
+      const firstPage = await caller.listUsers({
+        profileId,
+        orderBy,
+        limit: 1,
+      });
+      const removedId = firstPage.items[0]?.id;
+      if (!removedId || !firstPage.next) {
+        throw new Error('Test setup expected more than one page');
+      }
+      await db.delete(profileUsers).where(eq(profileUsers.id, removedId));
 
-    await expect(
-      caller.listUsers({ profileId, limit: 1, cursor: firstPage.next }),
-    ).rejects.toThrow('Invalid cursor');
-  });
+      const laterIds: string[] = [];
+      let cursor: string | null = firstPage.next;
+      for (let page = 0; cursor && page <= allIds.length; page++) {
+        const result = await caller.listUsers({
+          profileId,
+          orderBy,
+          limit: 1,
+          cursor,
+        });
+        laterIds.push(...result.items.map((item) => item.id));
+        cursor = result.next;
+      }
+
+      expect([...laterIds].sort()).toEqual(
+        allIds.filter((id) => id !== removedId).sort(),
+      );
+    });
+  }
 });
