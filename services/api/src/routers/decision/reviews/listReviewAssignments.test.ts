@@ -980,8 +980,8 @@ describe.concurrent('listReviewAssignments', () => {
         proposal: {
           id: created.proposal.id,
         },
-        formSchema: reviewFormSchema,
       },
+      reviewFormSchema,
       review: {
         assignmentId: created.assignment.id,
         state: ProposalReviewState.DRAFT,

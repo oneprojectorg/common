@@ -259,8 +259,8 @@ describe.concurrent('getReviewAssignment', () => {
             }),
           ]),
         },
-        formSchema: reviewFormSchema,
       },
+      reviewFormSchema,
       review: {
         assignmentId: created.assignment.id,
         state: ProposalReviewState.DRAFT,

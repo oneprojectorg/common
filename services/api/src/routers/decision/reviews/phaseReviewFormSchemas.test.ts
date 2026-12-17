@@ -210,7 +210,7 @@ describe.concurrent('per-phase rubric templates', () => {
     const assignment = await reviewerCaller.decision.getReviewAssignment({
       assignmentId: scenario.assignment.id,
     });
-    expect(assignment.assignment.formSchema).toEqual(feasibilityRubric);
+    expect(assignment.reviewFormSchema).toEqual(feasibilityRubric);
 
     await reviewerCaller.decision.saveReviewDraft({
       assignmentId: scenario.assignment.id,
@@ -272,9 +272,7 @@ describe.concurrent('per-phase rubric templates', () => {
       processInstanceId: instanceId,
       phaseId: FEASIBILITY_PHASE,
     });
-    expect(assignments.items[0]?.assignment.formSchema).toEqual(
-      feasibilityRubric,
-    );
+    expect(assignments.items[0]?.reviewFormSchema).toEqual(feasibilityRubric);
   });
 
   it('resolves the assignment-phase rubric in the review assignment context', async ({
@@ -306,7 +304,7 @@ describe.concurrent('per-phase rubric templates', () => {
       await feasibilityCaller.decision.getReviewAssignment({
         assignmentId: feasibilityScenario.assignment.id,
       });
-    expect(feasibilityResult.assignment.formSchema).toMatchObject({
+    expect(feasibilityResult.reviewFormSchema).toMatchObject({
       properties: { viability: { title: 'Viability' } },
     });
 
@@ -316,7 +314,7 @@ describe.concurrent('per-phase rubric templates', () => {
     const communityResult = await communityCaller.decision.getReviewAssignment({
       assignmentId: communityAssignment.id,
     });
-    expect(communityResult.assignment.formSchema).toMatchObject({
+    expect(communityResult.reviewFormSchema).toMatchObject({
       properties: { impact: { title: 'Impact' } },
     });
   });
@@ -354,7 +352,7 @@ describe.concurrent('per-phase rubric templates', () => {
     expect(feasibilityList.items.map((a) => a.assignment.id)).toEqual([
       feasibilityScenario.assignment.id,
     ]);
-    expect(feasibilityList.items[0]?.assignment.formSchema).toMatchObject({
+    expect(feasibilityList.items[0]?.reviewFormSchema).toMatchObject({
       properties: { viability: { title: 'Viability' } },
     });
 
@@ -365,7 +363,7 @@ describe.concurrent('per-phase rubric templates', () => {
     expect(communityList.items.map((a) => a.assignment.id)).toEqual([
       communityAssignment.id,
     ]);
-    expect(communityList.items[0]?.assignment.formSchema).toMatchObject({
+    expect(communityList.items[0]?.reviewFormSchema).toMatchObject({
       properties: { impact: { title: 'Impact' } },
     });
   });
@@ -607,7 +605,7 @@ describe.concurrent('per-phase rubric templates', () => {
     const assignment = await reviewerCaller.decision.getReviewAssignment({
       assignmentId: scenario.assignment.id,
     });
-    expect(assignment.assignment.formSchema).toBeNull();
+    expect(assignment.reviewFormSchema).toBeNull();
 
     const adminCaller = await createAuthenticatedCaller(
       context.defaultReviewer.email,

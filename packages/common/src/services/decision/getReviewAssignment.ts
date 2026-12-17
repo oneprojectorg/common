@@ -85,7 +85,6 @@ export async function getReviewAssignment({
   return reviewAssignmentExtendedSchema.parse({
     assignment: {
       ...assignment,
-      formSchema: reviewFormSchema,
       proposal: {
         ...proposalSnapshot,
         ...relationshipInfo,
@@ -95,6 +94,7 @@ export async function getReviewAssignment({
         htmlContent,
       },
     },
+    reviewFormSchema,
     review,
     revisionRequest,
     canEditReview: canEditSubmittedReview({ assignment, instance, review }),

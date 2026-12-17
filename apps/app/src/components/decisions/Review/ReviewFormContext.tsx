@@ -143,13 +143,13 @@ function ReviewFormProviderInner({
   );
 
   const {
+    reviewFormSchema,
     review,
     revisionRequest,
     assignment,
     canEditReview,
     isReviewOutOfDate,
   } = reviewAssignment;
-  const reviewFormSchema = assignment.formSchema;
 
   if (!reviewFormSchema) {
     throw new Error(
