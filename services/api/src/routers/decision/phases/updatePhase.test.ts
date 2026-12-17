@@ -287,7 +287,7 @@ describe.concurrent('updatePhase', () => {
           ],
         },
       }),
-    ).rejects.toThrow(/field "Title" is longer than 500 characters/);
+    ).rejects.toThrow(/field \\?"Title\\?" is longer than 500 characters/);
     await expect(
       adminCaller.decision.updatePhase({
         phaseId: phase.id,
@@ -302,7 +302,7 @@ describe.concurrent('updatePhase', () => {
           ],
         },
       }),
-    ).rejects.toThrow(/field "Title" is longer than 250 characters/);
+    ).rejects.toThrow(/field \\?"Title\\?" is longer than 250 characters/);
     await expectPhase(phase, UNCHANGED);
 
     await adminCaller.decision.updatePhase({
