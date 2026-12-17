@@ -62,8 +62,40 @@ export const acceptProfileInvite = async ({
 
   if (existingMembership) {
     // Clears a member's stale pending invite; their current role is kept.
+    // A member who is anonymous here was invited like a newcomer, so the
+    // invite's role is theirs to accept.
+    const isAnonymousMember = Boolean(
+      await db.query.processPseudonyms.findFirst({
+        where: {
+          profileId: invite.profileId,
+          authUserId: user.id,
+          isAnonymous: true,
+        },
+        columns: { id: true },
+      }),
+    );
+    const heldRoleIds = isAnonymousMember
+      ? (
+          await db.query.profileUserToAccessRoles.findMany({
+            where: { profileUserId: existingMembership.id },
+            columns: { accessRoleId: true },
+          })
+        ).map((row) => row.accessRoleId)
+      : [];
+
     const phaseProfileIds = await db.transaction(async (tx) => {
       await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
+
+      if (
+        isAnonymousMember &&
+        !(invite.accessRoleId && heldRoleIds.includes(invite.accessRoleId))
+      ) {
+        await grantInviteAccess({
+          tx,
+          profileUserId: existingMembership.id,
+          invite,
+        });
+      }
 
       return invite.profile.type === EntityType.DECISION
         ? acceptPhaseInvites({
@@ -76,7 +108,10 @@ export const acceptProfileInvite = async ({
         : [];
     });
     await Promise.all(
-      phaseProfileIds.map((profileId) =>
+      [
+        ...phaseProfileIds,
+        ...(isAnonymousMember ? [invite.profileId] : []),
+      ].map((profileId) =>
         invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
       ),
     );

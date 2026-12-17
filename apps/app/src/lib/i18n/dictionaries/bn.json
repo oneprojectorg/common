@@ -2473,7 +2473,6 @@
       "adminAddHint": "মানুষ বেছে নিন বা ইমেইল ঠিকানা লিখুন, তারপর তাদের অ্যাডমিন করতে যোগ করুন বেছে নিন।",
       "inviteSent": "<bdi>{email}</bdi>-এ আমন্ত্রণ পাঠানো হয়েছে।",
       "inviteFailed": "<bdi>{email}</bdi>-কে আমন্ত্রণ জানানো যায়নি।",
-      "inviteAnonymousParticipant": "<bdi>{email}</bdi> এই প্রক্রিয়ায় বেনামে অংশ নিচ্ছেন। নাম দেখানোর পরে তিনি অ্যাডমিন হতে পারবেন।",
       "inviteMovedToAdmin": "আমন্ত্রণ গ্রহণ করলে <bdi>{email}</bdi> একজন অ্যাডমিন হবেন।",
       "queuedInviteMovedToAdmin": "আমন্ত্রণ গ্রহণ করলে <bdi>{email}</bdi> একজন অ্যাডমিন হবেন। প্রক্রিয়াটি প্রকাশিত হলে আমন্ত্রণটি পাঠানো হবে।",
       "adminAddFailed": "<bdi>{name}</bdi>-কে অ্যাডমিন করা যায়নি।",

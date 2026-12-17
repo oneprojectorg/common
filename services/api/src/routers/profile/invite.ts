@@ -32,7 +32,6 @@ const outputSchema = z.object({
       z.object({
         email: z.string(),
         reason: z.string(),
-        code: z.enum(['anonymousParticipant']).optional(),
       }),
     ),
     existingUserAuthIds: z.array(z.string()),

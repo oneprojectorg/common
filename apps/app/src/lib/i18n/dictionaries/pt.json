@@ -2473,7 +2473,6 @@
       "adminAddHint": "Escolha pessoas ou digite e-mails e depois selecione Adicionar para torná-las administradoras.",
       "inviteSent": "Convite enviado para <bdi>{email}</bdi>.",
       "inviteFailed": "Não foi possível convidar <bdi>{email}</bdi>.",
-      "inviteAnonymousParticipant": "<bdi>{email}</bdi> participa anonimamente neste processo. Poderá ser administrador depois de mostrar o seu nome.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> será administrador ao aceitar o convite.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> será administrador ao aceitar o convite, que será enviado quando o processo for publicado.",
       "adminAddFailed": "Não foi possível tornar <bdi>{name}</bdi> administrador.",

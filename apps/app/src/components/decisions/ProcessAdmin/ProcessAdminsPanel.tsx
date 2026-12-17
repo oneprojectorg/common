@@ -241,18 +241,7 @@ function AdminsList({
             profileId,
             invitations: [{ email: action.email, roleId }],
           });
-          if (
-            result.details.failed.some(
-              (failure) => failure.code === 'anonymousParticipant',
-            )
-          ) {
-            toast.error(
-              t.rich('inviteAnonymousParticipant', {
-                email: option.email,
-                bdi,
-              }),
-            );
-          } else if (result.details.failed.length > 0) {
+          if (result.details.failed.length > 0) {
             toast.error(t.rich('inviteFailed', { email: option.email, bdi }));
           } else {
             toast.success(t.rich('inviteSent', { email: option.email, bdi }));

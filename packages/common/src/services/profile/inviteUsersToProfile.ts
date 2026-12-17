@@ -37,11 +37,7 @@ type InviteUsersToProfileResult = {
   processId: string | null;
   details: {
     successful: string[];
-    failed: {
-      email: string;
-      reason: string;
-      code?: 'anonymousParticipant';
-    }[];
+    failed: { email: string; reason: string }[];
     existingUserAuthIds: string[];
   };
 };
@@ -440,19 +436,17 @@ export const createProfileInvites = async ({
     }
 
     // If existing user, check if already a member
+    // A member who is anonymous here gets an ordinary invitation, so the
+    // response cannot tell an inviter which emails are anonymous.
     if (
       existingUser &&
-      existingProfileUserAuthIds.has(existingUser.authUserId)
+      existingProfileUserAuthIds.has(existingUser.authUserId) &&
+      !anonymousMemberAuthIds.has(existingUser.authUserId)
     ) {
-      results.failed.push(
-        anonymousMemberAuthIds.has(existingUser.authUserId)
-          ? {
-              email,
-              reason: 'User takes part anonymously in this process',
-              code: 'anonymousParticipant',
-            }
-          : { email, reason: 'User is already a member of this profile' },
-      );
+      results.failed.push({
+        email,
+        reason: 'User is already a member of this profile',
+      });
       continue;
     }
 

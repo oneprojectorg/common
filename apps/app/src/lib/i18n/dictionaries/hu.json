@@ -2473,7 +2473,6 @@
       "adminAddHint": "Válasszon embereket, vagy írjon be e-mail-címeket, majd válassza a Hozzáadás lehetőséget, hogy adminisztrátorok legyenek.",
       "inviteSent": "Meghívó elküldve ide: <bdi>{email}</bdi>.",
       "inviteFailed": "Nem sikerült meghívni: <bdi>{email}</bdi>.",
-      "inviteAnonymousParticipant": "<bdi>{email}</bdi> névtelenül vesz részt ebben a folyamatban. Akkor lehet adminisztrátor, ha megjeleníti a nevét.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> a meghívó elfogadásával adminisztrátor lesz.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> a meghívó elfogadásával adminisztrátor lesz. A meghívót a folyamat közzétételekor küldjük el.",
       "adminAddFailed": "Nem sikerült adminisztrátorrá tenni: <bdi>{name}</bdi>.",
