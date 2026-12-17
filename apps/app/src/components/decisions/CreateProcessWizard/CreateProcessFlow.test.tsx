@@ -137,6 +137,7 @@ describe('CreateProcessFlow', () => {
           { kind: 'submissions', name: 'Submissions' },
           { kind: 'results', name: 'Results' },
         ],
+        proposalTitleLabel: 'Submission name',
       }),
     );
   });

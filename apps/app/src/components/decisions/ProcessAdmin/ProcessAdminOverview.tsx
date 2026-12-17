@@ -232,7 +232,7 @@ function ProcessAdminPhaseRail({
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'developPlaceholder'
 > & {
-  instance: Pick<ProcessInstance, 'id'>;
+  instance: Pick<ProcessInstance, 'id' | 'instanceData'>;
   isOpen: boolean;
   status: ProcessAdminStatus;
   canManage: boolean;

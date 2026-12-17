@@ -1,6 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
+import { getProcessNoun } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
@@ -55,6 +56,15 @@ export function CreateProcessFlow({
                 },
                 { kind: 'results', name: tPhaseKind('addPhaseKindResults') },
               ],
+        proposalTitleLabel: tPhaseKind('titleFieldDefault', {
+          noun: getProcessNoun({
+            type: draft.type,
+            hasDevelopment: draft.phases.some(
+              (phase) => phase.kind === 'develop',
+            ),
+            stage: 'intake',
+          }),
+        }),
       }),
     // Hook-level, so leaving the page mid-request still lands on the process.
     onSuccess: (decisionProfile) => {
