@@ -92,13 +92,7 @@ export const PromoteOnboardingFlow = ({
   }
 
   return (
-    <APIErrorBoundary
-      fallbacks={{
-        401: () => renderSteps(null),
-        403: () => renderSteps(null),
-        404: () => renderSteps(null),
-      }}
-    >
+    <APIErrorBoundary fallbacks={{ default: () => renderSteps(null) }}>
       <Suspense fallback={<Spinner className="size-6" />}>
         {decisionRef.kind === 'slug' ? (
           <SlugAnonymityGate
