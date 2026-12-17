@@ -180,7 +180,7 @@ export async function getReviewedProposalVersion({
             {
               id: proposal.id,
               proposalData,
-              proposalTemplate: formSchema,
+              formSchema,
               collaborationDocVersionId: proposalData.collaborationDocVersionId,
             },
           ],

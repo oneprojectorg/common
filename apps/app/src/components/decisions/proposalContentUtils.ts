@@ -24,11 +24,11 @@ const TEXT_FORMATS = new Set<XFormat>(['short-text', 'long-text']);
  * and `long-text` fragments are included in the preview.
  *
  * @param documentContent - The document content from the proposal
- * @param proposalTemplate - The proposal template schema (carries `x-format` per field)
+ * @param formSchema - The proposal template schema (carries `x-format` per field)
  */
 export function getProposalContentPreview(
   documentContent: DocumentContent | undefined,
-  proposalTemplate: FormJsonSchema | undefined,
+  formSchema: FormJsonSchema | undefined,
 ): string | null {
   if (!documentContent) {
     return null;
@@ -45,7 +45,7 @@ export function getProposalContentPreview(
 
       // Only include text fields in the preview. Scalar value fields
       // (dropdown, money) are rendered by their own card components.
-      const format = proposalTemplate?.properties?.[key]?.['x-format'];
+      const format = formSchema?.properties?.[key]?.['x-format'];
       if (format && !TEXT_FORMATS.has(format)) {
         continue;
       }
@@ -105,8 +105,8 @@ export function resolveProposalSystemFields(
 ) {
   const fallback = parseProposalData(proposal.proposalData);
 
-  const template = proposal.formSchema;
-  if (proposal.documentContent?.type !== 'json' || !template) {
+  const formSchema = proposal.formSchema;
+  if (proposal.documentContent?.type !== 'json' || !formSchema) {
     return fallback;
   }
 
@@ -132,7 +132,7 @@ export function resolveProposalSystemFields(
     }
   }
 
-  const resolved = assembleProposalData(template, fragmentTexts);
+  const resolved = assembleProposalData(formSchema, fragmentTexts);
 
   return {
     ...fallback,

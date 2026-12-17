@@ -405,7 +405,7 @@ const assertFormSchemasValid = (
 };
 
 const assertProposalFormValid = (formSchema: ProposalFormInput): void => {
-  assertPhaseSchemasCompile({ proposalTemplate: formSchema.schema });
+  assertPhaseSchemasCompile({ proposalFormSchema: formSchema.schema });
 
   const { properties, required } = formSchema.schema;
   if (

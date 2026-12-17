@@ -56,7 +56,7 @@ export async function getReviewAssignment({
           {
             id: proposalSnapshot.id,
             proposalData: proposalSnapshot.proposalData,
-            proposalTemplate: proposalFormSchema,
+            formSchema: proposalFormSchema,
             collaborationDocVersionId:
               proposalSnapshot.proposalData.collaborationDocVersionId,
           },

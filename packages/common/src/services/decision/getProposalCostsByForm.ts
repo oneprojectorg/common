@@ -38,12 +38,12 @@ export async function getProposalCostsByForm({
 
   const costs = await Promise.all(
     [...byForm].map(async ([formSchemaId, group]) => {
-      const proposalTemplate = await resolveProposalFormSchema(
+      const formSchema = await resolveProposalFormSchema(
         instanceData,
         processId,
         formSchemaId,
       );
-      const unit = getFieldUnit(proposalTemplate?.properties?.[voterCostField]);
+      const unit = getFieldUnit(formSchema?.properties?.[voterCostField]);
 
       if (!unit) {
         return group.map(({ id }): [string, ProposalCost] => [
@@ -54,7 +54,7 @@ export async function getProposalCostsByForm({
 
       const amounts = await getProposalCosts({
         proposals: group,
-        proposalTemplate,
+        formSchema,
         voterCostField,
         unit,
         unreadable,

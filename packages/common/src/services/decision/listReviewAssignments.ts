@@ -344,7 +344,7 @@ export async function listAssignmentsForReviewer({
   const hasMore = rows.length > limit;
   const assignments = hasMore ? rows.slice(0, limit) : rows;
 
-  const templateFor = await resolveProposalFormSchemas({
+  const proposalFormSchemaFor = await resolveProposalFormSchemas({
     proposals: assignments.map((assignment) => assignment.proposal),
     instance,
   });
@@ -352,7 +352,7 @@ export async function listAssignmentsForReviewer({
   const docContentInputs: Array<{
     id: string;
     proposalData: unknown;
-    proposalTemplate: ReturnType<typeof templateFor>;
+    formSchema: ReturnType<typeof proposalFormSchemaFor>;
     collaborationDocVersionId?: number;
   }> = [];
 
@@ -362,7 +362,7 @@ export async function listAssignmentsForReviewer({
     docContentInputs.push({
       id: proposalSnapshot.id,
       proposalData: proposalSnapshot.proposalData,
-      proposalTemplate: templateFor(proposalSnapshot.id),
+      formSchema: proposalFormSchemaFor(proposalSnapshot.id),
       collaborationDocVersionId:
         proposalSnapshot.proposalData.collaborationDocVersionId,
     });
@@ -399,7 +399,7 @@ export async function listAssignmentsForReviewer({
         ...assignment,
         proposal: {
           ...proposalSnapshot,
-          formSchema: templateFor(proposalSnapshot.id),
+          formSchema: proposalFormSchemaFor(proposalSnapshot.id),
           documentContent,
           htmlContent,
         },

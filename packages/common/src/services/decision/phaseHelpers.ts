@@ -220,16 +220,16 @@ export const resolveTransitionPhaseRowIds = <
 
 export const assertPhaseSchemasCompile = ({
   reviewFormSchema,
-  proposalTemplate,
+  proposalFormSchema,
   settingsSchema,
 }: Pick<PhaseData, 'reviewFormSchema' | 'settingsSchema'> & {
-  proposalTemplate?: FormJsonSchema;
+  proposalFormSchema?: FormJsonSchema;
 }): void => {
   if (reviewFormSchema) {
     schemaValidator.validateJsonSchema(reviewFormSchema);
   }
-  if (proposalTemplate) {
-    schemaValidator.validateJsonSchema(proposalTemplate);
+  if (proposalFormSchema) {
+    schemaValidator.validateJsonSchema(proposalFormSchema);
   }
   if (settingsSchema) {
     const { ui: _ui, ...schema } = settingsSchema;

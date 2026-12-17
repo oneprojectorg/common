@@ -117,7 +117,7 @@ export function ProposalPreview({
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
 
-  const proposalTemplate = proposal.formSchema ?? null;
+  const formSchema = proposal.formSchema ?? null;
 
   const isDraft = proposal.status === ProposalStatus.DRAFT;
   // Draft has its own banner above, so don't also badge it as hidden.
@@ -213,7 +213,7 @@ export function ProposalPreview({
                               allocated: selection.allocated,
                               budget,
                               processCurrency:
-                                getTemplateBudgetCurrency(proposalTemplate),
+                                getTemplateBudgetCurrency(formSchema),
                             })
                           : budget
                       }
@@ -290,9 +290,9 @@ export function ProposalPreview({
           <DocumentNotAvailable className="py-4" />
         ) : legacyHtml ? (
           <ProposalHtmlContent html={legacyHtml} />
-        ) : htmlContent && proposalTemplate ? (
+        ) : htmlContent && formSchema ? (
           <ProposalContentRenderer
-            proposalTemplate={proposalTemplate}
+            formSchema={formSchema}
             htmlContent={htmlContent}
             location={proposal.proposalData?.location}
             translatedMeta={translatedMeta}

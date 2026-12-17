@@ -32,7 +32,7 @@ import {
 export interface VoterBudgetSource {
   processInstanceId: string;
   phases: Pick<DecisionPhase, 'phaseId' | 'rules'>[];
-  instanceTemplate: Record<string, unknown> | undefined;
+  instanceFormSchema: Record<string, unknown> | undefined;
 }
 
 type VoterBudgetFieldProps = {
@@ -229,16 +229,16 @@ const METHOD_COPY = {
 >;
 
 function PricedVoterBudgetFieldSuspense({
-  budgetSource: { processInstanceId, phases, instanceTemplate },
+  budgetSource: { processInstanceId, phases, instanceFormSchema },
   ...props
 }: VoterBudgetFieldProps & { budgetSource: VoterBudgetSource }) {
   const t = useTranslations('decisions.processAdmin');
   const forms = usePhaseProposalForms({ processInstanceId, phases });
   const voterCostField = getVoterCostField({ rules: props.rules });
   const unit = getVoterBudgetUnit({
-    templates: [
+    formSchemas: [
       ...phases.map(({ phaseId }) => forms.get(phaseId)).reverse(),
-      readFormJsonSchema({ proposalTemplate: instanceTemplate }),
+      readFormJsonSchema({ proposalTemplate: instanceFormSchema }),
     ],
     voterCostField,
   });

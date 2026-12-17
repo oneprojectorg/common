@@ -7,16 +7,14 @@ import type { FormJsonSchema } from './types';
  * When no template is provided, falls back to `['default']` for backward
  * compatibility with legacy single-fragment documents.
  */
-export function getProposalFragmentNames(
-  proposalTemplate: FormJsonSchema,
-): string[] {
-  const properties = proposalTemplate.properties;
+export function getProposalFragmentNames(formSchema: FormJsonSchema): string[] {
+  const properties = formSchema.properties;
 
   if (!properties || Object.keys(properties).length === 0) {
     return ['default'];
   }
 
-  const { all } = getFormSchemaFieldOrder(proposalTemplate);
+  const { all } = getFormSchemaFieldOrder(formSchema);
   const fragments: string[] = [];
 
   for (const key of all) {

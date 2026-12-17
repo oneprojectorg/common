@@ -58,14 +58,14 @@ export async function getProposalCosts(
 /** As {@link getProposalCosts}, but hands back each pricing error instead of throwing it. */
 export async function priceProposals({
   proposals,
-  proposalTemplate,
+  formSchema,
   voterCostField,
   unit,
   unreadable = 'throw',
   otherUnit = 'free',
 }: {
   proposals: Array<{ id: string; proposalData: unknown }>;
-  proposalTemplate: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
   voterCostField: string;
   unit: AmountUnit;
   unreadable?: 'throw' | 'null';
@@ -79,7 +79,7 @@ export async function priceProposals({
     proposals.map(({ id, proposalData }) => ({
       id,
       proposalData,
-      proposalTemplate,
+      formSchema,
     })),
     { onFetchError: 'unavailable' },
   );
@@ -105,7 +105,7 @@ export async function priceProposals({
         documentContent?.type === 'json'
           ? resolveDocumentFieldValues({
               fragments: documentContent.fragments,
-              proposalTemplate,
+              formSchema,
               keys: [voterCostField],
             })[voterCostField]
           : parseProposalData(proposalData)[voterCostField];

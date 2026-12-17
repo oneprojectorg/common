@@ -261,15 +261,15 @@ describe('getUpdatedInstanceData', () => {
   });
 
   it('replaces the proposal template wholesale', () => {
-    const proposalTemplate = { type: 'object', properties: {} };
+    const formSchema = { type: 'object', properties: {} };
 
     const result = getUpdatedInstanceData({
       existing: existing(),
       existingPhases: existing().phases,
-      update: { proposalTemplate },
+      update: { proposalTemplate: formSchema },
     });
 
-    expect(result.instanceData?.proposalTemplate).toBe(proposalTemplate);
+    expect(result.instanceData?.proposalTemplate).toBe(formSchema);
     expect(result.phaseEndDateChanges).toEqual([]);
   });
 });

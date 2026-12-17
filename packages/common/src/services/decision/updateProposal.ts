@@ -116,18 +116,18 @@ export const updateProposal = async ({
   // Validate proposal data against template schema when updating non-draft proposals.
   // Drafts are inherently incomplete — validation is enforced on submission.
   if (data.proposalData && existingProposal.status !== ProposalStatus.DRAFT) {
-    const proposalTemplate = await resolveProposalFormSchema(
+    const formSchema = await resolveProposalFormSchema(
       processInstance.instanceData,
       processInstance.processId,
       existingProposal.formSchemaId,
     );
 
-    if (proposalTemplate) {
+    if (formSchema) {
       if (!processInstance.profileId) {
         throw new NotFoundError('Decision profile');
       }
       await validateProposalAgainstTemplate(
-        proposalTemplate,
+        formSchema,
         data.proposalData,
         data.title ?? existingProposal.profile.name,
         { profileId: processInstance.profileId },
@@ -249,13 +249,13 @@ export const updateProposal = async ({
     const priorData = parseProposalData(existingProposal.proposalData);
     const priorVersionId = priorData.collaborationDocVersionId;
     if (priorVersionId !== undefined && priorData.collaborationDocId) {
-      const proposalTemplate = await resolveProposalFormSchema(
+      const formSchema = await resolveProposalFormSchema(
         processInstance.instanceData,
         processInstance.processId,
         existingProposal.formSchemaId,
       );
-      const fragmentNames = proposalTemplate
-        ? getProposalFragmentNames(proposalTemplate)
+      const fragmentNames = formSchema
+        ? getProposalFragmentNames(formSchema)
         : ['default'];
       waitUntil(
         invalidateCachedDocumentFragments({

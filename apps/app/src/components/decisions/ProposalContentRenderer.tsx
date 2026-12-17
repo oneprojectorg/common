@@ -16,7 +16,7 @@ import { LocationMapView } from './location/LocationMapView';
 
 interface ProposalContentRendererProps {
   /** The proposal template schema (from processSchema or instanceData). */
-  proposalTemplate: FormJsonSchema;
+  formSchema: FormJsonSchema;
   /** Pre-rendered HTML per fragment key (from getProposal). */
   htmlContent?: Record<string, string>;
   /** Structured location value, rendered as a read-only map for location fields. */
@@ -37,17 +37,17 @@ interface ProposalContentRendererProps {
  * — they are rendered by the parent layout (e.g. ProposalView header).
  */
 export function ProposalContentRenderer({
-  proposalTemplate,
+  formSchema,
   htmlContent,
   location,
   translatedMeta,
 }: ProposalContentRendererProps) {
   const dynamicFields = useMemo(() => {
-    if (!proposalTemplate) {
+    if (!formSchema) {
       return [];
     }
-    return compileProposalSchema(proposalTemplate).filter((f) => !f.isSystem);
-  }, [proposalTemplate]);
+    return compileProposalSchema(formSchema).filter((f) => !f.isSystem);
+  }, [formSchema]);
 
   if (dynamicFields.length === 0) {
     return null;

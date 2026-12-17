@@ -84,13 +84,13 @@ export async function withBoundaryCategoryLabel(
  * validates. Scoped to the proposal's decision profile.
  */
 export async function fillCategoryFromBoundary(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   data: Record<string, unknown>,
   { profileId }: { profileId: string },
 ): Promise<Record<string, unknown>> {
-  const categorySchema = template.properties?.category;
+  const categorySchema = formSchema.properties?.category;
 
-  if (!templateCollectsLocation(template) || !categorySchema) {
+  if (!templateCollectsLocation(formSchema) || !categorySchema) {
     return data;
   }
 

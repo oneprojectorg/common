@@ -43,19 +43,19 @@ const toTipTapDoc = (content: unknown[]): JSONContent => ({
  */
 export function resolveDocumentFieldValues({
   fragments,
-  proposalTemplate,
+  formSchema,
   keys,
 }: {
   fragments: TipTapFragmentResponse;
-  proposalTemplate: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
   keys: Iterable<string>;
 }): Record<string, unknown> {
-  if (!proposalTemplate) {
+  if (!formSchema) {
     return {};
   }
 
   return assembleProposalData(
-    proposalTemplate,
+    formSchema,
     getDocumentFieldTexts({ fragments, keys }),
   );
 }
@@ -152,10 +152,10 @@ export interface ProposalListPreview {
  */
 export function collectProposalBodyDoc({
   fragments,
-  proposalTemplate,
+  formSchema,
 }: {
   fragments: TipTapFragmentResponse;
-  proposalTemplate: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
 }): JSONContent | null {
   const textContent: unknown[] = [];
 
@@ -164,7 +164,7 @@ export function collectProposalBodyDoc({
       continue;
     }
 
-    const format = proposalTemplate?.properties?.[key]?.['x-format'];
+    const format = formSchema?.properties?.[key]?.['x-format'];
     if (format && !TEXT_FORMATS.has(format)) {
       continue;
     }
@@ -186,11 +186,11 @@ export function collectProposalBodyDoc({
  */
 export function buildProposalListPreview({
   documentContent,
-  proposalTemplate,
+  formSchema,
   existingBudget,
 }: {
   documentContent: ProposalDocumentContent | undefined;
-  proposalTemplate: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
   /**
    * The pre-merge snapshot budget, so a resolved override can preserve its
    * currency — omit only when the caller has no snapshot to preserve from.
@@ -214,7 +214,7 @@ export function buildProposalListPreview({
 
   const { fragments } = documentContent;
 
-  const bodyDoc = collectProposalBodyDoc({ fragments, proposalTemplate });
+  const bodyDoc = collectProposalBodyDoc({ fragments, formSchema });
 
   // Empty doc (e.g. unedited draft) — preview nothing, not an error. A
   // malformed fragment must not break the whole list (same try/catch parity
@@ -235,7 +235,7 @@ export function buildProposalListPreview({
 
   const resolved = resolveDocumentFieldValues({
     fragments,
-    proposalTemplate,
+    formSchema,
     keys: SYSTEM_FIELD_KEYS,
   });
 

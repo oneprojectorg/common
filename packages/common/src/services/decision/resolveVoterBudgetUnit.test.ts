@@ -57,15 +57,15 @@ async function setUp({
 
   const resolveUnit = ({
     phases,
-    instanceTemplate,
+    instanceFormSchema,
   }: {
     phases: PhaseInstanceData[];
-    instanceTemplate?: FormJsonSchema;
+    instanceFormSchema?: FormJsonSchema;
   }) =>
     resolveVoterBudgetUnit({
       instance: {
-        instanceData: instanceTemplate
-          ? { proposalTemplate: instanceTemplate }
+        instanceData: instanceFormSchema
+          ? { proposalTemplate: instanceFormSchema }
           : {},
         processId: null,
         phases,
@@ -93,7 +93,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         },
         { phaseId: 'voting', formSchemas: [{ id: usdForm, type: 'proposal' }] },
       ],
-      instanceTemplate: pointsTemplate,
+      instanceFormSchema: pointsTemplate,
     });
 
     expect(unit).toEqual(USD);
@@ -112,7 +112,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         { phaseId: 'review' },
         { phaseId: 'voting' },
       ],
-      instanceTemplate: pointsTemplate,
+      instanceFormSchema: pointsTemplate,
     });
 
     expect(unit).toEqual(USD);
@@ -137,7 +137,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         },
         { phaseId: 'voting' },
       ],
-      instanceTemplate: pointsTemplate,
+      instanceFormSchema: pointsTemplate,
     });
 
     expect(unit).toEqual(USD);
@@ -158,7 +158,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         storedPhase,
         { phaseId: 'voting' },
       ],
-      instanceTemplate: pointsTemplate,
+      instanceFormSchema: pointsTemplate,
     });
 
     expect(unit).toEqual(USD);
@@ -177,7 +177,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
           formSchemas: [{ id: usdForm, type: 'proposal' }],
         },
       ],
-      instanceTemplate: pointsTemplate,
+      instanceFormSchema: pointsTemplate,
     });
 
     expect(unit).toEqual(POINTS);
@@ -195,7 +195,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         },
         { phaseId: 'voting' },
       ],
-      instanceTemplate: pointsTemplate,
+      instanceFormSchema: pointsTemplate,
     });
 
     expect(unit).toEqual(POINTS);
@@ -213,7 +213,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
         },
         { phaseId: 'voting' },
       ],
-      instanceTemplate: unpricedTemplate,
+      instanceFormSchema: unpricedTemplate,
     });
 
     expect(unit).toBeUndefined();
@@ -231,7 +231,7 @@ describe.concurrent('resolveVoterBudgetUnit', () => {
           },
           { phaseId: 'voting' },
         ],
-        instanceTemplate: pointsTemplate,
+        instanceFormSchema: pointsTemplate,
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });

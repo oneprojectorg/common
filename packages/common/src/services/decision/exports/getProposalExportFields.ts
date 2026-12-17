@@ -99,22 +99,22 @@ export function getTemplateFieldKey(fieldKey: string): string | undefined {
 
 /** The proposal columns for a template, in file order. */
 export function getProposalExportFields(
-  proposalTemplate: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
 ): ProposalExportField[] {
-  const fixedFields = getProposalExportFixedFields([proposalTemplate]);
+  const fixedFields = getProposalExportFixedFields([formSchema]);
   const usedLabels = new Set<string>(fixedFields.map(({ label }) => label));
 
   return [
     ...fixedFields,
-    ...getCustomFields({ proposalTemplate, usedLabels }),
+    ...getCustomFields({ formSchema, usedLabels }),
     ...PROPOSAL_EXPORT_LINK_FIELDS,
   ];
 }
 
 export function getProposalExportFixedFields(
-  proposalTemplates: (FormJsonSchema | null | undefined)[],
+  formSchemas: (FormJsonSchema | null | undefined)[],
 ): ProposalExportField[] {
-  if (proposalTemplates.some(templateCollectsLocationNote)) {
+  if (formSchemas.some(templateCollectsLocationNote)) {
     return [...PROPOSAL_EXPORT_FIXED_FIELDS];
   }
   return PROPOSAL_EXPORT_FIXED_FIELDS.filter(
@@ -143,19 +143,19 @@ export function claimUniqueHeader({
 // Text fields get their own column too: `Description` joins them with no
 // separator. `location` is left out: Address, Latitude and Longitude hold it.
 function getCustomFields({
-  proposalTemplate,
+  formSchema,
   usedLabels,
 }: {
-  proposalTemplate: FormJsonSchema | null | undefined;
+  formSchema: FormJsonSchema | null | undefined;
   usedLabels: Set<string>;
 }): ProposalExportField[] {
-  if (!proposalTemplate?.properties) {
+  if (!formSchema?.properties) {
     return [];
   }
 
-  const properties = proposalTemplate.properties;
+  const properties = formSchema.properties;
 
-  return getFormSchemaFieldOrder(proposalTemplate)
+  return getFormSchemaFieldOrder(formSchema)
     .customKeys.filter((key) => key !== 'location')
     .map((key) => ({
       key: toCustomFieldKey(key),

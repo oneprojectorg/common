@@ -86,7 +86,7 @@ function ResultsPageLegacy({
       profileSlug={profileSlug}
       display={display}
       instance={instance}
-      proposalTemplate={null}
+      formSchema={null}
       isLegacy
     />
   );
@@ -136,7 +136,7 @@ export function ResultsPage({
       decisionSlug={decisionSlug}
       display={display}
       instance={instance}
-      proposalTemplate={formSchema?.schema ?? null}
+      formSchema={formSchema?.schema ?? null}
       pinOffset={pinOffset}
     />
   );
@@ -148,7 +148,7 @@ function ResultsPageContent({
   decisionSlug,
   display,
   instance,
-  proposalTemplate,
+  formSchema,
   isLegacy = false,
   pinOffset,
 }: {
@@ -157,7 +157,7 @@ function ResultsPageContent({
   decisionSlug?: string;
   display: ResultsDisplay;
   instance: ResultsPageInstance;
-  proposalTemplate: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
   isLegacy?: boolean;
   pinOffset?: number;
 }) {
@@ -199,7 +199,7 @@ function ResultsPageContent({
   });
 
   const heroImagePath = instance.instanceData?.overview?.heroImage;
-  const processCurrency = getTemplateBudgetCurrency(proposalTemplate);
+  const processCurrency = getTemplateBudgetCurrency(formSchema);
   const hasHeroImage = Boolean(heroImagePath);
 
   return (

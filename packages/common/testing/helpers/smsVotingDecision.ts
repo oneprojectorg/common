@@ -51,7 +51,7 @@ const votingSchema = (
   ],
 });
 
-const proposalTemplate = {
+const formSchema = {
   type: 'object',
   required: ['title'],
   'x-field-order': ['title', 'budget'],
@@ -91,7 +91,7 @@ export const seedVotingDecision = async ({
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
     processSchema: votingSchema(name ?? 'SMS ballot writes', voting),
-    proposalTemplate,
+    proposalTemplate: formSchema,
     ...(name === undefined ? {} : { processName: name, instanceName: name }),
   });
   const instanceId = setup.instance.instance.id;

@@ -120,7 +120,7 @@ async function getSubmittableDraftIds({
     throw new NotFoundError('Process instance', processInstanceId);
   }
   const { profileId } = instance;
-  const templateOf = await resolveProposalFormSchemas({
+  const formSchemaOf = await resolveProposalFormSchemas({
     proposals: drafts,
     instance,
   });
@@ -131,7 +131,7 @@ async function getSubmittableDraftIds({
       try {
         await assertProposalSubmittable({
           proposal,
-          proposalTemplate: templateOf(proposal.id),
+          formSchema: formSchemaOf(proposal.id),
           instance: { profileId },
         });
         return proposal.id;

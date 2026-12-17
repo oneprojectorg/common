@@ -266,7 +266,7 @@ describe('getVoterBudgetUnit', () => {
   it('takes the unit of the first template that prices the field', () => {
     expect(
       getVoterBudgetUnit({
-        templates: [priced(money('EUR')), priced(money('USD'))],
+        formSchemas: [priced(money('EUR')), priced(money('USD'))],
         voterCostField: 'budget',
       }),
     ).toEqual({ kind: 'currency', code: 'EUR' });
@@ -275,7 +275,7 @@ describe('getVoterBudgetUnit', () => {
   it('skips missing templates and fields with no unit', () => {
     expect(
       getVoterBudgetUnit({
-        templates: [
+        formSchemas: [
           undefined,
           null,
           priced({ type: 'string' }),
@@ -292,7 +292,7 @@ describe('getVoterBudgetUnit', () => {
   it('returns undefined when no template prices the field', () => {
     expect(
       getVoterBudgetUnit({
-        templates: [priced(undefined), priced({ type: 'string' })],
+        formSchemas: [priced(undefined), priced({ type: 'string' })],
         voterCostField: 'budget',
       }),
     ).toBeUndefined();

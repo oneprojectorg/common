@@ -87,12 +87,12 @@ export const insertCollectingPhaseForm = async ({
   tx,
   processInstanceId,
   phase,
-  template,
+  formSchema,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phase: Pick<PhaseInstanceData, 'rules' | 'formSchemas'>;
-  template: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
 }): Promise<string | undefined> => {
   if (
     getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null ||
@@ -105,7 +105,7 @@ export const insertCollectingPhaseForm = async ({
     tx,
     processInstanceId,
     type: 'proposal',
-    schema: template ?? DEFAULT_PROPOSAL_FORM,
+    schema: formSchema ?? DEFAULT_PROPOSAL_FORM,
   });
 };
 
@@ -135,7 +135,7 @@ export const attachPhaseForms = async ({
   phases: readonly PhaseInstanceData[];
   // Omitted, no phase gets a proposal form row.
   proposalForms?: ProposalFormOptions & {
-    instanceTemplate: FormJsonSchema | null;
+    instanceFormSchema: FormJsonSchema | null;
   };
   instanceRubric?: FormJsonSchema;
 }): Promise<PhaseInstanceData[]> => {
@@ -151,7 +151,7 @@ export const attachPhaseForms = async ({
             processInstanceId,
             phase,
             form: proposalForms.formByPhaseId?.get(phase.phaseId),
-            instanceTemplate: proposalForms.instanceTemplate,
+            instanceFormSchema: proposalForms.instanceFormSchema,
           })
         : undefined;
     const reviewFormSchemaId = await insertPhaseRubricForm({
@@ -238,13 +238,13 @@ const insertProposalForm = async ({
   processInstanceId,
   phase,
   form,
-  instanceTemplate,
+  instanceFormSchema,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phase: PhaseInstanceData;
   form?: CopiedForm;
-  instanceTemplate: FormJsonSchema | null;
+  instanceFormSchema: FormJsonSchema | null;
 }): Promise<string | undefined> =>
   form
     ? insertFormSchema({
@@ -258,5 +258,5 @@ const insertProposalForm = async ({
         tx,
         processInstanceId,
         phase,
-        template: instanceTemplate,
+        formSchema: instanceFormSchema,
       });

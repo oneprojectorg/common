@@ -177,35 +177,37 @@ function asSchema(def: unknown): FormJsonSchema | undefined {
   return undefined;
 }
 
-export function getFieldOrder(template: FormJsonSchema): string[] {
-  return getPropertyOrder(template);
+export function getFieldOrder(formSchema: FormJsonSchema): string[] {
+  return getPropertyOrder(formSchema);
 }
 
 export function getFieldSchema(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): FormJsonSchema | undefined {
   // Use asSchema to handle legacy schemas where properties may not match
   // the XFormatPropertySchema type exactly.
-  const props = template.properties;
+  const props = formSchema.properties;
   if (!props) {
     return undefined;
   }
   return asSchema(props[fieldId]);
 }
 
-export function hasBudgetField(template: FormJsonSchema | undefined): boolean {
+export function hasBudgetField(
+  formSchema: FormJsonSchema | undefined,
+): boolean {
   return (
-    template !== undefined &&
-    getFieldSchema(template, BUDGET_FIELD_KEY) !== undefined
+    formSchema !== undefined &&
+    getFieldSchema(formSchema, BUDGET_FIELD_KEY) !== undefined
   );
 }
 
 export function getFieldType(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): FieldType | undefined {
-  const schema = getFieldSchema(template, fieldId);
+  const schema = getFieldSchema(formSchema, fieldId);
   if (!schema) {
     return undefined;
   }
@@ -217,31 +219,31 @@ export function getFieldType(
 }
 
 export function getFieldLabel(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): string {
-  return getPropertyLabel(template, fieldId);
+  return getPropertyLabel(formSchema, fieldId);
 }
 
 export function getFieldDescription(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): string | undefined {
-  return getPropertyDescription(template, fieldId);
+  return getPropertyDescription(formSchema, fieldId);
 }
 
 export function isFieldRequired(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): boolean {
-  return isPropertyRequired(template, fieldId);
+  return isPropertyRequired(formSchema, fieldId);
 }
 
 export function getFieldOptions(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): { id: string; value: string }[] {
-  const schema = getFieldSchema(template, fieldId);
+  const schema = getFieldSchema(formSchema, fieldId);
   if (!schema) {
     return [];
   }
@@ -258,26 +260,26 @@ export function getFieldOptions(
 export { schemaHasOptions };
 
 export function getFieldMin(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): number | undefined {
-  const schema = getFieldSchema(template, fieldId);
+  const schema = getFieldSchema(formSchema, fieldId);
   return schema?.minimum;
 }
 
 export function getFieldMax(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): number | undefined {
-  const schema = getFieldSchema(template, fieldId);
+  const schema = getFieldSchema(formSchema, fieldId);
   return schema?.maximum;
 }
 
 export function getFieldIsCurrency(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): boolean {
-  const schema = getFieldSchema(template, fieldId);
+  const schema = getFieldSchema(formSchema, fieldId);
   return schema?.['x-format'] === 'money';
 }
 
@@ -286,10 +288,10 @@ export function getFieldIsCurrency(
 // ---------------------------------------------------------------------------
 
 export function getField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): FieldView | undefined {
-  const fieldType = getFieldType(template, fieldId);
+  const fieldType = getFieldType(formSchema, fieldId);
   if (!fieldType) {
     return undefined;
   }
@@ -297,64 +299,66 @@ export function getField(
   return {
     id: fieldId,
     fieldType,
-    label: getFieldLabel(template, fieldId),
-    description: getFieldDescription(template, fieldId),
-    required: isFieldRequired(template, fieldId),
-    options: getFieldOptions(template, fieldId),
-    min: getFieldMin(template, fieldId),
-    max: getFieldMax(template, fieldId),
-    maxLength: getFieldSchema(template, fieldId)?.maxLength,
-    isCurrency: getFieldIsCurrency(template, fieldId),
-    isMultipleChoice: getFieldSchema(template, fieldId)?.type === 'array',
+    label: getFieldLabel(formSchema, fieldId),
+    description: getFieldDescription(formSchema, fieldId),
+    required: isFieldRequired(formSchema, fieldId),
+    options: getFieldOptions(formSchema, fieldId),
+    min: getFieldMin(formSchema, fieldId),
+    max: getFieldMax(formSchema, fieldId),
+    maxLength: getFieldSchema(formSchema, fieldId)?.maxLength,
+    isCurrency: getFieldIsCurrency(formSchema, fieldId),
+    isMultipleChoice: getFieldSchema(formSchema, fieldId)?.type === 'array',
   };
 }
 
 /** The fields an admin edits: every field except the fixed title, category and budget. */
-export function getEditableFields(template: FormJsonSchema): FieldView[] {
-  return getFields(template).filter(
+export function getEditableFields(formSchema: FormJsonSchema): FieldView[] {
+  return getFields(formSchema).filter(
     (field) => !SYSTEM_FIELD_KEYS.has(field.id),
   );
 }
 
 /** The fields the phase form editor lists: the editable ones, the budget and the category. */
-export function getFormFields(template: FormJsonSchema): FormFieldView[] {
-  return getFormSchemaFieldOrder(template).all.flatMap(
+export function getFormFields(formSchema: FormJsonSchema): FormFieldView[] {
+  return getFormSchemaFieldOrder(formSchema).all.flatMap(
     (id): FormFieldView[] => {
       if (id === BUDGET_FIELD_KEY) {
-        const budget = getBudgetField(template);
+        const budget = getBudgetField(formSchema);
         return budget ? [budget] : [];
       }
       if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
         return [];
       }
-      const field = getField(template, id);
+      const field = getField(formSchema, id);
       return field ? [field] : [];
     },
   );
 }
 
 /** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */
-function getBudgetField(template: FormJsonSchema): BudgetFieldView | undefined {
-  const schema = getFieldSchema(template, BUDGET_FIELD_KEY);
+function getBudgetField(
+  formSchema: FormJsonSchema,
+): BudgetFieldView | undefined {
+  const schema = getFieldSchema(formSchema, BUDGET_FIELD_KEY);
   if (schema?.['x-format'] !== 'money') {
     return undefined;
   }
   return {
     id: BUDGET_FIELD_KEY,
     fieldType: 'budget',
-    label: getFieldLabel(template, BUDGET_FIELD_KEY),
-    description: getFieldDescription(template, BUDGET_FIELD_KEY),
-    required: isFieldRequired(template, BUDGET_FIELD_KEY),
+    label: getFieldLabel(formSchema, BUDGET_FIELD_KEY),
+    description: getFieldDescription(formSchema, BUDGET_FIELD_KEY),
+    required: isFieldRequired(formSchema, BUDGET_FIELD_KEY),
     currency: getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY,
     max: schema.maximum,
   };
 }
 
-export function getFields(template: FormJsonSchema): FieldView[] {
-  const order = getFieldOrder(template);
+export function getFields(formSchema: FormJsonSchema): FieldView[] {
+  const order = getFieldOrder(formSchema);
   const fields: FieldView[] = [];
   for (const id of order) {
-    const field = getField(template, id);
+    const field = getField(formSchema, id);
     if (field) {
       fields.push(field);
     }
@@ -444,8 +448,8 @@ export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
   return errors;
 }
 
-export function countFieldsWithErrors(template: FormJsonSchema): number {
-  return getFormFields(template).filter(
+export function countFieldsWithErrors(formSchema: FormJsonSchema): number {
+  return getFormFields(formSchema).filter(
     (field) => getPhaseFieldErrors(field).length > 0,
   ).length;
 }
@@ -477,21 +481,21 @@ export function getFieldIdForType(fieldId: string, type: FieldType): string {
 }
 
 export function addField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
   type: FieldType,
   label: string,
 ): FormJsonSchema {
   const jsonSchema = { ...createFieldJsonSchema(type), title: label };
-  return addProperty(template, fieldId, jsonSchema);
+  return addProperty(formSchema, fieldId, jsonSchema);
 }
 
 /** Adds the budget the way the old builder does: an amount in the default currency. */
 export function addBudgetField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   title: string,
 ): FormJsonSchema {
-  return addProperty(template, BUDGET_FIELD_KEY, {
+  return addProperty(formSchema, BUDGET_FIELD_KEY, {
     type: 'object',
     title,
     'x-format': 'money',
@@ -504,10 +508,10 @@ export function addBudgetField(
 
 /** Keeps the currency as its schema's default, which participants' answers start from. */
 export function setBudgetCurrency(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   currency: string,
 ): FormJsonSchema {
-  return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
+  return updateProperty(formSchema, BUDGET_FIELD_KEY, (schema) => {
     const properties = schema.properties ?? {};
     const existing = properties.currency;
     return {
@@ -525,10 +529,10 @@ export function setBudgetCurrency(
 }
 
 export function setBudgetMaximum(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   max: number | undefined,
 ): FormJsonSchema {
-  return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
+  return updateProperty(formSchema, BUDGET_FIELD_KEY, (schema) => {
     const { maximum: previousMaximum, ...withoutMaximum } = schema;
     return max === undefined
       ? withoutMaximum
@@ -537,54 +541,54 @@ export function setBudgetMaximum(
 }
 
 export function removeField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
 ): FormJsonSchema {
-  return removeProperty(template, fieldId);
+  return removeProperty(formSchema, fieldId);
 }
 
 export function reorderFields(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   newOrder: string[],
 ): FormJsonSchema {
-  return reorderProperties(template, newOrder);
+  return reorderProperties(formSchema, newOrder);
 }
 
 /** Reorders the given fields among their own places, leaving every other field where it is. */
 export function reorderEditableFields(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   editableIds: string[],
 ): FormJsonSchema {
   const editable = new Set(editableIds);
   let next = 0;
-  const order = getFieldOrder(template).map((id) =>
+  const order = getFieldOrder(formSchema).map((id) =>
     editable.has(id) ? (editableIds[next++] ?? id) : id,
   );
-  return reorderFields(template, [...order, ...editableIds.slice(next)]);
+  return reorderFields(formSchema, [...order, ...editableIds.slice(next)]);
 }
 
 export function updateFieldLabel(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
   label: string,
 ): FormJsonSchema {
-  return updatePropertyLabel(template, fieldId, label);
+  return updatePropertyLabel(formSchema, fieldId, label);
 }
 
 export function updateFieldDescription(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
   description: string | undefined,
 ): FormJsonSchema {
-  return updatePropertyDescription(template, fieldId, description);
+  return updatePropertyDescription(formSchema, fieldId, description);
 }
 
 export function changeFieldType(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
   newType: FieldType,
 ): FormJsonSchema {
-  return updateProperty(template, fieldId, (existing) => {
+  return updateProperty(formSchema, fieldId, (existing) => {
     const fresh = createFieldJsonSchema(newType);
     return {
       ...fresh,
@@ -626,20 +630,20 @@ export function changeFieldType(
  * carry on working.
  */
 export function renameField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fromId: string,
   toId: string,
 ): FormJsonSchema {
-  return renameProperty(template, fromId, toId);
+  return renameProperty(formSchema, fromId, toId);
 }
 
 /** Adds a required single-answer category with the process's choices, or one empty choice to fill in when it has none. */
 export function addCategoryField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   settings: CategorySettings,
   title: string,
 ): FormJsonSchema {
-  const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
+  const added = addProperty(formSchema, CATEGORY_FIELD_KEY, { title });
   return setCategoryOptions(
     setPropertyRequired(added, CATEGORY_FIELD_KEY, true),
     settings.labels.length > 0 ? settings.labels : [''],
@@ -649,16 +653,19 @@ export function addCategoryField(
 
 /** Keeps whether the category takes one answer or several unless told otherwise. */
 export function setCategoryOptions(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   labels: string[],
   allowMultiple?: boolean,
 ): FormJsonSchema {
-  return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
+  return updateProperty(formSchema, CATEGORY_FIELD_KEY, (schema) =>
     buildCategorySchema(
       labels.map((label) => label.trim()),
       {
         allowMultipleCategories: allowMultiple ?? schema.type === 'array',
-        requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
+        requireCategorySelection: isFieldRequired(
+          formSchema,
+          CATEGORY_FIELD_KEY,
+        ),
         existing: { ...schema },
       },
     ),
@@ -666,30 +673,30 @@ export function setCategoryOptions(
 }
 
 export function setCategoryMultiple(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   allowMultiple: boolean,
 ): FormJsonSchema {
   return setCategoryOptions(
-    template,
-    getCategoryLabels(template),
+    formSchema,
+    getCategoryLabels(formSchema),
     allowMultiple,
   );
 }
 
 export function setFieldRequired(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   fieldId: string,
   required: boolean,
 ): FormJsonSchema {
-  const next = setPropertyRequired(template, fieldId, required);
+  const next = setPropertyRequired(formSchema, fieldId, required);
   // A required multiple-choice category also needs its minItems rebuilt.
   return fieldId === CATEGORY_FIELD_KEY
     ? setCategoryOptions(next, getCategoryLabels(next))
     : next;
 }
 
-function getCategoryLabels(template: FormJsonSchema): string[] {
-  return getFieldOptions(template, CATEGORY_FIELD_KEY).map(
+function getCategoryLabels(formSchema: FormJsonSchema): string[] {
+  return getFieldOptions(formSchema, CATEGORY_FIELD_KEY).map(
     (option) => option.value,
   );
 }
@@ -707,27 +714,27 @@ function createLockedFieldSchema(
 
 /** Adds the locked title field first when the template has none, and keeps it required. */
 export function ensureTitleField(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   titleLabel: string,
 ): FormJsonSchema {
-  if (getFieldSchema(template, 'title')) {
-    return isFieldRequired(template, 'title')
-      ? template
-      : setFieldRequired(template, 'title', true);
+  if (getFieldSchema(formSchema, 'title')) {
+    return isFieldRequired(formSchema, 'title')
+      ? formSchema
+      : setFieldRequired(formSchema, 'title', true);
   }
   return {
-    ...template,
+    ...formSchema,
     properties: {
       title: createLockedFieldSchema('short-text', titleLabel),
-      ...template.properties,
+      ...formSchema.properties,
     },
     'x-field-order': [
       'title',
-      ...getFieldOrder(template).filter((id) => id !== 'title'),
+      ...getFieldOrder(formSchema).filter((id) => id !== 'title'),
     ],
     required: [
       'title',
-      ...(template.required ?? []).filter((id) => id !== 'title'),
+      ...(formSchema.required ?? []).filter((id) => id !== 'title'),
     ],
   };
 }
@@ -770,7 +777,7 @@ export function createDefaultTemplate(
  * template editor.
  */
 export function ensureLockedFields(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
   options: {
     titleLabel: string;
     categoryLabel: string;
@@ -780,7 +787,7 @@ export function ensureLockedFields(
     requireCategorySelection?: boolean;
   },
 ): FormJsonSchema {
-  let result = template;
+  let result = formSchema;
 
   // Ensure title exists
   if (!getFieldSchema(result, 'title')) {

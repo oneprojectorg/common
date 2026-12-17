@@ -217,7 +217,7 @@ export const listAllProposals = async ({
   const hasMore = proposalList.length > limit;
   const pageItems = hasMore ? proposalList.slice(0, limit) : proposalList;
 
-  const templateFor = await resolveProposalFormSchemas({
+  const formSchemaFor = await resolveProposalFormSchemas({
     proposals: pageItems,
     instance,
   });
@@ -233,7 +233,7 @@ export const listAllProposals = async ({
         pageItems.map((proposal) => ({
           id: proposal.id,
           proposalData: proposal.proposalData,
-          proposalTemplate: templateFor(proposal.id),
+          formSchema: formSchemaFor(proposal.id),
           // Everything here is submitted (drafts are excluded above), so the
           // pinned version keys the immutable collab-doc cache.
           collaborationDocVersionId: parseProposalData(proposal.proposalData)
@@ -266,14 +266,14 @@ export const listAllProposals = async ({
       : proposal.profile;
     const relationshipInfo = relationshipData.get(proposal.profileId);
 
-    const formSchema = templateFor(proposal.id);
+    const formSchema = formSchemaFor(proposal.id);
 
     // List rows ship a precomputed plain-text preview plus fragment-resolved
     // system fields instead of the full document fragments.
     const parsedProposalData = parseProposalData(proposal.proposalData);
     const { previewText, systemFieldOverrides } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate: formSchema,
+      formSchema,
       existingBudget: parsedProposalData.budget,
     });
 

@@ -16,20 +16,20 @@ import type { FormJsonSchema } from './types';
  * submit payload.
  */
 export function relaxLocationCategoryRequirement(
-  template: FormJsonSchema,
+  formSchema: FormJsonSchema,
 ): FormJsonSchema {
-  const categorySchema = template.properties?.category;
+  const categorySchema = formSchema.properties?.category;
 
-  if (!templateCollectsLocation(template) || !categorySchema) {
-    return template;
+  if (!templateCollectsLocation(formSchema) || !categorySchema) {
+    return formSchema;
   }
 
   const relaxedCategory = { ...categorySchema };
   delete relaxedCategory.minItems;
 
   return {
-    ...template,
-    required: (template.required ?? []).filter((key) => key !== 'category'),
-    properties: { ...template.properties, category: relaxedCategory },
+    ...formSchema,
+    required: (formSchema.required ?? []).filter((key) => key !== 'category'),
+    properties: { ...formSchema.properties, category: relaxedCategory },
   };
 }

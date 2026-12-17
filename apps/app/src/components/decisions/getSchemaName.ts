@@ -2,11 +2,11 @@ import type { FormJsonSchema } from '@op/common/client';
 
 /** The form schema's title, else `fallback`. */
 export function getSchemaName({
-  template,
+  formSchema,
   fallback,
 }: {
-  template: FormJsonSchema | null;
+  formSchema: FormJsonSchema | null;
   fallback: string;
 }): string {
-  return template?.title || fallback;
+  return formSchema?.title || fallback;
 }

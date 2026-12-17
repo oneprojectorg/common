@@ -16,7 +16,7 @@ import type { FormJsonSchema } from './types';
 const USD: AmountUnit = { kind: 'currency', code: 'USD' };
 const DOTS: AmountUnit = { kind: 'custom', label: 'dots' };
 
-const template: FormJsonSchema = {
+const formSchema: FormJsonSchema = {
   type: 'object',
   properties: {
     title: { type: 'string', 'x-format': 'short-text' },
@@ -52,7 +52,7 @@ describe('getProposalCosts', () => {
         { id: 'b', proposalData: { cost: 4 } },
         { id: 'c', proposalData: {} },
       ],
-      proposalTemplate: template,
+      formSchema,
       voterCostField: 'budget',
       unit: USD,
     });
@@ -72,7 +72,7 @@ describe('getProposalCosts', () => {
           proposalData: { budget: { amount: 900, currency: 'USD' }, cost: 2 },
         },
       ],
-      proposalTemplate: template,
+      formSchema,
       voterCostField: 'cost',
       unit: DOTS,
     });
@@ -102,7 +102,7 @@ describe('getProposalCosts', () => {
       (
         await getProposalCosts({
           proposals: [{ id: 'a', proposalData: { cost: 2 } }],
-          proposalTemplate: template,
+          formSchema,
           voterCostField: 'cost',
           unit: DOTS,
         })
@@ -118,7 +118,7 @@ describe('getProposalCosts', () => {
               proposalData: { budget: { amount: 100, currency: 'USD' } },
             },
           ],
-          proposalTemplate: template,
+          formSchema,
           voterCostField: 'budget',
           unit: USD,
         })
@@ -139,7 +139,7 @@ describe('getProposalCosts', () => {
         { id: 'zero', proposalData: { cost: 3 } },
         { id: 'cleared', proposalData: { cost: 3 } },
       ],
-      proposalTemplate: template,
+      formSchema,
       voterCostField: 'cost',
       unit: DOTS,
     });
@@ -168,7 +168,7 @@ describe('getProposalCosts', () => {
             },
           },
         ],
-        proposalTemplate: template,
+        formSchema,
         voterCostField: 'budget',
         unit: USD,
       }),
@@ -184,7 +184,7 @@ describe('getProposalCosts', () => {
     await expect(
       getProposalCosts({
         proposals: [{ id: 'a', proposalData: { cost: 'three' } }],
-        proposalTemplate: template,
+        formSchema,
         voterCostField: 'cost',
         unit: DOTS,
       }),
@@ -194,7 +194,7 @@ describe('getProposalCosts', () => {
   it('charges nothing for a blank cost', async () => {
     const costs = await getProposalCosts({
       proposals: [{ id: 'a', proposalData: { cost: '  ' } }],
-      proposalTemplate: template,
+      formSchema,
       voterCostField: 'cost',
       unit: DOTS,
     });
@@ -217,7 +217,7 @@ describe('getProposalCosts', () => {
             proposalData: { budget: { amount: 100, currency: 'USD' } },
           },
         ],
-        proposalTemplate: template,
+        formSchema,
         voterCostField: 'budget',
         unit: USD,
       }),
@@ -232,7 +232,7 @@ describe('getProposalCosts', () => {
       proposals: [
         { id: 'a', proposalData: { budget: { amount: 300, currency: 'EUR' } } },
       ],
-      proposalTemplate: template,
+      formSchema,
       voterCostField: 'budget',
       unit: USD,
     });
@@ -252,7 +252,7 @@ describe('getProposalCosts', () => {
             },
           },
         ],
-        proposalTemplate: template,
+        formSchema,
         voterCostField: 'budget',
         unit: USD,
         otherUnit: 'throw',

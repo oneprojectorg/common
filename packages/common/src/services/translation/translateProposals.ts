@@ -96,17 +96,17 @@ export async function translateProposals({
   );
 
   // A proposal with its own form reads under it, the rest under the instance's.
-  const templateKeyOf = (proposal: (typeof proposals)[number]) =>
+  const formSchemaKeyOf = (proposal: (typeof proposals)[number]) =>
     proposal.formSchemaId ?? proposal.processInstance.id;
-  const templateSources = new Map(
-    proposals.map((proposal) => [templateKeyOf(proposal), proposal]),
+  const formSchemaSources = new Map(
+    proposals.map((proposal) => [formSchemaKeyOf(proposal), proposal]),
   );
-  const templates = new Map(
+  const formSchemas = new Map(
     await Promise.all(
-      [...templateSources].map(
-        async ([templateKey, { formSchemaId, processInstance }]) =>
+      [...formSchemaSources].map(
+        async ([formSchemaKey, { formSchemaId, processInstance }]) =>
           [
-            templateKey,
+            formSchemaKey,
             await resolveProposalFormSchema(
               processInstance.instanceData,
               processInstance.processId,
@@ -122,7 +122,7 @@ export async function translateProposals({
     proposals.map((p) => ({
       id: p.id,
       proposalData: p.proposalData,
-      proposalTemplate: templates.get(templateKeyOf(p)) ?? null,
+      formSchema: formSchemas.get(formSchemaKeyOf(p)) ?? null,
     })),
     // A single unavailable document must not break the whole batch.
     { onFetchError: 'omit' },
@@ -142,7 +142,7 @@ export async function translateProposals({
     // The body text the card shows, not the first fragment (the title).
     const { previewText } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate: templates.get(templateKeyOf(proposal)) ?? null,
+      formSchema: formSchemas.get(formSchemaKeyOf(proposal)) ?? null,
     });
     // Already plain text: cap it without re-parsing it as HTML.
     const preview =

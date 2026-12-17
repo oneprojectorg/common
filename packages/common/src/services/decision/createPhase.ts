@@ -48,7 +48,7 @@ export const createPhase = async ({
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
   assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
 
-  const instanceTemplate = await resolveLegacyInstanceFormSchema(instance);
+  const instanceFormSchema = await resolveLegacyInstanceFormSchema(instance);
 
   const { result: created, phases } = await writePhasesWithLock({
     processInstanceId,
@@ -57,7 +57,7 @@ export const createPhase = async ({
         tx,
         processInstanceId,
         phase: phaseData,
-        template: instanceTemplate,
+        formSchema: instanceFormSchema,
       });
 
       return insertPhase({

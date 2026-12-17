@@ -41,12 +41,12 @@ export async function translateProposal({
   const proposalId = proposal.id;
   const { proposalData } = proposal;
 
-  const template = proposal.formSchema;
+  const formSchema = proposal.formSchema;
 
   // Translate the title the reader sees as plain text, not its fragment's HTML.
   const { systemFieldOverrides } = buildProposalListPreview({
     documentContent: proposal.documentContent,
-    proposalTemplate: template,
+    formSchema,
   });
   entries.push(
     ...flattenTranslatableFields(`proposal:${proposalId}:`, {
@@ -71,7 +71,7 @@ export async function translateProposal({
   entries.push(
     ...flattenSchemaFields({
       prefix: `proposal:${proposalId}:`,
-      properties: template?.properties,
+      properties: formSchema?.properties,
     }),
   );
 

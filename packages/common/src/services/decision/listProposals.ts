@@ -271,7 +271,7 @@ export const listProposals = async ({
 
   type ProposalListItem = (typeof proposalList)[number];
 
-  const [templateFor, advanceTarget] = await Promise.all([
+  const [formSchemaFor, advanceTarget] = await Promise.all([
     resolveProposalFormSchemas({
       proposals: proposalList,
       instance,
@@ -292,7 +292,7 @@ export const listProposals = async ({
           return {
             id: proposal.id,
             proposalData: proposal.proposalData,
-            proposalTemplate: templateFor(proposal.id),
+            formSchema: formSchemaFor(proposal.id),
             collaborationDocVersionId:
               proposal.status === ProposalStatus.DRAFT
                 ? undefined
@@ -347,12 +347,12 @@ export const listProposals = async ({
     // List rows ship a precomputed plain-text preview plus fragment-resolved
     // system fields instead of the full document fragments; the fragments
     // themselves only ride along for trusted full-content consumers.
-    const formSchema = templateFor(proposal.id);
+    const formSchema = formSchemaFor(proposal.id);
     const documentContent = documentContentMap.get(proposal.id);
     const parsedProposalData = parseProposalData(proposal.proposalData);
     const { previewText, systemFieldOverrides } = buildProposalListPreview({
       documentContent,
-      proposalTemplate: formSchema,
+      formSchema,
       existingBudget: parsedProposalData.budget,
     });
 

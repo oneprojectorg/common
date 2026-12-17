@@ -43,7 +43,7 @@ interface ProposalViewMode {
  * work).
  */
 export function useProposalViewMode(
-  proposalTemplate: FormJsonSchema | null | undefined,
+  formSchema: FormJsonSchema | null | undefined,
   {
     defaultView: preferredView,
     views,
@@ -57,12 +57,11 @@ export function useProposalViewMode(
   );
 
   const mapView =
-    getLocationFieldMapView(proposalTemplate) ??
-    DEFAULT_LOCATION_FIELD_MAP_VIEW;
+    getLocationFieldMapView(formSchema) ?? DEFAULT_LOCATION_FIELD_MAP_VIEW;
 
   const { availableViews, defaultView, effectiveView } = resolveProposalViews({
     views,
-    hasLocationField: templateCollectsLocation(proposalTemplate),
+    hasLocationField: templateCollectsLocation(formSchema),
     preferredView,
     requestedView,
   });

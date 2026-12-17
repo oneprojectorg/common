@@ -82,9 +82,9 @@ export function DevelopProposalRoute({
     );
   }
 
-  const template = proposal.formSchema ?? null;
+  const formSchema = proposal.formSchema ?? null;
 
-  if (!template) {
+  if (!formSchema) {
     throw new Error('Proposal template not found');
   }
 
@@ -94,10 +94,10 @@ export function DevelopProposalRoute({
   );
 
   const heading = getSchemaName({
-    template,
+    formSchema,
     fallback: t('decisions.developEditor.entryHeading'),
   });
-  const description = template.description || undefined;
+  const description = formSchema.description || undefined;
 
   const sourceLabel = t('decisions.developEditor.proposalTab');
   const source = (
@@ -133,7 +133,7 @@ export function DevelopProposalRoute({
     >
       <ReadOnlyFields
         initialProposal={proposal}
-        template={template}
+        formSchema={formSchema}
         decisionProfileId={instance.profileId ?? null}
       />
     </DevelopProposalFrame>
@@ -366,11 +366,11 @@ function ReadOnlyNotice() {
 /** The stored fields, re-read while the document is still propagating. */
 function ReadOnlyFields({
   initialProposal,
-  template,
+  formSchema,
   decisionProfileId,
 }: {
   initialProposal: Proposal;
-  template: FormJsonSchema;
+  formSchema: FormJsonSchema;
   decisionProfileId: string | null;
 }) {
   const { proposal, documentState } = useLiveProposalDocument(initialProposal);
@@ -389,7 +389,7 @@ function ReadOnlyFields({
 
   return (
     <ProposalFormRenderer
-      fields={compileProposalSchema(template)}
+      fields={compileProposalSchema(formSchema)}
       draft={{
         title: proposal.profile.name ?? '',
         category: [],

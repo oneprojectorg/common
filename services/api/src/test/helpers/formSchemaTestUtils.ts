@@ -12,7 +12,7 @@ import {
 } from '@op/db/schema';
 
 /** The instance template: requires a summary, knows nothing of a ballot description. */
-export const instanceTemplate: FormJsonSchema = {
+export const instanceFormSchema: FormJsonSchema = {
   type: 'object',
   required: ['title', 'summary'],
   'x-field-order': ['title', 'summary'],

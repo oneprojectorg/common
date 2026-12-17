@@ -542,7 +542,7 @@ describe('translation.translateProposal', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
-    const proposalTemplate = {
+    const formSchema = {
       type: 'object',
       properties: {
         category: {
@@ -568,7 +568,7 @@ describe('translation.translateProposal', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate,
+      proposalTemplate: formSchema,
     });
 
     const instance = setup.instance;
@@ -714,7 +714,7 @@ describe('translation.translateProposal', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const translationData = new TestTranslationDataManager(onTestFinished);
 
-    const proposalTemplate = {
+    const formSchema = {
       type: 'object',
       properties: {
         region: {
@@ -728,7 +728,7 @@ describe('translation.translateProposal', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate,
+      proposalTemplate: formSchema,
     });
 
     const instance = setup.instance;

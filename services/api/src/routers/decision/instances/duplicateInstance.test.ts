@@ -20,7 +20,7 @@ import { appRouter } from '../..';
 import {
   entrySchema,
   getPhaseRowId,
-  instanceTemplate,
+  instanceFormSchema,
   loadPhaseFormLinks,
   setStalePhaseFormKey,
   setStaleInstanceRubric,
@@ -245,7 +245,7 @@ describe.concurrent('duplicateInstance', () => {
               type: 'proposal',
               id: firstFormId,
               name: 'Grant application',
-              schema: instanceTemplate,
+              schema: instanceFormSchema,
             },
           ],
         },
@@ -307,7 +307,7 @@ describe.concurrent('duplicateInstance', () => {
         [
           expect.objectContaining({
             name: 'Grant application',
-            schema: instanceTemplate,
+            schema: instanceFormSchema,
           }),
           expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
         ],
@@ -525,7 +525,7 @@ describe.concurrent('duplicateInstance', () => {
         ).toEqual([
           expect.objectContaining({
             name: 'Grant application',
-            schema: instanceTemplate,
+            schema: instanceFormSchema,
           }),
           expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
         ]);

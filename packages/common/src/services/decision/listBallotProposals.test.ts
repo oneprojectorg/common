@@ -42,7 +42,7 @@ const votingSchema: DecisionSchemaDefinition = {
   ],
 };
 
-const proposalTemplate = {
+const formSchema = {
   type: 'object',
   required: ['title'],
   'x-field-order': ['title', 'budget', 'summary'],
@@ -90,7 +90,7 @@ const seedVotingDecision = async (
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
     processSchema: votingSchema,
-    proposalTemplate,
+    proposalTemplate: formSchema,
   });
   const instanceId = setup.instance.instance.id;
   const submitted = [];
@@ -235,7 +235,7 @@ const seedEntryVoting = async (
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
     processSchema,
-    proposalTemplate,
+    proposalTemplate: formSchema,
   });
   const instanceId = setup.instance.instance.id;
   const [form, dotsForm, phaseForm] = await Promise.all(

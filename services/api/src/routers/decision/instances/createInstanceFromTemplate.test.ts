@@ -506,7 +506,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
-    const proposalTemplate = {
+    const formSchema = {
       type: 'object' as const,
       properties: {
         title: { type: 'string' as const, title: 'Title' },
@@ -518,7 +518,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
     const { templateId, userEmail } = await createSimpleTemplate(
       testData,
       task.id,
-      { proposalTemplate },
+      { proposalTemplate: formSchema },
     );
     const caller = await createAuthenticatedCaller(userEmail);
 
@@ -534,7 +534,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
     });
 
     const instanceData = instance!.instanceData as DecisionInstanceData;
-    expect(instanceData.proposalTemplate).toEqual(proposalTemplate);
+    expect(instanceData.proposalTemplate).toEqual(formSchema);
   });
 
   it('should set ownerProfileId to individual profile and stewardProfileId to currentProfileId', async ({

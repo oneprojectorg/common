@@ -42,7 +42,7 @@ const votingSchema: DecisionSchemaDefinition = {
   ],
 };
 
-const proposalTemplate = {
+const formSchema = {
   type: 'object',
   required: ['title'],
   'x-field-order': ['title', 'summary'],
@@ -81,7 +81,7 @@ const seedDistrictDecision = async (
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
     processSchema: votingSchema,
-    proposalTemplate,
+    proposalTemplate: formSchema,
   });
   const instanceId = setup.instance.instance.id;
   const instanceProfileId = setup.instance.instance.profileId;

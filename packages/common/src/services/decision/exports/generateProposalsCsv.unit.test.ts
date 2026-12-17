@@ -18,7 +18,7 @@ import type {
  * text field is `summary` — there is no `description` property on any current
  * template, which is the crux of the bug these tests pin down.
  */
-const template: FormJsonSchema = {
+const formSchema: FormJsonSchema = {
   type: 'object',
   properties: {
     title: {
@@ -61,7 +61,7 @@ const baseProposal: ProposalForExport = {
   followersCount: 0,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
-  formSchema: template,
+  formSchema,
   documentContent: undefined,
 };
 
@@ -263,9 +263,9 @@ describe('generateProposalsCsv submitter columns', () => {
 
 describe('generateProposalsCsv budget/category/location columns', () => {
   const templateWithResolvableFields: FormJsonSchema = {
-    ...template,
+    ...formSchema,
     properties: {
-      ...template.properties,
+      ...formSchema.properties,
       category: {
         type: 'string',
         title: 'Category',
@@ -297,9 +297,9 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   // resolves to `0` via `extractBudgetValue` — the same value a
   // genuinely-zero budget would produce.
   const templateWithLegacyBudget: FormJsonSchema = {
-    ...template,
+    ...formSchema,
     properties: {
-      ...template.properties,
+      ...formSchema.properties,
       budget: { type: 'number', title: 'Budget', 'x-format': 'money' },
     },
   };
@@ -382,9 +382,9 @@ describe('generateProposalsCsv budget/category/location columns', () => {
 
   it('keeps the snapshot categories when the document fragment resolves to a non-list value', async () => {
     const templateWithUntypedCategory: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         // No `x-format` — the fragment falls through `assembleProposalData`'s
         // generic JSON-parse branch, which can resolve to a number rather
         // than a string or array.
@@ -414,9 +414,9 @@ describe('generateProposalsCsv budget/category/location columns', () => {
 
   it('reflects the document when every category is deliberately cleared', async () => {
     const templateWithMultiCategory: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         category: {
           type: 'array',
           title: 'Category',
@@ -684,9 +684,9 @@ describe('generateProposalsCsv custom template fields', () => {
    * so its value never made it into the export.
    */
   const templateWithCustomFields: FormJsonSchema = {
-    ...template,
+    ...formSchema,
     properties: {
-      ...template.properties,
+      ...formSchema.properties,
       priority: {
         type: 'string',
         title: 'Priority Level',
@@ -716,9 +716,9 @@ describe('generateProposalsCsv custom template fields', () => {
    * side this is indistinguishable from every field but one going missing.
    */
   const templateWithTwoTextFields: FormJsonSchema = {
-    ...template,
+    ...formSchema,
     properties: {
-      ...template.properties,
+      ...formSchema.properties,
       details: {
         type: 'string',
         title: 'Details',
@@ -796,9 +796,9 @@ describe('generateProposalsCsv custom template fields', () => {
 
   it('disambiguates a custom field header that collides with a fixed column', async () => {
     const templateWithStatusField: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         status: {
           type: 'string',
           title: 'Status',
@@ -833,9 +833,9 @@ describe('generateProposalsCsv custom template fields', () => {
 
   it('disambiguates two custom fields that share the same display title', async () => {
     const templateWithDuplicateTitles: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         notesA: {
           type: 'string',
           title: 'Notes',
@@ -880,9 +880,9 @@ describe('generateProposalsCsv custom template fields', () => {
     // reserved by "c". A single disambiguation pass can't see that; it has
     // to keep retrying until the result is actually free.
     const templateWithChainedCollision: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         c: { type: 'string', title: 'Notes (b)', 'x-format': 'short-text' },
         a: { type: 'string', title: 'Notes', 'x-format': 'short-text' },
         b: { type: 'string', title: 'Notes', 'x-format': 'short-text' },
@@ -917,9 +917,9 @@ describe('generateProposalsCsv custom template fields', () => {
 
   it('resolves a numeric-looking option const to its display title', async () => {
     const templateWithRadioField: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         likelihood: {
           type: 'string',
           title: 'Likelihood to recommend',
@@ -971,9 +971,9 @@ describe('generateProposalsCsv code column', () => {
 describe('generateProposalsCsv custom field named like a fixed column', () => {
   it('given a template field keyed Code, then the fixed Code column keeps the short code and the field gets its own disambiguated column', async () => {
     const templateWithCodeField: FormJsonSchema = {
-      ...template,
+      ...formSchema,
       properties: {
-        ...template.properties,
+        ...formSchema.properties,
         Code: { type: 'string', title: 'Code', 'x-format': 'short-text' },
       },
       'x-field-order': ['title', 'budget', 'summary', 'Code'],
@@ -2008,7 +2008,7 @@ describe('generateProposalsCsv field selection', () => {
   });
 
   it('writes the same file when every field of the template is selected as when the selection is absent', async () => {
-    const proposalFields = getProposalExportFields(template).map(
+    const proposalFields = getProposalExportFields(formSchema).map(
       ({ key }) => key,
     );
     const generate = (selection: { proposalFields?: string[] }) =>
@@ -2024,7 +2024,7 @@ describe('generateProposalsCsv field selection', () => {
     const unselected = await generate({});
     expect(await generate({ proposalFields })).toBe(unselected);
     expect(getHeaders(unselected).slice(0, proposalFields.length)).toEqual(
-      getProposalExportFields(template).map(({ label }) => label),
+      getProposalExportFields(formSchema).map(({ label }) => label),
     );
   });
 });
