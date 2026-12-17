@@ -190,14 +190,14 @@ describe('instancePhases', () => {
       throw new Error('Expected two instances');
     }
     await testData.removePhaseRows(withPointer);
-    const proposalTemplate: FormJsonSchema = {
+    const instanceFormSchema: FormJsonSchema = {
       type: 'object',
       properties: { title: { type: 'string', title: 'Instance' } },
     };
     await db
       .update(processInstances)
       .set({
-        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(randomUUID())}::jsonb) || ${JSON.stringify({ proposalTemplate })}::jsonb`,
+        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(randomUUID())}::jsonb) || ${JSON.stringify({ proposalTemplate: instanceFormSchema })}::jsonb`,
       })
       .where(eq(processInstances.id, withPointer));
     const instance = await loadInstance(withPointer);
@@ -223,7 +223,7 @@ describe('instancePhases', () => {
     ).resolves.toEqual({
       formSchemaId: null,
       formSchemaName: null,
-      schema: proposalTemplate,
+      schema: instanceFormSchema,
     });
   });
 

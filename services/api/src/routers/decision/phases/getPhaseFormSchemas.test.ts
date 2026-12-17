@@ -185,7 +185,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const row = await insertFormSchema({
