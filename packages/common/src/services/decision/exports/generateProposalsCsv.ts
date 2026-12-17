@@ -62,7 +62,10 @@ export type ProposalForExport = Pick<
   | 'followersCount'
   | 'formSchema'
 > & {
-  submittedBy?: Pick<NonNullable<Proposal['submittedBy']>, 'name'>;
+  submittedBy?: Pick<
+    NonNullable<Proposal['submittedBy']>,
+    'name' | 'participantNumber'
+  >;
   documentContent?: ProposalDocumentContent;
 };
 
@@ -327,6 +330,7 @@ function buildProposalValues({
     longitude: place?.lng ?? '',
     status: p.status,
     submittedBy: p.submittedBy?.name || '',
+    participantNumber: p.submittedBy?.participantNumber ?? '',
     profileId: p.profileId,
     likes: p.likesCount || 0,
     comments: p.commentsCount || 0,
