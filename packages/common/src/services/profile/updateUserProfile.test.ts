@@ -184,4 +184,41 @@ describe.concurrent('updateUserProfile', () => {
       .where(eq(individualsTerms.individualId, individualRecord!.id));
     expect(secondTerms.map((t) => t.taxonomyTermId)).toEqual([transit!.id]);
   });
+  it('keeps the focus areas when only the pronouns change', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { adminUsers } = await testData.createProfile({
+      type: EntityType.ORG,
+    });
+    const member = adminUsers[0]!;
+    const [housing, transit] = await seedFocusAreaTerms({
+      testId: task.id,
+      labels: ['Housing', 'Transit'],
+      onTestFinished,
+    });
+    await updateUserProfile({
+      user: asAuthUser(member.authUserId),
+      input: { focusAreas: [housing!, transit!] },
+    });
+
+    await updateUserProfile({
+      user: asAuthUser(member.authUserId),
+      input: { pronouns: 'she/her' },
+    });
+
+    const [individualRecord] = await db
+      .select()
+      .from(individuals)
+      .where(eq(individuals.profileId, member.userProfileId));
+    const terms = await db
+      .select({ taxonomyTermId: individualsTerms.taxonomyTermId })
+      .from(individualsTerms)
+      .where(eq(individualsTerms.individualId, individualRecord!.id));
+    expect(individualRecord?.pronouns).toBe('she/her');
+    expect(terms.map((t) => t.taxonomyTermId).sort()).toEqual(
+      [housing!.id, transit!.id].sort(),
+    );
+  });
 });
