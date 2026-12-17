@@ -1429,6 +1429,15 @@
       "countIntroNote": "গণনা প্রস্তাবগুলোকে এভাবে সাজিয়েছে। শেয়ার করার আগে প্রয়োজনমতো পরিবর্তন করুন।",
       "countIntroAction": "গণনা পর্যালোচনা করুন"
     },
+    "formSchemaFilter": {
+      "filterAction": "ফিল্টার",
+      "activeFilterCount": "{count, plural, one {#টি ফিল্টার প্রয়োগ করা হয়েছে} other {#টি ফিল্টার প্রয়োগ করা হয়েছে}}",
+      "filterSheetTitle": "ফিল্টারসমূহ",
+      "clearAllFiltersAction": "সব মুছুন",
+      "showResultsAction": "{count, plural, one {#টি ফলাফল দেখান} other {#টি ফলাফল দেখান}}",
+      "resultCount": "{count, plural, one {#টি ফলাফল} other {#টি ফলাফল}}",
+      "filterByFieldLabel": "{field} অনুসারে ফিল্টার করুন"
+    },
     "proposals": {
       "amountRequested": "{amount} অনুরোধ করা হয়েছে",
       "proposalCount": "{count, plural, one {#টি প্রস্তাব} other {#টি প্রস্তাব}}",

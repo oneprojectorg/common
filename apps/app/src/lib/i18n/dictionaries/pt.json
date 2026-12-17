@@ -1429,6 +1429,15 @@
       "countIntroNote": "A contagem ordenou as propostas desta forma. Altere o que for preciso antes de partilhar.",
       "countIntroAction": "Rever a contagem"
     },
+    "formSchemaFilter": {
+      "filterAction": "Filtrar",
+      "activeFilterCount": "{count, plural, one {# filtro aplicado} other {# filtros aplicados}}",
+      "filterSheetTitle": "Filtros",
+      "clearAllFiltersAction": "Limpar tudo",
+      "showResultsAction": "{count, plural, one {Mostrar # resultado} other {Mostrar # resultados}}",
+      "resultCount": "{count, plural, one {# resultado} other {# resultados}}",
+      "filterByFieldLabel": "Filtrar por {field}"
+    },
     "proposals": {
       "amountRequested": "{amount} solicitado",
       "proposalCount": "{count, plural, one {# proposta} other {# propostas}}",

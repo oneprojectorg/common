@@ -1429,6 +1429,15 @@
       "countIntroNote": "رتّب العدّ المقترحات بهذه الطريقة. غيّر ما تحتاج إليه قبل المشاركة.",
       "countIntroAction": "مراجعة العدّ"
     },
+    "formSchemaFilter": {
+      "filterAction": "تصفية",
+      "activeFilterCount": "{count, plural, zero {لا توجد عوامل تصفية مطبّقة} one {عامل تصفية واحد مطبّق} two {عاملا تصفية مطبّقان} few {# عوامل تصفية مطبّقة} many {# عامل تصفية مطبّقًا} other {# عامل تصفية مطبّق}}",
+      "filterSheetTitle": "عوامل التصفية",
+      "clearAllFiltersAction": "مسح الكل",
+      "showResultsAction": "{count, plural, zero {لا توجد نتائج} one {عرض نتيجة واحدة} two {عرض نتيجتين} few {عرض # نتائج} many {عرض # نتيجة} other {عرض # نتيجة}}",
+      "resultCount": "{count, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+      "filterByFieldLabel": "تصفية حسب {field}"
+    },
     "proposals": {
       "amountRequested": "تم طلب {amount}",
       "proposalCount": "{count, plural, zero {لا مقترحات} one {مقترح واحد} two {مقترحان} few {# مقترحات} many {# مقترحًا} other {# مقترح}}",

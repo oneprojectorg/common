@@ -153,6 +153,8 @@ export * from './reviews';
 export * from './listProposalSubmitters';
 export * from './getReviewAssignment';
 export * from './listReviewAssignments';
+export * from './getReviewAssignmentFilterFields';
+export * from './formSchemaFilter';
 export * from './listReviewAssignmentLocations';
 export * from './listCategoryReviewers';
 export * from './publishDevelopedProposals';

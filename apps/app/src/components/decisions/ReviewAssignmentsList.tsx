@@ -13,9 +13,11 @@ import {
   nextCursor,
 } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
+import { Button } from '@op/sense/Button';
 import { Card } from '@op/sense/Card';
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -23,8 +25,17 @@ import {
 } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { cn } from '@op/sense/lib/utils';
+import { skipToken } from '@tanstack/react-query';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
-import { type ReactNode, Suspense, useCallback, useMemo } from 'react';
+import { usePostHog } from 'posthog-js/react';
+import {
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   LuCircleAlert,
   LuCircleCheck,
@@ -38,6 +49,7 @@ import {
 import { useTranslations } from '@/lib/i18n';
 
 import { FilterBarEnd, FilterBarSelect } from './FilterBar';
+import { FormSchemaFilterSheet } from './FormSchemaFilterSheet';
 import { MobileViewSwitch } from './MobileViewSwitch';
 import { ProposalCount } from './ProposalCount';
 import { ProposalMasonry } from './ProposalMasonry';
@@ -46,6 +58,10 @@ import { ReviewAssignmentCard } from './ReviewAssignmentCard';
 import { ReviewAssignmentsMapWithLocations } from './ReviewAssignmentsMapWithLocations';
 import { StickyFilterBar } from './StickyFilterBar';
 import { REVIEW_ASSIGNMENT_VIEWS } from './proposalViews';
+import {
+  countSelectedValues,
+  useFormSchemaFilter,
+} from './useFormSchemaFilter';
 import { useProposalViewMode } from './useProposalViewMode';
 import { useReviewersByProposalId } from './useReviewersByProposalId';
 
@@ -99,19 +115,44 @@ export function ReviewAssignmentsList({
       phaseId,
     });
 
-  const queueInput = {
+  // The form's filter fields, without the queue's filters. Not suspense: the
+  // queue must render if they fail.
+  const { data: answerFilterFields, isError: isAnswerFilterFieldsError } =
+    trpc.decision.getReviewAssignmentFilterFields.useQuery({
+      processInstanceId,
+      phaseId,
+    });
+  const answerFilter = useFormSchemaFilter({
+    urlKey: 'answers',
+    fields: isAnswerFilterFieldsError ? [] : answerFilterFields?.fields,
+  });
+
+  const queueScope = {
     processInstanceId,
     phaseId,
     ...(statusFilter && {
       status: statusFilter as ProposalReviewAssignmentStatus,
     }),
-    sort,
+    ...(answerFilter.activeFilterCount > 0 && {
+      answerFilter: answerFilter.appliedFilter,
+    }),
   };
+  const queueInput = { ...queueScope, sort };
 
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
     trpc.decision.listReviewAssignments.useInfiniteQuery(queueInput, {
       getNextPageParam: nextCursor,
+      enabled: answerFilter.isResolved,
     });
+
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  // Not suspense: the counts are decoration, and the sheet must open (and
+  // stay usable) before they land or if they fail.
+  const { data: answerFilterCounts } =
+    trpc.decision.getReviewAssignmentFilterFields.useQuery(
+      isFilterSheetOpen ? queueScope : skipToken,
+      { placeholderData: (previous) => previous },
+    );
 
   const assignments = useMemo(
     () => data?.pages.flatMap((page) => page.items) ?? [],
@@ -247,9 +288,46 @@ export function ReviewAssignmentsList({
       </div>
     ) : null;
 
+  const posthog = usePostHog();
+  const filterAtSheetOpen = useRef(answerFilter.filter);
+  const handleFilterSheetOpenChange = (isOpen: boolean) => {
+    setIsFilterSheetOpen(isOpen);
+    if (isOpen) {
+      filterAtSheetOpen.current = answerFilter.filter;
+      return;
+    }
+    if (
+      JSON.stringify(filterAtSheetOpen.current) !==
+      JSON.stringify(answerFilter.filter)
+    ) {
+      posthog.capture(
+        'review_queue_filter_changed',
+        getDecisionCommonProperties({
+          decisionInstanceId: processInstanceId,
+          additionalProps: {
+            phase_id: phaseId,
+            filtered_field_count: Object.keys(answerFilter.filter).length,
+            selected_value_count: answerFilter.activeFilterCount,
+            previous_selected_value_count: countSelectedValues(
+              filterAtSheetOpen.current,
+            ),
+            result_count: total,
+          },
+        }),
+      );
+    }
+  };
+
+  const hasActiveFilter =
+    Boolean(statusFilter) || answerFilter.activeFilterCount > 0;
+  const clearFilters = () => {
+    setStatusFilter(null);
+    answerFilter.clearFilter();
+  };
+
   // Match the "All proposals" tab: no toolbar when the queue is genuinely
   // empty. A filtered-to-empty result keeps it so the filter can be cleared.
-  const showToolbar = assignments.length > 0 || Boolean(statusFilter);
+  const showToolbar = assignments.length > 0 || hasActiveFilter;
 
   // Match the status-badge icon + accent for each status (see
   // ReviewAssignmentCard); "All statuses" gets a neutral filter glyph.
@@ -320,6 +398,18 @@ export function ReviewAssignmentsList({
             </APIErrorBoundary>
           </div>
           <FilterBarEnd>
+            {answerFilterFields && answerFilterFields.fields.length > 0 && (
+              <FormSchemaFilterSheet
+                fields={answerFilterFields.fields}
+                counts={answerFilterCounts?.fields}
+                filter={answerFilter.filter}
+                onChange={answerFilter.setFilter}
+                onClear={answerFilter.clearFilter}
+                resultCount={total}
+                open={isFilterSheetOpen}
+                onOpenChange={handleFilterSheetOpenChange}
+              />
+            )}
             <FilterBarSelect
               value={statusFilter ?? 'all'}
               onChange={(key) => setStatusFilter(key === 'all' ? null : key)}
@@ -361,7 +451,7 @@ export function ReviewAssignmentsList({
       )}
 
       {/* Cards grid */}
-      {isLoading ? (
+      {isLoading || !answerFilter.isResolved ? (
         <ReviewAssignmentListSkeletonGrid />
       ) : assignments.length === 0 ? (
         <Empty>
@@ -370,16 +460,23 @@ export function ReviewAssignmentsList({
               <LuLeaf className="size-6" />
             </EmptyMedia>
             <EmptyTitle>
-              {statusFilter
+              {hasActiveFilter
                 ? t('decisions.review.noReviewsMatchFilters')
                 : t('decisions.review.noReviewsAssigned')}
             </EmptyTitle>
             <EmptyDescription>
-              {statusFilter
+              {hasActiveFilter
                 ? t('decisions.proposals.adjustFiltersHint')
                 : t('decisions.review.noReviewAssignmentsHint')}
             </EmptyDescription>
           </EmptyHeader>
+          {hasActiveFilter && (
+            <EmptyContent>
+              <Button variant="outline" onClick={clearFilters}>
+                {t('decisions.proposals.clearFiltersAction')}
+              </Button>
+            </EmptyContent>
+          )}
         </Empty>
       ) : (
         <>

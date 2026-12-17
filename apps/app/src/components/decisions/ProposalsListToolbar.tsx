@@ -2,12 +2,7 @@
 
 import { trpc } from '@op/api/client';
 import { SEARCH_MAX_LENGTH } from '@op/common/client';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@op/sense/Accordion';
+import { Accordion } from '@op/sense/Accordion';
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
@@ -28,7 +23,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@op/sense/Sheet';
-import { cn } from '@op/sense/lib/utils';
 import { skipToken } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { LuArrowUpDown, LuListFilter, LuSearch } from 'react-icons/lu';
@@ -38,6 +32,7 @@ import { useTranslations } from '@/lib/i18n';
 import { SearchField } from '@/components/SearchField';
 
 import type { FilterBarSelectControl } from './FilterBar';
+import { FilterOption, FilterSection } from './FilterSheetParts';
 import type { ProposalLocationFilter } from './ProposalsMapView';
 import { StickyFilterBar } from './StickyFilterBar';
 
@@ -250,6 +245,7 @@ const FilterSheet = ({
                   }
                   label={item.label}
                   count={statusCounts[item.id]}
+                  formatCount={(count) => t('proposalCount', { count })}
                 />
               ))}
             </RadioGroup>
@@ -280,6 +276,7 @@ const FilterSheet = ({
                     count={
                       counts ? (categoryCounts.get(category.id) ?? 0) : null
                     }
+                    formatCount={(count) => t('proposalCount', { count })}
                   />
                 ))}
               </div>
@@ -303,59 +300,6 @@ const FilterSheet = ({
         </SheetFooter>
       </SheetContent>
     </Sheet>
-  );
-};
-
-const FilterSection = ({
-  value,
-  title,
-  children,
-}: {
-  value: string;
-  title: string;
-  children: ReactNode;
-}) => (
-  <AccordionItem value={value} className="px-6">
-    <AccordionTrigger className="text-label hover:no-underline">
-      {title}
-    </AccordionTrigger>
-    <AccordionContent className="pb-4">{children}</AccordionContent>
-  </AccordionItem>
-);
-
-const FilterOption = ({
-  control,
-  label,
-  count,
-}: {
-  control: ReactNode;
-  label: ReactNode;
-  count?: number | null;
-}) => {
-  const t = useTranslations('decisions.proposals');
-  const hasCount = count !== undefined && count !== null;
-
-  return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-2 hover:bg-muted">
-      {control}
-      <span className="min-w-0">{label}</span>
-      {hasCount && (
-        <>
-          <span
-            aria-hidden
-            className={cn(
-              'ms-auto tabular-nums',
-              count === 0 && 'text-muted-foreground',
-            )}
-          >
-            {count}
-          </span>
-          <span className="sr-only">
-            {`, ${t('proposalCount', { count })}`}
-          </span>
-        </>
-      )}
-    </label>
   );
 };
 

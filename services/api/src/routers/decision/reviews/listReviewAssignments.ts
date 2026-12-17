@@ -1,11 +1,10 @@
 import {
   Channels,
   REVIEW_ASSIGNMENT_SORTS,
-  instancePhaseRefSchema,
   listReviewAssignments,
   reviewAssignmentListSchema,
+  reviewAssignmentQueueScopeSchema,
 } from '@op/common';
-import { ProposalReviewAssignmentStatus } from '@op/db/schema';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
@@ -14,14 +13,8 @@ import { paginationSchema } from '../../../utils';
 export const listReviewAssignmentsRouter = router({
   listReviewAssignments: networkAuthenticatedProcedure()
     .input(
-      instancePhaseRefSchema
-        .extend({
-          status: z.enum(ProposalReviewAssignmentStatus).optional(),
-          categoryIds: z.array(z.string()).optional(),
-          /** Limits results to one proposal's assignments. */
-          proposalProfileId: z.uuid().optional(),
-          sort: z.enum(REVIEW_ASSIGNMENT_SORTS).optional(),
-        })
+      reviewAssignmentQueueScopeSchema
+        .extend({ sort: z.enum(REVIEW_ASSIGNMENT_SORTS).optional() })
         .merge(paginationSchema),
     )
     .output(reviewAssignmentListSchema)
@@ -36,6 +29,7 @@ export const listReviewAssignmentsRouter = router({
         status: input.status,
         categoryIds: input.categoryIds,
         proposalProfileId: input.proposalProfileId,
+        answerFilter: input.answerFilter,
         sort: input.sort,
         cursor: input.cursor,
         limit: input.limit,

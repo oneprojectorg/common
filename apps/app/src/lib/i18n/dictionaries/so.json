@@ -1429,6 +1429,15 @@
       "countIntroNote": "Tirintu sidan ayay u kala horraysiisay soo-jeedinnada. Beddel wax kasta oo aad u baahan tahay ka hor intaadan wadaagin.",
       "countIntroAction": "Dib u eeg tirinta"
     },
+    "formSchemaFilter": {
+      "filterAction": "Shaandhee",
+      "activeFilterCount": "{count, plural, one {# shaandhe ayaa la dabaqay} other {# shaandhe ayaa la dabaqay}}",
+      "filterSheetTitle": "Shaandheyaal",
+      "clearAllFiltersAction": "Tirtir dhammaan",
+      "showResultsAction": "{count, plural, one {Muuji # natiijo} other {Muuji # natiijooyin}}",
+      "resultCount": "{count, plural, one {# natiijo} other {# natiijooyin}}",
+      "filterByFieldLabel": "Ku shaandhee {field}"
+    },
     "proposals": {
       "amountRequested": "{amount} la codsaday",
       "proposalCount": "{count, plural, one {# soo jeedin} other {# soo jeedimo}}",

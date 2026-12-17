@@ -3,6 +3,7 @@ import { addCategoryReviewerRouter } from './addCategoryReviewer';
 import { assignReviewsRouter } from './assignReviews';
 import { cancelRevisionRequestRouter } from './cancelRevisionRequest';
 import { getReviewAssignmentRouter } from './getReviewAssignment';
+import { getReviewAssignmentFilterFieldsRouter } from './getReviewAssignmentFilterFields';
 import { listCategoryReviewerStatusRouter } from './listCategoryReviewerStatus';
 import { listCategoryReviewersRouter } from './listCategoryReviewers';
 import { listEligibleReviewersRouter } from './listEligibleReviewers';
@@ -32,6 +33,7 @@ export const reviewsRouter = mergeRouters(
   assignReviewsRouter,
   cancelRevisionRequestRouter,
   getReviewAssignmentRouter,
+  getReviewAssignmentFilterFieldsRouter,
   listCategoryReviewersRouter,
   listCategoryReviewerStatusRouter,
   listEligibleReviewersRouter,
