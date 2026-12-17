@@ -7,6 +7,7 @@ import { userCanInteract } from '@/utils/userCanInteract';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
+import { logger } from '@op/logging/client';
 import { usePathname, useRouter } from 'next/navigation';
 
 import {
@@ -61,7 +62,7 @@ export function useProposalEngagement({
   proposal,
   canEngage = false,
 }: {
-  proposal: Proposal;
+  proposal: Pick<Proposal, 'profileId' | 'processInstanceId' | 'submittedBy'>;
   /** Mirrors the server-side engagement gate on the parent decision. */
   canEngage?: boolean;
 }): ProposalEngagement | undefined {
@@ -71,6 +72,7 @@ export function useProposalEngagement({
   const canToggle = userCanInteract(user) && canEngage;
   const canJoinToEngage = !canToggle && canEngage && isJoinEligible(user);
 
+  const utils = trpc.useUtils();
   const { data: instance } = trpc.decision.getInstance.useQuery(
     { instanceId: proposal.processInstanceId },
     { enabled: canJoinToEngage },
@@ -88,14 +90,32 @@ export function useProposalEngagement({
     if (canJoinToEngage) {
       // Plain navigation, not nuqs' useQueryState — this list-rendered path
       // must not need a Suspense boundary of its own.
-      const openJoinModal = (action: EngagementAction) => () => {
+      const resolvePhaseId = async () => {
+        if (currentPhaseId) {
+          return currentPhaseId;
+        }
+        try {
+          const loaded = await utils.decision.getInstance.fetch({
+            instanceId: proposal.processInstanceId,
+          });
+          return loaded.currentStateId ?? null;
+        } catch (error) {
+          logger.warn('Join modal opened without a pending engagement', {
+            error,
+          });
+          return null;
+        }
+      };
+
+      const openJoinModal = (action: EngagementAction) => async () => {
+        const phaseId = await resolvePhaseId();
         const params = new URLSearchParams(window.location.search);
         params.set('join', action);
-        if (currentPhaseId) {
+        if (phaseId) {
           const serialized = serializePendingEngagement({
             action,
             profileId: proposal.profileId,
-            phaseId: currentPhaseId,
+            phaseId,
           });
           params.set(PENDING_ENGAGEMENT_PARAM, serialized);
           savePendingEngagementProof(serialized, pathname);
@@ -106,8 +126,8 @@ export function useProposalEngagement({
       return {
         isLiked: false,
         isFollowed: false,
-        onLike: openJoinModal('like'),
-        onFollow: openJoinModal('follow'),
+        onLike: () => void openJoinModal('like')(),
+        onFollow: () => void openJoinModal('follow')(),
       };
     }
     return undefined;
