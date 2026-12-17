@@ -5,6 +5,10 @@ import {
   buildCategorySchema,
 } from '@op/common';
 import {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
+} from '@op/common/client';
+import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
 } from '@op/common/testing';
@@ -248,6 +252,56 @@ describe.concurrent('updatePhase', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
     await expectPhase(phase, UNCHANGED);
+  });
+
+  it('caps field descriptions at 500 on a proposal form and 250 on a rubric', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const form = (description: string): FormJsonSchema => ({
+      type: 'object',
+      required: ['title'],
+      'x-field-order': ['title'],
+      properties: {
+        title: {
+          type: 'string',
+          title: 'Title',
+          'x-format': 'short-text',
+          description,
+        },
+      },
+    });
+
+    for (const [type, max] of [
+      ['proposal', PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH],
+      ['review', RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH],
+    ] as const) {
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: phase.id,
+          data: { formSchemas: [{ type, schema: form('a'.repeat(max + 1)) }] },
+        }),
+      ).rejects.toThrow(tooLongError(max));
+    }
+    await expectPhase(phase, UNCHANGED);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: {
+        formSchemas: [
+          {
+            type: 'proposal',
+            schema: form('a'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH)),
+          },
+          {
+            type: 'review',
+            schema: form('a'.repeat(RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH)),
+          },
+        ],
+      },
+    });
+    expect(await loadPhaseFormLinks(phase.id)).toHaveLength(2);
   });
 
   it('rejects an end date before the start date', async ({
@@ -2673,6 +2727,10 @@ const countTerms = async (label: string) =>
 
 // Ajv's meta-schema rejects a negative minLength. A fresh object per call:
 // Ajv caches a schema object before checking it, so a reused one passes.
+/** The cap error names the field by its title; tRPC sends it JSON-escaped. */
+const tooLongError = (max: number) =>
+  new RegExp(`field \\\\?"Title\\\\?" is longer than ${max} characters`);
+
 const notASchema = () => ({ type: 'string' as const, minLength: -1 });
 
 const expectPhase = async (

@@ -1,3 +1,8 @@
+import type { FormJsonSchema } from '@op/common';
+import {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
+} from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { ProcessPhaseFormSchemaType, processInstances } from '@op/db/schema';
@@ -135,6 +140,58 @@ describe.concurrent('getPhaseFormSchemas', () => {
         { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
+  });
+
+  it('returns stored forms whose field descriptions are past the input caps', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { caller, processInstanceId } = await setupRubricDecision(
+      task,
+      onTestFinished,
+    );
+    const withLongDescription = (
+      schema: FormJsonSchema,
+      length: number,
+    ): FormJsonSchema => ({
+      ...schema,
+      properties: Object.fromEntries(
+        Object.entries(schema.properties ?? {}).map(([key, field]) => [
+          key,
+          { ...field, description: 'a'.repeat(length) },
+        ]),
+      ),
+    });
+    const proposalForm = withLongDescription(
+      entrySchema,
+      PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH + 1,
+    );
+    const rubric = withLongDescription(
+      REVIEW_FORM_SCHEMA,
+      RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH + 1,
+    );
+    for (const [name, schema, type] of [
+      ['Long proposal form', proposalForm, ProcessPhaseFormSchemaType.PROPOSAL],
+      ['Long rubric', rubric, ProcessPhaseFormSchemaType.REVIEW],
+    ] as const) {
+      const row = await insertFormSchema({ processInstanceId, name, schema });
+      await insertPhaseFormLink({
+        instanceId: processInstanceId,
+        phaseId: 'initial',
+        formSchemaId: row.id,
+        type,
+      });
+    }
+
+    const { formSchemas } = await caller.decision.getPhaseFormSchemas({
+      processInstanceId,
+      phaseId: 'initial',
+    });
+
+    expect(formSchemas.map(({ schema }) => schema)).toEqual([
+      proposalForm,
+      rubric,
+    ]);
   });
 
   it('returns the form of a phase that has a link and no pointer', async ({

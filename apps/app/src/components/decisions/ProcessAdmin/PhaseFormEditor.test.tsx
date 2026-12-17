@@ -348,7 +348,8 @@ describe('PhaseFormEditor', () => {
 
     fireEvent.change(description, { target: { value: 'What changes' } });
     expect(lastForm()?.properties?.goal?.description).toBe('What changes');
-    expect(screen.getByText('12/250')).toBeTruthy();
+    expect(description.getAttribute('maxLength')).toBe('500');
+    expect(screen.getByText('12/500')).toBeTruthy();
   });
 
   it('keeps a description to one paragraph', async () => {

@@ -26,9 +26,12 @@ export {
   type InstanceOptionalPhaseRef,
 } from './services/decision/schemas/instance';
 export {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
   phaseFormSchemaSchema,
+  proposalTemplateInputSchema,
   reviewFormJsonSchemaSchema,
   type GetPhaseFormSchemasInput,
   type PhaseFormSchemaInput,

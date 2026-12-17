@@ -1,6 +1,9 @@
 'use client';
 
-import { getCurrencySymbol } from '@op/common/client';
+import {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  getCurrencySymbol,
+} from '@op/common/client';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
 import type { SortableItemControls } from '@op/sense/Sortable';
@@ -70,6 +73,7 @@ export function BudgetFieldCard({
       <AdminFieldBasics
         field={field}
         errors={errors}
+        descriptionMaxLength={PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH}
         onLabelChange={onLabelChange}
         onDescriptionChange={onDescriptionChange}
       />

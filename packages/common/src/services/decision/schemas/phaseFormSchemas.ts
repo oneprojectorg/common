@@ -4,6 +4,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
 import { schemaRefSchema } from '../../../schemaMapping/schema';
+import { isRecord } from '../../../utils/isRecord';
 import type { FormJsonSchema } from '../types';
 import { instancePhaseRefSchema } from './instance';
 
@@ -22,6 +23,43 @@ const formJsonSchemaSchema = z.custom<FormJsonSchema>(
   (value) =>
     typeof value === 'object' && value !== null && !Array.isArray(value),
 );
+
+export const PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH = 500;
+
+export const RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH = 250;
+
+/**
+ * Rejects a form whose field description is longer than `max`. Apply it to
+ * write inputs only: a read must still decode a form stored before the cap.
+ */
+const refineFieldDescriptions =
+  (max: number) =>
+  (form: Record<string, unknown>, ctx: z.RefinementCtx): void => {
+    const { properties } = form;
+    if (!isRecord(properties)) {
+      return;
+    }
+
+    for (const [key, field] of Object.entries(properties)) {
+      if (
+        !isRecord(field) ||
+        typeof field.description !== 'string' ||
+        field.description.length <= max
+      ) {
+        continue;
+      }
+      ctx.addIssue({
+        code: 'custom',
+        message: `The description of field "${typeof field.title === 'string' ? field.title : key}" is longer than ${max} characters`,
+        path: ['properties', key, 'description'],
+      });
+    }
+  };
+
+/** The instance's proposal template as an update sends it. */
+export const proposalTemplateInputSchema = z
+  .record(z.string(), z.unknown())
+  .superRefine(refineFieldDescriptions(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH));
 
 /**
  * Probe schema — not enforced. We log when a rubric drifts from this shape so
@@ -80,12 +118,16 @@ const phaseFormSchemaEntrySchema = z.object({
 
 const proposalFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('proposal'),
-  schema: formJsonSchemaSchema,
+  schema: formJsonSchemaSchema.superRefine(
+    refineFieldDescriptions(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH),
+  ),
 });
 
 const reviewFormEntrySchema = phaseFormSchemaEntrySchema.extend({
   type: z.literal('review'),
-  schema: reviewFormJsonSchemaSchema,
+  schema: reviewFormJsonSchemaSchema.superRefine(
+    refineFieldDescriptions(RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH),
+  ),
 });
 
 export const phaseFormSchemaInputSchema = z.discriminatedUnion('type', [

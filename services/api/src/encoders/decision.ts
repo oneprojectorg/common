@@ -17,6 +17,7 @@ import {
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
+  proposalTemplateInputSchema,
   reviewFormJsonSchemaSchema,
   selectionPipelineSchema,
 } from '@op/common/client';
@@ -744,7 +745,7 @@ export const updateDecisionInstanceInputSchema = z.object({
   /** The full ordered list: a phase left out is deleted. */
   phases: z.array(instancePhaseDataInputEncoder).optional(),
   /** Proposal template (JSON Schema) */
-  proposalTemplate: jsonSchemaEncoder.optional(),
+  proposalTemplate: proposalTemplateInputSchema.optional(),
   /** Where the develop placeholder sits; `null` removes it. Absent keeps it as stored. */
   developPlaceholder: developPlaceholderSchema.nullable().optional(),
 });

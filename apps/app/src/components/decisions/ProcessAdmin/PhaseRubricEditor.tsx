@@ -1,6 +1,9 @@
 'use client';
 
-import type { XFormatPropertySchema } from '@op/common/client';
+import {
+  RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
+  type XFormatPropertySchema,
+} from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import {
   DropdownMenuItem,
@@ -321,6 +324,7 @@ export function PhaseRubricEditor({
         <AdminFieldBasics
           field={criterion}
           errors={errors}
+          descriptionMaxLength={RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH}
           type={
             isRecommendation
               ? undefined

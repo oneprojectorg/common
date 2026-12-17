@@ -1,6 +1,9 @@
 'use client';
 
-import type { XFormatPropertySchema } from '@op/common/client';
+import {
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  type XFormatPropertySchema,
+} from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Sortable } from '@op/sense/Sortable';
 import { useCallback, useRef, useState } from 'react';
@@ -330,6 +333,9 @@ export function PhaseFormEditor({
                     <AdminFieldBasics
                       field={field}
                       errors={errors}
+                      descriptionMaxLength={
+                        PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH
+                      }
                       type={{
                         label: t('decisions.processBuilder.fieldTypeLabel'),
                         value: field.fieldType,
