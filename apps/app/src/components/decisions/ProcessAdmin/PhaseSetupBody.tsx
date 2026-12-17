@@ -36,7 +36,6 @@ import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   processInstanceId,
-  decisionProfileId,
   kind,
   noun,
   budgetSource,
@@ -56,8 +55,6 @@ export function PhaseSetupBody({
   reviewsConfig,
 }: {
   processInstanceId: string;
-  /** The decision's profile, which scopes the form preview's location field. */
-  decisionProfileId: string;
   kind: AdminPhaseKind;
   noun: ProcessNoun;
   budgetSource: VoterBudgetSource;
@@ -108,11 +105,7 @@ export function PhaseSetupBody({
         ) : null}
         {kind === 'Collect' ? (
           <CardAction>
-            <PhaseFormPreview
-              noun={noun}
-              form={form}
-              decisionProfileId={decisionProfileId}
-            />
+            <PhaseFormPreview noun={noun} form={form} />
           </CardAction>
         ) : null}
       </CardHeader>

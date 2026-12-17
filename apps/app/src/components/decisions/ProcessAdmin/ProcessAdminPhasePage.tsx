@@ -184,7 +184,6 @@ function ProcessAdminPhasePageSuspense({
             .slice(index + 1)
             .find(({ rules }) => isChargedFromBudgetField(rules ?? {}))}
           processInstanceId={processInstanceId}
-          decisionProfileId={decisionProfile.id}
           reviewsConfig={instanceData.config}
           instanceFormSchema={instanceData.proposalTemplate}
           categorySettings={{
@@ -235,7 +234,6 @@ function PhaseEditor({
   otherPhases,
   budgetVotingPhase,
   processInstanceId,
-  decisionProfileId,
   reviewsConfig,
   instanceFormSchema,
   categorySettings,
@@ -253,7 +251,6 @@ function PhaseEditor({
   otherPhases: DecisionPhase[];
   budgetVotingPhase: DecisionPhase | undefined;
   processInstanceId: string;
-  decisionProfileId: string;
   reviewsConfig: ReviewsConfig;
   instanceFormSchema: Record<string, unknown> | undefined;
   categorySettings: CategorySettings;
@@ -613,7 +610,6 @@ function PhaseEditor({
             >
               <PhaseSetupBody
                 processInstanceId={processInstanceId}
-                decisionProfileId={decisionProfileId}
                 kind={kind}
                 noun={noun}
                 budgetSource={{
