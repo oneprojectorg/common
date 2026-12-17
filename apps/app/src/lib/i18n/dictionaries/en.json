@@ -2277,6 +2277,8 @@
       "fieldLocked": "Can't be changed",
       "titleField": "Title",
       "titleFieldDefault": "{noun, select, idea {Idea name} letter {Letter of intent name} application {Application name} submission {Submission name} other {Proposal name}}",
+      "titleFieldPinned": "Always first",
+      "titleFieldTypeHint": "{noun, select, idea {Every idea needs a name} letter {Every letter of intent needs a name} application {Every application needs a name} submission {Every submission needs a name} other {Every proposal needs a name}}",
       "discardPhaseChangesTitle": "Discard your changes?",
       "discardPhaseChangesDescription": "This phase has edits you haven’t saved. Leaving now throws them away.",
       "phaseNameLabel": "Phase name",

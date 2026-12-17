@@ -2277,6 +2277,8 @@
       "fieldLocked": "Nem módosítható",
       "titleField": "Cím",
       "titleFieldDefault": "{noun, select, idea {Az ötlet neve} letter {A szándéknyilatkozat neve} application {A pályázat neve} submission {A beadvány neve} other {A javaslat neve}}",
+      "titleFieldPinned": "Mindig az első",
+      "titleFieldTypeHint": "{noun, select, idea {Minden ötletnek kell egy név} letter {Minden szándéknyilatkozatnak kell egy név} application {Minden pályázatnak kell egy név} submission {Minden beadványnak kell egy név} other {Minden javaslatnak kell egy név}}",
       "discardPhaseChangesTitle": "Elveti a módosításait?",
       "discardPhaseChangesDescription": "Ebben a szakaszban nem mentett módosítások vannak. Ha most kilép, elvesznek.",
       "phaseNameLabel": "Fázis neve",

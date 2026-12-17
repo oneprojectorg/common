@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { useId, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
@@ -45,9 +46,17 @@ interface AdminFieldTypeProps<Type extends string> {
   onChange: (type: Type) => void;
 }
 
+interface AdminLockedFieldTypeProps {
+  label: string;
+  value: string;
+  /** Says why the type can't change. */
+  hint: string;
+}
+
 export function AdminFieldBasics<Type extends string>({
   field,
   type,
+  lockedType,
   namePlaceholder,
   errors,
   onLabelChange,
@@ -56,6 +65,8 @@ export function AdminFieldBasics<Type extends string>({
   field: { label: string; description?: string };
   /** Left out for a field whose type is fixed, such as the budget. */
   type?: AdminFieldTypeProps<Type>;
+  /** In place of `type`, for a field whose type is shown but can't change. */
+  lockedType?: AdminLockedFieldTypeProps;
   namePlaceholder?: string;
   /** The field's errors once a save attempt revealed them; the name's are shown here. */
   errors?: readonly TranslationKey[];
@@ -76,7 +87,11 @@ export function AdminFieldBasics<Type extends string>({
       <div className="grid gap-2.5 sm:grid-cols-3">
         <Field
           data-field-error={hasNameErrors || undefined}
-          className={type ? 'min-w-0 sm:col-span-2' : 'min-w-0 sm:col-span-3'}
+          className={
+            type || lockedType
+              ? 'min-w-0 sm:col-span-2'
+              : 'min-w-0 sm:col-span-3'
+          }
         >
           <FieldLabel htmlFor={`${id}-name`}>
             {t('decisions.processBuilder.fieldNameLabel')}
@@ -109,6 +124,9 @@ export function AdminFieldBasics<Type extends string>({
           <AdminFieldErrors id={`${id}-name-error`} errors={nameErrors} />
         </Field>
         {type ? <AdminFieldType id={`${id}-type`} {...type} /> : null}
+        {lockedType ? (
+          <AdminLockedFieldType id={`${id}-type`} {...lockedType} />
+        ) : null}
       </div>
       {showsDescription ? (
         <Field>
@@ -209,6 +227,45 @@ function AdminFieldType<Type extends string>({
           })}
         </SelectContent>
       </Select>
+    </Field>
+  );
+}
+
+// A disabled select takes no focus or pointer events, so the tooltip sits on a focusable wrapper.
+function AdminLockedFieldType({
+  id,
+  label,
+  value,
+  hint,
+}: AdminLockedFieldTypeProps & { id: string }) {
+  return (
+    <Field className="min-w-0">
+      <FieldLabel id={`${id}-label`} htmlFor={id}>
+        {label}
+      </FieldLabel>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span
+              tabIndex={0}
+              role="group"
+              aria-labelledby={`${id}-label`}
+              aria-describedby={`${id}-hint`}
+              className="block rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            />
+          }
+        >
+          <Select value={value} items={{ [value]: value }} disabled>
+            <SelectTrigger id={id} className="w-full bg-background">
+              <SelectValue />
+            </SelectTrigger>
+          </Select>
+        </TooltipTrigger>
+        <TooltipContent>{hint}</TooltipContent>
+      </Tooltip>
+      <span id={`${id}-hint`} className="sr-only">
+        {hint}
+      </span>
     </Field>
   );
 }

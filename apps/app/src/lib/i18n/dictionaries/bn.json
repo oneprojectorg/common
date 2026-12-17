@@ -2277,6 +2277,8 @@
       "fieldLocked": "পরিবর্তন করা যায় না",
       "titleField": "শিরোনাম",
       "titleFieldDefault": "{noun, select, idea {ধারণার নাম} letter {অভিপ্রায়পত্রের নাম} application {আবেদনের নাম} submission {জমার নাম} other {প্রস্তাবের নাম}}",
+      "titleFieldPinned": "সবসময় প্রথমে",
+      "titleFieldTypeHint": "{noun, select, idea {প্রতিটি ধারণার একটি নাম প্রয়োজন} letter {প্রতিটি অভিপ্রায়পত্রের একটি নাম প্রয়োজন} application {প্রতিটি আবেদনের একটি নাম প্রয়োজন} submission {প্রতিটি জমার একটি নাম প্রয়োজন} other {প্রতিটি প্রস্তাবের একটি নাম প্রয়োজন}}",
       "discardPhaseChangesTitle": "আপনার পরিবর্তনগুলো বাতিল করবেন?",
       "discardPhaseChangesDescription": "এই পর্যায়ে এমন পরিবর্তন আছে যা আপনি সংরক্ষণ করেননি। এখন চলে গেলে সেগুলো হারিয়ে যাবে।",
       "phaseNameLabel": "পর্যায়ের নাম",

@@ -360,10 +360,10 @@ describe('countFieldsWithErrors', () => {
     );
   });
 
-  it('ignores the fixed fields', () => {
+  it('counts a title with no name, which the admin names in the form', () => {
     expect(
       countFieldsWithErrors(template({ title: { ...title, title: '' } })),
-    ).toBe(0);
+    ).toBe(1);
   });
 });
 

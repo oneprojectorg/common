@@ -45,6 +45,15 @@ const forms: FormJsonSchema[] = [];
 
 const emptyForm: FormJsonSchema = { type: 'object', properties: {} };
 
+const titleOnlyForm: FormJsonSchema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+  },
+  'x-field-order': ['title'],
+  required: ['title'],
+};
+
 // A new field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
@@ -69,6 +78,7 @@ function Harness({
     <>
       <PhaseFormEditor
         form={form}
+        noun="idea"
         budgetDeleteBlock={budgetDeleteBlock}
         categorySettings={categorySettings}
         disabled={disabled}
@@ -153,13 +163,72 @@ afterEach(() => {
 });
 
 describe('PhaseFormEditor', () => {
-  it('always shows the title, locked and required, even on an empty form', () => {
+  it('shows the title first as a collapsed card, named for the process type, required and locked in place', () => {
     renderEditor();
 
+    const title = screen.getByRole('button', { name: /^Idea name/ });
+    expect(title.textContent).toContain('Required');
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('Always first')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows a saved title name, and renames the title without moving it or making it optional', () => {
+    renderEditor({ initial: titleOnlyForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Title/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Project name' },
+    });
+
+    const form = lastForm();
+    expect(form?.properties?.title).toMatchObject({ title: 'Project name' });
+    expect(form?.['x-field-order']).toEqual(['title']);
+    expect(form?.required).toEqual(['title']);
+    expect(screen.getByRole('button', { name: /^Project name/ })).toBeTruthy();
+  });
+
+  it('gives the title a description but no type change, settings or delete', () => {
+    renderEditor({ initial: titleOnlyForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Title/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add description' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+      target: { value: 'A short, clear name' },
+    });
+
+    expect(lastForm()?.properties?.title).toMatchObject({
+      description: 'A short, clear name',
+    });
+    expect(
+      screen.getByRole('combobox', { name: 'Type' }).hasAttribute('disabled'),
+    ).toBe(true);
+    const typeHint = screen.getByRole('group', { name: 'Type' });
+    expect(typeHint.tabIndex).toBe(0);
+    expect(
+      document.getElementById(typeHint.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe('Every idea needs a name');
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /settings/i })).toBeNull();
+  });
+
+  it('flags a title with no name on save', () => {
+    renderEditor({ initial: titleOnlyForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Title/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Try save' }));
+
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+  });
+
+  it('lists the saved title name when the form is read-only', () => {
+    renderEditor({ initial: titleOnlyForm, disabled: true });
+
     expect(screen.getByText('Title')).toBeTruthy();
-    expect(screen.getByText('Title').closest('div')?.textContent).toContain(
-      'Required',
-    );
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
