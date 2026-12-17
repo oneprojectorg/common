@@ -14,6 +14,7 @@ import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
+import { setProcessVisibility } from '../decision/setProcessVisibility';
 import { createPost } from '../posts/createPost';
 import { fanOutNotifications } from './fanOutNotifications';
 import { fanOutToRecipients } from './fanOutToRecipients';
@@ -363,5 +364,129 @@ describe('notification deliveries', () => {
 
     expect(ids).toHaveLength(5);
     expect(ids).toEqual(ids.toSorted());
+  });
+});
+
+const seedMemberComment = async (
+  task: { id: string },
+  onFinished: (fn: () => void | Promise<void>) => void,
+) => {
+  const testData = new TestDecisionsDataManager(task.id, onFinished);
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instance = setup.instance.instance;
+  if (!instance.profileId) {
+    throw new Error('Seed failed: instance without a profile');
+  }
+  const member = await testData.createMemberUser({
+    organization: { id: setup.organization.id },
+    instanceProfileIds: [instance.profileId],
+  });
+  const memberProfile = await db.query.profiles.findFirst({
+    where: { id: member.profileId },
+    columns: { name: true },
+  });
+  if (!memberProfile?.name) {
+    throw new Error('Seed failed: member without a profile name');
+  }
+  const proposal = await testData.createProposal({
+    userEmail: setup.userEmail,
+    processInstanceId: instance.id,
+    proposalData: { title: 'Commented by a member' },
+  });
+
+  const comment = async (isAnonymous: boolean) => {
+    if (isAnonymous) {
+      await setProcessVisibility({
+        input: { processInstanceId: instance.id, isAnonymous: true },
+        user: member.user,
+      });
+    }
+    const post = await createPost({
+      content: 'A member comment',
+      profileId: proposal.profileId,
+      proposalId: proposal.id,
+      authUserId: member.authUserId,
+    });
+    const [outboxRow] = await db
+      .select()
+      .from(eventOutbox)
+      .where(sql`${eventOutbox.payload}->>'postId' = ${post.id}`);
+    if (!outboxRow) {
+      throw new Error('Seed failed: no outbox row for the comment');
+    }
+    onFinished(async () => {
+      await db
+        .delete(activities)
+        .where(eq(activities.idempotencyKey, outboxRow.id));
+      await db.delete(eventOutbox).where(eq(eventOutbox.id, outboxRow.id));
+    });
+    return recordProposalCommentActivity({
+      idempotencyKey: outboxRow.id,
+      ...Events.proposalCommentPosted.schema.parse(outboxRow.payload),
+    });
+  };
+
+  return { setup, instance, member, memberName: memberProfile.name, comment };
+};
+
+describe('proposal comment notifications from an anonymous participant', () => {
+  it('records the commenter as their participant number', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { instance, member, memberName, comment } = await seedMemberComment(
+      task,
+      onFinished,
+    );
+
+    const recorded = await comment(true);
+    const pseudonym = await db.query.processPseudonyms.findFirst({
+      where: { profileId: instance.profileId!, authUserId: member.authUserId },
+    });
+
+    expect(recorded?.activity.snapshot).toMatchObject({
+      commenterName: '',
+      participantNumber: pseudonym?.number,
+    });
+    expect(recorded?.context).toMatchObject({
+      commenterName: '',
+      participantNumber: pseudonym?.number,
+    });
+    expect(JSON.stringify(recorded?.activity.snapshot)).not.toContain(
+      memberName,
+    );
+  });
+
+  it('shows a commenter who later turned anonymous as their participant number', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { setup, instance, member, memberName, comment } =
+      await seedMemberComment(task, onFinished);
+
+    const recorded = await comment(false);
+    await fanOutNotifications({
+      activityId: recorded!.activity.id,
+      authUserIds: [setup.user.id],
+      category: 'proposalsAndComments',
+    });
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+
+    const { items } = await listNotifications({ authUserId: setup.user.id });
+    const item = items.find(
+      (candidate) => candidate.activityId === recorded!.activity.id,
+    );
+
+    expect(item?.activity.snapshot).toMatchObject({
+      commenterName: '',
+      participantNumber: visibility.participantNumber,
+    });
+    expect(JSON.stringify(item)).not.toContain(memberName);
   });
 });

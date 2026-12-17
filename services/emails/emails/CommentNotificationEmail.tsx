@@ -51,6 +51,14 @@ CommentNotificationEmail.subject = (
   contentType: 'post' | 'proposal' = 'post',
 ) => `${commenterName} commented on your ${contentType}`;
 
+CommentNotificationEmail.commenterLabel = ({
+  name,
+  participantNumber,
+}: {
+  name: string;
+  participantNumber: number | null;
+}) => (participantNumber === null ? name : `Participant ${participantNumber}`);
+
 CommentNotificationEmail.PreviewProps = {
   commenterName: 'Jordan Rivera',
   postContent:

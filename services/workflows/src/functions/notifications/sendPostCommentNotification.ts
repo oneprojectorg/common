@@ -1,5 +1,6 @@
 import {
   filterByNotificationPreference,
+  getPostCommentContext,
   listOrganizationProfileRecipients,
   listProfileRecipients,
 } from '@op/common';
@@ -55,12 +56,19 @@ export const sendPostCommentNotification = inngest.createFunction(
         return row ?? null;
       }),
       step.run('get-commenter', async () => {
-        const [row] = await db
-          .select({ name: profiles.name })
-          .from(profiles)
-          .where(eq(profiles.id, authorProfileId))
-          .limit(1);
-        return row ?? null;
+        const context = await getPostCommentContext({
+          postId,
+          parentPostId,
+          authorProfileId,
+        });
+        return context
+          ? {
+              name: CommentNotificationEmail.commenterLabel({
+                name: context.commenter.name,
+                participantNumber: context.commenterParticipantNumber,
+              }),
+            }
+          : null;
       }),
       step.run('get-comment', async () => {
         const [row] = await db

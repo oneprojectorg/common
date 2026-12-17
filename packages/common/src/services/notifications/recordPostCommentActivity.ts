@@ -13,6 +13,10 @@ import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import {
+  getProposalPseudonyms,
+  proposalPseudonymKey,
+} from '../decision/getProcessPseudonymIndex';
+import {
   listOrganizationProfileRecipients,
   listProfileRecipients,
 } from '../email/recipients';
@@ -32,6 +36,7 @@ const profileRefSchema = z.object({ id: z.string(), type: z.string() });
 
 const postCommentContextSchema = z.object({
   commenter: profileRefSchema.extend({ name: z.string() }),
+  commenterParticipantNumber: z.number().int().nullable().default(null),
   commentContent: z.string(),
   parentContent: z.string(),
   parentAuthor: profileRefSchema.nullable(),
@@ -120,8 +125,23 @@ export const getPostCommentContext = async ({
     return null;
   }
 
+  const proposalProfileId = proposal?.profileId ?? null;
+  const pseudonyms = proposalProfileId
+    ? await getProposalPseudonyms({
+        pairs: [{ proposalProfileId, profileId: commenter.id }],
+      })
+    : new Map<string, number>();
+  const commenterParticipantNumber = proposalProfileId
+    ? (pseudonyms.get(proposalPseudonymKey(proposalProfileId, commenter.id)) ??
+      null)
+    : null;
+
   return {
-    commenter,
+    commenter:
+      commenterParticipantNumber === null
+        ? commenter
+        : { ...commenter, name: '' },
+    commenterParticipantNumber,
     commentContent: comment.content ?? '',
     parentContent: parent.content ?? '',
     parentAuthor:
@@ -139,7 +159,7 @@ export const getPostCommentContext = async ({
       parent.rootProfileType === EntityType.DECISION
         ? parent.rootProfileSlug
         : null,
-    proposalProfileId: proposal?.profileId ?? null,
+    proposalProfileId,
     threadPostId: parent.rootPostId ?? parentPostId,
   };
 };
@@ -156,6 +176,7 @@ export const postCommentPostedVerb = defineVerb({
     targetId: parentPostId,
     snapshot: {
       commenterName: context.commenter.name,
+      participantNumber: context.commenterParticipantNumber,
       commentExcerpt: context.commentContent.slice(0, EXCERPT_LENGTH),
       parentExcerpt: context.parentContent.slice(0, EXCERPT_LENGTH),
       parentPostId,
