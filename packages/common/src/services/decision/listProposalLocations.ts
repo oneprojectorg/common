@@ -50,9 +50,7 @@ export const listProposalLocations = async ({
 
   const authorPseudonyms = await getProcessPseudonymIndex({
     instanceProfileId: instance.profileId,
-    authors: rows.map((row) =>
-      Array.isArray(row.submittedBy) ? row.submittedBy[0] : row.submittedBy,
-    ),
+    authors: rows.map((row) => row.submittedBy),
   });
 
   // Drafts and any proposal without coordinates never render a pin.
