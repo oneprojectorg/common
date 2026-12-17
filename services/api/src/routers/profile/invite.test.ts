@@ -1,4 +1,4 @@
-import { decisionPermission } from '@op/common';
+import { decisionPermission, setProcessVisibility } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
@@ -106,6 +106,44 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     expect(result.details.successful).toHaveLength(0);
     expect(result.details.failed).toHaveLength(1);
     expect(result.details.failed[0]?.reason).toContain('already a member');
+  });
+
+  it('marks an existing member who is anonymous in the process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    if (!instance.profileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instance.profileId],
+    });
+    await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const result = await caller.invite({
+      invitations: [{ email: member.email, roleId: ROLES.ADMIN.id }],
+      profileId: instance.profileId,
+    });
+
+    expect(result.details.successful).toHaveLength(0);
+    expect(result.details.failed).toEqual([
+      expect.objectContaining({
+        email: member.email,
+        code: 'anonymousParticipant',
+      }),
+    ]);
   });
 
   it('should create invite for new email and add to allowList', async ({

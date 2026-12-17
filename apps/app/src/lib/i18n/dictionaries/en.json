@@ -2473,6 +2473,7 @@
       "adminAddHint": "Select people or type email addresses, then select Add to make them admins.",
       "inviteSent": "Invitation sent to <bdi>{email}</bdi>.",
       "inviteFailed": "<bdi>{email}</bdi> could not be invited.",
+      "inviteAnonymousParticipant": "<bdi>{email}</bdi> takes part anonymously in this process. They can become an admin after they show their name.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> will be an admin once they accept the invitation.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> will be an admin once they accept. Their invitation is sent when the process is published.",
       "adminAddFailed": "<bdi>{name}</bdi> could not be made an admin.",

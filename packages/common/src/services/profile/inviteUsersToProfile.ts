@@ -37,7 +37,11 @@ type InviteUsersToProfileResult = {
   processId: string | null;
   details: {
     successful: string[];
-    failed: { email: string; reason: string }[];
+    failed: {
+      email: string;
+      reason: string;
+      code?: 'anonymousParticipant';
+    }[];
     existingUserAuthIds: string[];
   };
 };
@@ -377,6 +381,21 @@ export const createProfileInvites = async ({
       .map((user) => user.authUserId),
   );
 
+  const anonymousMemberAuthIds = new Set(
+    existingProfileUserAuthIds.size > 0
+      ? (
+          await db.query.processPseudonyms.findMany({
+            where: {
+              profileId,
+              authUserId: { in: [...existingProfileUserAuthIds] },
+              isAnonymous: true,
+            },
+            columns: { authUserId: true },
+          })
+        ).map((row) => row.authUserId)
+      : [],
+  );
+
   const globalUserEmailsSet = new Set(
     globalUsers.filter(hasEmail).map((user) => user.email.toLowerCase()),
   );
@@ -425,10 +444,15 @@ export const createProfileInvites = async ({
       existingUser &&
       existingProfileUserAuthIds.has(existingUser.authUserId)
     ) {
-      results.failed.push({
-        email,
-        reason: 'User is already a member of this profile',
-      });
+      results.failed.push(
+        anonymousMemberAuthIds.has(existingUser.authUserId)
+          ? {
+              email,
+              reason: 'User takes part anonymously in this process',
+              code: 'anonymousParticipant',
+            }
+          : { email, reason: 'User is already a member of this profile' },
+      );
       continue;
     }
 

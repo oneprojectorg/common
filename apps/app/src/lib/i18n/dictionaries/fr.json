@@ -2473,6 +2473,7 @@
       "adminAddHint": "Choisissez des personnes ou saisissez des adresses courriel, puis sélectionnez Ajouter pour en faire des administrateurs.",
       "inviteSent": "Invitation envoyée à <bdi>{email}</bdi>.",
       "inviteFailed": "Impossible d’inviter <bdi>{email}</bdi>.",
+      "inviteAnonymousParticipant": "<bdi>{email}</bdi> participe de façon anonyme à ce processus. Cette personne pourra devenir administrateur après avoir affiché son nom.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> deviendra administrateur en acceptant son invitation.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> deviendra administrateur en acceptant son invitation, qui sera envoyée à la publication du processus.",
       "adminAddFailed": "Impossible de rendre <bdi>{name}</bdi> administrateur.",

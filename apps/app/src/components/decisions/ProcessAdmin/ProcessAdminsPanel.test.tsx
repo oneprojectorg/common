@@ -520,6 +520,33 @@ describe('ProcessAdminsPanel', () => {
     await waitFor(() => expect(screen.queryByText('Adding…')).toBeNull());
   });
 
+  it('says an anonymous participant must show their name before becoming an admin', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    spies.invite.mockResolvedValueOnce({
+      details: {
+        failed: [
+          {
+            email: 'quiet@example.org',
+            reason: 'User takes part anonymously in this process',
+            code: 'anonymousParticipant',
+          },
+        ],
+      },
+    });
+    const user = renderPanel();
+
+    await pickEmail(user, 'quiet@example.org');
+
+    await waitFor(() =>
+      expect(toastMarkup(spies.toastError)).toEqual([
+        '<bdi>quiet@example.org</bdi> takes part anonymously in this process. They can become an admin after they show their name.',
+      ]),
+    );
+    expect(spies.toastSuccess).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       step: 'the member lookup',

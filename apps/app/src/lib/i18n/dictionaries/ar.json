@@ -2473,6 +2473,7 @@
       "adminAddHint": "اختر أشخاصًا أو اكتب عناوين بريد إلكتروني، ثم اختر إضافة لجعلهم مسؤولين.",
       "inviteSent": "تم إرسال الدعوة إلى <bdi>{email}</bdi>.",
       "inviteFailed": "تعذّرت دعوة <bdi>{email}</bdi>.",
+      "inviteAnonymousParticipant": "يشارك <bdi>{email}</bdi> في هذه العملية بشكل مجهول. يمكنه أن يصبح مسؤولًا بعد إظهار اسمه.",
       "inviteMovedToAdmin": "سيصبح <bdi>{email}</bdi> مسؤولًا عند قبول الدعوة.",
       "queuedInviteMovedToAdmin": "سيصبح <bdi>{email}</bdi> مسؤولًا عند قبول الدعوة. ستُرسل الدعوة عند نشر العملية.",
       "adminAddFailed": "تعذّر جعل <bdi>{name}</bdi> مسؤولًا.",
