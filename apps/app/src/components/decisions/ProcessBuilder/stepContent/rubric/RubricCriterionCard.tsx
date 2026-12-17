@@ -43,7 +43,7 @@ import {
 } from './rubricCriterionRegistry';
 
 const MAX_LABEL_LENGTH = 50;
-export const MAX_DESCRIPTION_LENGTH = 250;
+export const RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH = 250;
 
 // ---------------------------------------------------------------------------
 // Props
@@ -182,7 +182,7 @@ export function RubricCriterionCard({
                 onChange={(e) =>
                   onUpdateDescription?.(criterion.id, e.target.value)
                 }
-                maxLength={MAX_DESCRIPTION_LENGTH}
+                maxLength={RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH}
                 placeholder={t(
                   'decisions.processBuilder.criterionGuidancePlaceholder',
                 )}
@@ -191,7 +191,7 @@ export function RubricCriterionCard({
               <InputGroupAddon align="block-end" className="justify-end">
                 {t('decisions.processBuilder.characterCount', {
                   count: criterion.description?.length ?? 0,
-                  max: MAX_DESCRIPTION_LENGTH,
+                  max: RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
                 })}
               </InputGroupAddon>
             </InputGroup>

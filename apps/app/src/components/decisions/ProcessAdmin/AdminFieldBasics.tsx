@@ -60,6 +60,7 @@ export function AdminFieldBasics<Type extends string>({
   namePlaceholder?: string;
   /** The field's errors once a save attempt revealed them; the name's are shown here. */
   errors?: readonly TranslationKey[];
+  /** Characters a description may hold. Omit for the proposal-template cap. */
   descriptionMaxLength?: number;
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;

@@ -201,4 +201,15 @@ describe('CustomFormFieldEditor', () => {
       ),
     ).toBeTruthy();
   });
+
+  it('caps the helper text at 500 characters', () => {
+    renderEditor({ ...createEmptyField('short-text'), title: 'Goal' });
+
+    expect(
+      screen
+        .getByRole('textbox', { name: 'Helper text' })
+        .getAttribute('maxLength'),
+    ).toBe('500');
+    expect(screen.getByText('0/500')).toBeTruthy();
+  });
 });
