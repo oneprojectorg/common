@@ -108,7 +108,7 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     expect(result.details.failed[0]?.reason).toContain('already a member');
   });
 
-  it('marks an existing member who is anonymous in the process', async ({
+  it('invites an anonymous member like anyone else and grants the role on accept', async ({
     task,
     onTestFinished,
   }) => {
@@ -137,13 +137,34 @@ describe.concurrent('Profile Invite Integration Tests', () => {
       profileId: instance.profileId,
     });
 
-    expect(result.details.successful).toHaveLength(0);
-    expect(result.details.failed).toEqual([
-      expect.objectContaining({
-        email: member.email,
-        code: 'anonymousParticipant',
-      }),
-    ]);
+    expect(result.details).toMatchObject({
+      successful: [member.email],
+      failed: [],
+    });
+    expect(JSON.stringify(result).toLowerCase()).not.toContain('anonym');
+
+    const invite = await db.query.profileInvites.findFirst({
+      where: { profileId: instance.profileId, email: member.email },
+    });
+    if (!invite) {
+      throw new Error('Expected an invite row for the anonymous member');
+    }
+    const { session: memberSession } = await createIsolatedSession(
+      member.email,
+    );
+    const acceptCaller = createAcceptCaller(
+      await createTestContextWithSession(memberSession),
+    );
+    await acceptCaller.acceptInvite({ inviteId: invite.id });
+
+    const memberships = await db.query.profileUsers.findMany({
+      where: { profileId: instance.profileId, authUserId: member.authUserId },
+      with: { roles: true },
+    });
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]?.roles.map((role) => role.accessRoleId)).toContain(
+      ROLES.ADMIN.id,
+    );
   });
 
   it('should create invite for new email and add to allowList', async ({
