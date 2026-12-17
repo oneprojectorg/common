@@ -23,10 +23,8 @@ const formJsonSchemaSchema = z.custom<FormJsonSchema>(
     typeof value === 'object' && value !== null && !Array.isArray(value),
 );
 
-/** Characters a proposal form field description may hold. */
 export const PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH = 500;
 
-/** Characters a rubric criterion description may hold. */
 export const RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH = 250;
 
 /**
@@ -42,17 +40,19 @@ export const refineFieldDescriptions =
     }
 
     for (const [key, field] of Object.entries(properties)) {
-      const description =
-        typeof field === 'object' && field !== null && 'description' in field
-          ? field.description
-          : undefined;
-      if (typeof description === 'string' && description.length > max) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `The description of field "${key}" is longer than ${max} characters`,
-          path: ['properties', key, 'description'],
-        });
+      if (typeof field !== 'object' || field === null) {
+        continue;
       }
+      const description = 'description' in field ? field.description : null;
+      if (typeof description !== 'string' || description.length <= max) {
+        continue;
+      }
+      const title = 'title' in field ? field.title : null;
+      ctx.addIssue({
+        code: 'custom',
+        message: `The description of field "${typeof title === 'string' ? title : key}" is longer than ${max} characters`,
+        path: ['properties', key, 'description'],
+      });
     }
   };
 
