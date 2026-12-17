@@ -45,6 +45,7 @@ import {
   proposalEditorAsideValues,
   proposalEditorVersionIdParser,
 } from '@/components/decisions/proposalEditor/proposalEditorAsideParams';
+import { useCollabUserName } from '@/components/decisions/proposalEditor/useCollabUserName';
 import { useProposalCollabToken } from '@/components/decisions/proposalEditor/useProposalCollabToken';
 import { useRestoreProposalVersion } from '@/components/decisions/proposalEditor/useRestoreProposalVersion';
 import { useProposalReviewNotes } from '@/components/decisions/useProposalReviewNotes';
@@ -192,8 +193,10 @@ function EditProposalPageContent() {
     );
   }, [proposal.proposalData]);
 
-  const userName =
-    user.profile?.name ?? t('decisions.proposals.anonymousAuthor');
+  const userName = useCollabUserName({
+    processInstanceId: proposal.processInstanceId,
+    profileName: user.profile?.name,
+  });
 
   return (
     <CollaborativeDocProvider

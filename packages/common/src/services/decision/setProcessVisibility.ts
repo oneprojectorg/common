@@ -22,6 +22,50 @@ export const PARTICIPANT_NUMBER_MIN = 100;
 export const PARTICIPANT_NUMBER_MAX = 99_999;
 const MAX_NUMBER_ATTEMPTS = 10;
 
+export const getProcessVisibility = async ({
+  processInstanceId,
+  user,
+  db = defaultDb,
+}: {
+  processInstanceId: string;
+  user: User;
+  db?: DbClient;
+}): Promise<ProcessVisibility> => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: {
+      id: true,
+      profileId: true,
+      ownerProfileId: true,
+      processId: true,
+      currentStateId: true,
+    },
+  });
+  if (!instance?.profileId) {
+    throw new NotFoundError('Decision instance', processInstanceId);
+  }
+
+  await assertInstanceProfileAccess({
+    user,
+    instance,
+    profilePermissions: { decisions: permission.READ },
+    orgFallbackPermissions: { decisions: permission.READ },
+  });
+
+  const pseudonym = await db.query.processPseudonyms.findFirst({
+    where: {
+      profileId: instance.profileId,
+      authUserId: user.id,
+      isAnonymous: true,
+    },
+    columns: { number: true },
+  });
+
+  return pseudonym
+    ? { isAnonymous: true, participantNumber: pseudonym.number }
+    : { isAnonymous: false, participantNumber: null };
+};
+
 export const setProcessVisibility = async ({
   input,
   user,
