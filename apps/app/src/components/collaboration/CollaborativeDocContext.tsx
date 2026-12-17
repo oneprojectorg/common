@@ -35,7 +35,6 @@ interface CollaborativeDocContextValue {
 const CollaborativeDocContext =
   createContext<CollaborativeDocContextValue | null>(null);
 
-/** What a field binds to. `provider` is null in a local document. */
 type CollaborativeFieldDoc = Pick<
   CollaborativeDocContextValue,
   'ydoc' | 'user'
@@ -95,7 +94,6 @@ export function CollaborativeDocProvider({
   );
 }
 
-/** Gives collaborative fields a Yjs document that stays in this tab: no provider, nothing saved. */
 export function LocalCollaborativeDocProvider({
   children,
 }: {
@@ -132,7 +130,6 @@ export function useOptionalCollaborativeDoc(): CollaborativeDocContextValue | nu
   return useContext(CollaborativeDocContext);
 }
 
-/** The document a field binds to: the connected one, else a local one. */
 export function useCollaborativeFieldDoc(): CollaborativeFieldDoc {
   const connected = useContext(CollaborativeDocContext);
   const local = useContext(LocalCollaborativeDocContext);

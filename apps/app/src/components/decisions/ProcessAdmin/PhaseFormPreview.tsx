@@ -20,14 +20,12 @@ const EMPTY_DRAFT: ProposalDraftFields = {
   location: null,
 };
 
-/** The proposal form as a participant sees it. Nothing typed is saved. */
 export function PhaseFormPreview({
   noun,
   form = EMPTY_FORM,
   decisionProfileId,
 }: {
   noun: ProcessNoun;
-  /** The form as it stands in the editor, unsaved changes included. */
   form?: FormJsonSchema;
   decisionProfileId: string | null;
 }) {

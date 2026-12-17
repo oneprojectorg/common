@@ -56,7 +56,6 @@ export function PhaseSetupBody({
   reviewsConfig,
 }: {
   processInstanceId: string;
-  /** The decision's profile, which scopes the form preview's location field. */
   decisionProfileId: string;
   kind: AdminPhaseKind;
   noun: ProcessNoun;

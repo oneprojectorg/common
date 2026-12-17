@@ -22,7 +22,6 @@ const FORM_WIDTHS = {
   review: 'w-120',
 } as const;
 
-/** The Preview link on a phase's setup card and the dialog it opens. */
 export function PhasePreviewDialog({
   title,
   description,
