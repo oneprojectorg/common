@@ -1429,6 +1429,15 @@
       "countIntroNote": "Le décompte a classé les propositions de cette façon. Modifiez ce qu’il faut avant de partager.",
       "countIntroAction": "Examiner le décompte"
     },
+    "formSchemaFilter": {
+      "filterAction": "Filtrer",
+      "activeFilterCount": "{count, plural, one {# filtre appliqué} other {# filtres appliqués}}",
+      "filterSheetTitle": "Filtres",
+      "clearAllFiltersAction": "Tout effacer",
+      "showResultsAction": "{count, plural, one {Afficher # résultat} other {Afficher # résultats}}",
+      "resultCount": "{count, plural, one {# résultat} other {# résultats}}",
+      "filterByFieldLabel": "Filtrer par {field}"
+    },
     "proposals": {
       "amountRequested": "{amount} demandé",
       "proposalCount": "{count, plural, one {# proposition} other {# propositions}}",

@@ -37,6 +37,7 @@ import {
   describeDecisionAccessTierGating,
   expectFailsAccessTierGate,
 } from '../../../test/helpers/gating/decision';
+import { createAnsweredReviewQueue } from '../../../test/helpers/reviewAnswerTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -1566,6 +1567,120 @@ describe.concurrent('listReviewAssignments', () => {
     expect(after.items.map((entry) => entry.assignment.proposal.id)).toEqual([
       survivor.proposal.id,
     ]);
+  });
+});
+
+describe.concurrent('listReviewAssignments answer filter', () => {
+  it('matches a single choice answer in a draft and in a submitted review, and never an assignment with no review', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const queue = await createAnsweredReviewQueue(testData);
+    const caller = await createAuthenticatedCaller(queue.reviewer.email);
+
+    const result = await caller.decision.listReviewAssignments({
+      processInstanceId: queue.instanceId,
+      phaseId: REVIEW_PHASE,
+      answerFilter: { feasible: ['yes', 'no'] },
+    });
+
+    expect(new Set(result.items.map((entry) => entry.assignment.id))).toEqual(
+      new Set([
+        queue.waterAndFood.assignment.id,
+        queue.foodOnly.assignment.id,
+        queue.lowImpact.assignment.id,
+      ]),
+    );
+    expect(result.total).toBe(3);
+  });
+
+  it('matches any value inside one field and every field, and finds a value inside a multiple choice answer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const queue = await createAnsweredReviewQueue(testData);
+    const caller = await createAuthenticatedCaller(queue.reviewer.email);
+    const input = {
+      processInstanceId: queue.instanceId,
+      phaseId: REVIEW_PHASE,
+    };
+
+    const [scored, scoredAndFeasible, themed] = await Promise.all([
+      caller.decision.listReviewAssignments({
+        ...input,
+        answerFilter: { impact: [1, 3] },
+      }),
+      caller.decision.listReviewAssignments({
+        ...input,
+        answerFilter: { impact: [3], feasible: ['yes'] },
+      }),
+      caller.decision.listReviewAssignments({
+        ...input,
+        answerFilter: { themes: ['food'] },
+      }),
+    ]);
+
+    expect(scored.total).toBe(3);
+    expect(scoredAndFeasible.items.map((entry) => entry.assignment.id)).toEqual(
+      [queue.waterAndFood.assignment.id],
+    );
+    expect(new Set(themed.items.map((entry) => entry.assignment.id))).toEqual(
+      new Set([queue.waterAndFood.assignment.id, queue.foodOnly.assignment.id]),
+    );
+  });
+
+  it('pages a filtered list without losing a row and keeps the filtered total on every page', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const queue = await createAnsweredReviewQueue(testData);
+    const caller = await createAuthenticatedCaller(queue.reviewer.email);
+
+    const { ids, totals, pageCount } = await collectPages(caller, {
+      processInstanceId: queue.instanceId,
+      phaseId: REVIEW_PHASE,
+      sort: 'leastReviewed',
+      limit: 1,
+      answerFilter: { feasible: ['yes'] },
+    });
+
+    expect(new Set(ids)).toEqual(
+      new Set([
+        queue.waterAndFood.assignment.id,
+        queue.lowImpact.assignment.id,
+      ]),
+    );
+    expect(pageCount).toBe(2);
+    expect(totals).toEqual([2, 2]);
+  });
+
+  it('rejects a field or a value that the review form does not have', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const queue = await createAnsweredReviewQueue(testData);
+    const caller = await createAuthenticatedCaller(queue.reviewer.email);
+    const input = {
+      processInstanceId: queue.instanceId,
+      phaseId: REVIEW_PHASE,
+    };
+
+    await expect(
+      caller.decision.listReviewAssignments({
+        ...input,
+        answerFilter: { notes: ['anything'] },
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    await expect(
+      caller.decision.listReviewAssignments({
+        ...input,
+        answerFilter: { impact: ['3'] },
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
   });
 });
 

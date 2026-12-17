@@ -1429,6 +1429,15 @@
       "countIntroNote": "A számlálás így rendezte sorba a javaslatokat. Megosztás előtt módosítson bármit, amit szükséges.",
       "countIntroAction": "A számlálás áttekintése"
     },
+    "formSchemaFilter": {
+      "filterAction": "Szűrés",
+      "activeFilterCount": "{count, plural, one {# szűrő alkalmazva} other {# szűrő alkalmazva}}",
+      "filterSheetTitle": "Szűrők",
+      "clearAllFiltersAction": "Összes törlése",
+      "showResultsAction": "{count, plural, one {# találat megjelenítése} other {# találat megjelenítése}}",
+      "resultCount": "{count, plural, one {# találat} other {# találat}}",
+      "filterByFieldLabel": "Szűrés: {field}"
+    },
     "proposals": {
       "amountRequested": "{amount} igényelve",
       "proposalCount": "{count, plural, one {# javaslat} other {# javaslat}}",

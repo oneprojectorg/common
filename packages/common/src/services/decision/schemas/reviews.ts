@@ -17,6 +17,7 @@ import {
 } from '../../../utils/pagination';
 import { accountContactSchema } from '../../profile/schemas/accountContact';
 import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
+import { formSchemaFilterSchema } from '../formSchemaFilter/schemas';
 import { categoryReviewerDataSchema } from './categoryReviewerData';
 import {
   instanceOptionalPhaseRefSchema,
@@ -47,6 +48,16 @@ export const REVIEW_ASSIGNMENT_SORTS = [
 ] as const;
 
 export type ReviewAssignmentSort = (typeof REVIEW_ASSIGNMENT_SORTS)[number];
+
+/** The scope of a reviewer's queue: the list and its filter counts share it. */
+export const reviewAssignmentQueueScopeSchema = instancePhaseRefSchema.extend({
+  status: z.enum(ProposalReviewAssignmentStatus).optional(),
+  categoryIds: z.array(z.string()).optional(),
+  /** Limits results to one proposal's assignments. */
+  proposalProfileId: z.uuid().optional(),
+  /** Absent: no filter on review answers. */
+  answerFilter: formSchemaFilterSchema.optional(),
+});
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 

@@ -1429,6 +1429,15 @@
       "countIntroNote": "The count ordered the proposals this way. Change anything you need to before you share.",
       "countIntroAction": "Review the count"
     },
+    "formSchemaFilter": {
+      "filterAction": "Filter",
+      "activeFilterCount": "{count, plural, one {# filter applied} other {# filters applied}}",
+      "filterSheetTitle": "Filters",
+      "clearAllFiltersAction": "Clear all",
+      "showResultsAction": "{count, plural, one {Show # result} other {Show # results}}",
+      "resultCount": "{count, plural, one {# result} other {# results}}",
+      "filterByFieldLabel": "Filter by {field}"
+    },
     "proposals": {
       "amountRequested": "{amount} requested",
       "proposalCount": "{count, plural, one {# proposal} other {# proposals}}",

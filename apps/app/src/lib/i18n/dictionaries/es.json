@@ -1429,6 +1429,15 @@
       "countIntroNote": "El recuento ordenó las propuestas de esta manera. Cambia lo que necesites antes de compartir.",
       "countIntroAction": "Revisar el recuento"
     },
+    "formSchemaFilter": {
+      "filterAction": "Filtrar",
+      "activeFilterCount": "{count, plural, one {# filtro aplicado} other {# filtros aplicados}}",
+      "filterSheetTitle": "Filtros",
+      "clearAllFiltersAction": "Borrar todo",
+      "showResultsAction": "{count, plural, one {Mostrar # resultado} other {Mostrar # resultados}}",
+      "resultCount": "{count, plural, one {# resultado} other {# resultados}}",
+      "filterByFieldLabel": "Filtrar por {field}"
+    },
     "proposals": {
       "amountRequested": "{amount} solicitado",
       "proposalCount": "{count, plural, one {# propuesta} other {# propuestas}}",

@@ -1,33 +1,19 @@
-import {
-  type SQL,
-  and,
-  count as countFn,
-  db,
-  eq,
-  exists,
-  inArray,
-  sql,
-} from '@op/db/client';
+import { type SQL, and, count as countFn, db, sql } from '@op/db/client';
 import {
   ProposalReviewAssignmentStatus,
   proposalReviewAssignments,
-  proposals,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 import { z } from 'zod';
 
+import { CommonError, decodeCursor, encodeCursor } from '../../utils';
 import {
-  CommonError,
-  UnauthorizedError,
-  decodeCursor,
-  encodeCursor,
-} from '../../utils';
-import { assertProfileAccess, assertUserByAuthId } from '../assert';
+  type FormSchemaFilter,
+  buildFormSchemaFilterCondition,
+} from './formSchemaFilter';
 import { generateProposalHtml } from './generateProposalHtml';
 import { getInstance } from './getInstance';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
-import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { resolveProposalTemplates } from './resolveProposalTemplate';
 import { isReviewOutOfDate } from './review/staleness';
@@ -37,13 +23,18 @@ import {
   resolveAssignmentProposal,
   reviewAssignmentWithConfig,
 } from './reviewHelpers';
-import { reviewerQueuePredicate } from './reviews/assignmentEligibility';
+import { assertReviewerQueueAccess } from './reviews/reviewerQueueAuth';
+import {
+  getReviewFormFilterFields,
+  reviewAnswers,
+  reviewAnswersPredicate,
+  reviewerQueueScopePredicate,
+} from './reviews/reviewerQueueScope';
 import {
   type ReviewAssignmentList,
   type ReviewAssignmentSort,
   reviewAssignmentListSchema,
 } from './schemas/reviews';
-import { assertInstancePhase } from './utils/instance';
 import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 type LoadedInstance = Awaited<ReturnType<typeof getInstance>>;
@@ -105,6 +96,7 @@ export async function listReviewAssignments({
   status,
   categoryIds,
   proposalProfileId,
+  answerFilter,
   sort = 'leastReviewed',
   cursor,
   limit,
@@ -117,39 +109,19 @@ export async function listReviewAssignments({
   categoryIds?: string[];
   /** Profile id of a single proposal — limits results to that proposal's assignments. */
   proposalProfileId?: string;
+  /** Limits results to assignments whose review answers match, over the phase's review form. */
+  answerFilter?: FormSchemaFilter;
   sort?: ReviewAssignmentSort;
   /** Opaque position from the previous page's `next`. */
   cursor?: string | null;
   limit: number;
   user: User;
 }): Promise<ReviewAssignmentList> {
-  const [instance, dbUser] = await Promise.all([
-    getInstance({ instanceId: processInstanceId, user }),
-    assertUserByAuthId(user.id),
-  ]);
-
-  const reviewerProfileId = dbUser.profileId;
-  if (!reviewerProfileId) {
-    throw new UnauthorizedError('User must have an active profile');
-  }
-
-  if (!instance.profileId) {
-    throw new CommonError(
-      'Decision instance does not have an associated profile',
-    );
-  }
-
-  // No org fallback by design: that pattern is being retired.
-  await assertProfileAccess({
+  const { instance, reviewerProfileId } = await assertReviewerQueueAccess({
+    processInstanceId,
+    phaseId,
     user,
-    profileId: instance.profileId,
-    permissions: [
-      { decisions: decisionPermission.REVIEW },
-      { decisions: permission.ADMIN },
-    ],
   });
-
-  assertInstancePhase({ instance, phaseId });
 
   return await listAssignmentsForReviewer({
     instance,
@@ -158,6 +130,7 @@ export async function listReviewAssignments({
     status,
     categoryIds,
     proposalProfileId,
+    answerFilter,
     sort,
     cursor,
     limit,
@@ -172,6 +145,7 @@ export async function listAssignmentsForReviewer({
   status,
   categoryIds,
   proposalProfileId,
+  answerFilter,
   sort = 'leastReviewed',
   cursor,
   limit,
@@ -182,38 +156,20 @@ export async function listAssignmentsForReviewer({
   status?: ProposalReviewAssignmentStatus;
   categoryIds?: string[];
   proposalProfileId?: string;
+  answerFilter?: FormSchemaFilter;
   sort?: ReviewAssignmentSort;
   cursor?: string | null;
   limit: number;
 }): Promise<ReviewAssignmentList> {
   const processInstanceId = instance.id;
 
-  // Resolve the categories' proposal IDs up front (same approach as
-  // resolveProposalListScope): assignments have no category column, so the
-  // filter is an ID-set constraint on the snapshot's proposal, matching any
-  // of the requested categories. Categories matching no proposals can't
-  // match any assignment, so short-circuit.
-  let categoryProposalIds: string[] | undefined;
-  if (categoryIds && categoryIds.length > 0) {
-    const proposalIdsInCategories = await db.query.proposalCategories.findMany({
-      columns: { proposalId: true },
-      where: {
-        taxonomyTermId: { in: categoryIds },
-        // Shared taxonomy terms can tag proposals in other instances; scope
-        // here so the ID set passed to the assignment query stays tight.
-        proposal: { processInstanceId },
-      },
-    });
-
-    categoryProposalIds = proposalIdsInCategories.map((p) => p.proposalId);
-    if (categoryProposalIds.length === 0) {
-      return reviewAssignmentListSchema.parse({
-        items: [],
-        next: null,
-        total: 0,
-      });
-    }
-  }
+  const answerCondition = answerFilter
+    ? buildFormSchemaFilterCondition({
+        fields: getReviewFormFilterFields({ instance, phaseId }),
+        filter: answerFilter,
+        values: reviewAnswers,
+      })
+    : undefined;
 
   // COMPLETED reviews for the proposal across *all* reviewers — the same
   // "≥1 completed = reviewed" definition shown as the "N Reviewed" badge. A
@@ -276,31 +232,19 @@ export async function listAssignmentsForReviewer({
   };
 
   // Shared by the page and the count so `total` describes the same set.
-  const buildFilterConditions = (t: typeof proposalReviewAssignments): SQL =>
-    and(
-      reviewerQueuePredicate(t, {
-        processInstanceId,
-        phaseId,
-        reviewerProfileId,
-      }),
-      status ? eq(t.status, status) : undefined,
-      categoryProposalIds
-        ? inArray(t.proposalId, categoryProposalIds)
-        : undefined,
-      proposalProfileId
-        ? exists(
-            db
-              .select({ id: proposals.id })
-              .from(proposals)
-              .where(
-                and(
-                  eq(proposals.id, t.proposalId),
-                  eq(proposals.profileId, proposalProfileId),
-                ),
-              ),
-          )
-        : undefined,
-    )!;
+  const buildFilterConditions = (t: typeof proposalReviewAssignments): SQL => {
+    const scope = reviewerQueueScopePredicate(t, {
+      processInstanceId,
+      phaseId,
+      reviewerProfileId,
+      status,
+      categoryIds,
+      proposalProfileId,
+    });
+    return answerCondition
+      ? sql`${scope} AND ${reviewAnswersPredicate(t, answerCondition)}`
+      : scope;
+  };
 
   const [rows, countResult] = await Promise.all([
     db.query.proposalReviewAssignments.findMany({
