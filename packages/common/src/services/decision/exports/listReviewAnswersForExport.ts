@@ -2,7 +2,7 @@ import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../../utils';
-import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
+import { getFormSchemaFieldOrder } from '../getFormSchemaFieldOrder';
 import { getPhases } from '../instancePhases';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import {
@@ -10,7 +10,7 @@ import {
   rubricReviewDataSchema,
 } from '../schemas/reviews';
 import type { FormJsonSchema } from '../types';
-import { getPhaseReviewFormSchema } from '../utils/phaseTemplates';
+import { getPhaseFormSchema } from '../utils/getPhaseFormSchema';
 
 export interface ReviewPhaseForExport {
   phaseId: string;
@@ -71,16 +71,15 @@ export const listReviewAnswersForExport = async ({
   const phases = await getPhases({ instance });
 
   const rubricPhases = phases.flatMap((phase): ReviewPhaseForExport[] => {
-    const phaseReviewFormSchema = getPhaseReviewFormSchema(
-      { phases },
-      phase.phaseId,
-    );
+    const phaseReviewFormSchema = getPhaseFormSchema({
+      phases,
+      phaseId: phase.phaseId,
+      type: 'review',
+    });
     if (!phaseReviewFormSchema) {
       return [];
     }
-    const fieldKeys = getProposalTemplateFieldOrder(
-      phaseReviewFormSchema,
-    ).all.filter(
+    const fieldKeys = getFormSchemaFieldOrder(phaseReviewFormSchema).all.filter(
       (fieldKey) =>
         !reviewFields ||
         reviewFields.some(

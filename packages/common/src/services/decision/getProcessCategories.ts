@@ -10,7 +10,7 @@ import { assertInstanceProfileAccess } from '../access';
 import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { categoryTermUri } from './proposalTaxonomy';
-import { isProposalTemplate } from './readProposalTemplate';
+import { isFormJsonSchema } from './readFormJsonSchema';
 import type { DecisionInstanceData, ProcessCategory } from './schemas';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 
@@ -120,7 +120,7 @@ export const getProcessCategories = async ({
         (instance.instanceData as DecisionInstanceData).config?.categories ?? []
       ).map((category) => category.label),
       ...forms.flatMap(({ schema }) =>
-        isProposalTemplate(schema)
+        isFormJsonSchema(schema)
           ? parseSchemaOptions(schema.properties?.category).map((option) =>
               String(option.value),
             )

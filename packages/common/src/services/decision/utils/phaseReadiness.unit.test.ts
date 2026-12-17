@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { isPhaseReady } from './phaseReadiness';
 
 describe('isPhaseReady', () => {
@@ -11,7 +11,7 @@ describe('isPhaseReady', () => {
   const rubric = { properties: { clarity: {} } };
   const emptyRubric = { properties: {} };
   const title = { type: 'string', title: 'Title', 'x-format': 'short-text' };
-  const proposalForm: ProposalTemplateSchema = {
+  const proposalForm: FormJsonSchema = {
     type: 'object',
     required: ['title'],
     properties: {

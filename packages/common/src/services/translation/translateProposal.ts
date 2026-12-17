@@ -1,10 +1,9 @@
 import type { User } from '@op/supabase/lib';
 import type { TranslatableEntry } from '@op/translation';
 
+import { SYSTEM_FIELD_KEYS } from '../decision/getFormSchemaFieldOrder';
 import { getProposal } from '../decision/getProposal';
-import { SYSTEM_FIELD_KEYS } from '../decision/getProposalTemplateFieldOrder';
 import { buildProposalListPreview } from '../decision/proposalListPreview';
-import type { ProposalTemplateSchema } from '../decision/types';
 import type { SupportedLocale } from './locales';
 import { runTranslateBatch } from './runTranslateBatch';
 import {
@@ -42,7 +41,7 @@ export async function translateProposal({
   const proposalId = proposal.id;
   const { proposalData } = proposal;
 
-  const template = proposal.proposalTemplate as ProposalTemplateSchema | null;
+  const template = proposal.formSchema;
 
   // Translate the title the reader sees as plain text, not its fragment's HTML.
   const { systemFieldOverrides } = buildProposalListPreview({

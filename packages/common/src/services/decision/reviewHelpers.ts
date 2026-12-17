@@ -20,11 +20,11 @@ import type {
   DecisionInstanceData,
   PhaseInstanceData,
 } from './schemas/instanceData';
+import { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { isInstanceCurrentPhase } from './utils/instance';
 import { isPhaseAtOrBefore } from './utils/phaseOrder';
 import { getPhaseReviewSettings } from './utils/phaseSettings';
-import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 /** Shared `with` config for review assignment queries. */
 export const reviewAssignmentWithConfig = {
@@ -468,10 +468,11 @@ export async function assertReviewAssignmentContext({
       : null,
     // Reviews are validated and rendered against the rubric of the phase
     // their assignment belongs to.
-    reviewFormSchema: getPhaseReviewFormSchema(
-      { phases: instance.phases },
-      assignment.phaseId,
-    ),
+    reviewFormSchema: getPhaseFormSchema({
+      phases: instance.phases,
+      phaseId: assignment.phaseId,
+      type: 'review',
+    }),
   };
 }
 

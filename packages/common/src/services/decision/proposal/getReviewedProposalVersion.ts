@@ -18,7 +18,7 @@ import {
   getProposalReadContext,
   isProposalReadable,
 } from '../proposalVisibility';
-import { resolveProposalTemplate } from '../resolveProposalTemplate';
+import { resolveProposalFormSchema } from '../resolveProposalFormSchema';
 import { resolveReviewedProposalHistoryId } from '../review/staleness';
 import { assertCanReadPhaseReviews } from '../reviewHelpers';
 import {
@@ -166,7 +166,7 @@ export async function getReviewedProposalVersion({
     Boolean(proposalData.collaborationDocId) &&
     proposalData.collaborationDocVersionId == null;
 
-  const proposalTemplate = await resolveProposalTemplate(
+  const formSchema = await resolveProposalFormSchema(
     instance.instanceData,
     instance.processId,
     proposal.formSchemaId,
@@ -180,7 +180,7 @@ export async function getReviewedProposalVersion({
             {
               id: proposal.id,
               proposalData,
-              proposalTemplate,
+              proposalTemplate: formSchema,
               collaborationDocVersionId: proposalData.collaborationDocVersionId,
             },
           ],
@@ -216,7 +216,7 @@ export async function getReviewedProposalVersion({
       },
       profile: proposal.profile,
       attachments,
-      proposalTemplate,
+      formSchema,
       documentContent,
       htmlContent,
     },

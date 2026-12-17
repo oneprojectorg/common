@@ -9,7 +9,7 @@ import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
-import type { ProposalTemplateSchema, FormJsonSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import type { UiSchema } from './types';
 import type {
   DecisionSchemaDefinition,
@@ -109,7 +109,7 @@ export interface PhaseInstanceData {
   settings?: Record<string, unknown>;
   /**
    * The form of the phase's review link. The phase loader sets it; it is never
-   * stored in phase data. Resolve via `getPhaseReviewFormSchema`.
+   * stored in phase data. Resolve via `getPhaseFormSchema`.
    */
   reviewFormSchema?: FormJsonSchema;
   /**
@@ -177,7 +177,7 @@ export interface DecisionInstanceData {
   templateDescription?: string;
   phases: PhaseInstanceData[];
   /** Proposal template (JSON Schema) */
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: FormJsonSchema;
   developPlaceholder?: DevelopPlaceholder;

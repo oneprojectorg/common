@@ -52,7 +52,7 @@ const REVIEW_SCHEMA = {
 } satisfies DecisionSchemaDefinition;
 
 // No required criteria, so the rubric is valid as soon as it renders.
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   'x-field-order': ['feedback'],
   properties: {
@@ -107,7 +107,7 @@ test.describe('Review phase custom form', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const author = {

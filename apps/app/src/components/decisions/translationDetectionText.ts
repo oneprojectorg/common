@@ -20,7 +20,7 @@ type ProposalTextSource = Pick<
   Proposal,
   | 'previewText'
   | 'documentContent'
-  | 'proposalTemplate'
+  | 'formSchema'
   | 'htmlContent'
   | 'proposalData'
   | 'profile'
@@ -68,7 +68,7 @@ const getProposalBodyText = (proposal: ProposalTextSource): string => {
     return fromPreview;
   }
 
-  const template = proposal.proposalTemplate ?? undefined;
+  const template = proposal.formSchema ?? undefined;
   const fromDocument =
     getProposalContentPreview(proposal.documentContent, template)?.trim() ?? '';
   if (fromDocument) {

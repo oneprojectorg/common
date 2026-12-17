@@ -32,7 +32,7 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object' as const,
   properties: {
     score: { type: 'integer' as const, minimum: 1, maximum: 5 },
@@ -336,7 +336,11 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const processInstanceId = setup.instance.instance.id;
     const rubrics = await Promise.all(
       ['First rubric', 'Second rubric'].map((name) =>
-        insertFormSchema({ processInstanceId, name, schema: RUBRIC_TEMPLATE }),
+        insertFormSchema({
+          processInstanceId,
+          name,
+          schema: REVIEW_FORM_SCHEMA,
+        }),
       ),
     );
     for (const { id } of rubrics) {
@@ -502,7 +506,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
     await caller.decision.updatePhase({
       phaseId: initial.id,
-      data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+      data: { formSchemas: [{ type: 'review', schema: REVIEW_FORM_SCHEMA }] },
     });
     const [link] = await loadPhaseFormLinks(initial.id);
 
@@ -518,7 +522,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
           id: link?.formSchemaId,
           name: 'Rubric',
           type: 'review',
-          schema: RUBRIC_TEMPLATE,
+          schema: REVIEW_FORM_SCHEMA,
         },
       ],
     });
@@ -539,7 +543,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     await setStalePhaseRubric({
       instanceId: processInstanceId,
       phaseId: 'initial',
-      rubricTemplate: RUBRIC_TEMPLATE,
+      rubricTemplate: REVIEW_FORM_SCHEMA,
     });
 
     expect(
@@ -567,7 +571,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     await setCurrentPhaseFormSchema(processInstanceId, form.id);
     await caller.decision.updatePhase({
       phaseId: initial.id,
-      data: { formSchemas: [{ type: 'review', schema: RUBRIC_TEMPLATE }] },
+      data: { formSchemas: [{ type: 'review', schema: REVIEW_FORM_SCHEMA }] },
     });
     const rubricLink = (await loadPhaseFormLinks(initial.id)).find(
       ({ type }) => type === 'review',
@@ -590,7 +594,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
           id: rubricLink?.formSchemaId,
           name: 'Rubric',
           type: 'review',
-          schema: RUBRIC_TEMPLATE,
+          schema: REVIEW_FORM_SCHEMA,
         },
       ],
     });

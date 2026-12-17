@@ -1,7 +1,7 @@
-import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
+import { getFormSchemaFieldOrder } from '../getFormSchemaFieldOrder';
 import { getSchemaFieldTitle } from '../proposalDataSchema';
 import { templateCollectsLocationNote } from '../templateLocation';
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 
 export type ProposalExportFixedFieldType =
   | 'short_text'
@@ -99,7 +99,7 @@ export function getTemplateFieldKey(fieldKey: string): string | undefined {
 
 /** The proposal columns for a template, in file order. */
 export function getProposalExportFields(
-  proposalTemplate: ProposalTemplateSchema | null | undefined,
+  proposalTemplate: FormJsonSchema | null | undefined,
 ): ProposalExportField[] {
   const fixedFields = getProposalExportFixedFields([proposalTemplate]);
   const usedLabels = new Set<string>(fixedFields.map(({ label }) => label));
@@ -112,7 +112,7 @@ export function getProposalExportFields(
 }
 
 export function getProposalExportFixedFields(
-  proposalTemplates: (ProposalTemplateSchema | null | undefined)[],
+  proposalTemplates: (FormJsonSchema | null | undefined)[],
 ): ProposalExportField[] {
   if (proposalTemplates.some(templateCollectsLocationNote)) {
     return [...PROPOSAL_EXPORT_FIXED_FIELDS];
@@ -146,7 +146,7 @@ function getCustomFields({
   proposalTemplate,
   usedLabels,
 }: {
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
+  proposalTemplate: FormJsonSchema | null | undefined;
   usedLabels: Set<string>;
 }): ProposalExportField[] {
   if (!proposalTemplate?.properties) {
@@ -155,7 +155,7 @@ function getCustomFields({
 
   const properties = proposalTemplate.properties;
 
-  return getProposalTemplateFieldOrder(proposalTemplate)
+  return getFormSchemaFieldOrder(proposalTemplate)
     .customKeys.filter((key) => key !== 'location')
     .map((key) => ({
       key: toCustomFieldKey(key),

@@ -2,78 +2,75 @@ import { type DbClient, db } from '@op/db/client';
 import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
-import {
-  isProposalTemplate,
-  readProposalTemplate,
-} from './readProposalTemplate';
+import { isFormJsonSchema, readFormJsonSchema } from './readFormJsonSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { getPhaseThenPreviousPhases } from './utils/phaseOrder';
 
-export type ProposalTemplateInstance = Pick<
+export type LegacyFormSchemaSource = Pick<
   ProcessInstance,
   'instanceData' | 'processId'
 >;
 
-type FormSchemaRow = { name: string; template: ProposalTemplateSchema };
+type FormSchemaRow = { name: string; schema: FormJsonSchema };
 
-type ResolvedPhaseProposalTemplate = {
+type ResolvedPhaseFormSchema = {
   formSchemaId: string | null;
   formSchemaName: string | null;
-  template: ProposalTemplateSchema;
+  schema: FormJsonSchema;
 };
 
 /**
- * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
+ * The form schema of a proposal: the `formSchemaId` row when set, otherwise
  * `instanceData.proposalTemplate`, then the process schema.
- * A missing form schema row throws; there is no fallback to another template.
- * Pass the proposal's own `formSchemaId`, or `null` only to read the instance
- * template on purpose.
+ * A missing form schema row throws; there is no fallback to another form.
+ * Pass the proposal's own `formSchemaId`, or `null` only to read the legacy
+ * instance template on purpose.
  */
-export async function resolveProposalTemplate(
+export async function resolveProposalFormSchema(
   instanceData: unknown,
   processId: string | null,
   formSchemaId: string | null,
-): Promise<ProposalTemplateSchema | null> {
+): Promise<FormJsonSchema | null> {
   if (formSchemaId) {
-    return getFormSchemaTemplate(formSchemaId);
+    return getFormJsonSchema(formSchemaId);
   }
 
-  return resolveInstanceTemplate({ instanceData, processId });
+  return resolveLegacyInstanceFormSchema({ instanceData, processId });
 }
 
 /**
- * The template a proposal written in `phaseId` is read under: the phase's
- * proposal form row, else the instance's.
+ * The form schema a proposal written in `phaseId` is read under: the phase's
+ * proposal form row, else the legacy instance template.
  * `formSchemaId` is null when no row is the source.
  */
-export async function resolvePhaseProposalTemplate({
+export async function resolvePhaseProposalFormSchema({
   instance,
   phaseId,
 }: {
-  instance: ProposalTemplateInstance & {
+  instance: LegacyFormSchemaSource & {
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
-}): Promise<ResolvedPhaseProposalTemplate | null> {
-  return resolveTemplateOfPhase({
+}): Promise<ResolvedPhaseFormSchema | null> {
+  return resolveProposalFormSchemaOfPhase({
     instance,
     phase: instance.phases.find((phase) => phase.phaseId === phaseId),
   });
 }
 
 /** The form of the phase, else of the nearest earlier phase that has one, else the instance's. */
-export async function resolveEffectiveProposalTemplate({
+export async function resolveEffectiveProposalFormSchema({
   instance,
   phaseId,
 }: {
-  instance: ProposalTemplateInstance & {
+  instance: LegacyFormSchemaSource & {
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
-}): Promise<ResolvedPhaseProposalTemplate | null> {
-  return resolveTemplateOfPhase({
+}): Promise<ResolvedPhaseFormSchema | null> {
+  return resolveProposalFormSchemaOfPhase({
     instance,
     phase: getPhaseThenPreviousPhases({ source: instance, phaseId }).find(
       hasProposalFormLink,
@@ -81,14 +78,14 @@ export async function resolveEffectiveProposalTemplate({
   });
 }
 
-/** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */
-export async function resolveProposalTemplates({
+/** List form of `resolveProposalFormSchema`. Returns a lookup by proposal id. */
+export async function resolveProposalFormSchemas({
   proposals,
   instance,
 }: {
   proposals: ReadonlyArray<Pick<Proposal, 'id' | 'formSchemaId'>>;
-  instance: ProposalTemplateInstance;
-}): Promise<(proposalId: string) => ProposalTemplateSchema | null> {
+  instance: LegacyFormSchemaSource;
+}): Promise<(proposalId: string) => FormJsonSchema | null> {
   const formSchemaIds = [
     ...new Set(
       proposals
@@ -96,71 +93,67 @@ export async function resolveProposalTemplates({
         .filter((id): id is string => id !== null),
     ),
   ];
-  const needsInstanceTemplate = proposals.some(
+  const needsLegacySchema = proposals.some(
     (proposal) => proposal.formSchemaId === null,
   );
 
-  const [formTemplates, instanceTemplate] = await Promise.all([
-    getFormSchemaTemplates(formSchemaIds),
-    needsInstanceTemplate ? resolveInstanceTemplate(instance) : null,
+  const [formSchemas, legacySchema] = await Promise.all([
+    getFormJsonSchemas(formSchemaIds),
+    needsLegacySchema ? resolveLegacyInstanceFormSchema(instance) : null,
   ]);
 
-  const templates = new Map<string, ProposalTemplateSchema | null>();
+  const schemas = new Map<string, FormJsonSchema | null>();
   for (const proposal of proposals) {
-    templates.set(
+    schemas.set(
       proposal.id,
       proposal.formSchemaId === null
-        ? instanceTemplate
-        : getRequired(formTemplates, proposal.formSchemaId),
+        ? legacySchema
+        : getRequired(formSchemas, proposal.formSchemaId),
     );
   }
 
   return (proposalId) => {
-    const template = templates.get(proposalId);
-    if (template === undefined) {
+    const schema = schemas.get(proposalId);
+    if (schema === undefined) {
       throw new NotFoundError('Proposal', proposalId);
     }
 
-    return template;
+    return schema;
   };
 }
 
-async function resolveTemplateOfPhase({
+async function resolveProposalFormSchemaOfPhase({
   instance,
   phase,
 }: {
-  instance: ProposalTemplateInstance;
+  instance: LegacyFormSchemaSource;
   phase?: PhaseInstanceData;
-}): Promise<ResolvedPhaseProposalTemplate | null> {
+}): Promise<ResolvedPhaseFormSchema | null> {
   const formSchemaId = phase
     ? getPhaseFormSchemaId({ phase, type: 'proposal' })
     : null;
 
   if (formSchemaId) {
-    const { name, template } = await getFormSchemaRow(formSchemaId);
-    return { formSchemaId, formSchemaName: name, template };
+    const { name, schema } = await getFormSchemaRow(formSchemaId);
+    return { formSchemaId, formSchemaName: name, schema };
   }
 
-  const template = await resolveInstanceTemplate(instance);
+  const schema = await resolveLegacyInstanceFormSchema(instance);
 
-  return template
-    ? { formSchemaId: null, formSchemaName: null, template }
-    : null;
+  return schema ? { formSchemaId: null, formSchemaName: null, schema } : null;
 }
 
-// A phase with two proposal links is still chosen, so `resolveTemplateOfPhase` throws for it.
+// A phase with two proposal links is still chosen, so `resolveProposalFormSchemaOfPhase` throws for it.
 const hasProposalFormLink = (phase: PhaseInstanceData): boolean =>
   (phase.formSchemas ?? []).some(({ type }) => type === 'proposal');
 
-export async function getFormSchemaTemplates(
+export async function getFormJsonSchemas(
   formSchemaIds: readonly string[],
   client: DbClient = db,
-): Promise<ReadonlyMap<string, ProposalTemplateSchema>> {
+): Promise<ReadonlyMap<string, FormJsonSchema>> {
   const rows = await getFormSchemaRows(formSchemaIds, client);
 
-  return new Map(
-    [...rows].map(([id, { template }]) => [id, template] as const),
-  );
+  return new Map([...rows].map(([id, { schema }]) => [id, schema] as const));
 }
 
 export async function getFormSchemaRows(
@@ -177,7 +170,7 @@ export async function getFormSchemaRows(
   const formRows = new Map(
     rows.map((row) => [
       row.id,
-      { name: row.name, template: asProposalTemplate(row.schema) },
+      { name: row.name, schema: asFormJsonSchema(row.schema) },
     ]),
   );
 
@@ -190,26 +183,26 @@ export async function getFormSchemaRows(
 }
 
 const getRequired = (
-  templates: ReadonlyMap<string, ProposalTemplateSchema>,
+  schemas: ReadonlyMap<string, FormJsonSchema>,
   formSchemaId: string,
-): ProposalTemplateSchema => {
-  const template = templates.get(formSchemaId);
-  if (!template) {
+): FormJsonSchema => {
+  const schema = schemas.get(formSchemaId);
+  if (!schema) {
     throw new NotFoundError('Form schema', formSchemaId);
   }
 
-  return template;
+  return schema;
 };
 
-async function getFormSchemaTemplate(
+async function getFormJsonSchema(
   formSchemaId: string,
-): Promise<ProposalTemplateSchema> {
-  return (await getFormSchemaRow(formSchemaId)).template;
+): Promise<FormJsonSchema> {
+  return (await getFormSchemaRow(formSchemaId)).schema;
 }
 
 async function getFormSchemaRow(
   formSchemaId: string,
-): Promise<{ name: string; template: ProposalTemplateSchema }> {
+): Promise<{ name: string; schema: FormJsonSchema }> {
   const row = await db.query.formSchemas.findFirst({
     where: { id: formSchemaId },
     columns: { name: true, schema: true },
@@ -219,19 +212,19 @@ async function getFormSchemaRow(
     throw new NotFoundError('Form schema', formSchemaId);
   }
 
-  return { name: row.name, template: asProposalTemplate(row.schema) };
+  return { name: row.name, schema: asFormJsonSchema(row.schema) };
 }
 
-const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
-  if (!isProposalTemplate(schema)) {
+const asFormJsonSchema = (schema: unknown): FormJsonSchema => {
+  if (!isFormJsonSchema(schema)) {
     throw new ValidationError('Form schema is not a proposal template');
   }
 
   return schema;
 };
 
-/** The instance's own proposal template, else its process's. */
-export async function resolveInstanceTemplate(
+/** The legacy `proposalTemplate` of the instance's data, else of its process schema. Not a form row. */
+export async function resolveLegacyInstanceFormSchema(
   {
     instanceData,
     processId,
@@ -240,8 +233,8 @@ export async function resolveInstanceTemplate(
     processId: string | null;
   },
   client: DbClient = db,
-): Promise<ProposalTemplateSchema | null> {
-  const fromInstance = readProposalTemplate(instanceData);
+): Promise<FormJsonSchema | null> {
+  const fromInstance = readFormJsonSchema(instanceData);
 
   if (fromInstance) {
     return fromInstance;
@@ -256,5 +249,5 @@ export async function resolveInstanceTemplate(
     columns: { processSchema: true },
   });
 
-  return readProposalTemplate(process?.processSchema);
+  return readFormJsonSchema(process?.processSchema);
 }

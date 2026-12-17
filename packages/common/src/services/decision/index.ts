@@ -201,8 +201,8 @@ export * from './reverseGeocode';
 export * from './templateLocation';
 export * from './rubric/money';
 export * from './extractProposalText';
-export * from './resolveProposalTemplate';
-export * from './getProposalTemplateFieldOrder';
+export * from './resolveProposalFormSchema';
+export * from './getFormSchemaFieldOrder';
 export * from './getRubricScoringInfo';
 export * from './tiptapExtensions';
 
@@ -228,8 +228,7 @@ export * from './utils/phaseOrder';
 // Phase reordering and date reflow
 export * from './utils/phaseReorder';
 
-// Phase-scoped template resolution
-export * from './utils/phaseTemplates';
+export { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 
 export { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 

@@ -14,7 +14,7 @@ import { assertProposalSubmittable } from './assertProposalSubmittable';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { normalizeProposalCategories } from './proposalDataSchema';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import { setProposalCategories } from './setProposalCategories';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
@@ -37,7 +37,7 @@ export const finalizeProposalSubmission = async ({
   instance: Pick<ProcessInstance, 'id' | 'processId'> & { profileId: string };
   instanceData: DecisionInstanceData;
 }) => {
-  const proposalTemplate = await resolveProposalTemplate(
+  const proposalTemplate = await resolveProposalFormSchema(
     instanceData,
     instance.processId,
     existingProposal.formSchemaId,

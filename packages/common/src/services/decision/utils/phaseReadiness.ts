@@ -1,5 +1,5 @@
 import type { PhaseRules } from '../schemas/types';
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { collectsProposals, isReviewPhase } from './phaseSettings';
 import { isProposalFormValid } from './proposalFormValidity';
 
@@ -19,7 +19,7 @@ export function isPhaseReady({
     rules?: PhaseRules;
     reviewFormSchema?: FieldsTemplate;
   };
-  proposalForm: ProposalTemplateSchema | null | undefined;
+  proposalForm: FormJsonSchema | null | undefined;
 }): boolean {
   if (!phase.startDate || !phase.endDate) {
     return false;

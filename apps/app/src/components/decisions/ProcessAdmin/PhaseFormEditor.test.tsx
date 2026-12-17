@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-import type {
-  ProposalTemplateSchema,
-  XFormatPropertySchema,
-} from '@op/common/client';
+import type { FormJsonSchema, XFormatPropertySchema } from '@op/common/client';
 import {
   act,
   cleanup,
@@ -17,7 +14,7 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
-import type { CategorySettings } from '../proposalTemplate';
+import type { CategorySettings } from '../proposalFormSchema';
 import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
 
@@ -44,9 +41,9 @@ vi.mock('@op/sense/Sortable', () => ({
   DragHandle: () => null,
 }));
 
-const forms: ProposalTemplateSchema[] = [];
+const forms: FormJsonSchema[] = [];
 
-const emptyForm: ProposalTemplateSchema = { type: 'object', properties: {} };
+const emptyForm: FormJsonSchema = { type: 'object', properties: {} };
 
 // A new field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
@@ -61,7 +58,7 @@ function Harness({
   categorySettings = processCategories,
   budgetDeleteBlock,
 }: {
-  initial?: ProposalTemplateSchema;
+  initial?: FormJsonSchema;
   budgetDeleteBlock?: FieldDeleteBlock;
   disabled?: boolean;
   categorySettings?: CategorySettings;
@@ -127,7 +124,7 @@ const addField = (type: string) => {
   fireEvent.click(screen.getByRole('menuitem', { name: type }));
 };
 
-const savedForm: ProposalTemplateSchema = {
+const savedForm: FormJsonSchema = {
   type: 'object',
   properties: {
     title: {

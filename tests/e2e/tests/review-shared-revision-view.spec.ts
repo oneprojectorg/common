@@ -69,7 +69,7 @@ const REVIEW_SCHEMA = {
 
 // `maximum` is what makes `inferCriterionType` read this as `scored`: without
 // it the renderer draws the prompt and no control at all.
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: ['innovation'],
   'x-field-order': ['innovation'],
@@ -297,7 +297,7 @@ async function setUpSharedRevisionScenario({
     .where(eq(processInstances.id, instance.instance.id));
   await setInstanceRubricForms({
     instanceId: instance.instance.id,
-    reviewFormSchema: RUBRIC_TEMPLATE,
+    reviewFormSchema: REVIEW_FORM_SCHEMA,
   });
 
   const { user: author } = await createInstanceMember({

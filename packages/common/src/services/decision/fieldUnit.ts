@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { getCurrencySymbol, isValidCurrencyCode } from '../../money';
 import { isMoneyFieldSchema, resolveMoneyFieldCurrency } from './rubric/money';
-import type { ProposalTemplateSchema, XFormatPropertySchema } from './types';
+import type { FormJsonSchema, XFormatPropertySchema } from './types';
 
 const unitAmountValueSchema = z.union([
   z.object({ amount: z.number(), currency: z.string().optional() }),
@@ -132,7 +132,7 @@ export function getVoterBudgetUnit({
   templates,
   voterCostField,
 }: {
-  templates: ReadonlyArray<ProposalTemplateSchema | null | undefined>;
+  templates: ReadonlyArray<FormJsonSchema | null | undefined>;
   voterCostField: string;
 }): AmountUnit | undefined {
   for (const template of templates) {

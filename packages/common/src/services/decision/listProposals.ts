@@ -31,8 +31,8 @@ import {
 } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import { resolveProposalListScope } from './resolveProposalListScope';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
 import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
 
 export interface ListProposalsInput {
@@ -272,7 +272,7 @@ export const listProposals = async ({
   type ProposalListItem = (typeof proposalList)[number];
 
   const [templateFor, advanceTarget] = await Promise.all([
-    resolveProposalTemplates({
+    resolveProposalFormSchemas({
       proposals: proposalList,
       instance,
     }),
@@ -347,12 +347,12 @@ export const listProposals = async ({
     // List rows ship a precomputed plain-text preview plus fragment-resolved
     // system fields instead of the full document fragments; the fragments
     // themselves only ride along for trusted full-content consumers.
-    const proposalTemplate = templateFor(proposal.id);
+    const formSchema = templateFor(proposal.id);
     const documentContent = documentContentMap.get(proposal.id);
     const parsedProposalData = parseProposalData(proposal.proposalData);
     const { previewText, systemFieldOverrides } = buildProposalListPreview({
       documentContent,
-      proposalTemplate,
+      proposalTemplate: formSchema,
       existingBudget: parsedProposalData.budget,
     });
 
@@ -389,7 +389,7 @@ export const listProposals = async ({
       documentContent: input.includeDocumentContent
         ? documentContent
         : undefined,
-      proposalTemplate,
+      formSchema,
       ...getAdvancementFields({ proposal, advanceTarget }),
       // Ballot reads always carry the field: `null` until results are
       // published (so no live tally leaks), a real count afterwards — where

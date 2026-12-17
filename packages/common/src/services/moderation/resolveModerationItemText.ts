@@ -7,7 +7,7 @@ import { assembleProposalData } from '../decision/assembleProposalData';
 import { extractProposalText } from '../decision/extractProposalText';
 import { getProposalFragmentNames } from '../decision/getProposalFragmentNames';
 import { parseProposalData } from '../decision/proposalDataSchema';
-import { resolveProposalTemplate } from '../decision/resolveProposalTemplate';
+import { resolveProposalFormSchema } from '../decision/resolveProposalFormSchema';
 import type { ModerationItemType } from './types';
 
 const recordOf = (value: unknown): Record<string, unknown> => {
@@ -57,7 +57,7 @@ export const resolveModerationItemText = async (
     }
 
     try {
-      const template = await resolveProposalTemplate(
+      const template = await resolveProposalFormSchema(
         recordOf(proposal.processInstance.instanceData),
         proposal.processInstance.processId,
         proposal.formSchemaId,

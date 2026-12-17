@@ -5,7 +5,7 @@ import {
   withBoundaryCategoryLabel,
 } from './boundaryCategory';
 import { listBoundaryLabels, resolveBoundary } from './resolveBoundary';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 vi.mock('./resolveBoundary', () => ({
   resolveBoundary: vi.fn(),
@@ -27,8 +27,8 @@ function resetBoundaryMocks(labels: string[] = []): void {
 function template(
   category?: 'single' | 'multi',
   withLocation = true,
-): ProposalTemplateSchema {
-  const properties: ProposalTemplateSchema['properties'] = {};
+): FormJsonSchema {
+  const properties: FormJsonSchema['properties'] = {};
 
   if (withLocation) {
     properties.location = { type: 'object', 'x-format': 'location' };

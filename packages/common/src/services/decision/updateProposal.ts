@@ -32,7 +32,7 @@ import type {
 } from './proposalDataSchema';
 import { parseProposalData } from './proposalDataSchema';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 import { type PhaseInstanceData, isLastPhase } from './schemas/instanceData';
 import { setProposalCategories } from './setProposalCategories';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
@@ -116,7 +116,7 @@ export const updateProposal = async ({
   // Validate proposal data against template schema when updating non-draft proposals.
   // Drafts are inherently incomplete — validation is enforced on submission.
   if (data.proposalData && existingProposal.status !== ProposalStatus.DRAFT) {
-    const proposalTemplate = await resolveProposalTemplate(
+    const proposalTemplate = await resolveProposalFormSchema(
       processInstance.instanceData,
       processInstance.processId,
       existingProposal.formSchemaId,
@@ -249,7 +249,7 @@ export const updateProposal = async ({
     const priorData = parseProposalData(existingProposal.proposalData);
     const priorVersionId = priorData.collaborationDocVersionId;
     if (priorVersionId !== undefined && priorData.collaborationDocId) {
-      const proposalTemplate = await resolveProposalTemplate(
+      const proposalTemplate = await resolveProposalFormSchema(
         processInstance.instanceData,
         processInstance.processId,
         existingProposal.formSchemaId,

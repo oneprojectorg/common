@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { assembleProposalData } from './assembleProposalData';
 import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
-const template: ProposalTemplateSchema = {
+const template: FormJsonSchema = {
   type: 'object',
   properties: { budget: { type: 'object', 'x-format': 'money' } },
 };

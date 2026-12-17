@@ -29,8 +29,8 @@ import {
 import { isAnonymousAuthor } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
-import { ProposalTemplateSchema } from './types';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
+import { FormJsonSchema } from './types';
 import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
 
 /** Attachment with signed URL for accessing the file */
@@ -70,7 +70,7 @@ export const getProposal = async ({
     commentsCount: number;
     likesCount: number;
     followersCount: number;
-    proposalTemplate: ProposalTemplateSchema | null;
+    formSchema: FormJsonSchema | null;
     documentContent: ProposalDocumentContent | undefined;
     htmlContent: Record<string, string> | undefined;
     attachments: ProposalAttachmentWithDetails[];
@@ -161,7 +161,7 @@ export const getProposal = async ({
     }
   }
 
-  const proposalTemplate = await resolveProposalTemplate(
+  const formSchema = await resolveProposalFormSchema(
     proposal.processInstance.instanceData,
     proposal.processInstance.processId,
     proposal.formSchemaId,
@@ -186,7 +186,7 @@ export const getProposal = async ({
         {
           id: proposal.id,
           proposalData: proposal.proposalData,
-          proposalTemplate,
+          proposalTemplate: formSchema,
           collaborationDocVersionId,
         },
       ],
@@ -240,7 +240,7 @@ export const getProposal = async ({
       isAnonymous: isAnonymousAuthor(profileUsers),
     },
     proposalData: parsedProposalData,
-    proposalTemplate,
+    formSchema,
     ...engagementCounts,
     documentContent,
     htmlContent,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { getProposalExportFields } from './getProposalExportFields';
 
 const fixedFields = [
@@ -29,7 +29,7 @@ const linkFields = [
   ['contributingProposalLinks', 'Contributing Proposal Links'],
 ];
 
-const template: ProposalTemplateSchema = {
+const template: FormJsonSchema = {
   type: 'object',
   properties: {
     title: {

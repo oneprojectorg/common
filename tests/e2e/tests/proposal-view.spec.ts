@@ -1,4 +1,4 @@
-import type { ProposalTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createProposal,
@@ -111,7 +111,7 @@ test.describe('Proposal View', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
-      proposalTemplate: newSchemaTemplate as ProposalTemplateSchema,
+      proposalTemplate: newSchemaTemplate as FormJsonSchema,
     });
 
     const proposal = await createProposal({
@@ -380,7 +380,7 @@ test.describe('Proposal View', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
-      proposalTemplate: legacyProposalTemplate as ProposalTemplateSchema,
+      proposalTemplate: legacyProposalTemplate as FormJsonSchema,
     });
 
     // Legacy proposal: raw HTML in `description`, no collaborationDocId
@@ -447,7 +447,7 @@ test.describe('Proposal View', () => {
    * Real COWOP production instance: state-based legacy schema, plain-number
    * budget on both processSchema.proposalTemplate and proposalData. Verifies
    * the page doesn't 500 on legacy shape (regression #1001) and that the
-   * resolveProposalTemplate fallback → proposalDataSchema normalization → UI
+   * resolveProposalFormSchema fallback → proposalDataSchema normalization → UI
    * render path produces the expected output.
    *
    * @see https://github.com/oneprojectorg/common/pull/601#discussion_r2803602140

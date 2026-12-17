@@ -6,11 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ValidationError } from '../../utils/error';
 import { assertProfileAccess } from '../assert';
 import { hasDecisionBoundaries, resolveBoundary } from './resolveBoundary';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 import { setProposalCategories } from './setProposalCategories';
 import { submitProposal } from './submitProposal';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { validateProposalAgainstTemplate } from './validateProposalAgainstTemplate';
 
 // Mock every imported module the function touches so we can drive execution to
@@ -63,8 +63,8 @@ vi.mock('./resolveBoundary', () => ({
   hasDecisionBoundaries: vi.fn(),
 }));
 
-vi.mock('./resolveProposalTemplate', () => ({
-  resolveProposalTemplate: vi.fn(),
+vi.mock('./resolveProposalFormSchema', () => ({
+  resolveProposalFormSchema: vi.fn(),
 }));
 
 vi.mock('./validateProposalAgainstTemplate', () => ({
@@ -88,7 +88,7 @@ const mockTransaction = vi.mocked(db.transaction);
 const mockAssertProfileAccess = vi.mocked(assertProfileAccess);
 const mockResolveBoundary = vi.mocked(resolveBoundary);
 const mockHasDecisionBoundaries = vi.mocked(hasDecisionBoundaries);
-const mockResolveProposalTemplate = vi.mocked(resolveProposalTemplate);
+const mockResolveProposalFormSchema = vi.mocked(resolveProposalFormSchema);
 const mockValidateProposalAgainstTemplate = vi.mocked(
   validateProposalAgainstTemplate,
 );
@@ -103,7 +103,7 @@ const LOCATION = { lat: 39.96, lng: -82.99 };
 const BOUNDARY = { id: 'b1', name: 'District 7', taxonomyTermId: 't7' };
 
 /** A template whose `location` field carries the location x-format. */
-function locationTemplate(): ProposalTemplateSchema {
+function locationTemplate(): FormJsonSchema {
   return {
     type: 'object',
     properties: {
@@ -143,7 +143,7 @@ describe('submitProposal — location/boundary enforcement', () => {
     // Pass the authorization gate so execution reaches the location check.
     mockAssertProfileAccess.mockResolvedValue(undefined as never);
     // Template collects a location for all three cases below.
-    mockResolveProposalTemplate.mockResolvedValue(locationTemplate());
+    mockResolveProposalFormSchema.mockResolvedValue(locationTemplate());
   });
 
   it('throws ValidationError when the template collects a location but the proposal has none', async () => {

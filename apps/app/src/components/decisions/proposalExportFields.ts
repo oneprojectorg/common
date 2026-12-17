@@ -1,12 +1,12 @@
 import {
   type ProposalExportFixedFieldKey,
   type ProposalExportFixedFieldType,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   getProposalExportFields,
   getTemplateFieldKey,
 } from '@op/common/client';
 
-import { type FieldType, getFieldType } from './proposalTemplate';
+import { type FieldType, getFieldType } from './proposalFormSchema';
 
 export type ProposalExportFieldType = FieldType | ProposalExportFixedFieldType;
 
@@ -34,7 +34,7 @@ const ALWAYS_SENT_FIELD_KEYS: ProposalExportFixedFieldKey[] = [
 ];
 
 export function getListedProposalExportFields(
-  proposalTemplate: ProposalTemplateSchema | null | undefined,
+  proposalTemplate: FormJsonSchema | null | undefined,
 ): ListedProposalExportField[] {
   return getProposalExportFields(proposalTemplate)
     .filter(({ listed }) => listed)
@@ -91,7 +91,7 @@ function getTemplateFieldType({
   proposalTemplate,
   key,
 }: {
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
+  proposalTemplate: FormJsonSchema | null | undefined;
   key: string;
 }): FieldType | undefined {
   const templateFieldKey = getTemplateFieldKey(key);

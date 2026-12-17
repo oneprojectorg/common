@@ -41,7 +41,7 @@ export async function generateMetadata({
     ]);
 
     const heading = getSchemaName({
-      template: proposal.proposalTemplate ?? null,
+      template: proposal.formSchema ?? null,
       fallback: t('decisions.developEditor.entryHeading'),
     });
     const decisionName = decisionProfile?.name;

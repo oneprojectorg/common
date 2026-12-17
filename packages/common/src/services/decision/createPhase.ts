@@ -16,7 +16,7 @@ import {
   insertPhase,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
-import { resolveInstanceTemplate } from './resolveProposalTemplate';
+import { resolveLegacyInstanceFormSchema } from './resolveProposalFormSchema';
 
 export const createPhase = async ({
   user,
@@ -48,7 +48,7 @@ export const createPhase = async ({
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
   assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
 
-  const instanceTemplate = await resolveInstanceTemplate(instance);
+  const instanceTemplate = await resolveLegacyInstanceFormSchema(instance);
 
   const { result: created, phases } = await writePhasesWithLock({
     processInstanceId,

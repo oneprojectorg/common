@@ -4,7 +4,7 @@ import type { SortableItemControls } from '@op/sense/Sortable';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import type { FieldView } from '../proposalTemplate';
+import type { FieldView } from '../proposalFormSchema';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
 import { AdminFieldCard } from './AdminFieldCard';
 import { AdminSettingSwitch } from './AdminFieldSettings';

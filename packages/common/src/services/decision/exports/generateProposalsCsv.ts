@@ -22,7 +22,7 @@ import {
 } from '../proposalListPreview';
 import type { Proposal } from '../schemas/proposal';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
-import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
+import type { FormJsonSchema, XFormatPropertySchema } from '../types';
 import {
   claimUniqueHeader,
   getProposalExportFields,
@@ -60,7 +60,7 @@ export type ProposalForExport = Pick<
   | 'likesCount'
   | 'commentsCount'
   | 'followersCount'
-  | 'proposalTemplate'
+  | 'formSchema'
 > & {
   submittedBy?: Pick<NonNullable<Proposal['submittedBy']>, 'name'>;
   documentContent?: ProposalDocumentContent;
@@ -101,7 +101,7 @@ function getDocumentDescription(
   if (documentContent?.type === 'json') {
     const bodyDoc = collectProposalBodyDoc({
       fragments: documentContent.fragments,
-      proposalTemplate: proposal.proposalTemplate ?? null,
+      proposalTemplate: proposal.formSchema ?? null,
     });
 
     if (!bodyDoc) {
@@ -256,7 +256,7 @@ function formatCustomFieldValue(
  */
 function resolveCustomFieldValues(
   snapshot: ProposalData,
-  proposalTemplate: ProposalTemplateSchema | null,
+  proposalTemplate: FormJsonSchema | null,
   overrides: Record<string, unknown>,
   columns: CustomFieldColumn[],
 ): Record<string, string> {
@@ -287,7 +287,7 @@ function buildProposalValues({
 }) {
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
-  const proposalTemplate = p.proposalTemplate ?? null;
+  const proposalTemplate = p.formSchema ?? null;
 
   // One shared fragment walk for every overridable key, fixed and custom.
   const overrides =
@@ -385,7 +385,7 @@ function buildProposalRow({
  * first appearance, with headers disambiguated against collisions (a custom
  * field's title colliding with a fixed column or another field's title).
  *
- * Cached by `processInstanceId`, not `proposalTemplate` identity: this
+ * Cached by `processInstanceId`, not `formSchema` identity: this
  * export runs inside an Inngest step function, where the proposals list can
  * cross a checkpoint boundary that hands back a freshly-deserialized
  * template per row even when they all describe the same instance.
@@ -401,14 +401,14 @@ function collectCustomFieldColumns({
   const fieldsByTemplate = new Map<string, ProposalExportField[]>();
 
   for (const p of proposals) {
-    if (!p.proposalTemplate) {
+    if (!p.formSchema) {
       continue;
     }
 
     const templateKey = p.formSchemaId ?? p.processInstanceId;
     let templateFields = fieldsByTemplate.get(templateKey);
     if (!templateFields) {
-      templateFields = getProposalExportFields(p.proposalTemplate);
+      templateFields = getProposalExportFields(p.formSchema);
       fieldsByTemplate.set(templateKey, templateFields);
     }
 
@@ -766,13 +766,13 @@ export async function generateProposalsCsv({
     includeReviews || !includePhasesWithoutReviews || reviewPhases.length > 0;
   const reviewLinkColumns = isReviewRequested ? REVIEW_LINK_COLUMNS : [];
   const fixedFields = getProposalExportFixedFields(
-    rows.map((row) => row.proposal.proposalTemplate),
+    rows.map((row) => row.proposal.formSchema),
   );
   const sourceProposals = rows.flatMap((row) =>
     row.sources.map((source) => source.proposal),
   );
   const sourceFixedFields = getProposalExportFixedFields(
-    sourceProposals.map((source) => source.proposalTemplate),
+    sourceProposals.map((source) => source.formSchema),
   );
   const usedHeaders = new Set<string>([
     ...fixedFields.map(({ label }) => label),

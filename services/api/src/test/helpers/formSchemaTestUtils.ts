@@ -1,5 +1,5 @@
 import { mockCollab } from '@op/collab/testing';
-import { type ProposalTemplateSchema, getInstancePhases } from '@op/common';
+import { type FormJsonSchema, getInstancePhases } from '@op/common';
 import { loadPhaseRows, setPhaseProposalForm } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import {
@@ -12,7 +12,7 @@ import {
 } from '@op/db/schema';
 
 /** The instance template: requires a summary, knows nothing of a ballot description. */
-export const instanceTemplate: ProposalTemplateSchema = {
+export const instanceTemplate: FormJsonSchema = {
   type: 'object',
   required: ['title', 'summary'],
   'x-field-order': ['title', 'summary'],
@@ -23,7 +23,7 @@ export const instanceTemplate: ProposalTemplateSchema = {
 };
 
 /** A form schema row's schema: requires a ballot description, has no summary. */
-export const entrySchema: ProposalTemplateSchema = {
+export const entrySchema: FormJsonSchema = {
   type: 'object',
   required: ['title', 'ballotDescription'],
   'x-field-order': ['title', 'ballotDescription'],
@@ -102,7 +102,7 @@ export const setStalePhaseProposalTemplate = async ({
 }: {
   instanceId: string;
   phaseId: string;
-  proposalTemplate: ProposalTemplateSchema;
+  proposalTemplate: FormJsonSchema;
 }) => {
   await db
     .update(processPhases)

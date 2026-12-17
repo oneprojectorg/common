@@ -1,7 +1,7 @@
 import { LOCATION_NOTE_DEFAULT_MAX_LENGTH } from './proposalDataSchema';
 import type {
   MapDefaultView,
-  ProposalTemplateSchema,
+  FormJsonSchema,
   XFormatPropertySchema,
 } from './types';
 
@@ -11,7 +11,7 @@ import type {
  * fall inside a boundary to be submitted (see `submitProposal`).
  */
 export function templateCollectsLocation(
-  template: ProposalTemplateSchema | null | undefined,
+  template: FormJsonSchema | null | undefined,
 ): boolean {
   if (!template?.properties) {
     return false;
@@ -30,7 +30,7 @@ export function templateCollectsLocation(
  * `DEFAULT_LOCATION_FIELD_MAP_VIEW`.
  */
 export function getLocationFieldMapView(
-  template: ProposalTemplateSchema | null | undefined,
+  template: FormJsonSchema | null | undefined,
 ): MapDefaultView | undefined {
   if (!template?.properties) {
     return undefined;
@@ -44,7 +44,7 @@ export function getLocationFieldMapView(
 }
 
 export function templateCollectsLocationNote(
-  template: ProposalTemplateSchema | null | undefined,
+  template: FormJsonSchema | null | undefined,
 ): boolean {
   if (!template?.properties) {
     return false;

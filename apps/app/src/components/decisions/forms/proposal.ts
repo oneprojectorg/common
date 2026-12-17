@@ -1,8 +1,8 @@
 import {
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   SYSTEM_FIELD_KEYS,
   type XFormat,
-  getProposalTemplateFieldOrder,
+  getFormSchemaFieldOrder,
 } from '@op/common/client';
 
 import type { FieldDescriptor } from './types';
@@ -15,7 +15,7 @@ const DEFAULT_X_FORMAT: XFormat = 'short-text';
  * Resolves `x-format` on each property and tags system fields (title, category, budget).
  */
 export function compileProposalSchema(
-  proposalTemplate: ProposalTemplateSchema,
+  proposalTemplate: FormJsonSchema,
 ): FieldDescriptor[] {
   const templateProperties = proposalTemplate.properties ?? {};
 
@@ -25,7 +25,7 @@ export function compileProposalSchema(
     }
   }
 
-  const { all } = getProposalTemplateFieldOrder(proposalTemplate);
+  const { all } = getFormSchemaFieldOrder(proposalTemplate);
   const requiredSet = new Set(proposalTemplate.required ?? []);
 
   return all.flatMap((key): FieldDescriptor[] => {

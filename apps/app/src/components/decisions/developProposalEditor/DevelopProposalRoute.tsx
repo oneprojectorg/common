@@ -9,7 +9,7 @@ import {
 } from '@op/api/encoders';
 import {
   type Proposal,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   getPreviousReviewPhases,
   hasOpenReviews,
 } from '@op/common/client';
@@ -82,7 +82,7 @@ export function DevelopProposalRoute({
     );
   }
 
-  const template = proposal.proposalTemplate ?? null;
+  const template = proposal.formSchema ?? null;
 
   if (!template) {
     throw new Error('Proposal template not found');
@@ -370,7 +370,7 @@ function ReadOnlyFields({
   decisionProfileId,
 }: {
   initialProposal: Proposal;
-  template: ProposalTemplateSchema;
+  template: FormJsonSchema;
   decisionProfileId: string | null;
 }) {
   const { proposal, documentState } = useLiveProposalDocument(initialProposal);

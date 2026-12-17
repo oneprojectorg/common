@@ -19,7 +19,7 @@ import {
 } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
 import { normalizeBudget } from './proposalDataSchema';
-import { readProposalTemplate } from './readProposalTemplate';
+import { readFormJsonSchema } from './readFormJsonSchema';
 import {
   type ResultNotificationMessages,
   type ResultNotificationOutcome,
@@ -164,7 +164,7 @@ export async function listResultNotificationRecipients({
       ({ phaseId }) => phaseId === composed.toStateId,
     )?.name ?? '';
   const processCurrency = getTemplateBudgetCurrency(
-    readProposalTemplate(instance.instanceData),
+    readFormJsonSchema(instance.instanceData),
   );
   const recipients = reachable.flatMap((proposal) =>
     toRecipients({

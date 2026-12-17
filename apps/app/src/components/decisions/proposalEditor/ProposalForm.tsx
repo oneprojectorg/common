@@ -6,7 +6,7 @@ import { type ProcessInstance, ProposalStatus } from '@op/api/encoders';
 import {
   type Proposal,
   type ProposalDataInput,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   type SchemaValidationResult,
   parseProposalData,
 } from '@op/common/client';
@@ -29,7 +29,7 @@ import {
 } from '../../collaboration';
 import { compileProposalSchema } from '../forms/proposal';
 import type { FieldDescriptor } from '../forms/types';
-import { schemaHasOptions } from '../proposalTemplate';
+import { schemaHasOptions } from '../proposalFormSchema';
 import { ProposalFormRenderer } from './ProposalFormRenderer';
 import { useOptionalVersionPreview } from './VersionPreviewContext';
 import { handleMutationError } from './handleMutationError';
@@ -109,7 +109,7 @@ export function ProposalFormProvider({
   const userName =
     user.profile?.name ?? t('decisions.proposals.anonymousAuthor');
 
-  const proposalTemplate = proposal.proposalTemplate ?? null;
+  const proposalTemplate = proposal.formSchema ?? null;
 
   if (!proposalTemplate) {
     throw new Error('Proposal template not found');
@@ -189,7 +189,7 @@ function ProposalFormStateProvider({
   proposal: Proposal;
   isEditMode: boolean;
   collaborationDocId: string;
-  proposalTemplate: ProposalTemplateSchema;
+  proposalTemplate: FormJsonSchema;
   children: ReactNode;
 }) {
   const t = useTranslations();

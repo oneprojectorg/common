@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { DecisionPhase } from '@op/api/encoders';
-import type { ProposalTemplateSchema } from '@op/common/client';
+import type { FormJsonSchema } from '@op/common/client';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import {
 } from '../reviewFormSchema';
 import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
-type SavedForm = { id: string | null; schema: ProposalTemplateSchema };
+type SavedForm = { id: string | null; schema: FormJsonSchema };
 
 const { mutation, savedForms, formQueryInputs, invalidateFormSchemas } =
   vi.hoisted(() => {
@@ -895,7 +895,7 @@ describe('usePhaseDraft', () => {
   });
 
   it('sends a proposal form and a rubric in one save, and loads both forms again before the save is spent', async () => {
-    const form: ProposalTemplateSchema = {
+    const form: FormJsonSchema = {
       type: 'object',
       properties: { title: { type: 'string', 'x-format': 'short-text' } },
       required: ['title'],
@@ -946,7 +946,7 @@ describe('usePhaseDraft', () => {
   });
 
   it('reads the proposal form and the rubric from one query of all the phase forms', () => {
-    const form: ProposalTemplateSchema = {
+    const form: FormJsonSchema = {
       type: 'object',
       properties: { title: { type: 'string', 'x-format': 'short-text' } },
       required: ['title'],

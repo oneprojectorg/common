@@ -200,7 +200,7 @@ describe.concurrent('getReviewAssignment', () => {
     });
 
     const { proposal } = result.assignment;
-    expect(proposal.proposalTemplate).toEqual(entrySchema);
+    expect(proposal.formSchema).toEqual(entrySchema);
     expect(proposal.htmlContent).toHaveProperty('ballotDescription');
     expect(proposal.htmlContent).not.toHaveProperty('summary');
   });

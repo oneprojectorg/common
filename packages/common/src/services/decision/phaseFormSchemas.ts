@@ -2,12 +2,12 @@ import type { TransactionType } from '@op/db/client';
 import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
-import { isProposalTemplate } from './readProposalTemplate';
+import { isFormJsonSchema } from './readFormJsonSchema';
 import type {
   PhaseFormSchemaLink,
   PhaseInstanceData,
 } from './schemas/instanceData';
-import type { FormJsonSchema, ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals, isReviewPhase } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
@@ -17,10 +17,10 @@ const DEFAULT_FORM_SCHEMA_NAMES: Record<PhaseFormSchemaLink['type'], string> = {
   review: 'Rubric',
 };
 
-export type CopiedForm = { name: string; schema: ProposalTemplateSchema };
+export type CopiedForm = { name: string; schema: FormJsonSchema };
 
 // Labels are stored as written, in English like the presets.
-export const DEFAULT_PROPOSAL_FORM: ProposalTemplateSchema = {
+export const DEFAULT_PROPOSAL_FORM: FormJsonSchema = {
   type: 'object',
   properties: {
     [PROPOSAL_TITLE_FIELD]: {
@@ -92,7 +92,7 @@ export const insertCollectingPhaseForm = async ({
   tx: TransactionType;
   processInstanceId: string;
   phase: Pick<PhaseInstanceData, 'rules' | 'formSchemas'>;
-  template: ProposalTemplateSchema | null;
+  template: FormJsonSchema | null;
 }): Promise<string | undefined> => {
   if (
     getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null ||
@@ -135,7 +135,7 @@ export const attachPhaseForms = async ({
   phases: readonly PhaseInstanceData[];
   // Omitted, no phase gets a proposal form row.
   proposalForms?: ProposalFormOptions & {
-    instanceTemplate: ProposalTemplateSchema | null;
+    instanceTemplate: FormJsonSchema | null;
   };
   instanceRubric?: FormJsonSchema;
 }): Promise<PhaseInstanceData[]> => {
@@ -186,7 +186,7 @@ export const attachPhaseForms = async ({
 export const assertRubricReadable = (
   rubric: FormJsonSchema,
 ): FormJsonSchema => {
-  if (!isProposalTemplate(rubric)) {
+  if (!isFormJsonSchema(rubric)) {
     throw new ValidationError('The rubric is not a valid form', {
       formSchemas:
         'Give properties as an object and x-field-order as a list of field names',
@@ -244,7 +244,7 @@ const insertProposalForm = async ({
   processInstanceId: string;
   phase: PhaseInstanceData;
   form?: CopiedForm;
-  instanceTemplate: ProposalTemplateSchema | null;
+  instanceTemplate: FormJsonSchema | null;
 }): Promise<string | undefined> =>
   form
     ? insertFormSchema({

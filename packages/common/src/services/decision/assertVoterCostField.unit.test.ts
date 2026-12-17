@@ -18,7 +18,7 @@ import {
   assertVoterCostField,
 } from './assertVoterCostField';
 import type { DecisionInstanceData } from './schemas/instanceData';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 const PROCESS_ID = 'process-1';
 
@@ -26,8 +26,8 @@ const findProcess = vi.mocked(db.query.decisionProcesses.findFirst);
 const findFormSchemas = vi.mocked(db.query.formSchemas.findMany);
 
 const template = (
-  properties: ProposalTemplateSchema['properties'],
-): ProposalTemplateSchema => ({
+  properties: FormJsonSchema['properties'],
+): FormJsonSchema => ({
   type: 'object',
   properties: { title: { type: 'string' }, ...properties },
 });
@@ -46,7 +46,7 @@ const instanceData = ({
   submissionFormSchemaId,
   votingFormSchemaId,
 }: {
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
   voting?: { voterBudget?: number; voterCostField?: string };
   submissionFormSchemaId?: string;
   votingFormSchemaId?: string;

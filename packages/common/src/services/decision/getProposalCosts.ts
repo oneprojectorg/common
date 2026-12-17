@@ -5,7 +5,7 @@ import { getFieldAmount } from './fieldUnit';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { parseProposalData } from './proposalDataSchema';
 import { resolveDocumentFieldValues } from './proposalListPreview';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 export type ProposalCosts = ReadonlyMap<string, number | null>;
 
@@ -65,7 +65,7 @@ export async function priceProposals({
   otherUnit = 'free',
 }: {
   proposals: Array<{ id: string; proposalData: unknown }>;
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
   voterCostField: string;
   unit: AmountUnit;
   unreadable?: 'throw' | 'null';

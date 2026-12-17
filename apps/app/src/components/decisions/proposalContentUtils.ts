@@ -1,6 +1,6 @@
 import {
   type Proposal,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   SYSTEM_FIELD_KEYS,
   type XFormat,
   assembleProposalData,
@@ -28,7 +28,7 @@ const TEXT_FORMATS = new Set<XFormat>(['short-text', 'long-text']);
  */
 export function getProposalContentPreview(
   documentContent: DocumentContent | undefined,
-  proposalTemplate: ProposalTemplateSchema | undefined,
+  proposalTemplate: FormJsonSchema | undefined,
 ): string | null {
   if (!documentContent) {
     return null;
@@ -89,7 +89,7 @@ export function getProposalContentPreview(
 /** The proposal fields {@link resolveProposalSystemFields} reads. */
 export type ProposalSystemFieldSource = Pick<
   Proposal,
-  'proposalData' | 'proposalTemplate' | 'documentContent'
+  'proposalData' | 'formSchema' | 'documentContent'
 >;
 
 /**
@@ -105,7 +105,7 @@ export function resolveProposalSystemFields(
 ) {
   const fallback = parseProposalData(proposal.proposalData);
 
-  const template = proposal.proposalTemplate;
+  const template = proposal.formSchema;
   if (proposal.documentContent?.type !== 'json' || !template) {
     return fallback;
   }

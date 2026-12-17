@@ -10,7 +10,7 @@ import {
 
 import type { TranslationKey } from '@/lib/i18n';
 
-import type { FieldType, FieldView } from '../../../proposalTemplate';
+import type { FieldType, FieldView } from '../../../proposalFormSchema';
 import { FieldConfigDropdown } from './FieldConfigDropdown';
 import { FieldConfigLocation } from './FieldConfigLocation';
 import { FieldConfigText } from './FieldConfigText';

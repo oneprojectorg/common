@@ -10,7 +10,7 @@ import {
   parseProposalData,
   parseSchemaOptions,
 } from './proposalDataSchema';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 describe('proposalDataSchema category normalization', () => {
   it('normalizes serialized category arrays into string arrays', () => {
@@ -131,7 +131,7 @@ describe('assembleProposalData dropdown fields', () => {
   // from the dropdown. ONE-289 was caused by a `.trim()` in the validator
   // read path that silently stripped whitespace from option consts (often
   // introduced on the last option, where authors press Enter or paste).
-  const dropdownTemplate: ProposalTemplateSchema = {
+  const dropdownTemplate: FormJsonSchema = {
     type: 'object',
     properties: {
       submitting: {
@@ -157,7 +157,7 @@ describe('assembleProposalData dropdown fields', () => {
 });
 
 describe('assembleProposalData location fields', () => {
-  const template: ProposalTemplateSchema = {
+  const template: FormJsonSchema = {
     type: 'object',
     properties: {
       location: {

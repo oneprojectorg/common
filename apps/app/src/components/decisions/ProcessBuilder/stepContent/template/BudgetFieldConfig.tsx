@@ -1,6 +1,6 @@
 'use client';
 
-import { ProposalTemplateSchema } from '@op/common';
+import { FormJsonSchema } from '@op/common';
 import { DEFAULT_MONEY_CURRENCY, getCurrencySymbol } from '@op/common/client';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import { Field, FieldLabel } from '@op/sense/Field';
@@ -24,7 +24,7 @@ import {
   getFieldSchema,
   isFieldRequired,
   setFieldRequired,
-} from '../../../proposalTemplate';
+} from '../../../proposalFormSchema';
 
 // The picker's curated option list, not a validation registry — symbols are
 // derived per-viewer via the shared getCurrencySymbol.
@@ -50,10 +50,8 @@ export function BudgetFieldConfig({
   template,
   onTemplateChange,
 }: {
-  template: ProposalTemplateSchema;
-  onTemplateChange: React.Dispatch<
-    React.SetStateAction<ProposalTemplateSchema>
-  >;
+  template: FormJsonSchema;
+  onTemplateChange: React.Dispatch<React.SetStateAction<FormJsonSchema>>;
 }) {
   const t = useTranslations('decisions');
   const locale = useLocale();

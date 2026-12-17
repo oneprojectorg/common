@@ -1,9 +1,9 @@
 import type { User } from '@op/supabase/lib';
 
 import { getInstance } from './getInstance';
-import { resolveEffectiveProposalTemplate } from './resolveProposalTemplate';
+import { resolveEffectiveProposalFormSchema } from './resolveProposalFormSchema';
 import type { InstancePhaseRef } from './schemas/instance';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 export const getEffectiveProposalForm = async ({
   processInstanceId,
@@ -13,13 +13,13 @@ export const getEffectiveProposalForm = async ({
   id: string | null;
   name: string | null;
   type: 'proposal';
-  schema: ProposalTemplateSchema;
+  schema: FormJsonSchema;
 } | null> => {
   const instance = await getInstance({ instanceId: processInstanceId, user });
   // No phase check: old-format instances store no `phaseId` and some current phases are not configured,
   // so an unknown phase gets the instance template instead of a rejection.
 
-  const resolved = await resolveEffectiveProposalTemplate({
+  const resolved = await resolveEffectiveProposalFormSchema({
     instance,
     phaseId,
   });
@@ -31,6 +31,6 @@ export const getEffectiveProposalForm = async ({
     id: resolved.formSchemaId,
     name: resolved.formSchemaName,
     type: 'proposal',
-    schema: resolved.template,
+    schema: resolved.schema,
   };
 };

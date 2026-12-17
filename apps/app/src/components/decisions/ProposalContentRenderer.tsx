@@ -1,7 +1,7 @@
 'use client';
 
 import { linkifyText } from '@/utils/linkDetection';
-import type { LocationData, ProposalTemplateSchema } from '@op/common/client';
+import type { LocationData, FormJsonSchema } from '@op/common/client';
 import { Header3 } from '@op/sense/Header';
 // viewerStyles subpath, not the @op/sense/RichTextEditor barrel: the barrel
 // re-exports a hook (useEffect) and importing it from a server-rendered tree
@@ -16,7 +16,7 @@ import { LocationMapView } from './location/LocationMapView';
 
 interface ProposalContentRendererProps {
   /** The proposal template schema (from processSchema or instanceData). */
-  proposalTemplate: ProposalTemplateSchema;
+  proposalTemplate: FormJsonSchema;
   /** Pre-rendered HTML per fragment key (from getProposal). */
   htmlContent?: Record<string, string>;
   /** Structured location value, rendered as a read-only map for location fields. */

@@ -4,8 +4,8 @@ import { NotFoundError } from '../../utils';
 import { getInstance } from './getInstance';
 import {
   getFormSchemaRows,
-  resolveInstanceTemplate,
-} from './resolveProposalTemplate';
+  resolveLegacyInstanceFormSchema,
+} from './resolveProposalFormSchema';
 import type {
   GetPhaseFormSchemasInput,
   PhaseFormSchema,
@@ -51,7 +51,7 @@ export const getPhaseFormSchemas = async ({
         id: formSchemaId,
         name: row.name,
         type: formType,
-        schema: row.template,
+        schema: row.schema,
       };
     }),
   );
@@ -70,7 +70,7 @@ const getUnlinkedPhaseForm = async ({
   if (type === 'review') {
     return null;
   }
-  const schema = await resolveInstanceTemplate(instance);
+  const schema = await resolveLegacyInstanceFormSchema(instance);
 
   return schema ? { id: null, name: null, type, schema } : null;
 };

@@ -8,7 +8,7 @@ import {
 } from './proposalDataSchema';
 import { hasDecisionBoundaries, resolveBoundary } from './resolveBoundary';
 import { templateCollectsLocation } from './templateLocation';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { validateProposalAgainstTemplate } from './validateProposalAgainstTemplate';
 
 interface SubmittableProposal {
@@ -26,7 +26,7 @@ export async function assertProposalSubmittable({
   proposal: Pick<typeof proposals.$inferSelect, 'proposalData'> & {
     profile: { name: string };
   };
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
   instance: { profileId: string };
 }): Promise<SubmittableProposal> {
   const parsed = parseProposalData(proposal.proposalData);

@@ -24,7 +24,7 @@ import { schemaRefSchema } from '../../schemaMapping/schema';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
-import { getFormSchemaTemplates } from './resolveProposalTemplate';
+import { getFormJsonSchemas } from './resolveProposalFormSchema';
 import { schemaValidator } from './schemaValidator';
 import {
   type PhaseFormSchemaLink,
@@ -36,7 +36,7 @@ import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
 } from './schemas/phaseName';
-import type { ProposalTemplateSchema, FormJsonSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import {
   CURRENT_PHASE_MISSING,
@@ -223,7 +223,7 @@ export const assertPhaseSchemasCompile = ({
   proposalTemplate,
   settingsSchema,
 }: Pick<PhaseData, 'reviewFormSchema' | 'settingsSchema'> & {
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
 }): void => {
   if (reviewFormSchema) {
     schemaValidator.validateJsonSchema(reviewFormSchema);
@@ -644,7 +644,7 @@ const listPhaseRowsByInstance = async ({
     ]);
   }
 
-  const rubricsById = await getFormSchemaTemplates(
+  const rubricsById = await getFormJsonSchemas(
     links
       .filter(({ type }) => type === ProcessPhaseFormSchemaType.REVIEW)
       .map(({ formSchemaId }) => formSchemaId),

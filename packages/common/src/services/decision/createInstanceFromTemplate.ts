@@ -21,7 +21,7 @@ import {
   withoutReviewFormSchema,
 } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
-import { resolveInstanceTemplate } from './resolveProposalTemplate';
+import { resolveLegacyInstanceFormSchema } from './resolveProposalFormSchema';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import { createInstanceDataFromTemplate } from './schemas/instanceData';
 
@@ -54,7 +54,7 @@ export const createDecisionInstance = async ({
   phaseForms,
 }: CreateDecisionInstanceOptions) => {
   const instanceTemplate = phaseForms
-    ? await resolveInstanceTemplate({ instanceData, processId })
+    ? await resolveLegacyInstanceFormSchema({ instanceData, processId })
     : null;
 
   const instanceProfileId = await db.transaction(async (tx) => {

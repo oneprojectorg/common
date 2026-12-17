@@ -1,4 +1,4 @@
-import type { ProposalTemplateSchema, SelectionPipeline } from '@op/common';
+import type { FormJsonSchema, SelectionPipeline } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import { processPhases } from '@op/db/schema';
@@ -250,7 +250,7 @@ describe.concurrent('getDecisionBySlug', () => {
         },
       ],
     };
-    const proposalTemplate: ProposalTemplateSchema = {
+    const proposalTemplate: FormJsonSchema = {
       type: 'object',
       properties: { title: { type: 'string' } },
     };

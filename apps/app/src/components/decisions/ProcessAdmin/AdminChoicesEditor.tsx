@@ -10,7 +10,7 @@ import { LuGripVertical, LuPlus, LuX } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import { getDuplicateNames, normalizeChoiceName } from '../proposalTemplate';
+import { getDuplicateNames, normalizeChoiceName } from '../proposalFormSchema';
 import {
   AdminFieldErrors,
   CHOICE_ERRORS,

@@ -2827,9 +2827,9 @@ describe.concurrent('listProposals: form schema rows', () => {
       (item) => item.id === onInstance.id,
     );
     expect(listedOnRow?.formSchemaId).toBe(row.id);
-    expect(listedOnRow?.proposalTemplate).toEqual(entrySchema);
+    expect(listedOnRow?.formSchema).toEqual(entrySchema);
     expect(listedOnInstance?.formSchemaId).toBeNull();
-    expect(listedOnInstance?.proposalTemplate).toEqual(instanceTemplate);
+    expect(listedOnInstance?.formSchema).toEqual(instanceTemplate);
   });
 });
 

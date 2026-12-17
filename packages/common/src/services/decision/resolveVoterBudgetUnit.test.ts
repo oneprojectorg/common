@@ -6,15 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { NotFoundError } from '../../utils';
 import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import type { PhaseInstanceData } from './schemas/instanceData';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 const USD: AmountUnit = { kind: 'currency', code: 'USD' };
 const DOTS: AmountUnit = { kind: 'custom', label: 'dots' };
 const POINTS: AmountUnit = { kind: 'custom', label: 'points' };
 
 const template = (
-  cost?: NonNullable<ProposalTemplateSchema['properties']>[string],
-): ProposalTemplateSchema => ({
+  cost?: NonNullable<FormJsonSchema['properties']>[string],
+): FormJsonSchema => ({
   type: 'object',
   properties: {
     title: { type: 'string', title: 'Title' },
@@ -46,7 +46,7 @@ async function setUp({
   const setup = await testData.createDecisionSetup({ instanceCount: 1 });
   const processInstanceId = setup.instance.instance.id;
 
-  const createForm = async (schema: ProposalTemplateSchema) =>
+  const createForm = async (schema: FormJsonSchema) =>
     (
       await testData.createFormSchema({
         processInstanceId,
@@ -60,7 +60,7 @@ async function setUp({
     instanceTemplate,
   }: {
     phases: PhaseInstanceData[];
-    instanceTemplate?: ProposalTemplateSchema;
+    instanceTemplate?: FormJsonSchema;
   }) =>
     resolveVoterBudgetUnit({
       instance: {

@@ -23,9 +23,9 @@ import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
 import {
-  type ProposalTemplateInstance,
-  resolveProposalTemplates,
-} from './resolveProposalTemplate';
+  type LegacyFormSchemaSource,
+  resolveProposalFormSchemas,
+} from './resolveProposalFormSchema';
 import { isReviewOutOfDate } from './review/staleness';
 import { assertCanReadPhaseReviews } from './reviewHelpers';
 import { instanceOptionalPhaseRefSchema } from './schemas/instance';
@@ -36,7 +36,7 @@ import {
   proposalsWithReviewAggregatesListSchema,
 } from './schemas/reviews';
 import type { FormJsonSchema } from './types';
-import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
+import { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 
 // ── Input schema ───────────────────────────────────────────────────────
 
@@ -82,10 +82,11 @@ export async function listProposalsWithReviewAggregates(
 
   // Scoring follows the effective phase's rubric (the list is always
   // phase-scoped: explicit `phaseId`, else the current phase).
-  const reviewFormSchema = getPhaseReviewFormSchema(
-    { phases: instance.phases },
+  const reviewFormSchema = getPhaseFormSchema({
+    phases: instance.phases,
     phaseId,
-  );
+    type: 'review',
+  });
   const scoredCriterionKeys = reviewFormSchema
     ? getRubricScoringInfo(reviewFormSchema)
         .criteria.filter((c) => c.scored)
@@ -155,7 +156,7 @@ async function listProposalsFiltered({
   phaseId: string | undefined;
   scoredCriterionKeys: string[];
   reviewFormSchema: FormJsonSchema | null;
-  instance: ProposalTemplateInstance;
+  instance: LegacyFormSchemaSource;
 }): Promise<ProposalsWithReviewAggregatesList> {
   const phaseProposalIdSet = new Set(phaseProposalIds);
   const filteredProposalIds = proposalIds.filter((id) =>
@@ -223,7 +224,7 @@ async function listPhaseProposalsWithAggregates({
   phaseProposalIds: string[];
   scoredCriterionKeys: string[];
   reviewFormSchema: FormJsonSchema | null;
-  instance: ProposalTemplateInstance;
+  instance: LegacyFormSchemaSource;
 }): Promise<ProposalsWithReviewAggregatesList> {
   if (phaseProposalIds.length === 0) {
     return { items: [], reviewFormSchema };
@@ -288,9 +289,9 @@ async function withSubmittedSystemFields<
   instance,
 }: {
   proposals: T[];
-  instance: ProposalTemplateInstance;
+  instance: LegacyFormSchemaSource;
 }): Promise<T[]> {
-  const templateFor = await resolveProposalTemplates({ proposals, instance });
+  const templateFor = await resolveProposalFormSchemas({ proposals, instance });
   const documentContentMap = await getProposalDocumentsContent(
     proposals.map((proposal) => ({
       id: proposal.id,

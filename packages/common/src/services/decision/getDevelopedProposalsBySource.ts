@@ -8,7 +8,7 @@ import {
   type ProposalReadContext,
   isProposalReadable,
 } from './proposalVisibility';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import {
   type DevelopedProposal,
   developedProposalSchema,
@@ -120,7 +120,7 @@ async function getSubmittableDraftIds({
     throw new NotFoundError('Process instance', processInstanceId);
   }
   const { profileId } = instance;
-  const templateOf = await resolveProposalTemplates({
+  const templateOf = await resolveProposalFormSchemas({
     proposals: drafts,
     instance,
   });

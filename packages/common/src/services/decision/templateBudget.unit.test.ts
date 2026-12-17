@@ -5,11 +5,11 @@ import {
   getTemplateBudgetCurrency,
   templateCollectsBudget,
 } from './templateBudget';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 
 describe('templateCollectsBudget', () => {
   it('returns true when the template has a budget property', () => {
-    const template: ProposalTemplateSchema = {
+    const template: FormJsonSchema = {
       type: 'object',
       properties: {
         title: { type: 'string', 'x-format': 'short-text' },
@@ -29,7 +29,7 @@ describe('templateCollectsBudget', () => {
 
 describe('getTemplateBudgetCurrency', () => {
   it("returns the budget field's currency", () => {
-    const template: ProposalTemplateSchema = {
+    const template: FormJsonSchema = {
       type: 'object',
       properties: {
         budget: {

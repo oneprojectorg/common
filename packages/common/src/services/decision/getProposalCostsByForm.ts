@@ -4,7 +4,7 @@ import { BallotCostError } from '../../utils';
 import { getFieldUnit, isSameUnit } from './fieldUnit';
 import { type ProposalCosts, getProposalCosts } from './getProposalCosts';
 import { parseProposalData } from './proposalDataSchema';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 
 export interface ProposalCost {
   amount: number | null;
@@ -38,7 +38,7 @@ export async function getProposalCostsByForm({
 
   const costs = await Promise.all(
     [...byForm].map(async ([formSchemaId, group]) => {
-      const proposalTemplate = await resolveProposalTemplate(
+      const proposalTemplate = await resolveProposalFormSchema(
         instanceData,
         processId,
         formSchemaId,

@@ -91,7 +91,7 @@ const REVIEW_SCHEMA = {
  *  - Overall Recommendation renders as a radio group and is excluded
  *    from the total score
  */
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: [
     'innovation',
@@ -221,7 +221,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { assignment } = await createReviewScenario({
@@ -616,7 +616,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { assignment } = await createReviewScenario({
@@ -687,7 +687,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { assignment } = await createReviewScenario({
@@ -745,7 +745,7 @@ test.describe('Review Submit', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await setInstanceRubricForms({
       instanceId: instance.instance.id,
-      reviewFormSchema: RUBRIC_TEMPLATE,
+      reviewFormSchema: REVIEW_FORM_SCHEMA,
     });
 
     const { assignment } = await createReviewScenario({

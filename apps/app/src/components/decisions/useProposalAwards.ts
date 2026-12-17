@@ -14,7 +14,7 @@ import { resolveProposalSystemFields } from './proposalContentUtils';
 
 export type AwardProposal = Pick<
   Proposal,
-  'id' | 'proposalData' | 'proposalTemplate' | 'documentContent'
+  'id' | 'proposalData' | 'formSchema' | 'documentContent'
 >;
 
 export type AwardEdits = Readonly<Record<string, number | null>>;

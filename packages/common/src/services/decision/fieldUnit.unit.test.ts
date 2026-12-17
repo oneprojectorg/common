@@ -11,7 +11,7 @@ import {
   getFieldAmount,
   sumAmounts,
 } from './fieldUnit';
-import type { ProposalTemplateSchema, XFormatPropertySchema } from './types';
+import type { FormJsonSchema, XFormatPropertySchema } from './types';
 
 const USD: AmountUnit = { kind: 'currency', code: 'USD' };
 const EUR: AmountUnit = { kind: 'currency', code: 'EUR' };
@@ -258,7 +258,7 @@ describe('getVoterBudgetUnit', () => {
   });
   const priced = (
     budget: XFormatPropertySchema | undefined,
-  ): ProposalTemplateSchema => ({
+  ): FormJsonSchema => ({
     type: 'object',
     properties: budget ? { budget } : {},
   });

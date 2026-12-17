@@ -1,4 +1,4 @@
-import type { ProposalTemplateSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   createDecisionInstance,
   createProposal,
@@ -96,7 +96,7 @@ const ALL_FIELDS_TEMPLATE = {
       ],
     },
   },
-} satisfies ProposalTemplateSchema;
+} satisfies FormJsonSchema;
 
 test.describe('Proposal Submit Validation', () => {
   test('shows validation errors and reduces them as fields are fixed', async ({

@@ -3,12 +3,12 @@ import { getTextPreview } from '@op/core';
 import type { JSONContent } from '@tiptap/core';
 
 import { assembleProposalData } from './assembleProposalData';
+import { SYSTEM_FIELD_KEYS } from './getFormSchemaFieldOrder';
 import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
 import type { ProposalDocumentContent } from './getProposalDocumentsContent';
-import { SYSTEM_FIELD_KEYS } from './getProposalTemplateFieldOrder';
 import { type BudgetData, normalizeBudget } from './proposalDataSchema';
 import { tiptapDocToPlainText } from './tiptapDocToPlainText';
-import type { ProposalTemplateSchema, XFormat } from './types';
+import type { FormJsonSchema, XFormat } from './types';
 
 /**
  * Cap on the preview text shipped with list rows — enough for the card's
@@ -47,7 +47,7 @@ export function resolveDocumentFieldValues({
   keys,
 }: {
   fragments: TipTapFragmentResponse;
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
   keys: Iterable<string>;
 }): Record<string, unknown> {
   if (!proposalTemplate) {
@@ -155,7 +155,7 @@ export function collectProposalBodyDoc({
   proposalTemplate,
 }: {
   fragments: TipTapFragmentResponse;
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
 }): JSONContent | null {
   const textContent: unknown[] = [];
 
@@ -190,7 +190,7 @@ export function buildProposalListPreview({
   existingBudget,
 }: {
   documentContent: ProposalDocumentContent | undefined;
-  proposalTemplate: ProposalTemplateSchema | null;
+  proposalTemplate: FormJsonSchema | null;
   /**
    * The pre-merge snapshot budget, so a resolved override can preserve its
    * currency — omit only when the caller has no snapshot to preserve from.

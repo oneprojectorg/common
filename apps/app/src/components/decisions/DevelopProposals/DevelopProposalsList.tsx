@@ -77,7 +77,7 @@ export function DevelopProposalsList({
     q.decision.getDevelopConfirmState({ processInstanceId }),
   ]);
   const entryName = getSchemaName({
-    template: advancing.items[0]?.proposalTemplate ?? null,
+    template: advancing.items[0]?.formSchema ?? null,
     fallback: t('defaultEntryName'),
   });
   const isReadOnly = developState.lock !== null;

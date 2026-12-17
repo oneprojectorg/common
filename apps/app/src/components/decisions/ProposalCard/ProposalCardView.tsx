@@ -88,7 +88,7 @@ export function useProposalCardData({
       ? (proposal.previewText ??
         getProposalContentPreview(
           proposal.documentContent,
-          proposal.proposalTemplate ?? undefined,
+          proposal.formSchema ?? undefined,
         ))
       : undefined;
   const description = (translatedPreview ?? previewText) || undefined;

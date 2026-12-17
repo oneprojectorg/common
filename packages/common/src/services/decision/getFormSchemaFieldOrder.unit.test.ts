@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { getProposalTemplateFieldOrder } from './getProposalTemplateFieldOrder';
-import type { ProposalTemplateSchema } from './types';
+import { getFormSchemaFieldOrder } from './getFormSchemaFieldOrder';
+import type { FormJsonSchema } from './types';
 
 const field = { type: 'string' } as const;
 const money = { type: 'object', 'x-format': 'money' } as const;
 
-function template(keys: string[], order?: string[]): ProposalTemplateSchema {
+function template(keys: string[], order?: string[]): FormJsonSchema {
   return {
     type: 'object',
     properties: Object.fromEntries(
@@ -16,9 +16,9 @@ function template(keys: string[], order?: string[]): ProposalTemplateSchema {
   };
 }
 
-describe('getProposalTemplateFieldOrder', () => {
+describe('getFormSchemaFieldOrder', () => {
   it('follows the saved order for the budget and category', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(
         ['title', 'budget', 'category', 'summary', 'goal'],
         ['title', 'summary', 'category', 'goal', 'budget'],
@@ -29,7 +29,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('keeps the title first wherever the saved order puts it', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(['title', 'summary', 'budget'], ['summary', 'budget', 'title']),
     );
 
@@ -37,7 +37,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('puts the title first when the saved order leaves it out', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(['title', 'summary'], ['summary']),
     );
 
@@ -45,7 +45,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('puts a category missing from the saved order after the budget', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(
         ['title', 'budget', 'summary', 'category'],
         ['title', 'budget', 'summary'],
@@ -56,7 +56,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('puts a budget missing from the saved order after the title', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(
         ['title', 'summary', 'category', 'budget'],
         ['title', 'summary', 'category'],
@@ -67,7 +67,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('puts a category missing from the saved order after the title when there is no budget', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(['title', 'summary', 'category'], ['title', 'summary']),
     );
 
@@ -75,7 +75,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('keeps a budget without the money format after the title', () => {
-    const { all } = getProposalTemplateFieldOrder({
+    const { all } = getFormSchemaFieldOrder({
       type: 'object',
       properties: { title: field, summary: field, budget: { type: 'number' } },
       'x-field-order': ['title', 'summary', 'budget'],
@@ -85,7 +85,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('ignores saved keys that are not the template’s own properties', () => {
-    const { all } = getProposalTemplateFieldOrder({
+    const { all } = getFormSchemaFieldOrder({
       type: 'object',
       properties: {},
       'x-field-order': ['constructor', 'toString'],
@@ -95,7 +95,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('leads with the title, budget and category when nothing is saved', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(['summary', 'category', 'budget', 'title']),
     );
 
@@ -103,7 +103,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('appends fields missing from the saved order and skips stale keys', () => {
-    const { all } = getProposalTemplateFieldOrder(
+    const { all } = getFormSchemaFieldOrder(
       template(['title', 'summary', 'goal'], ['title', 'gone', 'summary']),
     );
 
@@ -111,7 +111,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('lists the custom fields apart, in the same order', () => {
-    const { customKeys } = getProposalTemplateFieldOrder(
+    const { customKeys } = getFormSchemaFieldOrder(
       template(
         ['title', 'budget', 'category', 'summary', 'goal'],
         ['title', 'goal', 'category', 'summary', 'budget'],
@@ -122,7 +122,7 @@ describe('getProposalTemplateFieldOrder', () => {
   });
 
   it('returns nothing for a template without properties', () => {
-    expect(getProposalTemplateFieldOrder({ type: 'object' })).toEqual({
+    expect(getFormSchemaFieldOrder({ type: 'object' })).toEqual({
       all: [],
       customKeys: [],
     });

@@ -13,7 +13,7 @@ import { assertProfileAccess, assertUserByAuthId } from '../assert';
 import { createDecisionInstance } from './createInstanceFromTemplate';
 import { resolvePhases } from './instancePhases';
 import type { CopiedForm, ProposalFormOptions } from './phaseFormSchemas';
-import { resolvePhaseProposalTemplate } from './resolveProposalTemplate';
+import { resolvePhaseProposalFormSchema } from './resolveProposalFormSchema';
 import type {
   DecisionInstanceData,
   InstanceOverview,
@@ -172,7 +172,7 @@ async function getPhaseFormsToCopy({
   const resolved = include.proposalTemplate
     ? await Promise.all(
         phaseIds.map((phaseId) =>
-          resolvePhaseProposalTemplate({ instance: source, phaseId }),
+          resolvePhaseProposalFormSchema({ instance: source, phaseId }),
         ),
       )
     : [];
@@ -182,7 +182,7 @@ async function getPhaseFormsToCopy({
     if (form?.formSchemaName && phaseId) {
       formByPhaseId.set(phaseId, {
         name: form.formSchemaName,
-        schema: form.template,
+        schema: form.schema,
       });
     }
   });

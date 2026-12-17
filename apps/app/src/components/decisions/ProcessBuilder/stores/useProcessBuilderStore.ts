@@ -25,7 +25,7 @@
  * - `saveStates[decisionId]` - UI save indicator state
  */
 import type { InstanceData, InstancePhaseData } from '@op/api/encoders';
-import type { ProposalTemplateSchema, FormJsonSchema } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import { create } from 'zustand';
 
 // ============ Store-specific Types ============
@@ -47,7 +47,7 @@ export interface ProcessBuilderInstanceData extends Omit<
   stewardProfileId?: string;
 
   // Override InstanceData's generic JSON Schema types with specific ones
-  proposalTemplate?: ProposalTemplateSchema;
+  proposalTemplate?: FormJsonSchema;
   rubricTemplate?: FormJsonSchema;
 }
 
@@ -97,11 +97,9 @@ interface ProcessBuilderState {
   // Actions for proposal template
   setProposalTemplateSchema: (
     decisionId: string,
-    template: ProposalTemplateSchema,
+    template: FormJsonSchema,
   ) => void;
-  getProposalTemplateSchema: (
-    decisionId: string,
-  ) => ProposalTemplateSchema | undefined;
+  getProposalTemplateSchema: (decisionId: string) => FormJsonSchema | undefined;
 
   // Actions for rubric template
   setRubricTemplateSchema: (

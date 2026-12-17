@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { moneyAmountSchema } from '../../../money';
 import { PAGE_LIMIT, list, paginated, total } from '../../../utils/pagination';
 import { proposalDataSchema } from '../proposalDataSchema';
-import type { ProposalTemplateSchema } from '../types';
+import type { FormJsonSchema } from '../types';
 import { proposalAdvanceTargetSchema } from './advanceProposal';
 import { SEARCH_MAX_LENGTH } from './search';
 
@@ -159,8 +159,8 @@ export const proposalSchema = z.object({
   selectionRank: z.number().nullable().optional(),
   voteCount: z.number().nullable().optional(),
   allocated: z.string().nullable().optional(),
-  proposalTemplate: z
-    .custom<ProposalTemplateSchema>(
+  formSchema: z
+    .custom<FormJsonSchema>(
       (value) =>
         typeof value === 'object' && value !== null && !Array.isArray(value),
     )

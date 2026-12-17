@@ -29,7 +29,7 @@ import { getInstance } from './getInstance';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIds } from './proposal/history';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import { isReviewOutOfDate } from './review/staleness';
 import {
   canEditSubmittedReview,
@@ -43,8 +43,8 @@ import {
   type ReviewAssignmentSort,
   reviewAssignmentListSchema,
 } from './schemas/reviews';
+import { getPhaseFormSchema } from './utils/getPhaseFormSchema';
 import { assertInstancePhase } from './utils/instance';
-import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 type LoadedInstance = Awaited<ReturnType<typeof getInstance>>;
 
@@ -344,7 +344,7 @@ export async function listAssignmentsForReviewer({
   const hasMore = rows.length > limit;
   const assignments = hasMore ? rows.slice(0, limit) : rows;
 
-  const templateFor = await resolveProposalTemplates({
+  const templateFor = await resolveProposalFormSchemas({
     proposals: assignments.map((assignment) => assignment.proposal),
     instance,
   });
@@ -399,16 +399,17 @@ export async function listAssignmentsForReviewer({
         ...assignment,
         proposal: {
           ...proposalSnapshot,
-          proposalTemplate: templateFor(proposalSnapshot.id),
+          formSchema: templateFor(proposalSnapshot.id),
           documentContent,
           htmlContent,
         },
       },
       // From the assignment's own phase, each of which can carry a rubric.
-      reviewFormSchema: getPhaseReviewFormSchema(
-        { phases: instance.phases },
-        assignment.phaseId,
-      ),
+      reviewFormSchema: getPhaseFormSchema({
+        phases: instance.phases,
+        phaseId: assignment.phaseId,
+        type: 'review',
+      }),
       review,
       revisionRequest: getActiveRevisionRequest(assignment.requests),
       canEditReview: canEditSubmittedReview({ assignment, instance, review }),

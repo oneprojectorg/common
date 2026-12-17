@@ -61,9 +61,6 @@ export interface FormJsonSchema extends JSONSchema7 {
   'x-field-order'?: string[];
 }
 
-/** The proposal side keeps its name until `proposalTemplate` is renamed. */
-export type ProposalTemplateSchema = FormJsonSchema;
-
 // Process Schema Structure
 export interface ProcessSchema {
   // Basic info

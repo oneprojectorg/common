@@ -7,7 +7,7 @@ import { assertInstanceProfileAccess } from '../access';
 import { getProposalDocumentsContent } from '../decision/getProposalDocumentsContent';
 import { parseProposalData } from '../decision/proposalDataSchema';
 import { buildProposalListPreview } from '../decision/proposalListPreview';
-import { resolveProposalTemplate } from '../decision/resolveProposalTemplate';
+import { resolveProposalFormSchema } from '../decision/resolveProposalFormSchema';
 import type { SupportedLocale } from './locales';
 import { runTranslateBatch } from './runTranslateBatch';
 import type { ProposalTranslation } from './translateProposal';
@@ -107,7 +107,7 @@ export async function translateProposals({
         async ([templateKey, { formSchemaId, processInstance }]) =>
           [
             templateKey,
-            await resolveProposalTemplate(
+            await resolveProposalFormSchema(
               processInstance.instanceData,
               processInstance.processId,
               formSchemaId,

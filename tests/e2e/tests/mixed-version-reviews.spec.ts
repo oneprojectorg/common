@@ -70,7 +70,7 @@ const REVIEW_TO_VOTING_SCHEMA: DecisionSchemaDefinition = {
 };
 
 /** Two scored criteria + an overall recommendation; 5 + 3 = 8 points per review. */
-const RUBRIC_TEMPLATE = {
+const REVIEW_FORM_SCHEMA = {
   type: 'object',
   required: ['innovation', 'feasibility', OVERALL_RECOMMENDATION_KEY],
   'x-field-order': ['innovation', 'feasibility', OVERALL_RECOMMENDATION_KEY],
@@ -303,7 +303,7 @@ async function seedMixedVersionReviews({
     .where(eq(processInstances.id, instance.instance.id));
   await setInstanceRubricForms({
     instanceId: instance.instance.id,
-    reviewFormSchema: RUBRIC_TEMPLATE,
+    reviewFormSchema: REVIEW_FORM_SCHEMA,
   });
 
   return { instance, revised, untouched };

@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import type { TranslationKey } from '@/lib/i18n';
 
-import { getFieldErrors, getFields } from '../../proposalTemplate';
+import { getFieldErrors, getFields } from '../../proposalFormSchema';
 import { getCriteria, getCriterionErrors } from '../../reviewFormSchema';
 import type { SectionId } from '../navigationConfig';
 import type { ProcessBuilderInstanceData } from '../stores/useProcessBuilderStore';

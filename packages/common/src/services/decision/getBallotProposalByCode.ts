@@ -9,7 +9,7 @@ import { getBallotProposalFilter } from './getBallotProposalFilter';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 
 export interface BallotProposalInfo {
   id: string;
@@ -53,7 +53,7 @@ export async function getBallotProposalByCode({
   const parsed = parseProposalData(row.proposalData);
   const [costs, proposalTemplate] = await Promise.all([
     priceBallotProposals({ instance, proposals: [row] }),
-    resolveProposalTemplate(
+    resolveProposalFormSchema(
       instance.instanceData,
       instance.processId,
       row.formSchemaId,

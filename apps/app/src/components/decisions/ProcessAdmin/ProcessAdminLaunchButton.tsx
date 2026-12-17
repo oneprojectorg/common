@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import {
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   getInstanceProcessNoun,
   hasAboutText,
   isPhaseReady,
@@ -136,7 +136,7 @@ function getLaunchBlocker({
   aboutHasText,
 }: {
   instance: ProcessInstanceWithPhases;
-  proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
+  proposalForms: ReadonlyMap<string, FormJsonSchema | undefined>;
   aboutHasText?: boolean;
 }) {
   const [firstPhase] = phases;

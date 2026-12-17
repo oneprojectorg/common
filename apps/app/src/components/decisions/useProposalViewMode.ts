@@ -1,6 +1,6 @@
 'use client';
 
-import type { MapDefaultView, ProposalTemplateSchema } from '@op/common/client';
+import type { MapDefaultView, FormJsonSchema } from '@op/common/client';
 import {
   getLocationFieldMapView,
   templateCollectsLocation,
@@ -43,7 +43,7 @@ interface ProposalViewMode {
  * work).
  */
 export function useProposalViewMode(
-  proposalTemplate: ProposalTemplateSchema | null | undefined,
+  proposalTemplate: FormJsonSchema | null | undefined,
   {
     defaultView: preferredView,
     views,

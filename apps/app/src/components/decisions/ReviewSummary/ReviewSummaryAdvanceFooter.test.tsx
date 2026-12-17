@@ -22,7 +22,7 @@ const proposal: AwardProposal = {
     category: [],
     attachmentIds: [],
   },
-  proposalTemplate: null,
+  formSchema: null,
   documentContent: undefined,
 };
 

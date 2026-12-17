@@ -1028,7 +1028,7 @@ describe.concurrent('getProposal', () => {
    * The cowop, horizon, and simple decision templates store the proposalTemplate
    * in `decision_processes.process_schema` (not in `instanceData`). The template
    * defines budget as `{ type: 'number' }` with no `x-field-order`. The resolver
-   * (`resolveProposalTemplate`) falls back to `process_schema.proposalTemplate`
+   * (`resolveProposalFormSchema`) falls back to `process_schema.proposalTemplate`
    * when `instanceData.proposalTemplate` is absent.
    *
    * These tests simulate the production layout: legacy process_schema with
@@ -1069,7 +1069,7 @@ describe.concurrent('getProposal', () => {
       .set({ processSchema: cowopProcessSchema })
       .where(eq(decisionProcesses.id, setup.process.id));
 
-    // 2. Remove proposalTemplate from instanceData so resolveProposalTemplate
+    // 2. Remove proposalTemplate from instanceData so resolveProposalFormSchema
     //    falls back to process_schema (matching how legacy instances work).
     const instanceRecord = await db.query.processInstances.findFirst({
       where: { id: instance.instance.id },
@@ -1122,7 +1122,7 @@ describe.concurrent('getProposal', () => {
 
     // Verify the proposalTemplate was resolved from process_schema.
     // Legacy templates retain their enum format in the schema.
-    expect(result.proposalTemplate).toMatchObject({
+    expect(result.formSchema).toMatchObject({
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1211,7 +1211,7 @@ describe.concurrent('getProposal', () => {
     });
 
     // Verify the proposalTemplate was resolved from process_schema
-    expect(result.proposalTemplate).toMatchObject({
+    expect(result.formSchema).toMatchObject({
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1299,7 +1299,7 @@ describe.concurrent('getProposal', () => {
 
     // Verify the proposalTemplate was resolved from process_schema.
     // Legacy templates retain their enum format in the schema.
-    expect(result.proposalTemplate).toMatchObject({
+    expect(result.formSchema).toMatchObject({
       type: 'object',
       properties: {
         title: { type: 'string' },
@@ -1942,8 +1942,8 @@ describe.concurrent('getProposal: form schema rows', () => {
     ]);
 
     expect(readOnRow.formSchemaId).toBe(row.id);
-    expect(readOnRow.proposalTemplate).toEqual(entrySchema);
+    expect(readOnRow.formSchema).toEqual(entrySchema);
     expect(readOnInstance.formSchemaId).toBeNull();
-    expect(readOnInstance.proposalTemplate).toEqual(instanceTemplate);
+    expect(readOnInstance.formSchema).toEqual(instanceTemplate);
   });
 });

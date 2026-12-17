@@ -560,10 +560,10 @@ describe.concurrent('listReviewAssignments', () => {
     const listedOnForm = proposalOf(onForm.proposal.id);
     const listedOnInstance = proposalOf(onInstance.proposal.id);
 
-    expect(listedOnForm?.proposalTemplate).toEqual(entrySchema);
+    expect(listedOnForm?.formSchema).toEqual(entrySchema);
     expect(listedOnForm?.htmlContent).toHaveProperty('ballotDescription');
     expect(listedOnForm?.htmlContent).not.toHaveProperty('summary');
-    expect(listedOnInstance?.proposalTemplate).not.toEqual(entrySchema);
+    expect(listedOnInstance?.formSchema).not.toEqual(entrySchema);
     expect(listedOnInstance?.htmlContent).not.toHaveProperty(
       'ballotDescription',
     );

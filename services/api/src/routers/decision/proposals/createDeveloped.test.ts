@@ -6,7 +6,7 @@ import {
 import {
   DEFAULT_MONEY_CURRENCY,
   type PhaseInstanceData,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
   assembleProposalData,
   getInstancePhases,
 } from '@op/common';
@@ -154,7 +154,7 @@ const euroEntrySchema = {
   },
 };
 
-const budgetTemplate: ProposalTemplateSchema = {
+const budgetTemplate: FormJsonSchema = {
   type: 'object',
   properties: { budget: { type: 'object', 'x-format': 'money' } },
 };
@@ -1142,7 +1142,7 @@ describe.concurrent('createDevelopedProposal', () => {
     const read = await caller.decision.getProposal({
       profileId: draft.profileId,
     });
-    expect(read.proposalTemplate).toEqual(prefillEntrySchema);
+    expect(read.formSchema).toEqual(prefillEntrySchema);
   });
 
   it('writes the entry under the instance template when the develop phase has no form', async ({

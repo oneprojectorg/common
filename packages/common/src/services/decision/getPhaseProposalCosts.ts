@@ -9,13 +9,13 @@ import {
   priceProposals,
 } from './getProposalCosts';
 import { parseProposalData } from './proposalDataSchema';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type {
   PhaseProposalCosts,
   ProposalCost,
 } from './selectionPipeline/types';
-import type { ProposalTemplateSchema } from './types';
+import type { FormJsonSchema } from './types';
 import { getVoterCostField } from './utils/phaseSettings';
 
 /**
@@ -36,12 +36,12 @@ export async function getPhaseProposalCosts({
   proposals: Proposal[];
 }): Promise<PhaseProposalCosts> {
   const voterCostField = getVoterCostField(phase);
-  const templateOf = await resolveProposalTemplates({
+  const templateOf = await resolveProposalFormSchemas({
     proposals,
     instance: { instanceData, processId },
   });
 
-  const byTemplate = new Map<ProposalTemplateSchema | null, Proposal[]>();
+  const byTemplate = new Map<FormJsonSchema | null, Proposal[]>();
   for (const proposal of proposals) {
     const template = templateOf(proposal.id);
     const group = byTemplate.get(template);
