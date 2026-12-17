@@ -9,6 +9,7 @@ import {
   LOCATION_FIELD_KEY,
   addBudgetField,
   addCategoryField,
+  appendFormQuestions,
   setCategoryMultiple,
   ensureLockedFields,
   ensureTitleField,
@@ -493,4 +494,77 @@ describe('category options', () => {
       ).toEqual(['Parks', 'Housing']);
     },
   );
+});
+
+describe('appendFormQuestions', () => {
+  const location: XFormatPropertySchema = {
+    type: 'object',
+    title: 'Where',
+    'x-format': 'location',
+  };
+  const ids =
+    (...next: string[]) =>
+    () =>
+      next.shift() ?? 'extra';
+
+  it("adds the questions after the form's own, under new ids, keeping the form's title", () => {
+    const form = template({ title, goal }, ['title']);
+    const source = template(
+      {
+        title: { ...title, title: 'Their title' },
+        goal,
+        area: choice(['A', 'B']),
+      },
+      ['title', 'goal'],
+    );
+
+    const result = appendFormQuestions(
+      form,
+      source,
+      { labels: [] },
+      ids('q1', 'q2'),
+    );
+
+    expect(result['x-field-order']).toEqual(['title', 'goal', 'q1', 'q2']);
+    expect(result.properties?.title).toEqual(title);
+    expect(result.properties?.q1).toEqual(goal);
+    expect(result.properties?.q2).toEqual(choice(['A', 'B']));
+    expect(result.required).toEqual(['title', 'q1']);
+  });
+
+  it('copies a budget, category and location only when the form has none', () => {
+    const source = addCategoryField(
+      addBudgetField(template({ title, location }), 'Amount'),
+      { labels: ['Their category'] },
+      'Theme',
+    );
+
+    const fresh = appendFormQuestions(
+      template({ title }, ['title']),
+      source,
+      { labels: ['Ours'] },
+      ids(),
+    );
+    expect(getFormFields(fresh).map((field) => field.id)).toEqual([
+      LOCATION_FIELD_KEY,
+      'budget',
+      'category',
+    ]);
+    expect(
+      getFormFields(fresh).find((field) => field.id === 'category')?.label,
+    ).toBe('Theme');
+    expect(
+      parseSchemaOptions(fresh.properties?.category).map(
+        (option) => option.value,
+      ),
+    ).toEqual(['Ours']);
+
+    const full = appendFormQuestions(
+      fresh,
+      source,
+      { labels: ['Ours'] },
+      ids(),
+    );
+    expect(full).toEqual(fresh);
+  });
 });

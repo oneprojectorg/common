@@ -57,6 +57,13 @@ export const BUDGET_FIELD_KEY = 'budget';
 /** Category filters, category review and proposal links all read the field at this key. */
 export const CATEGORY_FIELD_KEY = 'category';
 
+/** Fields a form has at most one of, kept under their own key. */
+const SINGLE_FIELD_KEYS = new Set([
+  BUDGET_FIELD_KEY,
+  CATEGORY_FIELD_KEY,
+  LOCATION_FIELD_KEY,
+]);
+
 export interface CategorySettings {
   labels: string[];
 }
@@ -694,6 +701,35 @@ export function setFieldRequired(
   return fieldId === CATEGORY_FIELD_KEY
     ? setCategoryOptions(next, getCategoryLabels(next))
     : next;
+}
+
+/**
+ * Adds another form's questions after this form's own. The title stays this
+ * form's. A budget, category or location the
+ * form already has is not copied twice, and a copied category takes this
+ * process's choices. Every other question gets a new id.
+ */
+export function appendFormQuestions(
+  formSchema: FormJsonSchema,
+  source: FormJsonSchema,
+  categorySettings: CategorySettings,
+  createId: () => string = createFieldId,
+): FormJsonSchema {
+  let next = formSchema;
+  for (const field of getFormFields(source)) {
+    const schema = source.properties?.[field.id];
+    const isSingle = SINGLE_FIELD_KEYS.has(field.id);
+    if (!schema || (isSingle && getFieldSchema(next, field.id))) {
+      continue;
+    }
+    const id = isSingle ? field.id : createId();
+    const added =
+      id === CATEGORY_FIELD_KEY
+        ? addCategoryField(next, categorySettings, field.label)
+        : addProperty(next, id, schema);
+    next = setFieldRequired(added, id, field.required);
+  }
+  return next;
 }
 
 function getCategoryLabels(formSchema: FormJsonSchema): string[] {

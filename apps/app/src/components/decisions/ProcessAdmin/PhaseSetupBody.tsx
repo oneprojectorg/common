@@ -220,6 +220,7 @@ function PhaseSetupContent({
     case 'Collect':
       return (
         <PhaseFormEditor
+          processInstanceId={processInstanceId}
           form={form}
           noun={noun}
           budgetDeleteBlock={budgetDeleteBlock}
