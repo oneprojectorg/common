@@ -2430,7 +2430,7 @@
       "deletePhaseConfirm": "حذف المرحلة",
       "deletePhaseBlockedResults": "تحتاج كل عملية إلى مرحلة نتائج.",
       "deletePhaseBlockedOnlyPhase": "تحتاج العملية إلى مرحلة واحدة على الأقل، لذلك لا يمكن حذف هذه المرحلة.",
-      "deletePhaseBlockedLastCollect": "تحتاج كل عملية إلى مرحلة لجمع المساهمات، لذلك لا يمكن حذف هذه المرحلة.",
+      "deletePhaseBlockedOnlyCollect": "تحتاج كل عملية إلى مرحلة لجمع المساهمات، لذلك لا يمكن حذف هذه المرحلة.",
       "deletePhaseBlockedFirstCollect": "تبدأ العملية بمرحلة لجمع المساهمات، لذلك لا يمكن حذف هذه المرحلة.",
       "deletePhaseBlockedStarted": "وصلت العملية إلى هذه المرحلة بالفعل، لذلك لا يمكن حذفها.",
       "deletePhaseBlockedFinished": "انتهت العملية، لذلك لا يمكن حذف مراحلها.",

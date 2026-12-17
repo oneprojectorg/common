@@ -139,7 +139,7 @@ export type PhaseDeleteBlock =
         | 'onlyPhase'
         | 'started'
         | 'finished'
-        | 'lastCollect'
+        | 'onlyCollect'
         | 'firstCollect';
     }
   | { reason: 'developSource'; dependents: DecisionPhase[] };
@@ -169,7 +169,7 @@ export function getPhaseDeleteBlock({
   }
   const remaining = withoutPhase(phases, index);
   if (phases.some(isSubmitPhase) && !remaining.some(isSubmitPhase)) {
-    return { reason: 'lastCollect' };
+    return { reason: 'onlyCollect' };
   }
   if (startsWithSubmitPhase(phases) && !startsWithSubmitPhase(remaining)) {
     return { reason: 'firstCollect' };

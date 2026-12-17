@@ -287,7 +287,7 @@ describe('getPhaseDeleteBlock', () => {
 
   it('lets a draft delete any phase but its results phase and its only submission phase', () => {
     expect(blocksOf('draft', 'phase-0')).toEqual([
-      'lastCollect',
+      'onlyCollect',
       null,
       null,
       'results',
@@ -315,7 +315,7 @@ describe('getPhaseDeleteBlock', () => {
   it('protects only a results phase that ends the process', () => {
     expect(
       blocksOf('draft', null, phasesOf('Collect', 'Results', 'Results')),
-    ).toEqual(['lastCollect', null, 'results']);
+    ).toEqual(['onlyCollect', null, 'results']);
     expect(blocksOf('draft', null, phasesOf('Results'))).toEqual(['results']);
   });
 
@@ -328,7 +328,7 @@ describe('getPhaseDeleteBlock', () => {
 
   it('lets a live process with no current phase delete any phase but its results phase and its only submission phase', () => {
     expect(blocksOf('live', null)).toEqual([
-      'lastCollect',
+      'onlyCollect',
       null,
       null,
       'results',
@@ -338,10 +338,10 @@ describe('getPhaseDeleteBlock', () => {
   it('keeps the only submission phase of the process', () => {
     expect(
       blocksOf('draft', null, phasesOf('Collect', 'Develop', 'Results')),
-    ).toEqual(['lastCollect', null, 'results']);
+    ).toEqual(['onlyCollect', null, 'results']);
     expect(
       blocksOf('draft', null, phasesOf('Review', 'Collect', 'Vote')),
-    ).toEqual([null, 'lastCollect', null]);
+    ).toEqual([null, 'onlyCollect', null]);
   });
 
   it('keeps a first submission phase that another kind of phase would replace', () => {
