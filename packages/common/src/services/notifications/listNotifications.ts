@@ -6,7 +6,6 @@ import {
   notifications,
 } from '@op/db/schema';
 import { and, desc, eq, ne } from 'drizzle-orm';
-import type { z } from 'zod';
 
 import {
   PAGE_LIMIT,
@@ -14,18 +13,10 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
-import {
-  getProposalPseudonyms,
-  proposalPseudonymKey,
-} from '../decision/getProcessPseudonymIndex';
+import { getPostAuthorPseudonyms } from '../posts/postPseudonyms';
 import { hasVisibleSource } from './notificationVisibility';
 import { PROCESS_ANNOUNCEMENT_VERB } from './processAnnouncementSeen';
-import {
-  COMMENT_POSTED,
-  PROPOSAL_COMMENT_POSTED,
-  postCommentSnapshotSchema,
-  proposalCommentSnapshotSchema,
-} from './views';
+import { COMMENT_POSTED, PROPOSAL_COMMENT_POSTED } from './views';
 
 export interface ListNotificationsInput {
   authUserId: string;
@@ -88,43 +79,29 @@ export const listNotifications = async ({
   return { items: await redactAnonymousCommenters(items), next };
 };
 
-const commentSnapshotSchemas: Record<string, z.ZodType<CommenterSnapshot>> = {
-  [PROPOSAL_COMMENT_POSTED]: proposalCommentSnapshotSchema,
-  [COMMENT_POSTED]: postCommentSnapshotSchema,
-};
+const COMMENT_VERBS = new Set([PROPOSAL_COMMENT_POSTED, COMMENT_POSTED]);
 
-type CommenterSnapshot = { proposalProfileId?: string | null };
-
-const commenterPair = (item: NotificationListItem) => {
-  const schema = commentSnapshotSchemas[item.activity.verb];
-  const parsed = schema?.safeParse(item.activity.snapshot);
-  const proposalProfileId = parsed?.success
-    ? parsed.data.proposalProfileId
+const commentPostId = (item: NotificationListItem) =>
+  COMMENT_VERBS.has(item.activity.verb) &&
+  item.activity.objectType === 'post' &&
+  item.activity.objectId
+    ? item.activity.objectId
     : null;
-  return proposalProfileId && item.activity.actorId
-    ? { proposalProfileId, profileId: item.activity.actorId }
-    : null;
-};
 
 const redactAnonymousCommenters = async (
   items: NotificationListItem[],
 ): Promise<NotificationListItem[]> => {
-  const pairs = items.flatMap((item) => {
-    const pair = commenterPair(item);
-    return pair ? [pair] : [];
-  });
-  const pseudonyms = await getProposalPseudonyms({ pairs });
+  const postIds = items.map(commentPostId);
+  const pseudonyms = await getPostAuthorPseudonyms(
+    postIds.flatMap((postId) => (postId ? [postId] : [])),
+  );
   if (pseudonyms.size === 0) {
     return items;
   }
 
-  return items.map((item) => {
-    const pair = commenterPair(item);
-    const participantNumber = pair
-      ? pseudonyms.get(
-          proposalPseudonymKey(pair.proposalProfileId, pair.profileId),
-        )
-      : undefined;
+  return items.map((item, index) => {
+    const postId = postIds[index];
+    const participantNumber = postId ? pseudonyms.get(postId) : undefined;
     if (participantNumber === undefined || !isRecord(item.activity.snapshot)) {
       return item;
     }
@@ -132,6 +109,7 @@ const redactAnonymousCommenters = async (
       ...item,
       activity: {
         ...item.activity,
+        actorId: null,
         snapshot: {
           ...item.activity.snapshot,
           commenterName: '',

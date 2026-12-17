@@ -4,12 +4,9 @@ import { Events } from '@op/events';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
-import {
-  getProposalPseudonyms,
-  proposalPseudonymKey,
-} from '../decision/getProcessPseudonymIndex';
 import { listProfileRecipients } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { getPostAuthorPseudonyms } from '../posts/postPseudonyms';
 import { recordVerbActivity } from './recordActivity';
 import { defineVerb } from './verbs/types';
 import type { ProposalCommentSnapshot } from './views';
@@ -79,14 +76,8 @@ export const getProposalCommentContext = async ({
     return null;
   }
 
-  const pseudonyms = await getProposalPseudonyms({
-    pairs: [
-      { proposalProfileId: proposal.profileId, profileId: authorProfileId },
-    ],
-  });
   const participantNumber =
-    pseudonyms.get(proposalPseudonymKey(proposal.profileId, authorProfileId)) ??
-    null;
+    (await getPostAuthorPseudonyms([postId])).get(postId) ?? null;
 
   return {
     proposalTitle: proposal.profile.name ?? 'Proposal',

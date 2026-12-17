@@ -24,7 +24,9 @@ import {
   recordNotificationDeliveries,
 } from './notificationDeliveries';
 import { recordActivity } from './recordActivity';
+import { getPostCommentContext } from './recordPostCommentActivity';
 import { recordProposalCommentActivity } from './recordProposalCommentActivity';
+import { COMMENT_POSTED } from './views';
 
 const seedProposalComment = async (
   task: { id: string },
@@ -488,5 +490,108 @@ describe('proposal comment notifications from an anonymous participant', () => {
       participantNumber: visibility.participantNumber,
     });
     expect(JSON.stringify(item)).not.toContain(memberName);
+    expect(item?.activity.actorId).toBeNull();
+  });
+
+  it('names an anonymous reply on a decision update by the participant number', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { setup, instance, member } = await seedMemberComment(
+      task,
+      onFinished,
+    );
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+    const update = await createPost({
+      content: 'An update from the process admin',
+      profileId: instance.profileId!,
+      attachmentIds: [],
+      authUserId: setup.user.id,
+    });
+    const reply = await createPost({
+      content: 'An anonymous reply',
+      parentPostId: update.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const context = await getPostCommentContext({
+      postId: reply.id,
+      parentPostId: update.id,
+      authorProfileId: member.profileId,
+    });
+
+    expect(context?.commenter.name).toBe('');
+    expect(context?.commenterParticipantNumber).toBe(
+      visibility.participantNumber,
+    );
+  });
+
+  it('redacts a reply notification stored before replies carried the proposal', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { setup, instance, member, memberName } = await seedMemberComment(
+      task,
+      onFinished,
+    );
+    const update = await createPost({
+      content: 'An update from the process admin',
+      profileId: instance.profileId!,
+      attachmentIds: [],
+      authUserId: setup.user.id,
+    });
+    const reply = await createPost({
+      content: 'A reply before the commenter went anonymous',
+      parentPostId: update.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+    const activity = await recordActivity({
+      idempotencyKey: randomUUID(),
+      verb: COMMENT_POSTED,
+      draft: {
+        actorId: member.profileId,
+        objectType: 'post',
+        objectId: reply.id,
+        targetType: 'post',
+        targetId: update.id,
+        snapshot: {
+          commenterName: memberName,
+          commentExcerpt: 'A reply before the commenter went anonymous',
+          parentExcerpt: 'An update from the process admin',
+          parentPostId: update.id,
+          organizationSlug: null,
+          decisionSlug: null,
+          threadPostId: update.id,
+        },
+      },
+    });
+    onFinished(async () => {
+      await db.delete(activities).where(eq(activities.id, activity!.id));
+    });
+    await fanOutNotifications({
+      activityId: activity!.id,
+      authUserIds: [setup.user.id],
+      category: 'proposalsAndComments',
+    });
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+
+    const { items } = await listNotifications({ authUserId: setup.user.id });
+    const item = items.find(
+      (candidate) => candidate.activityId === activity!.id,
+    );
+
+    expect(item?.activity.snapshot).toMatchObject({
+      commenterName: '',
+      participantNumber: visibility.participantNumber,
+    });
+    expect(item?.activity.actorId).toBeNull();
   });
 });
