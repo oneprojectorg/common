@@ -56,41 +56,6 @@ export async function getProcessPseudonymIndex({
   return new Map(rows.map((row) => [row.authUserId, row.number]));
 }
 
-export async function getProcessPseudonymsByProfileId({
-  instanceProfileId,
-  profileIds,
-  db = defaultDb,
-}: {
-  instanceProfileId: string;
-  profileIds: string[];
-  db?: DbClient;
-}): Promise<ReadonlyMap<string, number>> {
-  const uniqueProfileIds = [...new Set(profileIds)];
-  if (uniqueProfileIds.length === 0) {
-    return new Map();
-  }
-
-  const rows = await db
-    .select({ profileId: users.profileId, number: processPseudonyms.number })
-    .from(processPseudonyms)
-    .innerJoin(users, eq(users.authUserId, processPseudonyms.authUserId))
-    .where(
-      and(
-        eq(processPseudonyms.profileId, instanceProfileId),
-        eq(processPseudonyms.isAnonymous, true),
-        inArray(users.profileId, uniqueProfileIds),
-      ),
-    );
-
-  const numbers = new Map<string, number>();
-  for (const row of rows) {
-    if (row.profileId) {
-      numbers.set(row.profileId, row.number);
-    }
-  }
-  return numbers;
-}
-
 export const proposalPseudonymKey = (
   proposalProfileId: string,
   profileId: string,

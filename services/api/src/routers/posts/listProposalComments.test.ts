@@ -1,4 +1,5 @@
 import {
+  createPost,
   createPostOnProfile,
   setProcessVisibility,
   toggleLike,
@@ -519,5 +520,88 @@ describe.concurrent('proposal comments by an anonymous participant', () => {
     expect(payload).not.toContain(memberProfile.name);
     expect(payload).not.toContain(memberProfile.slug);
     expect(payload).not.toContain(member.email);
+    expect(payload).not.toContain(member.profileId);
+  });
+
+  it('keeps the real profile id on the participant’s own comment', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { member, participantNumber, proposal } =
+      await createAnonymousCommenter(testData);
+    const own = await createPost({
+      content: 'My own anonymous comment',
+      profileId: proposal.profileId,
+      proposalId: proposal.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const caller = await createAuthenticatedCaller(member.email);
+    const result = await caller.posts.listProposalComments({
+      profileId: proposal.profileId,
+    });
+
+    expect(
+      result.items.find((item) => item.post.id === own.id)?.post.profile,
+    ).toMatchObject({ id: member.profileId, name: '', participantNumber });
+  });
+
+  it('hides the anonymous author from posts.getPost', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, member, memberProfile, participantNumber, proposal } =
+      await createAnonymousCommenter(testData);
+    const comment = await createPost({
+      content: 'Read through getPost',
+      profileId: proposal.profileId,
+      proposalId: proposal.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const post = await caller.posts.getPost({ postId: comment.id });
+
+    expect(post.profile).toMatchObject({ name: '', participantNumber });
+    const payload = JSON.stringify(post);
+    expect(payload).not.toContain(memberProfile.name);
+    expect(payload).not.toContain(memberProfile.slug);
+    expect(payload).not.toContain(member.profileId);
+  });
+
+  it('hides the anonymous author of a reply on a decision update', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, member, memberProfile, participantNumber } =
+      await createAnonymousCommenter(testData);
+    const decisionProfileId = setup.instance.instance.profileId!;
+    const update = await createPost({
+      content: 'An update from the process admin',
+      profileId: decisionProfileId,
+      attachmentIds: [],
+      authUserId: setup.user.id,
+    });
+    const reply = await createPost({
+      content: 'An anonymous reply to the update',
+      parentPostId: update.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const replies = await caller.posts.getPosts({ parentPostId: update.id });
+
+    expect(
+      replies.items.find((item) => item.id === reply.id)?.profile,
+    ).toMatchObject({ name: '', participantNumber });
+    const payload = JSON.stringify(replies);
+    expect(payload).not.toContain(memberProfile.name);
+    expect(payload).not.toContain(member.profileId);
   });
 });
