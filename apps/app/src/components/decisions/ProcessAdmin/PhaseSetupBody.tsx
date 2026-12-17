@@ -27,6 +27,7 @@ import type { RubricUpdate } from '../reviewFormSchema';
 import { AdminEmptyState } from './AdminEmptyState';
 import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
+import { PhaseFormPreview } from './PhaseFormPreview';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
@@ -35,6 +36,7 @@ import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   processInstanceId,
+  decisionProfileId,
   kind,
   noun,
   budgetSource,
@@ -54,6 +56,7 @@ export function PhaseSetupBody({
   reviewsConfig,
 }: {
   processInstanceId: string;
+  decisionProfileId: string;
   kind: AdminPhaseKind;
   noun: ProcessNoun;
   budgetSource: VoterBudgetSource;
@@ -99,6 +102,15 @@ export function PhaseSetupBody({
                 ).anonymousFeedback
               }
               isLocked={disabled}
+            />
+          </CardAction>
+        ) : null}
+        {kind === 'Collect' ? (
+          <CardAction>
+            <PhaseFormPreview
+              noun={noun}
+              form={form}
+              decisionProfileId={decisionProfileId}
             />
           </CardAction>
         ) : null}

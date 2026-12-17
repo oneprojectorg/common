@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { LocationMapField } from '@/components/decisions/location/LocationMapField';
 
-import { useCollaborativeDoc } from './CollaborativeDocContext';
+import { useCollaborativeFieldDoc } from './CollaborativeDocContext';
 
 interface CollaborativeLocationFieldProps {
   initialValue?: LocationData | null;
@@ -71,7 +71,7 @@ export function CollaborativeLocationField({
   noteMaxLength,
   onChange,
 }: CollaborativeLocationFieldProps) {
-  const { ydoc } = useCollaborativeDoc();
+  const { ydoc } = useCollaborativeFieldDoc();
 
   const [locationText, setLocationText] = useCollaborativeFragment(
     ydoc,

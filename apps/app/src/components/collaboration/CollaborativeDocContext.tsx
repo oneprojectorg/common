@@ -6,8 +6,14 @@ import {
   useTiptapCollab,
 } from '@/hooks/useTiptapCollab';
 import type { TiptapCollabProvider } from '@tiptap-pro/provider';
-import { type ReactNode, createContext, useContext } from 'react';
-import type { Doc } from 'yjs';
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { Doc } from 'yjs';
 
 /**
  * Context value for collaborative document editing.
@@ -28,6 +34,14 @@ interface CollaborativeDocContextValue {
 
 const CollaborativeDocContext =
   createContext<CollaborativeDocContextValue | null>(null);
+
+type CollaborativeFieldDoc = Pick<
+  CollaborativeDocContextValue,
+  'ydoc' | 'user'
+> & { provider: TiptapCollabProvider | null };
+
+const LocalCollaborativeDocContext =
+  createContext<CollaborativeFieldDoc | null>(null);
 
 interface CollaborativeDocProviderProps {
   /** Unique document identifier for collaboration */
@@ -80,6 +94,28 @@ export function CollaborativeDocProvider({
   );
 }
 
+export function LocalCollaborativeDocProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [value] = useState<CollaborativeFieldDoc>(() => ({
+    ydoc: new Doc(),
+    provider: null,
+    user: LOCAL_USER,
+  }));
+
+  useEffect(() => () => value.ydoc.destroy(), [value]);
+
+  return (
+    <LocalCollaborativeDocContext.Provider value={value}>
+      {children}
+    </LocalCollaborativeDocContext.Provider>
+  );
+}
+
+const LOCAL_USER: CollabUser = { name: '', color: '' };
+
 export function useCollaborativeDoc(): CollaborativeDocContextValue {
   const ctx = useContext(CollaborativeDocContext);
   if (!ctx) {
@@ -92,4 +128,16 @@ export function useCollaborativeDoc(): CollaborativeDocContextValue {
 
 export function useOptionalCollaborativeDoc(): CollaborativeDocContextValue | null {
   return useContext(CollaborativeDocContext);
+}
+
+export function useCollaborativeFieldDoc(): CollaborativeFieldDoc {
+  const connected = useContext(CollaborativeDocContext);
+  const local = useContext(LocalCollaborativeDocContext);
+  const ctx = connected ?? local;
+  if (!ctx) {
+    throw new Error(
+      'Collaborative fields must be used within a CollaborativeDocProvider or LocalCollaborativeDocProvider',
+    );
+  }
+  return ctx;
 }

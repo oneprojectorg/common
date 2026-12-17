@@ -1,5 +1,6 @@
 export {
   CollaborativeDocProvider,
+  LocalCollaborativeDocProvider,
   useCollaborativeDoc,
   useOptionalCollaborativeDoc,
 } from './CollaborativeDocContext';
