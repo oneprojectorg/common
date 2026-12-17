@@ -3,7 +3,7 @@ import {
   MAX_PHASES_PER_DECISION,
   PROCESS_NAME_MAX_LENGTH,
   PROCESS_NAME_MIN_LENGTH,
-  type ProposalTemplateSchema,
+  type FormJsonSchema,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
@@ -192,7 +192,7 @@ describe.concurrent('createInstance', () => {
     expect(proposal.formSchemaId).toBe(formSchemaId);
 
     const form = createDefaultProposalForm();
-    const edited: ProposalTemplateSchema = {
+    const edited: FormJsonSchema = {
       ...form,
       properties: {
         ...form.properties,
