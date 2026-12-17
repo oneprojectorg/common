@@ -22,7 +22,7 @@ export const FORM_CHARACTER_LIMITS = {
   title: 50,
   description: 250,
   fieldTitle: 50,
-  fieldDescription: 250,
+  fieldDescription: 500,
   gridRowTitle: 100,
 } as const;
 

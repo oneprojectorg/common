@@ -43,7 +43,7 @@ import {
 } from './rubricCriterionRegistry';
 
 const MAX_LABEL_LENGTH = 50;
-const MAX_DESCRIPTION_LENGTH = 250;
+export const MAX_DESCRIPTION_LENGTH = 250;
 
 // ---------------------------------------------------------------------------
 // Props

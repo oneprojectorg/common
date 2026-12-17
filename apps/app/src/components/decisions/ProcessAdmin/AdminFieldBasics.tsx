@@ -50,6 +50,7 @@ export function AdminFieldBasics<Type extends string>({
   type,
   namePlaceholder,
   errors,
+  descriptionMaxLength = DESCRIPTION_MAX_LENGTH,
   onLabelChange,
   onDescriptionChange,
 }: {
@@ -59,6 +60,7 @@ export function AdminFieldBasics<Type extends string>({
   namePlaceholder?: string;
   /** The field's errors once a save attempt revealed them; the name's are shown here. */
   errors?: readonly TranslationKey[];
+  descriptionMaxLength?: number;
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;
 }) {
@@ -122,7 +124,7 @@ export function AdminFieldBasics<Type extends string>({
               id={`${id}-description`}
               autoFocus={!field.description}
               value={field.description ?? ''}
-              maxLength={DESCRIPTION_MAX_LENGTH}
+              maxLength={descriptionMaxLength}
               rows={1}
               className="min-h-0"
               aria-describedby={`${id}-description-count`}
@@ -139,7 +141,7 @@ export function AdminFieldBasics<Type extends string>({
               <CharacterCounter
                 id={`${id}-description-count`}
                 count={field.description?.length ?? 0}
-                max={DESCRIPTION_MAX_LENGTH}
+                max={descriptionMaxLength}
               />
             </InputGroupAddon>
           </InputGroup>

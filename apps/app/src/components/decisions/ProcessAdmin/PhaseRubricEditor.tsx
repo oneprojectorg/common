@@ -19,6 +19,7 @@ import {
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
+import { MAX_DESCRIPTION_LENGTH } from '../ProcessBuilder/stepContent/rubric/RubricCriterionCard';
 import { CRITERION_TYPE_REGISTRY } from '../ProcessBuilder/stepContent/rubric/rubricCriterionRegistry';
 import { FieldCardDropIndicator } from '../ProcessBuilder/stepContent/template/FieldCard';
 import {
@@ -321,6 +322,7 @@ export function PhaseRubricEditor({
         <AdminFieldBasics
           field={criterion}
           errors={errors}
+          descriptionMaxLength={MAX_DESCRIPTION_LENGTH}
           type={
             isRecommendation
               ? undefined

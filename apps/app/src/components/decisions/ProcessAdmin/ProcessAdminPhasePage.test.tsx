@@ -5745,6 +5745,18 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(document.activeElement).toBe(fieldName());
   });
 
+  it('caps a field description at 250 characters', () => {
+    query.phases = [{ ...review, reviewFormSchema: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('button', { name: 'Add description' }));
+    const description = screen.getByRole('textbox', { name: 'Description' });
+
+    expect(description.getAttribute('maxLength')).toBe('250');
+    expect(screen.getByText('0/250')).toBeTruthy();
+  });
+
   it('starts with no fields when the phase has no review form of its own', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
