@@ -27,7 +27,7 @@ import {
   attachFormSchema,
   entrySchema,
   insertFormSchema,
-  instanceTemplate,
+  instanceFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -1909,7 +1909,7 @@ describe.concurrent('getProposal: form schema rows', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -1944,6 +1944,6 @@ describe.concurrent('getProposal: form schema rows', () => {
     expect(readOnRow.formSchemaId).toBe(row.id);
     expect(readOnRow.formSchema).toEqual(entrySchema);
     expect(readOnInstance.formSchemaId).toBeNull();
-    expect(readOnInstance.formSchema).toEqual(instanceTemplate);
+    expect(readOnInstance.formSchema).toEqual(instanceFormSchema);
   });
 });

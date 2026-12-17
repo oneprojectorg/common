@@ -18,7 +18,7 @@ import {
   attachFormSchema,
   entrySchema,
   insertFormSchema,
-  instanceTemplate,
+  instanceFormSchema,
 } from '../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -443,7 +443,7 @@ describe('translation.translateProposals', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const entryForm = await insertFormSchema({

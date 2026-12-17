@@ -12,7 +12,7 @@ import {
   attachFormSchema,
   entrySchema,
   insertFormSchema,
-  instanceTemplate,
+  instanceFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -330,7 +330,7 @@ describe.concurrent('deleteDecision: form schema rows', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const caller = await createAuthenticatedCaller(setup.userEmail);

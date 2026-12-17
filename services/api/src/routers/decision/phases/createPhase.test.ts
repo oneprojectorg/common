@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import {
   entrySchema,
   insertFormSchema,
-  instanceTemplate,
+  instanceFormSchema,
   loadPhaseFormLinks,
   setCurrentBlobPhaseFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
@@ -553,7 +553,10 @@ describe.concurrent('createPhase', () => {
       await db
         .update(processInstances)
         .set({
-          instanceData: { ...instanceData, proposalTemplate: instanceTemplate },
+          instanceData: {
+            ...instanceData,
+            proposalTemplate: instanceFormSchema,
+          },
         })
         .where(eq(processInstances.id, instanceId));
 
@@ -571,7 +574,10 @@ describe.concurrent('createPhase', () => {
       testData.trackProfileForCleanup(added.profileId);
 
       const [row] = await loadFormRows(instanceId);
-      expect(row).toMatchObject({ name: 'Proposal', schema: instanceTemplate });
+      expect(row).toMatchObject({
+        name: 'Proposal',
+        schema: instanceFormSchema,
+      });
       expect(await loadPhaseData(added.id)).not.toHaveProperty('formSchemaId');
       expect(await loadPhaseFormLinks(added.id)).toEqual([
         { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
@@ -590,7 +596,10 @@ describe.concurrent('createPhase', () => {
       await db
         .update(processInstances)
         .set({
-          instanceData: { ...instanceData, proposalTemplate: instanceTemplate },
+          instanceData: {
+            ...instanceData,
+            proposalTemplate: instanceFormSchema,
+          },
         })
         .where(eq(processInstances.id, instanceId));
 
@@ -603,7 +612,7 @@ describe.concurrent('createPhase', () => {
       testData.trackProfileForCleanup(added.profileId);
 
       const [row] = await loadFormRows(instanceId);
-      expect(row?.schema).toEqual(instanceTemplate);
+      expect(row?.schema).toEqual(instanceFormSchema);
       expect(await loadPhaseFormLinks(added.id)).toEqual([
         { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
       ]);

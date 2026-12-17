@@ -250,7 +250,7 @@ describe.concurrent('getDecisionBySlug', () => {
         },
       ],
     };
-    const proposalTemplate: FormJsonSchema = {
+    const formSchema: FormJsonSchema = {
       type: 'object',
       properties: { title: { type: 'string' } },
     };
@@ -260,7 +260,7 @@ describe.concurrent('getDecisionBySlug', () => {
     await db
       .update(processPhases)
       .set({
-        data: sql`${processPhases.data} || ${JSON.stringify({ proposalTemplate })}::jsonb`,
+        data: sql`${processPhases.data} || ${JSON.stringify({ proposalTemplate: formSchema })}::jsonb`,
       })
       .where(eq(processPhases.processInstanceId, setup.instance.instance.id));
 

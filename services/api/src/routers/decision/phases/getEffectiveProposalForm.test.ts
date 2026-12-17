@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   entrySchema,
-  instanceTemplate,
+  instanceFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -105,7 +105,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
     const { attachForm, getForm } = await setUp({
       task,
       onTestFinished,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const row = await attachForm({
       phaseId: 'submission',
@@ -130,7 +130,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
     const { attachForm, getForm } = await setUp({
       task,
       onTestFinished,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const row = await attachForm({
       phaseId: 'submission',
@@ -181,7 +181,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
     const { getForm } = await setUp({
       task,
       onTestFinished,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
 
     expect(await getForm('review')).toEqual({
@@ -189,7 +189,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
         id: null,
         name: null,
         type: 'proposal',
-        schema: instanceTemplate,
+        schema: instanceFormSchema,
       },
     });
   });
@@ -210,7 +210,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
     const { attachForm, getForm } = await setUp({
       task,
       onTestFinished,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     await attachForm({
       phaseId: 'submission',
@@ -223,7 +223,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
         id: null,
         name: null,
         type: 'proposal',
-        schema: instanceTemplate,
+        schema: instanceFormSchema,
       },
     });
   });
@@ -244,7 +244,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
     const { testData, processInstanceId } = await setUp({
       task,
       onTestFinished,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     // Another organization, so the organization fallback grants no read.
     const separateOrgSetup = await testData.createDecisionSetup({

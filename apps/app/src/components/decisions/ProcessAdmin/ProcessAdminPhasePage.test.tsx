@@ -104,7 +104,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
         | undefined;
       phaseForm: FormJsonSchema | undefined;
       phaseFormId: string | null;
-      instanceTemplate: FormJsonSchema | undefined;
+      instanceFormSchema: FormJsonSchema | undefined;
       templateId: string | undefined;
       error: Error | null;
       pending: boolean;
@@ -142,7 +142,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       config: undefined,
       phaseForm: undefined,
       phaseFormId: null,
-      instanceTemplate: undefined,
+      instanceFormSchema: undefined,
       templateId: undefined,
       error: null,
       pending: false,
@@ -210,8 +210,8 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           instanceData: {
             config: query.config,
             templateId: query.templateId,
-            ...(query.instanceTemplate && {
-              proposalTemplate: query.instanceTemplate,
+            ...(query.instanceFormSchema && {
+              proposalTemplate: query.instanceFormSchema,
             }),
           },
         },
@@ -827,7 +827,7 @@ afterEach(() => {
   query.config = undefined;
   query.phaseForm = undefined;
   query.phaseFormId = null;
-  query.instanceTemplate = undefined;
+  query.instanceFormSchema = undefined;
   query.templateId = undefined;
   query.error = null;
   query.pending = false;
@@ -1325,7 +1325,7 @@ describe('ProcessAdminPhasePage', () => {
 
     it('prices the budget from the decision’s own template when no phase form has the field', async () => {
       query.phaseForm = form;
-      query.instanceTemplate = pricedForm;
+      query.instanceFormSchema = pricedForm;
       query.phases = [
         collect,
         { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },

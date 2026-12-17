@@ -9,7 +9,7 @@ import {
   entrySchema,
   insertFormSchema,
   insertPhaseFormLink,
-  instanceTemplate,
+  instanceFormSchema,
   loadPhaseFormLinks,
   setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
@@ -59,7 +59,7 @@ async function setupRubricDecision(
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
-    proposalTemplate: instanceTemplate,
+    proposalTemplate: instanceFormSchema,
   });
   const processInstanceId = setup.instance.instance.id;
   const [initial] = await loadPhaseRows(processInstanceId);
@@ -96,7 +96,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const row = await insertFormSchema({
@@ -132,7 +132,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
       }),
     ).toEqual({
       formSchemas: [
-        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+        { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
   });
@@ -145,7 +145,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const row = await insertFormSchema({
@@ -187,7 +187,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const row = await insertFormSchema({
@@ -211,7 +211,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
       }),
     ).toEqual({
       formSchemas: [
-        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+        { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
   });
@@ -224,7 +224,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     await setStalePhaseProposalTemplate({
@@ -243,7 +243,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
       }),
     ).toEqual({
       formSchemas: [
-        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+        { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
   });
@@ -256,7 +256,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const [linked, pointed] = await Promise.all(
@@ -296,7 +296,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const forms = await Promise.all(
@@ -331,7 +331,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const rubrics = await Promise.all(
@@ -371,7 +371,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     const row = await insertFormSchema({
@@ -400,7 +400,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -412,7 +412,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
 
     expect(result).toEqual({
       formSchemas: [
-        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+        { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
   });
@@ -425,7 +425,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     await removeInstanceTemplate(processInstanceId);
@@ -439,7 +439,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
 
     expect(result).toEqual({
       formSchemas: [
-        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+        { id: null, name: null, type: 'proposal', schema: instanceFormSchema },
       ],
     });
   });
@@ -452,7 +452,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     const processInstanceId = setup.instance.instance.id;
     // A link cannot name a missing row, so only a blob phase can.
@@ -478,7 +478,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -626,7 +626,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: false,
-      proposalTemplate: instanceTemplate,
+      proposalTemplate: instanceFormSchema,
     });
     // Another organization, so the organization fallback grants no read.
     const separateOrgSetup = await testData.createDecisionSetup({

@@ -360,7 +360,7 @@ test.describe('Proposal View', () => {
     const template = await getSeededTemplate();
 
     // Legacy template shape: no x-format, no x-field-order, has a `description` property
-    const legacyProposalTemplate = {
+    const legacyFormSchema = {
       type: 'object',
       required: ['title', 'description', 'budget'],
       properties: {
@@ -380,7 +380,7 @@ test.describe('Proposal View', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
-      proposalTemplate: legacyProposalTemplate as FormJsonSchema,
+      proposalTemplate: legacyFormSchema as FormJsonSchema,
     });
 
     // Legacy proposal: raw HTML in `description`, no collaborationDocId

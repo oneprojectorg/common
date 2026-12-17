@@ -25,7 +25,7 @@ import {
   entrySchema,
   insertFormSchema,
   insertPhaseFormLink,
-  instanceTemplate,
+  instanceFormSchema,
   loadPhaseFormLinks,
   seedCollabFragments,
   setCurrentPhaseFormSchema,
@@ -1721,13 +1721,13 @@ describe.concurrent('updatePhase', () => {
         phaseId: initial.id,
         data: {
           formSchemas: [
-            { type: 'proposal', id: created.id, schema: instanceTemplate },
+            { type: 'proposal', id: created.id, schema: instanceFormSchema },
           ],
         },
       });
 
       expect(await loadFormRows(instanceId)).toEqual([
-        { ...created, schema: instanceTemplate },
+        { ...created, schema: instanceFormSchema },
       ]);
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         { formSchemaId: created.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
@@ -1758,7 +1758,7 @@ describe.concurrent('updatePhase', () => {
           phaseId: initial.id,
           data: {
             formSchemas: [
-              { type: 'proposal', id: row.id, schema: instanceTemplate },
+              { type: 'proposal', id: row.id, schema: instanceFormSchema },
             ],
           },
         }),
@@ -1866,12 +1866,16 @@ describe.concurrent('updatePhase', () => {
         phaseId: initial.id,
         data: {
           formSchemas: [
-            { type: 'proposal', id: created.id, schema: instanceTemplate },
+            { type: 'proposal', id: created.id, schema: instanceFormSchema },
           ],
         },
       });
       expect(await loadFormRows(instanceId)).toMatchObject([
-        { id: created.id, name: 'Application form', schema: instanceTemplate },
+        {
+          id: created.id,
+          name: 'Application form',
+          schema: instanceFormSchema,
+        },
       ]);
     });
 
@@ -1939,13 +1943,13 @@ describe.concurrent('updatePhase', () => {
         phaseId: initial.id,
         data: {
           formSchemas: [
-            { type: 'proposal', id: row.id, schema: instanceTemplate },
+            { type: 'proposal', id: row.id, schema: instanceFormSchema },
           ],
         },
       });
 
       expect(await loadFormRows(instanceId)).toEqual([
-        { ...row, schema: instanceTemplate },
+        { ...row, schema: instanceFormSchema },
       ]);
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         { formSchemaId: row.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
@@ -1957,7 +1961,7 @@ describe.concurrent('updatePhase', () => {
         list: 'two forms',
         formSchemas: [
           { type: 'proposal' as const, schema: entrySchema },
-          { type: 'proposal' as const, schema: instanceTemplate },
+          { type: 'proposal' as const, schema: instanceFormSchema },
         ],
       },
       { list: 'an empty list', formSchemas: [] },
@@ -1995,7 +1999,7 @@ describe.concurrent('updatePhase', () => {
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
           data: {
-            formSchemas: [{ type: 'proposal', schema: instanceTemplate }],
+            formSchemas: [{ type: 'proposal', schema: instanceFormSchema }],
           },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
@@ -2029,7 +2033,7 @@ describe.concurrent('updatePhase', () => {
               {
                 type: 'proposal',
                 id: finalFormSchemaId,
-                schema: instanceTemplate,
+                schema: instanceFormSchema,
               },
             ],
           },
@@ -2061,7 +2065,7 @@ describe.concurrent('updatePhase', () => {
           phaseId: initial.id,
           data: {
             formSchemas: [
-              { type: 'proposal', id: otherRow.id, schema: instanceTemplate },
+              { type: 'proposal', id: otherRow.id, schema: instanceFormSchema },
             ],
           },
         }),
@@ -2094,7 +2098,7 @@ describe.concurrent('updatePhase', () => {
           phaseId: initial.id,
           data: {
             formSchemas: [
-              { type: 'proposal', id: otherRow.id, schema: instanceTemplate },
+              { type: 'proposal', id: otherRow.id, schema: instanceFormSchema },
             ],
           },
         }),
@@ -2261,7 +2265,7 @@ describe.concurrent('updatePhase', () => {
                 type: 'proposal',
                 id: created.id,
                 name: 'Changed form',
-                schema: instanceTemplate,
+                schema: instanceFormSchema,
               },
             ],
           },
@@ -2703,7 +2707,7 @@ async function setupDecision(
   onTestFinished: (fn: () => void | Promise<void>) => void,
   {
     status,
-    proposalTemplate = instanceTemplate,
+    proposalTemplate = instanceFormSchema,
   }: { status?: ProcessStatus; proposalTemplate?: FormJsonSchema } = {},
 ) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
