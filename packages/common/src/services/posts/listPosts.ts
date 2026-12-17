@@ -32,6 +32,7 @@ import {
   type LikeSummary,
   type ReactionRow,
 } from '../reactions/utils';
+import { redactPostPseudonyms } from './postPseudonyms';
 
 /**
  * SQL filter for post/comment reads: the row carries no active moderation flag,
@@ -281,7 +282,7 @@ export const getItemsWithLikesAndComments = async <T extends { post: any }>({
     }
   });
 
-  return items.map((item) => {
+  const enriched = items.map((item) => {
     const reactions: ReactionRow[] = item.post.reactions ?? [];
 
     // Get comment count for this post
@@ -297,4 +298,13 @@ export const getItemsWithLikesAndComments = async <T extends { post: any }>({
       },
     };
   });
+
+  const redacted = await redactPostPseudonyms(
+    enriched.map((item) => item.post),
+    profileId,
+  );
+  return enriched.map((item, index) => ({
+    ...item,
+    post: redacted[index] ?? item.post,
+  }));
 };
