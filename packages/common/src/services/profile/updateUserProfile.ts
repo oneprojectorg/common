@@ -284,11 +284,13 @@ const syncIndividualDetails = async ({
     return;
   }
 
-  await replaceFocusAreas({
-    dbClient,
-    individualId: individualRecord.id,
-    focusAreas,
-  });
+  if (focusAreas !== undefined) {
+    await replaceFocusAreas({
+      dbClient,
+      individualId: individualRecord.id,
+      focusAreas,
+    });
+  }
 
   if (pronouns !== undefined) {
     await dbClient
