@@ -6,7 +6,8 @@ import { invalidateDecisionInstance } from './decisionCache';
 import { hasPendingSelection } from './hasPendingSelection';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
 import { lockProcessInstance } from './lockProcessInstance';
-import { processResults } from './processResults';
+import { type ProcessResultsOutcome, processResults } from './processResults';
+import { scheduleResultsPublished } from './scheduleResultsPublished';
 import { isDecisionComplete } from './utils/decisionCompletion';
 
 export interface CompleteEndedDecisionsResult {
@@ -41,11 +42,24 @@ export async function completeEndedDecisions({
     }
 
     try {
-      if (!(await completeDecisionWithLock({ instanceId: instance.id, now }))) {
+      const completion = await completeDecisionWithLock({
+        instanceId: instance.id,
+        now,
+      });
+      if (!completion.completed) {
         continue;
       }
 
       result.completed++;
+
+      if (completion.retriedResults) {
+        scheduleResultsPublished({
+          processId: instance.id,
+          path: 'completion_retry',
+          winnerCount: completion.retriedResults.selectedCount,
+          isRepublish: completion.retriedResults.isRepublish,
+        });
+      }
     } catch (error) {
       result.failed++;
       result.errors.push({
@@ -78,7 +92,11 @@ const completeDecisionWithLock = ({
 }: {
   instanceId: string;
   now: string;
-}): Promise<boolean> =>
+}): Promise<{
+  completed: boolean;
+  /** Set when results had failed before and this completion wrote them. */
+  retriedResults?: ProcessResultsOutcome;
+}> =>
   db.transaction(async (tx) => {
     const locked = await lockProcessInstance({ db: tx, instanceId });
     const currentStateId = locked?.currentStateId;
@@ -87,7 +105,7 @@ const completeDecisionWithLock = ({
       locked.status !== ProcessStatus.PUBLISHED ||
       !currentStateId
     ) {
-      return false;
+      return { completed: false };
     }
 
     const { phases } = await resolvePhases({
@@ -95,7 +113,7 @@ const completeDecisionWithLock = ({
       db: tx,
     });
     if (!isDecisionComplete({ phases, currentStateId, now })) {
-      return false;
+      return { completed: false };
     }
 
     if (
@@ -107,7 +125,7 @@ const completeDecisionWithLock = ({
         phases,
       })
     ) {
-      return false;
+      return { completed: false };
     }
 
     const latestResult = await tx.query.decisionProcessResults.findFirst({
@@ -115,8 +133,9 @@ const completeDecisionWithLock = ({
       orderBy: { executedAt: 'desc' },
       columns: { success: true },
     });
+    let retriedResults: ProcessResultsOutcome | undefined;
     if (latestResult?.success === false) {
-      await processResults({
+      retriedResults = await processResults({
         processInstanceId: instanceId,
         tx,
         instance: {
@@ -141,5 +160,8 @@ const completeDecisionWithLock = ({
       )
       .returning({ id: processInstances.id });
 
-    return completed !== undefined;
+    // A rolled-back completion took the retried results with it.
+    return completed === undefined
+      ? { completed: false }
+      : { completed: true, retriedResults };
   });

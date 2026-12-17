@@ -25,7 +25,8 @@ import { isEveryCategoryDevelopConfirmed } from './developLock';
 import { getPhases } from './instancePhases';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { activeProposalPredicate } from './phaseEligibility';
-import { processResults } from './processResults';
+import { type ProcessResultsOutcome, processResults } from './processResults';
+import { scheduleResultsPublished } from './scheduleResultsPublished';
 import type { PublishDevelopedProposalsResult } from './schemas/developSources';
 import { isLastPhase } from './schemas/instanceData';
 import type {
@@ -93,7 +94,7 @@ export async function publishDevelopedProposals({
 
   const byProfileId = dbUser.profileId;
 
-  const { previousPhaseId, publishedCount } = await db.transaction(
+  const { previousPhaseId, publishedCount, results } = await db.transaction(
     async (tx) => {
       const lockedInstance = await lockProcessInstanceOrThrow({
         db: tx,
@@ -245,6 +246,7 @@ export async function publishDevelopedProposals({
       // developed entries it confirmed as the results, as a manual selection
       // does. The phase also holds entries publishing left hidden, so its
       // members are not the winners.
+      let resultsOutcome: ProcessResultsOutcome | undefined;
       if (isLastPhase(currentStateId, phases)) {
         // Every visible developed entry wins, including any that were never
         // hidden (the phase may not hide entries by default).
@@ -254,7 +256,7 @@ export async function publishDevelopedProposals({
           .where(
             and(developedEntry, eq(proposals.visibility, Visibility.VISIBLE)),
           );
-        await processResults({
+        resultsOutcome = await processResults({
           processInstanceId,
           tx,
           proposalIds: winners.map(({ id }) => id),
@@ -264,6 +266,7 @@ export async function publishDevelopedProposals({
       return {
         previousPhaseId: previousPhase.phaseId,
         publishedCount: published.length,
+        results: resultsOutcome,
       };
     },
   );
@@ -280,6 +283,16 @@ export async function publishDevelopedProposals({
     fromPhaseId: previousPhaseId,
     toPhaseId: currentStateId,
   });
+
+  if (results) {
+    scheduleResultsPublished({
+      processId: processInstanceId,
+      publishedByUserId: user.id,
+      path: 'develop_published',
+      winnerCount: results.selectedCount,
+      isRepublish: results.isRepublish,
+    });
+  }
 
   return { publishedCount };
 }

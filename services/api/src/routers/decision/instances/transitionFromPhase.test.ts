@@ -94,6 +94,18 @@ describe('transitionFromPhase', () => {
       event: 'results_phase_reached',
       properties: expectedProperties,
     });
+    // Nothing is held for approval, so the advance itself publishes results.
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: account.authUserId,
+      event: 'results_published',
+      properties: expect.objectContaining({
+        process_id: instance.instance.id,
+        path: 'phase_advance',
+        trigger: 'manual',
+        published_by_user_id: account.authUserId,
+        is_republish: false,
+      }),
+    });
 
     // phaseTransitioned fires unconditionally on every successful advance —
     // the notification function gates on selectionsAreConfirmed at delivery

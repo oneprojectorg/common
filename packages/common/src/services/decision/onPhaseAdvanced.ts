@@ -9,6 +9,7 @@ import { waitUntil } from '@vercel/functions';
 import type { AdvancePhaseResult } from './advancePhase';
 import { processResults } from './processResults';
 import { runGenerateReviewAssignments } from './runGenerateReviewAssignments';
+import { scheduleResultsPublished } from './scheduleResultsPublished';
 import { type PhaseInstanceData, isLastPhase } from './schemas/instanceData';
 import { isReviewPhase, resolvePhaseKind } from './utils/phaseSettings';
 
@@ -63,7 +64,16 @@ export async function onPhaseAdvanced(
   if (isResultsPhase) {
     // Best-effort: processResults stamps its own failure row; don't abort the post-advance flow.
     try {
-      await processResults({ processInstanceId: input.instanceId });
+      const outcome = await processResults({
+        processInstanceId: input.instanceId,
+      });
+      scheduleResultsPublished({
+        processId: input.instanceId,
+        publishedByUserId: input.triggeredByUserId,
+        path: 'phase_advance',
+        winnerCount: outcome.selectedCount,
+        isRepublish: outcome.isRepublish,
+      });
     } catch (error) {
       logger.error('Error processing results for process instance', {
         instanceId: input.instanceId,

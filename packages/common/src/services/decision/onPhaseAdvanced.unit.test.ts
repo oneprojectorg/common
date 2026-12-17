@@ -5,6 +5,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type OnPhaseAdvancedInput, onPhaseAdvanced } from './onPhaseAdvanced';
+import { processResults } from './processResults';
+import { scheduleResultsPublished } from './scheduleResultsPublished';
 
 vi.mock('@op/analytics', () => ({
   trackPhaseTransitionConfirmed: vi.fn().mockResolvedValue(undefined),
@@ -17,7 +19,11 @@ vi.mock('@op/events', () => ({
 }));
 
 vi.mock('./processResults', () => ({
-  processResults: vi.fn().mockResolvedValue(undefined),
+  processResults: vi.fn(),
+}));
+
+vi.mock('./scheduleResultsPublished', () => ({
+  scheduleResultsPublished: vi.fn(),
 }));
 
 vi.mock('./runGenerateReviewAssignments', () => ({
@@ -49,9 +55,19 @@ function buildInput(
   };
 }
 
+const toResults = {
+  fromPhaseId: 'voting',
+  toPhaseId: 'results',
+} satisfies Partial<OnPhaseAdvancedInput>;
+
 describe('onPhaseAdvanced analytics', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(processResults).mockResolvedValue({
+      resultId: 'result-1',
+      selectedCount: 3,
+      isRepublish: false,
+    });
   });
 
   it('attributes a manual advance to the admin who triggered it', async () => {
@@ -127,5 +143,59 @@ describe('onPhaseAdvanced analytics', () => {
     );
 
     expect(trackPhaseTransitionConfirmed).toHaveBeenCalledOnce();
+  });
+
+  it('reports results published by the admin who advanced into the last phase', async () => {
+    await onPhaseAdvanced(
+      buildInput({ ...toResults, triggeredByUserId: userId }),
+    );
+
+    expect(scheduleResultsPublished).toHaveBeenCalledWith({
+      processId: instanceId,
+      publishedByUserId: userId,
+      path: 'phase_advance',
+      winnerCount: 3,
+      isRepublish: false,
+    });
+  });
+
+  it('reports results published by a scheduled advance with no admin', async () => {
+    await onPhaseAdvanced(buildInput(toResults));
+
+    expect(scheduleResultsPublished).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processId: instanceId,
+        publishedByUserId: undefined,
+        path: 'phase_advance',
+      }),
+    );
+  });
+
+  it('does not report results while the selection waits for approval', async () => {
+    await onPhaseAdvanced(
+      buildInput({
+        ...toResults,
+        triggeredByUserId: userId,
+        advanceResult: {
+          conflict: false,
+          transitionHistoryId: 'transition-1',
+          selectedProposalIds: ['proposal-1'],
+          selectionAwaitingApproval: true,
+        },
+      }),
+    );
+
+    expect(processResults).not.toHaveBeenCalled();
+    expect(scheduleResultsPublished).not.toHaveBeenCalled();
+  });
+
+  it('does not report results when writing them fails', async () => {
+    vi.mocked(processResults).mockRejectedValue(new Error('boom'));
+
+    await onPhaseAdvanced(
+      buildInput({ ...toResults, triggeredByUserId: userId }),
+    );
+
+    expect(scheduleResultsPublished).not.toHaveBeenCalled();
   });
 });
