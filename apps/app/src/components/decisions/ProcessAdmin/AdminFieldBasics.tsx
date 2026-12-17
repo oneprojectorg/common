@@ -1,6 +1,5 @@
 'use client';
 
-import { PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Field, FieldLabel } from '@op/sense/Field';
 import {
@@ -50,7 +49,7 @@ export function AdminFieldBasics<Type extends string>({
   type,
   namePlaceholder,
   errors,
-  descriptionMaxLength = PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
+  descriptionMaxLength,
   onLabelChange,
   onDescriptionChange,
 }: {
@@ -60,8 +59,8 @@ export function AdminFieldBasics<Type extends string>({
   namePlaceholder?: string;
   /** The field's errors once a save attempt revealed them; the name's are shown here. */
   errors?: readonly TranslationKey[];
-  /** Characters a description may hold. Omit for the proposal-template cap. */
-  descriptionMaxLength?: number;
+  /** Characters a description may hold; each form type has its own cap. */
+  descriptionMaxLength: number;
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;
 }) {

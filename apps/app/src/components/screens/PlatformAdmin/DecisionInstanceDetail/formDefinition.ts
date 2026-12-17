@@ -7,6 +7,7 @@ import type {
 } from '@op/common/client';
 import {
   CUSTOM_FORM_MAX_FIELDS,
+  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
   customFormDefinitionInputSchema,
   getFormRequiredCapabilities,
   getFormTrigger,
@@ -22,7 +23,7 @@ export const FORM_CHARACTER_LIMITS = {
   title: 50,
   description: 250,
   fieldTitle: 50,
-  fieldDescription: 500,
+  fieldDescription: PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
   gridRowTitle: 100,
 } as const;
 

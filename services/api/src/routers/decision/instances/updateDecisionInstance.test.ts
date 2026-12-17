@@ -1761,7 +1761,11 @@ describe.concurrent('updateDecisionInstance', () => {
           'b'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH + 1),
         ),
       }),
-    ).rejects.toThrow(/field \\?"Title\\?" is longer than 500 characters/);
+    ).rejects.toThrow(
+      new RegExp(
+        `field \\\\?"Title\\\\?" is longer than ${PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH} characters`,
+      ),
+    );
 
     const dbInstance = await db.query.processInstances.findFirst({
       where: { id: instanceId },

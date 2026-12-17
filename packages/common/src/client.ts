@@ -31,7 +31,7 @@ export {
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
   phaseFormSchemaSchema,
-  refineFieldDescriptions,
+  proposalTemplateInputSchema,
   reviewFormJsonSchemaSchema,
   type GetPhaseFormSchemasInput,
   type PhaseFormSchemaInput,

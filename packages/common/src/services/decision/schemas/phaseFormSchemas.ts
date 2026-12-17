@@ -4,6 +4,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
 import { schemaRefSchema } from '../../../schemaMapping/schema';
+import { isRecord } from '../../../utils/isRecord';
 import type { FormJsonSchema } from '../types';
 import { instancePhaseRefSchema } from './instance';
 
@@ -31,30 +32,34 @@ export const RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH = 250;
  * Rejects a form whose field description is longer than `max`. Apply it to
  * write inputs only: a read must still decode a form stored before the cap.
  */
-export const refineFieldDescriptions =
+const refineFieldDescriptions =
   (max: number) =>
   (form: Record<string, unknown>, ctx: z.RefinementCtx): void => {
     const { properties } = form;
-    if (typeof properties !== 'object' || properties === null) {
+    if (!isRecord(properties)) {
       return;
     }
 
     for (const [key, field] of Object.entries(properties)) {
-      if (typeof field !== 'object' || field === null) {
+      if (
+        !isRecord(field) ||
+        typeof field.description !== 'string' ||
+        field.description.length <= max
+      ) {
         continue;
       }
-      const description = 'description' in field ? field.description : null;
-      if (typeof description !== 'string' || description.length <= max) {
-        continue;
-      }
-      const title = 'title' in field ? field.title : null;
       ctx.addIssue({
         code: 'custom',
-        message: `The description of field "${typeof title === 'string' ? title : key}" is longer than ${max} characters`,
+        message: `The description of field "${typeof field.title === 'string' ? field.title : key}" is longer than ${max} characters`,
         path: ['properties', key, 'description'],
       });
     }
   };
+
+/** The instance's proposal template as an update sends it. */
+export const proposalTemplateInputSchema = z
+  .record(z.string(), z.unknown())
+  .superRefine(refineFieldDescriptions(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH));
 
 /**
  * Probe schema — not enforced. We log when a rubric drifts from this shape so

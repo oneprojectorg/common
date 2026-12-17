@@ -4,7 +4,6 @@ import {
   PROCESS_NAME_MIN_LENGTH,
   proposalCategoryIdsSchema,
   proposalSearchSchema,
-  PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH,
   PROPOSAL_TITLE_MAX_LENGTH,
   RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
@@ -18,7 +17,7 @@ import {
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
-  refineFieldDescriptions,
+  proposalTemplateInputSchema,
   reviewFormJsonSchemaSchema,
   selectionPipelineSchema,
 } from '@op/common/client';
@@ -746,9 +745,7 @@ export const updateDecisionInstanceInputSchema = z.object({
   /** The full ordered list: a phase left out is deleted. */
   phases: z.array(instancePhaseDataInputEncoder).optional(),
   /** Proposal template (JSON Schema) */
-  proposalTemplate: jsonSchemaEncoder
-    .superRefine(refineFieldDescriptions(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH))
-    .optional(),
+  proposalTemplate: proposalTemplateInputSchema.optional(),
   /** Where the develop placeholder sits; `null` removes it. Absent keeps it as stored. */
   developPlaceholder: developPlaceholderSchema.nullable().optional(),
 });

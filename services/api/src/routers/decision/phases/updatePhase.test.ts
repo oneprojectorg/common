@@ -273,36 +273,17 @@ describe.concurrent('updatePhase', () => {
       },
     });
 
-    await expect(
-      adminCaller.decision.updatePhase({
-        phaseId: phase.id,
-        data: {
-          formSchemas: [
-            {
-              type: 'proposal',
-              schema: form(
-                'a'.repeat(PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH + 1),
-              ),
-            },
-          ],
-        },
-      }),
-    ).rejects.toThrow(/field \\?"Title\\?" is longer than 500 characters/);
-    await expect(
-      adminCaller.decision.updatePhase({
-        phaseId: phase.id,
-        data: {
-          formSchemas: [
-            {
-              type: 'review',
-              schema: form(
-                'a'.repeat(RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH + 1),
-              ),
-            },
-          ],
-        },
-      }),
-    ).rejects.toThrow(/field \\?"Title\\?" is longer than 250 characters/);
+    for (const [type, max] of [
+      ['proposal', PROPOSAL_FIELD_DESCRIPTION_MAX_LENGTH],
+      ['review', RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH],
+    ] as const) {
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: phase.id,
+          data: { formSchemas: [{ type, schema: form('a'.repeat(max + 1)) }] },
+        }),
+      ).rejects.toThrow(tooLongError(max));
+    }
     await expectPhase(phase, UNCHANGED);
 
     await adminCaller.decision.updatePhase({
@@ -2746,6 +2727,10 @@ const countTerms = async (label: string) =>
 
 // Ajv's meta-schema rejects a negative minLength. A fresh object per call:
 // Ajv caches a schema object before checking it, so a reused one passes.
+/** The cap error names the field by its title; tRPC sends it JSON-escaped. */
+const tooLongError = (max: number) =>
+  new RegExp(`field \\\\?"Title\\\\?" is longer than ${max} characters`);
+
 const notASchema = () => ({ type: 'string' as const, minLength: -1 });
 
 const expectPhase = async (
