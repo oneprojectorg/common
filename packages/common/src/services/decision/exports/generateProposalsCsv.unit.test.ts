@@ -259,6 +259,24 @@ describe('generateProposalsCsv submitter columns', () => {
     const [headers = []] = parseCsv(csv.trim());
     expect(headers).not.toContain('Submitter Email');
   });
+
+  it('exports an anonymous author as their participant number only', async () => {
+    const csv = await generateCsv([
+      makeProposal({ submittedBy: { name: '', participantNumber: 4821 } }),
+    ]);
+
+    const row = parseSingleRow(csv);
+    expect(row['Submitted By']).toBe('');
+    expect(row['Participant Number']).toBe('4821');
+  });
+
+  it('leaves the participant number empty for a named author', async () => {
+    const csv = await generateCsv([makeProposal()]);
+
+    const row = parseSingleRow(csv);
+    expect(row['Submitted By']).toBe('Ada Lovelace');
+    expect(row['Participant Number']).toBe('');
+  });
 });
 
 describe('generateProposalsCsv budget/category/location columns', () => {
@@ -1008,6 +1026,7 @@ describe('generateProposalsCsv header row', () => {
     'Longitude',
     'Status',
     'Submitted By',
+    'Participant Number',
     'Profile ID',
     'Likes',
     'Comments',
@@ -1075,6 +1094,7 @@ describe('generateProposalsCsv header row', () => {
       '',
       'submitted',
       'Ada Lovelace',
+      '',
       'profile-1',
       '0',
       '0',
@@ -1718,6 +1738,7 @@ describe('generateProposalsCsv source rows', () => {
       'Contributing Proposal: Longitude',
       'Contributing Proposal: Status',
       'Contributing Proposal: Submitted By',
+      'Contributing Proposal: Participant Number',
       'Contributing Proposal: Profile ID',
       'Contributing Proposal: Likes',
       'Contributing Proposal: Comments',

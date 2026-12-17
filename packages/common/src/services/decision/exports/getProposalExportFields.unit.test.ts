@@ -16,6 +16,7 @@ const fixedFields = [
   ['longitude', 'Longitude'],
   ['status', 'Status'],
   ['submittedBy', 'Submitted By'],
+  ['participantNumber', 'Participant Number'],
   ['profileId', 'Profile ID'],
   ['likes', 'Likes'],
   ['comments', 'Comments'],
