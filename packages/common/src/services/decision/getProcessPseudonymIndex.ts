@@ -5,7 +5,12 @@ import {
   eq,
   inArray,
 } from '@op/db/client';
-import { processPseudonyms, users } from '@op/db/schema';
+import {
+  processInstances,
+  processPseudonyms,
+  proposals,
+  users,
+} from '@op/db/schema';
 
 import {
   type AuthorProfileUsers,
@@ -81,6 +86,70 @@ export async function getProcessPseudonymsByProfileId({
   for (const row of rows) {
     if (row.profileId) {
       numbers.set(row.profileId, row.number);
+    }
+  }
+  return numbers;
+}
+
+export const proposalPseudonymKey = (
+  proposalProfileId: string,
+  profileId: string,
+) => `${proposalProfileId}:${profileId}`;
+
+export async function getProposalPseudonyms({
+  pairs,
+  db = defaultDb,
+}: {
+  pairs: Array<{ proposalProfileId: string; profileId: string }>;
+  db?: DbClient;
+}): Promise<ReadonlyMap<string, number>> {
+  if (pairs.length === 0) {
+    return new Map();
+  }
+
+  const rows = await db
+    .select({
+      proposalProfileId: proposals.profileId,
+      profileId: users.profileId,
+      number: processPseudonyms.number,
+    })
+    .from(proposals)
+    .innerJoin(
+      processInstances,
+      eq(processInstances.id, proposals.processInstanceId),
+    )
+    .innerJoin(
+      processPseudonyms,
+      and(
+        eq(processPseudonyms.profileId, processInstances.profileId),
+        eq(processPseudonyms.isAnonymous, true),
+      ),
+    )
+    .innerJoin(users, eq(users.authUserId, processPseudonyms.authUserId))
+    .where(
+      and(
+        inArray(proposals.profileId, [
+          ...new Set(pairs.map((pair) => pair.proposalProfileId)),
+        ]),
+        inArray(users.profileId, [
+          ...new Set(pairs.map((pair) => pair.profileId)),
+        ]),
+      ),
+    );
+
+  const wanted = new Set(
+    pairs.map((pair) =>
+      proposalPseudonymKey(pair.proposalProfileId, pair.profileId),
+    ),
+  );
+  const numbers = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.profileId) {
+      continue;
+    }
+    const key = proposalPseudonymKey(row.proposalProfileId, row.profileId);
+    if (wanted.has(key)) {
+      numbers.set(key, row.number);
     }
   }
   return numbers;

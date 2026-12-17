@@ -82,17 +82,19 @@ export const sendProposalCommentEmails = inngest.createFunction(
       const contentUrl = `${baseUrl}${getProposalPath({ decisionSlug, proposalProfileId: context.proposalProfileId })}`;
       const contextName = clipCommentContext(context.proposalTitle);
 
+      const commenterLabel = CommentNotificationEmail.commenterLabel({
+        name: context.commenterName,
+        participantNumber: context.participantNumber,
+      });
+
       const { data, errors } = await OPBatchSend(
         pending.map(({ email }) => ({
           to: email,
-          from: `${context.commenterName} via Common`,
-          subject: CommentNotificationEmail.subject(
-            context.commenterName,
-            'proposal',
-          ),
+          from: `${commenterLabel} via Common`,
+          subject: CommentNotificationEmail.subject(commenterLabel, 'proposal'),
           component: () =>
             CommentNotificationEmail({
-              commenterName: context.commenterName,
+              commenterName: commenterLabel,
               postContent: context.proposalTitle,
               commentContent: context.commentContent,
               postUrl: contentUrl,

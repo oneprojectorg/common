@@ -4,6 +4,10 @@ import { Events } from '@op/events';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
+import {
+  getProposalPseudonyms,
+  proposalPseudonymKey,
+} from '../decision/getProcessPseudonymIndex';
 import { listProfileRecipients } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
 import { recordVerbActivity } from './recordActivity';
@@ -25,6 +29,7 @@ const proposalCommentContextSchema = z.object({
   decisionSlug: z.string().nullable(),
   proposalProfileId: z.string(),
   commenterName: z.string(),
+  participantNumber: z.number().int().nullable(),
   commentContent: z.string(),
   submittedByProfileId: z.string().nullable(),
   submittedBy: z
@@ -74,12 +79,22 @@ export const getProposalCommentContext = async ({
     return null;
   }
 
+  const pseudonyms = await getProposalPseudonyms({
+    pairs: [
+      { proposalProfileId: proposal.profileId, profileId: authorProfileId },
+    ],
+  });
+  const participantNumber =
+    pseudonyms.get(proposalPseudonymKey(proposal.profileId, authorProfileId)) ??
+    null;
+
   return {
     proposalTitle: proposal.profile.name ?? 'Proposal',
     processName: proposal.processInstance?.name ?? 'Untitled process',
     decisionSlug: proposal.processInstance?.profile?.slug ?? null,
     proposalProfileId: proposal.profileId,
-    commenterName: commenter.name,
+    commenterName: participantNumber === null ? commenter.name : '',
+    participantNumber,
     commentContent: comment.content ?? '',
     submittedByProfileId: proposal.submittedByProfileId,
     submittedBy: proposal.submittedBy
@@ -105,6 +120,7 @@ export const proposalCommentPostedVerb = defineVerb({
     targetId: proposalId,
     snapshot: {
       commenterName: context.commenterName,
+      participantNumber: context.participantNumber,
       proposalTitle: context.proposalTitle,
       processName: context.processName,
       decisionSlug: context.decisionSlug,
