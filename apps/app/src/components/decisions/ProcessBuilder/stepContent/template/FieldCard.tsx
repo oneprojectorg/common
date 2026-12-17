@@ -63,7 +63,7 @@ interface FieldCardProps {
   onNewComplete?: (fieldId: string) => void;
 }
 
-const DESCRIPTION_MAX_LENGTH = 250;
+const DESCRIPTION_MAX_LENGTH = 500;
 
 const FIELD_TYPE_OPTIONS = FIELD_CATEGORIES.flatMap((category) =>
   category.types.map((type) => ({

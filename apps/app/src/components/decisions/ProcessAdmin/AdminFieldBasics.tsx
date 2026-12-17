@@ -29,7 +29,7 @@ import {
 } from './AdminFieldErrors';
 
 const NAME_MAX_LENGTH = 120;
-const DESCRIPTION_MAX_LENGTH = 250;
+const DESCRIPTION_MAX_LENGTH = 500;
 
 interface AdminFieldTypeProps<Type extends string> {
   /** The picker's label, which names what the type decides on this form. */
