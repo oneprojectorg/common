@@ -1,3 +1,4 @@
+import { canEngageWithProposals } from '@/utils/canEngageWithProposals';
 import {
   HydrationBoundary,
   createServerUtils,
@@ -89,9 +90,7 @@ const DecisionViewLayout = async ({
         </DecisionViewChrome>
       </HydrationBoundary>
       <Suspense fallback={null}>
-        <ResumePendingEngagement
-          canEngage={access?.submitProposals === true || access?.admin === true}
-        />
+        <ResumePendingEngagement canEngage={canEngageWithProposals(access)} />
       </Suspense>
     </DecisionOverlays>
   );
