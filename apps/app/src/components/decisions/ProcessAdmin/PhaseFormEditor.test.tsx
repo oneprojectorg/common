@@ -41,6 +41,58 @@ vi.mock('@op/sense/Sortable', () => ({
   DragHandle: () => null,
 }));
 
+const otherForm: FormJsonSchema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', title: 'Their title', 'x-format': 'short-text' },
+    impact: { type: 'string', title: 'Impact', 'x-format': 'long-text' },
+  },
+  'x-field-order': ['title', 'impact'],
+  required: ['title', 'impact'],
+};
+
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    decision: {
+      listDecisionProfiles: {
+        useSuspenseQuery: () => [
+          {
+            items: [
+              {
+                name: 'Spring grants',
+                processInstance: {
+                  id: 'other',
+                  access: { admin: true },
+                  instanceData: {
+                    phases: [
+                      {
+                        phaseId: 'intake',
+                        name: 'Intake',
+                        rules: { proposals: { submit: true } },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+    useSuspenseQueries: (
+      build: (queries: {
+        decision: {
+          getEffectiveProposalForm: (input: { phaseId: string }) => string;
+        };
+      }) => string[],
+    ) => [
+      build({
+        decision: { getEffectiveProposalForm: ({ phaseId }) => phaseId },
+      }).map(() => ({ formSchema: { schema: otherForm } })),
+    ],
+  },
+}));
+
 const forms: FormJsonSchema[] = [];
 
 const emptyForm: FormJsonSchema = { type: 'object', properties: {} };
@@ -77,6 +129,7 @@ function Harness({
   return (
     <>
       <PhaseFormEditor
+        processInstanceId="current"
         form={form}
         noun="idea"
         budgetDeleteBlock={budgetDeleteBlock}
@@ -254,6 +307,31 @@ describe('PhaseFormEditor', () => {
 
     expect(screen.getByText('Title')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('adds the questions of another process after its own, keeping its title', async () => {
+    const user = userEvent.setup();
+    renderEditor({ initial: titleOnlyForm });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Questions from a previous process',
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Spring grants/ }),
+    );
+
+    const form = lastForm();
+    const [titleId, impactId] = form?.['x-field-order'] ?? [];
+    expect(titleId).toBe('title');
+    expect(form?.properties?.title?.title).toBe('Title');
+    expect(impactId && form?.properties?.[impactId]).toMatchObject({
+      title: 'Impact',
+      'x-format': 'long-text',
+    });
+    expect(form?.required).toEqual(['title', impactId]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('adds a text field that opens with its name in focus, and keeps the title in the form', () => {

@@ -25,6 +25,7 @@ import {
   addBudgetField,
   addCategoryField,
   addField,
+  appendFormQuestions,
   changeFieldType,
   createFieldId,
   ensureTitleField,
@@ -60,6 +61,7 @@ import {
 import { AdminFieldSettings } from './AdminFieldSettings';
 import { BudgetFieldCard } from './BudgetFieldCard';
 import { CategoryFieldCard } from './CategoryFieldCard';
+import { PhaseFormQuestionsDialog } from './PhaseFormQuestionsDialog';
 
 /**
  * The types the menu adds. Text is one type: a new one is multi-line, with a
@@ -73,6 +75,7 @@ const EMPTY_FORM: FormJsonSchema = { type: 'object', properties: {} };
 const TITLE_FIELD_KEY = 'title';
 
 export function PhaseFormEditor({
+  processInstanceId,
   form = EMPTY_FORM,
   noun,
   budgetDeleteBlock,
@@ -81,6 +84,7 @@ export function PhaseFormEditor({
   saveAttempt,
   onFormChange,
 }: {
+  processInstanceId: string;
   form?: FormJsonSchema;
   noun: ProcessNoun;
   budgetDeleteBlock?: FieldDeleteBlock;
@@ -170,6 +174,9 @@ export function PhaseFormEditor({
     setExpandedIds((current) => withMember(current, CATEGORY_FIELD_KEY, true));
     setNewFieldId(CATEGORY_FIELD_KEY);
   };
+
+  const appendQuestions = (source: FormJsonSchema) =>
+    edit((current) => appendFormQuestions(current, source, categorySettings));
 
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
@@ -462,6 +469,10 @@ export function PhaseFormEditor({
               },
               typeOption('location'),
             ]}
+          />
+          <PhaseFormQuestionsDialog
+            processInstanceId={processInstanceId}
+            onChoose={appendQuestions}
           />
         </>
       )}
