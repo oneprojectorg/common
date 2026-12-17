@@ -3,8 +3,11 @@ import {
   type AccessUser,
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
+import { getProcessPseudonymsByProfileId } from '../decision/getProcessPseudonymIndex';
+import { REDACTED_AUTHOR_FIELDS } from '../decision/proposalAuthor';
 import { getVisibleMergedSourceProfiles } from '../decision/proposalSupersession';
 import { getProposalReadContext } from '../decision/proposalVisibility';
+import type { LikeUser } from '../reactions';
 import { assertPostReadAccess } from './access';
 import { getPostsPageForProfiles } from './getPostsPageForProfiles';
 
@@ -76,9 +79,17 @@ export const listProposalComments = async ({
     cursor,
   });
 
+  const pseudonyms = await getProcessPseudonymsByProfileId({
+    instanceProfileId: moderationProfileId,
+    profileIds: items.flatMap(({ post }) => [
+      ...(post.profile ? [post.profile.id] : []),
+      ...post.likeUsers.map((liker) => liker.id),
+    ]),
+  });
+
   return {
     items: items.map((item) => ({
-      post: item.post,
+      post: redactPseudonymousIdentities(item.post, pseudonyms),
       originProposal: originByProfileId.get(item.profileId) ?? null,
     })),
     next,
@@ -91,3 +102,36 @@ export const listProposalComments = async ({
     },
   };
 };
+
+function redactPseudonymousIdentities<
+  T extends { profile: { id: string } | null; likeUsers: LikeUser[] },
+>(post: T, pseudonyms: ReadonlyMap<string, number>) {
+  return {
+    ...post,
+    profile: post.profile && redactProfile(post.profile, pseudonyms),
+    likeUsers: post.likeUsers.map((liker) => {
+      const participantNumber = pseudonyms.get(liker.id);
+      return participantNumber === undefined
+        ? { ...liker, participantNumber: null }
+        : { ...liker, name: '', participantNumber };
+    }),
+  };
+}
+
+function redactProfile<P extends { id: string }>(
+  profile: P,
+  pseudonyms: ReadonlyMap<string, number>,
+) {
+  const participantNumber = pseudonyms.get(profile.id);
+  if (participantNumber === undefined) {
+    return { ...profile, participantNumber: null };
+  }
+  return {
+    ...profile,
+    ...REDACTED_AUTHOR_FIELDS,
+    name: '',
+    headerImage: null,
+    individual: null,
+    participantNumber,
+  };
+}
