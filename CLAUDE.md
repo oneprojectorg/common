@@ -99,7 +99,7 @@ Two harnesses check it, both punch-lists rather than allow-lists (CI fails on an
 - **Capture on the client only what the server does not see** (a dialog opened or dismissed, a tab viewed): `usePostHog()` from `posthog-js/react` in a component or hook, or a small `track*` helper next to the feature (e.g. `rubricAnalytics.ts`).
 - **Search for an existing event before you add one.** Name a new event in snake_case, the object then the past-tense action (`proposal_submitted`, `rubric_save_confirmed`); some older events do not follow this rule, so do not copy their form.
 - **Properties are snake_case keys with IDs and counts.** Decision events take `getDecisionCommonProperties` from `@op/analytics/client-utils`. Never send an email, a name, an IP or user-written text.
-- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. Add the GitHub label `analytics` to the PR (`gh pr edit --add-label analytics`), so product analytics can find it and add the events to the PostHog dashboards.
+- **Tell product analytics about new events.** List each new event and its properties under a `PostHog events` heading in the PR description. Add the GitHub label `analytics` to the PR (`gh pr edit --add-label analytics`). When the work has an Asana task, also add the Asana tag `analytics` to the task and add Iza Romanowska (Asana user gid `1204654018705149`) to it as a collaborator. Product analytics uses these to find the events and add them to the PostHog dashboards.
 
 ## Workflow Notes
 
