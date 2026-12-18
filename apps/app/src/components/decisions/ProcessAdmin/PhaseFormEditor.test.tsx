@@ -188,6 +188,30 @@ describe('PhaseFormEditor', () => {
     expect(screen.getByRole('button', { name: /^Project name/ })).toBeTruthy();
   });
 
+  it('keeps the first rename and description of a title the saved form lacks', () => {
+    renderEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Idea name/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Project name' },
+    });
+    expect(lastForm()?.properties?.title).toMatchObject({
+      title: 'Project name',
+    });
+
+    forms.length = 0;
+    cleanup();
+    renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: /^Idea name/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add description' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+      target: { value: 'A short, clear name' },
+    });
+    expect(lastForm()?.properties?.title).toMatchObject({
+      description: 'A short, clear name',
+    });
+  });
+
   it('gives the title a description but no type change, settings or delete', () => {
     renderEditor({ initial: titleOnlyForm });
 

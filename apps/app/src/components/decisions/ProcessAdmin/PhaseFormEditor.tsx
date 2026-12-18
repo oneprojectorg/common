@@ -136,7 +136,7 @@ export function PhaseFormEditor({
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
   const edit = (update: (current: FormJsonSchema) => FormJsonSchema) =>
-    onFormChange(ensureTitleField(update(form), titleLabel));
+    onFormChange(update(ensureTitleField(form, titleLabel)));
 
   const add = (type: FieldType) => {
     const id = getFieldIdForType(createFieldId(), type);
