@@ -1,7 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useAuthorName } from '../useAuthorName';
 
@@ -51,5 +51,8 @@ export type ReviewerNameFormatter = (reviewer: ReviewerNameFields) => string;
 
 export function useReviewerName(): ReviewerNameFormatter {
   const authorName = useAuthorName();
-  return (reviewer) => authorName(reviewer) ?? reviewer.slug ?? reviewer.id;
+  return useCallback(
+    (reviewer) => authorName(reviewer) ?? reviewer.slug ?? reviewer.id,
+    [authorName],
+  );
 }
