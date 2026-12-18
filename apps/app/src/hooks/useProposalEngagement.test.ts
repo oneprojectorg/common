@@ -1,7 +1,9 @@
-// @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
+// @vitest-environment jsdom
+import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { JoinFlowProvider } from '@/components/decisions/JoinFlowContext';
 import { PENDING_ENGAGEMENT_PARAM } from '@/components/decisions/pendingEngagement';
 
 import { useProposalEngagement } from './useProposalEngagement';
@@ -39,6 +41,9 @@ vi.mock('@/hooks/useRelationshipMutations', () => ({
   }),
 }));
 
+const joinFlow = ({ children }: { children: ReactNode }) =>
+  createElement(JoinFlowProvider, { available: true, children });
+
 const proposal = {
   profileId: 'proposal-profile',
   processInstanceId: 'instance-1',
@@ -48,11 +53,13 @@ const proposal = {
 describe('useProposalEngagement for a visitor who must join first', () => {
   it('keeps the pending like when the phase has not loaded at click time', async () => {
     fetchInstance.mockResolvedValue({ currentStateId: 'phase-1' });
-    const { result } = renderHook(() =>
-      useProposalEngagement({
-        proposal,
-        canEngage: true,
-      }),
+    const { result } = renderHook(
+      () =>
+        useProposalEngagement({
+          proposal,
+          canEngage: true,
+        }),
+      { wrapper: joinFlow },
     );
 
     result.current?.onLike();
@@ -61,5 +68,13 @@ describe('useProposalEngagement for a visitor who must join first', () => {
     const pushed = new URL(push.mock.calls[0]?.[0], 'https://example.org');
     expect(pushed.searchParams.get('join')).toBe('like');
     expect(pushed.searchParams.get(PENDING_ENGAGEMENT_PARAM)).toBeTruthy();
+  });
+
+  it('offers no join-to-engage control on a page that cannot open the join flow', () => {
+    const { result } = renderHook(() =>
+      useProposalEngagement({ proposal, canEngage: true }),
+    );
+
+    expect(result.current).toBeUndefined();
   });
 });
