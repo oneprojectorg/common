@@ -23,4 +23,13 @@ describe('CommentNotificationEmail.commenterLabel', () => {
       }),
     ).toBe('Ada Lovelace');
   });
+
+  it('keeps the name when an older context has no participant number', () => {
+    expect(
+      CommentNotificationEmail.commenterLabel({
+        name: 'Ada Lovelace',
+        participantNumber: undefined,
+      }),
+    ).toBe('Ada Lovelace');
+  });
 });
