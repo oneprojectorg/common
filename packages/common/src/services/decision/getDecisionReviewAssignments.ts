@@ -16,7 +16,9 @@ import {
 } from './proposalAuthor';
 import { type BudgetData, parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
+import { toPseudonymousProfile } from './pseudonymousProfileId';
 import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
+import { getReviewerPseudonyms } from './reviewerPseudonyms';
 import { eligibleAssignmentPredicate } from './reviews/assignmentEligibility';
 import {
   type AdminDecisionReviewAssignments,
@@ -41,7 +43,7 @@ function resolveProposalTitle(
 
 /** Accumulator shape; enum fields validated by the output schema parse. */
 interface ReviewerRollup {
-  profile: { id: string; name: string | null; slug: string | null };
+  profile: ReviewerRef;
   assignedCount: number;
   submittedCount: number;
   draftCount: number;
@@ -61,6 +63,13 @@ interface ReviewerRollup {
 }
 
 type AuthorRef = z.infer<typeof adminAuthorRefSchema>;
+
+interface ReviewerRef {
+  id: string;
+  name: string | null;
+  slug: string | null;
+  participantNumber?: number;
+}
 
 /**
  * Per-reviewer rollups for one phase plus the manual-assignment dialog's
@@ -193,11 +202,18 @@ export async function getDecisionReviewAssignments({
   const [
     assignableProposals,
     eligibleReviewers,
+    reviewerPseudonyms,
     categoriesByProposalId,
     documentContentMap,
   ] = await Promise.all([
     assignableProposalsPromise,
     eligibleReviewersPromise,
+    getReviewerPseudonyms(instance.profileId, [
+      ...new Set([
+        ...eligibleProfileIds,
+        ...assignments.map((assignment) => assignment.reviewerProfileId),
+      ]),
+    ]),
     getCategoriesByProposalIds(categorizedProposalIds),
     getProposalDocumentsContent(
       assignedProposals.map((proposal) => ({
@@ -235,6 +251,17 @@ export async function getDecisionReviewAssignments({
     };
   };
 
+  const toReviewerRef = (profile: ReviewerRef): ReviewerRef => {
+    const participantNumber = reviewerPseudonyms.get(profile.id);
+    return participantNumber === undefined || !instance.profileId
+      ? profile
+      : toPseudonymousProfile(profile, {
+          scopeProfileId: instance.profileId,
+          participantNumber,
+          keepId: false,
+        });
+  };
+
   const byReviewer = new Map<string, ReviewerRollup>();
   const cardFieldsByProposalId = new Map<
     string,
@@ -266,11 +293,7 @@ export async function getDecisionReviewAssignments({
     const review = assignment.reviews[0] ?? null;
 
     const reviewer = byReviewer.get(assignment.reviewerProfileId) ?? {
-      profile: {
-        id: assignment.reviewer.id,
-        name: assignment.reviewer.name,
-        slug: assignment.reviewer.slug,
-      },
+      profile: toReviewerRef(assignment.reviewer),
       assignedCount: 0,
       submittedCount: 0,
       draftCount: 0,
@@ -325,18 +348,29 @@ export async function getDecisionReviewAssignments({
   const reviewers = [...byReviewer.values()].sort(
     (a, b) =>
       b.submittedCount - a.submittedCount ||
-      (a.profile.name ?? '').localeCompare(b.profile.name ?? ''),
+      (a.profile.name ?? '').localeCompare(b.profile.name ?? '') ||
+      (a.profile.participantNumber ?? 0) - (b.profile.participantNumber ?? 0),
   );
 
   return adminDecisionReviewAssignmentsSchema.parse({
     reviewers,
     totalAssignments: assignments.length,
     eligibleReviewers: eligibleReviewers
-      .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
-      .map(({ account, ...reviewer }) => ({
-        ...reviewer,
-        contact: toAccountContact(account?.authUser),
-      })),
+      .map(({ account, ...reviewer }) => {
+        const shown = toReviewerRef(reviewer);
+        return {
+          ...shown,
+          contact:
+            shown.participantNumber === undefined
+              ? toAccountContact(account?.authUser)
+              : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          (a.name ?? '').localeCompare(b.name ?? '') ||
+          (a.participantNumber ?? 0) - (b.participantNumber ?? 0),
+      ),
     proposals: assignableProposals.map((proposal) => {
       const author = proposal.submittedBy
         ? toAuthorRef(proposal.submittedBy)

@@ -142,8 +142,12 @@ export const adminReviewAssignmentSchema = z.object({
 
 export type AdminReviewAssignment = z.infer<typeof adminReviewAssignmentSchema>;
 
+const adminReviewerRefSchema = adminProfileRefSchema.extend({
+  participantNumber: z.number().int().optional(),
+});
+
 export const adminDecisionReviewerSchema = z.object({
-  profile: adminProfileRefSchema,
+  profile: adminReviewerRefSchema,
   assignedCount: z.number(),
   submittedCount: z.number(),
   draftCount: z.number(),
@@ -166,7 +170,7 @@ export type AdminAssignableProposal = z.infer<
   typeof adminAssignableProposalSchema
 >;
 
-export const adminEligibleReviewerSchema = adminProfileRefSchema.extend({
+export const adminEligibleReviewerSchema = adminReviewerRefSchema.extend({
   contact: accountContactSchema.nullable(),
 });
 
