@@ -306,6 +306,25 @@ export async function trackProcessVisibilitySaved({
   );
 }
 
+export async function trackAnonymousParticipationChanged({
+  userId,
+  processInstanceId,
+  allowed,
+}: {
+  userId: string;
+  processInstanceId: string;
+  allowed: boolean;
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'anonymous_participation_changed',
+    getDecisionCommonProperties({
+      decisionInstanceId: processInstanceId,
+      additionalProps: { allowed },
+    }),
+  );
+}
+
 /**
  * Track when a user submits a proposal
  */
