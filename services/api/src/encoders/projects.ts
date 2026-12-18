@@ -34,6 +34,8 @@ export const projectEncoder = z.object({
   updatedAt: z.string().nullable(),
 });
 
+export type Project = z.infer<typeof projectEncoder>;
+
 /** What the caller may do on the project. For the UI only, not a gate. */
 const projectAccessEncoder = z.object({
   update: z.boolean(),
