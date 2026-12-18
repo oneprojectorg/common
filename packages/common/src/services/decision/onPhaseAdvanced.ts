@@ -1,6 +1,7 @@
 import {
   trackPhaseTransitionConfirmed,
   trackResultsPhaseReached,
+  trackResultsPublished,
 } from '@op/analytics';
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
@@ -63,7 +64,18 @@ export async function onPhaseAdvanced(
   if (isResultsPhase) {
     // Best-effort: processResults stamps its own failure row; don't abort the post-advance flow.
     try {
-      await processResults({ processInstanceId: input.instanceId });
+      const outcome = await processResults({
+        processInstanceId: input.instanceId,
+      });
+      waitUntil(
+        trackResultsPublished({
+          processId: input.instanceId,
+          publishedByUserId: input.triggeredByUserId,
+          path: 'phase_advance',
+          winnerCount: outcome.selectedCount,
+          isRepublish: outcome.isRepublish,
+        }),
+      );
     } catch (error) {
       logger.error('Error processing results for process instance', {
         instanceId: input.instanceId,

@@ -39,7 +39,14 @@ export const processTransitions = inngest.createFunction(
     }
 
     const completion = await step.run('complete-ended-decisions', async () => {
-      return await completeEndedDecisions();
+      try {
+        return await completeEndedDecisions();
+      } finally {
+        // Send results_published for any results this step wrote.
+        await flushAnalytics().catch((error) => {
+          logger.error('Failed to flush analytics events', { error });
+        });
+      }
     });
 
     if (completion.failed > 0) {

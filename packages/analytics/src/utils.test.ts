@@ -4,6 +4,7 @@ import {
   flushAnalytics,
   trackImageUpload,
   trackRelationshipAdded,
+  trackResultsPublished,
   trackUserPost,
 } from './utils';
 
@@ -190,5 +191,55 @@ describe('flushAnalytics', () => {
     flush.mockRejectedValue(new Error('PostHog unavailable'));
 
     await expect(flushAnalytics()).rejects.toThrow('PostHog unavailable');
+  });
+});
+
+describe('trackResultsPublished', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it('attributes a manual publish to the admin and names them', async () => {
+    await trackResultsPublished({
+      processId: 'process-1',
+      publishedByUserId: 'admin-1',
+      path: 'selection_confirmed',
+      winnerCount: 3,
+      isRepublish: false,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      distinctId: 'admin-1',
+      event: 'results_published',
+      properties: {
+        process_id: 'process-1',
+        path: 'selection_confirmed',
+        winner_count: 3,
+        is_republish: false,
+        trigger: 'manual',
+        published_by_user_id: 'admin-1',
+      },
+    });
+  });
+
+  it('attributes an automatic publish to the process without a person', async () => {
+    await trackResultsPublished({
+      processId: 'process-1',
+      path: 'phase_advance',
+      winnerCount: 0,
+      isRepublish: true,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      distinctId: 'process-1',
+      event: 'results_published',
+      properties: {
+        process_id: 'process-1',
+        trigger: 'automatic',
+        $process_person_profile: false,
+        is_republish: true,
+      },
+    });
+    expect(lastEvent()?.properties).not.toHaveProperty('published_by_user_id');
   });
 });

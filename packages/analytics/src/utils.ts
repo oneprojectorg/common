@@ -747,6 +747,57 @@ export async function trackResultsPhaseReached(
   );
 }
 
+/** Where the results that went live were written. */
+export type ResultsPublishedPath =
+  /** The process entered its last phase with nothing held for approval. */
+  | 'phase_advance'
+  /** An admin confirmed the final phase's selection. */
+  | 'selection_confirmed'
+  /** An admin published the developed entries of a final develop phase. */
+  | 'develop_published'
+  /** The nightly completion job reran results that had failed before. */
+  | 'completion_retry';
+
+/**
+ * Track when a decision's results go live: a successful results row was
+ * written, which is what the results screen reads. Fires on every path that
+ * writes one, manual or automatic.
+ *
+ * `publishedByUserId` is the auth user id of the admin who triggered it. Omit
+ * it for an automatic publish: the event is then attributed to the process
+ * without creating a PostHog person for it.
+ */
+export async function trackResultsPublished({
+  processId,
+  publishedByUserId,
+  path,
+  winnerCount,
+  isRepublish,
+}: {
+  processId: string;
+  publishedByUserId?: string;
+  path: ResultsPublishedPath;
+  winnerCount: number;
+  /** True when the process already had live results that this run replaced. */
+  isRepublish: boolean;
+}): Promise<void> {
+  await trackEventWithContext(
+    publishedByUserId ?? processId,
+    'results_published',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps: {
+        path,
+        winner_count: winnerCount,
+        is_republish: isRepublish,
+        ...(publishedByUserId
+          ? { trigger: 'manual', published_by_user_id: publishedByUserId }
+          : { trigger: 'automatic', $process_person_profile: false }),
+      },
+    }),
+  );
+}
+
 /**
  * Track when a user finishes setting up a new organization
  */
