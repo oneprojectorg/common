@@ -18,6 +18,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -135,17 +136,19 @@ const PromoteOnboardingSteps = ({
   // The claim made the account a named one. Until the visitor chooses, keep
   // them anonymous in the process they came from, so leaving onboarding early
   // does not attach their activity to their name.
+  const openingVisibility = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     if (!processInstanceId) {
       return;
     }
-    setProcessVisibility({ processInstanceId, isAnonymous: true }).catch(
-      (error: unknown) => {
-        logger.warn('Promote onboarding could not keep the visitor anonymous', {
-          error,
-        });
-      },
-    );
+    openingVisibility.current = setProcessVisibility({
+      processInstanceId,
+      isAnonymous: true,
+    }).catch((error: unknown) => {
+      logger.error('Promote onboarding could not keep the visitor anonymous', {
+        error,
+      });
+    });
   }, [processInstanceId, setProcessVisibility]);
 
   const getStepValues = useCallback(() => {
@@ -163,6 +166,7 @@ const PromoteOnboardingSteps = ({
     setIsSubmitting(true);
 
     try {
+      await openingVisibility.current;
       if (processInstanceId && personalDetails?.mode === 'name') {
         if (personalDetails.fullName) {
           await renameProfile({ name: personalDetails.fullName });
