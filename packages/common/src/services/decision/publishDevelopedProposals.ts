@@ -1,3 +1,4 @@
+import { trackResultsPublished } from '@op/analytics';
 import { and, db, desc, eq, exists, isNull } from '@op/db/client';
 import {
   ProcessStatus,
@@ -11,6 +12,7 @@ import {
 } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
+import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
 import {
@@ -26,7 +28,6 @@ import { getPhases } from './instancePhases';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { activeProposalPredicate } from './phaseEligibility';
 import { type ProcessResultsOutcome, processResults } from './processResults';
-import { scheduleResultsPublished } from './scheduleResultsPublished';
 import type { PublishDevelopedProposalsResult } from './schemas/developSources';
 import { isLastPhase } from './schemas/instanceData';
 import type {
@@ -285,13 +286,15 @@ export async function publishDevelopedProposals({
   });
 
   if (results) {
-    scheduleResultsPublished({
-      processId: processInstanceId,
-      publishedByUserId: user.id,
-      path: 'develop_published',
-      winnerCount: results.selectedCount,
-      isRepublish: results.isRepublish,
-    });
+    waitUntil(
+      trackResultsPublished({
+        processId: processInstanceId,
+        publishedByUserId: user.id,
+        path: 'develop_published',
+        winnerCount: results.selectedCount,
+        isRepublish: results.isRepublish,
+      }),
+    );
   }
 
   return { publishedCount };

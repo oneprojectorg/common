@@ -1,13 +1,14 @@
+import { trackResultsPublished } from '@op/analytics';
 import { and, db, eq } from '@op/db/client';
 import { ProcessStatus, processInstances } from '@op/db/schema';
 import { logger } from '@op/logging';
+import { waitUntil } from '@vercel/functions';
 
 import { invalidateDecisionInstance } from './decisionCache';
 import { hasPendingSelection } from './hasPendingSelection';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
 import { lockProcessInstance } from './lockProcessInstance';
 import { type ProcessResultsOutcome, processResults } from './processResults';
-import { scheduleResultsPublished } from './scheduleResultsPublished';
 import { isDecisionComplete } from './utils/decisionCompletion';
 
 export interface CompleteEndedDecisionsResult {
@@ -53,12 +54,14 @@ export async function completeEndedDecisions({
       result.completed++;
 
       if (completion.retriedResults) {
-        scheduleResultsPublished({
-          processId: instance.id,
-          path: 'completion_retry',
-          winnerCount: completion.retriedResults.selectedCount,
-          isRepublish: completion.retriedResults.isRepublish,
-        });
+        waitUntil(
+          trackResultsPublished({
+            processId: instance.id,
+            path: 'completion_retry',
+            winnerCount: completion.retriedResults.selectedCount,
+            isRepublish: completion.retriedResults.isRepublish,
+          }),
+        );
       }
     } catch (error) {
       result.failed++;

@@ -1,3 +1,4 @@
+import { trackResultsPublished } from '@op/analytics';
 import { and, db, desc, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
@@ -7,6 +8,7 @@ import {
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
+import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
 import {
@@ -29,7 +31,6 @@ import {
   resultNotificationMessagesSchema,
 } from './resultNotificationTemplate';
 import { runGenerateReviewAssignments } from './runGenerateReviewAssignments';
-import { scheduleResultsPublished } from './scheduleResultsPublished';
 import { isLastPhase } from './schemas/instanceData';
 import {
   type ProposalAllocation,
@@ -356,13 +357,15 @@ export async function submitManualSelection({
 
   const processResultId = resultsOutcome?.resultId;
   if (resultsOutcome) {
-    scheduleResultsPublished({
-      processId: processInstanceId,
-      publishedByUserId: user.id,
-      path: 'selection_confirmed',
-      winnerCount: resultsOutcome.selectedCount,
-      isRepublish: resultsOutcome.isRepublish,
-    });
+    waitUntil(
+      trackResultsPublished({
+        processId: processInstanceId,
+        publishedByUserId: user.id,
+        path: 'selection_confirmed',
+        winnerCount: resultsOutcome.selectedCount,
+        isRepublish: resultsOutcome.isRepublish,
+      }),
+    );
   }
 
   if (previousPhaseId) {

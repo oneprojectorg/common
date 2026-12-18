@@ -1,16 +1,17 @@
 import {
   trackPhaseTransitionConfirmed,
   trackResultsPhaseReached,
+  trackResultsPublished,
 } from '@op/analytics';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type OnPhaseAdvancedInput, onPhaseAdvanced } from './onPhaseAdvanced';
 import { processResults } from './processResults';
-import { scheduleResultsPublished } from './scheduleResultsPublished';
 
 vi.mock('@op/analytics', () => ({
   trackPhaseTransitionConfirmed: vi.fn().mockResolvedValue(undefined),
   trackResultsPhaseReached: vi.fn().mockResolvedValue(undefined),
+  trackResultsPublished: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('@op/events', () => ({
@@ -20,10 +21,6 @@ vi.mock('@op/events', () => ({
 
 vi.mock('./processResults', () => ({
   processResults: vi.fn(),
-}));
-
-vi.mock('./scheduleResultsPublished', () => ({
-  scheduleResultsPublished: vi.fn(),
 }));
 
 vi.mock('./runGenerateReviewAssignments', () => ({
@@ -150,7 +147,7 @@ describe('onPhaseAdvanced analytics', () => {
       buildInput({ ...toResults, triggeredByUserId: userId }),
     );
 
-    expect(scheduleResultsPublished).toHaveBeenCalledWith({
+    expect(trackResultsPublished).toHaveBeenCalledWith({
       processId: instanceId,
       publishedByUserId: userId,
       path: 'phase_advance',
@@ -162,7 +159,7 @@ describe('onPhaseAdvanced analytics', () => {
   it('reports results published by a scheduled advance with no admin', async () => {
     await onPhaseAdvanced(buildInput(toResults));
 
-    expect(scheduleResultsPublished).toHaveBeenCalledWith(
+    expect(trackResultsPublished).toHaveBeenCalledWith(
       expect.objectContaining({
         processId: instanceId,
         publishedByUserId: undefined,
@@ -186,7 +183,7 @@ describe('onPhaseAdvanced analytics', () => {
     );
 
     expect(processResults).not.toHaveBeenCalled();
-    expect(scheduleResultsPublished).not.toHaveBeenCalled();
+    expect(trackResultsPublished).not.toHaveBeenCalled();
   });
 
   it('does not report results when writing them fails', async () => {
@@ -196,6 +193,6 @@ describe('onPhaseAdvanced analytics', () => {
       buildInput({ ...toResults, triggeredByUserId: userId }),
     );
 
-    expect(scheduleResultsPublished).not.toHaveBeenCalled();
+    expect(trackResultsPublished).not.toHaveBeenCalled();
   });
 });
