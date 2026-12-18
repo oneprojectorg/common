@@ -1,6 +1,7 @@
 import {
   trackEventWithContext,
   trackFundingToggle as trackFundingToggleOriginal,
+  trackProcessVisibilityChanged as trackProcessVisibilityChangedOriginal,
   trackImageUpload as trackImageUploadOriginal,
   trackManualSelectionSubmitted as trackManualSelectionSubmittedOriginal,
   trackManualTransitionConfirmed as trackManualTransitionConfirmedOriginal,
@@ -179,3 +180,18 @@ export const trackEvent = (
 ) => {
   return trackEventWithContext(ctx.user.id, event, properties);
 };
+
+export const trackProcessVisibilityChanged = ({
+  ctx,
+  processInstanceId,
+  isAnonymous,
+}: {
+  ctx: AnalyticsContext;
+  processInstanceId: string;
+  isAnonymous: boolean;
+}) =>
+  trackProcessVisibilityChangedOriginal({
+    userId: ctx.user.id,
+    processInstanceId,
+    isAnonymous,
+  });
