@@ -6,6 +6,7 @@ import {
   CommonError,
   ConflictError,
   NotFoundError,
+  PreconditionFailedError,
   UnauthorizedError,
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
@@ -62,8 +63,9 @@ export const acceptProfileInvite = async ({
 
   if (existingMembership) {
     // Clears a member's stale pending invite; their current role is kept.
-    // A member who is anonymous here was invited like a newcomer, so the
-    // invite's role is theirs to accept.
+    // A member who is anonymous here would gain a role the member list shows,
+    // which links the invited email to their participant number, so they
+    // accept only after they show their name.
     const isAnonymousMember = Boolean(
       await db.query.processPseudonyms.findFirst({
         where: {
@@ -74,28 +76,17 @@ export const acceptProfileInvite = async ({
         columns: { id: true },
       }),
     );
-    const heldRoleIds = isAnonymousMember
-      ? (
-          await db.query.profileUserToAccessRoles.findMany({
-            where: { profileUserId: existingMembership.id },
-            columns: { accessRoleId: true },
-          })
-        ).map((row) => row.accessRoleId)
-      : [];
+    if (
+      isAnonymousMember &&
+      (invite.accessRoleId || invite.metadata?.permissions !== undefined)
+    ) {
+      throw new PreconditionFailedError(
+        'Show your name in this process to accept this invitation',
+      );
+    }
 
     const phaseProfileIds = await db.transaction(async (tx) => {
       await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
-
-      if (
-        isAnonymousMember &&
-        !(invite.accessRoleId && heldRoleIds.includes(invite.accessRoleId))
-      ) {
-        await grantInviteAccess({
-          tx,
-          profileUserId: existingMembership.id,
-          invite,
-        });
-      }
 
       return invite.profile.type === EntityType.DECISION
         ? acceptPhaseInvites({

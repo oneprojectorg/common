@@ -21,6 +21,8 @@ import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { needsShownNameToAccept } from '@/components/decisions/acceptInviteError';
+
 import ErrorBoundary from '../ErrorBoundary';
 
 const PendingDecisionInvitesSuspense = () => {
@@ -91,8 +93,12 @@ const PendingDecisionInvitesSuspense = () => {
                           router.push(`/decisions/${profile.slug}`);
                         }
                       })
-                      .catch(() => {
-                        toast.error(t('decisions.acceptInviteError'));
+                      .catch((error: unknown) => {
+                        toast.error(
+                          needsShownNameToAccept(error)
+                            ? t('decisions.acceptInviteShowNameFirst')
+                            : t('decisions.acceptInviteError'),
+                        );
                       })
                   }
                   loading={isAccepting}

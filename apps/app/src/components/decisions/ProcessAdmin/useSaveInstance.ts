@@ -1,13 +1,12 @@
 'use client';
 
+import { getHttpStatus } from '@/utils/getHttpStatus';
 import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 
 import { useTranslations } from '@/lib/i18n';
-
-import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 
 const MAX_RETRIES = 3;
 

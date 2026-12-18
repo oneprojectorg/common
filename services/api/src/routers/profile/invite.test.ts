@@ -108,7 +108,7 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     expect(result.details.failed[0]?.reason).toContain('already a member');
   });
 
-  it('invites an anonymous member like anyone else and grants the role on accept', async ({
+  it('invites an anonymous member like anyone else and accepts only once they show their name', async ({
     task,
     onTestFinished,
   }) => {
@@ -155,16 +155,47 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     const acceptCaller = createAcceptCaller(
       await createTestContextWithSession(memberSession),
     );
+    const instanceProfileId = instance.profileId;
+    const heldRoles = async () =>
+      (
+        await db.query.profileUsers.findMany({
+          where: {
+            profileId: instanceProfileId,
+            authUserId: member.authUserId,
+          },
+          with: { roles: true },
+        })
+      ).flatMap((membership) =>
+        membership.roles.map((role) => role.accessRoleId),
+      );
+
+    await expect(
+      acceptCaller.acceptInvite({ inviteId: invite.id }),
+    ).rejects.toMatchObject({ cause: { name: 'PreconditionFailedError' } });
+    expect(await heldRoles()).not.toContain(ROLES.ADMIN.id);
+    expect(
+      (
+        await db.query.profileInvites.findFirst({
+          where: { id: invite.id },
+          columns: { acceptedOn: true },
+        })
+      )?.acceptedOn,
+    ).toBeNull();
+
+    await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: false },
+      user: member.user,
+    });
     await acceptCaller.acceptInvite({ inviteId: invite.id });
 
-    const memberships = await db.query.profileUsers.findMany({
-      where: { profileId: instance.profileId, authUserId: member.authUserId },
-      with: { roles: true },
-    });
-    expect(memberships).toHaveLength(1);
-    expect(memberships[0]?.roles.map((role) => role.accessRoleId)).toContain(
-      ROLES.ADMIN.id,
-    );
+    expect(
+      (
+        await db.query.profileInvites.findFirst({
+          where: { id: invite.id },
+          columns: { acceptedOn: true },
+        })
+      )?.acceptedOn,
+    ).not.toBeNull();
   });
 
   it('should create invite for new email and add to allowList', async ({
