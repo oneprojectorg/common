@@ -11,9 +11,11 @@ import { useRouter } from '@/lib/i18n/routing';
 import { ButtonLink } from '../ButtonLink';
 import { VisitorLocaleChooser } from '../LocaleChooser';
 import { JoinAccountModal, JoinOrUserMenu } from './JoinAccountModal';
+import { JoinFlowProvider } from './JoinFlowContext';
 import { ProposalAdminMenu } from './ProposalAdminMenu';
 import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
 import { ReportProposalDialog } from './ReportProposalDialog';
+import { ResumePendingEngagement } from './ResumePendingEngagement';
 import { ReviewNotesButton } from './ReviewNotesButton';
 
 export function ProposalViewLayout({
@@ -23,6 +25,7 @@ export function ProposalViewLayout({
   canEdit = false,
   canJoin = false,
   processInstanceId,
+  canEngage = false,
   commentsEnabled,
   reportProposalId,
   reviewNotesToggle,
@@ -41,6 +44,7 @@ export function ProposalViewLayout({
   canJoin?: boolean;
   /** The decision a join from this page returns the visitor to. */
   processInstanceId: string;
+  canEngage?: boolean;
   commentsEnabled: boolean;
   /** When set, renders the "Report" action (opens the report dialog) for the
    *  proposal with this id. */
@@ -135,13 +139,19 @@ export function ProposalViewLayout({
         </div>
       </div>
 
-      <div className="relative min-h-0 overflow-y-auto">{children}</div>
+      <div className="relative min-h-0 overflow-y-auto">
+        <JoinFlowProvider available={canJoin}>{children}</JoinFlowProvider>
+      </div>
 
       {/* Mounted outside the sm-only header cluster so a `?join=1` deep link
           still opens the modal on mobile. */}
       {canJoin ? (
         <JoinAccountModal processInstanceId={processInstanceId} />
       ) : null}
+      <ResumePendingEngagement
+        canEngage={canEngage}
+        processInstanceId={processInstanceId}
+      />
     </div>
   );
 }

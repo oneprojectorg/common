@@ -4,22 +4,18 @@ import { useRelationshipMutations } from '@/hooks/useRelationshipMutations';
 import { useUser } from '@/utils/UserProvider';
 import { isJoinEligible } from '@/utils/isJoinEligible';
 import { userCanInteract } from '@/utils/userCanInteract';
-import type { DecisionAccess } from '@op/api/encoders';
+import { trpc } from '@op/api/client';
 import type { Proposal } from '@op/common/client';
+import { logger } from '@op/logging/client';
 import { usePathname, useRouter } from 'next/navigation';
 
-/**
- * Whether the viewer's access on a decision admits Like/Follow.
- *
- * Mirrors the server's OR: `assertPostWriteAccess` admits `{ profile: ADMIN }`
- * or `{ decisions: SUBMIT_PROPOSALS }`, so an admin without an explicit
- * submitter role can still engage. Both the browse card and the proposal page
- * read this — the two gates drifted before, and the page hid controls the API
- * would have accepted.
- */
-export const canEngageWithProposals = (
-  access?: Pick<DecisionAccess, 'admin' | 'submitProposals'> | null,
-) => access?.submitProposals === true || access?.admin === true;
+import { useJoinFlowAvailable } from '@/components/decisions/JoinFlowContext';
+import {
+  type EngagementAction,
+  PENDING_ENGAGEMENT_PARAM,
+  savePendingEngagementProof,
+  serializePendingEngagement,
+} from '@/components/decisions/pendingEngagement';
 
 /** Like/follow state and handlers for a proposal's engagement controls. */
 export interface ProposalEngagement {
@@ -53,7 +49,7 @@ export function useProposalEngagement({
   proposal,
   canEngage = false,
 }: {
-  proposal: Proposal;
+  proposal: Pick<Proposal, 'profileId' | 'processInstanceId' | 'submittedBy'>;
   /** Mirrors the server-side engagement gate on the parent decision. */
   canEngage?: boolean;
 }): ProposalEngagement | undefined {
@@ -61,6 +57,18 @@ export function useProposalEngagement({
   const router = useRouter();
   const pathname = usePathname();
   const canToggle = userCanInteract(user) && canEngage;
+  // Only a page that mounts the join flow can replay a pending action, so
+  // nowhere else offers to join.
+  const joinFlowAvailable = useJoinFlowAvailable();
+  const canJoinToEngage =
+    !canToggle && canEngage && isJoinEligible(user) && joinFlowAvailable;
+
+  const utils = trpc.useUtils();
+  const { data: instance } = trpc.decision.getInstance.useQuery(
+    { instanceId: proposal.processInstanceId },
+    { enabled: canJoinToEngage },
+  );
+  const currentPhaseId = instance?.currentStateId ?? null;
 
   const { isLiked, isFollowed, stateUnknown, handleLike, handleFollow } =
     useRelationshipMutations({
@@ -70,20 +78,47 @@ export function useProposalEngagement({
     });
 
   if (!canToggle) {
-    if (canEngage && isJoinEligible(user)) {
+    if (canJoinToEngage) {
       // Plain navigation, not nuqs' useQueryState — this list-rendered path
       // must not need a Suspense boundary of its own.
-      const openJoinModal = () => {
+      const resolvePhaseId = async () => {
+        if (currentPhaseId) {
+          return currentPhaseId;
+        }
+        try {
+          const loaded = await utils.decision.getInstance.fetch({
+            instanceId: proposal.processInstanceId,
+          });
+          return loaded.currentStateId ?? null;
+        } catch (error) {
+          logger.error('Join modal opened without a pending engagement', {
+            error,
+          });
+          return null;
+        }
+      };
+
+      const openJoinModal = (action: EngagementAction) => async () => {
+        const phaseId = await resolvePhaseId();
         const params = new URLSearchParams(window.location.search);
-        params.set('join', '1');
+        params.set('join', action);
+        if (phaseId) {
+          const serialized = serializePendingEngagement({
+            action,
+            profileId: proposal.profileId,
+            phaseId,
+          });
+          params.set(PENDING_ENGAGEMENT_PARAM, serialized);
+          savePendingEngagementProof(serialized, pathname);
+        }
         router.push(`${pathname}?${params.toString()}`);
       };
 
       return {
         isLiked: false,
         isFollowed: false,
-        onLike: openJoinModal,
-        onFollow: openJoinModal,
+        onLike: () => void openJoinModal('like')(),
+        onFollow: () => void openJoinModal('follow')(),
       };
     }
     return undefined;
