@@ -40,7 +40,11 @@ export const proposalLocationWith = {
  * coordinates. Shared by both pin reads so the `Proposal` shape cannot drift.
  */
 export const projectProposalLocation = <
-  TAuthor extends { name: string | null; profileUsers: AuthorProfileUsers },
+  TAuthor extends {
+    id: string;
+    name: string | null;
+    profileUsers: AuthorProfileUsers;
+  },
   TProfile,
 >(
   row: {

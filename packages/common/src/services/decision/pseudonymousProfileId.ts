@@ -16,3 +16,33 @@ export const pseudonymousProfileId = (
     hex.slice(20, 32),
   ].join('-');
 };
+
+const REDACTED_PROFILE_FIELDS = {
+  slug: '',
+  city: null,
+  state: null,
+  bio: null,
+  mission: null,
+  email: null,
+  website: null,
+  avatarImage: null,
+  headerImage: null,
+  individual: null,
+} as const;
+
+export const toPseudonymousProfile = <P extends { id: string }>(
+  profile: P,
+  {
+    scopeProfileId,
+    participantNumber,
+    keepId,
+  }: { scopeProfileId: string; participantNumber: number; keepId: boolean },
+) => ({
+  ...profile,
+  ...REDACTED_PROFILE_FIELDS,
+  name: '',
+  id: keepId
+    ? profile.id
+    : pseudonymousProfileId(scopeProfileId, participantNumber),
+  participantNumber,
+});
