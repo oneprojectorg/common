@@ -142,7 +142,9 @@ export async function assertCategoryDevelopAccess({
     }
 
     const targetReviewerProfileId = reviewerProfileId
-      ? await resolveShownProfileId(instance.profileId, reviewerProfileId)
+      ? await resolveShownProfileId(instance.profileId, reviewerProfileId, {
+          viewerAuthUserId: user.id,
+        })
       : null;
     if (reviewerProfileId && !targetReviewerProfileId) {
       throw new ValidationError('Unknown reviewer');

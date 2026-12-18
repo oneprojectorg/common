@@ -9,6 +9,7 @@ import {
   sql,
 } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
+import { z } from 'zod';
 
 import {
   pseudonymousProfileId,
@@ -77,11 +78,13 @@ export async function getReviewerRedactor(
 export async function resolveShownProfileIds(
   scopeProfileId: string | null,
   shownIds: string[],
+  { viewerAuthUserId }: { viewerAuthUserId?: string } = {},
 ): Promise<Map<string, string>> {
+  const validIds = shownIds.filter((id) => z.uuid().safeParse(id).success);
   if (!scopeProfileId) {
-    return new Map(shownIds.map((id) => [id, id]));
+    return new Map(validIds.map((id) => [id, id]));
   }
-  if (shownIds.length === 0) {
+  if (validIds.length === 0) {
     return new Map();
   }
 
@@ -89,6 +92,7 @@ export async function resolveShownProfileIds(
     .select({
       number: processPseudonyms.number,
       profileId: users.profileId,
+      authUserId: processPseudonyms.authUserId,
     })
     .from(processPseudonyms)
     .innerJoin(users, eq(users.authUserId, processPseudonyms.authUserId))
@@ -97,32 +101,34 @@ export async function resolveShownProfileIds(
         eq(processPseudonyms.profileId, scopeProfileId),
         eq(processPseudonyms.isAnonymous, true),
         or(
-          inArray(users.profileId, shownIds),
+          inArray(users.profileId, validIds),
           inArray(
             pseudonymousProfileIdSql(scopeProfileId, processPseudonyms.number),
-            shownIds,
+            validIds,
           ),
         ),
       ),
     );
 
   const realByShownId = new Map<string, string>();
-  const anonymousProfileIds = new Set<string>();
+  const hiddenProfileIds = new Set<string>();
   for (const row of rows) {
     if (row.profileId) {
       realByShownId.set(
         pseudonymousProfileId(scopeProfileId, row.number),
         row.profileId,
       );
-      anonymousProfileIds.add(row.profileId);
+      if (row.authUserId !== viewerAuthUserId) {
+        hiddenProfileIds.add(row.profileId);
+      }
     }
   }
 
   const resolved = new Map<string, string>();
-  for (const shownId of shownIds) {
+  for (const shownId of validIds) {
     const realId =
       realByShownId.get(shownId) ??
-      (anonymousProfileIds.has(shownId) ? undefined : shownId);
+      (hiddenProfileIds.has(shownId) ? undefined : shownId);
     if (realId) {
       resolved.set(shownId, realId);
     }
@@ -133,8 +139,13 @@ export async function resolveShownProfileIds(
 export async function resolveShownProfileId(
   scopeProfileId: string | null,
   shownId: string,
+  options: { viewerAuthUserId?: string } = {},
 ): Promise<string | null> {
-  const resolved = await resolveShownProfileIds(scopeProfileId, [shownId]);
+  const resolved = await resolveShownProfileIds(
+    scopeProfileId,
+    [shownId],
+    options,
+  );
   return resolved.get(shownId) ?? null;
 }
 

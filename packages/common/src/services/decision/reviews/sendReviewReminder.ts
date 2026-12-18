@@ -44,9 +44,11 @@ export async function sendReviewReminder({
     );
   }
 
-  const resolved = await resolveShownProfileIds(instance.profileId, [
-    ...new Set(reviewerProfileIds),
-  ]);
+  const resolved = await resolveShownProfileIds(
+    instance.profileId,
+    [...new Set(reviewerProfileIds)],
+    { viewerAuthUserId: user.id },
+  );
   const uniqueReviewerProfileIds = [...new Set(resolved.values())];
   const batchId = randomUUID();
 

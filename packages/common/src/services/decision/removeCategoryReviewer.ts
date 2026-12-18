@@ -32,6 +32,7 @@ export async function removeCategoryReviewer({
   const reviewerProfileId = await resolveShownProfileId(
     instance.profileId,
     shownReviewerProfileId,
+    { viewerAuthUserId: user.id },
   );
   if (!reviewerProfileId) {
     return { removed: false };
