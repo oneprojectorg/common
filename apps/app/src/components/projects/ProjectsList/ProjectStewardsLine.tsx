@@ -29,7 +29,7 @@ export const ProjectStewardsLine = ({
   }).formatToParts(stewards.map((steward) => steward.name));
 
   return (
-    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
       <ProfileAvatar
         name={firstSteward.name}
         src={firstSteward.avatarUrl}

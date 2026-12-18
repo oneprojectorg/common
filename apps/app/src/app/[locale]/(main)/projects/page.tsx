@@ -33,10 +33,10 @@ const ProjectsListingPage = async () => {
   await utils.projects.list.prefetchInfinite(projectsListInput);
 
   return (
-    <ListPageLayout>
+    <ListPageLayout className="px-6 sm:gap-5 sm:px-6 sm:pt-10">
       <div className="flex flex-col gap-2">
-        <Header1 className="text-headline">{t('pageTitle')}</Header1>
-        <p className="text-muted-foreground">{t('pageSubtitle')}</p>
+        <Header1>{t('pageTitle')}</Header1>
+        <p className="max-w-prose text-muted-foreground">{t('pageSubtitle')}</p>
       </div>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <ProjectsList />

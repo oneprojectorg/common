@@ -33,7 +33,7 @@ export const ProjectStatus = ({ status }: { status: ProjectStatus }) => {
 
   return (
     <StatusDot intent={INTENT_BY_STATUS[status]}>
-      <span className="text-sm text-foreground">
+      <span className="text-base text-foreground">
         {t(PROJECT_STATUS_LABEL_KEYS[status])}
       </span>
     </StatusDot>

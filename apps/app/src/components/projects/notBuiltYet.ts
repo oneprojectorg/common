@@ -20,7 +20,7 @@ export const useNotBuiltYet = () => {
   const posthog = usePostHog();
 
   return (action: NotBuiltYetAction) => {
-    toast.info(t('notBuiltYet'));
+    toast(t('notBuiltYet'));
     posthog.capture('project_unbuilt_action_selected', { action });
   };
 };

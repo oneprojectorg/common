@@ -41,10 +41,10 @@ export const ProjectStatusFilter = ({
         }
       }}
     >
-      <SelectTrigger size="sm" aria-label={t('statusFilterLabel')}>
+      <SelectTrigger aria-label={t('statusFilterLabel')}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent size="sm" align="end">
+      <SelectContent align="end">
         {items.map((item) => (
           <SelectItem key={item.value} value={item.value}>
             {item.label}

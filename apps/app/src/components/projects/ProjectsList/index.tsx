@@ -87,7 +87,7 @@ const ProjectsListTabs = () => {
     >
       <ProjectsToolbar
         tabs={
-          <TabsList variant="line" className="max-w-full overflow-x-auto">
+          <TabsList className="w-full overflow-x-auto sm:w-fit">
             {PROJECT_TABS.map((projectTab) => (
               <TabsTrigger key={projectTab} value={projectTab}>
                 {t(TAB_LABEL_KEYS[projectTab])}
@@ -191,8 +191,8 @@ const ProjectsToolbar = ({
   tabs: ReactNode;
   filter: ReactNode;
 }) => (
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b">
-    <div className="border-b sm:border-b-0">{tabs}</div>
+  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    {tabs}
     {filter}
   </div>
 );
@@ -239,11 +239,11 @@ const getLoadMoreStatus = ({
 const ProjectCardSkeleton = () => (
   <div className="flex flex-col overflow-hidden rounded-lg border sm:min-h-34.5 sm:flex-row sm:gap-6">
     <Skeleton className="min-h-30 rounded-none sm:w-51.5" />
-    <div className="flex flex-1 flex-col justify-center gap-2 p-4 sm:px-0 sm:py-6">
+    <div className="flex flex-1 flex-col justify-start gap-2 px-4 pt-4 pb-0 sm:px-0 sm:py-6">
       <Skeleton className="h-6 w-48" />
       <Skeleton className="h-5 w-64" />
     </div>
-    <div className="flex flex-col justify-center gap-2 px-4 pb-4 sm:items-end sm:py-6 sm:ps-0 sm:pe-6">
+    <div className="flex flex-col gap-2 px-4 pt-2 pb-4 sm:items-end sm:py-6 sm:ps-0 sm:pe-6">
       <Skeleton className="h-5 w-24" />
       <Skeleton className="h-5 w-32" />
     </div>
@@ -263,14 +263,8 @@ const ProjectCardsSkeleton = () => (
 const ProjectsListSkeleton = () => (
   <div className="flex flex-col gap-4">
     <ProjectsToolbar
-      tabs={
-        <div className="flex h-12 items-center gap-1">
-          <Skeleton className="mx-3 h-4 w-24" />
-          <Skeleton className="mx-3 h-4 w-20" />
-          <Skeleton className="mx-3 h-4 w-20" />
-        </div>
-      }
-      filter={<Skeleton className="h-8 w-32 rounded-md" />}
+      tabs={<Skeleton className="h-11 w-full rounded-lg sm:w-80" />}
+      filter={<Skeleton className="h-11 w-32 rounded-lg" />}
     />
     <ProjectCardsSkeleton />
   </div>
