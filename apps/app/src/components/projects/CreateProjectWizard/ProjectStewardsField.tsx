@@ -27,8 +27,8 @@ export function ProjectStewardsField({
   const t = useTranslations('projects.createWizard');
 
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
         {stewards.map((steward) => (
           <Item
             key={steward.id}
@@ -48,7 +48,7 @@ export function ProjectStewardsField({
               title={steward.name}
               titleClassName="font-normal"
               description={steward.description}
-              descriptionClassName="text-base text-foreground"
+              descriptionClassName="mt-1.5 text-base text-foreground"
               className="w-full"
             />
           </Item>
