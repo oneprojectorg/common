@@ -92,6 +92,14 @@ export function PhaseWindowCard({
   );
 }
 
+/**
+ * The cards on a phase's edit page hold forms, so they take a roomier inset
+ * than Sense's 16px default: 24px around the edges and between the title and
+ * what's under it.
+ */
+export const PHASE_CARD_CLASS_NAME =
+  'shadow-none [--card-spacing:--spacing(6)]';
+
 export function SettingsCard({
   title,
   titleId,
@@ -104,7 +112,7 @@ export function SettingsCard({
   children: ReactNode;
 }) {
   return (
-    <Card className="shadow-none">
+    <Card className={PHASE_CARD_CLASS_NAME}>
       <CardHeader>
         <CardTitle id={titleId} className="text-label">
           {title}
