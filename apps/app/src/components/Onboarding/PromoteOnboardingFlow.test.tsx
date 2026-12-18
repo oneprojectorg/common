@@ -1,41 +1,61 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import { PromoteOnboardingFlow } from './PromoteOnboardingFlow';
 
-const { decisionLookup } = vi.hoisted(() => ({
-  decisionLookup: { status: 500 },
+const allowsAnonymity = { config: { allowAnonymousParticipation: true } };
+
+const { state, setVisibility, requestedInstanceIds } = vi.hoisted(() => ({
+  state: { status: 200, params: '' },
+  setVisibility: vi.fn(),
+  requestedInstanceIds: [] as string[],
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
-  useSearchParams: () =>
-    new URLSearchParams({ redirect: '/en/decisions/a-decision' }),
+  useSearchParams: () => new URLSearchParams(state.params),
 }));
 
-vi.mock('@op/api/client', () => {
-  const mutation = { useMutation: () => ({ mutateAsync: vi.fn() }) };
-  return {
-    trpc: {
-      useUtils: () => ({}),
-      account: { updateUserProfile: mutation },
-      decision: {
-        setProcessVisibility: mutation,
-        getDecisionBySlug: {
-          useSuspenseQuery: () => {
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => ({}),
+    account: {
+      updateUserProfile: { useMutation: () => ({ mutateAsync: vi.fn() }) },
+    },
+    decision: {
+      setProcessVisibility: {
+        useMutation: () => ({ mutateAsync: setVisibility }),
+      },
+      getDecisionBySlug: {
+        useSuspenseQuery: () => {
+          if (state.status !== 200) {
             throw Object.assign(new Error('Decision lookup failed'), {
-              data: { httpStatus: decisionLookup.status },
+              data: { httpStatus: state.status },
             });
-          },
+          }
+          return [
+            {
+              processInstance: {
+                id: 'instance-from-slug',
+                instanceData: allowsAnonymity,
+              },
+            },
+          ];
+        },
+      },
+      getInstance: {
+        useSuspenseQuery: ({ instanceId }: { instanceId: string }) => {
+          requestedInstanceIds.push(instanceId);
+          return [{ id: instanceId, instanceData: allowsAnonymity }];
         },
       },
     },
-  };
-});
+  },
+}));
 
 vi.mock('@/hooks/useCompleteOnboarding', () => ({
   useCompleteOnboarding: () => vi.fn(),
@@ -60,21 +80,66 @@ vi.mock('../MultiStepForm', () => ({
   },
 }));
 
+const renderFlow = () =>
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <PromoteOnboardingFlow hasHydrated />
+    </NextIntlClientProvider>,
+  );
+
+beforeEach(() => {
+  state.status = 200;
+  state.params = new URLSearchParams({
+    redirect: '/en/decisions/a-decision',
+  }).toString();
+  setVisibility.mockReset();
+  setVisibility.mockResolvedValue({ isAnonymous: true, participantNumber: 1 });
+  requestedInstanceIds.length = 0;
+});
+
 afterEach(cleanup);
 
 describe('PromoteOnboardingFlow', () => {
   it.each([404, 429, 500])(
     'falls back to the personal details step when the decision lookup fails with %i',
     async (status) => {
-      decisionLookup.status = status;
+      state.status = status;
 
-      render(
-        <NextIntlClientProvider locale="en" messages={en}>
-          <PromoteOnboardingFlow hasHydrated />
-        </NextIntlClientProvider>,
-      );
+      renderFlow();
 
       expect(await screen.findByText('personal details step')).toBeTruthy();
+      expect(setVisibility).not.toHaveBeenCalled();
     },
   );
+
+  it('keeps the visitor anonymous in the process as soon as onboarding opens', async () => {
+    renderFlow();
+
+    expect(await screen.findByText('visibility step')).toBeTruthy();
+    await waitFor(() =>
+      expect(setVisibility).toHaveBeenCalledWith({
+        processInstanceId: 'instance-from-slug',
+        isAnonymous: true,
+      }),
+    );
+  });
+
+  it('reads the decision from the decision parameter before the redirect path', async () => {
+    const instanceId = '3f6b8f6e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+    state.params = new URLSearchParams({
+      decision: instanceId,
+      redirect: '/en/somewhere-else',
+    }).toString();
+
+    renderFlow();
+
+    expect(await screen.findByText('visibility step')).toBeTruthy();
+    expect(requestedInstanceIds).toContain(instanceId);
+    await waitFor(() =>
+      expect(setVisibility).toHaveBeenCalledWith({
+        processInstanceId: instanceId,
+        isAnonymous: true,
+      }),
+    );
+  });
 });
