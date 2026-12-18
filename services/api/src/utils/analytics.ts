@@ -1,7 +1,7 @@
 import {
   trackEventWithContext,
   trackFundingToggle as trackFundingToggleOriginal,
-  trackProcessVisibilityChanged as trackProcessVisibilityChangedOriginal,
+  trackProcessVisibilitySaved as trackProcessVisibilitySavedOriginal,
   trackImageUpload as trackImageUploadOriginal,
   trackManualSelectionSubmitted as trackManualSelectionSubmittedOriginal,
   trackManualTransitionConfirmed as trackManualTransitionConfirmedOriginal,
@@ -181,7 +181,7 @@ export const trackEvent = (
   return trackEventWithContext(ctx.user.id, event, properties);
 };
 
-export const trackProcessVisibilityChanged = ({
+export const trackProcessVisibilitySaved = ({
   ctx,
   processInstanceId,
   isAnonymous,
@@ -190,7 +190,7 @@ export const trackProcessVisibilityChanged = ({
   processInstanceId: string;
   isAnonymous: boolean;
 }) =>
-  trackProcessVisibilityChangedOriginal({
+  trackProcessVisibilitySavedOriginal({
     userId: ctx.user.id,
     processInstanceId,
     isAnonymous,

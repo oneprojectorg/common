@@ -287,7 +287,7 @@ export async function trackProcessViewed(
   );
 }
 
-export async function trackProcessVisibilityChanged({
+export async function trackProcessVisibilitySaved({
   userId,
   processInstanceId,
   isAnonymous,
@@ -298,7 +298,7 @@ export async function trackProcessVisibilityChanged({
 }): Promise<void> {
   await trackEventWithContext(
     userId,
-    'process_visibility_changed',
+    'process_visibility_saved',
     getDecisionCommonProperties({
       decisionInstanceId: processInstanceId,
       additionalProps: { is_anonymous: isAnonymous },
