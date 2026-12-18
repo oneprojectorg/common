@@ -1,19 +1,10 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import { TestProfileUserDataManager, asAuthUser } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { EntityType, authUsers } from '@op/db/schema';
-import type { User } from '@op/supabase/lib';
 import { describe, expect, it } from 'vitest';
 
 import { listProfiles } from './listProfiles';
 import { updateUserProfile } from './updateUserProfile';
-
-const asAuthUser = (authUserId: string): User => ({
-  id: authUserId,
-  app_metadata: {},
-  user_metadata: {},
-  aud: 'authenticated',
-  created_at: new Date().toISOString(),
-});
 
 const markUnclaimed = async (authUserId: string) => {
   await db
