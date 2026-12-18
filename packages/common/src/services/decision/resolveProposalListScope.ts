@@ -206,6 +206,15 @@ export const resolveProposalListScope = async ({
     throw new UnauthorizedError('You can only view your own likes');
   }
 
+  // An author can be anonymous in a process, so filtering by another person's
+  // profile would show which pseudonymous proposals are theirs.
+  if (
+    input.submittedByProfileId &&
+    currentProfileId !== input.submittedByProfileId
+  ) {
+    throw new UnauthorizedError('You can only filter by your own proposals');
+  }
+
   // Caller's own grants unioned with public (GLOBAL_USER_PUBLIC) grants — used
   // for the draft subquery below.
   // INVARIANT: public grants must only be placed on the process/decision

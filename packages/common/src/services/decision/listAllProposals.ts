@@ -116,6 +116,13 @@ export const listAllProposals = async ({
     throw new UnauthorizedError('You can only view your own likes');
   }
 
+  if (
+    input.submittedByProfileId &&
+    currentProfileId !== input.submittedByProfileId
+  ) {
+    throw new UnauthorizedError('You can only filter by your own proposals');
+  }
+
   // Ballots are private — a caller may only request their own.
   let votedProposalIds: string[] | undefined;
   let rankedBallotIds: string[] | undefined;
@@ -236,6 +243,7 @@ export const listAllProposals = async ({
   ] = await Promise.all([
     getProposalRelationshipData({ profileIds, currentProfileId }),
     getProcessPseudonymIndex({
+      viewerAuthUserId: user?.id,
       instanceProfileId: instance.profileId,
       authors: pageItems.map((proposal) => proposal.submittedBy),
     }),

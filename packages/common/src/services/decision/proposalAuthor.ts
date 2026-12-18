@@ -1,3 +1,5 @@
+import { pseudonymousProfileId } from './pseudonymousProfileId';
+
 /**
  * Column picks for the `submittedBy`/`profile` relations on list rows. Wide
  * because the legacy results encoder (`baseProfileEncoder`) needs the whole
@@ -42,7 +44,10 @@ export type AuthorProfileUsers =
   | null
   | undefined;
 
-export type AuthorPseudonymIndex = ReadonlyMap<string, number>;
+export interface AuthorPseudonymIndex extends ReadonlyMap<string, number> {
+  readonly instanceProfileId?: string | null;
+  readonly viewerAuthUserId?: string | null;
+}
 
 export function firstAuthor<T>(author: T | T[] | null | undefined) {
   return Array.isArray(author) ? author[0] : author;
@@ -98,9 +103,23 @@ export function encodeProposalAuthor<
     profileUsers,
     pseudonyms,
   );
+  const isViewer = Boolean(
+    pseudonyms.viewerAuthUserId &&
+    profileUsers?.some(
+      (member) => member.authUserId === pseudonyms.viewerAuthUserId,
+    ),
+  );
   return {
     ...author,
     ...REDACTED_AUTHOR_FIELDS,
+    ...(participantNumber !== null && pseudonyms.instanceProfileId && !isViewer
+      ? {
+          id: pseudonymousProfileId(
+            pseudonyms.instanceProfileId,
+            participantNumber,
+          ),
+        }
+      : {}),
     name: participantNumber === null ? author.name : '',
     isAnonymous: true,
     participantNumber,

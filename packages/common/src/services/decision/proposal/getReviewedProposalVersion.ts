@@ -196,6 +196,7 @@ export async function getReviewedProposalVersion({
       getProposalAttachmentsWithSignedUrls(proposal.id),
 
       getProcessPseudonymIndex({
+        viewerAuthUserId: user?.id,
         instanceProfileId: instance.profileId,
         authors: [proposal.submittedBy],
       }),

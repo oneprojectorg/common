@@ -293,6 +293,7 @@ export const listProposals = async ({
   ] = await Promise.all([
     getProposalRelationshipData({ profileIds, currentProfileId }),
     getProcessPseudonymIndex({
+      viewerAuthUserId: user?.id,
       instanceProfileId: instance.profileId,
       authors: proposalList.map((proposal) => proposal.submittedBy),
     }),

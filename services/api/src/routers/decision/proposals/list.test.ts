@@ -381,14 +381,24 @@ describe.concurrent('listProposals', () => {
         expected: keptProposal.id,
       },
     ];
+    // A caller may filter by their own proposals only, so the admin skips the
+    // case that filters by the member.
     const results = await Promise.all(
       [memberCaller, adminCaller].flatMap((caller) =>
-        cases.map(async ({ input, expected }) => ({
-          expected,
-          ids: (
-            await caller.decision.listProposals({ processInstanceId, ...input })
-          ).items.map((p) => p.id),
-        })),
+        cases
+          .filter(
+            ({ input }) =>
+              caller === memberCaller || !('submittedByProfileId' in input),
+          )
+          .map(async ({ input, expected }) => ({
+            expected,
+            ids: (
+              await caller.decision.listProposals({
+                processInstanceId,
+                ...input,
+              })
+            ).items.map((p) => p.id),
+          })),
       ),
     );
 

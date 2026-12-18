@@ -12,9 +12,11 @@ type AuthorWithMembers = { profileUsers?: AuthorProfileUsers };
 export async function getProcessPseudonymIndex({
   instanceProfileId,
   authors,
+  viewerAuthUserId,
   db = defaultDb,
 }: {
   instanceProfileId: string | null | undefined;
+  viewerAuthUserId?: string | null;
   authors: Array<AuthorWithMembers | AuthorWithMembers[] | null | undefined>;
   db?: DbClient;
 }): Promise<AuthorPseudonymIndex> {
@@ -41,5 +43,8 @@ export async function getProcessPseudonymIndex({
     columns: { authUserId: true, number: true },
   });
 
-  return new Map(rows.map((row) => [row.authUserId, row.number]));
+  return Object.assign(
+    new Map(rows.map((row) => [row.authUserId, row.number])),
+    { instanceProfileId, viewerAuthUserId: viewerAuthUserId ?? null },
+  );
 }

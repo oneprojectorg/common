@@ -144,6 +144,7 @@ export async function listContributingProposals({
     ),
 
     getProcessPseudonymIndex({
+      viewerAuthUserId: user?.id,
       instanceProfileId: instance.profileId,
       authors: rows.map((row) => row.submittedBy),
     }),

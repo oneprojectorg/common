@@ -38,6 +38,7 @@ export async function listProposalRevisionRequests({
   });
 
   const authorPseudonyms = await getProcessPseudonymIndex({
+    viewerAuthUserId: user?.id,
     instanceProfileId: rawProposal.processInstance.profile?.id,
     authors: [rawProposal.submittedBy],
   });

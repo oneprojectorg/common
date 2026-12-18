@@ -180,6 +180,7 @@ export const getProposal = async ({
       getProposalEngagementCounts(proposal.profileId),
 
       getProcessPseudonymIndex({
+        viewerAuthUserId: user?.id,
         instanceProfileId: proposal.processInstance.profileId,
         authors: [proposal.submittedBy],
       }),
