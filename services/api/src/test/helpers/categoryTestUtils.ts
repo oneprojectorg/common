@@ -1,3 +1,8 @@
+import {
+  TEST_PERMISSION_BITS,
+  type TestDecisionsDataManager,
+  grantInstanceRole,
+} from '@op/common/testing';
 import { db, eq, inArray } from '@op/db/client';
 import { processInstances, taxonomies, taxonomyTerms } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
@@ -107,4 +112,27 @@ export async function seedTwoCategories(
       description: `${label} proposals`,
     })),
   };
+}
+
+export async function createEligibleReviewer({
+  testData,
+  organization,
+  instanceProfileIds,
+}: {
+  testData: TestDecisionsDataManager;
+  organization: { id: string };
+  instanceProfileIds: string[];
+}) {
+  const reviewer = await testData.createMemberUser({ organization });
+  for (const instanceProfileId of instanceProfileIds) {
+    await grantInstanceRole({
+      instanceProfileId,
+      authUserId: reviewer.authUserId,
+      email: reviewer.email,
+      roleName: `Reviewer ${reviewer.authUserId}`,
+      decisionsPermission:
+        TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.REVIEW,
+    });
+  }
+  return reviewer;
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
+  createEligibleReviewer,
   injectInstanceCategories,
   seedTwoCategories,
 } from '../../../test/helpers/categoryTestUtils';
@@ -34,8 +35,10 @@ describe.concurrent('categoryReviewers CRUD', () => {
     const { terms, configCategories } = await seedTwoCategories(onTestFinished);
     await injectInstanceCategories(instanceId, configCategories);
 
-    const reviewer = await testData.createMemberUser({
+    const reviewer = await createEligibleReviewer({
+      testData,
       organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
     });
 
     const adminCaller = await createAuthenticatedCaller(setup.userEmail);
@@ -94,8 +97,10 @@ describe.concurrent('categoryReviewers CRUD', () => {
     const { terms, configCategories } = await seedTwoCategories(onTestFinished);
     await injectInstanceCategories(instanceId, configCategories);
 
-    const reviewer = await testData.createMemberUser({
+    const reviewer = await createEligibleReviewer({
+      testData,
       organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
     });
 
     const adminCaller = await createAuthenticatedCaller(setup.userEmail);
@@ -143,8 +148,10 @@ describe.concurrent('categoryReviewers CRUD', () => {
     const { terms, configCategories } = await seedTwoCategories(onTestFinished);
     await injectInstanceCategories(instanceId, configCategories);
 
-    const reviewer = await testData.createMemberUser({
+    const reviewer = await createEligibleReviewer({
+      testData,
       organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
     });
 
     const adminCaller = await createAuthenticatedCaller(setup.userEmail);
@@ -207,8 +214,10 @@ describe.concurrent('categoryReviewers CRUD', () => {
     await injectInstanceCategories(instanceOneId, configCategories);
     await injectInstanceCategories(instanceTwoId, configCategories);
 
-    const reviewer = await testData.createMemberUser({
+    const reviewer = await createEligibleReviewer({
+      testData,
       organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
     });
 
     const adminCaller = await createAuthenticatedCaller(setup.userEmail);
@@ -288,8 +297,10 @@ describe.concurrent('categoryReviewers CRUD', () => {
     const { terms, configCategories } = await seedTwoCategories(onTestFinished);
     await injectInstanceCategories(instanceId, configCategories);
 
-    const reviewer = await testData.createMemberUser({
+    const reviewer = await createEligibleReviewer({
+      testData,
       organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
     });
 
     const adminCaller = await createAuthenticatedCaller(setup.userEmail);
