@@ -9,8 +9,13 @@ import {
   useClaimAccount,
 } from '@/hooks/useClaimAccount';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import {
+  RESEND_COOLDOWN_SECONDS,
+  useResendCooldown,
+} from '@/hooks/useResendCooldown';
 import { useUser } from '@/utils/UserProvider';
 import { getLoginHref } from '@/utils/getLoginHref';
+import { getResendWait } from '@/utils/getResendWait';
 import { isJoinEligible } from '@/utils/isJoinEligible';
 import {
   isValidTypedPhoneNumber,
@@ -168,6 +173,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
   const [token, setToken] = useState<string | undefined>();
   const [otpSent, setOtpSent] = useState(false);
   const [contactError, setContactError] = useState<string | undefined>();
+  const resendCooldown = useResendCooldown();
   const [codeError, setCodeError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -227,6 +233,10 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
             ? getClaimPhoneErrorMessage(result, t)
             : getClaimEmailErrorMessage(result, t),
         );
+        const wait = getResendWait(result)?.retryAfterSeconds;
+        if (wait) {
+          resendCooldown.start(wait);
+        }
         setIsSubmitting(false);
         return;
       }
@@ -234,6 +244,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
         goAfterClaim();
         return;
       }
+      resendCooldown.start(RESEND_COOLDOWN_SECONDS[activeChannel]);
       setOtpSent(true);
       setIsSubmitting(false);
     } catch {
@@ -276,6 +287,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
   };
 
   const goBack = () => {
+    resendCooldown.reset();
     setOtpSent(false);
     setToken(undefined);
     setContactError(undefined);
@@ -289,6 +301,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
   };
 
   const switchChannel = (next: AuthChannel) => {
+    resendCooldown.reset();
     setChannel(next);
     setContactError(undefined);
     setCodeError(undefined);
@@ -390,6 +403,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
             isVerifyDisabled={!isValidOtpLength(token, activeChannel)}
             isLoading={isSubmitting}
             canSwitchChannel={smsEnabled}
+            resendSecondsLeft={resendCooldown.secondsLeft}
             onVerify={() => {
               void submitToken();
             }}

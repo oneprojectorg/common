@@ -12,6 +12,7 @@ import { useTranslations } from '@/lib/i18n';
 import { useAuthPanelStore } from '@/components/AuthPanel';
 
 import { codeFailureMessage } from './phoneAuth/failureMessage';
+import type { PhoneCodeResult } from './phoneAuth/types';
 
 /**
  * The phone half of the login panel.
@@ -47,23 +48,26 @@ export const usePhoneLoginFlow = ({
   const isValid = isValidTypedPhoneNumber(phone);
   const isLoading = phoneLogin.isSending || phoneLogin.isVerifying;
 
-  const requestCode = useCallback(async () => {
+  const requestCode = useCallback(async (): Promise<
+    PhoneCodeResult | undefined
+  > => {
     // The submit button is disabled for a number that does not parse, but a
     // form submit — Enter in the field — reaches here anyway. GoTrue answers
     // 422, which reads as `unavailable`, so a typo would tell someone the
     // feature is down and log their mistake as an error. Do what the disabled
     // button does.
     if (!isValid) {
-      return;
+      return undefined;
     }
 
     setError(undefined);
     const result = await phoneLogin.requestCode(normalized);
     if (result.ok) {
       setPhoneCodeSent(true);
-      return;
+    } else {
+      setError(codeFailureMessage(result.reason, t));
     }
-    setError(codeFailureMessage(result.reason, t));
+    return result;
   }, [isValid, normalized, phoneLogin, setPhoneCodeSent, t]);
 
   /**
@@ -77,7 +81,7 @@ export const usePhoneLoginFlow = ({
     setToken(undefined);
     setError(undefined);
     setCodeError(undefined);
-    await requestCode();
+    return requestCode();
   }, [requestCode, setToken]);
 
   /** Returns to the number field, so a wrong number is correctable. */
