@@ -12,17 +12,18 @@ import {
   getProfileAccessRolesWithOrgFallback,
   getUserSession,
 } from '../access';
+import { assertProfileAccess } from '../assert';
 import { getPhases } from '../decision/instancePhases';
 import { decisionPermission } from '../decision/permissions';
 import { areCommentsAllowed } from '../decision/utils/phaseSettings';
 import { getNetworkMembership } from '../user';
 
 export type PostReadAccess = {
-  /** The proposal behind the gated profile, or null when it is a decision. */
+  /** The proposal behind the gated profile, or null for any other type. */
   proposal: { id: string; processInstanceId: string } | null;
   /**
-   * The profile whose admins moderate these posts — always the decision's own
-   * profile, never a proposal's.
+   * The profile whose admins moderate these posts: the decision's own profile
+   * for a decision or a proposal (never the proposal's), else the profile itself.
    *
    * Moderation authority belongs to the process admins alone. A proposal's
    * owner and co-authors hold `profile: ADMIN` on their *proposal* profile
@@ -108,6 +109,11 @@ export const assertPostReadAccess = async ({
         moderationProfileId,
       };
     }
+
+    // Projects have no private visibility yet: every caller the procedure tier
+    // admits reads the updates. The project's admins moderate them.
+    case EntityType.PROJECT:
+      return { proposal: null, moderationProfileId: profileId };
 
     default:
       throw new UnauthorizedError('You do not have access to these posts');
@@ -357,8 +363,38 @@ export const assertPostWriteAccess = async ({
       await assertOnWalledGarden({ user });
       return;
 
+    case EntityType.PROJECT:
+      await assertProjectPostWriteAccess({
+        user,
+        projectProfileId: rootProfileId,
+        isAnnouncement,
+      });
+      return;
+
     // INDIVIDUAL / USER profiles aren't a supported posting surface yet.
     default:
       throw new UnauthorizedError(WRITE_DENIED);
   }
+};
+
+// An update needs `profile: UPDATE` on the project itself, with no organization
+// fallback. Replies use the same walled-garden gate as org-feed comments.
+const assertProjectPostWriteAccess = async ({
+  user,
+  projectProfileId,
+  isAnnouncement,
+}: {
+  user: AccessUser | undefined;
+  projectProfileId: string;
+  isAnnouncement: boolean;
+}) => {
+  if (isAnnouncement) {
+    await assertProfileAccess({
+      user,
+      profileId: projectProfileId,
+      permissions: { profile: permission.UPDATE },
+    });
+    return;
+  }
+  await assertOnWalledGarden({ user });
 };
