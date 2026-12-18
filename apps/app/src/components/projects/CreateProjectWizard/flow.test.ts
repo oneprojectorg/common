@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  INITIAL_STATE,
+  getCreateProjectValues,
+  getDetailsErrors,
+  progressPercent,
+  wizardReducer,
+} from './flow';
+
+const details = INITIAL_STATE.details;
+
+describe('wizardReducer', () => {
+  it('continues from scratch to the details step', () => {
+    const chosen = wizardReducer(INITIAL_STATE, {
+      type: 'chooseSource',
+      source: 'scratch',
+    });
+
+    expect(wizardReducer(chosen, { type: 'next' }).screen).toBe('details');
+  });
+
+  it('stays on step 1 for a selected proposal', () => {
+    const chosen = wizardReducer(INITIAL_STATE, {
+      type: 'chooseSource',
+      source: 'proposal',
+    });
+
+    expect(wizardReducer(chosen, { type: 'next' }).screen).toBe('source');
+  });
+
+  it('keeps typed values when the person goes back', () => {
+    const edited = wizardReducer(
+      { ...INITIAL_STATE, screen: 'details', source: 'scratch' },
+      { type: 'editDetails', patch: { name: 'Garden' } },
+    );
+    const back = wizardReducer(edited, { type: 'back' });
+
+    expect(back.screen).toBe('source');
+    expect(back.details.name).toBe('Garden');
+  });
+});
+
+describe('progressPercent', () => {
+  it('shows half on step 1 and all on step 2', () => {
+    expect(progressPercent('source')).toBe(50);
+    expect(progressPercent('details')).toBe(100);
+  });
+});
+
+describe('getDetailsErrors', () => {
+  it('requires a name that is not only spaces', () => {
+    expect(getDetailsErrors({ ...details, name: '   ' })).toEqual({
+      name: 'nameRequired',
+    });
+  });
+
+  it('rejects a link that is not a web address', () => {
+    expect(
+      getDetailsErrors({ ...details, name: 'Garden', website: 'example.org' }),
+    ).toEqual({ website: 'websiteInvalid' });
+    expect(
+      getDetailsErrors({
+        ...details,
+        name: 'Garden',
+        website: 'ftp://example.org',
+      }),
+    ).toEqual({ website: 'websiteInvalid' });
+  });
+
+  it('accepts an empty link and an https link', () => {
+    expect(getDetailsErrors({ ...details, name: 'Garden' })).toEqual({});
+    expect(
+      getDetailsErrors({
+        ...details,
+        name: 'Garden',
+        website: 'https://example.org',
+      }),
+    ).toEqual({});
+  });
+});
+
+describe('getCreateProjectValues', () => {
+  it('trims text and leaves out empty optional values', () => {
+    expect(
+      getCreateProjectValues({
+        ...details,
+        name: '  Garden ',
+        description: '  ',
+        website: ' https://example.org ',
+      }),
+    ).toEqual({
+      name: 'Garden',
+      description: undefined,
+      website: 'https://example.org',
+      location: undefined,
+      coverFile: undefined,
+    });
+  });
+});

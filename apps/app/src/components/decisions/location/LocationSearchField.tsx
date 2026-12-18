@@ -42,6 +42,8 @@ interface LocationSearchFieldProps {
    * Columbus places. Omit for an unbiased global search.
    */
   center?: LngLat;
+  /** Translated placeholder. Omit for the proposal location copy. */
+  placeholder?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ interface LocationSearchFieldProps {
 export function LocationSearchField({
   onSelect,
   center,
+  placeholder,
 }: LocationSearchFieldProps) {
   const t = useTranslations();
   const [query, setQuery] = useState('');
@@ -121,7 +124,9 @@ export function LocationSearchField({
           magnifying glass becomes a spinner while a query is in flight so the
           user knows the picker is still working before any results land. */}
       <ComboboxInput
-        placeholder={t('decisions.proposals.locationSearchPlaceholder')}
+        placeholder={
+          placeholder ?? t('decisions.proposals.locationSearchPlaceholder')
+        }
         showTrigger={false}
       >
         <InputGroupAddon align="inline-start">
