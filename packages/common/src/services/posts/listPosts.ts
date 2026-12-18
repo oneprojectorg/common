@@ -32,7 +32,7 @@ import {
   type LikeSummary,
   type ReactionRow,
 } from '../reactions/utils';
-import { redactPostPseudonyms } from './postPseudonyms';
+import { loadPostPseudonyms, redactPostPseudonyms } from './postPseudonyms';
 
 /**
  * SQL filter for post/comment reads: the row carries no active moderation flag,
@@ -253,7 +253,7 @@ export const getItemsWithLikesAndComments = async <T extends { post: any }>({
 
   // Both reads decorate the same page and neither gates the other, so they go
   // out together — every post feed pays this cost once per request.
-  const [flaggedIds, commentCounts] = await Promise.all([
+  const [flaggedIds, commentCounts, pseudonyms] = await Promise.all([
     // Flagged posts only reach enrichment for their author or an admin (the
     // read filters drop them for everyone else), so this decorates exactly the
     // people who should see the "Flagged" indicator.
@@ -273,6 +273,7 @@ export const getItemsWithLikesAndComments = async <T extends { post: any }>({
           )
           .groupBy(posts.parentPostId)
       : [],
+    loadPostPseudonyms(items.map((item) => item.post)),
   ]);
 
   const commentCountMap: Record<string, number> = {};
@@ -302,6 +303,7 @@ export const getItemsWithLikesAndComments = async <T extends { post: any }>({
   const redacted = await redactPostPseudonyms(
     enriched.map((item) => item.post),
     profileId,
+    pseudonyms,
   );
   return enriched.map((item, index) => ({
     ...item,

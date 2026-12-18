@@ -17,6 +17,7 @@ type PostWithIdentities = ScopedPost & {
   profileId?: string | null;
   profile?: { id: string } | null;
   likeUsers?: Array<{ id: string; name: string }>;
+  reactions?: Array<{ profileId: string }> | null;
   childPosts?: PostWithIdentities[] | null;
   parentPost?: PostWithIdentities | null;
 };
@@ -130,23 +131,40 @@ const collectPosts = (
   }
 };
 
-export async function redactPostPseudonyms<T extends PostWithIdentities>(
-  postsToRedact: T[],
-  viewerProfileId: string | undefined,
-): Promise<T[]> {
+export type PostPseudonyms = {
+  scopes: Map<string, string[]>;
+  numbers: Map<string, number>;
+};
+
+export async function loadPostPseudonyms(
+  postsToRead: PostWithIdentities[],
+): Promise<PostPseudonyms> {
   const all: PostWithIdentities[] = [];
-  for (const post of postsToRedact) {
+  for (const post of postsToRead) {
     collectPosts(post, all);
   }
 
   const scopes = await getPostPseudonymScopes(all);
-  const scopeIds = [...scopes.values()].flat();
   const profileIds = all.flatMap((post) => [
     ...(post.profile ? [post.profile.id] : []),
     ...(post.profileId ? [post.profileId] : []),
     ...(post.likeUsers ?? []).map((liker) => liker.id),
+    ...(post.reactions ?? []).map((reaction) => reaction.profileId),
   ]);
-  const numbers = await getPseudonymNumbers(scopeIds, profileIds);
+  const numbers = await getPseudonymNumbers(
+    [...scopes.values()].flat(),
+    profileIds,
+  );
+  return { scopes, numbers };
+}
+
+export async function redactPostPseudonyms<T extends PostWithIdentities>(
+  postsToRedact: T[],
+  viewerProfileId: string | undefined,
+  loaded?: PostPseudonyms,
+): Promise<T[]> {
+  const { scopes, numbers } =
+    loaded ?? (await loadPostPseudonyms(postsToRedact));
 
   const shownId = (
     realId: string,
