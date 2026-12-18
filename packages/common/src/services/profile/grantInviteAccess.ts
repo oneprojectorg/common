@@ -1,8 +1,16 @@
-import type { TransactionType } from '@op/db/client';
-import { type ProfileInvite, profileUserToAccessRoles } from '@op/db/schema';
+import { type TransactionType, eq } from '@op/db/client';
+import {
+  type ProfileInvite,
+  accessZones,
+  profileUserPermissionsOnAccessZones,
+  profileUserToAccessRoles,
+} from '@op/db/schema';
 import { logger } from '@op/logging';
 
-import { profileUserPermissionsSchema } from '../access/schemas/profileUserPermissions';
+import {
+  type ProfileUserPermissions,
+  profileUserPermissionsSchema,
+} from '../access/schemas/profileUserPermissions';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 
 /**
@@ -15,10 +23,12 @@ export const grantInviteAccess = async ({
   tx,
   profileUserId,
   invite,
+  keepHeldPermissions = false,
 }: {
   tx: TransactionType;
   profileUserId: string;
   invite: Pick<ProfileInvite, 'accessRoleId' | 'metadata'>;
+  keepHeldPermissions?: boolean;
 }): Promise<void> => {
   if (invite.accessRoleId) {
     await tx.insert(profileUserToAccessRoles).values({
@@ -45,6 +55,42 @@ export const grantInviteAccess = async ({
   await setProfileUserPermissions({
     tx,
     profileUserId,
-    permissions: permissions.data,
+    permissions: keepHeldPermissions
+      ? withHeldPermissions(
+          permissions.data,
+          await getHeldPermissions(tx, profileUserId),
+        )
+      : permissions.data,
   });
 };
+
+async function getHeldPermissions(
+  tx: TransactionType,
+  profileUserId: string,
+): Promise<ProfileUserPermissions> {
+  const rows = await tx
+    .select({
+      zone: accessZones.name,
+      permission: profileUserPermissionsOnAccessZones.permission,
+    })
+    .from(profileUserPermissionsOnAccessZones)
+    .innerJoin(
+      accessZones,
+      eq(accessZones.id, profileUserPermissionsOnAccessZones.accessZoneId),
+    )
+    .where(
+      eq(profileUserPermissionsOnAccessZones.profileUserId, profileUserId),
+    );
+  return Object.fromEntries(rows.map((row) => [row.zone, row.permission]));
+}
+
+function withHeldPermissions(
+  invited: ProfileUserPermissions,
+  held: ProfileUserPermissions,
+): ProfileUserPermissions {
+  const merged: ProfileUserPermissions = { ...held };
+  for (const [zone, bits] of Object.entries(invited)) {
+    merged[zone] = (merged[zone] ?? 0) | bits;
+  }
+  return merged;
+}
