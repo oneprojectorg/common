@@ -1,5 +1,6 @@
 'use client';
 
+import { getRefusedSendMessage } from '@/utils/getResendWait';
 import { trpc } from '@op/api/client';
 import {
   isSafeRedirectPath,
@@ -60,6 +61,10 @@ export function getClaimEmailErrorMessage(
   if (result.alreadySignedIn) {
     return t('onboarding.alreadySignedInError');
   }
+  const refusal = getRefusedSendMessage(result, t);
+  if (refusal) {
+    return refusal;
+  }
   // One generic message for every failure, so the reply never confirms that
   // an address already has an account. `email_exists` is expected, not an
   // error worth logging; the others keep the code findable without logging
@@ -77,6 +82,10 @@ export function getClaimPhoneErrorMessage(
 ): string {
   if (result.alreadySignedIn) {
     return t('onboarding.alreadySignedInError');
+  }
+  const refusal = getRefusedSendMessage(result, t);
+  if (refusal) {
+    return refusal;
   }
   // Same reasoning as getClaimEmailErrorMessage: a taken number gets the
   // generic message, and the raw message can echo the number back.

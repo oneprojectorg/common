@@ -1,5 +1,7 @@
 import { getRetryAfterSeconds } from '@op/common/client';
 
+import type { TranslateFn } from '@/lib/i18n/routing';
+
 export interface ResendWait {
   retryAfterSeconds?: number;
 }
@@ -46,6 +48,20 @@ export const getResendWait = (error: unknown): ResendWait | null => {
         : undefined,
   };
 };
+
+/** Copy for a send refused for timing, or `undefined` for any other failure. */
+export function getRefusedSendMessage(
+  failure: unknown,
+  t: TranslateFn,
+): string | undefined {
+  const refusal = getResendWait(failure);
+  if (!refusal) {
+    return undefined;
+  }
+  return refusal.retryAfterSeconds
+    ? t('auth.resendTooSoonError')
+    : t('auth.codeSendLimitError');
+}
 
 const isObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null;

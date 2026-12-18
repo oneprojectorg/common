@@ -324,24 +324,37 @@ describe('AuthContactFields', () => {
 const renderCodeStepActions = ({
   canSwitchChannel,
   isLoading = false,
+  resendSecondsLeft = 0,
+  onResend = vi.fn(),
   onBack = vi.fn(),
 }: {
   canSwitchChannel: boolean;
   isLoading?: boolean;
+  resendSecondsLeft?: number;
+  onResend?: () => void;
   onBack?: () => void;
-}) =>
-  render(
+}) => {
+  const actions = (secondsLeft: number) => (
     <NextIntlClientProvider locale="en" messages={messages}>
       <AuthCodeStepActions
         isVerifyDisabled={false}
         isLoading={isLoading}
         canSwitchChannel={canSwitchChannel}
+        resendSecondsLeft={secondsLeft}
         onVerify={vi.fn()}
-        onResend={vi.fn()}
+        onResend={onResend}
         onBack={onBack}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
+  const result = render(actions(resendSecondsLeft));
+
+  return {
+    ...result,
+    setResendSecondsLeft: (secondsLeft: number) =>
+      result.rerender(actions(secondsLeft)),
+  };
+};
 
 describe('AuthCodeStepActions', () => {
   afterEach(() => {
@@ -395,5 +408,57 @@ describe('AuthCodeStepActions', () => {
         name: 'Use a different phone number or email',
       }).disabled,
     ).toBe(true);
+  });
+
+  it('given a code was just sent, then resend counts down, keeps its name and focus, and ignores presses', async () => {
+    const onResend = vi.fn();
+    renderCodeStepActions({
+      canSwitchChannel: false,
+      resendSecondsLeft: 42,
+      onResend,
+    });
+
+    const resend = screen.getByRole('button', { name: 'Resend code' });
+    expect(resend.textContent).toBe('Resend code in 0:42');
+    expect(resend.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      document.getElementById(resend.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe('You can ask for a new code in a few seconds.');
+
+    resend.focus();
+    expect(document.activeElement).toBe(resend);
+
+    await userEvent.click(resend);
+    expect(onResend).not.toHaveBeenCalled();
+  });
+
+  it('given the countdown ends, then resend works again and says so once', async () => {
+    const onResend = vi.fn();
+    const { setResendSecondsLeft } = renderCodeStepActions({
+      canSwitchChannel: false,
+      resendSecondsLeft: 1,
+      onResend,
+    });
+
+    expect(screen.getByRole('status').textContent).toBe('');
+
+    setResendSecondsLeft(0);
+
+    const resend = screen.getByRole('button', { name: 'Resend code' });
+    expect(resend.textContent).toBe('Resend code');
+    expect(resend.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe(
+      'You can ask for a new code now.',
+    );
+
+    await userEvent.click(resend);
+    expect(onResend).toHaveBeenCalledTimes(1);
+  });
+
+  it('given no code has been counted down, then nothing is announced', () => {
+    renderCodeStepActions({ canSwitchChannel: false });
+
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 });

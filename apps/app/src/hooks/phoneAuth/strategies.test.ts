@@ -96,6 +96,27 @@ describe('createSupabaseOtpStrategy', () => {
     });
   });
 
+  it('passes on the wait GoTrue gives for a send throttle', async () => {
+    const strategy = createSupabaseOtpStrategy({
+      supabase: stubClient({
+        signInWithOtp: async () => ({
+          error: {
+            code: 'over_sms_send_rate_limit',
+            status: 429,
+            message:
+              'For security purposes, you can only request this after 42 seconds.',
+          },
+        }),
+      }),
+    });
+
+    await expect(strategy.requestCode(PHONE)).resolves.toMatchObject({
+      ok: false,
+      reason: 'rate_limited',
+      retryAfterSeconds: 42,
+    });
+  });
+
   /**
    * Given Twilio Verify refused the send because the number hit its own
    * attempt cap (code 60203), which GoTrue reports as a generic 422
@@ -115,10 +136,9 @@ describe('createSupabaseOtpStrategy', () => {
       }),
     });
 
-    await expect(strategy.requestCode(PHONE)).resolves.toMatchObject({
-      ok: false,
-      reason: 'rate_limited',
-    });
+    const result = await strategy.requestCode(PHONE);
+    expect(result).toMatchObject({ ok: false, reason: 'rate_limited' });
+    expect(result).not.toHaveProperty('retryAfterSeconds', expect.anything());
   });
 
   /**

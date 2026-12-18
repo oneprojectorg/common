@@ -1,6 +1,10 @@
 'use client';
 
 import type { PhoneVerifyFailure } from '@/hooks/phoneAuth/types';
+import {
+  RESEND_COOLDOWN_SECONDS,
+  useResendCooldown,
+} from '@/hooks/useResendCooldown';
 import { getAuthOtpLength } from '@op/core';
 import { Button } from '@op/sense/Button';
 import {
@@ -25,6 +29,7 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
+import { ResendCodeButton } from '../ResendCodeButton';
 import { type Confirmation, InlineConfirmation } from './InlineConfirmation';
 import { cancelOnEscape } from './cancelOnEscape';
 import {
@@ -56,9 +61,11 @@ interface SignInChannelRowProps {
 
 type EditMode = 'add' | 'change';
 
-type EnterError = ChannelValueError | 'sendFailed' | 'inUse';
+type SendError = 'sendFailed' | 'inUse' | 'tooSoon' | 'sendLimit';
 
-type CodeError = 'incomplete' | 'sendFailed' | 'inUse' | PhoneVerifyFailure;
+type EnterError = ChannelValueError | SendError;
+
+type CodeError = 'incomplete' | SendError | PhoneVerifyFailure;
 
 type Editor =
   | {
@@ -94,6 +101,7 @@ export const SignInChannelRow = ({
   const descriptionId = useId();
 
   const [editor, setEditor] = useState<Editor | null>(null);
+  const resendCooldown = useResendCooldown();
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const confirmationCount = useRef(0);
 
@@ -122,6 +130,7 @@ export const SignInChannelRow = ({
   const editorGeneration = useRef(0);
 
   const close = () => {
+    resendCooldown.reset();
     editorGeneration.current += 1;
     setEditor(null);
     restoreFocus.current = true;
@@ -175,12 +184,20 @@ export const SignInChannelRow = ({
 
   const sendCode = async (
     draft: string,
-  ): Promise<'sent' | 'failed' | 'inUse' | 'applied' | 'appliedStale'> => {
+  ): Promise<'sent' | SendError | 'applied' | 'appliedStale'> => {
     const result = await onRequestCode({ channel, value: draft });
     if (!result.ok) {
-      return result.reason === 'inUse' ? 'inUse' : 'failed';
+      if (result.reason === 'rateLimited') {
+        if (result.retryAfterSeconds) {
+          resendCooldown.start(result.retryAfterSeconds);
+          return 'tooSoon';
+        }
+        return 'sendLimit';
+      }
+      return result.reason === 'inUse' ? 'inUse' : 'sendFailed';
     }
     if (result.needsOtp) {
+      resendCooldown.start(RESEND_COOLDOWN_SECONDS[channel]);
       return 'sent';
     }
     return result.refreshed ? 'applied' : 'appliedStale';
@@ -211,11 +228,8 @@ export const SignInChannelRow = ({
       handleSaved(mode, outcome === 'applied');
       return;
     }
-    if (outcome === 'failed' || outcome === 'inUse') {
-      patchEnterStep({
-        pending: false,
-        error: outcome === 'inUse' ? 'inUse' : 'sendFailed',
-      });
+    if (outcome !== 'sent') {
+      patchEnterStep({ pending: false, error: outcome });
       return;
     }
     if (outcome === 'sent') {
@@ -302,12 +316,8 @@ export const SignInChannelRow = ({
       handleSaved(mode, outcome === 'applied');
       return;
     }
-    if (outcome === 'failed' || outcome === 'inUse') {
-      patchCodeStep({
-        pending: false,
-        resent: false,
-        error: outcome === 'inUse' ? 'inUse' : 'sendFailed',
-      });
+    if (outcome !== 'sent') {
+      patchCodeStep({ pending: false, resent: false, error: outcome });
       return;
     }
     if (outcome === 'sent') {
@@ -394,6 +404,7 @@ export const SignInChannelRow = ({
           onCodeChange={(code) =>
             setEditor({ ...activeEditor, code, error: null })
           }
+          resendSecondsLeft={resendCooldown.secondsLeft}
           onResend={resendCode}
           onSubmit={submitCode}
           onCancel={close}
@@ -426,6 +437,11 @@ const isolateValue = (chunks: ReactNode) => (
 
 const useChannelCopy = (channel: SignInChannel) => {
   const t = useTranslations('settings');
+  const tAuth = useTranslations('auth');
+  const refusalErrors = {
+    tooSoon: tAuth('resendTooSoonError'),
+    sendLimit: tAuth('codeSendLimitError'),
+  };
 
   return channel === 'email'
     ? {
@@ -445,6 +461,7 @@ const useChannelCopy = (channel: SignInChannel) => {
           unchanged: t('emailUnchangedError'),
           sendFailed: t('emailCodeNotSentError'),
           inUse: t('emailInUseError'),
+          ...refusalErrors,
         },
       }
     : {
@@ -464,6 +481,7 @@ const useChannelCopy = (channel: SignInChannel) => {
           unchanged: t('phoneUnchangedError'),
           sendFailed: t('phoneCodeNotSentError'),
           inUse: t('phoneInUseError'),
+          ...refusalErrors,
         },
       };
 };
@@ -541,6 +559,7 @@ const EnterCodeStep = ({
   currentValue,
   editor,
   onCodeChange,
+  resendSecondsLeft,
   onResend,
   onSubmit,
   onCancel,
@@ -549,6 +568,7 @@ const EnterCodeStep = ({
   currentValue: string | null;
   editor: Extract<Editor, { step: 'code' }>;
   onCodeChange: (code: string) => void;
+  resendSecondsLeft: number;
   onResend: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
@@ -583,6 +603,8 @@ const EnterCodeStep = ({
     unknown: t('codeCheckFailedError'),
     sendFailed: copy.errors.sendFailed,
     inUse: copy.errors.inUse,
+    tooSoon: copy.errors.tooSoon,
+    sendLimit: copy.errors.sendLimit,
   };
 
   const codeLength = getAuthOtpLength(channel);
@@ -634,16 +656,16 @@ const EnterCodeStep = ({
         {editor.forCurrentEmail ? null : (
           <FieldDescription>
             {t('resendPrompt')}{' '}
-            <Button
+            <ResendCodeButton
               type="button"
               variant="link"
               size="inline"
               className="text-sm"
+              label={t('resendCodeAction')}
+              secondsLeft={resendSecondsLeft}
               disabled={editor.pending}
               onClick={onResend}
-            >
-              {t('resendCodeAction')}
-            </Button>{' '}
+            />{' '}
             <span aria-live="polite">
               {editor.resent ? t('codeResent') : ''}
             </span>

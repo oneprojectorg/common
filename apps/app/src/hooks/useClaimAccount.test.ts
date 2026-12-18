@@ -39,12 +39,39 @@ describe('getClaimEmailErrorMessage', () => {
       t,
     );
     const other = getClaimEmailErrorMessage(
-      { ok: false, code: 'over_email_send_rate_limit' },
+      { ok: false, code: 'unexpected_failure' },
       t,
     );
 
     expect(taken).toBe(other);
     expect(taken).toBe(t('onboarding.emailCodeNotSentError'));
     expect(taken).not.toMatch(/exists/i);
+  });
+
+  it('given the send was refused for timing, then the message asks to wait', () => {
+    expect(
+      getClaimEmailErrorMessage(
+        {
+          ok: false,
+          code: 'over_email_send_rate_limit',
+          message:
+            'For security purposes, you can only request this after 9 seconds.',
+        },
+        t,
+      ),
+    ).toBe(t('auth.resendTooSoonError'));
+  });
+
+  it('given the hourly cap was hit, then the message says to try later', () => {
+    expect(
+      getClaimEmailErrorMessage(
+        {
+          ok: false,
+          code: 'over_email_send_rate_limit',
+          message: 'email rate limit exceeded',
+        },
+        t,
+      ),
+    ).toBe(t('auth.codeSendLimitError'));
   });
 });

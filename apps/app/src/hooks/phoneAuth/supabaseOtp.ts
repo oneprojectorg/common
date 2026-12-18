@@ -1,3 +1,4 @@
+import { getResendWait } from '@/utils/getResendWait';
 import {
   findTwilioSids,
   fingerprintTwilioSid,
@@ -120,6 +121,7 @@ export const createSupabaseOtpStrategy = ({
             ? 'unavailable'
             : 'unknown',
       diagnostic,
+      retryAfterSeconds: getResendWait(error)?.retryAfterSeconds,
     };
   },
 

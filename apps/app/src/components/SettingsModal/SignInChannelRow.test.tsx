@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import messages from '../../lib/i18n/dictionaries/en.json';
 import { SignInChannelRow } from './SignInChannelRow';
@@ -322,13 +322,24 @@ describe('SignInChannelRow', () => {
     expect(screen.getByLabelText(/current address/i)).toBeTruthy();
   });
 
-  it('requests a new code on resend', async () => {
+  it('requests a new code on resend once the countdown ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { onRequestCode, user } = renderRow();
 
     await startAdd(user);
-    await user.click(
-      await screen.findByRole('button', { name: 'Resend code' }),
-    );
+    const resend = await screen.findByRole('button', { name: 'Resend code' });
+    expect(resend.textContent).toBe('Resend code in 0:30');
+
+    await user.click(resend);
+    expect(onRequestCode).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    await user.click(resend);
 
     expect(onRequestCode).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('Code sent again.')).toBeTruthy();
