@@ -81,23 +81,24 @@ jobs:
       - name: Build E2E
         run: pnpm build:e2e
 
-      - name: Upload app build
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-build
-          path: apps/app/.next/
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 1
+      - parallel:
+          - name: Upload app build
+            uses: actions/upload-artifact@v4
+            with:
+              name: app-build
+              path: apps/app/.next/
+              if-no-files-found: error
+              include-hidden-files: true
+              retention-days: 1
 
-      - name: Upload api build
-        uses: actions/upload-artifact@v4
-        with:
-          name: api-build
-          path: apps/api/.next/
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 1
+          - name: Upload api build
+            uses: actions/upload-artifact@v4
+            with:
+              name: api-build
+              path: apps/api/.next/
+              if-no-files-found: error
+              include-hidden-files: true
+              retention-days: 1
 
   # ── Test shards: download builds, start production servers, run tests ──
   e2e:
@@ -176,6 +177,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The browser install runs in the background while Supabase starts and
+      # the builds download; the servers and tests wait for it below.
+      - name: Get Playwright version
+        id: playwright-version
+        run: |
+          PLAYWRIGHT_VERSION=$(pnpm -C ./tests/e2e exec playwright --version | head -n1 | awk '{print $2}')
+          echo "version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright browsers
+        id: playwright-browsers
+        background: true
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm -C ./tests/e2e exec playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        id: playwright-deps
+        background: true
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm -C ./tests/e2e exec playwright install-deps chromium
+
       # Start Supabase before the build artifacts land, so no downloaded file
       # can stand in for the CLI it runs (CodeQL: artifact poisoning).
       - name: Use E2E Supabase config
@@ -210,44 +238,31 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE=${SECRET_KEY}"
           } >> "$GITHUB_ENV"
 
+      # Downloads start only after Supabase has, per the note above. Migrations
+      # and the seed need only the database, so they run while these finish.
       - name: Download app build
+        id: download-app
+        background: true
         uses: actions/download-artifact@v4
         with:
           name: app-build
           path: apps/app/.next/
 
       - name: Download api build
+        id: download-api
+        background: true
         uses: actions/download-artifact@v4
         with:
           name: api-build
           path: apps/api/.next/
-
-      - name: Get Playwright version
-        id: playwright-version
-        run: |
-          PLAYWRIGHT_VERSION=$(pnpm -C ./tests/e2e exec playwright --version | head -n1 | awk '{print $2}')
-          echo "version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm -C ./tests/e2e exec playwright install --with-deps chromium
-
-      - name: Install Playwright system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm -C ./tests/e2e exec playwright install-deps chromium
 
       - name: Run database migrations
         run: pnpm w:db migrate:e2e
 
       - name: Seed test database
         run: pnpm w:db seed:e2e
+
+      - wait-all:
 
       - name: Start E2E servers
         run: pnpm start:e2e &
@@ -399,6 +414,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The browser install runs in the background while Supabase starts and
+      # the builds download; the servers and tests wait for it below.
+      - name: Get Playwright version
+        id: playwright-version
+        run: |
+          PLAYWRIGHT_VERSION=$(pnpm -C ./tests/e2e exec playwright --version | head -n1 | awk '{print $2}')
+          echo "version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright browsers
+        id: playwright-browsers
+        background: true
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm -C ./tests/e2e exec playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        id: playwright-deps
+        background: true
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm -C ./tests/e2e exec playwright install-deps chromium
+
       # Start Supabase before the build artifacts land, so no downloaded file
       # can stand in for the CLI it runs (CodeQL: artifact poisoning).
       - name: Use E2E Supabase config
@@ -433,44 +475,31 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE=${SECRET_KEY}"
           } >> "$GITHUB_ENV"
 
+      # Downloads start only after Supabase has, per the note above. Migrations
+      # and the seed need only the database, so they run while these finish.
       - name: Download app build
+        id: download-app
+        background: true
         uses: actions/download-artifact@v4
         with:
           name: app-build
           path: apps/app/.next/
 
       - name: Download api build
+        id: download-api
+        background: true
         uses: actions/download-artifact@v4
         with:
           name: api-build
           path: apps/api/.next/
-
-      - name: Get Playwright version
-        id: playwright-version
-        run: |
-          PLAYWRIGHT_VERSION=$(pnpm -C ./tests/e2e exec playwright --version | head -n1 | awk '{print $2}')
-          echo "version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm -C ./tests/e2e exec playwright install --with-deps chromium
-
-      - name: Install Playwright system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm -C ./tests/e2e exec playwright install-deps chromium
 
       - name: Run database migrations
         run: pnpm w:db migrate:e2e
 
       - name: Seed test database
         run: pnpm w:db seed:e2e
+
+      - wait-all:
 
       - name: Start E2E servers
         run: pnpm start:e2e &
