@@ -99,8 +99,8 @@ export const Channels = {
   /**
    * Channel for a profile's membership — the per-role member list
    * (profile.users.listUsers) and role member counts (profile.listRoles).
-   * Subscribed to by both queries, broadcast to by membership mutations
-   * (e.g. removeUser).
+   * Subscribed to by both queries and by projects.get (its `access`),
+   * broadcast to by membership mutations (e.g. removeUser).
    */
   profileMembers: (profileId: string) => `profileMembers:${profileId}` as const,
 

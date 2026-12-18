@@ -24,7 +24,7 @@ describe.concurrent('getProject', () => {
 
     expect(result).toEqual({
       ...project,
-      access: { admin: true, update: true, delete: true },
+      access: { update: true, delete: true },
     });
   });
 
@@ -42,11 +42,7 @@ describe.concurrent('getProject', () => {
     const result = await getProject({ slug: project.slug, user: outsider });
 
     expect(result.id).toBe(project.id);
-    expect(result.access).toEqual({
-      admin: false,
-      update: false,
-      delete: false,
-    });
+    expect(result.access).toEqual({ update: false, delete: false });
   });
 
   it('treats a slug that names no project as not found', async ({

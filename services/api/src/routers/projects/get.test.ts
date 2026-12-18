@@ -76,12 +76,8 @@ describe.concurrent('projects.get', () => {
     expect(asCreator).toMatchObject({
       id: project.id,
       slug: project.slug,
-      access: { admin: true, update: true, delete: true },
+      access: { update: true, delete: true },
     });
-    expect(asOutsider.access).toEqual({
-      admin: false,
-      update: false,
-      delete: false,
-    });
+    expect(asOutsider.access).toEqual({ update: false, delete: false });
   });
 });

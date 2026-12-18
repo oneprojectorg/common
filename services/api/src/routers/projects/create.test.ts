@@ -1,4 +1,6 @@
 import { TestProjectsDataManager } from '@op/common/testing';
+import { db } from '@op/db/client';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -95,5 +97,58 @@ describe.concurrent('projects.create', () => {
     await expect(
       caller.projects.create({ name: 'Valid', website: 'http://localhost' }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('ignores a process instance id that the client sends', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const creator = await testData.createUser();
+    const caller = await createAuthenticatedCaller(creator.email ?? '');
+    const input = { name: 'No process', processInstanceId: randomUUID() };
+
+    const project = await caller.projects.create(input);
+    testData.trackProject(project);
+
+    const stored = await db.query.projects.findFirst({
+      where: { id: project.id },
+      columns: { processInstanceId: true },
+    });
+    expect(project.processInstanceId).toBeNull();
+    expect(stored?.processInstanceId).toBeNull();
+  });
+
+  it('rejects a place id that names the fallback row of another profile', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const creator = await testData.createUser();
+    const caller = await createAuthenticatedCaller(creator.email ?? '');
+    const pin = { lat: 1, lng: 2 };
+
+    for (const placeId of [
+      `project-location:${randomUUID()}`,
+      `proposal-location:${randomUUID()}`,
+      'p'.repeat(513),
+    ]) {
+      await expect(
+        caller.projects.create({
+          name: 'Bad place',
+          location: { ...pin, placeId },
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+
+    // 512 characters is the column length, and still a valid place id.
+    const placeId = 'p'.repeat(512);
+    testData.trackPlaceId(placeId);
+    const project = await caller.projects.create({
+      name: 'Long place',
+      location: { ...pin, placeId },
+    });
+    testData.trackProject(project);
+    expect(project.location?.placeId).toBe(placeId);
   });
 });

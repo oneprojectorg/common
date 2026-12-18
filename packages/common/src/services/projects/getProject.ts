@@ -6,8 +6,7 @@ import { type AccessUser, getProfileAccessRoles } from '../access';
 import { type Project, getProjectRow } from './projectRead';
 
 /** What the caller may do on the project. For the UI only, not a gate. */
-export type ProjectAccess = {
-  admin: boolean;
+type ProjectAccess = {
   update: boolean;
   delete: boolean;
 };
@@ -37,7 +36,6 @@ export const getProject = async ({
   return {
     ...project,
     access: {
-      admin: checkPermission({ profile: permission.ADMIN }, roles),
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
     },

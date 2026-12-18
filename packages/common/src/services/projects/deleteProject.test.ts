@@ -22,16 +22,39 @@ describe.concurrent('deleteProject', () => {
       deleteProject({ user: creator, projectId: project.id }),
     ).resolves.toEqual({ id: project.id, profileId: project.profileId });
 
-    const [projectRow, profileRow, locationLink] = await Promise.all([
-      db.query.projects.findFirst({ where: { id: project.id } }),
-      db.query.profiles.findFirst({ where: { id: project.profileId } }),
-      db.query.profilesLocations.findFirst({
-        where: { profileId: project.profileId },
-      }),
-    ]);
+    const [projectRow, profileRow, members, locationLink, locationRow] =
+      await Promise.all([
+        db.query.projects.findFirst({ where: { id: project.id } }),
+        db.query.profiles.findFirst({ where: { id: project.profileId } }),
+        db.query.profileUsers.findMany({
+          where: { profileId: project.profileId },
+        }),
+        db.query.profilesLocations.findFirst({
+          where: { profileId: project.profileId },
+        }),
+        db.query.locations.findFirst({
+          where: { placeId: `project-location:${project.profileId}` },
+        }),
+      ]);
     expect(projectRow).toBeUndefined();
     expect(profileRow).toBeUndefined();
+    expect(members).toEqual([]);
     expect(locationLink).toBeUndefined();
+    expect(locationRow).toBeUndefined();
+  });
+
+  it('denies a member who may only read the project', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const creator = await testData.createUser();
+    const project = await testData.createProject({ user: creator });
+    const reader = await testData.addReadOnlyMember({ project });
+
+    await expect(
+      deleteProject({ user: reader, projectId: project.id }),
+    ).rejects.toThrow(UnauthorizedError);
   });
 
   it('denies a user who is not a member of the project', async ({

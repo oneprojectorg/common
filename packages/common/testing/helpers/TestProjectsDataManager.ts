@@ -1,5 +1,12 @@
 import { db } from '@op/db/client';
-import { locations, profiles, profilesLocations } from '@op/db/schema';
+import {
+  locations,
+  profileUserToAccessRoles,
+  profileUsers,
+  profiles,
+  profilesLocations,
+} from '@op/db/schema';
+import { ROLES } from '@op/db/seedData/accessControl';
 import type { User } from '@op/supabase/lib';
 import { inArray, or } from 'drizzle-orm';
 
@@ -66,6 +73,34 @@ export class TestProjectsDataManager {
     return project;
   }
 
+  /**
+   * Adds a new network user to the project with the global Member role,
+   * which reads the profile and nothing else.
+   */
+  async addReadOnlyMember({ project }: { project: Project }): Promise<User> {
+    const member = await this.createUser();
+
+    const [profileUser] = await db
+      .insert(profileUsers)
+      .values({
+        profileId: project.profileId,
+        authUserId: member.id,
+        email: member.email,
+      })
+      .returning({ id: profileUsers.id });
+
+    if (!profileUser) {
+      throw new Error(`Failed to add a member to project ${project.id}`);
+    }
+
+    await db.insert(profileUserToAccessRoles).values({
+      profileUserId: profileUser.id,
+      accessRoleId: ROLES.MEMBER.id,
+    });
+
+    return member;
+  }
+
   /** Deletes a project that the test made another way (e.g. a tRPC call). */
   trackProject(project: Pick<Project, 'profileId'>): void {
     this.projectProfileIds.push(project.profileId);
@@ -77,31 +112,36 @@ export class TestProjectsDataManager {
   }
 
   private async cleanup(): Promise<void> {
-    if (this.projectProfileIds.length === 0) {
+    const fallbackPlaceIds = this.projectProfileIds.map(projectFallbackPlaceId);
+    const placeIds = [...this.placeIds, ...fallbackPlaceIds];
+
+    if (placeIds.length === 0 && this.projectProfileIds.length === 0) {
       return;
     }
 
-    await db
-      .delete(locations)
-      .where(
-        or(
-          inArray(locations.placeId, [
-            ...this.placeIds,
-            ...this.projectProfileIds.map(projectFallbackPlaceId),
-          ]),
-          inArray(
-            locations.id,
-            db
-              .select({ id: profilesLocations.locationId })
-              .from(profilesLocations)
-              .where(
-                inArray(profilesLocations.profileId, this.projectProfileIds),
-              ),
+    try {
+      await db
+        .delete(locations)
+        .where(
+          or(
+            inArray(locations.placeId, placeIds),
+            inArray(
+              locations.id,
+              db
+                .select({ id: profilesLocations.locationId })
+                .from(profilesLocations)
+                .where(
+                  inArray(profilesLocations.profileId, this.projectProfileIds),
+                ),
+            ),
           ),
-        ),
-      );
-    await db
-      .delete(profiles)
-      .where(inArray(profiles.id, this.projectProfileIds));
+        );
+    } finally {
+      if (this.projectProfileIds.length > 0) {
+        await db
+          .delete(profiles)
+          .where(inArray(profiles.id, this.projectProfileIds));
+      }
+    }
   }
 }

@@ -11,7 +11,12 @@ export const getProjectRouter = router({
     .query(async ({ ctx, input }) => {
       const project = await getProject({ slug: input.slug, user: ctx.user });
 
-      ctx.registerQueryChannels([Channels.project(project.id)]);
+      // Role and membership changes broadcast profileMembers, so `access`
+      // refreshes with them.
+      ctx.registerQueryChannels([
+        Channels.project(project.id),
+        Channels.profileMembers(project.profileId),
+      ]);
 
       return projectWithAccessEncoder.parse(project);
     }),

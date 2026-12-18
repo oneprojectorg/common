@@ -1,11 +1,6 @@
 export { createProject } from './createProject';
 export { deleteProject } from './deleteProject';
-export { getProject, type ProjectAccess } from './getProject';
-export { insertProject } from './insertProject';
+export { getProject } from './getProject';
 export { listProjects } from './listProjects';
-export type {
-  Project,
-  ProjectHeaderImage,
-  ProjectLocation,
-} from './projectRead';
+export type { Project } from './projectRead';
 export { updateProject } from './updateProject';

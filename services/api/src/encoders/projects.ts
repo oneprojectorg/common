@@ -23,11 +23,8 @@ export const projectEncoder = z.object({
   updatedAt: z.string().nullable(),
 });
 
-export type Project = z.infer<typeof projectEncoder>;
-
 /** What the caller may do on the project. For the UI only, not a gate. */
 const projectAccessEncoder = z.object({
-  admin: z.boolean(),
   update: z.boolean(),
   delete: z.boolean(),
 });
@@ -35,8 +32,6 @@ const projectAccessEncoder = z.object({
 export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
 });
-
-export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
 
 export const deletedProjectEncoder = z.object({
   id: z.uuid(),

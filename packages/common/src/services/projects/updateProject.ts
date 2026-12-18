@@ -3,7 +3,7 @@ import { profiles, projects } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { CommonError } from '../../utils';
+import { CommonError, NotFoundError } from '../../utils';
 import { invalidateProfileCaches } from '../profile/invalidateProfileCaches';
 import { syncProfileLocation } from '../profile/syncProfileLocation';
 import { assertProjectAccess } from './projectAuth';
@@ -31,6 +31,17 @@ export const updateProject = async ({
   });
 
   const project = await db.transaction(async (tx) => {
+    // First, so a project deleted after the access check stops the write.
+    const [touched] = await tx
+      .update(projects)
+      .set({ updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` })
+      .where(eq(projects.id, projectId))
+      .returning({ id: projects.id });
+
+    if (!touched) {
+      throw new NotFoundError('Project', projectId);
+    }
+
     if (
       name !== undefined ||
       description !== undefined ||
@@ -50,11 +61,6 @@ export const updateProject = async ({
         fallbackPlaceId: projectFallbackPlaceId(profileId),
       });
     }
-
-    await tx
-      .update(projects)
-      .set({ updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` })
-      .where(eq(projects.id, projectId));
 
     return getProjectRow({ db: tx, where: { id: projectId } });
   });

@@ -1,9 +1,15 @@
+import { TestProjectsDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { projects } from '@op/db/schema';
+import { describe, expect, it } from 'vitest';
+
 import {
   accessTierGatingCell,
   describeAccessTierGating,
   expectFailsAccessTierGate,
   expectPassesAccessTierGate,
 } from '../../test/helpers/gating';
+import { createAuthenticatedCaller } from '../../test/supabase-utils';
 
 describeAccessTierGating('projects.list', {
   noJwt: accessTierGatingCell(
@@ -37,4 +43,48 @@ describeAccessTierGating('projects.list', {
       await expectPassesAccessTierGate(caller.projects.list({}));
     },
   ),
+});
+
+// Later than any project another test makes, so these two lead the list.
+const NEWER = '2998-01-01 00:00:00.000002+00';
+const OLDER = '2998-01-01 00:00:00.000001+00';
+
+describe('projects.list', () => {
+  it('pages through the projects with the cursor it returns', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const creator = await testData.createUser();
+    const older = await testData.createProject({ user: creator });
+    const newer = await testData.createProject({ user: creator });
+    await Promise.all([
+      db
+        .update(projects)
+        .set({ createdAt: OLDER })
+        .where(eq(projects.id, older.id)),
+      db
+        .update(projects)
+        .set({ createdAt: NEWER })
+        .where(eq(projects.id, newer.id)),
+    ]);
+    const caller = await createAuthenticatedCaller(creator.email ?? '');
+
+    const firstPage = await caller.projects.list({ limit: 1 });
+    expect(firstPage.items).toEqual([
+      {
+        ...newer,
+        // Pinning `createdAt` above also moves `updatedAt`.
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    ]);
+    expect(firstPage.next).toEqual(expect.any(String));
+
+    const secondPage = await caller.projects.list({
+      cursor: firstPage.next,
+      limit: 1,
+    });
+    expect(secondPage.items.map((project) => project.id)).toEqual([older.id]);
+  });
 });

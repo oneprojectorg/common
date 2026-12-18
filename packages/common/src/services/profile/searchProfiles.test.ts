@@ -61,7 +61,8 @@ describe.concurrent('searchProfiles', () => {
       }),
     ]);
 
-    const [withoutProjects, withProjects] = await Promise.all([
+    const [withoutTypes, withoutProjects, withProjects] = await Promise.all([
+      searchProfiles({ query: word }),
       searchProfiles({ query: word, types: [EntityType.ORG] }),
       searchProfiles({
         query: word,
@@ -73,6 +74,7 @@ describe.concurrent('searchProfiles', () => {
       groups.flatMap((group) => group.results.map((result) => result.id));
     expect(idsOf(withoutProjects)).toContain(org.id);
     expect(idsOf(withoutProjects)).not.toContain(project.id);
+    expect(idsOf(withoutTypes)).not.toContain(project.id);
     expect(idsOf(withProjects)).toContain(project.id);
   });
 });

@@ -1,13 +1,13 @@
 import type { DbClient } from '@op/db/client';
 
-export type ProjectLocation = {
+type ProjectLocation = {
   placeId: string;
   address: string | null;
   lat: number;
   lng: number;
 };
 
-export type ProjectHeaderImage = {
+type ProjectHeaderImage = {
   id: string;
   name: string | null;
   metadata: unknown;

@@ -95,6 +95,56 @@ describe.concurrent('updateProject', () => {
     expect(updated.location).toEqual(project.location);
   });
 
+  it('clears the website and keeps the other fields on a partial update', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const creator = await testData.createUser();
+    const project = await testData.createProject({
+      user: creator,
+      data: { description: 'Kept.', website: 'https://example.org' },
+    });
+
+    const renamed = await updateProject({
+      user: creator,
+      data: { projectId: project.id, name: 'Only the name' },
+    });
+    expect(renamed).toMatchObject({
+      name: 'Only the name',
+      description: 'Kept.',
+      website: 'https://example.org',
+    });
+    expect(String(renamed.updatedAt) > String(project.updatedAt)).toBe(true);
+
+    const withoutWebsite = await updateProject({
+      user: creator,
+      data: { projectId: project.id, website: null },
+    });
+    expect(withoutWebsite).toMatchObject({
+      name: 'Only the name',
+      description: 'Kept.',
+      website: null,
+    });
+  });
+
+  it('denies a member who may only read the project', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const creator = await testData.createUser();
+    const project = await testData.createProject({ user: creator });
+    const reader = await testData.addReadOnlyMember({ project });
+
+    await expect(
+      updateProject({
+        user: reader,
+        data: { projectId: project.id, name: 'Renamed by a reader' },
+      }),
+    ).rejects.toThrow(UnauthorizedError);
+  });
+
   it('denies a user who is not a member of the project', async ({
     task,
     onTestFinished,

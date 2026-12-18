@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 import { paginationInput } from '../../utils/pagination';
 import { locationValueSchema } from '../decision/proposalDataSchema';
+import {
+  LOCATION_PLACE_ID_MAX_LENGTH,
+  PROJECT_FALLBACK_PLACE_ID_PREFIX,
+  PROPOSAL_FALLBACK_PLACE_ID_PREFIX,
+} from '../profile/locationPlaceIds';
 import { httpUrlSchema } from '../resources/constants';
 
 /** `profiles.name` is `varchar(256)`. */
@@ -24,11 +29,37 @@ const projectWebsiteSchema = z
   .max(PROJECT_WEBSITE_MAX_LENGTH)
   .pipe(httpUrlSchema);
 
+const FALLBACK_PLACE_ID_PREFIXES = [
+  PROJECT_FALLBACK_PLACE_ID_PREFIX,
+  PROPOSAL_FALLBACK_PLACE_ID_PREFIX,
+];
+
+const projectLocationSchema = locationValueSchema
+  .refine(
+    (location) =>
+      location?.placeId == null ||
+      location.placeId.length <= LOCATION_PLACE_ID_MAX_LENGTH,
+    {
+      message: `Must be at most ${LOCATION_PLACE_ID_MAX_LENGTH} characters`,
+      path: ['placeId'],
+    },
+  )
+  .refine(
+    (location) => {
+      const placeId = location?.placeId;
+      return (
+        placeId == null ||
+        !FALLBACK_PLACE_ID_PREFIXES.some((prefix) => placeId.startsWith(prefix))
+      );
+    },
+    { message: 'Must be a geocoded place id', path: ['placeId'] },
+  );
+
 export const createProjectInputSchema = z.object({
   name: projectNameSchema,
   description: projectDescriptionSchema.optional(),
   website: projectWebsiteSchema.optional(),
-  location: locationValueSchema,
+  location: projectLocationSchema,
 });
 
 export type CreateProjectInput = z.infer<typeof createProjectInputSchema>;
@@ -39,7 +70,7 @@ export const updateProjectInputSchema = z.object({
   name: projectNameSchema.optional(),
   description: projectDescriptionSchema.nullable().optional(),
   website: projectWebsiteSchema.nullable().optional(),
-  location: locationValueSchema,
+  location: projectLocationSchema,
 });
 
 export type UpdateProjectInput = z.infer<typeof updateProjectInputSchema>;

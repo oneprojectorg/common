@@ -1,5 +1,6 @@
 import type { DbClient } from '@op/db/client';
 
+import { PROPOSAL_FALLBACK_PLACE_ID_PREFIX } from '../profile/locationPlaceIds';
 import { syncProfileLocation } from '../profile/syncProfileLocation';
 import { normalizeLocation } from './proposalDataSchema';
 
@@ -21,6 +22,6 @@ export async function syncProposalProfileLocation(
     tx,
     profileId: proposalProfileId,
     location: normalizeLocation(proposalData?.location),
-    fallbackPlaceId: `proposal-location:${proposalProfileId}`,
+    fallbackPlaceId: `${PROPOSAL_FALLBACK_PLACE_ID_PREFIX}${proposalProfileId}`,
   });
 }

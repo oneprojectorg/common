@@ -5,6 +5,7 @@ import {
   trackImageUpload,
   trackProjectCreated,
   trackProjectDeleted,
+  trackProjectUpdated,
   trackRelationshipAdded,
   trackUserPost,
 } from './utils';
@@ -221,6 +222,27 @@ describe('project events', () => {
         has_website: false,
       },
     });
+  });
+
+  it('reports an updated project from scratch with no process instance id', async () => {
+    await trackProjectUpdated({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      hasLocation: false,
+      hasWebsite: true,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      event: 'project_updated',
+      properties: {
+        project_id: 'project-1',
+        profile_id: 'profile-1',
+        has_location: false,
+        has_website: true,
+      },
+    });
+    expect(lastEvent()?.properties.process_instance_id).toBeUndefined();
   });
 
   it('reports a deleted project with its ids', async () => {
