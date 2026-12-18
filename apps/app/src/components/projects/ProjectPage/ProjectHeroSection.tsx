@@ -4,7 +4,7 @@ import { Button } from '@op/sense/Button';
 import { Header1 } from '@op/sense/Header';
 import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
 import { useRef, useState } from 'react';
-import { LuCheck, LuMapPin, LuPencil } from 'react-icons/lu';
+import { LuMapPin, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -108,7 +108,6 @@ export const ProjectHeroSection = ({
   return (
     <>
       <ProjectHero
-        project={project}
         coverUrl={coverUrl}
         heading={<Header1>{project.name}</Header1>}
         meta={meta}
@@ -195,12 +194,12 @@ const ProjectHeroEditor = ({
 
   return (
     <ProjectHero
-      project={project}
       coverUrl={coverUrl}
       heading={
         <Header1>
           <ProjectNameField
             value={name}
+            hasCover={Boolean(coverUrl)}
             onChange={setName}
             onDone={handleDone}
             onCancel={handleCancel}
@@ -215,9 +214,7 @@ const ProjectHeroEditor = ({
             aria-busy={update.isPending || undefined}
             onClick={handleDone}
           >
-            <PendingIcon isPending={update.isPending}>
-              <LuCheck aria-hidden data-icon="inline-start" />
-            </PendingIcon>
+            <PendingIcon isPending={update.isPending}>{null}</PendingIcon>
             {tRoot('Done')}
           </Button>
           <PendingStatus
@@ -240,7 +237,7 @@ const ProjectVisibilitySelect = () => {
     // The band sets the photo's light text; the select keeps its own surface.
     <NativeSelect
       size="sm"
-      className="text-foreground"
+      className="-my-1.5 text-foreground"
       value="public"
       aria-label={t('visibilityLabel')}
       onChange={() => showNotBuiltYet('page_visibility')}

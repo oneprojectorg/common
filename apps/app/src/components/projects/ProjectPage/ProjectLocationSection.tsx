@@ -10,7 +10,11 @@ import { useTranslations } from '@/lib/i18n';
 import { LocationSearchField } from '@/components/decisions/location/LocationSearchField';
 
 import { PendingIcon } from './PendingIcon';
-import { ProjectLocationCard, ProjectLocationMap } from './ProjectLocationCard';
+import {
+  ProjectLocationAddress,
+  ProjectLocationCard,
+  ProjectLocationMapCard,
+} from './ProjectLocationCard';
 import { ProjectSideAction, ProjectSideSection } from './ProjectSideSection';
 import type { ProjectEditProps } from './projectEdit';
 import { useEditActionFocus } from './useEditActionFocus';
@@ -134,7 +138,6 @@ const ProjectLocationEditor = ({
       {/* Escape closes the editor, but not while a save runs, and not from
           the search, where Escape closes the list of places. */}
       <div
-        className="flex flex-col gap-4"
         onKeyDown={(event) => {
           const isFromSearch =
             event.target instanceof Node && searchNode?.contains(event.target);
@@ -144,14 +147,19 @@ const ProjectLocationEditor = ({
           }
         }}
       >
-        {location ? (
-          <ProjectLocationMap
-            location={location}
-            action={
+        <ProjectLocationMapCard location={location}>
+          {location ? (
+            <div className="flex items-center gap-2">
+              {location.address ? (
+                <ProjectLocationAddress address={location.address} />
+              ) : (
+                <span className="flex-1" />
+              )}
               <Button
                 ref={removeButtonRef}
                 variant="ghost"
                 size="sm"
+                className="text-muted-foreground"
                 aria-label={
                   location.address
                     ? t('removePlaceLabel', { place: location.address })
@@ -163,31 +171,32 @@ const ProjectLocationEditor = ({
                 <PendingIcon isPending={update.isPending}>{null}</PendingIcon>
                 {tRoot('Remove')}
               </Button>
-            }
-          />
-        ) : null}
+            </div>
+          ) : null}
 
-        {/* The key resets the search after each change of place. */}
-        <div
-          key={location?.placeId ?? 'none'}
-          ref={setSearchNode}
-          className="flex flex-col gap-2"
-        >
-          <FieldLabel id={labelId} htmlFor={inputId}>
-            {location ? t('locationChangeLabel') : t('locationSearchLabel')}
-          </FieldLabel>
-          <LocationSearchField
-            inputId={inputId}
-            labelId={labelId}
-            hintId={hintId}
-            placeholder={t('locationSearchPlaceholder')}
-            onSelect={handleSelect}
-            center={
-              location ? { lng: location.lng, lat: location.lat } : undefined
-            }
-          />
-          <FieldDescription id={hintId}>{t('locationHint')}</FieldDescription>
-        </div>
+          {/* The key resets the search after each change of place. */}
+          <div
+            key={location?.placeId ?? 'none'}
+            ref={setSearchNode}
+            className="flex flex-col gap-2"
+          >
+            <FieldLabel id={labelId} htmlFor={inputId}>
+              {location ? t('locationChangeLabel') : t('locationSearchLabel')}
+            </FieldLabel>
+            <LocationSearchField
+              inputId={inputId}
+              labelId={labelId}
+              hintId={hintId}
+              placeholder={t('locationSearchPlaceholder')}
+              resultLayout="place"
+              onSelect={handleSelect}
+              center={
+                location ? { lng: location.lng, lat: location.lat } : undefined
+              }
+            />
+            <FieldDescription id={hintId}>{t('locationHint')}</FieldDescription>
+          </div>
+        </ProjectLocationMapCard>
       </div>
     </ProjectSideSection>
   );

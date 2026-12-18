@@ -1,5 +1,6 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { Card } from '@op/sense/Card';
+import { cn } from '@op/sense/lib/utils';
 import type { ReactNode } from 'react';
 import { LuMapPin } from 'react-icons/lu';
 
@@ -31,7 +32,11 @@ export const ProjectLocationCard = ({
   return (
     <ProjectSideSection title={t('locationHeading')} action={action}>
       {location ? (
-        <ProjectLocationMap location={location} />
+        <ProjectLocationMapCard location={location}>
+          {location.address ? (
+            <ProjectLocationAddress address={location.address} />
+          ) : null}
+        </ProjectLocationMapCard>
       ) : (
         <ProjectSideCard>
           <p className="text-base text-muted-foreground">
@@ -43,44 +48,53 @@ export const ProjectLocationCard = ({
   );
 };
 
-/** The map of the place and its address. */
-export const ProjectLocationMap = ({
+/**
+ * The card of the Location section: the map of the place, when there is one,
+ * over the body. The same card holds the address in the read view and the
+ * editor in edit mode, so the page does not shift when edit mode opens.
+ */
+export const ProjectLocationMapCard = ({
   location,
-  action,
+  children,
 }: {
-  location: NonNullable<ProjectWithAccess['location']>;
-  /** Shown at the end of the address row, for example a Remove button. */
-  action?: ReactNode;
+  location: ProjectWithAccess['location'];
+  children?: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
   const styleUrl = useMapStyleUrl();
-  const point = { lng: location.lng, lat: location.lat };
 
   return (
     <Card size="sm" className="gap-0 py-0">
-      <MapCanvas
-        styleUrl={styleUrl}
-        center={point}
-        marker={point}
-        ariaLabel={t('locationMapLabel')}
-        className="h-44 sm:h-44"
-      />
-      {location.address || action ? (
-        <div className="flex items-start gap-2 p-6 text-base">
-          {location.address ? (
-            <p className="flex min-w-0 flex-1 items-start gap-2">
-              <LuMapPin
-                aria-hidden
-                className="mt-1 size-4 shrink-0 text-muted-foreground"
-              />
-              <bdi>{location.address}</bdi>
-            </p>
-          ) : (
-            <span className="flex-1" />
+      {location ? (
+        <MapCanvas
+          styleUrl={styleUrl}
+          center={{ lng: location.lng, lat: location.lat }}
+          marker={{ lng: location.lng, lat: location.lat }}
+          ariaLabel={t('locationMapLabel')}
+          className="h-42 sm:h-42"
+        />
+      ) : null}
+      {children ? (
+        <div
+          className={cn(
+            'flex flex-col gap-6 text-base',
+            location ? 'px-6 pt-4 pb-6' : 'p-6',
           )}
-          {action}
+        >
+          {children}
         </div>
       ) : null}
     </Card>
   );
 };
+
+/** The address of the place, after a map pin. */
+export const ProjectLocationAddress = ({ address }: { address: string }) => (
+  <p className="flex min-w-0 flex-1 items-start gap-2">
+    <LuMapPin
+      aria-hidden
+      className="mt-1 size-4 shrink-0 text-muted-foreground"
+    />
+    <bdi>{address}</bdi>
+  </p>
+);

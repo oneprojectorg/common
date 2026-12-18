@@ -9,12 +9,12 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { ProjectRemoveDialog } from './ProjectRemoveDialog';
 import { editableProject } from './projectFixture';
 
-const { deleteProject, push, refresh, toastSuccess, toastError } = vi.hoisted(
+const { deleteProject, push, refresh, toastNeutral, toastError } = vi.hoisted(
   () => ({
     deleteProject: vi.fn(),
     push: vi.fn(),
     refresh: vi.fn(),
-    toastSuccess: vi.fn(),
+    toastNeutral: vi.fn(),
     toastError: vi.fn(),
   }),
 );
@@ -47,7 +47,7 @@ vi.mock('@op/logging/client', () => ({
 }));
 
 vi.mock('@op/sense/Toast', () => ({
-  toast: { success: toastSuccess, error: toastError },
+  toast: Object.assign(toastNeutral, { error: toastError }),
 }));
 
 vi.mock('@/lib/i18n', async (importOriginal) => ({
@@ -94,7 +94,7 @@ describe('ProjectRemoveDialog', () => {
     expect(deleteProject).toHaveBeenCalledWith({
       projectId: editableProject.id,
     });
-    expect(toastSuccess).toHaveBeenCalledWith(
+    expect(toastNeutral).toHaveBeenCalledWith(
       'Project removed',
       expect.anything(),
     );

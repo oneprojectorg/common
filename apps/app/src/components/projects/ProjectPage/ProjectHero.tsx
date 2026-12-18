@@ -1,4 +1,3 @@
-import type { ProjectWithAccess } from '@op/api/encoders';
 import { cn } from '@op/sense/lib/utils';
 import Image from 'next/image';
 import { Fragment, type ReactNode } from 'react';
@@ -18,13 +17,11 @@ interface ProjectHeroMetaItem {
  * and the actions. With a cover photo the band shows it behind a scrim.
  */
 export const ProjectHero = ({
-  project,
   coverUrl,
   heading,
   meta,
   actions,
 }: {
-  project: ProjectWithAccess;
   /** The public URL of the cover photo. Omit for the plain band. */
   coverUrl?: string;
   /** The h1 with the name, or the name field while the band is in edit mode. */

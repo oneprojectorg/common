@@ -116,7 +116,7 @@ export const ProjectCoverControl = ({
           {t('coverMenuAction')}
           <LuChevronDown aria-hidden data-icon="inline-end" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-50">
           <DropdownMenuItem disabled={isUploading} onClick={openFilePicker}>
             <LuImage aria-hidden />
             {t('changePhotoAction')}

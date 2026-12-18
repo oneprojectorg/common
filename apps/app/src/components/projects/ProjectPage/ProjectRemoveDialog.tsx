@@ -13,7 +13,6 @@ import {
 } from '@op/sense/AlertDialog';
 import { toast } from '@op/sense/Toast';
 import type { RefObject } from 'react';
-import { LuTrash2 } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
@@ -44,7 +43,7 @@ export const ProjectRemoveDialog = ({
 
   const remove = trpc.projects.delete.useMutation({
     onSuccess: () => {
-      toast.success(t('removedTitle'), {
+      toast(t('removedTitle'), {
         description: t.rich('removedDescription', {
           name: project.name,
           bdi: (chunks) => <bdi>{chunks}</bdi>,
@@ -71,7 +70,10 @@ export const ProjectRemoveDialog = ({
         }
       }}
     >
-      <AlertDialogContent finalFocus={finalFocus}>
+      <AlertDialogContent
+        finalFocus={finalFocus}
+        className="data-[size=default]:sm:max-w-140"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{t('removeTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -79,7 +81,9 @@ export const ProjectRemoveDialog = ({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{tRoot('Cancel')}</AlertDialogCancel>
+          <AlertDialogCancel variant="ghost">
+            {tRoot('Cancel')}
+          </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             aria-busy={remove.isPending || undefined}
@@ -89,9 +93,7 @@ export const ProjectRemoveDialog = ({
               }
             }}
           >
-            <PendingIcon isPending={remove.isPending}>
-              <LuTrash2 aria-hidden data-icon="inline-start" />
-            </PendingIcon>
+            <PendingIcon isPending={remove.isPending}>{null}</PendingIcon>
             {t('removeAction')}
           </AlertDialogAction>
           <PendingStatus

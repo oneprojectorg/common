@@ -3,7 +3,7 @@ import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { DropdownMenuItem } from '@op/sense/DropdownMenu';
 import { Suspense } from 'react';
-import { LuArchive, LuTrash2 } from 'react-icons/lu';
+import { LuArchive, LuTrash } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -86,7 +86,7 @@ const ProjectRemoveItem = ({
 
   return (
     <DropdownMenuItem disabled={disabled} onClick={onSelect}>
-      <LuTrash2 aria-hidden />
+      <LuTrash aria-hidden />
       {t('removeAction')}
     </DropdownMenuItem>
   );
