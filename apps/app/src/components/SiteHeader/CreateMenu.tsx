@@ -69,7 +69,7 @@ export const CreateMenu = () => {
           <LuPlus data-icon="inline-start" />
           <span className="hidden sm:block">{label}</span>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuContent align="end" sideOffset={8} className="w-60">
           {items.map(({ item, icon: Icon, label: itemLabel, onSelect }) => (
             <DropdownMenuItem
               key={item}
