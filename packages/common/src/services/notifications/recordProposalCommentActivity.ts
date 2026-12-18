@@ -49,7 +49,7 @@ export const getProposalCommentContext = async ({
   proposalId,
   authorProfileId,
 }: GetProposalCommentContextInput): Promise<ProposalCommentActivityContext | null> => {
-  const [proposal, commenter, comment] = await Promise.all([
+  const [proposal, commenter, comment, pseudonyms] = await Promise.all([
     db.query.proposals.findFirst({
       where: { id: proposalId },
       with: {
@@ -70,14 +70,14 @@ export const getProposalCommentContext = async ({
       .where(eq(posts.id, postId))
       .limit(1)
       .then((rows) => rows[0] ?? null),
+    getPostAuthorPseudonyms([postId]),
   ]);
 
   if (!proposal || !proposal.profile || !commenter || !comment) {
     return null;
   }
 
-  const participantNumber =
-    (await getPostAuthorPseudonyms([postId])).get(postId) ?? null;
+  const participantNumber = pseudonyms.get(postId) ?? null;
 
   return {
     proposalTitle: proposal.profile.name ?? 'Proposal',

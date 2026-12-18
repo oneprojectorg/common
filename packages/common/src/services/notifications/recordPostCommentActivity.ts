@@ -54,7 +54,7 @@ export const getPostCommentContext = async ({
   parentPostId,
   authorProfileId,
 }: PostCommentPayload): Promise<PostCommentContext | null> => {
-  const [commenter, comment, parent, legacyOrganization, proposal] =
+  const [commenter, comment, parent, legacyOrganization, proposal, pseudonyms] =
     await Promise.all([
       db
         .select({ id: profiles.id, type: profiles.type, name: profiles.name })
@@ -116,6 +116,7 @@ export const getPostCommentContext = async ({
         )
         .limit(1)
         .then((rows) => rows[0] ?? null),
+      getPostAuthorPseudonyms([postId]),
     ]);
 
   if (!commenter || !comment || !parent) {
@@ -123,8 +124,7 @@ export const getPostCommentContext = async ({
   }
 
   const proposalProfileId = proposal?.profileId ?? null;
-  const commenterParticipantNumber =
-    (await getPostAuthorPseudonyms([postId])).get(postId) ?? null;
+  const commenterParticipantNumber = pseudonyms.get(postId) ?? null;
 
   return {
     commenter:
