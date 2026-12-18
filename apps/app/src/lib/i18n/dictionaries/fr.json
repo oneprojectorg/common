@@ -2956,7 +2956,8 @@
       "createdEvent": "Projet créé",
       "loadError": "Les actualités ne se sont pas chargées.",
       "loadMoreError": "Les actualités suivantes ne se sont pas chargées.",
-      "loadingMore": "Chargement d’autres actualités"
+      "loadedCount": "{count, plural, one {# actualité chargée} other {# actualités chargées}}",
+      "empty": "Pas encore d’actualité."
     }
   }
 }

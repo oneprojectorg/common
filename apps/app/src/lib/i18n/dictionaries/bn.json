@@ -2956,7 +2956,8 @@
       "createdEvent": "প্রকল্প তৈরি হয়েছে",
       "loadError": "আপডেটগুলো লোড হয়নি।",
       "loadMoreError": "আরও আপডেট লোড হয়নি।",
-      "loadingMore": "আরও আপডেট লোড হচ্ছে"
+      "loadedCount": "{count, plural, one {#টি আপডেট লোড হয়েছে} other {#টি আপডেট লোড হয়েছে}}",
+      "empty": "এখনও কোনো আপডেট নেই।"
     }
   }
 }

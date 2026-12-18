@@ -1,4 +1,6 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { Button } from '@op/sense/Button';
+import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -23,25 +25,43 @@ export const ProjectUpdates = ({
 }) => (
   <div className="flex flex-col gap-4">
     {canPost ? <ProjectUpdateComposer profileId={profileId} /> : null}
-    <APIErrorBoundary
-      fallbacks={{ default: () => <ProjectUpdatesLoadError /> }}
-    >
-      <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
-        <ProjectUpdatesFeedSuspense
-          profileId={profileId}
-          createdAt={createdAt}
-        />
-      </Suspense>
-    </APIErrorBoundary>
+    <QueryErrorResetBoundary>
+      {({ reset }) => (
+        <APIErrorBoundary
+          fallbacks={{
+            default: ({ resetErrorBoundary }) => (
+              <ProjectUpdatesLoadError
+                onRetry={() => {
+                  reset();
+                  resetErrorBoundary();
+                }}
+              />
+            ),
+          }}
+        >
+          <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
+            <ProjectUpdatesFeedSuspense
+              profileId={profileId}
+              createdAt={createdAt}
+            />
+          </Suspense>
+        </APIErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
   </div>
 );
 
-const ProjectUpdatesLoadError = () => {
-  const t = useTranslations('projects.updates');
+const ProjectUpdatesLoadError = ({ onRetry }: { onRetry: () => void }) => {
+  const t = useTranslations();
 
   return (
-    <p role="alert" className="text-sm text-muted-foreground">
-      {t('loadError')}
-    </p>
+    <div className="flex items-center justify-between gap-2">
+      <p role="alert" className="text-sm text-muted-foreground">
+        {t('projects.updates.loadError')}
+      </p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        {t('Try again')}
+      </Button>
+    </div>
   );
 };

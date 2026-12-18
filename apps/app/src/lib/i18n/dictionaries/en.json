@@ -2956,7 +2956,8 @@
       "createdEvent": "Project created",
       "loadError": "The updates did not load.",
       "loadMoreError": "More updates did not load.",
-      "loadingMore": "Loading more updates"
+      "loadedCount": "{count, plural, one {# update loaded} other {# updates loaded}}",
+      "empty": "No updates yet."
     }
   }
 }

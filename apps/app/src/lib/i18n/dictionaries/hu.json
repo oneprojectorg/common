@@ -2956,7 +2956,8 @@
       "createdEvent": "A projekt létrejött",
       "loadError": "A hírek nem töltődtek be.",
       "loadMoreError": "A további hírek nem töltődtek be.",
-      "loadingMore": "További hírek betöltése"
+      "loadedCount": "{count, plural, other {# hír betöltve}}",
+      "empty": "Még nincs hír."
     }
   }
 }

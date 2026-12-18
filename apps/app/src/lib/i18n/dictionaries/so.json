@@ -2956,7 +2956,8 @@
       "createdEvent": "Mashruuca waa la sameeyay",
       "loadError": "Warbixinnada ma soo bixin.",
       "loadMoreError": "Warbixinno kale ma soo bixin.",
-      "loadingMore": "Waxaa soo baxaya warbixinno kale"
+      "loadedCount": "{count, plural, one {# warbixin ayaa la soo saaray} other {# warbixinno ayaa la soo saaray}}",
+      "empty": "Weli warbixin ma jirto."
     }
   }
 }

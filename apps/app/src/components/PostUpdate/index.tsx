@@ -306,7 +306,10 @@ const PostUpdateWithUser = ({
           attachmentIds: fileUpload.getUploadedAttachmentIds(),
         });
 
-        toast.error(errorInfo.message + ' Use the retry button to try again.');
+        toast.error(
+          createErrorMessage ??
+            errorInfo.message + ' Use the retry button to try again.',
+        );
       } else {
         toast.error(createErrorMessage ?? errorInfo.message);
       }

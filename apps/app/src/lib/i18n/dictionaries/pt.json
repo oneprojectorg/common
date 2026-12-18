@@ -2956,7 +2956,8 @@
       "createdEvent": "Projeto criado",
       "loadError": "As novidades não carregaram.",
       "loadMoreError": "Não carregaram mais novidades.",
-      "loadingMore": "Carregando mais novidades"
+      "loadedCount": "{count, plural, one {# novidade carregada} other {# novidades carregadas}}",
+      "empty": "Ainda não há novidades."
     }
   }
 }

@@ -62,49 +62,61 @@ export const ProjectUpdatesFeedSuspense = ({
     handleModalClose,
   } = usePostFeedActions();
 
+  const isCreatedRowShown = Boolean(createdAt) && !hasNextPage;
+  const isEmpty = posts.length === 0 && !isCreatedRowShown && !hasNextPage;
+
   return (
     <>
-      <ul className="flex flex-col">
-        {posts.map((post) => (
-          <li key={post.id}>
-            <ProjectUpdatePost
-              post={post}
-              user={user}
-              onLikeClick={handleLikeClick}
-              onCommentClick={handleCommentClick}
-            />
-          </li>
-        ))}
-        {createdAt && !hasNextPage ? (
-          <li>
-            <ProjectTimelineSystemRow
-              icon={<LuFolder className="size-4" />}
-              date={formatDate(createdAt, locale)}
-            >
-              {t('createdEvent')}
-            </ProjectTimelineSystemRow>
-          </li>
-        ) : null}
-      </ul>
+      {isEmpty ? (
+        <p className="text-sm text-muted-foreground">{t('empty')}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {posts.map((post) => (
+            <li key={post.id}>
+              <ProjectUpdatePost
+                post={post}
+                user={user}
+                onLikeClick={handleLikeClick}
+                onCommentClick={handleCommentClick}
+              />
+            </li>
+          ))}
+          {isCreatedRowShown && createdAt ? (
+            <li>
+              <ProjectTimelineSystemRow
+                icon={<LuFolder className="size-4" />}
+                date={formatDate(createdAt, locale)}
+                dateTime={createdAt}
+              >
+                {t('createdEvent')}
+              </ProjectTimelineSystemRow>
+            </li>
+          ) : null}
+        </ul>
+      )}
 
-      <div aria-live="polite">
-        {isFetchingNextPage ? (
-          <span className="sr-only">{t('loadingMore')}</span>
-        ) : null}
-        {isFetchNextPageError ? (
-          <div className="flex items-center justify-between gap-2 py-4">
-            <p className="text-sm text-muted-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <div aria-live="polite" className="min-w-0 flex-1">
+          {paginatedPosts.pages.length > 1 ? (
+            <p className="sr-only">
+              {t('loadedCount', { count: posts.length })}
+            </p>
+          ) : null}
+          {isFetchNextPageError ? (
+            <p className="py-4 text-sm text-muted-foreground">
               {t('loadMoreError')}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              loading={isFetchingNextPage}
-              onClick={() => void fetchNextPage()}
-            >
-              {tRoot('Try again')}
-            </Button>
-          </div>
+          ) : null}
+        </div>
+        {isFetchNextPageError ? (
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
+          >
+            {tRoot('Try again')}
+          </Button>
         ) : null}
       </div>
 
