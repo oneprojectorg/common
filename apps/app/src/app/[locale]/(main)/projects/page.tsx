@@ -33,7 +33,7 @@ const ProjectsListingPage = async () => {
   await utils.projects.list.prefetchInfinite(projectsListInput);
 
   return (
-    <ListPageLayout className="px-6 sm:gap-5 sm:px-6 sm:pt-10">
+    <ListPageLayout className="max-w-196 px-6 sm:gap-5 sm:px-6 sm:pt-10">
       <div className="flex flex-col gap-2">
         <Header1>{t('pageTitle')}</Header1>
         <p className="max-w-prose text-muted-foreground">{t('pageSubtitle')}</p>
