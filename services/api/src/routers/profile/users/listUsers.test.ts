@@ -943,6 +943,75 @@ describe.concurrent('profile.users.listUsers with a pseudonymous member', () => 
     expect(cursorText).not.toContain(realName);
     expect(cursorText).not.toContain(member.email);
   });
+  it('shows a phase member who is anonymous in the process by their number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const phase = await db.query.processPhases.findFirst({
+      where: { processInstanceId: instance.id },
+      columns: { profileId: true },
+    });
+    if (!phase?.profileId) {
+      throw new Error('Test setup created no phase profile');
+    }
+    const phaseProfileId = phase.profileId;
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId, phaseProfileId],
+    });
+    await testData.grantProfileAccess(
+      phaseProfileId,
+      setup.user.id,
+      setup.userEmail,
+      true,
+    );
+    const memberRow = await db.query.profileUsers.findFirst({
+      where: { profileId: phaseProfileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!memberRow) {
+      throw new Error('Test setup made the member no phase member');
+    }
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const before = await caller.listUsers({ profileId: phaseProfileId });
+    const realName = before.items.find(
+      (item) => item.id === memberRow.id,
+    )?.name;
+    if (!realName) {
+      throw new Error('Test setup created a member without a name');
+    }
+
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+    const listed = await caller.listUsers({ profileId: phaseProfileId });
+    const searched = await caller.listUsers({
+      profileId: phaseProfileId,
+      query: realName,
+    });
+
+    expect(listed.items.find((item) => item.id === memberRow.id)).toMatchObject(
+      {
+        name: '',
+        email: null,
+        participantNumber: visibility.participantNumber,
+      },
+    );
+    expect(searched.items.map((item) => item.id)).not.toContain(memberRow.id);
+  });
+
   it('shows a proposal author who is anonymous in the process by their number', async ({
     task,
     onTestFinished,

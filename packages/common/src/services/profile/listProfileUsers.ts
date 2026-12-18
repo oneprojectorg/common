@@ -24,7 +24,8 @@ import {
 import {
   type MemberWithPseudonym,
   applyMemberPseudonyms,
-  isNotPseudonymousMember,
+  getMemberScope,
+  isNotPseudonymousIn,
 } from './memberPseudonyms';
 
 export type ProfileUserOrderBy = 'name' | 'email' | 'role';
@@ -73,7 +74,12 @@ export const listProfileUsers = async ({
   // Check existence before access so a nonexistent profile is a 404
   // regardless of the caller's permissions.
   await assertProfile(profileId);
-  await assertProfileAdmin({ user, profileId });
+  const [scopeProfileId] = await Promise.all([
+    getMemberScope(profileId),
+    assertProfileAdmin({ user, profileId }),
+  ]);
+  const isNotPseudonymous = (t: typeof profileUsers) =>
+    isNotPseudonymousIn(scopeProfileId, t.authUserId);
 
   type ProfileUsersTable = typeof profileUsers;
 
@@ -103,7 +109,7 @@ export const listProfileUsers = async ({
         WHERE p.name ILIKE ${ilikePattern} OR ${query} <% p.name
       )`,
     );
-    return and(isNotPseudonymousMember(t), matchesIdentity);
+    return and(isNotPseudonymous(t), matchesIdentity);
   };
 
   // Build cursor condition for pagination
@@ -121,7 +127,7 @@ export const listProfileUsers = async ({
   // A pseudonymous member sorts by what the list shows for them, so neither
   // the order nor the cursor carries their real name or email.
   const shown = (t: ProfileUsersTable, column: unknown) =>
-    sql`CASE WHEN ${isNotPseudonymousMember(t)} THEN COALESCE(${column}, '') ELSE '' END`;
+    sql`CASE WHEN ${isNotPseudonymous(t)} THEN COALESCE(${column}, '') ELSE '' END`;
 
   const sortValues = (t: ProfileUsersTable): SQL[] => {
     if (orderBy === 'email') {
