@@ -148,7 +148,10 @@ export function ProposalViewLayout({
       {canJoin ? (
         <JoinAccountModal processInstanceId={processInstanceId} />
       ) : null}
-      <ResumePendingEngagement canEngage={canEngage} />
+      <ResumePendingEngagement
+        canEngage={canEngage}
+        processInstanceId={processInstanceId}
+      />
     </div>
   );
 }
