@@ -7,7 +7,7 @@ import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { parseAsStringLiteral, useQueryState } from 'nuqs';
+import { useQueryStates } from 'nuqs';
 import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -17,20 +17,22 @@ import { ProjectListItem } from './ProjectListItem';
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from './ProjectStatus';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
 import { ProjectsEmptyState } from './ProjectsEmptyState';
-import { projectsListInput } from './listInput';
+import { YourProjectsEmptyState } from './YourProjectsEmptyState';
+import {
+  BUILT_PROJECT_TABS,
+  DEFAULT_PROJECT_TAB,
+  getProjectsListInput,
+  projectsSearchParams,
+} from './listInput';
 
 const PROJECT_TABS = ['yours', 'following', 'all'] as const;
 
 type ProjectTab = (typeof PROJECT_TABS)[number];
 
-/** Tabs with a backend. To enable a tab, move it here from the map below and give it its query. */
-const BUILT_PROJECT_TABS = ['all'] as const satisfies readonly ProjectTab[];
-
 const NOT_BUILT_TAB_ACTIONS: Record<
   Exclude<ProjectTab, (typeof BUILT_PROJECT_TABS)[number]>,
   NotBuiltYetAction
 > = {
-  yours: 'list_tab_yours',
   following: 'list_tab_following',
 };
 
@@ -52,10 +54,7 @@ const ProjectsListTabs = () => {
   const t = useTranslations('projects.list');
   const utils = trpc.useUtils();
   const showNotBuiltYet = useNotBuiltYet();
-  const [tab, setTab] = useQueryState(
-    'tab',
-    parseAsStringLiteral(BUILT_PROJECT_TABS).withDefault('all'),
-  );
+  const [{ tab }, setSearchParams] = useQueryStates(projectsSearchParams);
 
   const statuses = [
     { id: ALL_STATUSES, label: t('allStatusesOption') },
@@ -65,24 +64,27 @@ const ProjectsListTabs = () => {
     })),
   ];
 
+  const selectTab = (selectedTab: string) => {
+    const builtTab = BUILT_PROJECT_TABS.find(
+      (projectTab) => projectTab === selectedTab,
+    );
+
+    if (builtTab) {
+      void setSearchParams({
+        tab: builtTab === DEFAULT_PROJECT_TAB ? null : builtTab,
+      });
+      return;
+    }
+
+    if (isNotBuiltTab(selectedTab)) {
+      showNotBuiltYet(NOT_BUILT_TAB_ACTIONS[selectedTab]);
+    }
+  };
+
   return (
     <Tabs
       value={tab}
-      onValueChange={(value) => {
-        const selectedTab = String(value);
-        const builtTab = BUILT_PROJECT_TABS.find(
-          (projectTab) => projectTab === selectedTab,
-        );
-
-        if (builtTab) {
-          setTab(builtTab === 'all' ? null : builtTab);
-          return;
-        }
-
-        if (isNotBuiltTab(selectedTab)) {
-          showNotBuiltYet(NOT_BUILT_TAB_ACTIONS[selectedTab]);
-        }
-      }}
+      onValueChange={(value) => selectTab(String(value))}
       className="gap-4"
     >
       <ProjectsToolbar
@@ -103,35 +105,54 @@ const ProjectsListTabs = () => {
           />
         }
       />
-      <TabsContent value="all">
-        <APIErrorBoundary
-          fallbacks={{
-            default: ({ resetErrorBoundary }) => (
-              <ProjectsLoadError
-                onRetry={() => {
-                  void utils.projects.list.reset();
-                  resetErrorBoundary();
-                }}
+      {BUILT_PROJECT_TABS.map((builtTab) => (
+        <TabsContent key={builtTab} value={builtTab}>
+          <APIErrorBoundary
+            fallbacks={{
+              default: ({ resetErrorBoundary }) => (
+                <ProjectsLoadError
+                  onRetry={() => {
+                    void utils.projects.list.reset();
+                    resetErrorBoundary();
+                  }}
+                />
+              ),
+            }}
+          >
+            <Suspense fallback={<ProjectCardsSkeleton />}>
+              <ProjectsTabSuspense
+                input={getProjectsListInput(builtTab)}
+                emptyState={
+                  builtTab === 'yours' ? (
+                    <YourProjectsEmptyState
+                      onSeeFollowing={() => selectTab('following')}
+                    />
+                  ) : (
+                    <ProjectsEmptyState />
+                  )
+                }
               />
-            ),
-          }}
-        >
-          <Suspense fallback={<ProjectCardsSkeleton />}>
-            <AllProjectsSuspense />
-          </Suspense>
-        </APIErrorBoundary>
-      </TabsContent>
+            </Suspense>
+          </APIErrorBoundary>
+        </TabsContent>
+      ))}
     </Tabs>
   );
 };
 
-const AllProjectsSuspense = () => {
+const ProjectsTabSuspense = ({
+  input,
+  emptyState,
+}: {
+  input: ReturnType<typeof getProjectsListInput>;
+  emptyState: ReactNode;
+}) => {
   const t = useTranslations('projects.list');
   const tCommon = useTranslations();
   const [
     { pages },
     { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError },
-  ] = trpc.projects.list.useSuspenseInfiniteQuery(projectsListInput, {
+  ] = trpc.projects.list.useSuspenseInfiniteQuery(input, {
     getNextPageParam: nextCursor,
   });
 
@@ -144,7 +165,7 @@ const AllProjectsSuspense = () => {
   const projects = pages.flatMap((page) => page.items);
 
   if (projects.length === 0) {
-    return <ProjectsEmptyState />;
+    return emptyState;
   }
 
   return (

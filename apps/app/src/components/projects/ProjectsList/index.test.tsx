@@ -20,18 +20,19 @@ const project: Project = {
   website: null,
   headerImage: null,
   location: null,
+  stewards: [],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
 };
 
-const { capture, fetchNextPage, infiniteScroll, listState } = vi.hoisted(
-  () => ({
+const { capture, fetchNextPage, infiniteScroll, listInput, listState } =
+  vi.hoisted(() => ({
     capture: vi.fn(),
     fetchNextPage: vi.fn(),
     infiniteScroll: vi.fn(),
-    listState: { isFetchNextPageError: false },
-  }),
-);
+    listInput: vi.fn(),
+    listState: { isFetchNextPageError: false, isEmpty: false },
+  }));
 
 vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
@@ -45,15 +46,25 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({ projects: { list: { reset: vi.fn() } } }),
     projects: {
       list: {
-        useSuspenseInfiniteQuery: () => [
-          { pages: [{ items: [project], next: 'cursor' }] },
-          {
-            fetchNextPage,
-            hasNextPage: true,
-            isFetchingNextPage: false,
-            isFetchNextPageError: listState.isFetchNextPageError,
-          },
-        ],
+        useSuspenseInfiniteQuery: (input: unknown) => {
+          listInput(input);
+          return [
+            {
+              pages: [
+                {
+                  items: listState.isEmpty ? [] : [project],
+                  next: 'cursor',
+                },
+              ],
+            },
+            {
+              fetchNextPage,
+              hasNextPage: true,
+              isFetchingNextPage: false,
+              isFetchNextPageError: listState.isFetchNextPageError,
+            },
+          ];
+        },
       },
     },
   },
@@ -69,36 +80,77 @@ vi.mock('@op/hooks', () => ({
   },
 }));
 
-const renderProjectsList = () =>
+const renderProjectsList = (searchParams = '') =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectsList />
     </NextIntlClientProvider>,
-    { wrapper: withNuqsTestingAdapter() },
+    { wrapper: withNuqsTestingAdapter({ searchParams }) },
   );
+
+const isSelected = (name: string) =>
+  screen.getByRole('tab', { name }).getAttribute('aria-selected') === 'true';
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   listState.isFetchNextPageError = false;
+  listState.isEmpty = false;
 });
 
 describe('ProjectsList', () => {
-  it('keeps "All projects" selected and records the demand for a tab that is not built', async () => {
+  it('opens on the projects that the organizations of the caller steward', () => {
+    renderProjectsList();
+
+    expect(isSelected(en.projects.list.yoursTab)).toBe(true);
+    expect(listInput).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stewardedByCallerOrganizations: true }),
+    );
+  });
+
+  it('lists every project on "All projects"', async () => {
     renderProjectsList();
 
     await userEvent
       .setup()
-      .click(screen.getByRole('tab', { name: en.projects.list.yoursTab }));
+      .click(screen.getByRole('tab', { name: en.projects.list.allTab }));
+
+    expect(isSelected(en.projects.list.allTab)).toBe(true);
+    expect(listInput).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ stewardedByCallerOrganizations: true }),
+    );
+  });
+
+  it('keeps the tab selected and records the demand for a tab that is not built', async () => {
+    renderProjectsList('?tab=all');
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('tab', { name: en.projects.list.followingTab }));
 
     expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
-      action: 'list_tab_yours',
+      action: 'list_tab_following',
     });
+    expect(isSelected(en.projects.list.allTab)).toBe(true);
+  });
+
+  it('sends a caller who stewards no project to the Following tab', async () => {
+    listState.isEmpty = true;
+    renderProjectsList();
+
     expect(
-      screen
-        .getByRole('tab', { name: en.projects.list.allTab })
-        .getAttribute('aria-selected'),
-    ).toBe('true');
+      screen.getByRole('heading', { name: en.projects.list.yoursEmptyTitle }),
+    ).toBeTruthy();
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: en.projects.list.seeFollowingAction,
+      }),
+    );
+
+    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
+      action: 'list_tab_following',
+    });
   });
 
   it('stops loading more after a failed page and offers a retry', async () => {

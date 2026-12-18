@@ -5,12 +5,16 @@ import {
 } from '@op/api/server';
 import { Header1 } from '@op/sense/Header';
 import type { Metadata } from 'next';
+import type { SearchParams } from 'nuqs/server';
 
 import { getTranslations } from '@/lib/i18n';
 
 import { ListPageLayout } from '@/components/layout/ListPageLayout';
 import { ProjectsList } from '@/components/projects/ProjectsList';
-import { projectsListInput } from '@/components/projects/ProjectsList/listInput';
+import {
+  getProjectsListInput,
+  loadProjectsSearchParams,
+} from '@/components/projects/ProjectsList/listInput';
 import { assertProjectsEnabled } from '@/components/projects/assertProjectsEnabled';
 
 export async function generateMetadata({
@@ -24,13 +28,18 @@ export async function generateMetadata({
   return { title: t('pageTitle') };
 }
 
-const ProjectsListingPage = async () => {
-  const [t, { utils, queryClient }] = await Promise.all([
+const ProjectsListingPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) => {
+  const [t, { tab }, { utils, queryClient }] = await Promise.all([
     getTranslations('projects'),
+    loadProjectsSearchParams(searchParams),
     createServerUtils(),
   ]);
 
-  await utils.projects.list.prefetchInfinite(projectsListInput);
+  await utils.projects.list.prefetchInfinite(getProjectsListInput(tab));
 
   return (
     <ListPageLayout className="max-w-196 px-6 sm:gap-5 sm:px-6 sm:pt-10">
