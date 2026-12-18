@@ -2618,7 +2618,14 @@
       "pbDescription": "Un groupe décide comment dépenser un budget",
       "otherDescription": "Mettez en place un autre type de processus de décision",
       "watchDemoAction": "Voir la démo",
-      "supportMaterialsAction": "Voir les ressources d'aide"
+      "supportMaterialsAction": "Voir les ressources d'aide",
+      "homeDescription": "Vous pouvez désormais mener des budgets participatifs, attribuer des subventions et d'autres types de processus de décision sur Common.",
+      "supportMaterialsShortAction": "Ressources d'aide",
+      "sampleReviewTitle": "Fonds pour les arts des jeunes",
+      "sampleCriterionImpact": "Impact",
+      "sampleCriterionFit": "Adéquation",
+      "sampleBudgetUsed": "Budget utilisé",
+      "sampleBudgetOf": "{used} sur {total}"
     },
     "processList": {
       "noActiveTitle": "Aucun processus actif",

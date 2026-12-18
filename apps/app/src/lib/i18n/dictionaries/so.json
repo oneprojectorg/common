@@ -2618,7 +2618,14 @@
       "pbDescription": "Koox ayaa go'aansata sida miisaaniyad loo isticmaalo",
       "otherDescription": "Diyaari nooc kale oo habka go'aan qaadashada ah",
       "watchDemoAction": "Daawo bandhigga",
-      "supportMaterialsAction": "Eeg agabka taageerada"
+      "supportMaterialsAction": "Eeg agabka taageerada",
+      "homeDescription": "Hadda waxaad Common ku maamuli kartaa miisaaniyad ka-qaybgal ah, bixinta deeqo iyo noocyo kale oo habab go'aan qaadasho ah.",
+      "supportMaterialsShortAction": "Agabka taageerada",
+      "sampleReviewTitle": "Sanduuqa fanka dhallinyarada",
+      "sampleCriterionImpact": "Saameyn",
+      "sampleCriterionFit": "Ku habboonaan",
+      "sampleBudgetUsed": "Miisaaniyadda la isticmaalay",
+      "sampleBudgetOf": "{used} oo ka mid ah {total}"
     },
     "processList": {
       "noActiveTitle": "Ma jiraan habab firfircoon",
