@@ -3,7 +3,7 @@ import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
-import { trackProcessVisibilityChanged } from '../../../utils/analytics';
+import { trackProcessVisibilitySaved } from '../../../utils/analytics';
 
 export const setProcessVisibilityRouter = router({
   setProcessVisibility: authenticatedConfirmedProcedure({
@@ -31,7 +31,7 @@ export const setProcessVisibilityRouter = router({
         Channels.decisionInstance(input.processInstanceId),
       ]);
       waitUntil(
-        trackProcessVisibilityChanged({
+        trackProcessVisibilitySaved({
           ctx,
           processInstanceId: input.processInstanceId,
           isAnonymous: visibility.isAnonymous,
