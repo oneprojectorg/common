@@ -1,0 +1,76 @@
+import type { ProjectWithAccess } from '@op/api/encoders';
+
+export const PROJECT_TABS = ['overview', 'followers'] as const;
+
+export type ProjectTab = (typeof PROJECT_TABS)[number];
+
+interface ProjectHistoryEntry {
+  id: 'created';
+  createdAt: string | null;
+  isFromScratch: boolean;
+}
+
+// A viewer who can edit sees each side section, also an empty one, so they
+// know what to fill. Other viewers see a section only when it has content.
+
+export const isLocationSectionShown = ({
+  location,
+  canEdit,
+}: {
+  location: ProjectWithAccess['location'];
+  canEdit: boolean;
+}): boolean => canEdit || location !== null;
+
+export const isAboutSectionShown = ({
+  hasContent,
+  canEdit,
+}: {
+  hasContent: boolean;
+  canEdit: boolean;
+}): boolean => canEdit || hasContent;
+
+export const isStewardsSectionShown = ({
+  stewardCount,
+  canEdit,
+}: {
+  stewardCount: number;
+  canEdit: boolean;
+}): boolean => canEdit || stewardCount > 0;
+
+/** A project made from scratch did not come from a decision process. */
+export const isFromScratch = ({
+  processInstanceId,
+}: Pick<ProjectWithAccess, 'processInstanceId'>): boolean =>
+  processInstanceId === null;
+
+export const getProjectHistoryEntries = (
+  project: Pick<ProjectWithAccess, 'createdAt' | 'processInstanceId'>,
+): Array<ProjectHistoryEntry> => [
+  {
+    id: 'created',
+    createdAt: project.createdAt,
+    isFromScratch: isFromScratch(project),
+  },
+];
+
+/**
+ * The stored website as a link target, or null when it is not an http(s) URL.
+ * The value is user input, so a `javascript:` URL must not become a link.
+ */
+export const getSafeWebsiteUrl = (website: string | null): string | null => {
+  if (!website) {
+    return null;
+  }
+
+  try {
+    const url = new URL(website);
+    return url.protocol === 'http:' || url.protocol === 'https:'
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+export const isProjectTab = (value: unknown): value is ProjectTab =>
+  PROJECT_TABS.some((tab) => tab === value);
