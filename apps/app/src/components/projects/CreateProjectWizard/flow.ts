@@ -38,11 +38,8 @@ export type WizardAction =
   | { type: 'back' }
   | { type: 'editDetails'; patch: Partial<ProjectDetails> };
 
-export type DetailsError = 'nameRequired' | 'websiteInvalid';
-
 export interface DetailsErrors {
-  name?: DetailsError;
-  website?: DetailsError;
+  website?: 'websiteInvalid';
 }
 
 /** From scratch is two steps; the proposal path is not built yet. */
@@ -89,13 +86,12 @@ export function progressPercent(screen: WizardScreen): number {
   return Math.round((stepOf(screen) / TOTAL_STEPS) * 100);
 }
 
+export function isNameMissing(details: ProjectDetails): boolean {
+  return !createProjectInputSchema.shape.name.safeParse(details.name).success;
+}
+
 export function getDetailsErrors(details: ProjectDetails): DetailsErrors {
   const errors: DetailsErrors = {};
-
-  if (!createProjectInputSchema.shape.name.safeParse(details.name).success) {
-    errors.name = 'nameRequired';
-  }
-
   const website = details.website.trim();
 
   if (

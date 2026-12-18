@@ -41,21 +41,20 @@ export function ProjectVisibilityField({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="inline-flex items-center gap-1.5 text-sm font-strong">
-        <Icon className="size-4" aria-hidden />
-        {copy[visibility].label}
-      </span>
-      <span className="text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-background px-4 py-3 text-base sm:flex-nowrap">
+      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="font-strong">{copy[visibility].label}</span>
+      {/* Below `sm` the sentence takes its own row under the tag and Change. */}
+      <p className="order-last basis-full text-sm text-muted-foreground sm:order-none sm:flex-1 sm:basis-auto">
         {copy[visibility].description}
-      </span>
+      </p>
       <Button
         variant="ghost"
         size="sm"
         aria-label={t('visibilityChangeAction')}
         disabled={disabled}
         onClick={onChangeRequest}
-        className="ms-auto"
+        className="ms-auto -me-2 shrink-0 text-primary sm:ms-0"
       >
         {tShared('Change')}
       </Button>

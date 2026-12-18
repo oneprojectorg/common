@@ -1,9 +1,15 @@
 'use client';
 
 import { Button } from '@op/sense/Button';
-import { Header2 } from '@op/sense/Header';
 import { Progress } from '@op/sense/Progress';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { toast } from '@op/sense/Toast';
+import {
+  type KeyboardEvent,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { LuArrowLeft, LuArrowRight } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -22,6 +28,7 @@ import {
   type WizardScreen,
   getCreateProjectValues,
   getDetailsErrors,
+  isNameMissing,
   progressPercent,
   stepOf,
   wizardReducer,
@@ -77,7 +84,8 @@ export function CreateProjectWizard({
     [],
   );
 
-  // Focus the new step's heading so it is announced; not on mount.
+  // Step 2 opens on its first field; step 1 focuses its heading so it is
+  // announced. Not on mount.
   const hasStepped = useRef(false);
 
   useEffect(() => {
@@ -87,10 +95,48 @@ export function CreateProjectWizard({
       return;
     }
 
-    document.getElementById(STEP_HEADING_ID)?.focus();
+    document
+      .getElementById(screen === 'details' ? NAME_INPUT_ID : STEP_HEADING_ID)
+      ?.focus();
   }, [screen]);
 
+  // Escape leaves the wizard, unless a popup or a search with text takes it.
+  // In the capture phase, so the check sees the control before it reacts.
+  useEffect(() => {
+    if (isSubmitting) {
+      return;
+    }
+
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
+
+      if (isEscapeTakenByControl(event.target)) {
+        return;
+      }
+
+      onExit(screen);
+    };
+
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [isSubmitting, onExit, screen]);
+
+  const isNameEmpty = isNameMissing(details);
+
+  const askForName = () => {
+    toast.error(t('nameRequiredError'));
+    document.getElementById(NAME_INPUT_ID)?.focus();
+  };
+
   const submitSource = () => {
+    if (!source) {
+      toast.error(t('sourceRequiredError'));
+      return;
+    }
+
     if (source === 'proposal') {
       onNotBuilt('wizard_source_proposal');
       return;
@@ -104,13 +150,13 @@ export function CreateProjectWizard({
       return;
     }
 
-    const nextErrors = getDetailsErrors(details);
-    setErrors(nextErrors);
-
-    if (nextErrors.name) {
-      document.getElementById(NAME_INPUT_ID)?.focus();
+    if (isNameEmpty) {
+      askForName();
       return;
     }
+
+    const nextErrors = getDetailsErrors(details);
+    setErrors(nextErrors);
 
     if (nextErrors.website) {
       document.getElementById(WEBSITE_INPUT_ID)?.focus();
@@ -139,11 +185,8 @@ export function CreateProjectWizard({
         onEdit={(patch) => {
           dispatch({ type: 'editDetails', patch });
           // An error stays until the person edits that field.
-          if ('name' in patch || 'website' in patch) {
-            setErrors((current) => ({
-              name: 'name' in patch ? undefined : current.name,
-              website: 'website' in patch ? undefined : current.website,
-            }));
+          if ('website' in patch) {
+            setErrors({});
           }
         }}
         onNotBuilt={onNotBuilt}
@@ -154,18 +197,48 @@ export function CreateProjectWizard({
 
   const isLastStep = screen === 'details';
 
+  // A disabled submit button turns off implicit submission, so Enter is
+  // handled here: it explains what is missing instead of doing nothing.
+  const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+      return;
+    }
+
+    if (!isLastStep) {
+      // The radio prevents Enter's default, so step 1 submits from here.
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.getAttribute('role') === 'radio'
+      ) {
+        event.preventDefault();
+        submitSource();
+      }
+
+      return;
+    }
+
+    if (
+      !event.defaultPrevented &&
+      event.target instanceof HTMLInputElement &&
+      isNameEmpty
+    ) {
+      event.preventDefault();
+      askForName();
+    }
+  };
+
   return (
-    <div className="flex h-dvh flex-col bg-muted">
+    <div className="flex h-dvh animate-in flex-col bg-muted fade-in slide-in-from-bottom-3 motion-reduce:animate-none">
       <Progress
         value={progressPercent(screen)}
         aria-label={t('newProjectTitle')}
         getAriaValueText={() =>
           t('stepProgress', { current: step, total: TOTAL_STEPS })
         }
-        className="h-1 shrink-0 rounded-none **:data-[slot=progress-indicator]:rounded-s-none **:data-[slot=progress-track]:rounded-none"
+        className="shrink-0 **:data-[slot=progress-indicator]:rounded-none *:data-[slot=progress-track]:h-1 *:data-[slot=progress-track]:rounded-none *:data-[slot=progress-track]:bg-accent-border"
       />
 
-      <div className="grid h-14 shrink-0 grid-cols-3 items-center gap-3 px-4 sm:px-6">
+      <div className="grid h-15 shrink-0 grid-cols-3 items-center gap-4 border-b bg-background px-4 md:px-8">
         <div>
           {isLastStep ? (
             <Button
@@ -178,9 +251,9 @@ export function CreateProjectWizard({
             </Button>
           ) : null}
         </div>
-        <Header2 className="truncate text-center text-label">
+        <span className="truncate text-center font-serif text-label font-normal">
           {t('newProjectTitle')}
-        </Header2>
+        </span>
         <div className="flex justify-end">
           <Button
             variant="outline"
@@ -195,6 +268,7 @@ export function CreateProjectWizard({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <form
           noValidate
+          onKeyDown={handleFormKeyDown}
           onSubmit={(event) => {
             event.preventDefault();
 
@@ -204,26 +278,49 @@ export function CreateProjectWizard({
               submitSource();
             }
           }}
-          className="mx-auto flex w-full max-w-lg flex-col px-4 pt-8 pb-12 sm:px-6"
+          className="mx-auto flex w-full max-w-lg flex-col px-4 pt-8 pb-40 sm:px-6"
         >
           {body}
 
           {/* Step 1 shows Continue only once something is picked. */}
           {isLastStep || source ? (
-            <div className="mt-8 flex justify-center">
-              <Button
-                ref={submitButtonRef}
-                type="submit"
-                loading={isSubmitting}
-                className="min-w-32"
-              >
-                {isLastStep ? t('submitAction') : tShared('Continue')}
-                <LuArrowRight className="rtl:-scale-x-100" />
-              </Button>
-            </div>
+            <Button
+              ref={submitButtonRef}
+              type="submit"
+              loading={isSubmitting}
+              disabled={isLastStep && isNameEmpty}
+              className="mt-6 w-full"
+            >
+              {isLastStep ? t('submitAction') : tShared('Continue')}
+              <LuArrowRight className="rtl:-scale-x-100" />
+            </Button>
           ) : null}
         </form>
       </div>
     </div>
+  );
+}
+
+/**
+ * Whether Escape belongs to the focused control: an open popup closes, and a
+ * search with text clears, before Escape leaves the wizard.
+ */
+function isEscapeTakenByControl(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (target.closest('[role="listbox"], [role="menu"], [role="dialog"]')) {
+    return true;
+  }
+
+  if (target.getAttribute('aria-expanded') === 'true') {
+    return true;
+  }
+
+  return (
+    target instanceof HTMLInputElement &&
+    target.getAttribute('role') === 'combobox' &&
+    target.value !== ''
   );
 }

@@ -66,6 +66,7 @@ export function ProjectLocationField({
         hintId={hintId}
         labelId={labelId}
         placeholder={t('locationSearchPlaceholder')}
+        resultLayout="place"
         onSelect={(location) => {
           onChange(location);
           setIsChanging(false);
@@ -90,28 +91,32 @@ export function ProjectLocationField({
           center={{ lng: value.lng, lat: value.lat }}
           marker={{ lng: value.lng, lat: value.lat }}
           ariaLabel={t('locationMapLabel', { place })}
-          className="border-b sm:h-44"
+          className="h-42 sm:h-42"
         />
-        <div className="flex items-center gap-2 py-1 ps-3 pe-1">
-          <LuMapPin className="size-4 shrink-0" aria-hidden />
-          <span dir="auto" className="min-w-0 flex-1 text-sm">
-            {place}
-          </span>
-          <Button
-            ref={removeButtonRef}
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('locationRemoveAction', { place })}
-            disabled={disabled}
-            onClick={() => {
-              onChange(null);
-              setIsChanging(false);
-              setFocusTarget('search');
-            }}
-          >
-            <LuX aria-hidden />
-          </Button>
-        </div>
+      </div>
+      <div className="flex min-h-8 items-center gap-2 text-base">
+        <LuMapPin
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden
+        />
+        <span dir="auto" className="min-w-0 flex-1">
+          {place}
+        </span>
+        <Button
+          ref={removeButtonRef}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('locationRemoveAction', { place })}
+          disabled={disabled}
+          onClick={() => {
+            onChange(null);
+            setIsChanging(false);
+            setFocusTarget('search');
+          }}
+          className="text-muted-foreground"
+        >
+          <LuX aria-hidden />
+        </Button>
       </div>
       {isChanging ? (
         search
@@ -121,6 +126,7 @@ export function ProjectLocationField({
             variant="ghost"
             size="sm"
             disabled={disabled}
+            className="-ms-3 text-primary"
             onClick={() => {
               setIsChanging(true);
               setFocusTarget('search');

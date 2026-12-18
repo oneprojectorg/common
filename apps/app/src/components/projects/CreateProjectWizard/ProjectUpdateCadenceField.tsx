@@ -21,9 +21,10 @@ export function ProjectUpdateCadenceField({
   const tShared = useTranslations();
 
   return (
-    <div className="flex items-center gap-2">
-      <LuClock className="size-4 shrink-0" aria-hidden />
-      <p className="text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-background px-4 py-3 text-base sm:flex-nowrap">
+      <LuClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      {/* Below `sm` the sentence takes its own row under the icon and Change. */}
+      <p className="order-last basis-full text-base text-foreground sm:order-none sm:flex-1 sm:basis-auto">
         {t('updatesCadenceDescription', { months: cadenceMonths })}
       </p>
       <Button
@@ -32,7 +33,7 @@ export function ProjectUpdateCadenceField({
         aria-label={t('updatesChangeAction')}
         disabled={disabled}
         onClick={onChangeRequest}
-        className="ms-auto shrink-0"
+        className="ms-auto -me-2 shrink-0 text-primary sm:ms-0"
       >
         {tShared('Change')}
       </Button>

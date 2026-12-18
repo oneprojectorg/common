@@ -57,7 +57,10 @@ export const CreateMenu = () => {
       item: 'project',
       icon: LuFolder,
       label: t('projects.createMenuAction'),
-      onSelect: () => router.push(NEW_PROJECT_PATH),
+      onSelect: () => {
+        saveWizardOrigin(pathname);
+        router.push(NEW_PROJECT_PATH);
+      },
     },
   ];
 

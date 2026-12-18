@@ -2862,6 +2862,7 @@
       "sourceProposalDescription": "Egy, amelyet te nyújtottál be. A folyamatban megtett útja és a szavazás is vele jön.",
       "sourceScratchLabel": "Az alapoktól",
       "sourceScratchDescription": "Egy név és egy leírás. Az oldalon az áll majd, hogy nem döntéshozatali folyamatból származik.",
+      "sourceRequiredError": "Válasszon egyet a folytatáshoz.",
       "detailsHeading": "Állítsd be a projektet",
       "detailsDescription": "Csak egy névre és egy leírásra van szükség. A többi alapértelmezett értékkel indul; itt vagy később a projekt oldalán módosíthatod.",
       "detailsGroupTitle": "Részletek",

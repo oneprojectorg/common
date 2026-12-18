@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@op/sense/Button';
+import { Item } from '@op/sense/Item';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { LuPlus } from 'react-icons/lu';
@@ -29,7 +30,12 @@ export function ProjectStewardsField({
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-3">
         {stewards.map((steward) => (
-          <li key={steward.id}>
+          <Item
+            key={steward.id}
+            variant="outline"
+            render={<li />}
+            className="min-h-22 bg-background shadow-2xs"
+          >
             <ProfileItem
               avatar={
                 <ProfileAvatar
@@ -40,9 +46,12 @@ export function ProjectStewardsField({
                 />
               }
               title={steward.name}
+              titleClassName="font-normal"
               description={steward.description}
+              descriptionClassName="text-base text-foreground"
+              className="w-full"
             />
-          </li>
+          </Item>
         ))}
       </ul>
       <div>
@@ -51,6 +60,7 @@ export function ProjectStewardsField({
           size="sm"
           disabled={disabled}
           onClick={onAddOrganization}
+          className="-ms-3 text-primary"
         >
           <LuPlus aria-hidden />
           {t('addOrganizationAction')}

@@ -4,6 +4,7 @@ import {
   INITIAL_STATE,
   getCreateProjectValues,
   getDetailsErrors,
+  isNameMissing,
   progressPercent,
   wizardReducer,
 } from './flow';
@@ -48,13 +49,14 @@ describe('progressPercent', () => {
   });
 });
 
-describe('getDetailsErrors', () => {
-  it('requires a name that is not only spaces', () => {
-    expect(getDetailsErrors({ ...details, name: '   ' })).toEqual({
-      name: 'nameRequired',
-    });
+describe('isNameMissing', () => {
+  it('treats a name of only spaces as missing', () => {
+    expect(isNameMissing({ ...details, name: '   ' })).toBe(true);
+    expect(isNameMissing({ ...details, name: 'Garden' })).toBe(false);
   });
+});
 
+describe('getDetailsErrors', () => {
   it('rejects a link that is not a web address', () => {
     expect(
       getDetailsErrors({ ...details, name: 'Garden', website: 'example.org' }),

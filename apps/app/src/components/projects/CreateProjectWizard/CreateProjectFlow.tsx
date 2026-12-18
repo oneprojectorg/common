@@ -10,6 +10,11 @@ import { useEffect, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import {
+  clearWizardOrigin,
+  takeWizardOrigin,
+} from '@/components/decisions/CreateProcessWizard/wizardProgress';
+
 import { useNotBuiltYet } from '../notBuiltYet';
 import { PROJECTS_PATH, getProjectPath } from '../paths';
 import { CreateProjectWizard } from './CreateProjectWizard';
@@ -29,6 +34,7 @@ export function CreateProjectFlow() {
   const { user } = useRequiredUser();
   const hasStarted = useRef(false);
   const isSubmitting = useRef(false);
+  const hasExited = useRef(false);
 
   useEffect(() => {
     // Once per visit, also under Strict Mode's second effect run.
@@ -68,6 +74,7 @@ export function CreateProjectFlow() {
     },
     // Hook-level, so leaving the page mid-request still lands on the project.
     onSuccess: ({ project, isCoverSaved }) => {
+      clearWizardOrigin();
       // Not push: Back must not reopen the wizard.
       router.replace(getProjectPath(project.slug));
       toast.success(tWizard('createdTitle'), {
@@ -110,8 +117,14 @@ export function CreateProjectFlow() {
   };
 
   const exit = (screen: WizardScreen) => {
+    // Exit and Escape can both fire before the route changes.
+    if (hasExited.current) {
+      return;
+    }
+
+    hasExited.current = true;
     trackProjectCreateExited({ step: screen });
-    router.push(PROJECTS_PATH);
+    router.push(takeWizardOrigin() ?? PROJECTS_PATH);
   };
 
   return (

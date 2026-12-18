@@ -2862,6 +2862,7 @@
       "sourceProposalDescription": "مقترح قدمته. يأتي معه مساره في العملية والتصويت.",
       "sourceScratchLabel": "من البداية",
       "sourceScratchDescription": "اسم ووصف. ستذكر الصفحة أنه لم يأتِ من عملية اتخاذ قرار.",
+      "sourceRequiredError": "اختر واحدًا للمتابعة.",
       "detailsHeading": "أعدّ مشروعك",
       "detailsDescription": "يكفيه اسم ووصف. يبدأ الباقي بقيمة افتراضية؛ غيّره هنا أو لاحقًا في صفحة المشروع.",
       "detailsGroupTitle": "التفاصيل",

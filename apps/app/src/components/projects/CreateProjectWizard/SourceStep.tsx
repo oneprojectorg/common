@@ -49,7 +49,7 @@ export function SourceStep({
             onSourceChange(next);
           }
         }}
-        className="gap-2.5"
+        className="gap-3"
       >
         {options.map((option) => {
           const id = `project-source-${option.key}`;
@@ -61,7 +61,7 @@ export function SourceStep({
               control={<RadioGroupItem id={id} value={option.key} />}
               label={option.label}
               description={option.description}
-              className="bg-background"
+              className="bg-background not-has-data-checked:hover:bg-muted"
             />
           );
         })}

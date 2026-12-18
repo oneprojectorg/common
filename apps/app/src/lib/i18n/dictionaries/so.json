@@ -2862,6 +2862,7 @@
       "sourceProposalDescription": "Mid aad soo gudbisay. Sida ay hawsha ugu dhex socotay iyo codbixinta ayaa la socda.",
       "sourceScratchLabel": "Eber ka bilow",
       "sourceScratchDescription": "Magac iyo sharaxaad. Bogga ayaa sheegi doona inaanu ka iman hawl go'aan qaadasho.",
+      "sourceRequiredError": "Dooro mid si aad u sii wadato.",
       "detailsHeading": "Diyaari mashruucaaga",
       "detailsDescription": "Magac iyo sharaxaad ayaa ku filan. Inta kale waxay ku bilaabmaan qiime caadi ah; halkan ka beddel ama goor dambe bogga mashruuca.",
       "detailsGroupTitle": "Faahfaahin",

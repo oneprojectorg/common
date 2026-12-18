@@ -11,7 +11,6 @@ import {
   FieldError,
   FieldLabel,
 } from '@op/sense/Field';
-import { Header2 } from '@op/sense/Header';
 import { Input } from '@op/sense/Input';
 import { Textarea } from '@op/sense/Textarea';
 import type { ReactNode } from 'react';
@@ -34,7 +33,6 @@ import type { DetailsErrors, ProjectDetails } from './flow';
 export const NAME_INPUT_ID = 'project-name';
 export const WEBSITE_INPUT_ID = 'project-website';
 
-const NAME_ERROR_ID = 'project-name-error';
 const WEBSITE_HINT_ID = 'project-website-hint';
 const WEBSITE_ERROR_ID = 'project-website-error';
 const LOCATION_HINT_ID = 'project-location-hint';
@@ -60,15 +58,16 @@ export function DetailsStep({
   const t = useTranslations('projects.createWizard');
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <StepHeading
         title={t('detailsHeading')}
         description={t('detailsDescription')}
+        align="start"
       />
 
       <DetailsGroup id="project-group-details" title={t('detailsGroupTitle')}>
-        <div className="flex flex-col gap-5">
-          <Field data-invalid={errors.name ? true : undefined}>
+        <div className="flex flex-col gap-6">
+          <Field>
             <FieldLabel htmlFor={NAME_INPUT_ID}>{t('nameLabel')}</FieldLabel>
             <Input
               id={NAME_INPUT_ID}
@@ -79,12 +78,7 @@ export function DetailsStep({
               autoComplete="off"
               dir="auto"
               readOnly={disabled}
-              aria-invalid={errors.name ? true : undefined}
-              aria-describedby={errors.name ? NAME_ERROR_ID : undefined}
             />
-            <FieldError id={NAME_ERROR_ID}>
-              {errors.name ? t('nameRequiredError') : null}
-            </FieldError>
           </Field>
 
           <Field>
@@ -193,10 +187,10 @@ function DetailsGroup({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <Header2 id={id} className="text-title">
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="font-sans text-base font-strong">
         {title}
-      </Header2>
+      </h2>
       {children}
     </section>
   );

@@ -2862,6 +2862,7 @@
       "sourceProposalDescription": "One you submitted. How it moved through the process and the vote come with it.",
       "sourceScratchLabel": "From scratch",
       "sourceScratchDescription": "A name and a description. The page will say it did not come from a decision process.",
+      "sourceRequiredError": "Pick one to continue.",
       "detailsHeading": "Set up your project",
       "detailsDescription": "A name and a description are all it needs. The rest starts with a default; change it here or later on the project page.",
       "detailsGroupTitle": "Details",

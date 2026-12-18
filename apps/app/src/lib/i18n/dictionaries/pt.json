@@ -2862,6 +2862,7 @@
       "sourceProposalDescription": "Uma que você enviou. O percurso no processo e a votação vêm com ela.",
       "sourceScratchLabel": "Do zero",
       "sourceScratchDescription": "Um nome e uma descrição. A página dirá que ele não veio de um processo de decisão.",
+      "sourceRequiredError": "Escolha uma para continuar.",
       "detailsHeading": "Configure seu projeto",
       "detailsDescription": "Um nome e uma descrição são tudo o que ele precisa. O resto começa com um padrão; altere aqui ou depois na página do projeto.",
       "detailsGroupTitle": "Detalhes",

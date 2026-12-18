@@ -84,7 +84,7 @@ describe('CreateMenu', () => {
     });
   });
 
-  it('opens the project wizard', async () => {
+  it('opens the project wizard and remembers where from', async () => {
     renderMenu();
     await openMenu();
     await userEvent.click(
@@ -92,6 +92,7 @@ describe('CreateMenu', () => {
     );
 
     expect(push).toHaveBeenCalledWith('/en/projects/new');
+    expect(saveWizardOrigin).toHaveBeenCalledWith('/org/acme');
     expect(capture).toHaveBeenCalledWith('create_menu_item_selected', {
       item: 'project',
     });

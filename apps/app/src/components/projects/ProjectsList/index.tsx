@@ -9,10 +9,12 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useQueryStates } from 'nuqs';
 import { type ReactNode, Suspense } from 'react';
+import { LuPlus } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { usePathname, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
+import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 
 import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
 import { NEW_PROJECT_PATH } from '../paths';
@@ -58,6 +60,7 @@ const ProjectsListTabs = () => {
   const tProjects = useTranslations('projects');
   const utils = trpc.useUtils();
   const showNotBuiltYet = useNotBuiltYet();
+  const pathname = usePathname();
   const [{ tab }, setSearchParams] = useQueryStates(projectsSearchParams);
 
   const statuses = [
@@ -134,7 +137,12 @@ const ProjectsListTabs = () => {
                   ) : (
                     <ProjectsEmptyState
                       action={
-                        <ButtonLink href={NEW_PROJECT_PATH} variant="outline">
+                        <ButtonLink
+                          href={NEW_PROJECT_PATH}
+                          variant="outline"
+                          onClick={() => saveWizardOrigin(pathname)}
+                        >
+                          <LuPlus data-icon="inline-start" />
                           {t('createProjectAction')}
                         </ButtonLink>
                       }

@@ -7,21 +7,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@/lib/i18n/dictionaries/en.json';
 
+import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
+
 import { CreateProjectFlow } from './CreateProjectFlow';
 
-const { create, uploadProjectCover, replace, push, toast, capture } =
-  vi.hoisted(() => ({
-    create: vi.fn(),
-    uploadProjectCover: vi.fn(),
-    replace: vi.fn(),
-    push: vi.fn(),
-    toast: Object.assign(vi.fn(), {
-      error: vi.fn(),
-      success: vi.fn(),
-      info: vi.fn(),
-    }),
-    capture: vi.fn(),
-  }));
+const {
+  create,
+  uploadProjectCover,
+  replace,
+  push,
+  toast,
+  capture,
+  posthogCapture,
+} = vi.hoisted(() => ({
+  create: vi.fn(),
+  uploadProjectCover: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+  toast: Object.assign(vi.fn(), {
+    error: vi.fn(),
+    success: vi.fn(),
+    info: vi.fn(),
+  }),
+  capture: vi.fn(),
+  posthogCapture: vi.fn(),
+}));
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -44,7 +54,7 @@ vi.mock('@/utils/UserProvider', () => ({
   }),
 }));
 
-vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
+vi.mock('posthog-js', () => ({ default: { capture: posthogCapture } }));
 
 vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
@@ -66,7 +76,7 @@ const project = {
   slug: 'community-garden',
 };
 
-const renderAtDetails = async ({ name = 'Community garden' } = {}) => {
+const renderFlow = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" messages={en}>
@@ -74,6 +84,9 @@ const renderAtDetails = async ({ name = 'Community garden' } = {}) => {
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
+
+const renderAtDetails = async ({ name = 'Community garden' } = {}) => {
+  renderFlow();
 
   await userEvent.click(screen.getByRole('radio', { name: /From scratch/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -88,6 +101,8 @@ const createButton = () =>
 describe('CreateProjectFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
     // jsdom has no object URLs; the cover preview needs one.
     URL.createObjectURL = vi.fn(() => 'blob:cover');
     URL.revokeObjectURL = vi.fn();
@@ -148,16 +163,81 @@ describe('CreateProjectFlow', () => {
     await waitFor(() => expect(document.activeElement).toBe(createButton()));
   });
 
-  it('asks for a name and focuses the field when it is empty', async () => {
+  it('disables Create project while the name is empty', async () => {
     await renderAtDetails({ name: '' });
 
-    await userEvent.click(createButton());
+    expect(createButton().hasAttribute('disabled')).toBe(true);
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Give the project a name.',
-    );
+    await userEvent.type(screen.getByLabelText('Name'), 'Garden');
+
+    expect(createButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('focuses the name when step 2 opens', async () => {
+    await renderAtDetails({ name: '' });
+
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+  });
+
+  it('asks for a name on Enter when it is empty', async () => {
+    await renderAtDetails({ name: '' });
+
+    await userEvent.type(screen.getByLabelText('Link'), '{Enter}');
+
+    expect(toast.error).toHaveBeenCalledWith('Give the project a name.');
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('asks to pick a source on Enter when none is picked', async () => {
+    renderFlow();
+
+    const [firstOption] = screen.getAllByRole('radio');
+    if (!firstOption) {
+      throw new Error('No source option');
+    }
+    firstOption.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(toast.error).toHaveBeenCalledWith('Pick one to continue.');
+    expect(screen.queryByLabelText('Name')).toBeNull();
+  });
+
+  it('exits to the Projects list on Escape and tracks it once', async () => {
+    renderFlow();
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Exit' }));
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/en/projects');
+    expect(posthogCapture).toHaveBeenCalledTimes(2);
+    expect(posthogCapture).toHaveBeenLastCalledWith('project_create_exited', {
+      step: 'source',
+    });
+  });
+
+  it('exits to the page the wizard was opened from', async () => {
+    saveWizardOrigin('/org/acme');
+    await renderAtDetails();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exit' }));
+
+    expect(push).toHaveBeenCalledWith('/en/org/acme');
+    expect(posthogCapture).toHaveBeenLastCalledWith('project_create_exited', {
+      step: 'details',
+    });
+  });
+
+  it('clears the location search on Escape before it exits', async () => {
+    await renderAtDetails();
+
+    const search = screen.getByRole('combobox', { name: 'Location' });
+    await userEvent.type(search, 'Main');
+    await userEvent.keyboard('{Escape}');
+
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('does not create the project on Enter in the location search', async () => {
