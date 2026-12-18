@@ -38,6 +38,7 @@ import { SelectionCategoryChips } from '../selection/SelectionCategoryChips';
 import { ImportProposalIdsDialog } from './ImportProposalIdsDialog';
 import type { ReviewerRow } from './buildReviewerRows';
 import { buildReviewerRows } from './buildReviewerRows';
+import { useReviewerName } from './useReviewerAssignments';
 
 /** How a proposal row behaves for this reviewer. */
 type RowKind = 'own' | 'locked' | 'assigned' | 'free';
@@ -130,10 +131,16 @@ function ManageAssignmentsBody({
     { refetchOnMount: 'always' },
   );
 
+  const reviewerName = useReviewerName();
   const { rows } = useMemo(
     () =>
-      buildReviewerRows(data.reviewers, data.eligibleReviewers, data.proposals),
-    [data.reviewers, data.eligibleReviewers, data.proposals],
+      buildReviewerRows(
+        data.reviewers,
+        data.eligibleReviewers,
+        data.proposals,
+        reviewerName,
+      ),
+    [data.reviewers, data.eligibleReviewers, data.proposals, reviewerName],
   );
 
   const reviewer = rows.find((row) => row.profile.id === reviewerProfileId);

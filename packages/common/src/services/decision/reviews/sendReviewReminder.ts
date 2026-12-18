@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { UnauthorizedError, ValidationError } from '../../../utils';
 import { assertProfileAccess } from '../../assert';
 import { getInstance } from '../getInstance';
+import { resolveShownProfileIds } from '../reviewerPseudonyms';
 import type {
   SendReviewReminderInput,
   SendReviewReminderResult,
@@ -43,7 +44,10 @@ export async function sendReviewReminder({
     );
   }
 
-  const uniqueReviewerProfileIds = [...new Set(reviewerProfileIds)];
+  const resolved = await resolveShownProfileIds(instance.profileId, [
+    ...new Set(reviewerProfileIds),
+  ]);
+  const uniqueReviewerProfileIds = [...new Set(resolved.values())];
   const batchId = randomUUID();
 
   await event.send({

@@ -16,9 +16,8 @@ import {
 } from './proposalAuthor';
 import { type BudgetData, parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { toPseudonymousProfile } from './pseudonymousProfileId';
 import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
-import { getReviewerPseudonyms } from './reviewerPseudonyms';
+import { getReviewerRedactor } from './reviewerPseudonyms';
 import { eligibleAssignmentPredicate } from './reviews/assignmentEligibility';
 import {
   type AdminDecisionReviewAssignments,
@@ -202,13 +201,13 @@ export async function getDecisionReviewAssignments({
   const [
     assignableProposals,
     eligibleReviewers,
-    reviewerPseudonyms,
+    reviewerRedactor,
     categoriesByProposalId,
     documentContentMap,
   ] = await Promise.all([
     assignableProposalsPromise,
     eligibleReviewersPromise,
-    getReviewerPseudonyms(instance.profileId, [
+    getReviewerRedactor(instance.profileId, [
       ...new Set([
         ...eligibleProfileIds,
         ...assignments.map((assignment) => assignment.reviewerProfileId),
@@ -251,16 +250,8 @@ export async function getDecisionReviewAssignments({
     };
   };
 
-  const toReviewerRef = (profile: ReviewerRef): ReviewerRef => {
-    const participantNumber = reviewerPseudonyms.get(profile.id);
-    return participantNumber === undefined || !instance.profileId
-      ? profile
-      : toPseudonymousProfile(profile, {
-          scopeProfileId: instance.profileId,
-          participantNumber,
-          keepId: false,
-        });
-  };
+  const toReviewerRef = (profile: ReviewerRef): ReviewerRef =>
+    reviewerRedactor.redact(profile);
 
   const byReviewer = new Map<string, ReviewerRollup>();
   const cardFieldsByProposalId = new Map<

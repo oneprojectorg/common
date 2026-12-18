@@ -545,6 +545,7 @@ const REVIEW_RECORD_COLUMNS = [
   'Record',
   'Review Phase',
   'Reviewer',
+  'Reviewer Participant Number',
   'Reviewed At',
 ];
 
@@ -571,6 +572,7 @@ function buildReviewRows<TRow extends object>({
     Record: 'Review',
     'Review Phase': getReviewPhaseName({ reviewPhases, review }),
     Reviewer: review.reviewerName,
+    'Reviewer Participant Number': review.reviewerParticipantNumber ?? '',
     'Reviewed At': review.submittedAt,
     ...resolveReviewAnswerValues({
       columns: reviewAnswerColumns,

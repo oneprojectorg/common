@@ -32,6 +32,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { accountContactText } from '@/components/decisions/ReviewAssignments/accountContactText';
+import { useReviewerName } from '@/components/decisions/ReviewAssignments/useReviewerAssignments';
 import { useAuthorName } from '@/components/decisions/useAuthorName';
 
 /**
@@ -68,13 +69,14 @@ export const AssignReviewsDialog = ({
     setIsOpen(open);
   };
 
+  const reviewerName = useReviewerName();
   const reviewerItems = useMemo(
     () =>
       eligibleReviewers.map((reviewer) => ({
         value: reviewer.id,
         label: (
           <span className="flex items-baseline gap-2">
-            {reviewer.name ?? reviewer.slug ?? reviewer.id}
+            {reviewerName(reviewer)}
             {reviewer.contact ? (
               <span className="text-sm text-muted-foreground">
                 {accountContactText(reviewer.contact)}
@@ -83,7 +85,7 @@ export const AssignReviewsDialog = ({
           </span>
         ),
       })),
-    [eligibleReviewers],
+    [eligibleReviewers, reviewerName],
   );
 
   const assignReviews = trpc.platform.admin.assignReviews.useMutation({

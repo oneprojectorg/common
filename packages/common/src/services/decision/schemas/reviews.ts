@@ -343,6 +343,7 @@ export const categoryReviewerProfileSchema = createSelectSchema(profiles)
   })
   .extend({
     id: z.uuid(),
+    participantNumber: z.number().int().optional(),
   });
 
 /** One reviewer entry within a category card. */
@@ -379,12 +380,14 @@ export const categoryReviewerStatusSchema = z.object({
   developConfirmedAt: categoryReviewerDataSchema.shape.developConfirmedAt
     .unwrap()
     .nullable(),
-  profile: profileMinimalSchema.pick({
-    id: true,
-    name: true,
-    slug: true,
-    avatarImage: true,
-  }),
+  profile: profileMinimalSchema
+    .pick({
+      id: true,
+      name: true,
+      slug: true,
+      avatarImage: true,
+    })
+    .extend({ participantNumber: z.number().int().optional() }),
 });
 
 export type CategoryReviewerStatusSchema = z.infer<
@@ -470,6 +473,7 @@ export const eligibleReviewerSchema = createSelectSchema(profiles)
   .extend({
     id: z.uuid(),
     contact: accountContactSchema.nullable(),
+    participantNumber: z.number().int().optional(),
   });
 
 export type EligibleReviewerSchema = z.infer<typeof eligibleReviewerSchema>;

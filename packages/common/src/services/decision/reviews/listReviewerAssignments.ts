@@ -14,6 +14,10 @@ import { withAccountContact } from '../../profile/withAccountContact';
 import { getEligibleReviewerProfileIds } from '../getEligibleReviewerProfileIds';
 import { getInstance } from '../getInstance';
 import { listAssignmentsForReviewer } from '../listReviewAssignments';
+import {
+  getReviewerRedactor,
+  resolveShownProfileId,
+} from '../reviewerPseudonyms';
 import type { InstancePhaseRef } from '../schemas/instance';
 import {
   type ReviewerAssignments,
@@ -37,7 +41,7 @@ export async function listReviewerAssignments({
   user,
   processInstanceId,
   phaseId,
-  reviewerProfileId,
+  reviewerProfileId: shownReviewerProfileId,
   cursor,
   limit,
 }: InstancePhaseRef & {
@@ -61,29 +65,46 @@ export async function listReviewerAssignments({
 
   assertInstancePhase({ instance, phaseId });
 
-  const [reviewer, queue, totals, eligibleProfileIds] = await Promise.all([
-    db.query.profiles.findFirst({
-      where: { id: reviewerProfileId },
-      columns: {
-        id: true,
-        name: true,
-        slug: true,
-        avatarImageId: true,
-      },
-      with: withAccountContact,
-    }),
-    listAssignmentsForReviewer({
-      instance,
-      reviewerProfileId,
-      phaseId,
-      // A worklist, not the reviewer's own coverage-spreading order.
-      sort: 'oldest',
-      cursor,
-      limit,
-    }),
-    getReviewerQueueTotals({ processInstanceId, phaseId, reviewerProfileId }),
-    getEligibleReviewerProfileIds({ decisionProfileId: instance.profileId }),
-  ]);
+  const reviewerProfileId = await resolveShownProfileId(
+    instance.profileId,
+    shownReviewerProfileId,
+  );
+  if (!reviewerProfileId) {
+    return reviewerAssignmentsSchema.parse({
+      reviewer: null,
+      isEligible: false,
+      ...EMPTY_QUEUE_TOTALS,
+      items: [],
+      next: null,
+      total: 0,
+    });
+  }
+
+  const [reviewer, queue, totals, eligibleProfileIds, redactor] =
+    await Promise.all([
+      db.query.profiles.findFirst({
+        where: { id: reviewerProfileId },
+        columns: {
+          id: true,
+          name: true,
+          slug: true,
+          avatarImageId: true,
+        },
+        with: withAccountContact,
+      }),
+      listAssignmentsForReviewer({
+        instance,
+        reviewerProfileId,
+        phaseId,
+        // A worklist, not the reviewer's own coverage-spreading order.
+        sort: 'oldest',
+        cursor,
+        limit,
+      }),
+      getReviewerQueueTotals({ processInstanceId, phaseId, reviewerProfileId }),
+      getEligibleReviewerProfileIds({ decisionProfileId: instance.profileId }),
+      getReviewerRedactor(instance.profileId, [reviewerProfileId]),
+    ]);
 
   // Any id can be put in the URL; withhold identity unless tied to this process.
   const isEligible = eligibleProfileIds.includes(reviewerProfileId);
@@ -93,11 +114,15 @@ export async function listReviewerAssignments({
     reviewer:
       isAssociated && reviewer
         ? {
-            id: reviewer.id,
-            name: reviewer.name,
-            slug: reviewer.slug,
-            avatarImageId: reviewer.avatarImageId,
-            contact: toAccountContact(reviewer.account?.authUser),
+            ...redactor.redact({
+              id: reviewer.id,
+              name: reviewer.name,
+              slug: reviewer.slug,
+              avatarImageId: reviewer.avatarImageId,
+            }),
+            contact: redactor.isAnonymous(reviewer.id)
+              ? null
+              : toAccountContact(reviewer.account?.authUser),
           }
         : null,
     isEligible,
@@ -107,6 +132,15 @@ export async function listReviewerAssignments({
     total: queue.total,
   });
 }
+
+const EMPTY_QUEUE_TOTALS: ReviewerQueueTotals = {
+  assignedCount: 0,
+  submittedCount: 0,
+  draftCount: 0,
+  remainingCount: 0,
+  lastSubmittedAt: null,
+  startedAt: null,
+};
 
 /** Whole-queue counts over the same set the paged list shows. */
 async function getReviewerQueueTotals({

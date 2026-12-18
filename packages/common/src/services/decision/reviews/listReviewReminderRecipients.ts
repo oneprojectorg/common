@@ -40,7 +40,11 @@ export async function listReviewReminderRecipients({
 
   assertInstancePhase({ instance, phaseId });
 
-  const rollup = buildPhaseReviewerRollup({ processInstanceId, phaseId });
+  const rollup = buildPhaseReviewerRollup({
+    processInstanceId,
+    scopeProfileId: instance.profileId,
+    phaseId,
+  });
 
   const rows = await db
     .select()

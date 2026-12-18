@@ -11,6 +11,7 @@ import { getProcessCategories } from '../getProcessCategories';
 import { getPhases } from '../instancePhases';
 import { decisionPermission } from '../permissions';
 import { resolveProposalListScope } from '../resolveProposalListScope';
+import { getReviewerRedactor } from '../reviewerPseudonyms';
 import { categoryReviewerDataSchema } from '../schemas/categoryReviewerData';
 import type {
   CategoryReviewerStatusSchema,
@@ -89,21 +90,25 @@ export async function listCategoryReviewerStatus({
       countAdvancingByCategory({ processInstanceId }),
     ]);
 
+  const redactor = await getReviewerRedactor(
+    instance.profileId,
+    categoryReviewers.map((row) => row.reviewerProfileId),
+  );
   const reviewersByTermId = new Map<string, CategoryReviewerStatusSchema[]>();
   for (const categoryReviewer of categoryReviewers) {
     const bucket = reviewersByTermId.get(categoryReviewer.taxonomyTermId) ?? [];
     bucket.push({
-      reviewerProfileId: categoryReviewer.reviewerProfileId,
+      reviewerProfileId: redactor.shownId(categoryReviewer.reviewerProfileId),
       developConfirmedAt: parseDevelopConfirmedAt({
         categoryReviewerId: categoryReviewer.id,
         data: categoryReviewer.data,
       }),
-      profile: {
+      profile: redactor.redact({
         id: categoryReviewer.reviewer.id,
         name: categoryReviewer.reviewer.name,
         slug: categoryReviewer.reviewer.slug,
         avatarImage: categoryReviewer.reviewer.avatarImage ?? null,
-      },
+      }),
     });
     reviewersByTermId.set(categoryReviewer.taxonomyTermId, bucket);
   }
