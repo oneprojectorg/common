@@ -14,6 +14,7 @@ import { randomInt } from 'node:crypto';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { invalidateDecisionInstance } from './decisionCache';
+import { getScopePseudonymsByAuthUser } from './pseudonymLookup';
 import { allowsAnonymousParticipation } from './utils/instance';
 
 export interface SetProcessVisibilityInput {
@@ -79,14 +80,11 @@ export const getProcessVisibility = async ({
     return { visibility: NOT_ANONYMOUS, canRead: false };
   }
 
-  const [pseudonym, canRead] = await Promise.all([
-    db.query.processPseudonyms.findFirst({
-      where: {
-        profileId: instance.profileId,
-        authUserId: user.id,
-        isAnonymous: true,
-      },
-      columns: { number: true },
+  const [pseudonyms, canRead] = await Promise.all([
+    getScopePseudonymsByAuthUser({
+      scopeProfileId: instance.profileId,
+      authUserIds: [user.id],
+      db,
     }),
     assertInstanceProfileAccess({
       user,
@@ -99,10 +97,12 @@ export const getProcessVisibility = async ({
     ),
   ]);
 
+  const participantNumber = pseudonyms.get(user.id);
   return {
-    visibility: pseudonym
-      ? { isAnonymous: true, participantNumber: pseudonym.number }
-      : NOT_ANONYMOUS,
+    visibility:
+      participantNumber === undefined
+        ? NOT_ANONYMOUS
+        : { isAnonymous: true, participantNumber },
     canRead,
   };
 };

@@ -1,13 +1,15 @@
-import { and, db, eq, inArray } from '@op/db/client';
+import { db, eq, inArray } from '@op/db/client';
 import {
   posts,
   postsToProfiles,
   processInstances,
-  processPseudonyms,
   proposals,
-  users,
 } from '@op/db/schema';
 
+import {
+  getPseudonymsByProfile,
+  pseudonymKey,
+} from '../decision/pseudonymLookup';
 import {
   pseudonymousProfileId,
   toPseudonymousProfile,
@@ -23,9 +25,6 @@ type PostWithIdentities = ScopedPost & {
   childPosts?: PostWithIdentities[] | null;
   parentPost?: PostWithIdentities | null;
 };
-
-export const pseudonymKey = (scopeProfileId: string, profileId: string) =>
-  `${scopeProfileId}:${profileId}`;
 
 async function getPostPseudonymScopes(
   scopedPosts: ScopedPost[],
@@ -66,39 +65,6 @@ async function getPostPseudonymScopes(
     scopes.set(link.postId, current);
   }
   return scopes;
-}
-
-export async function getPseudonymNumbers(
-  scopeProfileIds: string[],
-  profileIds: string[],
-): Promise<Map<string, number>> {
-  const numbers = new Map<string, number>();
-  if (scopeProfileIds.length === 0 || profileIds.length === 0) {
-    return numbers;
-  }
-
-  const rows = await db
-    .select({
-      scopeProfileId: processPseudonyms.profileId,
-      profileId: users.profileId,
-      number: processPseudonyms.number,
-    })
-    .from(processPseudonyms)
-    .innerJoin(users, eq(users.authUserId, processPseudonyms.authUserId))
-    .where(
-      and(
-        inArray(processPseudonyms.profileId, [...new Set(scopeProfileIds)]),
-        inArray(users.profileId, [...new Set(profileIds)]),
-        eq(processPseudonyms.isAnonymous, true),
-      ),
-    );
-
-  for (const row of rows) {
-    if (row.profileId) {
-      numbers.set(pseudonymKey(row.scopeProfileId, row.profileId), row.number);
-    }
-  }
-  return numbers;
 }
 
 const findNumber = (
@@ -153,10 +119,10 @@ export async function loadPostPseudonyms(
     ...(post.likeUsers ?? []).map((liker) => liker.id),
     ...(post.reactions ?? []).map((reaction) => reaction.profileId),
   ]);
-  const numbers = await getPseudonymNumbers(
-    [...scopes.values()].flat(),
+  const numbers = await getPseudonymsByProfile({
+    scopeProfileIds: [...scopes.values()].flat(),
     profileIds,
-  );
+  });
   return { scopes, numbers };
 }
 
@@ -258,10 +224,10 @@ export async function getPostAuthorPseudonyms(
     .from(posts)
     .where(inArray(posts.id, [...new Set(postIds)]));
   const scopes = await getPostPseudonymScopes(rows);
-  const numbers = await getPseudonymNumbers(
-    [...scopes.values()].flat(),
-    rows.flatMap((row) => (row.profileId ? [row.profileId] : [])),
-  );
+  const numbers = await getPseudonymsByProfile({
+    scopeProfileIds: [...scopes.values()].flat(),
+    profileIds: rows.flatMap((row) => (row.profileId ? [row.profileId] : [])),
+  });
 
   for (const row of rows) {
     const pseudonym = findNumber(

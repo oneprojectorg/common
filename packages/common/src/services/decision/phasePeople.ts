@@ -35,6 +35,7 @@ import {
   selectPhaseMemberStatus,
   toIsoString,
 } from './phaseInvitees';
+import { getScopePseudonymsByAuthUser } from './pseudonymLookup';
 import type { PhaseInvitee, PhaseInviteeCounts } from './schemas/phaseInvitees';
 
 type PhasePeopleScope = {
@@ -395,20 +396,11 @@ const parseCursor = (cursor: string): PhasePeopleCursor => {
   }
 };
 
-const getParticipantPseudonyms = async (
+const getParticipantPseudonyms = (
   decisionProfileId: string,
   authUserIds: string[],
-): Promise<Map<string, number>> => {
-  if (authUserIds.length === 0) {
-    return new Map();
-  }
-  const rows = await db.query.processPseudonyms.findMany({
-    where: {
-      profileId: decisionProfileId,
-      authUserId: { in: [...new Set(authUserIds)] },
-      isAnonymous: true,
-    },
-    columns: { authUserId: true, number: true },
+): Promise<Map<string, number>> =>
+  getScopePseudonymsByAuthUser({
+    scopeProfileId: decisionProfileId,
+    authUserIds,
   });
-  return new Map(rows.map((row) => [row.authUserId, row.number]));
-};

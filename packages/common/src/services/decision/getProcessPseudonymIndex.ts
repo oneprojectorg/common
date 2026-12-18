@@ -6,6 +6,7 @@ import {
   EMPTY_PSEUDONYMS,
   firstAuthor,
 } from './proposalAuthor';
+import { getScopePseudonymsByAuthUser } from './pseudonymLookup';
 
 type AuthorWithMembers = { profileUsers?: AuthorProfileUsers };
 
@@ -34,17 +35,14 @@ export async function getProcessPseudonymIndex({
     return EMPTY_PSEUDONYMS;
   }
 
-  const rows = await db.query.processPseudonyms.findMany({
-    where: {
-      profileId: instanceProfileId,
-      authUserId: { in: authUserIds },
-      isAnonymous: true,
-    },
-    columns: { authUserId: true, number: true },
+  const numbers = await getScopePseudonymsByAuthUser({
+    scopeProfileId: instanceProfileId,
+    authUserIds,
+    db,
   });
 
-  return Object.assign(
-    new Map(rows.map((row) => [row.authUserId, row.number])),
-    { instanceProfileId, viewerAuthUserId: viewerAuthUserId ?? null },
-  );
+  return Object.assign(numbers, {
+    instanceProfileId,
+    viewerAuthUserId: viewerAuthUserId ?? null,
+  });
 }

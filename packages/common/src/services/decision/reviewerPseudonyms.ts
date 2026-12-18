@@ -10,6 +10,7 @@ import {
 } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
 
+import { getPseudonymsByProfile, pseudonymKey } from './pseudonymLookup';
 import {
   pseudonymousProfileId,
   toPseudonymousProfile,
@@ -23,28 +24,19 @@ async function getReviewerPseudonyms(
   profileIds: string[],
   viewerAuthUserId: string | undefined,
 ): Promise<Map<string, number>> {
-  if (!scopeProfileId || profileIds.length === 0) {
+  if (!scopeProfileId) {
     return new Map();
   }
-  const rows = await db
-    .select({
-      profileId: users.profileId,
-      authUserId: processPseudonyms.authUserId,
-      number: processPseudonyms.number,
-    })
-    .from(processPseudonyms)
-    .innerJoin(users, eq(users.authUserId, processPseudonyms.authUserId))
-    .where(
-      and(
-        eq(processPseudonyms.profileId, scopeProfileId),
-        inArray(users.profileId, [...new Set(profileIds)]),
-        eq(processPseudonyms.isAnonymous, true),
-      ),
-    );
+  const numbers = await getPseudonymsByProfile({
+    scopeProfileIds: [scopeProfileId],
+    profileIds,
+    excludeAuthUserId: viewerAuthUserId,
+  });
   const byProfileId = new Map<string, number>();
-  for (const row of rows) {
-    if (row.profileId && row.authUserId !== viewerAuthUserId) {
-      byProfileId.set(row.profileId, row.number);
+  for (const profileId of profileIds) {
+    const number = numbers.get(pseudonymKey(scopeProfileId, profileId));
+    if (number !== undefined) {
+      byProfileId.set(profileId, number);
     }
   }
   return byProfileId;

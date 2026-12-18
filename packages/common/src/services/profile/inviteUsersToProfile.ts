@@ -23,6 +23,7 @@ import {
 } from '../access/schemas/profileUserPermissions';
 import { assertProfile, assertProfileAccess } from '../assert';
 import { decisionPermission } from '../decision/permissions';
+import { getScopePseudonymsByAuthUser } from '../decision/pseudonymLookup';
 
 type RoleInvitation = { email: string; roleId: string };
 
@@ -378,18 +379,12 @@ export const createProfileInvites = async ({
   );
 
   const anonymousMemberAuthIds = new Set(
-    existingProfileUserAuthIds.size > 0
-      ? (
-          await db.query.processPseudonyms.findMany({
-            where: {
-              profileId,
-              authUserId: { in: [...existingProfileUserAuthIds] },
-              isAnonymous: true,
-            },
-            columns: { authUserId: true },
-          })
-        ).map((row) => row.authUserId)
-      : [],
+    (
+      await getScopePseudonymsByAuthUser({
+        scopeProfileId: profileId,
+        authUserIds: [...existingProfileUserAuthIds],
+      })
+    ).keys(),
   );
 
   const globalUserEmailsSet = new Set(
