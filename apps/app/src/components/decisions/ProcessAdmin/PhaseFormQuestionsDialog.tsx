@@ -18,8 +18,17 @@ import { LuClipboardList, LuHistory } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { type FormJsonSchema, getFormFields } from '../proposalFormSchema';
-import { getProposalFormSources } from './proposalFormSources';
+import { type FormJsonSchema, getQuestionsToAdd } from '../proposalFormSchema';
+import { trackFormQuestionsCopied } from './formQuestionsAnalytics';
+import {
+  type ProposalFormSource,
+  getProposalFormSources,
+} from './proposalFormSources';
+
+interface FormSource extends ProposalFormSource {
+  form: FormJsonSchema;
+  questionCount: number;
+}
 
 interface SourcesStatus {
   message: string;
@@ -30,10 +39,12 @@ interface SourcesStatus {
 /** Adds the questions of a submission form the admin built for another process. */
 export function PhaseFormQuestionsDialog({
   processInstanceId,
+  form,
   onChoose,
 }: {
   processInstanceId: string;
-  onChoose: (form: FormJsonSchema) => void;
+  form: FormJsonSchema;
+  onChoose: (source: FormJsonSchema) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const [open, setOpen] = useState(false);
@@ -61,9 +72,15 @@ export function PhaseFormQuestionsDialog({
         </DialogHeader>
         <FormSources
           processInstanceId={processInstanceId}
-          onChoose={(form) => {
+          form={form}
+          onChoose={(source) => {
             setOpen(false);
-            onChoose(form);
+            onChoose(source.form);
+            trackFormQuestionsCopied({
+              processInstanceId,
+              sourceProcessInstanceId: source.processInstanceId,
+              questionCount: source.questionCount,
+            });
           }}
         />
       </DialogContent>
@@ -74,10 +91,12 @@ export function PhaseFormQuestionsDialog({
 /** Holds the live region outside the suspending list, so it is mounted before the outcome fills it. */
 function FormSources({
   processInstanceId,
+  form,
   onChoose,
 }: {
   processInstanceId: string;
-  onChoose: (form: FormJsonSchema) => void;
+  form: FormJsonSchema;
+  onChoose: (source: FormSource) => void;
 }) {
   const [status, setStatus] = useState<SourcesStatus | null>(null);
 
@@ -97,6 +116,7 @@ function FormSources({
         <Suspense fallback={<FormSourcesSkeleton />}>
           <FormSourceList
             processInstanceId={processInstanceId}
+            form={form}
             onChoose={onChoose}
             onStatusChange={setStatus}
           />
@@ -108,11 +128,13 @@ function FormSources({
 
 function FormSourceList({
   processInstanceId,
+  form,
   onChoose,
   onStatusChange,
 }: {
   processInstanceId: string;
-  onChoose: (form: FormJsonSchema) => void;
+  form: FormJsonSchema;
+  onChoose: (source: FormSource) => void;
   onStatusChange: (status: SourcesStatus) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -131,10 +153,12 @@ function FormSourceList({
       }),
     ),
   );
-  const sources = phases.flatMap((phase, index) => {
-    const form = forms[index]?.formSchema?.schema;
-    const questionCount = form ? getFormFields(form).length : 0;
-    return form && questionCount > 0 ? [{ ...phase, form, questionCount }] : [];
+  const sources = phases.flatMap((phase, index): FormSource[] => {
+    const source = forms[index]?.formSchema?.schema;
+    const questionCount = source ? getQuestionsToAdd(form, source).length : 0;
+    return source && questionCount > 0
+      ? [{ ...phase, form: source, questionCount }]
+      : [];
   });
   const isEmpty = sources.length === 0;
   const message = isEmpty
@@ -156,7 +180,7 @@ function FormSourceList({
           <Button
             variant="outline"
             className="h-auto w-full justify-start gap-3 p-3 text-start"
-            onClick={() => onChoose(source.form)}
+            onClick={() => onChoose(source)}
           >
             <LuClipboardList className="size-4 shrink-0" aria-hidden />
             <span className="flex min-w-0 flex-col">

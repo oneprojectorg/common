@@ -703,11 +703,21 @@ export function setFieldRequired(
     : next;
 }
 
+/** The questions of another form that `appendFormQuestions` adds: all but a budget, category or location this form already has. */
+export function getQuestionsToAdd(
+  formSchema: FormJsonSchema,
+  source: FormJsonSchema,
+): FormFieldView[] {
+  return getFormFields(source).filter(
+    (field) =>
+      !SINGLE_FIELD_KEYS.has(field.id) || !getFieldSchema(formSchema, field.id),
+  );
+}
+
 /**
  * Adds another form's questions after this form's own. The title stays this
- * form's. A budget, category or location the
- * form already has is not copied twice, and a copied category takes this
- * process's choices. Every other question gets a new id.
+ * form's, a copied category takes this process's choices, and every other
+ * question gets a new id.
  */
 export function appendFormQuestions(
   formSchema: FormJsonSchema,
@@ -716,16 +726,18 @@ export function appendFormQuestions(
   createId: () => string = createFieldId,
 ): FormJsonSchema {
   let next = formSchema;
-  for (const field of getFormFields(source)) {
+  for (const field of getQuestionsToAdd(formSchema, source)) {
     const schema = source.properties?.[field.id];
-    const isSingle = SINGLE_FIELD_KEYS.has(field.id);
-    if (!schema || (isSingle && getFieldSchema(next, field.id))) {
+    if (!schema) {
       continue;
     }
-    const id = isSingle ? field.id : createId();
+    const id = SINGLE_FIELD_KEYS.has(field.id) ? field.id : createId();
     const added =
       id === CATEGORY_FIELD_KEY
-        ? addCategoryField(next, categorySettings, field.label)
+        ? setCategoryMultiple(
+            addCategoryField(next, categorySettings, field.label),
+            schema.type === 'array',
+          )
         : addProperty(next, id, schema);
     next = setFieldRequired(added, id, field.required);
   }

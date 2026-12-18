@@ -10,7 +10,9 @@ import {
   addBudgetField,
   addCategoryField,
   appendFormQuestions,
+  getQuestionsToAdd,
   setCategoryMultiple,
+  setFieldRequired,
   ensureLockedFields,
   ensureTitleField,
   getEditableFields,
@@ -566,5 +568,56 @@ describe('appendFormQuestions', () => {
       ids(),
     );
     expect(full).toEqual(fresh);
+  });
+
+  it('keeps whether a copied budget, category and location are required, and whether the category takes several answers', () => {
+    const source = setFieldRequired(
+      setCategoryMultiple(
+        addCategoryField(
+          addBudgetField(template({ title, location }), 'Amount'),
+          { labels: ['Theirs'] },
+          'Theme',
+        ),
+        true,
+      ),
+      'budget',
+      true,
+    );
+
+    const result = appendFormQuestions(
+      template({ title }, ['title']),
+      source,
+      { labels: ['Ours'] },
+      ids(),
+    );
+
+    const required = Object.fromEntries(
+      getFormFields(result).map((field) => [field.id, field.required]),
+    );
+    expect(required).toEqual({
+      [LOCATION_FIELD_KEY]: false,
+      budget: true,
+      category: true,
+    });
+    expect(result.properties?.category?.type).toBe('array');
+  });
+
+  it('counts only the questions it would add', () => {
+    const source = addBudgetField(
+      template({ title, location, goal }),
+      'Amount',
+    );
+    const form = addBudgetField(template({ title }, ['title']), 'Amount');
+
+    expect(getQuestionsToAdd(form, source).map((field) => field.id)).toEqual([
+      LOCATION_FIELD_KEY,
+      'goal',
+    ]);
+    expect(
+      getQuestionsToAdd(
+        appendFormQuestions(form, source, { labels: [] }, ids('q1')),
+        source,
+      ).map((field) => field.id),
+    ).toEqual(['goal']);
   });
 });

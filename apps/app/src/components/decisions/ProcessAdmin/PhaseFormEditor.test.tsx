@@ -51,45 +51,67 @@ const otherForm: FormJsonSchema = {
   required: ['title', 'impact'],
 };
 
+interface FormInput {
+  processInstanceId: string;
+  phaseId: string;
+}
+
+const api = vi.hoisted(() => {
+  const state: {
+    listError: Error | null;
+    phases: { phaseId: string; name: string }[];
+    formInputs: FormInput[];
+  } = {
+    listError: null,
+    phases: [{ phaseId: 'intake', name: 'Intake' }],
+    formInputs: [],
+  };
+  return state;
+});
+
 vi.mock('@op/api/client', () => ({
   trpc: {
     decision: {
       listDecisionProfiles: {
-        useSuspenseQuery: () => [
-          {
-            items: [
-              {
-                name: 'Spring grants',
-                processInstance: {
-                  id: 'other',
-                  access: { admin: true },
-                  instanceData: {
-                    phases: [
-                      {
-                        phaseId: 'intake',
-                        name: 'Intake',
+        useSuspenseQuery: () => {
+          if (api.listError) {
+            throw api.listError;
+          }
+          return [
+            {
+              items: [
+                {
+                  name: 'Spring grants',
+                  processInstance: {
+                    id: 'other',
+                    access: { admin: true },
+                    instanceData: {
+                      phases: api.phases.map((phase) => ({
+                        ...phase,
                         rules: { proposals: { submit: true } },
-                      },
-                    ],
+                      })),
+                    },
                   },
                 },
-              },
-            ],
-          },
-        ],
+              ],
+            },
+          ];
+        },
       },
     },
     useSuspenseQueries: (
       build: (queries: {
         decision: {
-          getEffectiveProposalForm: (input: { phaseId: string }) => string;
+          getEffectiveProposalForm: (input: FormInput) => FormInput;
         };
-      }) => string[],
-    ) => [
-      build({
-        decision: { getEffectiveProposalForm: ({ phaseId }) => phaseId },
-      }).map(() => ({ formSchema: { schema: otherForm } })),
-    ],
+      }) => FormInput[],
+    ) => {
+      const inputs = build({
+        decision: { getEffectiveProposalForm: (input) => input },
+      });
+      api.formInputs = inputs;
+      return [inputs.map(() => ({ formSchema: { schema: otherForm } }))];
+    },
   },
 }));
 
@@ -213,6 +235,8 @@ const categoryField: XFormatPropertySchema = {
 afterEach(() => {
   cleanup();
   forms.length = 0;
+  api.listError = null;
+  api.phases = [{ phaseId: 'intake', name: 'Intake' }];
 });
 
 describe('PhaseFormEditor', () => {
@@ -332,6 +356,50 @@ describe('PhaseFormEditor', () => {
     });
     expect(form?.required).toEqual(['title', impactId]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('asks for the form of each phase of another process that takes submissions', async () => {
+    const user = userEvent.setup();
+    renderEditor({ initial: titleOnlyForm });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Questions from a previous process' }),
+    );
+
+    await screen.findByRole('button', { name: /Spring grants/ });
+    expect(api.formInputs).toEqual([
+      { processInstanceId: 'other', phaseId: 'intake' },
+    ]);
+  });
+
+  it('says when no other process has questions to add', async () => {
+    api.phases = [];
+    const user = userEvent.setup();
+    renderEditor({ initial: titleOnlyForm });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Questions from a previous process' }),
+    );
+
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'None of the other processes you manage has questions to copy yet.',
+    );
+  });
+
+  it('says when the other processes cannot be loaded', async () => {
+    api.listError = new Error('down');
+    const user = userEvent.setup();
+    renderEditor({ initial: titleOnlyForm });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Questions from a previous process' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        "Couldn't load your other processes. Try again later.",
+      ),
+    );
   });
 
   it('adds a text field that opens with its name in focus, and keeps the title in the form', () => {

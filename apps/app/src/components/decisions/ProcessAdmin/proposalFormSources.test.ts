@@ -43,13 +43,23 @@ describe('getProposalFormSources', () => {
     ]);
   });
 
-  it('leaves out the current process and processes the user does not manage', () => {
+  it('leaves out the current process', () => {
     expect(
       getProposalFormSources({
         decisions: [
           decision('current', {
             phases: [{ phaseId: 'collect', rules: submit }],
           }),
+        ],
+        currentProcessInstanceId: 'current',
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves out a process the user does not manage', () => {
+    expect(
+      getProposalFormSources({
+        decisions: [
           decision(
             'a',
             { phases: [{ phaseId: 'collect', rules: submit }] },
@@ -59,5 +69,17 @@ describe('getProposalFormSources', () => {
         currentProcessInstanceId: 'current',
       }),
     ).toEqual([]);
+  });
+
+  it('names an unnamed phase by its id, and skips a process with no phases', () => {
+    const sources = getProposalFormSources({
+      decisions: [
+        decision('a', {}),
+        decision('b', { phases: [{ phaseId: 'collect', rules: submit }] }),
+      ],
+      currentProcessInstanceId: 'current',
+    });
+
+    expect(sources.map((source) => source.phaseName)).toEqual(['collect']);
   });
 });

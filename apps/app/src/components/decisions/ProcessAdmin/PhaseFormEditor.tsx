@@ -472,6 +472,7 @@ export function PhaseFormEditor({
           />
           <PhaseFormQuestionsDialog
             processInstanceId={processInstanceId}
+            form={form}
             onChoose={appendQuestions}
           />
         </>
