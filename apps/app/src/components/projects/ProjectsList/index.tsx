@@ -2,26 +2,37 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import { PAGE_LIMIT, nextCursor } from '@op/common/client';
+import { nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
+import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { toast } from '@op/sense/Toast';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
 import { ProjectListItem } from './ProjectListItem';
+import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from './ProjectStatus';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
 import { ProjectsEmptyState } from './ProjectsEmptyState';
+import { projectsListInput } from './listInput';
 
 const PROJECT_TABS = ['yours', 'following', 'all'] as const;
 
 type ProjectTab = (typeof PROJECT_TABS)[number];
 
-/** Tabs with a backend. Add a tab here, and its query below, to enable it. */
+/** Tabs with a backend. To enable a tab, move it here from the map below and give it its query. */
 const BUILT_PROJECT_TABS = ['all'] as const satisfies readonly ProjectTab[];
+
+const NOT_BUILT_TAB_ACTIONS: Record<
+  Exclude<ProjectTab, (typeof BUILT_PROJECT_TABS)[number]>,
+  NotBuiltYetAction
+> = {
+  yours: 'list_tab_yours',
+  following: 'list_tab_following',
+};
 
 const TAB_LABEL_KEYS = {
   yours: 'yoursTab',
@@ -38,64 +49,70 @@ export const ProjectsList = () => (
 );
 
 const ProjectsListTabs = () => {
-  const t = useTranslations('projects');
+  const t = useTranslations('projects.list');
+  const utils = trpc.useUtils();
+  const showNotBuiltYet = useNotBuiltYet();
   const [tab, setTab] = useQueryState(
     'tab',
     parseAsStringLiteral(BUILT_PROJECT_TABS).withDefault('all'),
   );
 
-  const showNotBuiltYet = () => {
-    toast.info(t('notBuiltYet'));
-  };
-
   const statuses = [
-    { id: ALL_STATUSES, label: t('list.allStatusesOption') },
-    { id: 'notStarted', label: t('list.notStartedStatus') },
-    { id: 'inProgress', label: t('list.inProgressStatus') },
-    { id: 'complete', label: t('list.completeStatus') },
-    { id: 'dropped', label: t('list.droppedStatus') },
+    { id: ALL_STATUSES, label: t('allStatusesOption') },
+    ...PROJECT_STATUSES.map((status) => ({
+      id: status,
+      label: t(PROJECT_STATUS_LABEL_KEYS[status]),
+    })),
   ];
 
   return (
     <Tabs
       value={tab}
       onValueChange={(value) => {
-        const nextTab = BUILT_PROJECT_TABS.find(
-          (builtTab) => builtTab === String(value),
+        const selectedTab = String(value);
+        const builtTab = BUILT_PROJECT_TABS.find(
+          (projectTab) => projectTab === selectedTab,
         );
 
-        if (!nextTab) {
-          showNotBuiltYet();
+        if (builtTab) {
+          setTab(builtTab === 'all' ? null : builtTab);
           return;
         }
 
-        setTab(nextTab === 'all' ? null : nextTab);
+        if (isNotBuiltTab(selectedTab)) {
+          showNotBuiltYet(NOT_BUILT_TAB_ACTIONS[selectedTab]);
+        }
       }}
       className="gap-4"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b">
-        <div className="border-b sm:border-b-0">
+      <ProjectsToolbar
+        tabs={
           <TabsList variant="line" className="max-w-full overflow-x-auto">
             {PROJECT_TABS.map((projectTab) => (
               <TabsTrigger key={projectTab} value={projectTab}>
-                {t(`list.${TAB_LABEL_KEYS[projectTab]}`)}
+                {t(TAB_LABEL_KEYS[projectTab])}
               </TabsTrigger>
             ))}
           </TabsList>
-        </div>
-        <ProjectStatusFilter
-          statuses={statuses}
-          value={ALL_STATUSES}
-          onChange={showNotBuiltYet}
-        />
-      </div>
+        }
+        filter={
+          <ProjectStatusFilter
+            statuses={statuses}
+            value={ALL_STATUSES}
+            onChange={() => showNotBuiltYet('list_status_filter')}
+          />
+        }
+      />
       <TabsContent value="all">
         <APIErrorBoundary
           fallbacks={{
-            default: () => (
-              <p className="py-8 text-center text-muted-foreground">
-                {t('list.loadError')}
-              </p>
+            default: ({ resetErrorBoundary }) => (
+              <ProjectsLoadError
+                onRetry={() => {
+                  void utils.projects.list.reset();
+                  resetErrorBoundary();
+                }}
+              />
             ),
           }}
         >
@@ -110,15 +127,18 @@ const ProjectsListTabs = () => {
 
 const AllProjectsSuspense = () => {
   const t = useTranslations('projects.list');
-  const [{ pages }, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
-    trpc.projects.list.useSuspenseInfiniteQuery(
-      { limit: PAGE_LIMIT.md },
-      { getNextPageParam: nextCursor },
-    );
+  const tCommon = useTranslations();
+  const [
+    { pages },
+    { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError },
+  ] = trpc.projects.list.useSuspenseInfiniteQuery(projectsListInput, {
+    getNextPageParam: nextCursor,
+  });
 
   const { ref, shouldShowTrigger } = useInfiniteScroll(fetchNextPage, {
     hasNextPage,
     isFetchingNextPage,
+    enabled: !isFetchNextPageError,
   });
 
   const projects = pages.flatMap((page) => page.items);
@@ -128,15 +148,33 @@ const AllProjectsSuspense = () => {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <ul role="list" className="flex flex-col gap-4">
         {projects.map((project) => (
           <ProjectListItem key={project.id} project={project} />
         ))}
       </ul>
-      <p aria-live="polite" className="sr-only">
-        {isFetchingNextPage ? t('loadingMore') : null}
-      </p>
+      <div aria-live="polite">
+        {isFetchNextPageError ? (
+          <div className="flex items-center justify-center gap-3 py-4">
+            <p className="text-sm text-muted-foreground">
+              {t('loadMoreError')}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => fetchNextPage()}>
+              {tCommon('Try again')}
+            </Button>
+          </div>
+        ) : (
+          <p className="sr-only">
+            {getLoadMoreStatus({
+              isFetchingNextPage,
+              pageCount: pages.length,
+              loadingText: t('loadingMore'),
+              loadedText: t('loadedCount', { count: projects.length }),
+            })}
+          </p>
+        )}
+      </div>
       {shouldShowTrigger ? (
         <div ref={ref}>
           {isFetchingNextPage ? <ProjectCardSkeleton /> : null}
@@ -146,22 +184,74 @@ const AllProjectsSuspense = () => {
   );
 };
 
-const ProjectCardSkeleton = () => (
-  <div className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
-    <Skeleton className="aspect-video w-full rounded-md sm:aspect-auto sm:h-20 sm:w-28" />
-    <div className="flex flex-1 flex-col gap-2">
-      <Skeleton className="h-6 w-48" />
-      <Skeleton className="h-4 w-64" />
+const ProjectsToolbar = ({
+  tabs,
+  filter,
+}: {
+  tabs: ReactNode;
+  filter: ReactNode;
+}) => (
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:border-b">
+    <div className="border-b sm:border-b-0">{tabs}</div>
+    {filter}
+  </div>
+);
+
+const isNotBuiltTab = (
+  tab: string,
+): tab is keyof typeof NOT_BUILT_TAB_ACTIONS => tab in NOT_BUILT_TAB_ACTIONS;
+
+const ProjectsLoadError = ({ onRetry }: { onRetry: () => void }) => {
+  const t = useTranslations('projects.list');
+  const tCommon = useTranslations();
+
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-3 py-8 text-center"
+    >
+      <p className="text-muted-foreground">{t('loadError')}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        {tCommon('Try again')}
+      </Button>
     </div>
-    <div className="flex flex-col gap-2 sm:items-end">
-      <Skeleton className="h-4 w-24" />
-      <Skeleton className="h-4 w-32" />
+  );
+};
+
+const getLoadMoreStatus = ({
+  isFetchingNextPage,
+  pageCount,
+  loadingText,
+  loadedText,
+}: {
+  isFetchingNextPage: boolean;
+  pageCount: number;
+  loadingText: string;
+  loadedText: string;
+}) => {
+  if (isFetchingNextPage) {
+    return loadingText;
+  }
+
+  return pageCount > 1 ? loadedText : null;
+};
+
+const ProjectCardSkeleton = () => (
+  <div className="flex flex-col overflow-hidden rounded-lg border sm:min-h-34.5 sm:flex-row sm:gap-6">
+    <Skeleton className="min-h-30 rounded-none sm:w-51.5" />
+    <div className="flex flex-1 flex-col justify-center gap-2 p-4 sm:px-0 sm:py-6">
+      <Skeleton className="h-6 w-48" />
+      <Skeleton className="h-5 w-64" />
+    </div>
+    <div className="flex flex-col justify-center gap-2 px-4 pb-4 sm:items-end sm:py-6 sm:ps-0 sm:pe-6">
+      <Skeleton className="h-5 w-24" />
+      <Skeleton className="h-5 w-32" />
     </div>
   </div>
 );
 
 const ProjectCardsSkeleton = () => (
-  <div className="flex flex-col gap-3">
+  <div className="flex flex-col gap-4">
     {Array.from({ length: 3 }).map((_, index) => (
       <ProjectCardSkeleton key={index} />
     ))}
@@ -172,11 +262,16 @@ const ProjectCardsSkeleton = () => (
 // tabs replace it.
 const ProjectsListSkeleton = () => (
   <div className="flex flex-col gap-4">
-    <div className="flex h-12 items-center gap-1 border-b">
-      <Skeleton className="mx-3 h-4 w-24" />
-      <Skeleton className="mx-3 h-4 w-20" />
-      <Skeleton className="mx-3 h-4 w-20" />
-    </div>
+    <ProjectsToolbar
+      tabs={
+        <div className="flex h-12 items-center gap-1">
+          <Skeleton className="mx-3 h-4 w-24" />
+          <Skeleton className="mx-3 h-4 w-20" />
+          <Skeleton className="mx-3 h-4 w-20" />
+        </div>
+      }
+      filter={<Skeleton className="h-8 w-32 rounded-md" />}
+    />
     <ProjectCardsSkeleton />
   </div>
 );

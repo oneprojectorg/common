@@ -19,23 +19,23 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
     <li>
       <Link
         href={`${PROJECTS_PATH}/${project.slug}`}
-        className="flex flex-col gap-4 rounded-lg border p-4 hover:bg-muted hover:no-underline sm:flex-row sm:items-center"
+        className="flex flex-col overflow-hidden rounded-lg border hover:bg-muted hover:no-underline sm:min-h-34.5 sm:flex-row sm:gap-6"
       >
         <ProjectCover headerImageName={project.headerImage?.name} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-4 sm:px-0 sm:py-6">
           <Header2 className="text-title font-normal">{project.name}</Header2>
           <ProjectStewardsLine stewards={[]} />
           {project.description ? (
             <p
               dir="auto"
-              className="truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
+              className="truncate text-base text-muted-foreground ltr:text-left rtl:text-right"
             >
               {project.description}
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 flex-col gap-1 text-sm text-muted-foreground sm:items-end sm:text-end">
-          <ProjectStatus label={t('notStartedStatus')} kind="notStarted" />
+        <div className="flex shrink-0 flex-col gap-1 px-4 pb-4 text-sm text-muted-foreground sm:items-end sm:justify-center sm:py-6 sm:ps-0 sm:pe-6 sm:text-end">
+          <ProjectStatus status="notStarted" />
           <ProjectLastUpdated />
           {project.processInstanceId === null ? (
             <p>{t('notFromDecisionProcess')}</p>
@@ -50,13 +50,13 @@ const ProjectCover = ({ headerImageName }: { headerImageName?: string }) => {
   const coverUrl = getPublicUrl(headerImageName);
 
   return (
-    <div className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground sm:aspect-auto sm:h-20 sm:w-28">
+    <div className="relative flex min-h-30 shrink-0 items-center justify-center border-b bg-muted text-muted-foreground sm:w-51.5 sm:border-b-0">
       {coverUrl ? (
         <Image
           src={coverUrl}
           alt=""
           fill
-          sizes="(min-width: 640px) 7rem, 100vw"
+          sizes="(min-width: 640px) 13rem, 100vw"
           className="object-cover"
         />
       ) : (

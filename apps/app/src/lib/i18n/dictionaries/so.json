@@ -2800,7 +2800,9 @@
       "emptyTitle": "Weli mashaariic ma jiraan",
       "emptyDescription": "Mashaariicdu halkan ayay ka muuqdaan marka hannaan go'aan uu maalgeliyo soo-jeedinno, ama marka urur uu mid bilaabo.",
       "loadingMore": "Mashaariic kale ayaa la soo rarayaa",
-      "loadError": "Mashaariicda lama soo rari karin."
+      "loadedCount": "{count, plural, one {# mashruuc ayaa la muujiyay} other {# mashruuc ayaa la muujiyay}}",
+      "loadError": "Mashaariicda lama soo rari karin.",
+      "loadMoreError": "Mashaariic kale lama soo rari karin."
     }
   }
 }

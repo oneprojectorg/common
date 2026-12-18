@@ -1,0 +1,26 @@
+'use client';
+
+import { toast } from '@op/sense/Toast';
+import { usePostHog } from 'posthog-js/react';
+
+import { useTranslations } from '@/lib/i18n';
+
+/** A Projects control that has no backend yet. Extend it as parts are added. */
+export type NotBuiltYetAction =
+  | 'list_tab_yours'
+  | 'list_tab_following'
+  | 'list_status_filter';
+
+/**
+ * Returns a function that shows the "Not built yet" toast and records which
+ * control the person selected, to measure demand for it.
+ */
+export const useNotBuiltYet = () => {
+  const t = useTranslations('projects');
+  const posthog = usePostHog();
+
+  return (action: NotBuiltYetAction) => {
+    toast.info(t('notBuiltYet'));
+    posthog.capture('project_unbuilt_action_selected', { action });
+  };
+};

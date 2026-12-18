@@ -2800,7 +2800,9 @@
       "emptyTitle": "Nenhum projeto ainda",
       "emptyDescription": "Os projetos aparecem aqui quando um processo de decisão financia propostas, ou quando uma organização inicia um.",
       "loadingMore": "Carregando mais projetos",
-      "loadError": "Não foi possível carregar os projetos."
+      "loadedCount": "{count, plural, one {# projeto exibido} other {# projetos exibidos}}",
+      "loadError": "Não foi possível carregar os projetos.",
+      "loadMoreError": "Não foi possível carregar mais projetos."
     }
   }
 }

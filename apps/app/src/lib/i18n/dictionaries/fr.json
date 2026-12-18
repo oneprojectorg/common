@@ -2800,7 +2800,9 @@
       "emptyTitle": "Aucun projet pour l’instant",
       "emptyDescription": "Les projets apparaissent ici quand un processus de décision finance des propositions, ou quand une organisation en lance un.",
       "loadingMore": "Chargement d’autres projets",
-      "loadError": "Les projets n’ont pas pu être chargés."
+      "loadedCount": "{count, plural, one {# projet affiché} other {# projets affichés}}",
+      "loadError": "Les projets n’ont pas pu être chargés.",
+      "loadMoreError": "D’autres projets n’ont pas pu être chargés."
     }
   }
 }

@@ -7,7 +7,7 @@ import { useTranslations } from '@/lib/i18n';
 export const ProjectLastUpdated = ({
   lastUpdatedAt,
 }: {
-  lastUpdatedAt?: string | null;
+  lastUpdatedAt?: string;
 }) => {
   const t = useTranslations('projects.list');
   const locale = useLocale();

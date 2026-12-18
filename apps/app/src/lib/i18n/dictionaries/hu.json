@@ -2800,7 +2800,9 @@
       "emptyTitle": "Még nincsenek projektek",
       "emptyDescription": "A projektek itt jelennek meg, amikor egy döntési folyamat javaslatokat finanszíroz, vagy amikor egy szervezet elindít egyet.",
       "loadingMore": "További projektek betöltése",
-      "loadError": "A projekteket nem sikerült betölteni."
+      "loadedCount": "{count, plural, one {# projekt látható} other {# projekt látható}}",
+      "loadError": "A projekteket nem sikerült betölteni.",
+      "loadMoreError": "További projekteket nem sikerült betölteni."
     }
   }
 }
