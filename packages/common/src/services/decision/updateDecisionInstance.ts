@@ -104,12 +104,6 @@ export const updateDecisionInstance = async ({
 
   const { profileId } = existingInstance;
   const allowAnonymousParticipation = config?.allowAnonymousParticipation;
-  const anonymousParticipationChange =
-    allowAnonymousParticipation !== undefined &&
-    allowAnonymousParticipation !==
-      allowsAnonymousParticipation(existingInstance.instanceData)
-      ? allowAnonymousParticipation
-      : null;
   if (!profileId) {
     throw new CommonError(
       'Decision instance does not have an associated profile',
@@ -185,6 +179,12 @@ export const updateDecisionInstance = async ({
   // Use a transaction for updating the instance and transitions together
   const written = await db.transaction(async (tx) => {
     const locked = await lockProcessInstanceOrThrow({ db: tx, instanceId });
+    const anonymousParticipationChange =
+      allowAnonymousParticipation !== undefined &&
+      allowAnonymousParticipation !==
+        allowsAnonymousParticipation(locked.instanceData)
+        ? allowAnonymousParticipation
+        : null;
     const isBeingPublished =
       status === ProcessStatus.PUBLISHED &&
       locked.status === ProcessStatus.DRAFT;
@@ -310,7 +310,13 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
-    return { ...saved, isBeingPublished, publishedPhases, updatedInstance };
+    return {
+      ...saved,
+      isBeingPublished,
+      publishedPhases,
+      updatedInstance,
+      anonymousParticipationChange,
+    };
   });
 
   const profile = await getDecisionProfile(profileId);
@@ -347,7 +353,7 @@ export const updateDecisionInstance = async ({
     phaseRows: written.phases,
     phaseEndDateChanges: written.phaseEndDateChanges,
     didPublish: written.isBeingPublished,
-    anonymousParticipationChange,
+    anonymousParticipationChange: written.anonymousParticipationChange,
   };
 };
 
