@@ -1,4 +1,5 @@
 import { cache, invalidate } from '@op/cache';
+import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db, eq } from '@op/db/client';
 import { EntityType, organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
@@ -18,8 +19,10 @@ import type { ProfileUserBase } from '../profile/schemas/profileUser';
 import {
   type AccessUser,
   orgUserCacheKey,
+  profilePublicAccessCacheKey,
   profileUserCacheKey,
   resolveAccessUserIds,
+  resolveAccountUserId,
 } from './cacheKeys';
 import { getCurrentPhaseRoles } from './currentPhaseAccess';
 import { memoize } from './requestCache';
@@ -155,6 +158,96 @@ export const getOrgAccessUser = memoize(
   (args) => orgUserCacheKey(args).join(':'),
 );
 
+const fetchPrincipalAccessRecord = async ({
+  authUserId,
+  profileId,
+}: {
+  authUserId: string;
+  profileId: string;
+}): Promise<ProfileUserWithNormalizedRoles | undefined> => {
+  const profileUserRows = await db.query.profileUsers.findMany({
+    where: { profileId, authUserId },
+    with: {
+      profile: {
+        with: {
+          avatarImage: true,
+        },
+      },
+      roles: {
+        with: {
+          accessRole: {
+            with: {
+              zonePermissions: {
+                where: zonePermissionsWhere(profileId),
+                with: {
+                  accessZone: true,
+                },
+              },
+            },
+          },
+        },
+      },
+      zonePermissions: {
+        with: { accessZone: { columns: { name: true } } },
+      },
+    },
+  });
+
+  if (profileUserRows.length === 0) {
+    return undefined;
+  }
+
+  const { baseRow, normalizedRoles, directGrants } = mergeGrantRows(
+    profileUserRows,
+    { id: authUserId },
+    profileId,
+  );
+
+  const { roles: _, zonePermissions: __, ...profileUserWithoutRoles } = baseRow;
+  return {
+    ...profileUserWithoutRoles,
+    profile: baseRow.profile,
+    roles: normalizedRoles,
+    grants: directGrants,
+  };
+};
+
+const getOwnAccessRecord = ({
+  authUserId,
+  profileId,
+}: {
+  authUserId: string;
+  profileId: string;
+}) =>
+  cache({
+    type: 'profileUser',
+    params: profileUserCacheKey({ user: { id: authUserId }, profileId }),
+    fetch: () => fetchPrincipalAccessRecord({ authUserId, profileId }),
+    options: {
+      skipMemCache: true,
+    },
+  });
+
+const getPublicAccessRecord = async (
+  profileId: string,
+): Promise<ProfileUserWithNormalizedRoles | undefined> => {
+  const { record } = await cache({
+    type: 'profilePublicAccess',
+    params: profilePublicAccessCacheKey(profileId),
+    fetch: async () => ({
+      record:
+        (await fetchPrincipalAccessRecord({
+          authUserId: GLOBAL_USER_PUBLIC,
+          profileId,
+        })) ?? null,
+    }),
+    options: {
+      skipMemCache: true,
+    },
+  });
+  return record ?? undefined;
+};
+
 // Don't import directly — use getProfileAccessRoles. Exported only so role
 // mutations can call .invalidate on the memoized cache.
 export const getProfileAccessUser = memoize(
@@ -165,71 +258,22 @@ export const getProfileAccessUser = memoize(
     user?: AccessUser;
     profileId: string;
   }): Promise<ProfileUserWithNormalizedRoles | undefined> => {
-    const authUserIds = resolveAccessUserIds(user);
+    const ownAuthUserId = resolveAccountUserId(user);
+    const [own, publicRecord] = await Promise.all([
+      ownAuthUserId
+        ? getOwnAccessRecord({ authUserId: ownAuthUserId, profileId })
+        : undefined,
+      getPublicAccessRecord(profileId),
+    ]);
 
-    const getProfileUser = async () => {
-      const profileUserRows = await db.query.profileUsers.findMany({
-        where: {
-          profileId,
-          authUserId: { in: authUserIds },
-        },
-        with: {
-          profile: {
-            with: {
-              avatarImage: true,
-            },
-          },
-          roles: {
-            with: {
-              accessRole: {
-                with: {
-                  zonePermissions: {
-                    where: zonePermissionsWhere(profileId),
-                    with: {
-                      accessZone: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-          zonePermissions: {
-            with: { accessZone: { columns: { name: true } } },
-          },
-        },
-      });
-
-      if (profileUserRows.length === 0) {
-        return undefined;
-      }
-
-      const { baseRow, normalizedRoles, directGrants } = mergeGrantRows(
-        profileUserRows,
-        user,
-        profileId,
-      );
-
-      const {
-        roles: _,
-        zonePermissions: __,
-        ...profileUserWithoutRoles
-      } = baseRow;
-      return {
-        ...profileUserWithoutRoles,
-        profile: baseRow.profile,
-        roles: normalizedRoles,
-        grants: directGrants,
-      };
+    if (!own || !publicRecord) {
+      return own ?? publicRecord;
+    }
+    return {
+      ...own,
+      roles: [...own.roles, ...publicRecord.roles],
+      grants: [...(own.grants ?? []), ...(publicRecord.grants ?? [])],
     };
-
-    return cache({
-      type: 'profileUser',
-      params: profileUserCacheKey({ user, profileId }),
-      fetch: getProfileUser,
-      options: {
-        skipMemCache: true,
-      },
-    });
   },
   (args) => profileUserCacheKey(args).join(':'),
 );
@@ -564,6 +608,14 @@ export const invalidateProfileUserAccessCache = async ({
       type: 'profileUser',
       params: profileUserCacheKey({ user: { id: authUserId }, profileId }),
     }),
+    ...(authUserId === GLOBAL_USER_PUBLIC
+      ? [
+          invalidate({
+            type: 'profilePublicAccess',
+            params: profilePublicAccessCacheKey(profileId),
+          }),
+        ]
+      : []),
     invalidate({
       type: 'user',
       params: [authUserId],

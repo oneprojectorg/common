@@ -14,6 +14,7 @@ import {
 } from '../../../test/helpers/gating';
 import {
   createIsolatedSession,
+  createIsolatedTestClient,
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
@@ -133,6 +134,42 @@ describe.concurrent('platform.admin.removeDecisionPublicAccess', () => {
 
     await expect(
       visitor.decision.getDecisionBySlug({ slug }),
+    ).rejects.toThrow();
+  });
+
+  it('shuts a signed-in visitor out again', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, caller, instanceId, slug } = await createPublicInstance(
+      task.id,
+      onTestFinished,
+    );
+    const client = createIsolatedTestClient();
+    const { data, error } = await client.auth.signInAnonymously();
+    if (error || !data.session || !data.user) {
+      throw new Error(`Visitor sign-in failed: ${error?.message}`);
+    }
+    testData.trackAuthUserForCleanup(data.user.id);
+    const visitorUser = await db.query.users.findFirst({
+      where: { authUserId: data.user.id },
+      columns: { profileId: true },
+    });
+    if (visitorUser?.profileId) {
+      testData.trackProfileForCleanup(visitorUser.profileId);
+    }
+    const outsiderCaller = createCaller(
+      await createTestContextWithSession(data.session),
+    );
+
+    // Read it first, so the removal has to beat the cached access record.
+    const visible = await outsiderCaller.decision.getDecisionBySlug({ slug });
+    expect(visible.processInstance.id).toBe(instanceId);
+
+    await caller.platform.admin.removeDecisionPublicAccess({ instanceId });
+
+    await expect(
+      outsiderCaller.decision.getDecisionBySlug({ slug }),
     ).rejects.toThrow();
   });
 

@@ -13,7 +13,7 @@ import { and, eq } from 'drizzle-orm';
 
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAdmin } from '../assert';
-import { profileUserCacheKey } from './cacheKeys';
+import { profilePublicAccessCacheKey, profileUserCacheKey } from './cacheKeys';
 
 /** Drops the durable access records cached for each (profile, auth user) pair. */
 async function invalidateProfileUserCaches(
@@ -22,6 +22,10 @@ async function invalidateProfileUserCaches(
   if (affectedUsers.length === 0) {
     return;
   }
+
+  const publicProfileIds = affectedUsers
+    .filter((u) => u.authUserId === GLOBAL_USER_PUBLIC)
+    .map((u) => u.profileId);
 
   await Promise.all([
     invalidateMultiple({
@@ -32,6 +36,10 @@ async function invalidateProfileUserCaches(
           profileId: u.profileId,
         }),
       ),
+    }),
+    invalidateMultiple({
+      type: 'profilePublicAccess',
+      paramsList: publicProfileIds.map(profilePublicAccessCacheKey),
     }),
     invalidateMultiple({
       type: 'user',

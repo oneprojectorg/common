@@ -1,6 +1,7 @@
 import {
   assertProfileTypeAccess,
   getProfileAccessRoles,
+  invalidateProfileUserCacheForProfile,
   runWithRequestCache,
 } from '@op/common';
 import {
@@ -69,17 +70,20 @@ describe('statements of an access check on a decision', () => {
       onTestFinished,
     ).createProfile();
 
+    await invalidateProfileUserCacheForProfile(profile.id);
     const onOtherProfile = await recordStatements(() =>
       getProfileAccessRoles({
         user: { id: adminUser.authUserId },
         profileId: profile.id,
       }),
     );
+    await invalidateProfileUserCacheForProfile(decisionProfileId);
     const signedOut = await recordStatements(async () =>
       expect(
         await getProfileAccessRoles({ profileId: decisionProfileId }),
       ).not.toEqual([]),
     );
+    await invalidateProfileUserCacheForProfile(decisionProfileId);
     const signedIn = await recordStatements(async () =>
       expect(
         await getProfileAccessRoles({
@@ -89,9 +93,10 @@ describe('statements of an access check on a decision', () => {
       ).not.toEqual([]),
     );
 
-    expect(onOtherProfile).toHaveLength(1);
+    // The caller's own grants and the public grant are read apart.
+    expect(onOtherProfile).toHaveLength(2);
     expect(signedOut).toHaveLength(1);
-    expect(signedIn).toHaveLength(1);
+    expect(signedIn).toHaveLength(2);
     expect([...signedOut, ...signedIn].filter(readsPhases)).toEqual([]);
   });
 
@@ -106,7 +111,9 @@ describe('statements of an access check on a decision', () => {
     const readRoles = () =>
       getProfileAccessRoles({ user: admin, profileId: decisionProfileId });
 
+    await invalidateProfileUserCacheForProfile(decisionProfileId);
     const oneCall = await recordStatements(readRoles);
+    await invalidateProfileUserCacheForProfile(decisionProfileId);
     const twoCallsInOneRequest = await recordStatements(() =>
       runWithRequestCache(async () => {
         await readRoles();
@@ -114,9 +121,9 @@ describe('statements of an access check on a decision', () => {
       }),
     );
 
-    // The read of the member, then the one statement the phases add.
-    expect(oneCall.map(readsPhases)).toEqual([false, true]);
-    expect(twoCallsInOneRequest.map(readsPhases)).toEqual([false, true]);
+    // The member's own grants, the public grant, then the phases.
+    expect(oneCall.map(readsPhases)).toEqual([false, false, true]);
+    expect(twoCallsInOneRequest.map(readsPhases)).toEqual([false, false, true]);
   });
 
   it('reads no phase when the role of the caller passes the profile type check', async ({

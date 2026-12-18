@@ -26,14 +26,17 @@ import { invalidateProfileUserCacheForProfile } from './permissions';
 
 const profileId = 'decision-profile';
 
-// A member's key unions their own id with the public sentinel's; the
-// sentinel's own key is the sentinel alone. See `resolveAccessUserIds`.
-const memberKey = `member-1:${GLOBAL_USER_PUBLIC}`;
+// Each key holds one principal: a member's key is their own id, and the
+// sentinel's key is the sentinel. See `profileUserCacheKey`.
+const memberKey = 'member-1';
 
-const invalidatedProfileUserKeys = () =>
+const invalidatedKeys = (type: string) =>
   invalidateMultiple.mock.calls
-    .filter(([call]) => call.type === 'profileUser')
+    .filter(([call]) => call.type === type)
     .flatMap(([call]) => call.paramsList);
+const invalidatedProfileUserKeys = () => invalidatedKeys('profileUser');
+const invalidatedPublicAccessKeys = () =>
+  invalidatedKeys('profilePublicAccess');
 
 describe('invalidateProfileUserCacheForProfile', () => {
   beforeEach(() => {
@@ -52,6 +55,7 @@ describe('invalidateProfileUserCacheForProfile', () => {
       [profileId, memberKey],
       [profileId, GLOBAL_USER_PUBLIC],
     ]);
+    expect(invalidatedPublicAccessKeys()).toEqual([[profileId]]);
   });
 
   it('does not queue the sentinel twice when its row is still present', async () => {
@@ -66,6 +70,7 @@ describe('invalidateProfileUserCacheForProfile', () => {
       [profileId, memberKey],
       [profileId, GLOBAL_USER_PUBLIC],
     ]);
+    expect(invalidatedPublicAccessKeys()).toEqual([[profileId]]);
   });
 
   it('still clears the sentinel on a profile with no members at all', async () => {
@@ -74,5 +79,6 @@ describe('invalidateProfileUserCacheForProfile', () => {
     expect(invalidatedProfileUserKeys()).toEqual([
       [profileId, GLOBAL_USER_PUBLIC],
     ]);
+    expect(invalidatedPublicAccessKeys()).toEqual([[profileId]]);
   });
 });
