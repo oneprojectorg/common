@@ -1060,6 +1060,7 @@ describe.concurrent('profile.users.listUsers with a pseudonymous member', () => 
       throw new Error('Test setup created an author without a name');
     }
 
+    await setAnonymousParticipation(instance.id);
     const visibility = await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
       user: member.user,
