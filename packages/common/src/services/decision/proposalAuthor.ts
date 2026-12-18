@@ -92,17 +92,24 @@ export const REDACTED_AUTHOR_FIELDS = {
 export function encodeProposalAuthor<
   T extends {
     name: string | null;
+    type?: string;
     profileUsers?: AuthorProfileUsers;
   },
 >(row: T, pseudonyms: AuthorPseudonymIndex) {
   const { profileUsers, ...author } = row;
-  if (!isAnonymousAuthor(profileUsers, pseudonyms)) {
+  // A pseudonym belongs to a person, so an organization author stays named
+  // even when one of its members is anonymous in the process.
+  const isPerson = author.type === undefined || author.type === 'individual';
+  const participantNumber = isPerson
+    ? getAuthorParticipantNumber(profileUsers, pseudonyms)
+    : null;
+  const isAnonymous =
+    isPerson &&
+    (participantNumber !== null ||
+      Boolean(profileUsers?.some((member) => member.authUser?.isAnonymous)));
+  if (!isAnonymous) {
     return { ...author, isAnonymous: false, participantNumber: null };
   }
-  const participantNumber = getAuthorParticipantNumber(
-    profileUsers,
-    pseudonyms,
-  );
   const isViewer = Boolean(
     pseudonyms.viewerAuthUserId &&
     profileUsers?.some(
