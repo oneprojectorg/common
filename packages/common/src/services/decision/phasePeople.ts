@@ -311,8 +311,6 @@ export const readPhasePeoplePage = async ({
       const source: PhaseInvitee['source'] =
         row.section === PARTICIPANT_SECTION ? 'participant' : 'invited';
       const base = { status: row.status, source, at: toIsoString(row.at) };
-      // A participant who is anonymous in the process shows only their number,
-      // so the list cannot be matched against the member list by elimination.
       return participantNumber === null
         ? {
             ...base,

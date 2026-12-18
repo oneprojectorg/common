@@ -98,8 +98,6 @@ export function encodeProposalAuthor<
   },
 >(row: T, pseudonyms: AuthorPseudonymIndex) {
   const { profileUsers, ...author } = row;
-  // A pseudonym belongs to a person, so an organization author stays named
-  // even when one of its members is anonymous in the process.
   const isPerson = author.type === undefined || author.type === 'individual';
   const participantNumber = isPerson
     ? getAuthorParticipantNumber(profileUsers, pseudonyms)

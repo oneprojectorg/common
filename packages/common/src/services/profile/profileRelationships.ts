@@ -277,9 +277,6 @@ type RelationshipRow = {
   };
 };
 
-// A relationship on a proposal belongs to that proposal's process: a reader who
-// cannot read the process sees none of it, and a participant who is anonymous
-// there appears as their participant number to everyone but themselves.
 const applyRelationshipPrivacy = async <R extends RelationshipRow>({
   rows,
   authUserId,

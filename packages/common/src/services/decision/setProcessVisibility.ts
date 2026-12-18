@@ -47,9 +47,6 @@ const NOT_ANONYMOUS: ProcessVisibility = {
   participantNumber: null,
 };
 
-// Returns only the caller's own pseudonym, so it answers an unknown process
-// and a process the caller cannot read the same way; `canRead` tells the
-// router whether the caller may follow the process's realtime channel.
 export const getProcessVisibility = async ({
   processInstanceId,
   user,
