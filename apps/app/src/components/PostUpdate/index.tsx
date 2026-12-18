@@ -704,7 +704,7 @@ const PostUpdateWithUser = ({
           <InputGroupAddon
             align="block-end"
             className={cn(
-              'justify-between border-t p-0',
+              'flex-wrap justify-between border-t p-0',
               content ? 'border-border' : 'border-transparent',
             )}
           >
@@ -734,7 +734,7 @@ const PostUpdateWithUser = ({
               <LuImage /> {t('mediaAction')}
             </InputGroupButton>
             {toolbarActions}
-            <div className="flex items-center gap-2">
+            <div className="ms-auto flex items-center gap-2">
               <TextCounter text={content} max={characterLimit} />
               {lastFailedPost && (
                 <InputGroupButton

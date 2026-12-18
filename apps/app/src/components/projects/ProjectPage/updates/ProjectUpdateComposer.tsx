@@ -58,7 +58,7 @@ export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
       }
       toolbarActions={
         <ProjectUpdateStatusSelect
-          className="me-auto"
+          className="me-auto shrink-0"
           label={t('updates.statusLabel')}
           options={statusOptions}
           value={CURRENT_STATUS_OPTION}
