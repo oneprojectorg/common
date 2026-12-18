@@ -2811,7 +2811,8 @@
     },
     "page": {
       "kindLabel": "مشروع",
-      "stewardedBy": "يرعاه <bdi>{names}</bdi>",
+      "stewardedBy": "يرعاه <names></names>",
+      "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =0 {لا يوجد متابعون} one {متابع واحد} two {متابعان} few {# متابعين} many {# متابعًا} other {# متابع}}",
       "visibilityPublic": "عام",
       "visibilityPrivate": "خاص",

@@ -47,9 +47,6 @@ export const ProjectPage = ({ slug }: { slug: string }) => (
   </ResourceErrorBoundary>
 );
 
-// No steward organization exists in the database yet.
-const NO_STEWARDS: Array<{ id: string; name: string }> = [];
-
 const ProjectPageSuspense = ({ slug }: { slug: string }) => {
   const t = useTranslations('projects.page');
   const [project] = trpc.projects.get.useSuspenseQuery({ slug });
@@ -66,8 +63,10 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
   const meta = [
     {
       key: 'stewards',
-      node: <ProjectStewardsLine stewards={NO_STEWARDS} />,
-      isShown: NO_STEWARDS.length > 0,
+      node: (
+        <ProjectStewardsLine stewards={project.stewards} hasCover={hasCover} />
+      ),
+      isShown: project.stewards.length > 0,
     },
     {
       key: 'followers',
@@ -198,7 +197,11 @@ const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
           website={project.website}
           canEdit={canUpdate}
         />
-        <ProjectStewardsCard stewards={[]} pending={[]} canEdit={canUpdate} />
+        <ProjectStewardsCard
+          stewards={project.stewards}
+          pending={[]}
+          canEdit={canUpdate}
+        />
         <ProjectHistoryCard rows={historyRows} />
       </aside>
     </div>

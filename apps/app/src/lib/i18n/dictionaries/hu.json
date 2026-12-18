@@ -2811,7 +2811,8 @@
     },
     "page": {
       "kindLabel": "Projekt",
-      "stewardedBy": "Gondozza: <bdi>{names}</bdi>",
+      "stewardedBy": "Gondozza: <names></names>",
+      "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {1 követő} other {# követő}}",
       "visibilityPublic": "Nyilvános",
       "visibilityPrivate": "Privát",

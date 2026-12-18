@@ -2811,7 +2811,8 @@
     },
     "page": {
       "kindLabel": "Proyecto",
-      "stewardedBy": "Gestionado por <bdi>{names}</bdi>",
+      "stewardedBy": "Gestionado por <names></names>",
+      "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {1 seguidor} other {# seguidores}}",
       "visibilityPublic": "Público",
       "visibilityPrivate": "Privado",

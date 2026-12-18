@@ -2811,7 +2811,8 @@
     },
     "page": {
       "kindLabel": "Mashruuc",
-      "stewardedBy": "Waxaa maamula <bdi>{names}</bdi>",
+      "stewardedBy": "Waxaa maamula <names></names>",
+      "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {1 raacaye} other {# raacayaal}}",
       "visibilityPublic": "Dadweyne",
       "visibilityPrivate": "Gaar ah",

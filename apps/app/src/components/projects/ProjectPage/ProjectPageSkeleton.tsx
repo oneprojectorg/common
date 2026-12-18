@@ -9,7 +9,10 @@ export const ProjectPageSkeleton = () => (
       <ProjectColumn className="flex min-h-55 flex-col justify-end gap-3 pt-8 pb-6 sm:pt-12 sm:pb-7">
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-8 w-2/3 md:h-14" />
-        <Skeleton className="h-4 w-48" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-6 rounded-full" />
+          <Skeleton className="h-4 w-48" />
+        </div>
       </ProjectColumn>
     </section>
     <ProjectColumn className="mt-8">
@@ -27,6 +30,7 @@ export const ProjectPageSkeleton = () => (
         <Skeleton className="h-48 w-full" />
         <Skeleton className="h-56 w-full" />
         <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-20 w-full" />
       </div>
     </ProjectColumn>
   </div>

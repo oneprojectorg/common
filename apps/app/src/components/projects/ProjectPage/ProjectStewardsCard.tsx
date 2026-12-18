@@ -1,4 +1,3 @@
-import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -11,28 +10,25 @@ import {
   ProjectSideRowsCard,
   ProjectSideSection,
 } from './ProjectSideSection';
+import {
+  type ProjectSteward,
+  ProjectStewardAvatar,
+  ProjectStewardLink,
+} from './ProjectStewardLink';
 import { isStewardsSectionShown } from './projectPageSections';
 
-interface ProjectStewardOrganization {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-  /** The organization's one-line description. Omit for none. */
-  description?: string;
-}
-
 /**
- * The Stewards section. Static: no steward organization exists yet, so the
- * page passes empty lists.
+ * The Stewards section: each steward organization with a link to its page.
+ * Editing the stewards is not built yet.
  */
 export const ProjectStewardsCard = ({
   stewards,
   pending,
   canEdit,
 }: {
-  stewards: Array<ProjectStewardOrganization>;
+  stewards: Array<ProjectSteward>;
   /** Organizations asked to steward that did not accept yet. Shown only to an editor. */
-  pending: Array<ProjectStewardOrganization>;
+  pending: Array<ProjectSteward>;
   canEdit: boolean;
 }) => {
   const t = useTranslations('projects.page');
@@ -68,11 +64,7 @@ export const ProjectStewardsCard = ({
       ) : (
         <ProjectSideRowsCard>
           {stewards.map((steward) => (
-            <ProjectStewardRow
-              key={steward.id}
-              steward={steward}
-              detail={steward.description}
-            />
+            <ProjectStewardRow key={steward.id} steward={steward} />
           ))}
           {visiblePending.map((steward) => (
             <ProjectStewardRow
@@ -91,24 +83,23 @@ const ProjectStewardRow = ({
   steward,
   detail,
 }: {
-  steward: ProjectStewardOrganization;
+  steward: ProjectSteward;
   detail?: string;
 }) => (
   <ProjectSideRow className="flex items-center gap-3">
-    <ProfileAvatar
-      name={steward.name}
-      src={steward.avatarUrl}
-      alt={steward.name}
-      size="lg"
-    />
-    <div className="flex min-w-0 flex-col">
-      <p dir="auto" className="truncate text-base ltr:text-left rtl:text-right">
+    <ProjectStewardAvatar steward={steward} size="lg" />
+    <div className="flex min-w-0 flex-col items-start text-base">
+      <ProjectStewardLink
+        steward={steward}
+        dir="auto"
+        className="block w-full truncate ltr:text-left rtl:text-right"
+      >
         {steward.name}
-      </p>
+      </ProjectStewardLink>
       {detail ? (
         <p
           dir="auto"
-          className="truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
+          className="w-full truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
         >
           {detail}
         </p>

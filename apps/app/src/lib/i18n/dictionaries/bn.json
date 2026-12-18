@@ -2811,7 +2811,8 @@
     },
     "page": {
       "kindLabel": "প্রকল্প",
-      "stewardedBy": "তত্ত্বাবধানে <bdi>{names}</bdi>",
+      "stewardedBy": "তত্ত্বাবধানে <names></names>",
+      "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {১ অনুসরণকারী} other {# অনুসরণকারী}}",
       "visibilityPublic": "সর্বজনীন",
       "visibilityPrivate": "ব্যক্তিগত",

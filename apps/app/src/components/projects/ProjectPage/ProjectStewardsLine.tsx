@@ -1,25 +1,29 @@
+import { Avatar, AvatarFallback } from '@op/sense/Avatar';
 import { FacePile } from '@op/sense/FacePile';
-import { ProfileAvatar } from '@op/sense/ProfileAvatar';
+import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
 
 import { useTranslations } from '@/lib/i18n';
 
-interface ProjectStewardOrganization {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-}
+import {
+  type ProjectSteward,
+  ProjectStewardAvatar,
+  ProjectStewardLink,
+} from './ProjectStewardLink';
 
 const MAX_FACES = 3;
 
 /**
- * "Stewarded by ..." on the cover band. Static: no steward organization
- * exists yet. Renders nothing for an empty list.
+ * "Stewarded by ..." on the cover band: up to three faces and each name as a
+ * link to the organization. Renders nothing for an empty list.
  */
 export const ProjectStewardsLine = ({
   stewards,
+  hasCover,
 }: {
-  stewards: Array<ProjectStewardOrganization>;
+  stewards: Array<ProjectSteward>;
+  /** The band shows a cover photo, so the underline takes its on-photo color. */
+  hasCover: boolean;
 }) => {
   const t = useTranslations('projects.page');
   const locale = useLocale();
@@ -28,28 +32,65 @@ export const ProjectStewardsLine = ({
     return null;
   }
 
-  const names = new Intl.ListFormat(locale, {
+  const nameParts = new Intl.ListFormat(locale, {
     style: 'long',
     type: 'conjunction',
-  }).format(stewards.map((steward) => steward.name));
+  }).formatToParts(stewards.map((steward) => steward.name));
+  // `formatToParts` keeps the input order, so the nth name part is the nth steward.
+  const unnamedStewards = [...stewards];
+  const overflowCount = stewards.length - MAX_FACES;
 
   return (
     <span className="flex items-center gap-2">
       <FacePile
-        items={stewards.slice(0, MAX_FACES).map((steward) => (
-          <ProfileAvatar
-            key={steward.id}
-            name={steward.name}
-            src={steward.avatarUrl}
-            alt={steward.name}
-            size="sm"
-          />
-        ))}
+        aria-hidden
+        items={[
+          ...stewards
+            .slice(0, MAX_FACES)
+            .map((steward) => (
+              <ProjectStewardAvatar
+                key={steward.id}
+                steward={steward}
+                size="sm"
+              />
+            )),
+          ...(overflowCount > 0
+            ? [
+                <Avatar key="overflow" size="sm">
+                  <AvatarFallback className="bg-foreground text-background">
+                    {t('moreStewardsCount', { count: overflowCount })}
+                  </AvatarFallback>
+                </Avatar>,
+              ]
+            : []),
+        ]}
       />
       <span>
         {t.rich('stewardedBy', {
-          names,
-          bdi: (chunks) => <bdi>{chunks}</bdi>,
+          names: () =>
+            nameParts.map((part) => {
+              const steward =
+                part.type === 'element' ? unnamedStewards.shift() : undefined;
+
+              if (!steward) {
+                return part.value;
+              }
+
+              return (
+                <ProjectStewardLink
+                  key={steward.id}
+                  steward={steward}
+                  className={cn(
+                    'underline underline-offset-3',
+                    hasCover
+                      ? 'decoration-hero-foreground/60'
+                      : 'decoration-input',
+                  )}
+                >
+                  <bdi>{part.value}</bdi>
+                </ProjectStewardLink>
+              );
+            }),
         })}
       </span>
     </span>
