@@ -91,6 +91,7 @@ const TypeMap = {
   user: 'user',
   orgUser: 'orgUser',
   profileUser: 'profileUser',
+  profilePublicAccess: 'profilePublicAccess',
   profile: 'profile',
   decision: 'decision',
   platform: 'platform',

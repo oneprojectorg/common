@@ -33,7 +33,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import type { DecisionSchemaDefinition, FormJsonSchema } from '../../src';
+import {
+  type DecisionSchemaDefinition,
+  type FormJsonSchema,
+  invalidateProfileUserCacheForProfile,
+} from '../../src';
 import {
   addUserToOrganization,
   createOrganization,
@@ -697,6 +701,8 @@ export async function makeDecisionPublic(
     permission: permissionBits,
     profileId,
   });
+
+  await invalidateProfileUserCacheForProfile(profileId);
 }
 
 /**
