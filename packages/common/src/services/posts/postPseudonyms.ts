@@ -151,13 +151,56 @@ export async function redactPostPseudonyms<T extends PostWithIdentities>(
   const shownId = (
     realId: string,
     pseudonym: { scopeProfileId: string; participantNumber: number },
-  ) =>
+  ): string =>
     realId === viewerProfileId
       ? realId
       : pseudonymousProfileId(
           pseudonym.scopeProfileId,
           pseudonym.participantNumber,
         );
+
+  type Pseudonym = { scopeProfileId: string; participantNumber: number };
+
+  const authorFields = (post: PostWithIdentities, author: Pseudonym | null) => {
+    if (!author) {
+      return post.profile
+        ? { profile: { ...post.profile, participantNumber: null } }
+        : {};
+    }
+    return {
+      ...(post.profileId ? { profileId: shownId(post.profileId, author) } : {}),
+      ...(post.profile
+        ? {
+            profile: {
+              ...post.profile,
+              ...REDACTED_AUTHOR_FIELDS,
+              name: '',
+              headerImage: null,
+              individual: null,
+              id: shownId(post.profile.id, author),
+              participantNumber: author.participantNumber,
+            },
+          }
+        : {}),
+    };
+  };
+
+  const likerFields = (post: PostWithIdentities, postScopes: string[]) =>
+    post.likeUsers
+      ? {
+          likeUsers: post.likeUsers.map((liker) => {
+            const pseudonym = findNumber(numbers, postScopes, liker.id);
+            return pseudonym
+              ? {
+                  ...liker,
+                  id: shownId(liker.id, pseudonym),
+                  name: '',
+                  participantNumber: pseudonym.participantNumber,
+                }
+              : { ...liker, participantNumber: null };
+          }),
+        }
+      : {};
 
   const redact = <P extends PostWithIdentities>(post: P): P => {
     const postScopes = scopes.get(post.id) ?? [];
@@ -170,39 +213,8 @@ export async function redactPostPseudonyms<T extends PostWithIdentities>(
     return Object.assign(
       {},
       post,
-      author && post.profileId
-        ? { profileId: shownId(post.profileId, author) }
-        : {},
-      post.profile
-        ? {
-            profile: author
-              ? {
-                  ...post.profile,
-                  ...REDACTED_AUTHOR_FIELDS,
-                  name: '',
-                  headerImage: null,
-                  individual: null,
-                  id: shownId(post.profile.id, author),
-                  participantNumber: author.participantNumber,
-                }
-              : { ...post.profile, participantNumber: null },
-          }
-        : {},
-      post.likeUsers
-        ? {
-            likeUsers: post.likeUsers.map((liker) => {
-              const pseudonym = findNumber(numbers, postScopes, liker.id);
-              return pseudonym
-                ? {
-                    ...liker,
-                    id: shownId(liker.id, pseudonym),
-                    name: '',
-                    participantNumber: pseudonym.participantNumber,
-                  }
-                : { ...liker, participantNumber: null };
-            }),
-          }
-        : {},
+      authorFields(post, author),
+      likerFields(post, postScopes),
       post.childPosts
         ? { childPosts: post.childPosts.map((child) => redact(child)) }
         : {},
