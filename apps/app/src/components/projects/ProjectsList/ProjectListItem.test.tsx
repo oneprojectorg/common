@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Project } from '@op/api/encoders';
+import { EntityType, type Project } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type * as React from 'react';
@@ -26,9 +26,18 @@ const project: Project = {
   website: null,
   headerImage: null,
   location: null,
+  stewards: [],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
 };
+
+const steward = (id: string, name: string): Project['stewards'][number] => ({
+  id,
+  name,
+  slug: id,
+  type: EntityType.ORG,
+  avatarImage: null,
+});
 
 const renderWithIntl = (children: ReactNode) =>
   render(
@@ -82,6 +91,21 @@ describe('ProjectListItem', () => {
 
     expect(screen.queryByText('Not from a decision process')).toBeNull();
   });
+
+  it('names the stewards of the project', () => {
+    renderWithIntl(
+      <ProjectListItem
+        project={{
+          ...project,
+          stewards: [steward('a', 'Garden Trust')],
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/Stewarded by/).textContent).toBe(
+      'Stewarded by Garden Trust',
+    );
+  });
 });
 
 describe('ProjectStewardsLine', () => {
@@ -94,15 +118,31 @@ describe('ProjectStewardsLine', () => {
   it('names every steward in one list', () => {
     renderWithIntl(
       <ProjectStewardsLine
-        stewards={[
-          { id: 'a', name: 'Garden Trust' },
-          { id: 'b', name: 'Food Bank' },
-        ]}
+        stewards={[steward('a', 'Garden Trust'), steward('b', 'Food Bank')]}
       />,
     );
 
     expect(screen.getByText(/Stewarded by/).textContent).toBe(
       'Stewarded by Garden Trust and Food Bank',
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('shows at most three avatars and still names every steward', () => {
+    renderWithIntl(
+      <ProjectStewardsLine
+        stewards={[
+          steward('a', 'Garden Trust'),
+          steward('b', 'Food Bank'),
+          steward('c', 'Tool Library'),
+          steward('d', 'Youth Club'),
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByText(/Stewarded by/).textContent).toBe(
+      'Stewarded by Garden Trust, Food Bank, Tool Library, and Youth Club',
     );
   });
 });

@@ -1,25 +1,23 @@
+import { getPublicUrl } from '@/utils';
+import type { Project } from '@op/api/encoders';
+import { FacePile } from '@op/sense/FacePile';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { useLocale } from 'next-intl';
 
 import { useTranslations } from '@/lib/i18n';
 
-type ProjectSteward = {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-};
+const MAX_STEWARD_AVATARS = 3;
 
 /** The organizations that steward a project. Renders nothing for an empty list. */
 export const ProjectStewardsLine = ({
   stewards,
 }: {
-  stewards: ProjectSteward[];
+  stewards: Project['stewards'];
 }) => {
   const t = useTranslations('projects.list');
   const locale = useLocale();
-  const [firstSteward] = stewards;
 
-  if (!firstSteward) {
+  if (stewards.length === 0) {
     return null;
   }
 
@@ -29,13 +27,18 @@ export const ProjectStewardsLine = ({
   }).formatToParts(stewards.map((steward) => steward.name));
 
   return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      <ProfileAvatar
-        name={firstSteward.name}
-        src={firstSteward.avatarUrl}
-        alt=""
-        size="sm"
-      />
+    <FacePile
+      className="w-auto flex-nowrap justify-start text-sm text-muted-foreground"
+      items={stewards.slice(0, MAX_STEWARD_AVATARS).map((steward) => (
+        <ProfileAvatar
+          key={steward.id}
+          name={steward.name}
+          src={getPublicUrl(steward.avatarImage?.name)}
+          alt=""
+          size="sm"
+        />
+      ))}
+    >
       <span>
         {t.rich('stewardedBy', {
           names: () =>
@@ -48,6 +51,6 @@ export const ProjectStewardsLine = ({
             ),
         })}
       </span>
-    </p>
+    </FacePile>
   );
 };

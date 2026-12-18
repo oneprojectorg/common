@@ -26,7 +26,7 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
           <Header2 className="text-title font-normal text-balance">
             {project.name}
           </Header2>
-          <ProjectStewardsLine stewards={[]} />
+          <ProjectStewardsLine stewards={project.stewards} />
           {project.description ? (
             <p
               dir="auto"
