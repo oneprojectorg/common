@@ -7,6 +7,7 @@ import { userCanInteract } from '@/utils/userCanInteract';
 import { toast } from '@op/sense/Toast';
 import { usePathname } from 'next/navigation';
 import { useQueryState } from 'nuqs';
+import { usePostHog } from 'posthog-js/react';
 import { useEffect, useRef } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -27,6 +28,7 @@ export const ResumePendingEngagement = ({
   canEngage: boolean;
 }) => {
   const t = useTranslations('decisions');
+  const posthog = usePostHog();
   const { user } = useUser();
   const pathname = usePathname();
   const [raw, setRaw] = useQueryState(PENDING_ENGAGEMENT_PARAM);
@@ -80,15 +82,26 @@ export const ResumePendingEngagement = ({
       return;
     }
     const isLike = pending.action === 'like';
+    const report = (outcome: 'applied' | 'failed') =>
+      posthog?.capture('pending_engagement_replayed', {
+        action: pending.action,
+        outcome,
+        proposal_profile_id: pending.profileId,
+        phase_id: pending.phaseId,
+      });
     void runResumeStep({
       step,
       write: isLike ? handleLike : handleFollow,
-      onApplied: () =>
+      onApplied: () => {
+        report('applied');
         toast.success(
           isLike ? t('resumeLikeCounted') : t('resumeFollowCounted'),
-        ),
-      onFailed: () =>
-        toast.error(isLike ? t('resumeLikeFailed') : t('resumeFollowFailed')),
+        );
+      },
+      onFailed: () => {
+        report('failed');
+        toast.error(isLike ? t('resumeLikeFailed') : t('resumeFollowFailed'));
+      },
     }).finally(settle);
   });
 
