@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "Revision Request",
     "acceptInviteError": "Failed to accept invitation",
     "acceptInvitesError": "Failed to accept invitations",
+    "acceptInviteShowNameFirst": "Show your name in this process to accept this invitation.",
     "declineInviteError": "Failed to decline invitation",
     "acceptInviteSuccess": "Invitation accepted",
     "declineInviteAction": "I don't want to participate",

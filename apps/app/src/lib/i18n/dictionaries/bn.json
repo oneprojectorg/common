@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "সংশোধনের অনুরোধ",
     "acceptInviteError": "আমন্ত্রণ গ্রহণ করতে ব্যর্থ",
     "acceptInvitesError": "আমন্ত্রণ গ্রহণ করতে ব্যর্থ",
+    "acceptInviteShowNameFirst": "এই আমন্ত্রণ গ্রহণ করতে এই প্রক্রিয়ায় আপনার নাম দেখান।",
     "declineInviteError": "আমন্ত্রণ প্রত্যাখ্যান করতে ব্যর্থ",
     "acceptInviteSuccess": "আমন্ত্রণ গৃহীত হয়েছে",
     "declineInviteAction": "আমি অংশগ্রহণ করতে চাই না",

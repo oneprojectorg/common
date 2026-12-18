@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "طلب تعديل",
     "acceptInviteError": "فشل قبول الدعوة",
     "acceptInvitesError": "فشل قبول الدعوات",
+    "acceptInviteShowNameFirst": "أظهر اسمك في هذه العملية لقبول هذه الدعوة.",
     "declineInviteError": "فشل رفض الدعوة",
     "acceptInviteSuccess": "تم قبول الدعوة",
     "declineInviteAction": "لا أريد المشاركة",

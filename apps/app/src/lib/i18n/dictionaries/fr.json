@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "Demande de révision",
     "acceptInviteError": "Échec de l'acceptation de l'invitation",
     "acceptInvitesError": "Échec de l'acceptation des invitations",
+    "acceptInviteShowNameFirst": "Affichez votre nom dans ce processus pour accepter cette invitation.",
     "declineInviteError": "Échec du refus de l'invitation",
     "acceptInviteSuccess": "Invitation acceptée",
     "declineInviteAction": "Je ne veux pas participer",

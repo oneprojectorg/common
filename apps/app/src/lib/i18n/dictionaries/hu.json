@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "Átdolgozási kérelem",
     "acceptInviteError": "Nem sikerült elfogadni a meghívót",
     "acceptInvitesError": "Nem sikerült elfogadni a meghívókat",
+    "acceptInviteShowNameFirst": "A meghívás elfogadásához jelenítse meg a nevét ebben a folyamatban.",
     "declineInviteError": "Nem sikerült elutasítani a meghívót",
     "acceptInviteSuccess": "Meghívó elfogadva",
     "declineInviteAction": "Nem szeretnék részt venni",

@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "Codsiga Dib-u-habeynta",
     "acceptInviteError": "Ku guuldareystay aqbalista casuumaadda",
     "acceptInvitesError": "Ku guuldareystay aqbalista casuumaadaha",
+    "acceptInviteShowNameFirst": "Muuji magacaaga habkan si aad u aqbasho martiqaadkan.",
     "declineInviteError": "Ku guuldareystay diidmada casuumaadda",
     "acceptInviteSuccess": "Casuumaadda waa la aqbalay",
     "declineInviteAction": "Ma rabo inaan ka qaybgalo",

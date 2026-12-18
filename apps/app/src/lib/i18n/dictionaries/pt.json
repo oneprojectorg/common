@@ -1832,6 +1832,7 @@
     "revisionRequestLabel": "Solicitação de revisão",
     "acceptInviteError": "Falha ao aceitar o convite",
     "acceptInvitesError": "Falha ao aceitar os convites",
+    "acceptInviteShowNameFirst": "Mostre o seu nome neste processo para aceitar este convite.",
     "declineInviteError": "Falha ao recusar o convite",
     "acceptInviteSuccess": "Convite aceito",
     "declineInviteAction": "Não quero participar",
