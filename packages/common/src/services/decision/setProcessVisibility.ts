@@ -1,4 +1,11 @@
-import { type DbClient, and, db as defaultDb, eq } from '@op/db/client';
+import {
+  type DbClient,
+  and,
+  db as defaultDb,
+  eq,
+  isNull,
+  sql,
+} from '@op/db/client';
 import { processPseudonyms } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
@@ -164,10 +171,11 @@ export const ensureVisitorPseudonym = async ({
   return true;
 };
 
-const pairFilter = (profileId: string, authUserId: string) =>
+const currentPairFilter = (profileId: string, authUserId: string) =>
   and(
     eq(processPseudonyms.profileId, profileId),
     eq(processPseudonyms.authUserId, authUserId),
+    isNull(processPseudonyms.retiredAt),
   );
 
 const assignPseudonym = async ({
@@ -180,13 +188,23 @@ const assignPseudonym = async ({
   authUserId: string;
 }): Promise<ProcessVisibility> => {
   for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-    const [existing] = await db
-      .update(processPseudonyms)
-      .set({ isAnonymous: true })
-      .where(pairFilter(profileId, authUserId))
-      .returning({ number: processPseudonyms.number });
-    if (existing) {
-      return { isAnonymous: true, participantNumber: existing.number };
+    const current = await db.query.processPseudonyms.findFirst({
+      where: { profileId, authUserId, retiredAt: { isNull: true } },
+      columns: { id: true, number: true, isAnonymous: true },
+    });
+    if (current?.isAnonymous) {
+      return { isAnonymous: true, participantNumber: current.number };
+    }
+    if (current) {
+      await db
+        .update(processPseudonyms)
+        .set({ retiredAt: sql`now()` })
+        .where(
+          and(
+            eq(processPseudonyms.id, current.id),
+            isNull(processPseudonyms.retiredAt),
+          ),
+        );
     }
 
     const [inserted] = await db
@@ -219,6 +237,6 @@ const showName = async ({
   await db
     .update(processPseudonyms)
     .set({ isAnonymous: false })
-    .where(pairFilter(profileId, authUserId));
+    .where(currentPairFilter(profileId, authUserId));
   return { isAnonymous: false, participantNumber: null };
 };
