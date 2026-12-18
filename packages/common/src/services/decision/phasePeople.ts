@@ -294,14 +294,14 @@ export const readPhasePeoplePage = async ({
 
   const page = rows.slice(0, limit);
   const last = page.at(-1);
-  const pseudonyms = await getParticipantPseudonyms(
-    scope.decisionProfileId,
-    page.flatMap((row) =>
+  const pseudonyms = await getScopePseudonymsByAuthUser({
+    scopeProfileId: scope.decisionProfileId,
+    authUserIds: page.flatMap((row) =>
       row.section === PARTICIPANT_SECTION && row.authUserId
         ? [row.authUserId]
         : [],
     ),
-  );
+  });
 
   return {
     items: page.map((row) => {
@@ -395,12 +395,3 @@ const parseCursor = (cursor: string): PhasePeopleCursor => {
     throw new ValidationError('Invalid cursor');
   }
 };
-
-const getParticipantPseudonyms = (
-  decisionProfileId: string,
-  authUserIds: string[],
-): Promise<Map<string, number>> =>
-  getScopePseudonymsByAuthUser({
-    scopeProfileId: decisionProfileId,
-    authUserIds,
-  });

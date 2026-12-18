@@ -8,6 +8,7 @@ import {
 
 import {
   getPseudonymsByAuthUser,
+  isAnonymousPseudonym,
   pseudonymKey,
 } from '../decision/pseudonymLookup';
 import type { ProfileUserWithRelations } from './getProfileUserWithRelations';
@@ -21,10 +22,10 @@ export const isNotPseudonymousIn = (
   authUserId: SQLWrapper,
 ) =>
   sql`NOT EXISTS (
-    SELECT 1 FROM ${processPseudonyms} pp
-    WHERE pp.profile_id = ${scopeProfileId}
-      AND pp.auth_user_id = ${authUserId}
-      AND pp.is_anonymous
+    SELECT 1 FROM ${processPseudonyms}
+    WHERE ${processPseudonyms.profileId} = ${scopeProfileId}
+      AND ${processPseudonyms.authUserId} = ${authUserId}
+      AND ${isAnonymousPseudonym()}
   )`;
 
 export async function getMemberScopes(
