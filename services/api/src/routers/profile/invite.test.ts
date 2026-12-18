@@ -1,18 +1,25 @@
-import { decisionPermission, setProcessVisibility } from '@op/common';
+import {
+  decisionPermission,
+  setProcessVisibility,
+  updateProfileUserPermissions,
+} from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
+  EntityType,
   ProcessStatus,
   accessRolePermissionsOnAccessZones,
   accessRoles,
   allowList,
+  profileInvites,
   profileUserToAccessRoles,
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { event } from '@op/events';
+import { permission } from 'access-zones';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -189,6 +196,78 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     await acceptCaller.acceptInvite({ inviteId: invite.id });
 
     expect(await heldRoles()).toContain(ROLES.ADMIN.id);
+  });
+
+  it('keeps the permissions an existing member holds when they accept a permissions invite', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceProfileId = setup.instance.instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId],
+    });
+    const membership = await db.query.profileUsers.findFirst({
+      where: { profileId: instanceProfileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!membership) {
+      throw new Error('Test setup created no membership row');
+    }
+    await updateProfileUserPermissions({
+      user: setup.user,
+      profileUserId: membership.id,
+      permissions: { decisions: permission.ADMIN },
+    });
+    const inviter = await db.query.users.findFirst({
+      where: { authUserId: setup.user.id },
+      columns: { profileId: true },
+    });
+    if (!inviter?.profileId) {
+      throw new Error('Test setup created an admin without a profile');
+    }
+    const [invite] = await db
+      .insert(profileInvites)
+      .values({
+        email: member.email,
+        profileId: instanceProfileId,
+        profileEntityType: EntityType.DECISION,
+        accessRoleId: null,
+        invitedBy: inviter.profileId,
+        metadata: {
+          permissions: { decisions: permission.READ },
+          forExistingMember: true,
+        },
+      })
+      .returning();
+    if (!invite) {
+      throw new Error('Failed to create invite');
+    }
+
+    const { session } = await createIsolatedSession(member.email);
+    const acceptCaller = createAcceptCaller(
+      await createTestContextWithSession(session),
+    );
+    await acceptCaller.acceptInvite({ inviteId: invite.id });
+
+    const stored = await db.query.profileUsers.findFirst({
+      where: { id: membership.id },
+      with: {
+        zonePermissions: { with: { accessZone: { columns: { name: true } } } },
+      },
+    });
+    const decisions = stored?.zonePermissions.find(
+      (row) => row.accessZone.name === 'decisions',
+    )?.permission;
+    expect(decisions).toBe(permission.ADMIN | permission.READ);
   });
 
   it('refuses a role invite for a non-member who is anonymous in the process', async ({
