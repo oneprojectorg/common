@@ -794,15 +794,15 @@ const getProjectEventProperties = ({
  * Track when a user creates a project
  */
 export async function trackProjectCreated({
-  stewardProfileId,
+  stewardProfileIds,
   ...params
 }: ProjectEventParams & {
-  /** The profile of the organization that stewards the new project. */
-  stewardProfileId: string;
+  /** The profiles of the organizations that steward the new project. */
+  stewardProfileIds: string[];
 }): Promise<void> {
   await trackEventWithContext(params.userId, 'project_created', {
     ...getProjectEventProperties(params),
-    steward_profile_id: stewardProfileId,
+    steward_profile_ids: stewardProfileIds,
   });
 }
 

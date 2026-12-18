@@ -99,7 +99,7 @@ export class TestProjectsDataManager {
     data,
   }: {
     steward?: StewardOrganization;
-    data?: Partial<Omit<CreateProjectInput, 'stewardProfileId'>>;
+    data?: Partial<Omit<CreateProjectInput, 'stewardProfileIds'>>;
   } = {}): Promise<{ project: Project; steward: StewardOrganization }> {
     const projectSteward = steward ?? (await this.createStewardOrganization());
 
@@ -108,7 +108,7 @@ export class TestProjectsDataManager {
       data: {
         name: `Project ${this.testId}`,
         ...data,
-        stewardProfileId: projectSteward.profileId,
+        stewardProfileIds: [projectSteward.profileId],
       },
     });
     this.trackProject(project);

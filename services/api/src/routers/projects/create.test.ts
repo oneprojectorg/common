@@ -12,7 +12,7 @@ import {
 } from '../../test/helpers/gating';
 import { createAuthenticatedCaller } from '../../test/supabase-utils';
 
-const GATED_INPUT = { stewardProfileId: randomUUID() };
+const GATED_INPUT = { stewardProfileIds: [randomUUID()] };
 
 describeAccessTierGating('projects.create', {
   noJwt: accessTierGatingCell(
@@ -69,7 +69,7 @@ describe.concurrent('projects.create', () => {
     const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
 
     const project = await caller.projects.create({
-      stewardProfileId: steward.profileId,
+      stewardProfileIds: [steward.profileId],
       name: '  Bike Lanes  ',
       description: 'Paint lanes.',
       website: 'https://example.org/bikes',
@@ -91,7 +91,7 @@ describe.concurrent('projects.create', () => {
         event: 'project_created',
         properties: expect.objectContaining({
           project_id: project.id,
-          steward_profile_id: steward.profileId,
+          steward_profile_ids: [steward.profileId],
         }),
       }),
     );
@@ -109,19 +109,19 @@ describe.concurrent('projects.create', () => {
 
     await expect(
       memberCaller.projects.create({
-        stewardProfileId: steward.profileId,
+        stewardProfileIds: [steward.profileId],
         name: 'By a member',
       }),
     ).rejects.toMatchObject({ cause: { statusCode: 403 } });
     await expect(
       memberCaller.projects.create({
-        stewardProfileId: randomUUID(),
+        stewardProfileIds: [randomUUID()],
         name: 'No steward',
       }),
     ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 
-  it('rejects a blank name and a website that is not a public URL', async ({
+  it('rejects a blank name, an empty steward list and a website that is not a public URL', async ({
     task,
     onTestFinished,
   }) => {
@@ -131,20 +131,23 @@ describe.concurrent('projects.create', () => {
 
     await expect(
       caller.projects.create({
-        stewardProfileId: steward.profileId,
+        stewardProfileIds: [steward.profileId],
         name: '   ',
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(
+      caller.projects.create({ stewardProfileIds: [], name: 'No steward' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
       caller.projects.create({
-        stewardProfileId: steward.profileId,
+        stewardProfileIds: [steward.profileId],
         name: 'Valid',
         website: 'not a url',
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(
       caller.projects.create({
-        stewardProfileId: steward.profileId,
+        stewardProfileIds: [steward.profileId],
         name: 'Valid',
         website: 'http://localhost',
       }),
@@ -159,7 +162,7 @@ describe.concurrent('projects.create', () => {
     const steward = await testData.createStewardOrganization();
     const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
     const input = {
-      stewardProfileId: steward.profileId,
+      stewardProfileIds: [steward.profileId],
       name: 'No process',
       processInstanceId: randomUUID(),
     };
@@ -191,7 +194,7 @@ describe.concurrent('projects.create', () => {
     ]) {
       await expect(
         caller.projects.create({
-          stewardProfileId: steward.profileId,
+          stewardProfileIds: [steward.profileId],
           name: 'Bad place',
           location: { ...pin, placeId },
         }),
@@ -202,7 +205,7 @@ describe.concurrent('projects.create', () => {
     const placeId = 'p'.repeat(512);
     testData.trackPlaceId(placeId);
     const project = await caller.projects.create({
-      stewardProfileId: steward.profileId,
+      stewardProfileIds: [steward.profileId],
       name: 'Long place',
       location: { ...pin, placeId },
     });

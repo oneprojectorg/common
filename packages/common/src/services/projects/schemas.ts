@@ -15,6 +15,8 @@ export const PROJECT_NAME_MAX_LENGTH = 256;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 5000;
 /** `profiles.website` is `varchar(255)`. */
 export const PROJECT_WEBSITE_MAX_LENGTH = 255;
+/** How many organizations one create request can make stewards. */
+export const PROJECT_STEWARDS_MAX_COUNT = 10;
 
 const projectNameSchema = z.string().trim().min(1).max(PROJECT_NAME_MAX_LENGTH);
 
@@ -56,8 +58,8 @@ const projectLocationSchema = locationValueSchema
   );
 
 export const createProjectInputSchema = z.object({
-  /** The profile of the organization that stewards the project. */
-  stewardProfileId: z.uuid(),
+  /** The profiles of the organizations that steward the project. */
+  stewardProfileIds: z.array(z.uuid()).min(1).max(PROJECT_STEWARDS_MAX_COUNT),
   name: projectNameSchema,
   description: projectDescriptionSchema.optional(),
   website: projectWebsiteSchema.optional(),

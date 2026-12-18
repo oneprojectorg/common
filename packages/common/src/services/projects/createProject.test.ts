@@ -1,6 +1,7 @@
 import { TestProjectsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { EntityType } from '@op/db/schema';
+import { EntityType, profiles } from '@op/db/schema';
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -36,6 +37,7 @@ describe.concurrent('createProject', () => {
         {
           id: steward.profileId,
           type: EntityType.ORG,
+          bio: null,
           avatarImage: null,
         },
       ],
@@ -109,13 +111,19 @@ describe.concurrent('createProject', () => {
     await expect(
       createProject({
         user: steward.member,
-        data: { name: 'By a member', stewardProfileId: steward.profileId },
+        data: {
+          name: 'By a member',
+          stewardProfileIds: [steward.profileId],
+        },
       }),
     ).rejects.toThrow(UnauthorizedError);
     await expect(
       createProject({
         user: otherOrganization.admin,
-        data: { name: 'By an outsider', stewardProfileId: steward.profileId },
+        data: {
+          name: 'By an outsider',
+          stewardProfileIds: [steward.profileId],
+        },
       }),
     ).rejects.toThrow(UnauthorizedError);
 
@@ -123,6 +131,93 @@ describe.concurrent('createProject', () => {
       where: { stewardProfileId: steward.profileId },
     });
     expect(stewarded).toEqual([]);
+  });
+
+  it('makes every organization a steward when the caller is an Admin of each, and writes a repeated id once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const [first, second] = await Promise.all([
+      testData.createStewardOrganization(),
+      testData.createStewardOrganization(),
+    ]);
+    await testData.addOrganizationMember({
+      user: first.admin,
+      organizationId: second.organizationId,
+      role: 'Admin',
+    });
+
+    const project = await createProject({
+      user: first.admin,
+      data: {
+        name: 'Two stewards',
+        stewardProfileIds: [first.profileId, second.profileId, first.profileId],
+      },
+    });
+    testData.trackProject(project);
+
+    expect(project.stewards).toHaveLength(2);
+    expect(project.stewards).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: first.profileId }),
+        expect.objectContaining({ id: second.profileId }),
+      ]),
+    );
+    const stewardRows = await db.query.profileStewards.findMany({
+      where: { profileId: project.profileId },
+      columns: { stewardProfileId: true },
+    });
+    expect(stewardRows).toHaveLength(2);
+  });
+
+  it('refuses the whole request and writes nothing when the caller is a Member of one steward organization', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const [first, second] = await Promise.all([
+      testData.createStewardOrganization(),
+      testData.createStewardOrganization(),
+    ]);
+    await testData.addOrganizationMember({
+      user: first.admin,
+      organizationId: second.organizationId,
+      role: 'Member',
+    });
+
+    await expect(
+      createProject({
+        user: first.admin,
+        data: {
+          name: 'One refused steward',
+          stewardProfileIds: [first.profileId, second.profileId],
+        },
+      }),
+    ).rejects.toThrow(UnauthorizedError);
+
+    const stewarded = await db.query.profileStewards.findMany({
+      where: { stewardProfileId: { in: [first.profileId, second.profileId] } },
+    });
+    expect(stewarded).toEqual([]);
+  });
+
+  it("returns each steward organization's one-line description", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const steward = await testData.createStewardOrganization();
+    await db
+      .update(profiles)
+      .set({ bio: 'Plants trees.' })
+      .where(eq(profiles.id, steward.profileId));
+
+    const { project } = await testData.createProject({ steward });
+
+    expect(project.stewards).toEqual([
+      expect.objectContaining({ id: steward.profileId, bio: 'Plants trees.' }),
+    ]);
   });
 
   it("refuses a steward that is an individual's profile or no profile", async ({
@@ -142,13 +237,16 @@ describe.concurrent('createProject', () => {
     await expect(
       createProject({
         user,
-        data: { name: 'Personal', stewardProfileId: individual.profileId },
+        data: {
+          name: 'Personal',
+          stewardProfileIds: [individual.profileId],
+        },
       }),
     ).rejects.toThrow(NotFoundError);
     await expect(
       createProject({
         user,
-        data: { name: 'Nobody', stewardProfileId: randomUUID() },
+        data: { name: 'Nobody', stewardProfileIds: [randomUUID()] },
       }),
     ).rejects.toThrow(NotFoundError);
   });
