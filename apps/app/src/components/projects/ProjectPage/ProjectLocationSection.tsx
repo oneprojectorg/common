@@ -3,7 +3,7 @@ import type { LocationData } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { FieldDescription, FieldLabel } from '@op/sense/Field';
 import { useEffect, useId, useRef, useState } from 'react';
-import { LuPencil, LuPlus } from 'react-icons/lu';
+import { LuCheck, LuPencil, LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -12,6 +12,8 @@ import { LocationSearchField } from '@/components/decisions/location/LocationSea
 import { PendingIcon } from './PendingIcon';
 import { ProjectLocationCard, ProjectLocationMap } from './ProjectLocationCard';
 import { ProjectSideAction, ProjectSideSection } from './ProjectSideSection';
+import type { ProjectEditProps } from './projectEdit';
+import { useEditActionFocus } from './useEditActionFocus';
 import { useUpdateProject } from './useUpdateProject';
 
 type FocusTarget = 'remove' | 'search';
@@ -20,35 +22,35 @@ type FocusTarget = 'remove' | 'search';
 export const ProjectLocationSection = ({
   project,
   isEditing,
+  canStartEditing,
   onEditingChange,
 }: {
   project: ProjectWithAccess;
-  isEditing: boolean;
-  onEditingChange: (isEditing: boolean) => void;
-}) => {
+} & ProjectEditProps) => {
   const t = useTranslations('projects.edit');
   const tRoot = useTranslations();
   const canEdit = project.access.update;
+  const { editActionRef, closeEditing } = useEditActionFocus({
+    isEditing,
+    onEditingChange,
+  });
 
   if (isEditing && canEdit) {
-    return (
-      <ProjectLocationEditor
-        project={project}
-        onClose={() => onEditingChange(false)}
-      />
-    );
+    return <ProjectLocationEditor project={project} onClose={closeEditing} />;
   }
 
   let action;
-  if (canEdit) {
+  if (canEdit && canStartEditing) {
     action = project.location ? (
       <ProjectSideAction
+        ref={editActionRef}
         icon={<LuPencil aria-hidden />}
         label={tRoot('Edit')}
         onClick={() => onEditingChange(true)}
       />
     ) : (
       <ProjectSideAction
+        ref={editActionRef}
         icon={<LuPlus aria-hidden />}
         label={t('addLocationAction')}
         onClick={() => onEditingChange(true)}
@@ -82,7 +84,8 @@ const ProjectLocationEditor = ({
   const update = useUpdateProject(project);
   const removeButtonRef = useRef<HTMLButtonElement>(null);
   const [searchNode, setSearchNode] = useState<HTMLDivElement | null>(null);
-  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
+  // The search is the first field, so it takes focus when the editor opens.
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>('search');
   const { location } = project;
   const placeholder = t('locationSearchPlaceholder');
 
@@ -136,13 +139,26 @@ const ProjectLocationEditor = ({
       title={tPage('locationHeading')}
       action={
         <ProjectSideAction
-          icon={<LuPencil aria-hidden />}
+          icon={<LuCheck aria-hidden />}
           label={tRoot('Done')}
+          isPending={update.isPending}
           onClick={onClose}
         />
       }
     >
-      <div className="flex flex-col gap-4">
+      {/* Escape closes the editor, but not while a save runs, and not from
+          the search, where Escape closes the list of places. */}
+      <div
+        className="flex flex-col gap-4"
+        onKeyDown={(event) => {
+          const isFromSearch =
+            event.target instanceof Node && searchNode?.contains(event.target);
+          if (event.key === 'Escape' && !update.isPending && !isFromSearch) {
+            event.preventDefault();
+            onClose();
+          }
+        }}
+      >
         {location ? (
           <ProjectLocationMap
             location={location}

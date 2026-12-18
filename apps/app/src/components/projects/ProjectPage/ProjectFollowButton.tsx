@@ -15,6 +15,7 @@ import { LuBell, LuCheck } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { PendingIcon } from './PendingIcon';
+import { PendingStatus } from './PendingStatus';
 
 /**
  * Follow or Following for the project. The viewer follows as their current
@@ -75,6 +76,7 @@ const ProjectFollowButtonSuspense = ({
 }) => {
   const t = useTranslations('projects.page');
   const tRoot = useTranslations();
+  const tEdit = useTranslations('projects.edit');
   const utils = trpc.useUtils();
 
   const [relationships] = trpc.profile.getRelationships.useSuspenseQuery({
@@ -135,29 +137,32 @@ const ProjectFollowButtonSuspense = ({
   };
 
   return (
-    <Button
-      variant={isFollowing ? 'secondary' : 'outline'}
-      className={cn(
-        hasCover && (isFollowing ? ON_COVER_FOLLOWING : ON_COVER_OUTLINE),
-      )}
-      aria-busy={isPending || undefined}
-      onClick={handleFollowToggle}
-    >
-      {isFollowing ? (
-        <>
-          <PendingIcon isPending={isPending}>
-            <LuCheck aria-hidden data-icon="inline-start" />
-          </PendingIcon>
-          {t('followingStatus')}
-        </>
-      ) : (
-        <>
-          <PendingIcon isPending={isPending}>
-            <LuBell aria-hidden data-icon="inline-start" />
-          </PendingIcon>
-          {tRoot('Follow')}
-        </>
-      )}
-    </Button>
+    <>
+      <Button
+        variant={isFollowing ? 'secondary' : 'outline'}
+        className={cn(
+          hasCover && (isFollowing ? ON_COVER_FOLLOWING : ON_COVER_OUTLINE),
+        )}
+        aria-busy={isPending || undefined}
+        onClick={handleFollowToggle}
+      >
+        {isFollowing ? (
+          <>
+            <PendingIcon isPending={isPending}>
+              <LuCheck aria-hidden data-icon="inline-start" />
+            </PendingIcon>
+            {t('followingStatus')}
+          </>
+        ) : (
+          <>
+            <PendingIcon isPending={isPending}>
+              <LuBell aria-hidden data-icon="inline-start" />
+            </PendingIcon>
+            {tRoot('Follow')}
+          </>
+        )}
+      </Button>
+      <PendingStatus isPending={isPending} label={tEdit('savingStatus')} />
+    </>
   );
 };

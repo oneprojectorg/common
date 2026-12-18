@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@op/sense/AlertDialog';
 import { toast } from '@op/sense/Toast';
+import type { RefObject } from 'react';
 import { LuTrash2 } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
@@ -19,6 +20,7 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 import { PROJECTS_PATH } from '@/components/projects/paths';
 
 import { PendingIcon } from './PendingIcon';
+import { PendingStatus } from './PendingStatus';
 
 /** Confirms the removal, then opens the projects list. */
 export const ProjectRemoveDialog = ({
@@ -26,12 +28,15 @@ export const ProjectRemoveDialog = ({
   isOpen,
   onOpenChange,
   onRemoved,
+  finalFocus,
 }: {
   project: ProjectWithAccess;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   /** Called after the delete, before the page goes away. */
   onRemoved: () => void;
+  /** Where focus goes when the dialog closes, for example the menu trigger. */
+  finalFocus?: RefObject<HTMLButtonElement | null>;
 }) => {
   const t = useTranslations('projects.edit');
   const tRoot = useTranslations();
@@ -50,7 +55,7 @@ export const ProjectRemoveDialog = ({
     },
     onError: (error) => {
       logger.error('Project remove failed', { error, projectId: project.id });
-      toast.error(t('removeFailed'));
+      toast.error(t('removeError'));
     },
   });
 
@@ -63,7 +68,7 @@ export const ProjectRemoveDialog = ({
         }
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('removeTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -86,6 +91,10 @@ export const ProjectRemoveDialog = ({
             </PendingIcon>
             {t('removeAction')}
           </AlertDialogAction>
+          <PendingStatus
+            isPending={remove.isPending}
+            label={t('removingStatus')}
+          />
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

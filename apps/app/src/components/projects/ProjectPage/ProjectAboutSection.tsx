@@ -1,5 +1,8 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
-import { PROJECT_DESCRIPTION_MAX_LENGTH } from '@op/common/client';
+import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_WEBSITE_MAX_LENGTH,
+} from '@op/common/client';
 import {
   Field,
   FieldDescription,
@@ -8,8 +11,8 @@ import {
 } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import { Textarea } from '@op/sense/Textarea';
-import { useId, useState } from 'react';
-import { LuPencil } from 'react-icons/lu';
+import { useEffect, useId, useRef, useState } from 'react';
+import { LuCheck, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -19,34 +22,28 @@ import {
   ProjectSideCard,
   ProjectSideSection,
 } from './ProjectSideSection';
-import { getAboutUpdate } from './projectEdit';
+import { type ProjectEditProps, getAboutUpdate } from './projectEdit';
+import { useEditActionFocus } from './useEditActionFocus';
 import { useUpdateProject } from './useUpdateProject';
-
-type AboutErrors = Extract<
-  ReturnType<typeof getAboutUpdate>,
-  { ok: false }
->['errors'];
 
 /** The About section, with its edit mode for a viewer who can update. */
 export const ProjectAboutSection = ({
   project,
   isEditing,
+  canStartEditing,
   onEditingChange,
 }: {
   project: ProjectWithAccess;
-  isEditing: boolean;
-  onEditingChange: (isEditing: boolean) => void;
-}) => {
+} & ProjectEditProps) => {
   const tRoot = useTranslations();
   const canEdit = project.access.update;
+  const { editActionRef, closeEditing } = useEditActionFocus({
+    isEditing,
+    onEditingChange,
+  });
 
   if (isEditing && canEdit) {
-    return (
-      <ProjectAboutEditor
-        project={project}
-        onClose={() => onEditingChange(false)}
-      />
-    );
+    return <ProjectAboutEditor project={project} onClose={closeEditing} />;
   }
 
   return (
@@ -55,8 +52,9 @@ export const ProjectAboutSection = ({
       website={project.website}
       canEdit={canEdit}
       action={
-        canEdit ? (
+        canEdit && canStartEditing ? (
           <ProjectSideAction
+            ref={editActionRef}
             icon={<LuPencil aria-hidden />}
             label={tRoot('Edit')}
             onClick={() => onEditingChange(true)}
@@ -80,20 +78,28 @@ const ProjectAboutEditor = ({
   const descriptionId = useId();
   const linkId = useId();
   const linkHintId = useId();
+  const linkErrorId = useId();
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
   const [description, setDescription] = useState(project.description ?? '');
   const [website, setWebsite] = useState(project.website ?? '');
-  const [errors, setErrors] = useState<AboutErrors>({});
+  const [linkError, setLinkError] = useState<'linkInvalid' | null>(null);
   const update = useUpdateProject(project);
+
+  useEffect(() => {
+    descriptionRef.current?.focus();
+  }, []);
 
   const handleDone = () => {
     const result = getAboutUpdate({ description, website, project });
 
     if (!result.ok) {
-      setErrors(result.errors);
+      setLinkError(result.errors.website);
+      linkRef.current?.focus();
       return;
     }
 
-    setErrors({});
+    setLinkError(null);
     if (Object.keys(result.changes).length === 0) {
       onClose();
       return;
@@ -106,50 +112,62 @@ const ProjectAboutEditor = ({
   };
 
   return (
-    <ProjectSideSection
-      title={tPage('aboutHeading')}
-      action={
-        <ProjectSideAction
-          icon={<LuPencil aria-hidden />}
-          label={tRoot('Done')}
-          isPending={update.isPending}
-          onClick={handleDone}
-        />
-      }
+    <div
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !update.isPending) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
     >
-      <ProjectSideCard>
-        <Field data-invalid={errors.description ? true : undefined}>
-          <FieldLabel htmlFor={descriptionId}>
-            {tRoot('Description')}
-          </FieldLabel>
-          <Textarea
-            id={descriptionId}
-            rows={6}
-            value={description}
-            maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
-            placeholder={t('descriptionPlaceholder')}
-            aria-invalid={errors.description ? true : undefined}
-            onChange={(event) => setDescription(event.target.value)}
+      <ProjectSideSection
+        title={tPage('aboutHeading')}
+        action={
+          <ProjectSideAction
+            icon={<LuCheck aria-hidden />}
+            label={tRoot('Done')}
+            isPending={update.isPending}
+            onClick={handleDone}
           />
-          <FieldError>
-            {errors.description ? t(errors.description) : null}
-          </FieldError>
-        </Field>
-        <Field data-invalid={errors.website ? true : undefined}>
-          <FieldLabel htmlFor={linkId}>{tPage('linkLabel')}</FieldLabel>
-          <Input
-            id={linkId}
-            type="url"
-            value={website}
-            placeholder={t('linkPlaceholder')}
-            aria-describedby={linkHintId}
-            aria-invalid={errors.website ? true : undefined}
-            onChange={(event) => setWebsite(event.target.value)}
-          />
-          <FieldDescription id={linkHintId}>{t('linkHint')}</FieldDescription>
-          <FieldError>{errors.website ? t(errors.website) : null}</FieldError>
-        </Field>
-      </ProjectSideCard>
-    </ProjectSideSection>
+        }
+      >
+        <ProjectSideCard>
+          <Field>
+            <FieldLabel htmlFor={descriptionId}>
+              {tRoot('Description')}
+            </FieldLabel>
+            <Textarea
+              ref={descriptionRef}
+              id={descriptionId}
+              rows={6}
+              value={description}
+              maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+              placeholder={t('descriptionPlaceholder')}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </Field>
+          <Field data-invalid={linkError ? true : undefined}>
+            <FieldLabel htmlFor={linkId}>{tPage('linkLabel')}</FieldLabel>
+            <Input
+              ref={linkRef}
+              id={linkId}
+              type="url"
+              value={website}
+              maxLength={PROJECT_WEBSITE_MAX_LENGTH}
+              placeholder={t('linkPlaceholder')}
+              aria-describedby={
+                linkError ? `${linkHintId} ${linkErrorId}` : linkHintId
+              }
+              aria-invalid={linkError ? true : undefined}
+              onChange={(event) => setWebsite(event.target.value)}
+            />
+            <FieldDescription id={linkHintId}>{t('linkHint')}</FieldDescription>
+            <FieldError id={linkErrorId}>
+              {linkError ? t(linkError) : null}
+            </FieldError>
+          </Field>
+        </ProjectSideCard>
+      </ProjectSideSection>
+    </div>
   );
 };

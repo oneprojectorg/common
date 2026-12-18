@@ -2921,7 +2921,6 @@
       "removePhotoAction": "ছবি সরান",
       "visibilityLabel": "কে দেখতে পারবে",
       "descriptionPlaceholder": "কী করা হয়, কার জন্য এবং কোথায়",
-      "descriptionTooLong": "এই বিবরণটি অনেক বড়।",
       "linkPlaceholder": "https://",
       "linkHint": "ঐচ্ছিক। একটি ওয়েবসাইট, একটি নথি বা যেখানে কাজটি থাকে।",
       "linkInvalid": "https:// দিয়ে শুরু হওয়া একটি পূর্ণ লিংক লিখুন।",
@@ -2931,14 +2930,16 @@
       "locationSearchPlaceholder": "একটি রাস্তা, পার্ক বা ভবন খুঁজুন",
       "locationHint": "ঐচ্ছিক। এই পাতায় এবং প্রকল্পের মানচিত্রে দেখানো হয়, যাতে কাছের মানুষ এটি খুঁজে পান।",
       "removePlaceLabel": "{place} সরান",
-      "saveFailed": "পরিবর্তনটি সংরক্ষণ হয়নি।",
+      "saveError": "পরিবর্তনটি সংরক্ষণ হয়নি।",
       "removeAction": "প্রকল্প সরান",
       "archiveAction": "প্রকল্প আর্কাইভ করুন",
       "removeTitle": "এই প্রকল্পটি সরাবেন?",
       "removeDescription": "এর পাতা সবার জন্য চলে যাবে, সদস্য ও অনুসরণকারীসহ। এটি ফিরিয়ে আনা যাবে না।",
       "removedTitle": "প্রকল্প সরানো হয়েছে",
       "removedDescription": "<bdi>{name}</bdi> আর Common-এ নেই।",
-      "removeFailed": "প্রকল্পটি সরানো হয়নি।"
+      "removeError": "প্রকল্পটি সরানো হয়নি।",
+      "savingStatus": "সংরক্ষণ হচ্ছে",
+      "removingStatus": "সরানো হচ্ছে"
     }
   }
 }

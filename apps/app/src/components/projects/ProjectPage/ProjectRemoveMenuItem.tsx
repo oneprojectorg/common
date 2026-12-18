@@ -21,20 +21,15 @@ export const ProjectRemoveMenuItem = ({
   project: ProjectWithAccess;
   onRemoveSelect: () => void;
 }) => {
-  if (
-    getProjectRemoveItem({
-      canDelete: project.access.delete,
-      hasUpdates: 'unknown',
-    }) === null
-  ) {
+  if (!project.access.delete) {
     return null;
   }
 
-  // When the updates read fails, Remove stays: the server decides.
+  // When the updates read fails, Remove shows disabled: it fails closed.
   return (
     <APIErrorBoundary
       fallbacks={{
-        default: () => <ProjectRemoveItem onSelect={onRemoveSelect} />,
+        default: () => <ProjectRemoveItem disabled />,
       }}
     >
       <Suspense fallback={<ProjectRemoveItem disabled />}>
@@ -61,10 +56,7 @@ const ProjectRemoveMenuItemSuspense = ({
     limit: 1,
   });
 
-  const item = getProjectRemoveItem({
-    canDelete: project.access.delete,
-    hasUpdates: posts.items.length > 0,
-  });
+  const item = getProjectRemoveItem(posts.items.length > 0);
 
   if (item === 'archive') {
     return (
@@ -75,9 +67,12 @@ const ProjectRemoveMenuItemSuspense = ({
     );
   }
 
-  return item === 'remove' ? (
-    <ProjectRemoveItem onSelect={onRemoveSelect} />
-  ) : null;
+  return (
+    <ProjectRemoveItem
+      disabled={item === 'unavailable'}
+      onSelect={onRemoveSelect}
+    />
+  );
 };
 
 const ProjectRemoveItem = ({

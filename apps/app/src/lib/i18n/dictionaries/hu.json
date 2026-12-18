@@ -2921,7 +2921,6 @@
       "removePhotoAction": "Fotó eltávolítása",
       "visibilityLabel": "Ki láthatja",
       "descriptionPlaceholder": "Mi készül, kinek és hol",
-      "descriptionTooLong": "Ez a leírás túl hosszú.",
       "linkPlaceholder": "https://",
       "linkHint": "Nem kötelező. Egy weboldal, egy dokumentum vagy ahol a munka zajlik.",
       "linkInvalid": "Adj meg egy teljes hivatkozást, amely https://-sel kezdődik.",
@@ -2931,14 +2930,16 @@
       "locationSearchPlaceholder": "Keress utcát, parkot vagy épületet",
       "locationHint": "Nem kötelező. Ezen az oldalon és a projektek térképén jelenik meg, hogy a közelben élők megtalálják.",
       "removePlaceLabel": "{place} eltávolítása",
-      "saveFailed": "A módosítás nem lett mentve.",
+      "saveError": "A módosítás nem lett mentve.",
       "removeAction": "Projekt eltávolítása",
       "archiveAction": "Projekt archiválása",
       "removeTitle": "Eltávolítod ezt a projektet?",
       "removeDescription": "Az oldala mindenki számára megszűnik, a tagoknak és a követőknek is. Ez nem vonható vissza.",
       "removedTitle": "Projekt eltávolítva",
       "removedDescription": "<bdi>{name}</bdi> már nincs a Commonon.",
-      "removeFailed": "A projekt nem lett eltávolítva."
+      "removeError": "A projekt nem lett eltávolítva.",
+      "savingStatus": "Mentés",
+      "removingStatus": "Eltávolítás"
     }
   }
 }

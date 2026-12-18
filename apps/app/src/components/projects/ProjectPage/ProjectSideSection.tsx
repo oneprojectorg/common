@@ -2,9 +2,12 @@ import { Button } from '@op/sense/Button';
 import { Card, CardContent } from '@op/sense/Card';
 import { Header2, Header3 } from '@op/sense/Header';
 import { cn } from '@op/sense/lib/utils';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
+
+import { useTranslations } from '@/lib/i18n';
 
 import { PendingIcon } from './PendingIcon';
+import { PendingStatus } from './PendingStatus';
 
 /** One titled section of the project page's side column. */
 export const ProjectSideSection = ({
@@ -84,25 +87,35 @@ export const ProjectSideAction = ({
   label,
   isPending = false,
   onClick,
+  ref,
 }: {
   icon: ReactNode;
   label: string;
-  /** Shows a spinner and blocks the press while a save runs. Focus stays. */
+  /** Shows a spinner, announces "Saving" and blocks the press. Focus stays. */
   isPending?: boolean;
   onClick: () => void;
-}) => (
-  <Button
-    variant="link"
-    size="inline"
-    className="gap-1.5"
-    aria-busy={isPending || undefined}
-    onClick={() => {
-      if (!isPending) {
-        onClick();
-      }
-    }}
-  >
-    <PendingIcon isPending={isPending}>{icon}</PendingIcon>
-    {label}
-  </Button>
-);
+  ref?: Ref<HTMLButtonElement>;
+}) => {
+  const t = useTranslations('projects.edit');
+
+  return (
+    <>
+      <Button
+        ref={ref}
+        variant="link"
+        size="inline"
+        className="gap-1.5"
+        aria-busy={isPending || undefined}
+        onClick={() => {
+          if (!isPending) {
+            onClick();
+          }
+        }}
+      >
+        <PendingIcon isPending={isPending}>{icon}</PendingIcon>
+        {label}
+      </Button>
+      <PendingStatus isPending={isPending} label={t('savingStatus')} />
+    </>
+  );
+};

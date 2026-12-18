@@ -33,6 +33,7 @@ const Harness = () => {
       <ProjectAboutSection
         project={editableProject}
         isEditing={isEditing}
+        canStartEditing={!isEditing}
         onEditingChange={setIsEditing}
       />
     </NextIntlClientProvider>
@@ -62,6 +63,7 @@ describe('ProjectAboutSection', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Enter a full link that starts with https://.',
     );
+    expect(document.activeElement).toBe(screen.getByLabelText('Link'));
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -81,6 +83,29 @@ describe('ProjectAboutSection', () => {
       },
       expect.anything(),
     );
-    expect(screen.getByRole('button', { name: 'Edit' })).not.toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('focuses the description when the edit mode opens', async () => {
+    render(<Harness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Description'));
+  });
+
+  it('closes without saving on Escape', async () => {
+    render(<Harness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.type(screen.getByLabelText('Description'), ' more');
+    await userEvent.keyboard('{Escape}');
+
+    expect(mutate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
   });
 });

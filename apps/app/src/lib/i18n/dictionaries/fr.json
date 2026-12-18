@@ -2921,7 +2921,6 @@
       "removePhotoAction": "Retirer la photo",
       "visibilityLabel": "Qui peut le voir",
       "descriptionPlaceholder": "Ce qui est fait, pour qui et où",
-      "descriptionTooLong": "Cette description est trop longue.",
       "linkPlaceholder": "https://",
       "linkHint": "Facultatif. Un site web, un document ou l’endroit où se trouve le travail.",
       "linkInvalid": "Saisissez un lien complet qui commence par https://.",
@@ -2931,14 +2930,16 @@
       "locationSearchPlaceholder": "Cherchez une rue, un parc ou un bâtiment",
       "locationHint": "Facultatif. Affiché sur cette page et sur la carte des projets, pour que les personnes proches le trouvent.",
       "removePlaceLabel": "Retirer {place}",
-      "saveFailed": "La modification n’a pas été enregistrée.",
+      "saveError": "La modification n’a pas été enregistrée.",
       "removeAction": "Supprimer le projet",
       "archiveAction": "Archiver le projet",
       "removeTitle": "Supprimer ce projet ?",
       "removeDescription": "Sa page disparaît pour tout le monde, membres et abonnés compris. Cette action est définitive.",
       "removedTitle": "Projet supprimé",
       "removedDescription": "<bdi>{name}</bdi> n’est plus sur Common.",
-      "removeFailed": "Le projet n’a pas été supprimé."
+      "removeError": "Le projet n’a pas été supprimé.",
+      "savingStatus": "Enregistrement",
+      "removingStatus": "Suppression"
     }
   }
 }

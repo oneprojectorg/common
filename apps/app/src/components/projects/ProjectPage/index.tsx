@@ -6,7 +6,7 @@ import type { ProjectWithAccess } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
-import { Suspense, useId, useState } from 'react';
+import { Suspense, useEffect, useId, useState } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -23,7 +23,7 @@ import { ProjectPageSkeleton } from './ProjectPageSkeleton';
 import { ProjectStatusCard } from './ProjectStatusCard';
 import { ProjectStewardsCard } from './ProjectStewardsCard';
 import { ProjectUpdates } from './ProjectUpdates';
-import type { ProjectEditSection } from './projectEdit';
+import type { ProjectEditProps, ProjectEditSection } from './projectEdit';
 import {
   PROJECT_TABS,
   type ProjectTab,
@@ -33,9 +33,19 @@ import {
 
 /** The project page. An unknown slug or no access renders the house 404 or 403. */
 export const ProjectPage = ({ slug }: { slug: string }) => {
-  // After a remove, unmount the project query before the delete's realtime
-  // refresh reads the gone project and renders the 404.
+  const utils = trpc.useUtils();
+  // After a remove, the page unmounts the project query, so the delete's
+  // refresh does not read the gone project and stale data with live Edit
+  // controls does not stay on screen.
   const [isRemoved, setIsRemoved] = useState(false);
+
+  // Clear the cached project once no observer is left, so Back renders the
+  // 404 and not the removed project.
+  useEffect(() => {
+    if (isRemoved) {
+      void utils.projects.get.reset({ slug });
+    }
+  }, [isRemoved, slug, utils]);
 
   if (isRemoved) {
     return <ProjectPageSkeleton />;
@@ -63,13 +73,14 @@ const ProjectPageSuspense = ({
     'tab',
     parseAsStringLiteral(PROJECT_TABS).withDefault('overview'),
   );
-  // One section is in edit mode at a time. Opening one closes the other
-  // without saving it.
+  // One section is in edit mode at a time. The others hide their Edit
+  // action until it closes, so a draft is not lost by accident.
   const [editingSection, setEditingSection] =
     useState<ProjectEditSection | null>(null);
 
-  const getEditProps = (section: ProjectEditSection) => ({
+  const getEditProps = (section: ProjectEditSection): ProjectEditProps => ({
     isEditing: editingSection === section,
+    canStartEditing: editingSection === null,
     onEditingChange: (isEditing: boolean) =>
       setEditingSection(isEditing ? section : null),
   });
@@ -119,19 +130,14 @@ const ProjectPageSuspense = ({
   );
 };
 
-type EditProps = {
-  isEditing: boolean;
-  onEditingChange: (isEditing: boolean) => void;
-};
-
 const ProjectOverview = ({
   project,
   locationEditProps,
   aboutEditProps,
 }: {
   project: ProjectWithAccess;
-  locationEditProps: EditProps;
-  aboutEditProps: EditProps;
+  locationEditProps: ProjectEditProps;
+  aboutEditProps: ProjectEditProps;
 }) => {
   const t = useTranslations('projects.page');
   const { formatDate } = useProjectDates();

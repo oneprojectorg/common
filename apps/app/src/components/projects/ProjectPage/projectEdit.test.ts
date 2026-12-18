@@ -19,6 +19,8 @@ describe('getRenamedName', () => {
     [{ value: '', currentName: 'Old name' }, undefined],
     [{ value: '   ', currentName: 'Old name' }, undefined],
     [{ value: 'Old name', currentName: 'Old name' }, undefined],
+    [{ value: 'Two\nlines', currentName: 'Old name' }, 'Two lines'],
+    [{ value: 'Two\r\n\nlines', currentName: 'Old name' }, 'Two lines'],
   ])('for %j is %j', (input, expected) => {
     expect(getRenamedName(input)).toBe(expected);
   });
@@ -60,35 +62,26 @@ describe('getAboutUpdate', () => {
       }),
     ).toEqual({ ok: false, errors: { website: 'linkInvalid' } });
   });
-
-  it('rejects a description over the limit', () => {
-    expect(
-      getAboutUpdate({
-        description: 'a'.repeat(5001),
-        website: '',
-        project,
-      }),
-    ).toEqual({ ok: false, errors: { description: 'descriptionTooLong' } });
-  });
 });
 
 describe('getProjectRemoveItem', () => {
   it.each([
-    [{ canDelete: false, hasUpdates: false }, null],
-    [{ canDelete: true, hasUpdates: false }, 'remove'],
-    [{ canDelete: true, hasUpdates: true }, 'archive'],
-    [{ canDelete: true, hasUpdates: 'unknown' as const }, 'remove'],
-  ])('for %j is %j', (input, expected) => {
-    expect(getProjectRemoveItem(input)).toBe(expected);
+    [false, 'remove'],
+    [true, 'archive'],
+    ['unknown' as const, 'unavailable'],
+  ])('for updates %j is %j', (hasUpdates, expected) => {
+    expect(getProjectRemoveItem(hasUpdates)).toBe(expected);
   });
 });
 
 describe('getTitleKeyAction', () => {
   it.each([
-    ['Enter', 'done'],
-    ['Escape', 'cancel'],
-    ['a', null],
-  ])('maps %j to %j', (key, expected) => {
-    expect(getTitleKeyAction(key)).toBe(expected);
+    [{ key: 'Enter', isComposing: false, keyCode: 13 }, 'done'],
+    [{ key: 'Escape', isComposing: false, keyCode: 27 }, 'cancel'],
+    [{ key: 'a', isComposing: false, keyCode: 65 }, null],
+    [{ key: 'Enter', isComposing: true, keyCode: 13 }, null],
+    [{ key: 'Enter', isComposing: false, keyCode: 229 }, null],
+  ])('for %j is %j', (input, expected) => {
+    expect(getTitleKeyAction(input)).toBe(expected);
   });
 });

@@ -1,26 +1,27 @@
 import { getPublicUrl } from '@/utils';
 import type { ProjectWithAccess } from '@op/api/encoders';
-import { PROJECT_NAME_MAX_LENGTH } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Header1 } from '@op/sense/Header';
 import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
-import { Textarea } from '@op/sense/Textarea';
-import { useEffect, useState } from 'react';
-import { LuMapPin, LuPencil } from 'react-icons/lu';
+import { useRef, useState } from 'react';
+import { LuCheck, LuMapPin, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { PendingIcon } from './PendingIcon';
+import { PendingStatus } from './PendingStatus';
 import { ProjectCoverControl } from './ProjectCoverControl';
 import { ProjectFollowButton } from './ProjectFollowButton';
 import { ProjectFollowerCount } from './ProjectFollowerCount';
 import { ProjectHero } from './ProjectHero';
 import { ProjectMoreMenu } from './ProjectMoreMenu';
+import { ProjectNameField } from './ProjectNameField';
 import { ProjectRemoveDialog } from './ProjectRemoveDialog';
 import { ProjectRemoveMenuItem } from './ProjectRemoveMenuItem';
 import { ProjectStewardsLine } from './ProjectStewardsLine';
 import { ProjectVisibilityTag } from './ProjectVisibilityTag';
-import { getRenamedName, getTitleKeyAction } from './projectEdit';
+import { type ProjectEditProps, getRenamedName } from './projectEdit';
+import { useEditActionFocus } from './useEditActionFocus';
 import { useNotBuiltYet } from './useNotBuiltYet';
 import { useUpdateProject } from './useUpdateProject';
 
@@ -31,18 +32,22 @@ import { useUpdateProject } from './useUpdateProject';
 export const ProjectHeroSection = ({
   project,
   isEditing,
+  canStartEditing,
   onEditingChange,
   onFollowersSelect,
   onRemoved,
 }: {
   project: ProjectWithAccess;
-  isEditing: boolean;
-  onEditingChange: (isEditing: boolean) => void;
   onFollowersSelect: () => void;
   onRemoved: () => void;
-}) => {
+} & ProjectEditProps) => {
   const tRoot = useTranslations();
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
+  const moreMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const { editActionRef, closeEditing } = useEditActionFocus({
+    isEditing,
+    onEditingChange,
+  });
   const canUpdate = project.access.update;
   const isEditorOpen = isEditing && canUpdate;
   const address = project.location?.address;
@@ -95,7 +100,7 @@ export const ProjectHeroSection = ({
         project={project}
         coverUrl={coverUrl}
         meta={meta}
-        onClose={() => onEditingChange(false)}
+        onClose={closeEditing}
       />
     );
   }
@@ -110,14 +115,20 @@ export const ProjectHeroSection = ({
         actions={
           <>
             {canUpdate ? (
-              <Button variant="outline" onClick={() => onEditingChange(true)}>
-                <LuPencil aria-hidden data-icon="inline-start" />
-                {tRoot('Edit')}
-              </Button>
+              canStartEditing ? (
+                <Button
+                  ref={editActionRef}
+                  variant="outline"
+                  onClick={() => onEditingChange(true)}
+                >
+                  <LuPencil aria-hidden data-icon="inline-start" />
+                  {tRoot('Edit')}
+                </Button>
+              ) : null
             ) : (
               <ProjectFollowButton project={project} hasCover={hasCover} />
             )}
-            <ProjectMoreMenu project={project}>
+            <ProjectMoreMenu project={project} triggerRef={moreMenuTriggerRef}>
               <ProjectRemoveMenuItem
                 project={project}
                 onRemoveSelect={() => setIsRemoveOpen(true)}
@@ -132,6 +143,7 @@ export const ProjectHeroSection = ({
           isOpen={isRemoveOpen}
           onOpenChange={setIsRemoveOpen}
           onRemoved={onRemoved}
+          finalFocus={moreMenuTriggerRef}
         />
       ) : null}
     </>
@@ -153,17 +165,7 @@ const ProjectHeroEditor = ({
   const t = useTranslations('projects.edit');
   const tRoot = useTranslations();
   const [name, setName] = useState(project.name);
-  const [field, setField] = useState<HTMLTextAreaElement | null>(null);
   const update = useUpdateProject(project);
-
-  // Focus the name with the caret at the end when the editor opens.
-  useEffect(() => {
-    if (!field) {
-      return;
-    }
-    field.focus();
-    field.setSelectionRange(field.value.length, field.value.length);
-  }, [field]);
 
   const handleDone = () => {
     if (update.isPending) {
@@ -185,33 +187,23 @@ const ProjectHeroEditor = ({
     );
   };
 
+  const handleCancel = () => {
+    if (!update.isPending) {
+      onClose();
+    }
+  };
+
   return (
     <ProjectHero
       project={project}
       coverUrl={coverUrl}
       heading={
         <Header1>
-          <Textarea
-            ref={setField}
-            unstyled
-            rows={1}
-            spellCheck={false}
+          <ProjectNameField
             value={name}
-            maxLength={PROJECT_NAME_MAX_LENGTH}
-            aria-label={t('nameLabel')}
-            placeholder={t('namePlaceholder')}
-            className="w-full resize-none bg-transparent"
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              const action = getTitleKeyAction(event.key);
-              if (action === 'done') {
-                event.preventDefault();
-                handleDone();
-              } else if (action === 'cancel') {
-                event.preventDefault();
-                onClose();
-              }
-            }}
+            onChange={setName}
+            onDone={handleDone}
+            onCancel={handleCancel}
           />
         </Header1>
       }
@@ -223,9 +215,15 @@ const ProjectHeroEditor = ({
             aria-busy={update.isPending || undefined}
             onClick={handleDone}
           >
-            <PendingIcon isPending={update.isPending}>{null}</PendingIcon>
+            <PendingIcon isPending={update.isPending}>
+              <LuCheck aria-hidden data-icon="inline-start" />
+            </PendingIcon>
             {tRoot('Done')}
           </Button>
+          <PendingStatus
+            isPending={update.isPending}
+            label={t('savingStatus')}
+          />
         </>
       }
     />

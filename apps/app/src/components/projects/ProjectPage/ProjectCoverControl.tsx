@@ -14,6 +14,7 @@ import { LuChevronDown, LuImage, LuX } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { PendingIcon } from './PendingIcon';
+import { PendingStatus } from './PendingStatus';
 import { useNotBuiltYet } from './useNotBuiltYet';
 
 /**
@@ -63,6 +64,7 @@ export const ProjectCoverControl = ({
     return (
       <>
         {fileInput}
+        <PendingStatus isPending={isUploading} label={t('savingStatus')} />
         <Button
           variant="outline"
           aria-busy={isUploading || undefined}
@@ -80,6 +82,7 @@ export const ProjectCoverControl = ({
   return (
     <>
       {fileInput}
+      <PendingStatus isPending={isUploading} label={t('savingStatus')} />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={

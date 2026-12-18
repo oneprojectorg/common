@@ -22,7 +22,7 @@ export const useUpdateProject = (project: ProjectWithAccess) => {
     },
     onError: (error) => {
       logger.error('Project update failed', { error, projectId: project.id });
-      toast.error(t('saveFailed'));
+      toast.error(t('saveError'));
     },
   });
 };

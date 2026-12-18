@@ -2921,7 +2921,6 @@
       "removePhotoAction": "Ka saar sawirka",
       "visibilityLabel": "Cidda arki karta",
       "descriptionPlaceholder": "Waxa la qabanayo, cidda loo qabanayo iyo meesha",
-      "descriptionTooLong": "Sharraxaaddan aad bay u dheer tahay.",
       "linkPlaceholder": "https://",
       "linkHint": "Ikhtiyaari. Bog internet, dukumenti, ama meesha shaqadu ku jirto.",
       "linkInvalid": "Geli xiriir dhammaystiran oo ka bilaabma https://.",
@@ -2931,14 +2930,16 @@
       "locationSearchPlaceholder": "Raadi waddo, beer ama dhisme",
       "locationHint": "Ikhtiyaari. Waxaa lagu muujiyaa boggan iyo khariidadda mashaariicda, si dadka u dhow ay u helaan.",
       "removePlaceLabel": "Ka saar {place}",
-      "saveFailed": "Isbeddelka lama keydin.",
+      "saveError": "Isbeddelka lama keydin.",
       "removeAction": "Ka saar mashruuca",
       "archiveAction": "Kaydi mashruuca",
       "removeTitle": "Ma ka saaraysaa mashruucan?",
       "removeDescription": "Boggiisu wuu ka baxayaa qof walba, xubnaha iyo raacayaasha ay ku jiraan. Tan dib looma celin karo.",
       "removedTitle": "Mashruuca waa la saaray",
       "removedDescription": "<bdi>{name}</bdi> kuma jiro Common mar dambe.",
-      "removeFailed": "Mashruuca lama saarin."
+      "removeError": "Mashruuca lama saarin.",
+      "savingStatus": "Waa la keydinayaa",
+      "removingStatus": "Waa la saarayaa"
     }
   }
 }
