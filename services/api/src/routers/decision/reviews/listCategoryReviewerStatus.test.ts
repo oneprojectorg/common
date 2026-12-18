@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { appRouter } from '../..';
 import { createCategoryDevelopReviewer } from '../../../test/helpers/categoryDevelopTestUtils';
 import {
+  createEligibleReviewer,
   injectInstanceCategories,
   seedTwoCategories,
 } from '../../../test/helpers/categoryTestUtils';
@@ -195,8 +196,10 @@ describe.concurrent('listCategoryReviewerStatus', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { setup, instanceId, termA, configCategories } =
       await createStatusSetup({ testData, onTestFinished });
-    const reviewer = await testData.createMemberUser({
+    const reviewer = await createEligibleReviewer({
+      testData,
       organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
     });
     const row = await createCategoryReviewer({
       processInstanceId: instanceId,

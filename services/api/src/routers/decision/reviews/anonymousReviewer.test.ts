@@ -1,6 +1,8 @@
 import { createDecisionRole, setProcessVisibility } from '@op/common';
 import {
+  TEST_PERMISSION_BITS,
   TestDecisionsDataManager,
+  grantInstanceRole,
   setAnonymousParticipation,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
@@ -216,6 +218,14 @@ describe.concurrent('reviewer screens for an anonymous reviewer', () => {
     if (!adminUser?.profileId) {
       throw new Error('Test setup created an admin without a profile');
     }
+    await grantInstanceRole({
+      instanceProfileId: setup.instance.profileId,
+      authUserId: setup.user.id,
+      email: setup.userEmail,
+      roleName: `Admin reviewer ${setup.user.id}`,
+      decisionsPermission:
+        TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.REVIEW,
+    });
 
     const added = await admin.decision.addCategoryReviewer({
       processInstanceId,
@@ -224,6 +234,42 @@ describe.concurrent('reviewer screens for an anonymous reviewer', () => {
     });
 
     expect(added.reviewerProfileId).toBe(adminUser.profileId);
+  });
+
+  it('rejects the real id of an anonymous reviewer and of a member without the review role the same way', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, processInstanceId, admin, reviewer } =
+      await createAnonymousReviewer(task.id, onTestFinished);
+    const { terms, configCategories } = await seedTwoCategories(onTestFinished);
+    await injectInstanceCategories(processInstanceId, configCategories);
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const nonReviewer = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [setup.instance.profileId],
+    });
+
+    const addByRealId = (reviewerProfileId: string) =>
+      admin.decision
+        .addCategoryReviewer({
+          processInstanceId,
+          taxonomyTermId: terms[0]!.id,
+          reviewerProfileId,
+        })
+        .then(
+          () => 'added',
+          (error: unknown) =>
+            error instanceof Error ? error.message : String(error),
+        );
+
+    const [anonymousOutcome, nonReviewerOutcome] = await Promise.all([
+      addByRealId(reviewer.profileId),
+      addByRealId(nonReviewer.profileId),
+    ]);
+
+    expect(anonymousOutcome).not.toBe('added');
+    expect(nonReviewerOutcome).toBe(anonymousOutcome);
   });
 
   it('adds and removes a category reviewer through the shown id', async ({
