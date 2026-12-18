@@ -93,12 +93,12 @@ export function encodeProposalAuthor<
   T extends {
     id: string;
     name: string | null;
-    type?: string;
+    type: string;
     profileUsers?: AuthorProfileUsers;
   },
 >(row: T, pseudonyms: AuthorPseudonymIndex) {
   const { profileUsers, ...author } = row;
-  const isPerson = author.type === undefined || author.type === 'individual';
+  const isPerson = author.type === 'individual';
   const participantNumber = isPerson
     ? getAuthorParticipantNumber(profileUsers, pseudonyms)
     : null;
