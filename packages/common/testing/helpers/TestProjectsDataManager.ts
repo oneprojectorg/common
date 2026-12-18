@@ -70,11 +70,18 @@ export class TestProjectsDataManager {
     return toUser({ authUserId, email });
   }
 
-  /** An organization with one Admin and one Member, and no project. */
-  async createStewardOrganization(): Promise<StewardOrganization> {
+  /**
+   * An organization with one Admin and one Member, and no project. Pass an
+   * `emailDomain` outside the network to put its users outside the walled
+   * garden.
+   */
+  async createStewardOrganization({
+    emailDomain,
+  }: { emailDomain?: string } = {}): Promise<StewardOrganization> {
     const { organization, adminUser, memberUsers } =
       await this.organizations.createOrganization({
         users: { admin: 1, member: 1 },
+        emailDomain,
       });
     const [memberUser] = memberUsers;
 

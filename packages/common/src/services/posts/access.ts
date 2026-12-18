@@ -1,7 +1,7 @@
 import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
 import { logger } from '@op/logging';
-import { checkPermission, permission } from 'access-zones';
+import { type RoleOrGrant, checkPermission, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import {
@@ -12,10 +12,10 @@ import {
   getProfileAccessRolesWithOrgFallback,
   getUserSession,
 } from '../access';
-import { assertProfileAccess } from '../assert';
 import { getPhases } from '../decision/instancePhases';
 import { decisionPermission } from '../decision/permissions';
 import { areCommentsAllowed } from '../decision/utils/phaseSettings';
+import { getProjectAccessRoles } from '../projects';
 import { getNetworkMembership } from '../user';
 
 export type PostReadAccess = {
@@ -149,7 +149,7 @@ export const assertCanReadFlaggedPost = async ({
   const accessUser = user ? { id: user.id } : undefined;
   const moderationRoles = await Promise.all(
     moderationProfileIds.map((profileId) =>
-      getProfileAccessRolesWithOrgFallback({ user: accessUser, profileId }),
+      getPostGoverningRoles({ user: accessUser, profileId }),
     ),
   );
   // `[].every` is true, so an empty list must not grant moderator standing.
@@ -162,6 +162,32 @@ export const assertCanReadFlaggedPost = async ({
   if (!isModerator) {
     throw new NotFoundError('Post', post.id);
   }
+};
+
+/**
+ * The caller's roles on a profile that governs posts. A project takes them
+ * from its steward organizations as well (ADR 0027); any other profile falls
+ * back to its organization.
+ */
+export const getPostGoverningRoles = async ({
+  user,
+  profileId,
+}: {
+  user: AccessUser | undefined;
+  profileId: string;
+}): Promise<RoleOrGrant[]> => {
+  const [profile, roles] = await Promise.all([
+    db.query.profiles.findFirst({
+      where: { id: profileId },
+      columns: { type: true },
+    }),
+    getProfileAccessRolesWithOrgFallback({ user, profileId }),
+  ]);
+
+  if (profile?.type === EntityType.PROJECT) {
+    return getProjectAccessRoles({ user, profileId });
+  }
+  return roles;
 };
 
 type ResolvedInstance = {
@@ -392,8 +418,8 @@ export const assertPostWriteAccess = async ({
 };
 
 // Every write needs the walled garden, so a writer can read the feed. An update
-// also needs `profile: UPDATE` on the project itself, with no organization
-// fallback.
+// also needs `profile: UPDATE` on the project, directly or through a steward
+// organization.
 const assertProjectPostWriteAccess = async ({
   user,
   projectProfileId,
@@ -407,11 +433,13 @@ const assertProjectPostWriteAccess = async ({
 }) => {
   await assertOnWalledGarden({ user });
   if (isAnnouncement) {
-    await assertProfileAccess({
+    const roles = await getProjectAccessRoles({
       user,
       profileId: projectProfileId,
-      permissions: { profile: permission.UPDATE },
     });
+    if (!checkPermission({ profile: permission.UPDATE }, roles)) {
+      throw new UnauthorizedError(WRITE_DENIED);
+    }
   }
   // A proposal id would send a proposal-comment email for a post that is not
   // on that proposal.

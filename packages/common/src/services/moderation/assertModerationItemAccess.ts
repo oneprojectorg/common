@@ -11,6 +11,7 @@ import {
   getProfileAccessRoles,
 } from '../access';
 import { assertCanReadProjectPosts } from '../posts/access';
+import { getProjectAccessRoles } from '../projects';
 import { hasActiveModerationFlag } from './moderationVisibility';
 import type { ModerationItemType } from './types';
 
@@ -62,16 +63,17 @@ export const assertModerationItemAccess = async ({
 };
 
 // The type policy in `assertModerationItemAccess` lets a project pass, so a
-// project post takes the post read gate here.
+// project post takes the post read gate here. Returns whether the post is on a
+// project.
 const assertProjectPostReadAccess = async ({
   user,
   profileIds,
 }: {
   user?: User;
   profileIds: string[];
-}) => {
+}): Promise<boolean> => {
   if (profileIds.length === 0) {
-    return;
+    return false;
   }
   const projectProfile = await db.query.profiles.findFirst({
     where: { id: { in: profileIds }, type: EntityType.PROJECT },
@@ -80,6 +82,7 @@ const assertProjectPostReadAccess = async ({
   if (projectProfile) {
     await assertCanReadProjectPosts({ user });
   }
+  return projectProfile !== undefined;
 };
 
 const assertModerationPostAccess = async ({
@@ -119,7 +122,7 @@ const assertModerationPostAccess = async ({
       [EntityType.DECISION]: { decisions: permission.READ },
     },
   });
-  await assertProjectPostReadAccess({ user, profileIds });
+  const isProjectPost = await assertProjectPostReadAccess({ user, profileIds });
 
   // An already-flagged post is restricted to its author + root-profile admins
   // (see getPost's gate); only that audience may flag it, so hidden content
@@ -132,9 +135,13 @@ const assertModerationPostAccess = async ({
     const isAuthor =
       actorProfileId !== undefined && post.profileId === actorProfileId;
     if (!isAuthor) {
+      // A project's steward organizations moderate it (ADR 0027).
+      const getRootProfileRoles = isProjectPost
+        ? getProjectAccessRoles
+        : getProfileAccessRoles;
       const rootProfileRoles =
         user && post.rootProfileId
-          ? await getProfileAccessRoles({
+          ? await getRootProfileRoles({
               user,
               profileId: post.rootProfileId,
             })

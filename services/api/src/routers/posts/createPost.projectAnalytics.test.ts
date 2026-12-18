@@ -21,8 +21,10 @@ describe.concurrent('project update analytics', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject();
     const caller = await createAuthenticatedCaller(creator.email ?? '');
 
     const update = await caller.posts.createPost({
@@ -61,11 +63,16 @@ describe.concurrent('project update analytics', () => {
   }) => {
     const profiles = new TestProfileUserDataManager(task.id, onTestFinished);
     const projects = new TestProjectsDataManager(task.id, onTestFinished);
-    const [{ profile, adminUser }, creator] = await Promise.all([
+    const [
+      { profile, adminUser },
+      {
+        project,
+        steward: { admin: creator },
+      },
+    ] = await Promise.all([
       profiles.createProfile({ type: EntityType.ORG, users: { admin: 1 } }),
-      projects.createUser(),
+      projects.createProject(),
     ]);
-    const project = await projects.createProject({ user: creator });
     const [organizationCaller, projectCaller] = await Promise.all([
       createAuthenticatedCaller(adminUser.email),
       createAuthenticatedCaller(creator.email ?? ''),

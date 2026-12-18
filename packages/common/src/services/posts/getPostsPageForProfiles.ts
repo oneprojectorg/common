@@ -9,11 +9,8 @@ import {
   encodeCursor,
   getGenericCursorCondition,
 } from '../../utils';
-import {
-  type AccessUser,
-  getCurrentProfileId,
-  getProfileAccessRolesWithOrgFallback,
-} from '../access';
+import { type AccessUser, getCurrentProfileId } from '../access';
+import { getPostGoverningRoles } from './access';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -64,10 +61,7 @@ export const getPostsPageForProfiles = async ({
   // to the governing profile's admins, hidden from everyone else.
   const [actorProfileId, governingRoles] = await Promise.all([
     user ? getCurrentProfileId(user.id) : undefined,
-    getProfileAccessRolesWithOrgFallback({
-      user,
-      profileId: moderationProfileId,
-    }),
+    getPostGoverningRoles({ user, profileId: moderationProfileId }),
   ]);
   const isProfileAdmin = checkPermission(
     { profile: permission.ADMIN },
