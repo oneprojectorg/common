@@ -121,6 +121,8 @@ export {
   profilesRelations,
 } from './tables/profiles.sql';
 export type { Profile } from './tables/profiles.sql';
+export { profileStewards } from './tables/profileStewards.sql';
+export type { ProfileSteward } from './tables/profileStewards.sql';
 export { projects } from './tables/projects.sql';
 export {
   organizationRelationships,

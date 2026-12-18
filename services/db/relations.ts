@@ -393,6 +393,31 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.projects.processInstanceId,
       to: r.processInstances.id,
     }),
+    stewards: r.many.profileStewards({
+      from: r.projects.profileId,
+      to: r.profileStewards.profileId,
+    }),
+  },
+
+  /**
+   * Profile steward relations
+   *
+   * Both ids are NOT NULL and point at `profiles`, so each relation has an
+   * alias.
+   */
+  profileStewards: {
+    profile: r.one.profiles({
+      from: r.profileStewards.profileId,
+      to: r.profiles.id,
+      alias: 'profileSteward_profile',
+      optional: false,
+    }),
+    stewardProfile: r.one.profiles({
+      from: r.profileStewards.stewardProfileId,
+      to: r.profiles.id,
+      alias: 'profileSteward_stewardProfile',
+      optional: false,
+    }),
   },
 
   /**
