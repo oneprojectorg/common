@@ -8,11 +8,11 @@ Proposed
 
 ## Context
 
-The new process builder, at `/manage` today, replaces the old one and changes how phases work. A phase is its own entity, with a row in `decision_process_phases` and a profile of its own. A user can hold direct permissions on a phase ([0024](./0024-grant-permissions-to-a-profile-member-directly.md)), so a user who may submit in one phase may not submit in the next. Admins hold process-level permissions, separate from phase permissions.
+The new process admin has replaced the old process builder for every signed-in user, and it changes how phases work. A phase is its own entity, with a row in `decision_process_phases` and a profile of its own. A user can hold direct permissions on a phase ([0024](./0024-grant-permissions-to-a-profile-member-directly.md)), so a user who may submit in one phase may not submit in the next. Admins hold process-level permissions, separate from phase permissions.
 
 [0021](./0021-give-every-decision-and-proposal-its-own-profile-and-grant-roles-on-it.md) grants access with roles on the decision's profile. A role's bits decide who takes part, the same in every phase. A phase profile admits nobody. Public access is a grant to a sentinel user, which also reaches signed-out callers. That model cannot give different users different actions in different phases.
 
-This ADR records the access model for processes built in the new builder.
+This ADR records the access model for processes run from the new process admin. The old builder stays only for end-to-end tests until it is deleted.
 
 ## Decision
 
