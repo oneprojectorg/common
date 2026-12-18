@@ -19,7 +19,7 @@ export const ProjectSideSection = ({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <div className="flex min-h-8 items-center justify-between gap-2">
+      <div className="flex items-baseline justify-between gap-3">
         <Header2 id={headingId} className="text-title font-normal">
           {title}
         </Header2>

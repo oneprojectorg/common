@@ -90,23 +90,21 @@ export const ProjectStatusCard = ({
               {reason}
             </p>
           ) : null}
+          <ol
+            aria-label={t('phasesLabel')}
+            className="flex flex-col border-t pt-4"
+          >
+            {phases.map((phase) => (
+              <ProjectPhaseStep key={phase.id} phase={phase} />
+            ))}
+          </ol>
+          {nextUpdate ? (
+            <p className="flex items-center gap-2 text-base text-muted-foreground">
+              <LuClock aria-hidden className="size-4" />
+              {nextUpdate}
+            </p>
+          ) : null}
         </div>
-
-        <ol
-          aria-label={t('phasesLabel')}
-          className="flex flex-col border-t pt-4"
-        >
-          {phases.map((phase) => (
-            <ProjectPhaseStep key={phase.id} phase={phase} />
-          ))}
-        </ol>
-
-        {nextUpdate ? (
-          <p className="flex items-center gap-2 text-base text-muted-foreground">
-            <LuClock aria-hidden className="size-4" />
-            {nextUpdate}
-          </p>
-        ) : null}
       </ProjectSideCard>
     </ProjectSideSection>
   );

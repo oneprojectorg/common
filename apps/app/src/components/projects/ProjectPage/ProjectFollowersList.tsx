@@ -23,7 +23,7 @@ export const ProjectFollowersList = ({ profileId }: { profileId: string }) => {
   const t = useTranslations('projects.page');
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{t('followersNote')}</p>
       <APIErrorBoundary fallbacks={{ default: () => null }}>
         <Suspense fallback={<ProjectFollowersListSkeleton />}>
