@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import { PromoteOnboardingFlow } from './PromoteOnboardingFlow';
+import { useOnboardingFormStore } from './useOnboardingFormStore';
 
 const allowsAnonymity = { config: { allowAnonymousParticipation: true } };
 
@@ -73,11 +80,23 @@ vi.mock('./VisibilityStep', () => ({
   validator: {},
 }));
 
+vi.mock('./ToSAcceptanceScreen', () => ({
+  ToSAcceptanceScreen: ({ onAccept }: { onAccept: () => void }) => (
+    <button type="button" onClick={onAccept}>
+      accept terms
+    </button>
+  ),
+  validator: {},
+}));
+
 vi.mock('../MultiStepForm', () => ({
-  MultiStepForm: ({ steps }: { steps: ComponentType[] }) => {
-    const FirstStep = steps[0];
-    return FirstStep ? <FirstStep /> : null;
-  },
+  MultiStepForm: ({ steps }: { steps: ComponentType[] }) => (
+    <>
+      {steps.map((Step, index) => (
+        <Step key={index} />
+      ))}
+    </>
+  ),
 }));
 
 const renderFlow = () =>
@@ -120,6 +139,33 @@ describe('PromoteOnboardingFlow', () => {
       expect(setVisibility).toHaveBeenCalledWith({
         processInstanceId: 'instance-from-slug',
         isAnonymous: true,
+      }),
+    );
+  });
+
+  it('sends the shown-name choice after the opening anonymity call settles', async () => {
+    let settleOpening: (value: unknown) => void = () => {};
+    setVisibility.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settleOpening = resolve;
+        }),
+    );
+    useOnboardingFormStore.setState({
+      personalDetails: { mode: 'name', fullName: 'Ada Lovelace' },
+    });
+
+    renderFlow();
+    await waitFor(() => expect(setVisibility).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByText('accept terms'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(setVisibility).toHaveBeenCalledTimes(1);
+    settleOpening({ isAnonymous: true, participantNumber: 1 });
+    await waitFor(() =>
+      expect(setVisibility).toHaveBeenLastCalledWith({
+        processInstanceId: 'instance-from-slug',
+        isAnonymous: false,
       }),
     );
   });
