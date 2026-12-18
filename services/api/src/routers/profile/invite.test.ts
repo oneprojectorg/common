@@ -108,7 +108,7 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     expect(result.details.failed[0]?.reason).toContain('already a member');
   });
 
-  it('invites an anonymous member like anyone else and accepts only once they show their name', async ({
+  it('invites an anonymous member like anyone else and grants the role once they show their name', async ({
     task,
     onTestFinished,
   }) => {
@@ -188,14 +188,61 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     });
     await acceptCaller.acceptInvite({ inviteId: invite.id });
 
+    expect(await heldRoles()).toContain(ROLES.ADMIN.id);
+  });
+
+  it('refuses a role invite for a non-member who is anonymous in the process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const orgMember = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+    });
+    await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: orgMember.user,
+    });
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    await caller.invite({
+      invitations: [{ email: orgMember.email, roleId: ROLES.ADMIN.id }],
+      profileId: instanceProfileId,
+    });
+    const invite = await db.query.profileInvites.findFirst({
+      where: { profileId: instanceProfileId, email: orgMember.email },
+    });
+    if (!invite) {
+      throw new Error('Expected an invite row for the org member');
+    }
+    const { session: memberSession } = await createIsolatedSession(
+      orgMember.email,
+    );
+    const acceptCaller = createAcceptCaller(
+      await createTestContextWithSession(memberSession),
+    );
+
+    await expect(
+      acceptCaller.acceptInvite({ inviteId: invite.id }),
+    ).rejects.toMatchObject({ cause: { name: 'PreconditionFailedError' } });
     expect(
-      (
-        await db.query.profileInvites.findFirst({
-          where: { id: invite.id },
-          columns: { acceptedOn: true },
-        })
-      )?.acceptedOn,
-    ).not.toBeNull();
+      await db.query.profileUsers.findMany({
+        where: {
+          profileId: instanceProfileId,
+          authUserId: orgMember.authUserId,
+        },
+      }),
+    ).toEqual([]);
   });
 
   it('should create invite for new email and add to allowList', async ({

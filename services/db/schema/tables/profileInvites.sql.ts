@@ -22,6 +22,8 @@ import { profiles } from './profiles.sql';
  */
 export type ProfileInviteMetadata = {
   permissions?: Record<string, number>;
+  /** Sent to someone already a member, which happens only while they are anonymous. */
+  forExistingMember?: boolean;
 };
 
 /**
