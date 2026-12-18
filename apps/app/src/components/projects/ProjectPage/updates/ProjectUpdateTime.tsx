@@ -1,6 +1,6 @@
 import { useProjectDates } from '../../projectDates';
 
-/** When an update, a reply or a timeline event happened, as "Today", "Yesterday" or "Dec 3". */
+/** When an update or a timeline event happened, as "Today", "Yesterday" or "Dec 3". */
 export const ProjectUpdateTime = ({
   date,
   className,

@@ -29,7 +29,7 @@ export const ProjectUpdatePost = ({
     withLinks
     stacked
     onLikeClick={onLikeClick}
-    className="py-5 sm:px-0"
+    className="pt-4 pb-5 sm:px-0"
     mainClassName="gap-3"
     avatarClassName="size-10"
     nameClassName="font-strong text-foreground"

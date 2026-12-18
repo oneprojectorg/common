@@ -19,7 +19,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { OrganizationAvatar } from '@/components/OrganizationAvatar';
 
-import { ProjectUpdateTime } from './ProjectUpdateTime';
+import { useProjectDates } from '../../projectDates';
 
 /**
  * The foot of a project update: a toggle that opens the replies in place and a
@@ -109,6 +109,7 @@ const ReplyListSuspense = ({ postId }: { postId: string }) => {
   const [replies] = trpc.posts.getPosts.useSuspenseQuery(
     createCommentsQueryKey(postId),
   );
+  const { formatDate } = useProjectDates();
 
   return replies.items.map((reply) => (
     <div key={reply.id} className="flex gap-3">
@@ -120,10 +121,12 @@ const ReplyListSuspense = ({ postId }: { postId: string }) => {
         <p className="text-base">
           <bdi className="font-strong">{reply.profile?.name}</bdi>
           {reply.createdAt ? (
-            <ProjectUpdateTime
-              date={reply.createdAt}
+            <time
+              dateTime={reply.createdAt}
               className="ms-1 text-sm text-muted-foreground"
-            />
+            >
+              {formatDate(reply.createdAt)}
+            </time>
           ) : null}
         </p>
         <p dir="auto" className="mt-1 text-base whitespace-pre-wrap">

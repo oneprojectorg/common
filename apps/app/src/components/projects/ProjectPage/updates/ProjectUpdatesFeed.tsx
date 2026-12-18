@@ -59,7 +59,7 @@ export const ProjectUpdatesFeedSuspense = ({
   const isEmpty = posts.length === 0 && !isCreatedRowShown && !hasNextPage;
 
   return (
-    <>
+    <div>
       {isEmpty ? (
         <Empty className="px-0 pt-8 pb-2">
           <EmptyHeader>
@@ -124,6 +124,6 @@ export const ProjectUpdatesFeedSuspense = ({
           {isFetchingNextPage ? <PostFeedSkeleton numPosts={1} /> : null}
         </div>
       ) : null}
-    </>
+    </div>
   );
 };
