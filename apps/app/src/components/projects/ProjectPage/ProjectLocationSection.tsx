@@ -3,7 +3,7 @@ import type { LocationData } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { FieldDescription, FieldLabel } from '@op/sense/Field';
 import { useEffect, useId, useRef, useState } from 'react';
-import { LuCheck, LuPencil, LuPlus } from 'react-icons/lu';
+import { LuPencil, LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -128,7 +128,7 @@ const ProjectLocationEditor = ({
       title={tPage('locationHeading')}
       action={
         <ProjectSideAction
-          icon={<LuCheck aria-hidden />}
+          icon={<LuPencil aria-hidden />}
           label={tRoot('Done')}
           isPending={update.isPending}
           onClick={onClose}

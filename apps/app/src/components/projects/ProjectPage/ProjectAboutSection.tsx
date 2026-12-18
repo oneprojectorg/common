@@ -12,7 +12,7 @@ import {
 import { Input } from '@op/sense/Input';
 import { Textarea } from '@op/sense/Textarea';
 import { useEffect, useId, useRef, useState } from 'react';
-import { LuCheck, LuPencil } from 'react-icons/lu';
+import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -124,7 +124,7 @@ const ProjectAboutEditor = ({
         title={tPage('aboutHeading')}
         action={
           <ProjectSideAction
-            icon={<LuCheck aria-hidden />}
+            icon={<LuPencil aria-hidden />}
             label={tRoot('Done')}
             isPending={update.isPending}
             onClick={handleDone}
@@ -140,6 +140,7 @@ const ProjectAboutEditor = ({
               ref={descriptionRef}
               id={descriptionId}
               rows={6}
+              className="field-sizing-fixed"
               value={description}
               maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
               placeholder={t('descriptionPlaceholder')}
