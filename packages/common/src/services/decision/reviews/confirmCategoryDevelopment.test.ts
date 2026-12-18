@@ -1,15 +1,20 @@
 import {
+  TEST_PERMISSION_BITS,
   TestDecisionsDataManager,
   createCategoryReviewer,
   createDevelopPhaseSetup,
   createDevelopProposalsMember,
   createTestTaxonomyTerm,
+  grantInstanceRole,
+  setAnonymousParticipation,
 } from '@op/common/testing';
 import { Events, event } from '@op/events';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NotFoundError } from '../../../utils';
+import { setProcessVisibility } from '../setProcessVisibility';
 import { confirmCategoryDevelopment } from './confirmCategoryDevelopment';
+import { unconfirmCategoryDevelopment } from './unconfirmCategoryDevelopment';
 
 // Each case reads the shared `event.send` spy, so the cases run in sequence.
 describe('confirmCategoryDevelopment', { concurrent: false }, () => {
@@ -113,6 +118,57 @@ describe('confirmCategoryDevelopment', { concurrent: false }, () => {
         .map((taxonomyTermId) => `${taxonomyTermId}:${reviewer.profileId}`)
         .sort(),
     );
+  });
+
+  it('returns the real id of an anonymous admin who confirms and unconfirms their own category', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId } = await createDevelopPhaseSetup({ testData });
+    const { id: termA } = await createTestTaxonomyTerm({ onTestFinished });
+    const adminReviewer = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+    await grantInstanceRole({
+      instanceProfileId: setup.instance.profileId,
+      authUserId: adminReviewer.authUserId,
+      email: adminReviewer.email,
+      roleName: `Admin reviewer ${adminReviewer.authUserId}`,
+      decisionsPermission:
+        TEST_PERMISSION_BITS.READ |
+        TEST_PERMISSION_BITS.ADMIN |
+        TEST_PERMISSION_BITS.DEVELOP_PROPOSALS,
+    });
+    await createCategoryReviewer({
+      processInstanceId: instanceId,
+      taxonomyTermId: termA,
+      reviewerProfileId: adminReviewer.profileId,
+      phaseId: 'final',
+    });
+    await setAnonymousParticipation(instanceId);
+    await setProcessVisibility({
+      input: { processInstanceId: instanceId, isAnonymous: true },
+      user: adminReviewer.user,
+    });
+
+    const confirmed = await confirmCategoryDevelopment({
+      processInstanceId: instanceId,
+      taxonomyTermId: termA,
+      user: adminReviewer.user,
+    });
+    const unconfirmed = await unconfirmCategoryDevelopment({
+      processInstanceId: instanceId,
+      taxonomyTermId: termA,
+      user: adminReviewer.user,
+    });
+
+    expect(confirmed.reviewers.map((row) => row.reviewerProfileId)).toEqual([
+      adminReviewer.profileId,
+    ]);
+    expect(unconfirmed.reviewers.map((row) => row.reviewerProfileId)).toEqual([
+      adminReviewer.profileId,
+    ]);
   });
 
   it('sends no event when no row is confirmed', async ({
