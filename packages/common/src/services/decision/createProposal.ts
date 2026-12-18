@@ -81,17 +81,22 @@ export const createProposal = async ({
   });
 
   const { createdProposal, madeAnonymous } = await db.transaction(
-    async (tx) => ({
-      madeAnonymous: await ensureVisitorPseudonym({ instance, user, db: tx }),
-      createdProposal: await insertProposalDraft({
+    async (tx) => {
+      const madeAnonymous = await ensureVisitorPseudonym({
+        instance,
+        user,
+        db: tx,
+      });
+      const createdProposal = await insertProposalDraft({
         tx,
         user,
         processInstanceId: data.processInstanceId,
         proposalData: data.proposalData,
         attachmentIds: data.attachmentIds,
         ...draftInputs,
-      }),
-    }),
+      });
+      return { createdProposal, madeAnonymous };
+    },
   );
   if (madeAnonymous) {
     await invalidateDecisionInstance(instance.id);
