@@ -12,12 +12,18 @@ export type ProjectSource = 'proposal' | 'scratch';
 
 export type WizardScreen = 'source' | 'details';
 
+export interface ProjectCover {
+  file: File;
+  /** An object URL for the local preview. Whoever replaces it revokes it. */
+  previewUrl: string;
+}
+
 export interface ProjectDetails {
   name: string;
   description: string;
   website: string;
   location: LocationData | null;
-  coverFile: File | null;
+  cover: ProjectCover | null;
 }
 
 export interface WizardState {
@@ -50,7 +56,7 @@ export const INITIAL_STATE: WizardState = {
     description: '',
     website: '',
     location: null,
-    coverFile: null,
+    cover: null,
   },
 };
 
@@ -113,6 +119,6 @@ export function getCreateProjectValues(
     description: description || undefined,
     website: website || undefined,
     location: details.location ?? undefined,
-    coverFile: details.coverFile ?? undefined,
+    coverFile: details.cover?.file,
   };
 }

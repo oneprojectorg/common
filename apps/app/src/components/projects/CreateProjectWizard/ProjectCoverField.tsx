@@ -7,11 +7,10 @@ import {
 } from '@op/common/client';
 import { BannerImageField } from '@op/sense/BannerImageField';
 import { toast } from '@op/sense/Toast';
-import { useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+import type { ProjectCover } from './flow';
 
 const ACCEPTED_IMAGE_LABEL = ALLOWED_UPLOAD_MIME_TYPES.filter((type) =>
   type.startsWith('image/'),
@@ -21,24 +20,26 @@ const ACCEPTED_IMAGE_LABEL = ALLOWED_UPLOAD_MIME_TYPES.filter((type) =>
 
 /**
  * Holds the chosen cover in memory with a local preview. The upload needs the
- * project's profile id, so it runs after the project is created.
+ * project's profile id, so it runs after the project is created. The preview
+ * URL is made when the file is picked and revoked when it is replaced or removed.
  */
 export function ProjectCoverField({
-  file,
+  cover,
   onChange,
+  disabled,
 }: {
-  file: File | null;
-  onChange: (file: File | null) => void;
+  cover: ProjectCover | null;
+  onChange: (cover: ProjectCover | null) => void;
+  disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
   const tShared = useTranslations();
-  const previewUrl = useObjectUrl(file);
 
-  const selectFile = (next: File) => {
+  const selectFile = (file: File) => {
     // The same checks as `useProfileImageUpload`, which runs them before its upload.
     if (
-      !isAllowedUploadMimeType(next.type) ||
-      !next.type.startsWith('image/')
+      !isAllowedUploadMimeType(file.type) ||
+      !file.type.startsWith('image/')
     ) {
       toast.error(
         tShared('unsupportedFileType', { types: ACCEPTED_IMAGE_LABEL }),
@@ -46,7 +47,7 @@ export function ProjectCoverField({
       return;
     }
 
-    if (next.size > IMAGE_UPLOAD_SIZE_LIMIT) {
+    if (file.size > IMAGE_UPLOAD_SIZE_LIMIT) {
       toast.error(
         tShared('fileTooLarge', {
           size: Math.floor(IMAGE_UPLOAD_SIZE_LIMIT / 1024 / 1024),
@@ -55,15 +56,26 @@ export function ProjectCoverField({
       return;
     }
 
-    onChange(next);
+    if (cover) {
+      URL.revokeObjectURL(cover.previewUrl);
+    }
+
+    onChange({ file, previewUrl: URL.createObjectURL(file) });
+  };
+
+  const removeCover = () => {
+    if (cover) {
+      URL.revokeObjectURL(cover.previewUrl);
+    }
+
+    onChange(null);
   };
 
   return (
     <div className="flex flex-col gap-2">
       <BannerImageField
-        value={previewUrl}
-        fileName={file?.name}
-        accept={ACCEPT}
+        value={cover?.previewUrl}
+        fileName={cover?.file.name}
         copy={{
           label: t('coverLabel'),
           title: t('coverAddTitle'),
@@ -72,29 +84,12 @@ export function ProjectCoverField({
           remove: t('coverRemoveAction'),
         }}
         onSelectFile={selectFile}
-        onRemove={() => onChange(null)}
+        onRemove={removeCover}
+        uploading={disabled}
       />
-      {file ? (
+      {cover ? (
         <p className="text-sm text-muted-foreground">{t('coverShownHint')}</p>
       ) : null}
     </div>
   );
-}
-
-function useObjectUrl(file: File | null): string | undefined {
-  const [url, setUrl] = useState<string>();
-
-  useEffect(() => {
-    if (!file) {
-      setUrl(undefined);
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
-
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
-
-  return url;
 }

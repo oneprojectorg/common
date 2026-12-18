@@ -16,10 +16,12 @@ const VISIBILITY_ICONS: Record<ProjectVisibility, IconType> = {
 export function ProjectVisibilityField({
   visibility,
   onChangeRequest,
+  disabled,
 }: {
   visibility: ProjectVisibility;
   /** Called when the person asks to change who can see the project. */
   onChangeRequest: () => void;
+  disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
   const tShared = useTranslations();
@@ -50,6 +52,8 @@ export function ProjectVisibilityField({
       <Button
         variant="ghost"
         size="sm"
+        aria-label={t('visibilityChangeAction')}
+        disabled={disabled}
         onClick={onChangeRequest}
         className="ms-auto"
       >

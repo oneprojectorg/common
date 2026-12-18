@@ -47,6 +47,35 @@ export function CreateProjectWizard({
   const [errors, setErrors] = useState<DetailsErrors>({});
   const step = stepOf(screen);
 
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const wasSubmitting = useRef(isSubmitting);
+
+  // A failed create ends the submit without leaving the page. The button was
+  // disabled while it loaded, so focus went to the body; give it back.
+  useEffect(() => {
+    if (wasSubmitting.current && !isSubmitting) {
+      submitButtonRef.current?.focus();
+    }
+
+    wasSubmitting.current = isSubmitting;
+  }, [isSubmitting]);
+
+  // The preview URL lives as long as the wizard; revoke the last one on leave.
+  const coverPreviewUrl = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    coverPreviewUrl.current = details.cover?.previewUrl;
+  }, [details.cover]);
+
+  useEffect(
+    () => () => {
+      if (coverPreviewUrl.current) {
+        URL.revokeObjectURL(coverPreviewUrl.current);
+      }
+    },
+    [],
+  );
+
   // Focus the new step's heading so it is announced; not on mount.
   const hasStepped = useRef(false);
 
@@ -128,7 +157,10 @@ export function CreateProjectWizard({
     <div className="flex h-dvh flex-col bg-muted">
       <Progress
         value={progressPercent(screen)}
-        aria-label={t('stepProgress', { current: step, total: TOTAL_STEPS })}
+        aria-label={t('newProjectTitle')}
+        getAriaValueText={() =>
+          t('stepProgress', { current: step, total: TOTAL_STEPS })
+        }
         className="h-1 shrink-0 rounded-none **:data-[slot=progress-indicator]:rounded-s-none **:data-[slot=progress-track]:rounded-none"
       />
 
@@ -179,8 +211,8 @@ export function CreateProjectWizard({
           {isLastStep || source ? (
             <div className="mt-8 flex justify-center">
               <Button
+                ref={submitButtonRef}
                 type="submit"
-                disabled={isLastStep && details.name.trim().length === 0}
                 loading={isSubmitting}
                 className="min-w-32"
               >

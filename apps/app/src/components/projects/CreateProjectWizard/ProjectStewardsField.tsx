@@ -17,9 +17,11 @@ export interface ProjectSteward {
 export function ProjectStewardsField({
   stewards,
   onAddOrganization,
+  disabled,
 }: {
   stewards: ProjectSteward[];
   onAddOrganization: () => void;
+  disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
 
@@ -44,7 +46,12 @@ export function ProjectStewardsField({
         ))}
       </ul>
       <div>
-        <Button variant="ghost" size="sm" onClick={onAddOrganization}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          onClick={onAddOrganization}
+        >
           <LuPlus aria-hidden />
           {t('addOrganizationAction')}
         </Button>

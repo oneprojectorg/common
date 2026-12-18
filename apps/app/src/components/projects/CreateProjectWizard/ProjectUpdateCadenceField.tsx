@@ -10,10 +10,12 @@ export type UpdateCadenceMonths = 1 | 3 | 6;
 export function ProjectUpdateCadenceField({
   cadenceMonths,
   onChangeRequest,
+  disabled,
 }: {
   cadenceMonths: UpdateCadenceMonths;
   /** Called when the person asks to change how often stewards post updates. */
   onChangeRequest: () => void;
+  disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
   const tShared = useTranslations();
@@ -27,6 +29,8 @@ export function ProjectUpdateCadenceField({
       <Button
         variant="ghost"
         size="sm"
+        aria-label={t('updatesChangeAction')}
+        disabled={disabled}
         onClick={onChangeRequest}
         className="ms-auto shrink-0"
       >

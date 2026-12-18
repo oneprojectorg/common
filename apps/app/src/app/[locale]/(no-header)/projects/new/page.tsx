@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { getTranslations } from '@/lib/i18n';
 
-import { CreateProjectFlow } from '@/components/projects/CreateProjectWizard';
+import { CreateProjectFlow } from '@/components/projects/CreateProjectWizard/CreateProjectFlow';
 import { assertProjectsEnabled } from '@/components/projects/assertProjectsEnabled';
 
 export async function generateMetadata({

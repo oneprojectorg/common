@@ -44,6 +44,12 @@ interface LocationSearchFieldProps {
   center?: LngLat;
   /** Translated placeholder. Omit for the proposal location copy. */
   placeholder?: string;
+  /** Id of the search input, so a caller can focus it. */
+  inputId?: string;
+  /** Id of help text that describes the search input. */
+  hintId?: string;
+  /** Id of a visible heading or label that names the search input. */
+  labelId?: string;
 }
 
 /**
@@ -58,6 +64,9 @@ export function LocationSearchField({
   onSelect,
   center,
   placeholder,
+  inputId,
+  hintId,
+  labelId,
 }: LocationSearchFieldProps) {
   const t = useTranslations();
   const [query, setQuery] = useState('');
@@ -124,6 +133,9 @@ export function LocationSearchField({
           magnifying glass becomes a spinner while a query is in flight so the
           user knows the picker is still working before any results land. */}
       <ComboboxInput
+        id={inputId}
+        aria-describedby={hintId}
+        aria-labelledby={labelId}
         placeholder={
           placeholder ?? t('decisions.proposals.locationSearchPlaceholder')
         }

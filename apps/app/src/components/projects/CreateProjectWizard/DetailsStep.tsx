@@ -36,6 +36,8 @@ export const WEBSITE_INPUT_ID = 'project-website';
 const NAME_ERROR_ID = 'project-name-error';
 const WEBSITE_HINT_ID = 'project-website-hint';
 const WEBSITE_ERROR_ID = 'project-website-error';
+const LOCATION_HINT_ID = 'project-location-hint';
+const LOCATION_GROUP_ID = 'project-group-location';
 const DEFAULT_CADENCE_MONTHS = 3;
 
 export function DetailsStep({
@@ -75,15 +77,13 @@ export function DetailsStep({
               maxLength={PROJECT_NAME_MAX_LENGTH}
               autoComplete="off"
               dir="auto"
-              disabled={disabled}
+              readOnly={disabled}
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={errors.name ? NAME_ERROR_ID : undefined}
             />
-            <div aria-live="polite">
-              <FieldError id={NAME_ERROR_ID}>
-                {errors.name ? t('nameRequiredError') : null}
-              </FieldError>
-            </div>
+            <FieldError id={NAME_ERROR_ID}>
+              {errors.name ? t('nameRequiredError') : null}
+            </FieldError>
           </Field>
 
           <Field>
@@ -96,13 +96,14 @@ export function DetailsStep({
               onChange={(event) => onEdit({ description: event.target.value })}
               placeholder={t('descriptionPlaceholder')}
               maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
-              disabled={disabled}
+              readOnly={disabled}
             />
           </Field>
 
           <ProjectCoverField
-            file={details.coverFile}
-            onChange={(coverFile) => onEdit({ coverFile })}
+            cover={details.cover}
+            onChange={(cover) => onEdit({ cover })}
+            disabled={disabled}
           />
 
           <Field data-invalid={errors.website ? true : undefined}>
@@ -118,7 +119,7 @@ export function DetailsStep({
               maxLength={PROJECT_WEBSITE_MAX_LENGTH}
               autoComplete="off"
               dir="ltr"
-              disabled={disabled}
+              readOnly={disabled}
               aria-invalid={errors.website ? true : undefined}
               aria-describedby={
                 errors.website
@@ -129,22 +130,25 @@ export function DetailsStep({
             <FieldDescription id={WEBSITE_HINT_ID}>
               {t('websiteHint')}
             </FieldDescription>
-            <div aria-live="polite">
-              <FieldError id={WEBSITE_ERROR_ID}>
-                {errors.website ? t('websiteInvalidError') : null}
-              </FieldError>
-            </div>
+            <FieldError id={WEBSITE_ERROR_ID}>
+              {errors.website ? t('websiteInvalidError') : null}
+            </FieldError>
           </Field>
         </div>
       </DetailsGroup>
 
-      <DetailsGroup id="project-group-location" title={t('locationGroupTitle')}>
+      <DetailsGroup id={LOCATION_GROUP_ID} title={t('locationGroupTitle')}>
         <div className="flex flex-col gap-2">
           <ProjectLocationField
             value={details.location}
             onChange={(location) => onEdit({ location })}
+            hintId={LOCATION_HINT_ID}
+            labelId={LOCATION_GROUP_ID}
+            disabled={disabled}
           />
-          <FieldDescription>{t('locationHint')}</FieldDescription>
+          <FieldDescription id={LOCATION_HINT_ID}>
+            {t('locationHint')}
+          </FieldDescription>
         </div>
       </DetailsGroup>
 
@@ -152,6 +156,7 @@ export function DetailsStep({
         <ProjectStewardsField
           stewards={stewards}
           onAddOrganization={onNotBuilt}
+          disabled={disabled}
         />
       </DetailsGroup>
 
@@ -162,6 +167,7 @@ export function DetailsStep({
         <ProjectVisibilityField
           visibility="public"
           onChangeRequest={onNotBuilt}
+          disabled={disabled}
         />
       </DetailsGroup>
 
@@ -169,6 +175,7 @@ export function DetailsStep({
         <ProjectUpdateCadenceField
           cadenceMonths={DEFAULT_CADENCE_MONTHS}
           onChangeRequest={onNotBuilt}
+          disabled={disabled}
         />
       </DetailsGroup>
     </div>

@@ -58,7 +58,7 @@ const project = {
   slug: 'community-garden',
 };
 
-const renderAtDetails = async () => {
+const renderAtDetails = async ({ name = 'Community garden' } = {}) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" messages={en}>
@@ -69,7 +69,9 @@ const renderAtDetails = async () => {
 
   await userEvent.click(screen.getByRole('radio', { name: /From scratch/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await userEvent.type(screen.getByLabelText('Name'), 'Community garden');
+  if (name) {
+    await userEvent.type(screen.getByLabelText('Name'), name);
+  }
 };
 
 const createButton = () =>
@@ -135,6 +137,31 @@ describe('CreateProjectFlow', () => {
     await waitFor(() =>
       expect(createButton().hasAttribute('disabled')).toBe(false),
     );
+    await waitFor(() => expect(document.activeElement).toBe(createButton()));
+  });
+
+  it('asks for a name and focuses the field when it is empty', async () => {
+    await renderAtDetails({ name: '' });
+
+    await userEvent.click(createButton());
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Give the project a name.',
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('does not create the project on Enter in the location search', async () => {
+    create.mockResolvedValue(project);
+    await renderAtDetails();
+
+    await userEvent.type(
+      screen.getByRole('combobox', { name: 'Location' }),
+      'Main Street{Enter}',
+    );
+
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('opens the project page when only the cover photo fails', async () => {
