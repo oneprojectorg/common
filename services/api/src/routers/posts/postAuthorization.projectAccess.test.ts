@@ -85,7 +85,7 @@ describe.concurrent('project-profile post authorization', () => {
     expect(written).toHaveLength(0);
   });
 
-  it('lists project updates newest first across cursor pages for a non-member and a caller with no JWT', async ({
+  it('lists project updates newest first across cursor pages for a walled-garden non-member', async ({
     task,
     onTestFinished,
   }) => {
@@ -121,13 +121,34 @@ describe.concurrent('project-profile post authorization', () => {
     });
     expect(secondPage.items.map((post) => post.content)).toEqual(['Update 0.']);
     expect(secondPage.next ?? null).toBeNull();
+  });
 
-    const noJwtCaller = await createGatingCallers(onTestFinished).noJwt();
-    const publicPage = await noJwtCaller.posts.listProfilePosts({
+  it('rejects listing project updates for a caller with no JWT and for a user outside the walled garden', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await createProjectProfile(testData);
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    await adminCaller.posts.createPost({
+      content: 'An update for the network only.',
       profileId: profile.id,
-      limit: 10,
     });
-    expect(publicPage.items).toHaveLength(3);
+
+    const callers = createGatingCallers(onTestFinished);
+    const noJwtCaller = await callers.noJwt();
+    await expect(
+      noJwtCaller.posts.listProfilePosts({ profileId: profile.id, limit: 10 }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    const outsideCaller = await callers.userJwt();
+    await expect(
+      outsideCaller.posts.listProfilePosts({
+        profileId: profile.id,
+        limit: 10,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
   it('lets a walled-garden non-member reply to and like a project update, and rejects a reply from outside the walled garden', async ({

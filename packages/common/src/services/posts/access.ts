@@ -110,9 +110,10 @@ export const assertPostReadAccess = async ({
       };
     }
 
-    // Projects have no private visibility yet: every caller the procedure tier
-    // admits reads the updates. The project's admins moderate them.
+    // A project is readable only inside the walled garden, so its posts are
+    // too. The project's admins moderate them.
     case EntityType.PROJECT:
+      await assertOnWalledGarden({ user, deniedMessage: READ_DENIED });
       return { proposal: null, moderationProfileId: profileId };
 
     default:
