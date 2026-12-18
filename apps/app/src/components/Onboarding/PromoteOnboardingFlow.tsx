@@ -141,7 +141,7 @@ const PromoteOnboardingSteps = ({
     if (!processInstanceId) {
       return;
     }
-    openingVisibility.current = setProcessVisibility({
+    const opening = setProcessVisibility({
       processInstanceId,
       isAnonymous: true,
     }).catch((error: unknown) => {
@@ -149,6 +149,10 @@ const PromoteOnboardingSteps = ({
         error,
       });
     });
+    openingVisibility.current = Promise.all([
+      openingVisibility.current,
+      opening,
+    ]);
   }, [processInstanceId, setProcessVisibility]);
 
   const getStepValues = useCallback(() => {

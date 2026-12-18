@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ComponentType } from 'react';
+import { type ComponentType, StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
@@ -162,6 +162,39 @@ describe('PromoteOnboardingFlow', () => {
 
     expect(setVisibility).toHaveBeenCalledTimes(1);
     settleOpening({ isAnonymous: true, participantNumber: 1 });
+    await waitFor(() =>
+      expect(setVisibility).toHaveBeenLastCalledWith({
+        processInstanceId: 'instance-from-slug',
+        isAnonymous: false,
+      }),
+    );
+  });
+
+  it('waits for every opening anonymity call when the effect runs twice', async () => {
+    let settleFirst: (value: unknown) => void = () => {};
+    setVisibility.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settleFirst = resolve;
+        }),
+    );
+    useOnboardingFormStore.setState({
+      personalDetails: { mode: 'name', fullName: 'Ada Lovelace' },
+    });
+
+    render(
+      <StrictMode>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <PromoteOnboardingFlow hasHydrated />
+        </NextIntlClientProvider>
+      </StrictMode>,
+    );
+    await waitFor(() => expect(setVisibility).toHaveBeenCalledTimes(2));
+    fireEvent.click((await screen.findAllByText('accept terms'))[0]!);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(setVisibility).toHaveBeenCalledTimes(2);
+    settleFirst({ isAnonymous: true, participantNumber: 1 });
     await waitFor(() =>
       expect(setVisibility).toHaveBeenLastCalledWith({
         processInstanceId: 'instance-from-slug',
