@@ -108,6 +108,8 @@
   --animate-rise-in: rise-in 0.5s ease-out backwards;
   --animate-row-added: row-added 2.5s ease-out both;
   --animate-rise-in-delayed: rise-in 0.5s ease-out 150ms backwards;
+  /* A slow bob for decorative tiles; stagger them with `animation-delay`. */
+  --animate-float: float 6s ease-in-out infinite;
   --animate-intro-wash: rise-in 1.2s ease-out backwards;
   --animate-intro-blob-a: intro-blob-a 14s ease-in-out infinite;
   --animate-intro-blob-b: intro-blob-b 20s ease-in-out infinite;
@@ -268,6 +270,12 @@
 
 @utility count-falling {
   --count-travel: calc(var(--distance-count) * -1);
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
 }
 
 @keyframes count-in {
@@ -681,6 +689,16 @@
 }
 
 /* Background gradients */
+
+/* A panel that starts as the page and settles into teal: the first-process prompts. */
+@utility bg-fade-teal {
+  background-image: linear-gradient(
+    to bottom,
+    var(--background) 25%,
+    var(--color-teal-100)
+  );
+}
+
 @utility bg-gradient {
   background-image: radial-gradient(
     154% 99.31% at 0% 0%,

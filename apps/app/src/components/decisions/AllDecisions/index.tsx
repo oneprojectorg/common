@@ -6,16 +6,25 @@ import { ProcessStatus } from '@op/api/encoders';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { match } from '@op/core';
 import { useInfiniteScroll } from '@op/hooks';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useQueryState } from 'nuqs';
-import { Fragment, Suspense } from 'react';
+import { Fragment, type ReactNode, Suspense } from 'react';
+import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
 
 import { DecisionListItem } from '../DecisionListItem';
+import { FirstProcessCard } from '../FirstProcess/FirstProcessCard';
 
 const DecisionListItemSkeleton = () => (
   <div className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between sm:rounded-none sm:border-0">
@@ -65,8 +74,13 @@ const AllDecisionsSkeleton = () => (
   </div>
 );
 
-const DecisionsListSuspense = ({ status }: { status: ProcessStatus[] }) => {
-  const t = useTranslations();
+const DecisionsListSuspense = ({
+  status,
+  emptyState,
+}: {
+  status: ProcessStatus[];
+  emptyState?: ReactNode;
+}) => {
   const [{ pages }, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
     trpc.decision.listDecisionProfiles.useSuspenseInfiniteQuery(
       {
@@ -88,11 +102,7 @@ const DecisionsListSuspense = ({ status }: { status: ProcessStatus[] }) => {
   const paginatedItems = pages.flatMap((page) => page.items);
 
   if (paginatedItems.length === 0) {
-    return (
-      <div className="py-8 text-center text-muted-foreground">
-        {t('decisions.noProcessesFound')}
-      </div>
-    );
+    return emptyState;
   }
 
   return (
@@ -115,65 +125,107 @@ const DecisionsListSuspense = ({ status }: { status: ProcessStatus[] }) => {
 };
 
 const AllDecisionsTabs = () => {
-  const t = useTranslations();
+  const t = useTranslations('decisions');
   const [tab, setTab] = useQueryState('tab');
 
-  const [{ items: drafts }] =
-    trpc.decision.listDecisionProfiles.useSuspenseQuery({
-      limit: 1,
-      status: [ProcessStatus.DRAFT],
-    });
+  const [[{ items: drafts }, { items: active }, { items: completed }]] =
+    trpc.useSuspenseQueries((q) => [
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.DRAFT],
+      }),
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.PUBLISHED],
+      }),
+      q.decision.listDecisionProfiles({
+        limit: 1,
+        status: [ProcessStatus.COMPLETED],
+      }),
+    ]);
 
-  const hasDrafts = drafts.length > 0;
+  const defaultTab =
+    active.length === 0 && completed.length === 0 ? 'drafts' : 'active';
   const selectedTab = match(tab, {
-    drafts: () => (hasDrafts ? 'drafts' : 'active'),
+    active: 'active',
     completed: 'completed',
-    _: 'active',
+    drafts: 'drafts',
+    _: defaultTab,
   });
 
   return (
     <Tabs
       value={selectedTab}
       onValueChange={(value) => {
-        setTab(value === 'active' ? null : value);
+        setTab(value === defaultTab ? null : String(value));
       }}
       className="gap-4"
     >
       <div className="border-b">
         <TabsList variant="line">
-          <TabsTrigger value="active">
-            {t('decisions.activeFilter')}
-          </TabsTrigger>
+          <TabsTrigger value="active">{t('activeFilter')}</TabsTrigger>
           <TabsTrigger value="completed">
-            {t('decisions.review.statusCompleted')}
+            {t('review.statusCompleted')}
           </TabsTrigger>
-          {hasDrafts && (
-            <TabsTrigger value="drafts">
-              {t('decisions.draftsFilter')}
-            </TabsTrigger>
-          )}
+          <TabsTrigger value="drafts">{t('draftsFilter')}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="active">
         <Suspense fallback={<DecisionsListSkeleton />}>
-          <DecisionsListSuspense status={[ProcessStatus.PUBLISHED]} />
+          <DecisionsListSuspense
+            status={[ProcessStatus.PUBLISHED]}
+            emptyState={
+              <ProcessListEmpty
+                title={t('processList.noActiveTitle')}
+                description={t('processList.noActiveDescription')}
+              />
+            }
+          />
         </Suspense>
       </TabsContent>
       <TabsContent value="completed">
         <Suspense fallback={<DecisionsListSkeleton />}>
-          <DecisionsListSuspense status={[ProcessStatus.COMPLETED]} />
+          <DecisionsListSuspense
+            status={[ProcessStatus.COMPLETED]}
+            emptyState={
+              <ProcessListEmpty
+                title={t('processList.noCompletedTitle')}
+                description={t('processList.noCompletedDescription')}
+              />
+            }
+          />
         </Suspense>
       </TabsContent>
-      {hasDrafts && (
-        <TabsContent value="drafts">
+      <TabsContent value="drafts" className="pt-2">
+        {drafts.length === 0 ? (
+          <FirstProcessCard />
+        ) : (
           <Suspense fallback={<DecisionsListSkeleton />}>
             <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
           </Suspense>
-        </TabsContent>
-      )}
+        )}
+      </TabsContent>
     </Tabs>
   );
 };
+
+const ProcessListEmpty = ({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) => (
+  <Empty className="py-12">
+    <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <LuLeaf className="size-6" />
+      </EmptyMedia>
+      <EmptyTitle render={<h2 />}>{title}</EmptyTitle>
+      <EmptyDescription>{description}</EmptyDescription>
+    </EmptyHeader>
+  </Empty>
+);
 
 export const AllDecisions = () => {
   const t = useTranslations();

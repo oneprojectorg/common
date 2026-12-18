@@ -12,7 +12,7 @@ const VIEWER_PROFILE_ID = 'invited-admin-profile';
 
 // The server returns only decisions the viewer is a profileUser on; this
 // fake holds that set and applies the `status` and `ownerProfileId` filters.
-const decisions = [
+const ALL_DECISIONS = [
   {
     id: 'draft-profile',
     name: 'Draft Fund',
@@ -26,6 +26,7 @@ const decisions = [
     ownerProfileId: 'creator-profile',
   },
 ];
+let decisions = ALL_DECISIONS;
 
 const listDecisionProfiles = ({
   status,
@@ -42,13 +43,19 @@ const listDecisionProfiles = ({
   next: null,
 });
 
+const suspenseQueries = {
+  decision: {
+    listDecisionProfiles,
+  },
+};
+
 vi.mock('@op/api/client', () => ({
   trpc: {
+    useSuspenseQueries: (
+      build: (queries: typeof suspenseQueries) => unknown[],
+    ) => [build(suspenseQueries)],
     decision: {
       listDecisionProfiles: {
-        useSuspenseQuery: (input: { status?: string[] }) => [
-          listDecisionProfiles(input),
-        ],
         useSuspenseInfiniteQuery: (input: { status?: string[] }) => [
           { pages: [listDecisionProfiles(input)] },
           { fetchNextPage: vi.fn(), hasNextPage: false },
@@ -68,22 +75,29 @@ vi.mock('@op/hooks', () => ({
   useInfiniteScroll: () => ({ ref: vi.fn(), shouldShowTrigger: false }),
 }));
 
+vi.mock('../FirstProcess/FirstProcessCard', () => ({
+  FirstProcessCard: () => <div>Create a process card</div>,
+}));
+
 vi.mock('../DecisionListItem', () => ({
   DecisionListItem: ({ item }: { item: { name: string } }) => (
     <div>{item.name}</div>
   ),
 }));
 
-const renderAllDecisions = (tab: string) =>
+const renderAllDecisions = (tab?: string) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <AllDecisions />
     </NextIntlClientProvider>,
-    { wrapper: withNuqsTestingAdapter({ searchParams: { tab } }) },
+    { wrapper: withNuqsTestingAdapter({ searchParams: tab ? { tab } : {} }) },
   );
 
 describe('AllDecisions', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    decisions = ALL_DECISIONS;
+  });
 
   it('shows an invited admin the draft they did not create in Drafts', () => {
     renderAllDecisions('drafts');
@@ -100,5 +114,34 @@ describe('AllDecisions', () => {
 
     expect(screen.getByText('Completed Fund')).toBeTruthy();
     expect(screen.queryByText('Draft Fund')).toBeNull();
+  });
+
+  it('opens on Active when there is a completed process to see', () => {
+    renderAllDecisions();
+
+    expect(
+      screen
+        .getByRole('tab', { name: en.decisions.activeFilter })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
+  it('opens on Drafts when Active and Completed are both empty', () => {
+    decisions = ALL_DECISIONS.filter(({ status }) => status === 'draft');
+    renderAllDecisions();
+
+    expect(
+      screen
+        .getByRole('tab', { name: en.decisions.draftsFilter })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByText('Draft Fund')).toBeTruthy();
+  });
+
+  it('offers the create card in Drafts to someone with no drafts', () => {
+    decisions = ALL_DECISIONS.filter(({ status }) => status !== 'draft');
+    renderAllDecisions('drafts');
+
+    expect(screen.getByText('Create a process card')).toBeTruthy();
   });
 });
