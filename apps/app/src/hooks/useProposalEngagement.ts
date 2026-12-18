@@ -9,6 +9,7 @@ import type { Proposal } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { usePathname, useRouter } from 'next/navigation';
 
+import { useJoinFlowAvailable } from '@/components/decisions/JoinFlowContext';
 import {
   type EngagementAction,
   PENDING_ENGAGEMENT_PARAM,
@@ -58,7 +59,11 @@ export function useProposalEngagement({
   const router = useRouter();
   const pathname = usePathname();
   const canToggle = userCanInteract(user) && canEngage;
-  const canJoinToEngage = !canToggle && canEngage && isJoinEligible(user);
+  // Only a page that mounts the join flow can replay a pending action, so
+  // nowhere else offers to join.
+  const joinFlowAvailable = useJoinFlowAvailable();
+  const canJoinToEngage =
+    !canToggle && canEngage && isJoinEligible(user) && joinFlowAvailable;
 
   const utils = trpc.useUtils();
   const { data: instance } = trpc.decision.getInstance.useQuery(
