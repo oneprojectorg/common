@@ -23,6 +23,7 @@ import {
   type ReviewerRow,
   buildReviewerRows,
 } from '../ReviewAssignments/buildReviewerRows';
+import { PHASE_CARD_CLASS_NAME } from './ProcessAdminPhaseSettings';
 
 type PhaseReviewersCardProps = {
   processInstanceId: string;
@@ -34,7 +35,7 @@ export function PhaseReviewersCard(props: PhaseReviewersCardProps) {
   const t = useTranslations('decisions');
 
   return (
-    <Card className="shadow-none">
+    <Card className={PHASE_CARD_CLASS_NAME}>
       <CardHeader>
         <CardTitle>{t('review.reviewersHeading')}</CardTitle>
       </CardHeader>
