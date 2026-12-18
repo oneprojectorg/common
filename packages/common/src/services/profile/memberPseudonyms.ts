@@ -7,11 +7,13 @@ export type MemberWithPseudonym = ProfileUserWithRelations & {
   participantNumber: number | null;
 };
 
-export const isNotPseudonymousMember = () =>
+export const isNotPseudonymousMember = (
+  t: Pick<typeof profileUsers, 'profileId' | 'authUserId'> = profileUsers,
+) =>
   sql`NOT EXISTS (
     SELECT 1 FROM ${processPseudonyms} pp
-    WHERE pp.profile_id = ${profileUsers.profileId}
-      AND pp.auth_user_id = ${profileUsers.authUserId}
+    WHERE pp.profile_id = ${t.profileId}
+      AND pp.auth_user_id = ${t.authUserId}
       AND pp.is_anonymous
   )`;
 

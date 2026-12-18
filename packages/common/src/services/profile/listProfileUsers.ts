@@ -6,6 +6,7 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
+import { z } from 'zod';
 
 import {
   type SortDir,
@@ -16,10 +17,7 @@ import {
 import { CommonError } from '../../utils/error';
 import { type Paginated } from '../../utils/pagination';
 import { assertProfile, assertProfileAdmin } from '../assert';
-import type {
-  ProfileUserQueryResult,
-  ProfileUserWithRelations,
-} from './getProfileUserWithRelations';
+import type { ProfileUserWithRelations } from './getProfileUserWithRelations';
 import {
   type MemberWithPseudonym,
   applyMemberPseudonyms,
@@ -27,6 +25,11 @@ import {
 } from './memberPseudonyms';
 
 export type ProfileUserOrderBy = 'name' | 'email' | 'role';
+
+const profileUserCursorSchema = z.object({
+  id: z.uuid(),
+  key: z.array(z.string()).max(2),
+});
 
 /**
  * Builds a subquery to get the first role name (alphabetically) for a profile user.
@@ -69,143 +72,125 @@ export const listProfileUsers = async ({
   await assertProfile(profileId);
   await assertProfileAdmin({ user, profileId });
 
+  type ProfileUsersTable = typeof profileUsers;
+
   // Build where clause with optional search filter (minimum 2 characters)
   // Uses ILIKE for substring matching and trigram word_similarity for fuzzy matching
   // The <% operator uses GIN trigram indexes for efficient fuzzy searching
-  const searchFilter =
-    query && query.length >= 2
-      ? (() => {
-          const ilikePattern = `%${query}%`;
+  const searchFilter = (t: ProfileUsersTable) => {
+    if (!query || query.length < 2) {
+      return undefined;
+    }
+    const ilikePattern = `%${query}%`;
 
-          // Email: ILIKE for substring + trigram for typo tolerance
-          const emailMatch = sql`(
-            ${profileUsers.email} ILIKE ${ilikePattern}
-            OR ${query} <% ${profileUsers.email}
-          )`;
+    // Email: ILIKE for substring + trigram for typo tolerance
+    const emailMatch = sql`(
+      ${t.email} ILIKE ${ilikePattern}
+      OR ${query} <% ${t.email}
+    )`;
 
-          const matchesIdentity = or(
-            emailMatch,
-            // Check profileUsers.name directly (for users without a linked profile)
-            sql`${profileUsers.name} ILIKE ${ilikePattern}`,
-            // Check via users → profiles join for users with a full profile
-            sql`${profileUsers.authUserId} IN (
-              SELECT u.auth_user_id FROM ${users} u
-              INNER JOIN ${profiles} p ON p.id = u.profile_id
-              WHERE p.name ILIKE ${ilikePattern} OR ${query} <% p.name
-            )`,
-          );
-          return and(isNotPseudonymousMember(), matchesIdentity);
-        })()
-      : undefined;
+    const matchesIdentity = or(
+      emailMatch,
+      // Check profileUsers.name directly (for users without a linked profile)
+      sql`${t.name} ILIKE ${ilikePattern}`,
+      // Check via users → profiles join for users with a full profile
+      sql`${t.authUserId} IN (
+        SELECT u.auth_user_id FROM ${users} u
+        INNER JOIN ${profiles} p ON p.id = u.profile_id
+        WHERE p.name ILIKE ${ilikePattern} OR ${query} <% p.name
+      )`,
+    );
+    return and(isNotPseudonymousMember(t), matchesIdentity);
+  };
 
   // Build cursor condition for pagination
-  type ProfileUserCursor = { id: string; key: string[] };
-  const decodedCursor = cursor
-    ? decodeCursor<ProfileUserCursor>(cursor)
+  type ProfileUserCursor = z.infer<typeof profileUserCursorSchema>;
+  const parsedCursor = cursor
+    ? profileUserCursorSchema.safeParse(decodeCursor<unknown>(cursor))
     : undefined;
-  if (
-    decodedCursor &&
-    (typeof decodedCursor.id !== 'string' ||
-      !Array.isArray(decodedCursor.key) ||
-      !decodedCursor.key.every((value) => typeof value === 'string'))
-  ) {
+  if (parsedCursor && !parsedCursor.success) {
     throw new CommonError('Invalid cursor');
   }
+  const decodedCursor = parsedCursor?.data;
 
   const compareOp = dir === 'asc' ? sql`>` : sql`<`;
 
   // A pseudonymous member sorts by what the list shows for them, so neither
   // the order nor the cursor carries their real name or email.
-  const shown = (column: unknown) =>
-    sql`CASE WHEN ${isNotPseudonymousMember()} THEN COALESCE(${column}, '') ELSE '' END`;
+  const shown = (t: ProfileUsersTable, column: unknown) =>
+    sql`CASE WHEN ${isNotPseudonymousMember(t)} THEN COALESCE(${column}, '') ELSE '' END`;
 
-  const sortValues = (): SQL[] => {
+  const sortValues = (t: ProfileUsersTable): SQL[] => {
     if (orderBy === 'email') {
-      return [shown(profileUsers.email)];
+      return [shown(t, t.email)];
     }
     if (orderBy === 'role') {
-      return [
-        buildRoleNameSubquery(profileUsers.id),
-        shown(profileUsers.email),
-      ];
+      return [buildRoleNameSubquery(t.id), shown(t, t.email)];
     }
-    return [shown(profileUsers.name), shown(profileUsers.email)];
+    return [shown(t, t.name), shown(t, t.email)];
   };
 
-  const buildCursorCondition = () => {
+  if (
+    decodedCursor &&
+    decodedCursor.key.length !== sortValues(profileUsers).length
+  ) {
+    throw new CommonError('Invalid cursor');
+  }
+
+  const cursorCondition = (t: ProfileUsersTable) => {
     if (!decodedCursor) {
       return undefined;
     }
-    const rowKey = [...sortValues(), sql`${profileUsers.id}`];
+    const rowKey = [...sortValues(t), sql`${t.id}`];
     const cursorKey = [
       ...decodedCursor.key.map((value) => sql`${value}`),
       sql`${decodedCursor.id}::uuid`,
     ];
-    if (rowKey.length !== cursorKey.length) {
-      throw new CommonError('Invalid cursor');
-    }
     return sql`(${sql.join(rowKey, sql`, `)}) ${compareOp} (${sql.join(cursorKey, sql`, `)})`;
   };
-
-  const cursorCondition = buildCursorCondition();
 
   // Optional role filter: only members holding the given role via the
   // profileUser -> access role junction. Purely additive so it composes with
   // the search and cursor conditions without touching the keyset logic.
-  const roleFilter = roleId
-    ? inArray(
-        profileUsers.id,
-        db
-          .select({ profileUserId: profileUserToAccessRoles.profileUserId })
-          .from(profileUserToAccessRoles)
-          .where(eq(profileUserToAccessRoles.accessRoleId, roleId)),
-      )
-    : undefined;
+  const roleFilter = (t: ProfileUsersTable) =>
+    roleId
+      ? inArray(
+          t.id,
+          db
+            .select({ profileUserId: profileUserToAccessRoles.profileUserId })
+            .from(profileUserToAccessRoles)
+            .where(eq(profileUserToAccessRoles.accessRoleId, roleId)),
+        )
+      : undefined;
 
-  // Combine all conditions
-  const baseCondition = and(
-    eq(profileUsers.profileId, profileId),
-    excludeGlobalUsers(profileUsers.authUserId),
-  );
-  const conditions = [
-    baseCondition,
-    searchFilter,
-    roleFilter,
-    cursorCondition,
-  ].filter(Boolean);
-  const whereClause =
-    conditions.length > 1 ? and(...conditions) : baseCondition;
+  const whereClause = (t: ProfileUsersTable): SQL =>
+    and(
+      eq(t.profileId, profileId),
+      excludeGlobalUsers(t.authUserId),
+      searchFilter(t),
+      roleFilter(t),
+      cursorCondition(t),
+    ) ?? eq(t.profileId, profileId);
 
   // Fetch profile users with their roles and user profiles
   // Request one extra to check if there are more results
-  const profileUserResults = await db._query.profileUsers.findMany({
-    where: whereClause,
+  const profileUserResults = await db.query.profileUsers.findMany({
+    where: { RAW: (t) => whereClause(t) },
     with: {
-      roles: {
-        with: {
-          accessRole: true,
-        },
-      },
+      roles: { with: { accessRole: true } },
       serviceUser: {
-        with: {
-          profile: {
-            with: {
-              avatarImage: true,
-            },
-          },
-        },
+        with: { profile: { with: { avatarImage: true } } },
       },
     },
     extras: {
-      sortKey: sql<
-        string[]
-      >`ARRAY[${sql.join(sortValues(), sql`, `)}]::text[]`.as('sort_key'),
+      sortKey: (t, { sql: rawSql }) =>
+        rawSql<string[]>`ARRAY[${sql.join(sortValues(t), sql`, `)}]::text[]`.as(
+          'sort_key',
+        ),
     },
-    orderBy: (_table, { asc, desc }) => {
+    orderBy: (t, { asc, desc }) => {
       const orderFn = dir === 'desc' ? desc : asc;
-      return [...sortValues(), sql`${profileUsers.id}`].map((value) =>
-        orderFn(value),
-      );
+      return [...sortValues(t), sql`${t.id}`].map((value) => orderFn(value));
     },
     limit: limit + 1,
   });
@@ -217,8 +202,7 @@ export const listProfileUsers = async ({
   // Transform results
   const members: ProfileUserWithRelations[] = resultItems.map(
     ({ sortKey: _sortKey, ...result }) => {
-      const { serviceUser, roles, ...baseProfileUser } =
-        result as ProfileUserQueryResult;
+      const { serviceUser, roles, ...baseProfileUser } = result;
       const userProfile = serviceUser?.profile;
 
       return {

@@ -948,6 +948,21 @@ describe.concurrent('profile.users.listUsers with a pseudonymous member', () => 
 describe.concurrent('profile.users.listUsers keyset pagination', () => {
   const createCaller = createCallerFactory(usersRouter);
 
+  it('rejects a cursor whose id is not a uuid as an invalid cursor', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { caller, profileId } = await setupMembersWithSharedNames(testData);
+    const forged = Buffer.from(
+      JSON.stringify({ id: 'not-a-uuid', key: ['', ''] }),
+    ).toString('base64');
+
+    await expect(
+      caller.listUsers({ profileId, limit: 1, cursor: forged }),
+    ).rejects.toThrow('Invalid cursor');
+  });
+
   async function setupMembersWithSharedNames(
     testData: TestDecisionsDataManager,
   ) {
