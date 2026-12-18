@@ -20,7 +20,7 @@ export const proposalProfileColumns = {
 
 /**
  * The `submittedBy` branch a proposal card read selects. Shared so a read can't
- * omit the `profileUsers` join: without it `isAnonymousAuthor` sees no rows and
+ * omit the `profileUsers` join: without it `encodeProposalAuthor` sees no rows and
  * every author folds to "not anonymous", which links their profile.
  */
 export const proposalAuthorRelation = {
@@ -66,16 +66,6 @@ export function getAuthorParticipantNumber(
     }
   }
   return null;
-}
-
-export function isAnonymousAuthor(
-  profileUsers: AuthorProfileUsers,
-  pseudonyms: AuthorPseudonymIndex,
-): boolean {
-  return (
-    Boolean(profileUsers?.some((member) => member.authUser?.isAnonymous)) ||
-    getAuthorParticipantNumber(profileUsers, pseudonyms) !== null
-  );
 }
 
 const REDACTED_AUTHOR_FIELDS = {

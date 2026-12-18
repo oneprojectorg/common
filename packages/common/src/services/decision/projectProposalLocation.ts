@@ -17,7 +17,7 @@ export const proposalLocationColumns = {
 } satisfies Record<string, true>;
 
 /**
- * The relations a pin needs. `profileUsers` feeds `isAnonymousAuthor`; without
+ * The relations a pin needs. `profileUsers` feeds `encodeProposalAuthor`; without
  * it every author reads as not anonymous.
  */
 export const proposalLocationWith = {

@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+
 import { useTranslations } from '@/lib/i18n';
 
 export type NamedAuthor = {
@@ -11,10 +13,13 @@ export type AuthorNameFormatter = (
 
 export const useAuthorName = (): AuthorNameFormatter => {
   const t = useTranslations('settings');
-  return (author) => {
-    if (typeof author?.participantNumber === 'number') {
-      return t('participantLabel', { number: author.participantNumber });
-    }
-    return author?.name || null;
-  };
+  return useCallback(
+    (author) => {
+      if (typeof author?.participantNumber === 'number') {
+        return t('participantLabel', { number: author.participantNumber });
+      }
+      return author?.name || null;
+    },
+    [t],
+  );
 };

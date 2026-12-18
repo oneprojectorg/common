@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { encodeProposalAuthor, isAnonymousAuthor } from './proposalAuthor';
+import { encodeProposalAuthor } from './proposalAuthor';
 
 const claimed = (authUserId: string) => ({
   authUserId,
@@ -11,34 +11,39 @@ const unclaimed = (authUserId: string) => ({
   authUser: { isAnonymous: true },
 });
 
-describe('isAnonymousAuthor', () => {
+describe('encodeProposalAuthor anonymity', () => {
+  const isAnonymous = (
+    profileUsers: Parameters<typeof encodeProposalAuthor>[0]['profileUsers'],
+    pseudonyms: Map<string, number>,
+  ) =>
+    encodeProposalAuthor(
+      { id: 'profile-1', name: 'Ada', type: 'individual', profileUsers },
+      pseudonyms,
+    ).isAnonymous;
+
   it('is false for a claimed account with no pseudonym in this process', () => {
-    expect(isAnonymousAuthor([claimed('u1')], new Map())).toBe(false);
+    expect(isAnonymous([claimed('u1')], new Map())).toBe(false);
   });
 
   it('is true while the account is unclaimed, even with no pseudonym', () => {
-    expect(isAnonymousAuthor([unclaimed('u1')], new Map())).toBe(true);
+    expect(isAnonymous([unclaimed('u1')], new Map())).toBe(true);
   });
 
   it('is true when the author has a pseudonym in this process', () => {
-    expect(isAnonymousAuthor([claimed('u1')], new Map([['u1', 483]]))).toBe(
-      true,
-    );
+    expect(isAnonymous([claimed('u1')], new Map([['u1', 483]]))).toBe(true);
   });
 
   it("is false when only another account's pseudonym is in the index", () => {
-    expect(isAnonymousAuthor([claimed('u1')], new Map([['u2', 483]]))).toBe(
-      false,
-    );
+    expect(isAnonymous([claimed('u1')], new Map([['u2', 483]]))).toBe(false);
   });
 
   it('is false when the join returned no rows or data is missing', () => {
-    expect(isAnonymousAuthor([], new Map())).toBe(false);
-    expect(isAnonymousAuthor(null, new Map())).toBe(false);
-    expect(isAnonymousAuthor(undefined, new Map())).toBe(false);
-    expect(
-      isAnonymousAuthor([{ authUserId: 'u1', authUser: null }], new Map()),
-    ).toBe(false);
+    expect(isAnonymous([], new Map())).toBe(false);
+    expect(isAnonymous(null, new Map())).toBe(false);
+    expect(isAnonymous(undefined, new Map())).toBe(false);
+    expect(isAnonymous([{ authUserId: 'u1', authUser: null }], new Map())).toBe(
+      false,
+    );
   });
 });
 
