@@ -35,9 +35,11 @@ export function MappingStep({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Narrow enough that the title balances over two lines at every width. */}
       <StepHeading
         title={t('mappingHeading')}
         description={t('mappingDescription')}
+        className="mx-auto max-w-md"
       />
 
       {recap ? (
