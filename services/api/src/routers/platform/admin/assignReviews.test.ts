@@ -253,6 +253,83 @@ describe.concurrent('platform.admin.assignReviews', () => {
     });
   });
 
+  it('shows an anonymous reviewer by participant number and assigns through that id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, proposal, phaseId, caller, reviewer } =
+      await createSetupWithProposal(task.id, onTestFinished);
+    await setProcessVisibility({
+      user: reviewer.user,
+      input: { processInstanceId: instanceId, isAnonymous: true },
+    });
+
+    const before = await caller.listDecisionReviewAssignments({
+      instanceId,
+      phaseId,
+    });
+    expect(JSON.stringify(before)).not.toContain(reviewer.profileId);
+    expect(JSON.stringify(before)).not.toContain(reviewer.email);
+    const candidate = before.eligibleReviewers.find(
+      (row) => row.participantNumber !== undefined,
+    );
+    expect(candidate).toMatchObject({
+      name: '',
+      slug: '',
+      contact: null,
+      participantNumber: expect.any(Number),
+    });
+    if (!candidate) {
+      throw new Error('Expected the anonymous reviewer among the candidates');
+    }
+
+    const created = await caller.assignReviews({
+      instanceId,
+      phaseId,
+      reviewerProfileId: candidate.id,
+      proposalIds: [proposal.id],
+    });
+    expect(created.createdCount).toBe(1);
+
+    const [assignment] = await db.query.proposalReviewAssignments.findMany({
+      where: { proposalId: proposal.id },
+      columns: { reviewerProfileId: true },
+    });
+    expect(assignment?.reviewerProfileId).toBe(reviewer.profileId);
+
+    const after = await caller.listDecisionReviewAssignments({
+      instanceId,
+      phaseId,
+    });
+    expect(JSON.stringify(after)).not.toContain(reviewer.profileId);
+    expect(after.reviewers[0]?.profile).toMatchObject({
+      id: candidate.id,
+      name: '',
+      participantNumber: candidate.participantNumber,
+    });
+  });
+
+  it('refuses the real profile id of an anonymous reviewer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, proposal, phaseId, caller, reviewer } =
+      await createSetupWithProposal(task.id, onTestFinished);
+    await setProcessVisibility({
+      user: reviewer.user,
+      input: { processInstanceId: instanceId, isAnonymous: true },
+    });
+
+    await expect(
+      caller.assignReviews({
+        instanceId,
+        phaseId,
+        reviewerProfileId: reviewer.profileId,
+        proposalIds: [proposal.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
   it('resolves titles from the proposal profile, not stale proposalData', async ({
     task,
     onTestFinished,

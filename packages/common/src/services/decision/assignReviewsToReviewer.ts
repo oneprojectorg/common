@@ -10,6 +10,10 @@ import { getEligibleReviewerProfileIds } from './getEligibleReviewerProfileIds';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { insertReviewAssignments } from './insertReviewAssignments';
 import { getPhases } from './instancePhases';
+import {
+  getReviewerPseudonyms,
+  shownReviewerProfileId,
+} from './reviewerPseudonyms';
 import { getPhaseIndex } from './utils/phaseOrder';
 
 export interface AssignReviewsToReviewerInput {
@@ -63,13 +67,28 @@ export async function assignReviewsToReviewer({
 
   // Mirror the automatic path: only members holding the REVIEW capability on
   // the decision profile can be assigned reviews.
-  const eligibleReviewerProfileIds = instance.profileId
-    ? await getEligibleReviewerProfileIds({
-        decisionProfileId: instance.profileId,
-      })
+  const decisionProfileId = instance.profileId;
+  const eligibleReviewerProfileIds = decisionProfileId
+    ? await getEligibleReviewerProfileIds({ decisionProfileId })
     : [];
+  const reviewerPseudonyms = await getReviewerPseudonyms(
+    decisionProfileId,
+    eligibleReviewerProfileIds,
+  );
 
-  if (!eligibleReviewerProfileIds.includes(reviewerProfileId)) {
+  // An anonymous reviewer is addressed only by the id the admin sees.
+  const realReviewerProfileId = decisionProfileId
+    ? eligibleReviewerProfileIds.find(
+        (profileId) =>
+          shownReviewerProfileId(
+            decisionProfileId,
+            profileId,
+            reviewerPseudonyms.get(profileId),
+          ) === reviewerProfileId,
+      )
+    : undefined;
+
+  if (!realReviewerProfileId) {
     throw new ValidationError(
       'Reviewer is not eligible to review in this process',
     );
@@ -168,7 +187,7 @@ export async function assignReviewsToReviewer({
       proposalId: proposal.id,
       submittedByProfileId: proposal.submittedByProfileId,
       assignedProposalHistoryId: historyByProposalId.get(proposal.id) ?? null,
-      reviewerProfileIds: [reviewerProfileId],
+      reviewerProfileIds: [realReviewerProfileId],
     })),
   });
 }
