@@ -14,6 +14,7 @@ const testLogger: OtelLogger = {
   emit(logRecord) {
     emitted.push(logRecord);
   },
+  enabled: () => true,
 };
 
 const testProvider: LoggerProvider = {
