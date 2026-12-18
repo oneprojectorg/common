@@ -92,7 +92,7 @@ export const SidebarNav = ({
                   href={PROJECTS_PATH}
                   active={pathname.startsWith(PROJECTS_PATH)}
                 >
-                  <LuFolder /> {t('projects.projectsNavTitle')}
+                  <LuFolder /> {t('projects.navTitle')}
                 </NavLink>
               )}
             </SidebarMenu>

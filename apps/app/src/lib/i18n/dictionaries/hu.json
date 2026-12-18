@@ -2778,9 +2778,9 @@
   "Exit": "Kilépés",
   "Change": "Módosítás",
   "projects": {
-    "projectsNavTitle": "Projektek",
-    "projectsPageTitle": "Projektek",
-    "projectsPageSubtitle": "Szervezetek és emberek munkája a Commonon, és a döntések, amelyekből született.",
-    "createProjectMenuAction": "Projekt"
+    "navTitle": "Projektek",
+    "pageTitle": "Projektek",
+    "pageSubtitle": "Szervezetek és emberek munkája a Commonon, és a döntések, amelyekből született.",
+    "createMenuAction": "Projekt"
   }
 }

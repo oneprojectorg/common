@@ -2778,9 +2778,9 @@
   "Exit": "Sair",
   "Change": "Alterar",
   "projects": {
-    "projectsNavTitle": "Projetos",
-    "projectsPageTitle": "Projetos",
-    "projectsPageSubtitle": "O trabalho que organizações e pessoas no Common estão fazendo, e as decisões que o originaram.",
-    "createProjectMenuAction": "Projeto"
+    "navTitle": "Projetos",
+    "pageTitle": "Projetos",
+    "pageSubtitle": "O trabalho que organizações e pessoas no Common estão fazendo, e as decisões que o originaram.",
+    "createMenuAction": "Projeto"
   }
 }

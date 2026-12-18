@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { ClientOnly } from '@/utils/ClientOnly';
 import { useUser } from '@/utils/UserProvider';
 import { getLoginHref } from '@/utils/getLoginHref';
@@ -17,9 +16,7 @@ import { CommonLogo } from '../CommonLogo';
 import ErrorBoundary from '../ErrorBoundary';
 import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SearchInput } from '../SearchInput';
-import { PROJECTS_FEATURE_FLAG } from '../projects/featureFlag';
-import { CreateMenu } from './CreateMenu';
-import { NewProcessButton } from './NewProcessButton';
+import { CreateAction } from './CreateAction';
 import { NotificationsMenu } from './NotificationsMenu';
 import { UserAvatarMenu } from './UserAvatarMenu';
 
@@ -62,11 +59,10 @@ export const HeaderUserMenu = ({ className }: { className?: string }) => {
  */
 const HeaderActions = () => {
   const { user } = useUser();
-  const isProjectsEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
 
   return (
     <ClientOnly>
-      {user && (isProjectsEnabled ? <CreateMenu /> : <NewProcessButton />)}
+      {user && <CreateAction />}
       {user && !user.isAnonymous && <NotificationsMenu />}
       <VisitorLocaleChooser />
       {user && <HeaderAccountMenu />}

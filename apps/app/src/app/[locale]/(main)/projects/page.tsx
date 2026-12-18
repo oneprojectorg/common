@@ -14,7 +14,7 @@ export async function generateMetadata({
   await assertProjectsEnabled();
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'projects' });
-  return { title: t('projectsNavTitle') };
+  return { title: t('pageTitle') };
 }
 
 const ProjectsListingPage = async () => {
@@ -23,8 +23,8 @@ const ProjectsListingPage = async () => {
   return (
     <ListPageLayout>
       <div className="flex flex-col gap-2">
-        <Header1 className="text-headline">{t('projectsPageTitle')}</Header1>
-        <p className="text-muted-foreground">{t('projectsPageSubtitle')}</p>
+        <Header1 className="text-headline">{t('pageTitle')}</Header1>
+        <p className="text-muted-foreground">{t('pageSubtitle')}</p>
       </div>
     </ListPageLayout>
   );

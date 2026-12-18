@@ -2778,9 +2778,9 @@
   "Exit": "Exit",
   "Change": "Change",
   "projects": {
-    "projectsNavTitle": "Projects",
-    "projectsPageTitle": "Projects",
-    "projectsPageSubtitle": "Work that organizations and people on Common are doing, and the decisions it came from.",
-    "createProjectMenuAction": "Project"
+    "navTitle": "Projects",
+    "pageTitle": "Projects",
+    "pageSubtitle": "Work that organizations and people on Common are doing, and the decisions it came from.",
+    "createMenuAction": "Project"
   }
 }

@@ -2778,9 +2778,9 @@
   "Exit": "خروج",
   "Change": "تغيير",
   "projects": {
-    "projectsNavTitle": "المشاريع",
-    "projectsPageTitle": "المشاريع",
-    "projectsPageSubtitle": "العمل الذي تقوم به المنظمات والأشخاص على Common، والقرارات التي نشأ عنها.",
-    "createProjectMenuAction": "مشروع"
+    "navTitle": "المشاريع",
+    "pageTitle": "المشاريع",
+    "pageSubtitle": "العمل الذي تقوم به المنظمات والأشخاص على Common، والقرارات التي نشأ عنها.",
+    "createMenuAction": "مشروع"
   }
 }

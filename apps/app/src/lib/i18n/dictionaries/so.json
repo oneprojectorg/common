@@ -2778,9 +2778,9 @@
   "Exit": "Ka bax",
   "Change": "Beddel",
   "projects": {
-    "projectsNavTitle": "Mashaariicda",
-    "projectsPageTitle": "Mashaariicda",
-    "projectsPageSubtitle": "Shaqada ay ururada iyo dadka Common ku jira qabanayaan, iyo go'aannada ay ka timid.",
-    "createProjectMenuAction": "Mashruuc"
+    "navTitle": "Mashaariicda",
+    "pageTitle": "Mashaariicda",
+    "pageSubtitle": "Shaqada ay ururada iyo dadka Common ku jira qabanayaan, iyo go'aannada ay ka timid.",
+    "createMenuAction": "Mashruuc"
   }
 }

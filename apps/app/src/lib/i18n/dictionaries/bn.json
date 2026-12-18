@@ -2778,9 +2778,9 @@
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন",
   "projects": {
-    "projectsNavTitle": "প্রকল্পসমূহ",
-    "projectsPageTitle": "প্রকল্পসমূহ",
-    "projectsPageSubtitle": "Common-এ সংগঠন ও মানুষেরা যে কাজ করছে, এবং যে সিদ্ধান্ত থেকে তা এসেছে।",
-    "createProjectMenuAction": "প্রকল্প"
+    "navTitle": "প্রকল্পসমূহ",
+    "pageTitle": "প্রকল্পসমূহ",
+    "pageSubtitle": "Common-এ সংগঠন ও মানুষেরা যে কাজ করছে, এবং যে সিদ্ধান্ত থেকে তা এসেছে।",
+    "createMenuAction": "প্রকল্প"
   }
 }

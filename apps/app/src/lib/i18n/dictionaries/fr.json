@@ -2778,9 +2778,9 @@
   "Exit": "Quitter",
   "Change": "Modifier",
   "projects": {
-    "projectsNavTitle": "Projets",
-    "projectsPageTitle": "Projets",
-    "projectsPageSubtitle": "Le travail que mènent les organisations et les personnes sur Common, et les décisions dont il est issu.",
-    "createProjectMenuAction": "Projet"
+    "navTitle": "Projets",
+    "pageTitle": "Projets",
+    "pageSubtitle": "Le travail que mènent les organisations et les personnes sur Common, et les décisions dont il est issu.",
+    "createMenuAction": "Projet"
   }
 }

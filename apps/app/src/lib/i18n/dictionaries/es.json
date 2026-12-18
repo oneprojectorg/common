@@ -2778,9 +2778,9 @@
   "Exit": "Salir",
   "Change": "Cambiar",
   "projects": {
-    "projectsNavTitle": "Proyectos",
-    "projectsPageTitle": "Proyectos",
-    "projectsPageSubtitle": "El trabajo que hacen las organizaciones y las personas en Common, y las decisiones de las que surgió.",
-    "createProjectMenuAction": "Proyecto"
+    "navTitle": "Proyectos",
+    "pageTitle": "Proyectos",
+    "pageSubtitle": "El trabajo que hacen las organizaciones y las personas en Common, y las decisiones de las que surgió.",
+    "createMenuAction": "Proyecto"
   }
 }
