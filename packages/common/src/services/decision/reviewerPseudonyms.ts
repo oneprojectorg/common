@@ -1,7 +1,14 @@
-import { type SQL, type SQLWrapper, and, db, eq, sql } from '@op/db/client';
+import {
+  type SQL,
+  type SQLWrapper,
+  and,
+  db,
+  eq,
+  inArray,
+  sql,
+} from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
 
-import { getPseudonymNumbers, pseudonymKey } from '../posts/postPseudonyms';
 import {
   pseudonymousProfileId,
   toPseudonymousProfile,
@@ -10,18 +17,30 @@ import {
 async function getReviewerPseudonyms(
   scopeProfileId: string | null,
   profileIds: string[],
+  viewerAuthUserId: string | undefined,
 ): Promise<Map<string, number>> {
-  if (!scopeProfileId) {
+  if (!scopeProfileId || profileIds.length === 0) {
     return new Map();
   }
-  const numbers = await getPseudonymNumbers([scopeProfileId], profileIds);
-  const byProfileId = new Map<string, number>();
-  for (const profileId of profileIds) {
-    const participantNumber = numbers.get(
-      pseudonymKey(scopeProfileId, profileId),
+  const rows = await db
+    .select({
+      profileId: users.profileId,
+      authUserId: processPseudonyms.authUserId,
+      number: processPseudonyms.number,
+    })
+    .from(processPseudonyms)
+    .innerJoin(users, eq(users.authUserId, processPseudonyms.authUserId))
+    .where(
+      and(
+        eq(processPseudonyms.profileId, scopeProfileId),
+        inArray(users.profileId, [...new Set(profileIds)]),
+        eq(processPseudonyms.isAnonymous, true),
+      ),
     );
-    if (participantNumber !== undefined) {
-      byProfileId.set(profileId, participantNumber);
+  const byProfileId = new Map<string, number>();
+  for (const row of rows) {
+    if (row.profileId && row.authUserId !== viewerAuthUserId) {
+      byProfileId.set(row.profileId, row.number);
     }
   }
   return byProfileId;
@@ -30,8 +49,13 @@ async function getReviewerPseudonyms(
 export async function getReviewerRedactor(
   scopeProfileId: string | null,
   profileIds: string[],
+  { viewerAuthUserId }: { viewerAuthUserId?: string } = {},
 ) {
-  const pseudonyms = await getReviewerPseudonyms(scopeProfileId, profileIds);
+  const pseudonyms = await getReviewerPseudonyms(
+    scopeProfileId,
+    profileIds,
+    viewerAuthUserId,
+  );
   const redact = <P extends { id: string }>(profile: P) => {
     const participantNumber = pseudonyms.get(profile.id);
     return participantNumber === undefined || !scopeProfileId

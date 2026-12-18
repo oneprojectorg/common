@@ -24,6 +24,10 @@ import {
   SendReminderDialog,
   type SendReminderTarget,
 } from '../ReviewAssignments/SendReminderDialog';
+import {
+  type ReviewerNameFormatter,
+  useReviewerName,
+} from '../ReviewAssignments/useReviewerAssignments';
 import { AverageScoreBar } from './AverageScoreBar';
 import type {
   OwnReviewEntry,
@@ -103,17 +107,23 @@ export function ReviewerList({
     isRemindable(reviewer, ownReview?.profileId),
   );
 
+  const reviewerName = useReviewerName();
   const [reminderTarget, setReminderTarget] =
     useState<SendReminderTarget | null>(null);
   const [isReminderOpen, setIsReminderOpen] = useState(false);
   const openReminder = (reviewer: PendingReviewer) => {
-    setReminderTarget({ kind: 'one', recipient: toRecipient(reviewer) });
+    setReminderTarget({
+      kind: 'one',
+      recipient: toRecipient(reviewer, reviewerName),
+    });
     setIsReminderOpen(true);
   };
   const openReminderForAll = () => {
     setReminderTarget({
       kind: 'reviewers',
-      recipients: remindableReviewers.map(toRecipient),
+      recipients: remindableReviewers.map((reviewer) =>
+        toRecipient(reviewer, reviewerName),
+      ),
     });
     setIsReminderOpen(true);
   };
@@ -341,7 +351,8 @@ function ReviewerRow({
   isOwn?: boolean;
 }) {
   const t = useTranslations();
-  const reviewerName = item.reviewer.name ?? item.reviewer.slug;
+  const formatReviewerName = useReviewerName();
+  const reviewerName = formatReviewerName(item.reviewer);
   const rowLabel = isOwn
     ? t('decisions.review.reviewerNameYou', { name: reviewerName })
     : reviewerName;
@@ -401,7 +412,8 @@ function PendingReviewerRow({
   onStartReview?: () => void;
 }) {
   const t = useTranslations();
-  const reviewerName = reviewer.profile.name ?? reviewer.profile.slug;
+  const formatReviewerName = useReviewerName();
+  const reviewerName = formatReviewerName(reviewer.profile);
   const rowLabel = isOwn
     ? t('decisions.review.reviewerNameYou', { name: reviewerName })
     : reviewerName;
@@ -470,10 +482,13 @@ function isRemindable(
   return reviewer.profile.id !== ownProfileId;
 }
 
-function toRecipient(reviewer: PendingReviewer): ReminderRecipientPreview {
+function toRecipient(
+  reviewer: PendingReviewer,
+  reviewerName: ReviewerNameFormatter,
+): ReminderRecipientPreview {
   return {
     id: reviewer.profile.id,
-    name: reviewer.profile.name ?? reviewer.profile.slug,
+    name: reviewerName(reviewer.profile),
     contact: null,
     remainingCount: null,
   };

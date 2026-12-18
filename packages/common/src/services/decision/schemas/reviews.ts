@@ -210,6 +210,10 @@ export const proposalFeedbackListSchema = list(proposalFeedbackItemSchema);
  * `outOfDateReviewsCount` is how many of those submissions were written
  * against an older proposal version. Derived at read time, never stored.
  */
+const reviewerProfileSchema = proposalProfileSchema.extend({
+  participantNumber: z.number().int().optional(),
+});
+
 export const proposalReviewAggregatesSchema = z.object({
   assignmentsCount: z.number().int(),
   reviewsSubmittedCount: z.number().int(),
@@ -218,7 +222,7 @@ export const proposalReviewAggregatesSchema = z.object({
   overallRecommendationCount: z.record(z.string(), z.number().int()),
   reviewers: z.array(
     z.object({
-      profile: proposalProfileSchema,
+      profile: reviewerProfileSchema,
       status: z.enum(ProposalReviewAssignmentStatus),
       /** Null unless this reviewer's review is submitted. */
       submittedAt: z.string().nullable(),
@@ -250,7 +254,7 @@ export const proposalsWithReviewAggregatesListSchema = list(
 /** `score` and `overallRecommendation` are precomputed so clients don't redo the rubric math. */
 export const submittedReviewItemSchema = z.object({
   review: proposalReviewSchema,
-  reviewer: proposalProfileSchema,
+  reviewer: reviewerProfileSchema,
   assignmentStatus: z.enum(ProposalReviewAssignmentStatus),
   score: z.number(),
   overallRecommendation: z.string().nullable(),

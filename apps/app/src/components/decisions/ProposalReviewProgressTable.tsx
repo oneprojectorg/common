@@ -36,6 +36,7 @@ import {
   useProposalCardData,
 } from './ProposalCard/ProposalCardView';
 import { useOpenProposalInSheet } from './ProposalSheet/proposalSheetState';
+import { useReviewerName } from './ReviewAssignments/useReviewerAssignments';
 import { useProposalReviewAggregates } from './proposalReviewDecoration';
 
 type Reviewer = ProposalReviewAggregates['reviewers'][number];
@@ -194,6 +195,7 @@ function ProposalReviewProgressRow({
 
 function ReviewersPile({ reviewers }: { reviewers: Reviewer[] }) {
   const t = useTranslations('decisions.review');
+  const reviewerName = useReviewerName();
   const format = useFormatter();
 
   if (reviewers.length === 0) {
@@ -206,7 +208,7 @@ function ReviewersPile({ reviewers }: { reviewers: Reviewer[] }) {
   ];
 
   const stateFor = (reviewer: Reviewer) => {
-    const name = reviewer.profile.name;
+    const name = reviewerName(reviewer.profile);
 
     if (isSubmitted(reviewer)) {
       const key = reviewer.isOutOfDate
@@ -249,8 +251,8 @@ function ReviewersPile({ reviewers }: { reviewers: Reviewer[] }) {
       <ProfileAvatar
         key={reviewer.profile.id}
         size="sm"
-        name={reviewer.profile.name}
-        alt={reviewer.profile.name}
+        name={reviewerName(reviewer.profile)}
+        alt={reviewerName(reviewer.profile)}
         {...getAvatarImageProps(
           getPublicUrl(reviewer.profile.avatarImage?.name),
         )}

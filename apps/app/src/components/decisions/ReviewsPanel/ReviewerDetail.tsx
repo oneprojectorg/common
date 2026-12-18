@@ -12,6 +12,7 @@ import { StatusDot } from '@op/sense/StatusDot';
 import { ProfileAvatar } from '../../ProfileAvatar';
 import { TotalScoreCard } from '../Review/ReviewFormShell';
 import { SubmittedReviewView } from '../Review/SubmittedReviewView';
+import { useReviewerName } from '../ReviewAssignments/useReviewerAssignments';
 import { BackToReviewers } from './BackToReviewers';
 import type { RubricSummary } from './ReviewsPanel';
 import { recommendationIntent } from './recommendationIntent';
@@ -29,6 +30,7 @@ export function ReviewerDetail({
   rubricSummary,
   onBack,
 }: ReviewerDetailProps) {
+  const reviewerName = useReviewerName();
   const { hasOverallRecommendation, hasScoring, totalPoints } = rubricSummary;
 
   const recommendationLabel = (() => {
@@ -53,7 +55,7 @@ export function ReviewerDetail({
             withLink={false}
             className="size-6"
           />
-          <Header3>{item.reviewer.name ?? item.reviewer.slug}</Header3>
+          <Header3>{reviewerName(item.reviewer)}</Header3>
         </div>
         {(recommendationLabel || hasScoring) && (
           <div className="flex items-center gap-1">
