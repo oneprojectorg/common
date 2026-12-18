@@ -1,9 +1,13 @@
+import { getUser } from '@/utils/getUser';
 import { handleServerError } from '@/utils/handleServerError';
+import { ProfileRelationshipType } from '@op/api/encoders';
 import {
   HydrationBoundary,
   createServerUtils,
   dehydrate,
 } from '@op/api/server';
+import { CommonError } from '@op/common';
+import { logger } from '@op/logging';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 
@@ -28,9 +32,12 @@ export async function generateMetadata({
   try {
     const project = await fetchProject(slug);
     return { title: project.name };
-  } catch {
-    // The page body maps the same failure to a 404 or a 403.
-    return {};
+  } catch (error) {
+    // The page body turns a missing or forbidden project into a 404 or a 403.
+    if (isMissingOrForbidden(error)) {
+      return {};
+    }
+    throw error;
   }
 }
 
@@ -40,13 +47,36 @@ const ProjectRoute = async ({
   params: Promise<{ slug: string }>;
 }) => {
   const { slug } = await params;
-  const { queryClient } = await createServerUtils();
+  const { utils, queryClient } = await createServerUtils();
 
-  try {
-    await fetchProject(slug);
-  } catch (error) {
-    handleServerError(error);
-  }
+  const [project, user] = await Promise.all([
+    fetchProject(slug).catch((error: unknown) => handleServerError(error)),
+    getUser(),
+  ]);
+
+  // The follower reads need the project's profile id, so they run after the
+  // project read. They use the exact inputs of the client queries, so the
+  // client renders the counts and the follow state with no request.
+  const currentProfileId = user?.currentProfile?.id;
+  await Promise.all([
+    utils.profile.getRelationships.fetch({
+      targetProfileId: project.profileId,
+      types: [ProfileRelationshipType.FOLLOWING],
+    }),
+    currentProfileId && !project.access.update
+      ? utils.profile.getRelationships.fetch({
+          sourceProfileId: currentProfileId,
+          targetProfileId: project.profileId,
+          types: [ProfileRelationshipType.FOLLOWING],
+        })
+      : null,
+  ]).catch((error: unknown) => {
+    // The client queries read again under their own boundaries.
+    logger.warn('Project follower prefetch failed', {
+      error,
+      projectId: project.id,
+    });
+  });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -56,3 +86,11 @@ const ProjectRoute = async ({
 };
 
 export default ProjectRoute;
+
+const isMissingOrForbidden = (error: unknown): boolean => {
+  const cause = error instanceof Error ? error.cause : null;
+
+  return (
+    cause instanceof CommonError && [401, 403, 404].includes(cause.statusCode)
+  );
+};

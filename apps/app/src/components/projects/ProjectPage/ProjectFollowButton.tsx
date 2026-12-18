@@ -13,10 +13,7 @@ import { LuBell, LuCheck } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  trackProjectFollowed,
-  trackProjectUnfollowed,
-} from './projectAnalytics';
+import { PendingIcon } from './PendingIcon';
 
 /**
  * Follow or Following for the project. The viewer follows as their current
@@ -27,6 +24,7 @@ export const ProjectFollowButton = ({
 }: {
   project: ProjectWithAccess;
 }) => {
+  const tRoot = useTranslations();
   const { user } = useUser();
   const currentProfileId = user?.currentProfile?.id;
 
@@ -35,16 +33,21 @@ export const ProjectFollowButton = ({
   }
 
   return (
-    <span aria-live="polite">
-      <APIErrorBoundary fallbacks={{ default: () => null }}>
-        <Suspense fallback={<Button variant="outline" disabled loading />}>
-          <ProjectFollowButtonSuspense
-            project={project}
-            currentProfileId={currentProfileId}
-          />
-        </Suspense>
-      </APIErrorBoundary>
-    </span>
+    <APIErrorBoundary fallbacks={{ default: () => null }}>
+      <Suspense
+        fallback={
+          <Button variant="outline" disabled>
+            <LuBell aria-hidden data-icon="inline-start" />
+            {tRoot('Follow')}
+          </Button>
+        }
+      >
+        <ProjectFollowButtonSuspense
+          project={project}
+          currentProfileId={currentProfileId}
+        />
+      </Suspense>
+    </APIErrorBoundary>
   );
 };
 
@@ -80,7 +83,6 @@ const ProjectFollowButtonSuspense = ({
 
   const follow = trpc.profile.addRelationship.useMutation({
     onSuccess: async () => {
-      trackProjectFollowed({ projectId: project.id });
       toast.success(t('followSuccess'), {
         description: t('followSuccessDescription'),
       });
@@ -91,7 +93,6 @@ const ProjectFollowButtonSuspense = ({
 
   const unfollow = trpc.profile.removeRelationship.useMutation({
     onSuccess: async () => {
-      trackProjectUnfollowed({ projectId: project.id });
       await refreshFollowers();
     },
     onError: handleError,
@@ -99,7 +100,13 @@ const ProjectFollowButtonSuspense = ({
 
   const isPending = follow.isPending || unfollow.isPending;
 
+  // No `loading`: it sets native `disabled`, and the focused button would
+  // lose focus. The guard blocks a second press instead.
   const handleFollowToggle = () => {
+    if (isPending) {
+      return;
+    }
+
     const input = {
       targetProfileId: project.profileId,
       relationshipType: ProfileRelationshipType.FOLLOWING,
@@ -115,17 +122,21 @@ const ProjectFollowButtonSuspense = ({
   return (
     <Button
       variant={isFollowing ? 'secondary' : 'outline'}
-      loading={isPending}
+      aria-busy={isPending || undefined}
       onClick={handleFollowToggle}
     >
       {isFollowing ? (
         <>
-          <LuCheck aria-hidden data-icon="inline-start" />
+          <PendingIcon isPending={isPending}>
+            <LuCheck aria-hidden data-icon="inline-start" />
+          </PendingIcon>
           {t('followingStatus')}
         </>
       ) : (
         <>
-          <LuBell aria-hidden data-icon="inline-start" />
+          <PendingIcon isPending={isPending}>
+            <LuBell aria-hidden data-icon="inline-start" />
+          </PendingIcon>
           {tRoot('Follow')}
         </>
       )}

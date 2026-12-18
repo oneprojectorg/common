@@ -49,7 +49,11 @@ export const useProjectFollowersSuspense = (profileId: string) => {
     types: [ProfileRelationshipType.FOLLOWING],
   });
 
-  return relationships.following ?? [];
+  // The same rows the Followers list renders: it drops a row without a source
+  // profile.
+  return (relationships.following ?? []).filter(
+    (relationship) => relationship.sourceProfile,
+  );
 };
 
 const ProjectFollowerCountBoundary = ({

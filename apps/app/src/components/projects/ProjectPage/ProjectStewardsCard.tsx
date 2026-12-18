@@ -1,12 +1,15 @@
-import { Card, CardContent } from '@op/sense/Card';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
-import { toast } from '@op/sense/Toast';
 import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProjectSideAction, ProjectSideSection } from './ProjectSideSection';
+import {
+  ProjectSideAction,
+  ProjectSideCard,
+  ProjectSideSection,
+} from './ProjectSideSection';
 import { isStewardsSectionShown } from './projectPageSections';
+import { useNotBuiltYet } from './useNotBuiltYet';
 
 interface ProjectStewardOrganization {
   id: string;
@@ -31,7 +34,7 @@ export const ProjectStewardsCard = ({
   canEdit: boolean;
 }) => {
   const t = useTranslations('projects.page');
-  const tProjects = useTranslations('projects');
+  const showNotBuiltYet = useNotBuiltYet();
   const tRoot = useTranslations();
 
   if (!isStewardsSectionShown({ stewardCount: stewards.length, canEdit })) {
@@ -49,37 +52,33 @@ export const ProjectStewardsCard = ({
           <ProjectSideAction
             icon={<LuPencil aria-hidden />}
             label={tRoot('Edit')}
-            onClick={() => toast(tProjects('notBuiltYet'))}
+            onClick={() => showNotBuiltYet('page_stewards_edit')}
           />
         ) : null
       }
     >
-      <Card size="sm">
-        <CardContent>
-          {isEmpty ? (
-            <p className="text-sm text-muted-foreground">
-              {t('stewardsEmpty')}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {stewards.map((steward) => (
-                <ProjectStewardRow
-                  key={steward.id}
-                  steward={steward}
-                  detail={steward.description}
-                />
-              ))}
-              {visiblePending.map((steward) => (
-                <ProjectStewardRow
-                  key={steward.id}
-                  steward={steward}
-                  detail={t('stewardPendingStatus')}
-                />
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <ProjectSideCard>
+        {isEmpty ? (
+          <p className="text-sm text-muted-foreground">{t('stewardsEmpty')}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {stewards.map((steward) => (
+              <ProjectStewardRow
+                key={steward.id}
+                steward={steward}
+                detail={steward.description}
+              />
+            ))}
+            {visiblePending.map((steward) => (
+              <ProjectStewardRow
+                key={steward.id}
+                steward={steward}
+                detail={t('stewardPendingStatus')}
+              />
+            ))}
+          </ul>
+        )}
+      </ProjectSideCard>
     </ProjectSideSection>
   );
 };

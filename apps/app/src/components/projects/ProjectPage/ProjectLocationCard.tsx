@@ -1,5 +1,5 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
-import { Card, CardContent } from '@op/sense/Card';
+import { Card } from '@op/sense/Card';
 import { LuMapPin } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -7,7 +7,7 @@ import { useTranslations } from '@/lib/i18n';
 import { MapCanvas } from '@/components/decisions/location/dynamicMap';
 import { useMapStyleUrl } from '@/components/decisions/location/mapConfig';
 
-import { ProjectSideSection } from './ProjectSideSection';
+import { ProjectSideCard, ProjectSideSection } from './ProjectSideSection';
 import { isLocationSectionShown } from './projectPageSections';
 
 /** The Location section: a map and the address, read-only. */
@@ -29,13 +29,9 @@ export const ProjectLocationCard = ({
       {location ? (
         <ProjectLocationMap location={location} />
       ) : (
-        <Card size="sm">
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              {t('locationEmpty')}
-            </p>
-          </CardContent>
-        </Card>
+        <ProjectSideCard>
+          <p className="text-sm text-muted-foreground">{t('locationEmpty')}</p>
+        </ProjectSideCard>
       )}
     </ProjectSideSection>
   );
@@ -60,7 +56,7 @@ const ProjectLocationMap = ({
         className="h-44 sm:h-44"
       />
       {location.address ? (
-        <p className="flex items-start gap-2 p-4 text-sm">
+        <p className="flex items-start gap-2 p-6 text-sm">
           <LuMapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
           <bdi>{location.address}</bdi>
         </p>

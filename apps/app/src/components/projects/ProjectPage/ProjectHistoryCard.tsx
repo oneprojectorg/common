@@ -1,9 +1,8 @@
-import { Card, CardContent } from '@op/sense/Card';
 import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProjectSideSection } from './ProjectSideSection';
+import { ProjectSideCard, ProjectSideSection } from './ProjectSideSection';
 
 interface ProjectHistoryRow {
   id: string;
@@ -23,23 +22,21 @@ export const ProjectHistoryCard = ({
 
   return (
     <ProjectSideSection title={t('historyHeading')}>
-      <Card size="sm">
-        <CardContent>
-          <ul className="flex flex-col gap-3">
-            {rows.map((row) => (
-              <li key={row.id} className="flex flex-col gap-0.5">
-                <p className="text-sm font-strong">{row.title}</p>
-                {row.detail ? (
-                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    {row.icon}
-                    {row.detail}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+      <ProjectSideCard>
+        <ul className="flex flex-col gap-3">
+          {rows.map((row) => (
+            <li key={row.id} className="flex flex-col gap-0.5">
+              <p className="text-sm font-strong">{row.title}</p>
+              {row.detail ? (
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  {row.icon}
+                  {row.detail}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </ProjectSideCard>
     </ProjectSideSection>
   );
 };

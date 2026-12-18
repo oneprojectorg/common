@@ -1,13 +1,16 @@
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
-import { Card, CardContent } from '@op/sense/Card';
 import { cn } from '@op/sense/lib/utils';
 import { useEffect, useId, useState } from 'react';
 import { LuLink } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProjectSideGroup, ProjectSideSection } from './ProjectSideSection';
+import {
+  ProjectSideCard,
+  ProjectSideGroup,
+  ProjectSideSection,
+} from './ProjectSideSection';
 import { getSafeWebsiteUrl, isAboutSectionShown } from './projectPageSections';
 
 /**
@@ -46,51 +49,49 @@ export const ProjectAboutCard = ({
 
   return (
     <ProjectSideSection title={t('aboutHeading')}>
-      <Card size="sm">
-        <CardContent className="flex flex-col gap-4">
-          {hasContent ? null : (
-            <p className="text-sm text-muted-foreground">{t('aboutEmpty')}</p>
-          )}
-          {trimmedDescription ? (
-            <ProjectSideGroup label={tRoot('Description')}>
-              <ProjectDescription text={trimmedDescription} />
-            </ProjectSideGroup>
-          ) : null}
-          {amount !== undefined ? (
-            <ProjectSideGroup label={tRoot('Amount')}>
-              <p className="text-sm">{amount}</p>
-            </ProjectSideGroup>
-          ) : null}
-          {categories.length > 0 ? (
-            <ProjectSideGroup label={t('categoryLabel')}>
-              <ul className="flex flex-wrap gap-1">
-                {categories.map((category) => (
-                  <li key={category}>
-                    <Badge variant="secondary">
-                      <bdi>{category}</bdi>
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            </ProjectSideGroup>
-          ) : null}
-          {websiteUrl && website ? (
-            <ProjectSideGroup label={t('linkLabel')}>
-              <p className="flex items-start gap-2 text-sm">
-                <LuLink aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <a
-                  href={websiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-w-0 break-all text-primary underline underline-offset-4"
-                >
-                  <bdi>{website}</bdi>
-                </a>
-              </p>
-            </ProjectSideGroup>
-          ) : null}
-        </CardContent>
-      </Card>
+      <ProjectSideCard>
+        {hasContent ? null : (
+          <p className="text-sm text-muted-foreground">{t('aboutEmpty')}</p>
+        )}
+        {trimmedDescription ? (
+          <ProjectSideGroup label={tRoot('Description')}>
+            <ProjectDescription text={trimmedDescription} />
+          </ProjectSideGroup>
+        ) : null}
+        {amount !== undefined ? (
+          <ProjectSideGroup label={tRoot('Amount')}>
+            <p className="text-sm">{amount}</p>
+          </ProjectSideGroup>
+        ) : null}
+        {categories.length > 0 ? (
+          <ProjectSideGroup label={t('categoryLabel')}>
+            <ul className="flex flex-wrap gap-1">
+              {categories.map((category) => (
+                <li key={category}>
+                  <Badge variant="secondary">
+                    <bdi>{category}</bdi>
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </ProjectSideGroup>
+        ) : null}
+        {websiteUrl && website ? (
+          <ProjectSideGroup label={t('linkLabel')}>
+            <p className="flex items-start gap-2 text-sm">
+              <LuLink aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <a
+                href={websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 break-all text-primary underline underline-offset-4"
+              >
+                <bdi>{website}</bdi>
+              </a>
+            </p>
+          </ProjectSideGroup>
+        ) : null}
+      </ProjectSideCard>
     </ProjectSideSection>
   );
 };

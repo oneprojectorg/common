@@ -1,34 +1,30 @@
 import { formatDate } from '@/utils/formatting';
-import { Card, CardContent } from '@op/sense/Card';
-import { StatusDot, type StatusDotIntent } from '@op/sense/StatusDot';
-import { toast } from '@op/sense/Toast';
+import { StatusDot } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
 import { LuCheck, LuClock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProjectSideAction, ProjectSideSection } from './ProjectSideSection';
-
-type ProjectStatusKind = 'not-started' | 'active' | 'done' | 'dropped';
+import {
+  ProjectSideAction,
+  ProjectSideCard,
+  ProjectSideSection,
+} from './ProjectSideSection';
+import {
+  PROJECT_STATUS_INTENTS,
+  PROJECT_STATUS_LABEL_KEYS,
+  type ProjectStatus,
+} from './projectStatus';
+import { useNotBuiltYet } from './useNotBuiltYet';
 
 type ProjectPhaseState = 'done' | 'current' | 'ahead';
 
 interface ProjectPhase {
-  id: string;
-  label: string;
+  id: ProjectStatus;
   state: ProjectPhaseState;
   /** When the project reached the phase. Not shown for a phase ahead. */
   reachedAt?: string;
-}
-
-interface ProjectStatus {
-  label: string;
-  kind: ProjectStatusKind;
-  /** When the status was set. Omit when it is not known. */
-  setAt?: string;
-  /** Why the status was set. Omit for none. */
-  reason?: string;
 }
 
 /**
@@ -37,19 +33,25 @@ interface ProjectStatus {
  */
 export const ProjectStatusCard = ({
   status,
+  setAt,
+  reason,
   phases,
   nextUpdate,
   canSetCadence,
 }: {
   status: ProjectStatus;
+  /** When the status was set. Omit when it is not known. */
+  setAt?: string;
+  /** Why the status was set. Omit for none. */
+  reason?: string;
   phases: Array<ProjectPhase>;
   /** The next-update line, for example "No set cadence". Omit for none. */
   nextUpdate?: string;
   canSetCadence: boolean;
 }) => {
   const t = useTranslations('projects.page');
-  const tProjects = useTranslations('projects');
   const locale = useLocale();
+  const showNotBuiltYet = useNotBuiltYet();
 
   return (
     <ProjectSideSection
@@ -59,61 +61,52 @@ export const ProjectStatusCard = ({
           <ProjectSideAction
             icon={<LuClock aria-hidden />}
             label={t('setCadenceAction')}
-            onClick={() => toast(tProjects('notBuiltYet'))}
+            onClick={() => showNotBuiltYet('page_set_cadence')}
           />
         ) : null
       }
     >
-      <Card size="sm">
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <StatusDot
-                intent={STATUS_INTENT[status.kind]}
-                size="md"
-                className="text-label"
-              >
-                <bdi>{status.label}</bdi>
-              </StatusDot>
-              {status.setAt ? (
-                <span className="text-sm text-muted-foreground">
-                  {formatDate(status.setAt, locale)}
-                </span>
-              ) : null}
-            </div>
-            {status.reason ? (
-              <p
-                dir="auto"
-                className="text-sm text-muted-foreground ltr:text-left rtl:text-right"
-              >
-                {status.reason}
-              </p>
+      <ProjectSideCard>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <StatusDot
+              intent={PROJECT_STATUS_INTENTS[status]}
+              size="md"
+              className="text-label"
+            >
+              {t(PROJECT_STATUS_LABEL_KEYS[status])}
+            </StatusDot>
+            {setAt ? (
+              <span className="text-sm text-muted-foreground">
+                {formatDate(setAt, locale)}
+              </span>
             ) : null}
           </div>
-
-          <ol aria-label={t('phasesLabel')} className="flex flex-col gap-2">
-            {phases.map((phase) => (
-              <ProjectPhaseStep key={phase.id} phase={phase} locale={locale} />
-            ))}
-          </ol>
-
-          {nextUpdate ? (
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <LuClock aria-hidden className="size-4" />
-              {nextUpdate}
+          {reason ? (
+            <p
+              dir="auto"
+              className="text-sm text-muted-foreground ltr:text-left rtl:text-right"
+            >
+              {reason}
             </p>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+
+        <ol aria-label={t('phasesLabel')} className="flex flex-col gap-2">
+          {phases.map((phase) => (
+            <ProjectPhaseStep key={phase.id} phase={phase} locale={locale} />
+          ))}
+        </ol>
+
+        {nextUpdate ? (
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <LuClock aria-hidden className="size-4" />
+            {nextUpdate}
+          </p>
+        ) : null}
+      </ProjectSideCard>
     </ProjectSideSection>
   );
-};
-
-const STATUS_INTENT: Record<ProjectStatusKind, StatusDotIntent> = {
-  'not-started': 'neutral',
-  active: 'warning',
-  done: 'success',
-  dropped: 'danger',
 };
 
 const ProjectPhaseStep = ({
@@ -138,7 +131,7 @@ const ProjectPhaseStep = ({
           phase.state === 'ahead' ? 'text-muted-foreground' : 'text-foreground',
         )}
       >
-        <bdi>{phase.label}</bdi>
+        {t(PROJECT_STATUS_LABEL_KEYS[phase.id])}
         {isCurrent ? (
           <span className="text-muted-foreground">
             {' · '}

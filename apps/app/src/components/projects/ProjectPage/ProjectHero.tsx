@@ -50,17 +50,22 @@ export const ProjectHero = ({
             sizes="100vw"
             className="-z-10 object-cover"
           />
-          <div aria-hidden className="absolute inset-0 -z-10 bg-hero/50" />
+          {/* Darker at the bottom, where the text is: white text keeps at
+              least 4.5:1 also over a white photo. */}
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-linear-to-b from-hero/40 to-hero/80"
+          />
         </>
       ) : null}
 
-      <ProfileColumn className="flex flex-col gap-4 py-8 md:flex-row md:items-end md:justify-between md:py-12">
-        <div className="flex min-w-0 flex-col gap-2">
+      <ProfileColumn className="flex min-h-55 flex-col gap-4 pt-12 pb-7 md:flex-row md:justify-between">
+        <div className="flex min-w-0 grow flex-col justify-end gap-2">
           <p className="flex items-center gap-1.5 text-sm">
             <LuFolder aria-hidden className="size-4" />
             {t('kindLabel')}
           </p>
-          <Header1 className="text-headline">{project.name}</Header1>
+          <Header1>{project.name}</Header1>
           {meta.length > 0 ? (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               {meta.map((item, index) => (
@@ -72,7 +77,7 @@ export const ProjectHero = ({
             </div>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 items-start gap-2">{actions}</div>
       </ProfileColumn>
     </section>
   );

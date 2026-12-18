@@ -2834,6 +2834,7 @@
       "statusNotStarted": "Nem kezdődött el",
       "statusInProgress": "Folyamatban",
       "statusComplete": "Befejezve",
+      "statusDropped": "Elvetve",
       "noSetCadence": "Nincs beállított gyakoriság",
       "locationHeading": "Helyszín",
       "locationEmpty": "Még nincs helyszín. Add meg, hol folyik a munka, és ez az oldal térképen mutatja.",

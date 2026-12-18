@@ -8,7 +8,7 @@ import { Header2 } from '@op/sense/Header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useLocale } from 'next-intl';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
-import { Suspense } from 'react';
+import { Suspense, useId } from 'react';
 import { LuFolder, LuMapPin } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -114,8 +114,8 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
         }
       />
       <Tabs value={tab} onValueChange={handleTabChange}>
-        <div className="border-b">
-          <ProfileColumn>
+        <ProfileColumn className="mt-8">
+          <div className="border-b">
             <TabsList variant="line">
               <TabsTrigger value={'overview' satisfies ProjectTab}>
                 {t('overviewTab')}
@@ -125,9 +125,9 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
                 <ProjectFollowerCountBadge profileId={project.profileId} />
               </TabsTrigger>
             </TabsList>
-          </ProfileColumn>
-        </div>
-        <ProfileColumn className="py-6">
+          </div>
+        </ProfileColumn>
+        <ProfileColumn className="pt-8 pb-12">
           <TabsContent value={'overview' satisfies ProjectTab}>
             <ProjectOverview project={project} />
           </TabsContent>
@@ -146,6 +146,7 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
 const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
   const t = useTranslations('projects.page');
   const locale = useLocale();
+  const updatesHeadingId = useId();
   const canUpdate = project.access.update;
   const createdAt = project.createdAt ?? undefined;
 
@@ -169,33 +170,25 @@ const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
   });
 
   return (
-    <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+    <div className="flex flex-col gap-12 lg:flex-row lg:items-start">
       <section
-        aria-labelledby="project-updates-heading"
+        aria-labelledby={updatesHeadingId}
         className="flex min-w-0 flex-1 flex-col gap-4"
       >
-        <Header2 id="project-updates-heading" className="text-title">
+        <Header2 id={updatesHeadingId} className="text-title font-normal">
           {t('updatesHeading')}
         </Header2>
         <ProjectUpdates profileId={project.profileId} canPost={canUpdate} />
       </section>
 
-      <aside className="flex flex-col gap-6 lg:w-80 lg:shrink-0">
+      <aside className="flex flex-col gap-10 lg:w-104 lg:shrink-0">
         <ProjectStatusCard
-          status={{
-            label: t('statusNotStarted'),
-            kind: 'not-started',
-            setAt: createdAt,
-          }}
+          status="notStarted"
+          setAt={createdAt}
           phases={[
-            {
-              id: 'not-started',
-              label: t('statusNotStarted'),
-              state: 'current',
-              reachedAt: createdAt,
-            },
-            { id: 'in-progress', label: t('statusInProgress'), state: 'ahead' },
-            { id: 'complete', label: t('statusComplete'), state: 'ahead' },
+            { id: 'notStarted', state: 'current', reachedAt: createdAt },
+            { id: 'inProgress', state: 'ahead' },
+            { id: 'complete', state: 'ahead' },
           ]}
           nextUpdate={canUpdate ? t('noSetCadence') : undefined}
           canSetCadence={canUpdate}

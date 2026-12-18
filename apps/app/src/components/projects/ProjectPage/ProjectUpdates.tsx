@@ -6,6 +6,7 @@ import { useTranslations } from '@/lib/i18n';
 /**
  * The body of the Updates column. It shows the empty state until the updates
  * feed and its composer exist.
+ * Its props are the slot for the updates PR, which adds the feed and the composer.
  */
 export const ProjectUpdates = (_props: {
   /** The project's profile, which the updates feed reads. */
