@@ -289,6 +289,7 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     const orgMember = await testData.createMemberUser({
       organization: { id: setup.organization.id },
     });
+    await setAnonymousParticipation(instance.id);
     await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
       user: orgMember.user,
