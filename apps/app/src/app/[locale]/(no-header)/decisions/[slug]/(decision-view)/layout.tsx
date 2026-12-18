@@ -90,7 +90,10 @@ const DecisionViewLayout = async ({
         </DecisionViewChrome>
       </HydrationBoundary>
       <Suspense fallback={null}>
-        <ResumePendingEngagement canEngage={canEngageWithProposals(access)} />
+        <ResumePendingEngagement
+          canEngage={canEngageWithProposals(access)}
+          processInstanceId={instanceId}
+        />
       </Suspense>
     </DecisionOverlays>
   );

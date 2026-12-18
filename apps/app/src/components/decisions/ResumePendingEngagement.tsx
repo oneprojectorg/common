@@ -4,6 +4,7 @@ import { useRelationshipMutations } from '@/hooks/useRelationshipMutations';
 import { useUser } from '@/utils/UserProvider';
 import { isJoinEligible } from '@/utils/isJoinEligible';
 import { userCanInteract } from '@/utils/userCanInteract';
+import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { toast } from '@op/sense/Toast';
 import { usePathname } from 'next/navigation';
 import { useQueryState } from 'nuqs';
@@ -24,8 +25,10 @@ import {
 
 export const ResumePendingEngagement = ({
   canEngage,
+  processInstanceId,
 }: {
   canEngage: boolean;
+  processInstanceId: string;
 }) => {
   const t = useTranslations('decisions');
   const posthog = usePostHog();
@@ -83,12 +86,18 @@ export const ResumePendingEngagement = ({
     }
     const isLike = pending.action === 'like';
     const report = (outcome: 'applied' | 'failed') =>
-      posthog?.capture('pending_engagement_replayed', {
-        action: pending.action,
-        outcome,
-        proposal_profile_id: pending.profileId,
-        phase_id: pending.phaseId,
-      });
+      posthog?.capture(
+        'pending_engagement_replayed',
+        getDecisionCommonProperties({
+          decisionInstanceId: processInstanceId,
+          additionalProps: {
+            action: pending.action,
+            outcome,
+            proposal_profile_id: pending.profileId,
+            phase_id: pending.phaseId,
+          },
+        }),
+      );
     void runResumeStep({
       step,
       write: isLike ? handleLike : handleFollow,
