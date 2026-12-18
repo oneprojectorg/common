@@ -27,6 +27,7 @@ const ALL_DECISIONS = [
   },
 ];
 let decisions = ALL_DECISIONS;
+const firstProcess = { isEligible: true };
 
 const listDecisionProfiles = ({
   status,
@@ -46,6 +47,7 @@ const listDecisionProfiles = ({
 const suspenseQueries = {
   decision: {
     listDecisionProfiles,
+    getFirstProcessPrompt: () => ({ isEligible: firstProcess.isEligible }),
   },
 };
 
@@ -97,6 +99,7 @@ describe('AllDecisions', () => {
   afterEach(() => {
     cleanup();
     decisions = ALL_DECISIONS;
+    firstProcess.isEligible = true;
   });
 
   it('shows an invited admin the draft they did not create in Drafts', () => {
@@ -143,5 +146,16 @@ describe('AllDecisions', () => {
     renderAllDecisions('drafts');
 
     expect(screen.getByText('Create a process card')).toBeTruthy();
+  });
+
+  it('hides the create card from someone who has run a process before', () => {
+    decisions = ALL_DECISIONS.filter(({ status }) => status !== 'draft');
+    firstProcess.isEligible = false;
+    renderAllDecisions('drafts');
+
+    expect(screen.queryByText('Create a process card')).toBeNull();
+    expect(
+      screen.queryByRole('tab', { name: en.decisions.draftsFilter }),
+    ).toBeNull();
   });
 });

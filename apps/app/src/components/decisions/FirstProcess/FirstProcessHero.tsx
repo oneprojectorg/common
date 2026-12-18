@@ -34,7 +34,7 @@ export function FirstProcessHero() {
 }
 
 export function useShowsFirstProcessHero() {
-  const [[drafts, active, invites]] = trpc.useSuspenseQueries((q) => [
+  const [[drafts, active, invites, prompt]] = trpc.useSuspenseQueries((q) => [
     q.decision.listDecisionProfiles({
       limit: 1,
       status: [ProcessStatus.DRAFT],
@@ -48,12 +48,14 @@ export function useShowsFirstProcessHero() {
       entityType: EntityType.DECISION,
       pending: true,
     }),
+    q.decision.getFirstProcessPrompt(),
   ]);
 
   return (
     drafts.items.length === 0 &&
     active.items.length === 0 &&
-    invites.length === 0
+    invites.length === 0 &&
+    prompt.isEligible
   );
 }
 
