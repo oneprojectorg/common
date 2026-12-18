@@ -1,0 +1,58 @@
+import { z } from 'zod';
+
+import { paginationInput } from '../../utils/pagination';
+import { locationValueSchema } from '../decision/proposalDataSchema';
+import { httpUrlSchema } from '../resources/constants';
+
+/** `profiles.name` is `varchar(256)`. */
+export const PROJECT_NAME_MAX_LENGTH = 256;
+/** `profiles.bio` is `text`; this cap keeps one description to a page. */
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 5000;
+/** `profiles.website` is `varchar(255)`. */
+export const PROJECT_WEBSITE_MAX_LENGTH = 255;
+
+const projectNameSchema = z.string().trim().min(1).max(PROJECT_NAME_MAX_LENGTH);
+
+const projectDescriptionSchema = z
+  .string()
+  .trim()
+  .max(PROJECT_DESCRIPTION_MAX_LENGTH);
+
+const projectWebsiteSchema = z
+  .string()
+  .trim()
+  .max(PROJECT_WEBSITE_MAX_LENGTH)
+  .pipe(httpUrlSchema);
+
+export const createProjectInputSchema = z.object({
+  name: projectNameSchema,
+  description: projectDescriptionSchema.optional(),
+  website: projectWebsiteSchema.optional(),
+  location: locationValueSchema,
+});
+
+export type CreateProjectInput = z.infer<typeof createProjectInputSchema>;
+
+/** An absent field keeps its stored value; `null` clears it. */
+export const updateProjectInputSchema = z.object({
+  projectId: z.uuid(),
+  name: projectNameSchema.optional(),
+  description: projectDescriptionSchema.nullable().optional(),
+  website: projectWebsiteSchema.nullable().optional(),
+  location: locationValueSchema,
+});
+
+export type UpdateProjectInput = z.infer<typeof updateProjectInputSchema>;
+
+export const getProjectInputSchema = z.object({
+  slug: z.string().min(1),
+});
+
+export const projectRefInputSchema = z.object({
+  projectId: z.uuid(),
+});
+
+/** Filters (process, organization, status) are added as optional fields. */
+export const listProjectsInputSchema = paginationInput('md');
+
+export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;

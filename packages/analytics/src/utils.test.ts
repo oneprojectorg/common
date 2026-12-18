@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   flushAnalytics,
   trackImageUpload,
+  trackProjectCreated,
+  trackProjectDeleted,
   trackRelationshipAdded,
   trackUserPost,
 } from './utils';
@@ -190,5 +192,48 @@ describe('flushAnalytics', () => {
     flush.mockRejectedValue(new Error('PostHog unavailable'));
 
     await expect(flushAnalytics()).rejects.toThrow('PostHog unavailable');
+  });
+});
+
+describe('project events', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it('reports a created project with ids and booleans only', async () => {
+    await trackProjectCreated({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      processInstanceId: 'instance-1',
+      hasLocation: true,
+      hasWebsite: false,
+    });
+
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_created',
+      properties: {
+        project_id: 'project-1',
+        profile_id: 'profile-1',
+        process_instance_id: 'instance-1',
+        has_location: true,
+        has_website: false,
+      },
+    });
+  });
+
+  it('reports a deleted project with its ids', async () => {
+    await trackProjectDeleted({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+    });
+
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_deleted',
+      properties: { project_id: 'project-1', profile_id: 'profile-1' },
+    });
   });
 });

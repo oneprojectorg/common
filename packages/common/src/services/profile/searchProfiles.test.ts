@@ -39,4 +39,40 @@ describe.concurrent('searchProfiles', () => {
     expect(ids).toContain(org.id);
     expect(ids).not.toContain(phase.id);
   });
+
+  it('returns a project profile only to a caller that asks for projects', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+
+    // The org proves the word is searchable.
+    const word = `projectsearch${randomUUID().replace(/[^a-f]/g, '')}`;
+    const [{ profile: org }, { profile: project }] = await Promise.all([
+      testData.createProfile({
+        type: EntityType.ORG,
+        profileName: word,
+        users: { admin: 0 },
+      }),
+      testData.createProfile({
+        type: EntityType.PROJECT,
+        profileName: word,
+        users: { admin: 0 },
+      }),
+    ]);
+
+    const [withoutProjects, withProjects] = await Promise.all([
+      searchProfiles({ query: word, types: [EntityType.ORG] }),
+      searchProfiles({
+        query: word,
+        types: [EntityType.ORG, EntityType.PROJECT],
+      }),
+    ]);
+
+    const idsOf = (groups: typeof withoutProjects) =>
+      groups.flatMap((group) => group.results.map((result) => result.id));
+    expect(idsOf(withoutProjects)).toContain(org.id);
+    expect(idsOf(withoutProjects)).not.toContain(project.id);
+    expect(idsOf(withProjects)).toContain(project.id);
+  });
 });

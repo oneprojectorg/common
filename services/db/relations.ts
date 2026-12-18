@@ -371,6 +371,28 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.profiles.id,
       to: r.profilesLocations.profileId,
     }),
+    project: r.one.projects({
+      from: r.profiles.id,
+      to: r.projects.profileId,
+    }),
+  },
+
+  /**
+   * Project relations
+   *
+   * profileId is NOT NULL; processInstanceId is null for a project that
+   * started from scratch.
+   */
+  projects: {
+    profile: r.one.profiles({
+      from: r.projects.profileId,
+      to: r.profiles.id,
+      optional: false,
+    }),
+    processInstance: r.one.processInstances({
+      from: r.projects.processInstanceId,
+      to: r.processInstances.id,
+    }),
   },
 
   /**

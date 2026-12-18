@@ -7,11 +7,15 @@ import {
   trackProposalCommented as trackProposalCommentedOriginal,
   trackProposalFollowed as trackProposalFollowedOriginal,
   trackProposalLiked as trackProposalLikedOriginal,
+  trackProjectCreated as trackProjectCreatedOriginal,
+  trackProjectDeleted as trackProjectDeletedOriginal,
+  trackProjectUpdated as trackProjectUpdatedOriginal,
   trackProposalSubmitted as trackProposalSubmittedOriginal,
   trackRelationshipAccepted as trackRelationshipAcceptedOriginal,
   trackRelationshipAdded as trackRelationshipAddedOriginal,
   trackUserPost as trackUserPostOriginal,
 } from '@op/analytics';
+import type { Project } from '@op/common';
 
 /**
  * Analytics utilities that auto-inject `user.id`. Accepts any ctx with a
@@ -179,3 +183,55 @@ export const trackEvent = (
 ) => {
   return trackEventWithContext(ctx.user.id, event, properties);
 };
+
+const getProjectEventParams = (project: Project) => ({
+  projectId: project.id,
+  profileId: project.profileId,
+  processInstanceId: project.processInstanceId ?? undefined,
+  hasLocation: project.location !== null,
+  hasWebsite: project.website !== null,
+});
+
+/**
+ * Track a project creation with automatic context injection
+ */
+export const trackProjectCreated = ({
+  ctx,
+  project,
+}: {
+  ctx: AnalyticsContext;
+  project: Project;
+}) =>
+  trackProjectCreatedOriginal({
+    userId: ctx.user.id,
+    ...getProjectEventParams(project),
+  });
+
+/**
+ * Track a project update with automatic context injection
+ */
+export const trackProjectUpdated = ({
+  ctx,
+  project,
+}: {
+  ctx: AnalyticsContext;
+  project: Project;
+}) =>
+  trackProjectUpdatedOriginal({
+    userId: ctx.user.id,
+    ...getProjectEventParams(project),
+  });
+
+/**
+ * Track a project deletion with automatic context injection
+ */
+export const trackProjectDeleted = ({
+  ctx,
+  projectId,
+  profileId,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+}) =>
+  trackProjectDeletedOriginal({ userId: ctx.user.id, projectId, profileId });

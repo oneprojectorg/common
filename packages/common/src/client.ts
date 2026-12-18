@@ -430,6 +430,20 @@ export {
   type AllowedUploadMimeType,
 } from './utils/storage';
 
+export {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_NAME_MAX_LENGTH,
+  PROJECT_WEBSITE_MAX_LENGTH,
+  createProjectInputSchema,
+  getProjectInputSchema,
+  listProjectsInputSchema,
+  projectRefInputSchema,
+  updateProjectInputSchema,
+  type CreateProjectInput,
+  type ListProjectsInput,
+  type UpdateProjectInput,
+} from './services/projects/schemas';
+
 // Resource constants (no server dependencies)
 export {
   MAX_RESOURCE_FILE_SIZE,

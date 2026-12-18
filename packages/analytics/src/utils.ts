@@ -765,3 +765,71 @@ export async function trackOrganizationSetupComplete({
     source,
   });
 }
+
+type ProjectEventParams = {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  /** The process the project came from. Omit for a project from scratch. */
+  processInstanceId?: string;
+  hasLocation: boolean;
+  hasWebsite: boolean;
+};
+
+const getProjectEventProperties = ({
+  projectId,
+  profileId,
+  processInstanceId,
+  hasLocation,
+  hasWebsite,
+}: ProjectEventParams) => ({
+  project_id: projectId,
+  profile_id: profileId,
+  process_instance_id: processInstanceId,
+  has_location: hasLocation,
+  has_website: hasWebsite,
+});
+
+/**
+ * Track when a user creates a project
+ */
+export async function trackProjectCreated(
+  params: ProjectEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_created',
+    getProjectEventProperties(params),
+  );
+}
+
+/**
+ * Track when a user updates a project
+ */
+export async function trackProjectUpdated(
+  params: ProjectEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_updated',
+    getProjectEventProperties(params),
+  );
+}
+
+/**
+ * Track when a user deletes a project
+ */
+export async function trackProjectDeleted({
+  userId,
+  projectId,
+  profileId,
+}: {
+  userId: string;
+  projectId: string;
+  profileId: string;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_deleted', {
+    project_id: projectId,
+    profile_id: profileId,
+  });
+}

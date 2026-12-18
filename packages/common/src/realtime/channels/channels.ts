@@ -133,6 +133,18 @@ export const Channels = {
   /** Per-run, like {@link Channels.proposalExport}. */
   personalDataExport: (exportId: string) =>
     `personalDataExport:${exportId}` as const,
+
+  /**
+   * Channel for one project. Subscribed to by projects.get, broadcast to by
+   * projects.update and projects.delete.
+   */
+  project: (projectId: string) => `project:${projectId}` as const,
+
+  /**
+   * Channel for the list of every project. Subscribed to by projects.list,
+   * broadcast to by projects.create, projects.update and projects.delete.
+   */
+  projects: () => 'projects' as const,
 } as const;
 
 export type GlobalChannel = ReturnType<typeof Channels.global>;
@@ -185,6 +197,8 @@ export type ProposalExportChannel = ReturnType<typeof Channels.proposalExport>;
 export type PersonalDataExportChannel = ReturnType<
   typeof Channels.personalDataExport
 >;
+export type ProjectChannel = ReturnType<typeof Channels.project>;
+export type ProjectsChannel = ReturnType<typeof Channels.projects>;
 
 /**
  * Union of all valid channel types
@@ -211,4 +225,6 @@ export type ChannelName =
   | ProfileMembersChannel
   | ProfileCustomFormsChannel
   | ProposalExportChannel
-  | PersonalDataExportChannel;
+  | PersonalDataExportChannel
+  | ProjectChannel
+  | ProjectsChannel;
