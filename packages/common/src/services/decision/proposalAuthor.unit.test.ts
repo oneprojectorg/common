@@ -37,6 +37,20 @@ describe('encodeProposalAuthor anonymity', () => {
     expect(isAnonymous([claimed('u1')], new Map([['u2', 483]]))).toBe(false);
   });
 
+  it('treats a legacy user profile as a person', () => {
+    expect(
+      encodeProposalAuthor(
+        {
+          id: 'profile-1',
+          name: 'Ada',
+          type: 'user',
+          profileUsers: [claimed('u1')],
+        },
+        new Map([['u1', 483]]),
+      ).isAnonymous,
+    ).toBe(true);
+  });
+
   it('is false when the join returned no rows or data is missing', () => {
     expect(isAnonymous([], new Map())).toBe(false);
     expect(isAnonymous(null, new Map())).toBe(false);

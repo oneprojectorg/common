@@ -1,3 +1,5 @@
+import { EntityType } from '@op/db/schema';
+
 import { toPseudonymousProfile } from './pseudonymousProfileId';
 
 /**
@@ -88,7 +90,7 @@ export function encodeProposalAuthor<
   },
 >(row: T, pseudonyms: AuthorPseudonymIndex) {
   const { profileUsers, ...author } = row;
-  const isPerson = author.type === 'individual';
+  const isPerson = author.type !== EntityType.ORG;
   const participantNumber = isPerson
     ? getAuthorParticipantNumber(profileUsers, pseudonyms)
     : null;
