@@ -1,9 +1,7 @@
 'use client';
 
-import {
-  canEngageWithProposals,
-  useProposalEngagement,
-} from '@/hooks/useProposalEngagement';
+import { useProposalEngagement } from '@/hooks/useProposalEngagement';
+import { canEngageWithProposals } from '@/utils/canEngageWithProposals';
 import type { ProposalSelection } from '@op/common/client';
 import type { ReactNode } from 'react';
 

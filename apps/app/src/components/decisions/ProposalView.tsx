@@ -1,7 +1,7 @@
 'use client';
 
-import { canEngageWithProposals } from '@/hooks/useProposalEngagement';
 import { useTrackPageView } from '@/hooks/useTrackPageView';
+import { canEngageWithProposals } from '@/utils/canEngageWithProposals';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { Proposal, ProposalSelection } from '@op/common/client';
 import { SplitPane } from '@op/sense/SplitPane';

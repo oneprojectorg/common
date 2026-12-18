@@ -315,7 +315,7 @@ export function useRelationshipMutations({
         });
       },
       onReconcileError: (error) => {
-        logger.warn('Relationship refetch failed after a write', {
+        logger.error('Relationship refetch failed after a write', {
           error,
           context: `useRelationshipMutations.${relationshipType}`,
         });
