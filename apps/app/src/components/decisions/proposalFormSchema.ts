@@ -703,7 +703,7 @@ export function setFieldRequired(
     : next;
 }
 
-/** The questions of another form that `appendFormQuestions` adds: all but a budget, category or location this form already has. */
+/** All but a budget, category or location this form already has. */
 export function getQuestionsToAdd(
   formSchema: FormJsonSchema,
   source: FormJsonSchema,

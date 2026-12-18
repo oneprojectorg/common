@@ -36,7 +36,6 @@ interface SourcesStatus {
   isVisible: boolean;
 }
 
-/** Adds the questions of a submission form the admin built for another process. */
 export function PhaseFormQuestionsDialog({
   processInstanceId,
   form,

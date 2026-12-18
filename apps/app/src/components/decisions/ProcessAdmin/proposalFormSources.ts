@@ -2,7 +2,6 @@ import { collectsProposals } from '@op/common/client';
 
 type PhaseWithRules = Parameters<typeof collectsProposals>[0];
 
-/** The parts of a listed decision that say which of its phases take submissions. */
 export interface ProposalFormSourceDecision {
   name: string;
   processInstance: {
@@ -21,10 +20,7 @@ export interface ProposalFormSource {
   phaseName: string;
 }
 
-/**
- * Every phase of another process whose submission form an admin could copy
- * questions from. Processes the user doesn't manage are left out.
- */
+/** Phases that take submissions, in other processes the user manages. */
 export function getProposalFormSources({
   decisions,
   currentProcessInstanceId,
