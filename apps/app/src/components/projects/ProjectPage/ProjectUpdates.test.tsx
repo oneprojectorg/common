@@ -1,0 +1,42 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../lib/i18n/dictionaries/en.json';
+import { ProjectUpdates } from './ProjectUpdates';
+
+vi.mock('./updates/ProjectUpdateComposer', () => ({
+  ProjectUpdateComposer: () => <form aria-label="Composer" />,
+}));
+
+vi.mock('./updates/ProjectUpdatesFeed', () => ({
+  ProjectUpdatesFeedSuspense: () => <ul aria-label="Timeline" />,
+}));
+
+vi.mock('@/components/PostFeed', () => ({ PostFeedSkeleton: () => null }));
+
+const renderUpdates = (canPost: boolean) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <ProjectUpdates profileId="project-profile" canPost={canPost} />
+    </NextIntlClientProvider>,
+  );
+
+describe('ProjectUpdates', () => {
+  afterEach(cleanup);
+
+  it('shows the composer to a person who can post', () => {
+    renderUpdates(true);
+
+    expect(screen.getByRole('form', { name: 'Composer' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Timeline' })).toBeTruthy();
+  });
+
+  it('shows only the timeline to a participant', () => {
+    renderUpdates(false);
+
+    expect(screen.queryByRole('form', { name: 'Composer' })).toBeNull();
+    expect(screen.getByRole('list', { name: 'Timeline' })).toBeTruthy();
+  });
+});

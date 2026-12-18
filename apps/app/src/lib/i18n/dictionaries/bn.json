@@ -2830,7 +2830,6 @@
       "followersTab": "অনুসরণকারী",
       "followersNote": "অনুসরণকারীরা প্রতিটি আপডেট পান।",
       "updatesHeading": "আপডেট",
-      "updatesEmpty": "এখানে এখনও কিছু নেই",
       "statusHeading": "অবস্থা",
       "setCadenceAction": "সময়সূচি ঠিক করুন",
       "phasesLabel": "ধাপসমূহ",
@@ -2940,6 +2939,24 @@
       "removeError": "প্রকল্পটি সরানো হয়নি।",
       "savingStatus": "সংরক্ষণ হচ্ছে",
       "removingStatus": "সরানো হচ্ছে"
+    },
+    "updates": {
+      "composerPlaceholder": "একটি আপডেট পোস্ট করুন",
+      "composerLabel": "একটি আপডেট পোস্ট করুন",
+      "postAction": "পোস্ট করুন",
+      "emptyPostError": "প্রথমে এক বা দুই লাইন লিখুন।",
+      "postedTitle": "আপডেট পোস্ট হয়েছে",
+      "postedDescription": "এই প্রকল্প যাঁরা অনুসরণ করেন, সবাই এটি দেখবেন।",
+      "postError": "আপডেটটি পোস্ট হয়নি। আবার চেষ্টা করুন।",
+      "statusLabel": "পর্যায়",
+      "statusStayOption": "{phase}-এ থাকুক",
+      "statusMoveOption": "{phase}-এ নিন",
+      "statusHoldOption": "স্থগিত রাখুন",
+      "statusDropOption": "প্রকল্পটি বাদ দিন",
+      "createdEvent": "প্রকল্প তৈরি হয়েছে",
+      "loadError": "আপডেটগুলো লোড হয়নি।",
+      "loadMoreError": "আরও আপডেট লোড হয়নি।",
+      "loadingMore": "আরও আপডেট লোড হচ্ছে"
     }
   }
 }

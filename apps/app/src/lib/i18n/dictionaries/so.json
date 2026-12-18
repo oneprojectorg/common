@@ -2830,7 +2830,6 @@
       "followersTab": "Raacayaal",
       "followersNote": "Raacayaashu waxay helaan cusboonaysiin kasta.",
       "updatesHeading": "Cusboonaysiinno",
-      "updatesEmpty": "Weli halkan waxba ma jiraan",
       "statusHeading": "Xaalad",
       "setCadenceAction": "Deji inta jeer",
       "phasesLabel": "Wejiyada",
@@ -2940,6 +2939,24 @@
       "removeError": "Mashruuca lama saarin.",
       "savingStatus": "Waa la keydinayaa",
       "removingStatus": "Waa la saarayaa"
+    },
+    "updates": {
+      "composerPlaceholder": "Dhig warbixin cusub",
+      "composerLabel": "Dhig warbixin cusub",
+      "postAction": "Dhig",
+      "emptyPostError": "Marka hore qor hal ama laba sadar.",
+      "postedTitle": "Warbixinta waa la dhigay",
+      "postedDescription": "Qof kasta oo raacaya mashruucan ayaa arki doona.",
+      "postError": "Warbixinta lama dhigin. Mar kale isku day.",
+      "statusLabel": "Wejiga",
+      "statusStayOption": "Ku sii jir {phase}",
+      "statusMoveOption": "U gudub {phase}",
+      "statusHoldOption": "Hakad geli",
+      "statusDropOption": "Ka tag mashruuca",
+      "createdEvent": "Mashruuca waa la sameeyay",
+      "loadError": "Warbixinnada ma soo bixin.",
+      "loadMoreError": "Warbixinno kale ma soo bixin.",
+      "loadingMore": "Waxaa soo baxaya warbixinno kale"
     }
   }
 }

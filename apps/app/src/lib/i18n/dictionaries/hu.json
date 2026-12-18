@@ -2830,7 +2830,6 @@
       "followersTab": "Követők",
       "followersNote": "A követők minden frissítést megkapnak.",
       "updatesHeading": "Frissítések",
-      "updatesEmpty": "Itt még nincs semmi",
       "statusHeading": "Állapot",
       "setCadenceAction": "Gyakoriság beállítása",
       "phasesLabel": "Szakaszok",
@@ -2940,6 +2939,24 @@
       "removeError": "A projekt nem lett eltávolítva.",
       "savingStatus": "Mentés",
       "removingStatus": "Eltávolítás"
+    },
+    "updates": {
+      "composerPlaceholder": "Tegyél közzé egy hírt",
+      "composerLabel": "Hír közzététele",
+      "postAction": "Közzététel",
+      "emptyPostError": "Előbb írj egy-két sort.",
+      "postedTitle": "A hír megjelent",
+      "postedDescription": "A projekt minden követője látni fogja.",
+      "postError": "A hír nem jelent meg. Próbáld újra.",
+      "statusLabel": "Szakasz",
+      "statusStayOption": "Maradjon ebben: {phase}",
+      "statusMoveOption": "Áthelyezés ide: {phase}",
+      "statusHoldOption": "Szüneteltetés",
+      "statusDropOption": "A projekt elvetése",
+      "createdEvent": "A projekt létrejött",
+      "loadError": "A hírek nem töltődtek be.",
+      "loadMoreError": "A további hírek nem töltődtek be.",
+      "loadingMore": "További hírek betöltése"
     }
   }
 }

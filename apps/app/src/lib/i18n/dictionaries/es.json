@@ -2830,7 +2830,6 @@
       "followersTab": "Seguidores",
       "followersNote": "Los seguidores reciben cada actualización.",
       "updatesHeading": "Actualizaciones",
-      "updatesEmpty": "Todavía no hay nada aquí",
       "statusHeading": "Estado",
       "setCadenceAction": "Definir frecuencia",
       "phasesLabel": "Fases",
@@ -2940,6 +2939,24 @@
       "removeError": "El proyecto no se eliminó.",
       "savingStatus": "Guardando",
       "removingStatus": "Eliminando"
+    },
+    "updates": {
+      "composerPlaceholder": "Publica una novedad",
+      "composerLabel": "Publicar una novedad",
+      "postAction": "Publicar",
+      "emptyPostError": "Escribe primero una o dos líneas.",
+      "postedTitle": "Novedad publicada",
+      "postedDescription": "Todas las personas que siguen este proyecto la verán.",
+      "postError": "La novedad no se publicó. Inténtalo de nuevo.",
+      "statusLabel": "Fase",
+      "statusStayOption": "Seguir en {phase}",
+      "statusMoveOption": "Pasar a {phase}",
+      "statusHoldOption": "Poner en pausa",
+      "statusDropOption": "Abandonar el proyecto",
+      "createdEvent": "Proyecto creado",
+      "loadError": "Las novedades no se cargaron.",
+      "loadMoreError": "No se cargaron más novedades.",
+      "loadingMore": "Cargando más novedades"
     }
   }
 }

@@ -78,10 +78,21 @@ const PostDisplayName = ({
   return <bdi>{displayName}</bdi>;
 };
 
-const PostTimestamp = ({ createdAt }: { createdAt: Date | string }) => {
+const PostTimestamp = ({
+  createdAt,
+  suffix,
+}: {
+  createdAt: Date | string;
+  suffix?: ReactNode;
+}) => {
   const relativeTime = useRelativeTime(createdAt);
 
-  return <span className="text-sm text-muted-foreground">{relativeTime}</span>;
+  return (
+    <span className="text-sm text-muted-foreground">
+      {relativeTime}
+      {suffix}
+    </span>
+  );
 };
 
 const PostContent = ({ content }: { content?: string }) => {
@@ -430,6 +441,8 @@ export const PostItem = ({
   className,
   avatarClassName,
   stacked = false,
+  nameSuffix,
+  timestampSuffix,
 }: {
   post: Post;
   organization: Organization | null;
@@ -442,6 +455,10 @@ export const PostItem = ({
   className?: string;
   avatarClassName?: string;
   stacked?: boolean;
+  /** Rendered after the author's name, for example " moved this to Done". Omit for none. */
+  nameSuffix?: ReactNode;
+  /** Rendered after the time, for example " · In progress". Omit for none. */
+  timestampSuffix?: ReactNode;
 }) => {
   const { displayPost, handleLikeClick } = useOptimisticLike(post, onLikeClick);
 
@@ -477,9 +494,13 @@ export const PostItem = ({
                   displayName={displayName}
                   withLinks={withLinks}
                 />
+                {nameSuffix}
               </Header3>
               {post.createdAt ? (
-                <PostTimestamp createdAt={post.createdAt} />
+                <PostTimestamp
+                  createdAt={post.createdAt}
+                  suffix={timestampSuffix}
+                />
               ) : null}
             </div>
           </div>

@@ -1,31 +1,47 @@
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@op/sense/Empty';
-import { LuFolder } from 'react-icons/lu';
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-/**
- * The body of the Updates column. It shows the empty state until the updates
- * feed and its composer exist.
- * Its props are the slot for the updates PR, which adds the feed and the composer.
- */
-export const ProjectUpdates = (_props: {
+import { PostFeedSkeleton } from '@/components/PostFeed';
+
+import { ProjectUpdateComposer } from './updates/ProjectUpdateComposer';
+import { ProjectUpdatesFeedSuspense } from './updates/ProjectUpdatesFeed';
+
+/** The body of the Updates column: the composer and the timeline. */
+export const ProjectUpdates = ({
+  profileId,
+  canPost,
+  createdAt,
+}: {
   /** The project's profile, which the updates feed reads. */
   profileId: string;
   /** Whether the viewer can post an update. */
   canPost: boolean;
-}) => {
-  const t = useTranslations('projects.page');
+  /** When the project was created. Omit to show no created row. */
+  createdAt?: string;
+}) => (
+  <div className="flex flex-col gap-4">
+    {canPost ? <ProjectUpdateComposer profileId={profileId} /> : null}
+    <APIErrorBoundary
+      fallbacks={{ default: () => <ProjectUpdatesLoadError /> }}
+    >
+      <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
+        <ProjectUpdatesFeedSuspense
+          profileId={profileId}
+          createdAt={createdAt}
+        />
+      </Suspense>
+    </APIErrorBoundary>
+  </div>
+);
+
+const ProjectUpdatesLoadError = () => {
+  const t = useTranslations('projects.updates');
 
   return (
-    <Empty className="border p-6">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <LuFolder aria-hidden />
-        </EmptyMedia>
-        <EmptyTitle render={<h3 />} className="text-label">
-          {t('updatesEmpty')}
-        </EmptyTitle>
-      </EmptyHeader>
-    </Empty>
+    <p role="alert" className="text-sm text-muted-foreground">
+      {t('loadError')}
+    </p>
   );
 };

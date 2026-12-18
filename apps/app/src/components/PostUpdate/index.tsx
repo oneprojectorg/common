@@ -22,7 +22,7 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LuImage, LuX } from 'react-icons/lu';
 
@@ -31,6 +31,17 @@ import { useTranslations } from '@/lib/i18n';
 import { LinkPreview } from '@/components/LinkPreview';
 
 import { OrganizationAvatar } from '../OrganizationAvatar';
+
+interface PostUpdateOptions {
+  /** The accessible name of the text field. Omit to use the placeholder only. */
+  fieldLabel?: string;
+  /** The message an empty submit shows at the field. Omit to disable the submit button while the field is empty. */
+  emptyPostError?: string;
+  /** The toast text when the server rejects the post. Omit to show the server message. */
+  createErrorMessage?: string;
+  /** Controls shown in the bar after the media button. */
+  toolbarActions?: ReactNode;
+}
 
 const TextCounter = ({ text, max }: { text: string; max: number }) => {
   return (
@@ -57,6 +68,10 @@ const PostUpdateWithUser = ({
   proposalId,
   processInstanceId,
   characterLimit = 240,
+  fieldLabel,
+  emptyPostError,
+  createErrorMessage,
+  toolbarActions,
 }: {
   organization?: Organization | null;
   className?: string;
@@ -68,9 +83,12 @@ const PostUpdateWithUser = ({
   proposalId?: string; // If provided, this is a proposal comment
   processInstanceId?: string; // Process instance ID for proposal comments
   characterLimit?: number;
-}) => {
+} & PostUpdateOptions) => {
   const { user } = useUser();
   const [content, setContent] = useState('');
+  const [isEmptyPostErrorShown, setIsEmptyPostErrorShown] = useState(false);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const emptyPostErrorId = useId();
   const [detectedUrls, setDetectedUrls] = useState<string[]>([]);
   const [lastFailedPost, setLastFailedPost] = useState<{
     content: string;
@@ -290,7 +308,7 @@ const PostUpdateWithUser = ({
 
         toast.error(errorInfo.message + ' Use the retry button to try again.');
       } else {
-        toast.error(errorInfo.message);
+        toast.error(createErrorMessage ?? errorInfo.message);
       }
 
       logger.error('Failed to create post', {
@@ -547,11 +565,18 @@ const PostUpdateWithUser = ({
       }
 
       createPost.mutate(mutationData);
+      return;
+    }
+
+    if (emptyPostError) {
+      setIsEmptyPostErrorShown(true);
+      fieldRef.current?.focus();
     }
   };
 
   const handleContentChange = (value: string) => {
     setContent(value);
+    setIsEmptyPostErrorShown(false);
     const { urls } = detectLinks(value);
     setDetectedUrls(urls);
   };
@@ -596,6 +621,12 @@ const PostUpdateWithUser = ({
         </InputGroupAddon>
         <div className="flex min-w-0 flex-1 flex-col">
           <InputGroupTextarea
+            ref={fieldRef}
+            aria-label={fieldLabel}
+            aria-invalid={isEmptyPostErrorShown || undefined}
+            aria-describedby={
+              isEmptyPostErrorShown ? emptyPostErrorId : undefined
+            }
             rows={1}
             className="min-h-0 overflow-y-hidden ps-1 pt-1"
             placeholder={placeholder || t('composerPlaceholder')}
@@ -603,6 +634,15 @@ const PostUpdateWithUser = ({
             onChange={(e) => handleContentChange(e.target.value ?? '')}
             onKeyDown={handleKeyDown}
           />
+          {emptyPostError ? (
+            <p
+              id={emptyPostErrorId}
+              aria-live="polite"
+              className="ps-1 text-sm text-destructive"
+            >
+              {isEmptyPostErrorShown ? emptyPostError : null}
+            </p>
+          ) : null}
           {fileUpload.filePreviews?.length > 0 && (
             <div className="w-full px-3">
               {fileUpload.filePreviews.map((filePreview) => (
@@ -690,6 +730,7 @@ const PostUpdateWithUser = ({
             >
               <LuImage /> {t('mediaAction')}
             </InputGroupButton>
+            {toolbarActions}
             <div className="flex items-center gap-2">
               <TextCounter text={content} max={characterLimit} />
               {lastFailedPost && (
@@ -711,7 +752,8 @@ const PostUpdateWithUser = ({
                 size="md"
                 variant="default"
                 disabled={
-                  !(content.length > 0 || fileUpload.hasUploadedFiles()) ||
+                  (!emptyPostError &&
+                    !(content.length > 0 || fileUpload.hasUploadedFiles())) ||
                   content.length > characterLimit ||
                   !isOnline
                 }
@@ -739,6 +781,8 @@ export const PostUpdate = ({
   label,
   proposalId,
   processInstanceId,
+  characterLimit,
+  ...options
 }: {
   organization?: Organization;
   className?: string;
@@ -749,7 +793,9 @@ export const PostUpdate = ({
   label: ReactNode;
   proposalId?: string;
   processInstanceId?: string;
-}) => {
+  /** The most characters a post can hold. Omit for 1500 on a profile post and 240 otherwise. */
+  characterLimit?: number;
+} & PostUpdateOptions) => {
   const { user } = useUser();
   const currentProfileId = user?.currentProfileId;
 
@@ -766,7 +812,8 @@ export const PostUpdate = ({
         label={label}
         proposalId={proposalId}
         processInstanceId={processInstanceId}
-        characterLimit={1500}
+        characterLimit={characterLimit ?? 1500}
+        {...options}
       />
     );
   }
@@ -798,6 +845,8 @@ export const PostUpdate = ({
       placeholder={placeholder}
       onSuccess={onSuccess}
       label={label}
+      characterLimit={characterLimit}
+      {...options}
     />
   );
 };

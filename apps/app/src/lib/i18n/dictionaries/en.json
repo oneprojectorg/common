@@ -2830,7 +2830,6 @@
       "followersTab": "Followers",
       "followersNote": "Followers get each update.",
       "updatesHeading": "Updates",
-      "updatesEmpty": "Nothing here yet",
       "statusHeading": "Status",
       "setCadenceAction": "Set cadence",
       "phasesLabel": "Phases",
@@ -2940,6 +2939,24 @@
       "removeError": "The project was not removed.",
       "savingStatus": "Saving",
       "removingStatus": "Removing"
+    },
+    "updates": {
+      "composerPlaceholder": "Post an update",
+      "composerLabel": "Post an update",
+      "postAction": "Post",
+      "emptyPostError": "Write a line or two first.",
+      "postedTitle": "Update posted",
+      "postedDescription": "Everyone following this project will see it.",
+      "postError": "The update was not posted. Try again.",
+      "statusLabel": "Phase",
+      "statusStayOption": "Stay in {phase}",
+      "statusMoveOption": "Move to {phase}",
+      "statusHoldOption": "Put on hold",
+      "statusDropOption": "Drop the project",
+      "createdEvent": "Project created",
+      "loadError": "The updates did not load.",
+      "loadMoreError": "More updates did not load.",
+      "loadingMore": "Loading more updates"
     }
   }
 }

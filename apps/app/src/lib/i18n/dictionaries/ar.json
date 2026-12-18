@@ -2830,7 +2830,6 @@
       "followersTab": "المتابعون",
       "followersNote": "يحصل المتابعون على كل تحديث.",
       "updatesHeading": "التحديثات",
-      "updatesEmpty": "لا يوجد شيء هنا بعد",
       "statusHeading": "الحالة",
       "setCadenceAction": "تحديد الوتيرة",
       "phasesLabel": "المراحل",
@@ -2940,6 +2939,24 @@
       "removeError": "لم تتم إزالة المشروع.",
       "savingStatus": "جارٍ الحفظ",
       "removingStatus": "جارٍ الإزالة"
+    },
+    "updates": {
+      "composerPlaceholder": "انشر تحديثًا",
+      "composerLabel": "نشر تحديث",
+      "postAction": "نشر",
+      "emptyPostError": "اكتب سطرًا أو سطرين أولًا.",
+      "postedTitle": "تم نشر التحديث",
+      "postedDescription": "سيراه كل من يتابع هذا المشروع.",
+      "postError": "لم يُنشر التحديث. حاول مرة أخرى.",
+      "statusLabel": "المرحلة",
+      "statusStayOption": "البقاء في {phase}",
+      "statusMoveOption": "الانتقال إلى {phase}",
+      "statusHoldOption": "إيقاف مؤقت",
+      "statusDropOption": "التخلي عن المشروع",
+      "createdEvent": "تم إنشاء المشروع",
+      "loadError": "لم يتم تحميل التحديثات.",
+      "loadMoreError": "لم يتم تحميل المزيد من التحديثات.",
+      "loadingMore": "جارٍ تحميل المزيد من التحديثات"
     }
   }
 }

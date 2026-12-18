@@ -2830,7 +2830,6 @@
       "followersTab": "Abonnés",
       "followersNote": "Les abonnés reçoivent chaque mise à jour.",
       "updatesHeading": "Mises à jour",
-      "updatesEmpty": "Rien pour l’instant",
       "statusHeading": "Statut",
       "setCadenceAction": "Définir la fréquence",
       "phasesLabel": "Phases",
@@ -2940,6 +2939,24 @@
       "removeError": "Le projet n’a pas été supprimé.",
       "savingStatus": "Enregistrement",
       "removingStatus": "Suppression"
+    },
+    "updates": {
+      "composerPlaceholder": "Publiez une actualité",
+      "composerLabel": "Publier une actualité",
+      "postAction": "Publier",
+      "emptyPostError": "Écrivez d’abord une ou deux lignes.",
+      "postedTitle": "Actualité publiée",
+      "postedDescription": "Toutes les personnes qui suivent ce projet la verront.",
+      "postError": "L’actualité n’a pas été publiée. Réessayez.",
+      "statusLabel": "Phase",
+      "statusStayOption": "Rester en {phase}",
+      "statusMoveOption": "Passer à {phase}",
+      "statusHoldOption": "Mettre en pause",
+      "statusDropOption": "Abandonner le projet",
+      "createdEvent": "Projet créé",
+      "loadError": "Les actualités ne se sont pas chargées.",
+      "loadMoreError": "Les actualités suivantes ne se sont pas chargées.",
+      "loadingMore": "Chargement d’autres actualités"
     }
   }
 }

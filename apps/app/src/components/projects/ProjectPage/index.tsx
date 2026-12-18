@@ -175,7 +175,11 @@ const ProjectOverview = ({
         <Header2 id={updatesHeadingId} className="text-title font-normal">
           {t('updatesHeading')}
         </Header2>
-        <ProjectUpdates profileId={project.profileId} canPost={canUpdate} />
+        <ProjectUpdates
+          profileId={project.profileId}
+          canPost={canUpdate}
+          createdAt={createdAt}
+        />
       </section>
 
       <aside className="flex flex-col gap-10 lg:w-80 lg:shrink-0 xl:w-104">
