@@ -13,14 +13,16 @@ export const getMyProcessVisibilityRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const visibility = await getProcessVisibility({
+      const { visibility, canRead } = await getProcessVisibility({
         processInstanceId: input.processInstanceId,
         user: ctx.user,
       });
 
-      ctx.registerQueryChannels([
-        Channels.decisionInstance(input.processInstanceId),
-      ]);
+      if (canRead) {
+        ctx.registerQueryChannels([
+          Channels.decisionInstance(input.processInstanceId),
+        ]);
+      }
 
       return visibility;
     }),
