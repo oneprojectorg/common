@@ -153,22 +153,21 @@ describe.concurrent('createProject', () => {
     ).rejects.toThrow(NotFoundError);
   });
 
-  it('lets a direct Admin of the project change its cover image, and not an outsider', async ({
+  it('lets the creator change the project cover image, and not an outsider', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const { project } = await testData.createProject();
-    const [directAdmin, outsider] = await Promise.all([
-      testData.addDirectMember({ project, role: 'Admin' }),
-      testData.createUser(),
-    ]);
+    const [
+      {
+        project,
+        steward: { admin: creator },
+      },
+      outsider,
+    ] = await Promise.all([testData.createProject(), testData.createUser()]);
 
     await expect(
-      assertProfileImageAccess({
-        user: directAdmin,
-        profileId: project.profileId,
-      }),
+      assertProfileImageAccess({ user: creator, profileId: project.profileId }),
     ).resolves.toEqual({ isPersonalProfile: false });
     await expect(
       assertProfileImageAccess({
