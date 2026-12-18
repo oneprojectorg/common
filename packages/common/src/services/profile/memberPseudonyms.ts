@@ -1,4 +1,4 @@
-import { and, db, eq, inArray, sql } from '@op/db/client';
+import { type SQLWrapper, and, db, eq, inArray, sql } from '@op/db/client';
 import { processPseudonyms, profileUsers } from '@op/db/schema';
 
 import type { ProfileUserWithRelations } from './getProfileUserWithRelations';
@@ -7,15 +7,20 @@ export type MemberWithPseudonym = ProfileUserWithRelations & {
   participantNumber: number | null;
 };
 
-export const isNotPseudonymousMember = (
-  t: Pick<typeof profileUsers, 'profileId' | 'authUserId'> = profileUsers,
+export const isNotPseudonymousIn = (
+  scopeProfileId: SQLWrapper | string,
+  authUserId: SQLWrapper,
 ) =>
   sql`NOT EXISTS (
     SELECT 1 FROM ${processPseudonyms} pp
-    WHERE pp.profile_id = ${t.profileId}
-      AND pp.auth_user_id = ${t.authUserId}
+    WHERE pp.profile_id = ${scopeProfileId}
+      AND pp.auth_user_id = ${authUserId}
       AND pp.is_anonymous
   )`;
+
+export const isNotPseudonymousMember = (
+  t: Pick<typeof profileUsers, 'profileId' | 'authUserId'> = profileUsers,
+) => isNotPseudonymousIn(t.profileId, t.authUserId);
 
 export async function applyMemberPseudonyms(
   members: ProfileUserWithRelations[],

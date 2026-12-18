@@ -1,20 +1,10 @@
 import { cache } from '@op/cache';
-import {
-  type SQL,
-  and,
-  db,
-  eq,
-  inArray,
-  isNull,
-  ne,
-  notExists,
-} from '@op/db/client';
+import { type SQL, and, db, eq, inArray, isNull, ne } from '@op/db/client';
 import {
   ProposalStatus,
   Visibility,
   authUsers,
   objectsInStorage,
-  processPseudonyms,
   profileUsers,
   profiles,
   proposals,
@@ -27,6 +17,7 @@ import { alias } from 'drizzle-orm/pg-core';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
+import { isNotPseudonymousIn } from '../profile/memberPseudonyms';
 import { getProposalSubmittersCacheParams } from './decisionCache';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
@@ -142,18 +133,7 @@ export const listProposalSubmitters = async ({
             and(
               scope,
               eq(submitterAuthUser.isAnonymous, false),
-              notExists(
-                db
-                  .select({ id: processPseudonyms.id })
-                  .from(processPseudonyms)
-                  .where(
-                    and(
-                      eq(processPseudonyms.profileId, instanceProfileId),
-                      eq(processPseudonyms.authUserId, profileUsers.authUserId),
-                      eq(processPseudonyms.isAnonymous, true),
-                    ),
-                  ),
-              ),
+              isNotPseudonymousIn(instanceProfileId, profileUsers.authUserId),
             ),
           )
           .limit(PROPOSAL_SUBMITTER_FACE_PILE_MAX),
