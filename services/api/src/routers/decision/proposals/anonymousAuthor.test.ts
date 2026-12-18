@@ -1,6 +1,7 @@
-import { setProcessVisibility } from '@op/common';
+import { setProcessVisibility, updateUserCurrentProfile } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { ProposalStatus } from '@op/db/schema';
+import { db } from '@op/db/client';
+import { ProposalStatus, profileUsers } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
@@ -100,5 +101,43 @@ describe.concurrent('proposal reads for an anonymous author', () => {
         submittedByProfileId: member.profileId,
       }),
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  });
+
+  it('keeps an organization author named while one of its members is anonymous', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, member } = await createAnonymousAuthor(testData);
+    await db.insert(profileUsers).values({
+      authUserId: member.authUserId,
+      profileId: setup.organization.profileId,
+      email: member.email,
+      name: 'Anonymous organization member',
+    });
+    await updateUserCurrentProfile({
+      authUserId: setup.user.id,
+      profileId: setup.organization.profileId,
+    });
+    const orgProposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instance.id,
+      proposalData: { title: 'Submitted by the organization' },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const list = await caller.decision.listProposals({
+      processInstanceId: instance.id,
+    });
+    const author = list.items.find(
+      (item) => item.id === orgProposal.id,
+    )?.submittedBy;
+
+    expect(author).toMatchObject({
+      id: setup.organization.profileId,
+      participantNumber: null,
+    });
+    expect(author?.name).not.toBe('');
   });
 });
