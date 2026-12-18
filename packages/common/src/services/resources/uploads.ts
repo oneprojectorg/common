@@ -1,8 +1,10 @@
 import { EntityType } from '@op/db/schema';
 import { permission } from 'access-zones';
 
-import { assertProfileTypeAccess } from '../access';
-import { assertCollectionAccess } from './resourceAuth';
+import {
+  assertCollectionAccess,
+  assertResourceWriteAccess,
+} from './resourceAuth';
 import { type ResourceUploadUrl, signResourceUploadUrl } from './storage';
 
 export type SignResourceUploadUrlTarget =
@@ -29,7 +31,7 @@ export const signResourceUploadUrlForTarget = async (
 
   let profileId: string;
   if (target.kind === 'profile') {
-    await assertProfileTypeAccess({
+    await assertResourceWriteAccess({
       user: { id: input.authUserId },
       profileIds: [target.profileId],
       policies,

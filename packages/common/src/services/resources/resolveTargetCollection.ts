@@ -2,9 +2,11 @@ import { EntityType } from '@op/db/schema';
 import { permission } from 'access-zones';
 
 import { ConflictError } from '../../utils/error';
-import { assertProfileTypeAccess } from '../access';
 import { resolveOrCreateDefaultCollection } from './resolveOrCreateDefaultCollection';
-import { assertCollectionAccess } from './resourceAuth';
+import {
+  assertCollectionAccess,
+  assertResourceWriteAccess,
+} from './resourceAuth';
 
 export const resolveTargetCollection = async ({
   authUserId,
@@ -30,7 +32,7 @@ export const resolveTargetCollection = async ({
     );
   }
 
-  await assertProfileTypeAccess({
+  await assertResourceWriteAccess({
     user: { id: authUserId },
     profileIds: [scope.profileId],
     policies: {
