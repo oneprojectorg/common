@@ -13,3 +13,4 @@ export * from './listProposalComments';
 export * from './schemas';
 export * from './access';
 export * from './postContext';
+export { getPostAuthorPseudonyms } from './postPseudonyms';
