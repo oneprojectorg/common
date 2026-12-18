@@ -217,10 +217,9 @@ async function listProposalsFiltered({
         : proposal.submittedBy,
     },
     aggregates: getComputedReviewAggregates({
-      reviewAssignments: proposal.reviewAssignments.map((assignment) => ({
-        ...assignment,
-        reviewer: reviewerRedactor.redact(assignment.reviewer),
-      })),
+      reviewAssignments: reviewerRedactor.redactReviewers(
+        proposal.reviewAssignments,
+      ),
       scoredCriterionKeys,
       currentProposalHistoryId: currentHistoryIdByProposal.get(proposal.id),
     }),
@@ -308,10 +307,9 @@ async function listPhaseProposalsWithAggregates({
       isEditable,
     },
     aggregates: getComputedReviewAggregates({
-      reviewAssignments: proposal.reviewAssignments.map((assignment) => ({
-        ...assignment,
-        reviewer: reviewerRedactor.redact(assignment.reviewer),
-      })),
+      reviewAssignments: reviewerRedactor.redactReviewers(
+        proposal.reviewAssignments,
+      ),
       scoredCriterionKeys,
       currentProposalHistoryId: currentHistoryIdByProposal.get(proposal.id),
     }),
