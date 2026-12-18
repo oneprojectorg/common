@@ -1,3 +1,4 @@
+import { setAnonymousParticipation } from '@op/common/testing';
 import { and, db, eq } from '@op/db/client';
 import { profileUsers, users } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +22,7 @@ describe.concurrent('listPhaseInvitees', () => {
     );
     const memberEmail = await createMemberEmail();
     const memberCaller = await createAuthenticatedCaller(memberEmail);
+    await setAnonymousParticipation(phase.processInstanceId);
     const visibility = await memberCaller.decision.setProcessVisibility({
       processInstanceId: phase.processInstanceId,
       isAnonymous: true,

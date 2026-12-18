@@ -2,6 +2,7 @@ import { addProfileRelationship, setProcessVisibility } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
+  setAnonymousParticipation,
 } from '@op/common/testing';
 import { ProfileRelationshipType, ProposalStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +28,7 @@ async function createAnonymousLiker(testData: TestDecisionsDataManager) {
     proposalData: { title: 'A liked proposal' },
     status: ProposalStatus.SUBMITTED,
   });
+  await setAnonymousParticipation(instance.id);
   await setProcessVisibility({
     input: { processInstanceId: instance.id, isAnonymous: true },
     user: member.user,

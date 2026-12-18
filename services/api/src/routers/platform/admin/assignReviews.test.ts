@@ -264,6 +264,7 @@ describe.concurrent('platform.admin.assignReviews', () => {
   }) => {
     const { instanceId, proposal, phaseId, caller, reviewer } =
       await createSetupWithProposal(task.id, onTestFinished);
+    await setAnonymousParticipation(instanceId);
     await setProcessVisibility({
       user: reviewer.user,
       input: { processInstanceId: instanceId, isAnonymous: true },
@@ -362,6 +363,7 @@ describe.concurrent('platform.admin.assignReviews', () => {
   }) => {
     const { instanceId, proposal, phaseId, caller, reviewer } =
       await createSetupWithProposal(task.id, onTestFinished);
+    await setAnonymousParticipation(instanceId);
     await setProcessVisibility({
       user: reviewer.user,
       input: { processInstanceId: instanceId, isAnonymous: true },

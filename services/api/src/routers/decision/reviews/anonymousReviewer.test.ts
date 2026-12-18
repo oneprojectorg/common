@@ -1,5 +1,8 @@
 import { createDecisionRole, setProcessVisibility } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  setAnonymousParticipation,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { ProcessStatus, objectsInStorage, profiles } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -69,6 +72,7 @@ async function createAnonymousReviewer(
     .update(profiles)
     .set({ avatarImageId: avatar!.id })
     .where(eq(profiles.id, reviewer.profileId));
+  await setAnonymousParticipation(processInstanceId);
   await setProcessVisibility({
     user: reviewer.user,
     input: { processInstanceId, isAnonymous: true },
