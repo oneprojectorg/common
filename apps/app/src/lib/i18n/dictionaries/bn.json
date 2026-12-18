@@ -2781,6 +2781,26 @@
     "navTitle": "প্রকল্পসমূহ",
     "pageTitle": "প্রকল্পসমূহ",
     "pageSubtitle": "Common-এ সংগঠন ও মানুষেরা যে কাজ করছে, এবং যে সিদ্ধান্ত থেকে তা এসেছে।",
-    "createMenuAction": "প্রকল্প"
+    "createMenuAction": "প্রকল্প",
+    "notBuiltYet": "এখনও তৈরি হয়নি",
+    "list": {
+      "yoursTab": "আপনার প্রকল্পসমূহ",
+      "followingTab": "অনুসরণ করছেন",
+      "allTab": "সব প্রকল্প",
+      "statusFilterLabel": "অবস্থা",
+      "allStatusesOption": "সব অবস্থা",
+      "notStartedStatus": "শুরু হয়নি",
+      "inProgressStatus": "চলছে",
+      "completeStatus": "সম্পন্ন",
+      "droppedStatus": "বাদ দেওয়া হয়েছে",
+      "stewardedBy": "তত্ত্বাবধানে <names></names>",
+      "lastUpdated": "সর্বশেষ হালনাগাদ {date}",
+      "noUpdatesYet": "এখনও কোনো হালনাগাদ নেই",
+      "notFromDecisionProcess": "কোনো সিদ্ধান্ত প্রক্রিয়া থেকে আসেনি",
+      "emptyTitle": "এখনও কোনো প্রকল্প নেই",
+      "emptyDescription": "কোনো সিদ্ধান্ত প্রক্রিয়া প্রস্তাবে অর্থায়ন করলে, অথবা কোনো সংগঠন প্রকল্প শুরু করলে, প্রকল্পগুলো এখানে দেখা যায়।",
+      "loadingMore": "আরও প্রকল্প লোড হচ্ছে",
+      "loadError": "প্রকল্পগুলো লোড করা যায়নি।"
+    }
   }
 }

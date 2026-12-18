@@ -2781,6 +2781,26 @@
     "navTitle": "Projets",
     "pageTitle": "Projets",
     "pageSubtitle": "Le travail que mènent les organisations et les personnes sur Common, et les décisions dont il est issu.",
-    "createMenuAction": "Projet"
+    "createMenuAction": "Projet",
+    "notBuiltYet": "Pas encore disponible",
+    "list": {
+      "yoursTab": "Vos projets",
+      "followingTab": "Suivis",
+      "allTab": "Tous les projets",
+      "statusFilterLabel": "Statut",
+      "allStatusesOption": "Tous les statuts",
+      "notStartedStatus": "Pas commencé",
+      "inProgressStatus": "En cours",
+      "completeStatus": "Terminé",
+      "droppedStatus": "Abandonné",
+      "stewardedBy": "Géré par <names></names>",
+      "lastUpdated": "Dernière mise à jour : {date}",
+      "noUpdatesYet": "Aucune mise à jour pour l’instant",
+      "notFromDecisionProcess": "Ne vient pas d’un processus de décision",
+      "emptyTitle": "Aucun projet pour l’instant",
+      "emptyDescription": "Les projets apparaissent ici quand un processus de décision finance des propositions, ou quand une organisation en lance un.",
+      "loadingMore": "Chargement d’autres projets",
+      "loadError": "Les projets n’ont pas pu être chargés."
+    }
   }
 }

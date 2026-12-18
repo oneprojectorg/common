@@ -2781,6 +2781,26 @@
     "navTitle": "Mashaariicda",
     "pageTitle": "Mashaariicda",
     "pageSubtitle": "Shaqada ay ururada iyo dadka Common ku jira qabanayaan, iyo go'aannada ay ka timid.",
-    "createMenuAction": "Mashruuc"
+    "createMenuAction": "Mashruuc",
+    "notBuiltYet": "Weli lama dhisin",
+    "list": {
+      "yoursTab": "Mashaariicdaada",
+      "followingTab": "La socdo",
+      "allTab": "Dhammaan mashaariicda",
+      "statusFilterLabel": "Xaaladda",
+      "allStatusesOption": "Dhammaan xaaladaha",
+      "notStartedStatus": "Lama bilaabin",
+      "inProgressStatus": "Socda",
+      "completeStatus": "Dhammaystiran",
+      "droppedStatus": "La joojiyay",
+      "stewardedBy": "Waxaa maamula <names></names>",
+      "lastUpdated": "Markii ugu dambeysay la cusbooneysiiyay {date}",
+      "noUpdatesYet": "Weli wax cusboonaysiin ah ma jiraan",
+      "notFromDecisionProcess": "Kama iman hannaan go'aan",
+      "emptyTitle": "Weli mashaariic ma jiraan",
+      "emptyDescription": "Mashaariicdu halkan ayay ka muuqdaan marka hannaan go'aan uu maalgeliyo soo-jeedinno, ama marka urur uu mid bilaabo.",
+      "loadingMore": "Mashaariic kale ayaa la soo rarayaa",
+      "loadError": "Mashaariicda lama soo rari karin."
+    }
   }
 }

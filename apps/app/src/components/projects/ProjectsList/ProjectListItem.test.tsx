@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import type { Project } from '@op/api/encoders';
+import { cleanup, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import messages from '../../../lib/i18n/dictionaries/en.json';
+import { ProjectLastUpdated } from './ProjectLastUpdated';
+import { ProjectListItem } from './ProjectListItem';
+import { ProjectStewardsLine } from './ProjectStewardsLine';
+
+vi.mock('@/lib/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/i18n')>()),
+  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+}));
+
+const project: Project = {
+  id: '00000000-0000-4000-8000-000000000001',
+  profileId: '00000000-0000-4000-8000-000000000002',
+  processInstanceId: null,
+  name: 'Community garden',
+  slug: 'community-garden',
+  description: 'Raised beds for the neighbourhood',
+  website: null,
+  headerImage: null,
+  location: null,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+
+const renderWithIntl = (children: ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      {children}
+    </NextIntlClientProvider>,
+  );
+
+afterEach(cleanup);
+
+describe('ProjectListItem', () => {
+  it('links the whole card to the project page', () => {
+    renderWithIntl(<ProjectListItem project={project} />);
+
+    expect(screen.getByRole('link')).toHaveProperty(
+      'href',
+      expect.stringMatching(/\/projects\/community-garden$/),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Community garden' }),
+    ).toBeTruthy();
+  });
+
+  it('shows the description, the default status and the origin', () => {
+    renderWithIntl(<ProjectListItem project={project} />);
+
+    expect(screen.getByText('Raised beds for the neighbourhood')).toBeTruthy();
+    expect(screen.getByText('Not started')).toBeTruthy();
+    expect(screen.getByText('No updates yet')).toBeTruthy();
+    expect(screen.getByText('Not from a decision process')).toBeTruthy();
+    expect(screen.queryByText(/Stewarded by/)).toBeNull();
+  });
+
+  it('omits the description when it is empty', () => {
+    renderWithIntl(
+      <ProjectListItem project={{ ...project, description: '' }} />,
+    );
+
+    expect(screen.queryByText('Raised beds for the neighbourhood')).toBeNull();
+  });
+
+  it('omits the origin line for a project from a decision process', () => {
+    renderWithIntl(
+      <ProjectListItem
+        project={{
+          ...project,
+          processInstanceId: '00000000-0000-4000-8000-000000000003',
+        }}
+      />,
+    );
+
+    expect(screen.queryByText('Not from a decision process')).toBeNull();
+  });
+});
+
+describe('ProjectStewardsLine', () => {
+  it('renders nothing for an empty list', () => {
+    const { container } = renderWithIntl(<ProjectStewardsLine stewards={[]} />);
+
+    expect(container.textContent).toBe('');
+  });
+
+  it('names every steward in one list', () => {
+    renderWithIntl(
+      <ProjectStewardsLine
+        stewards={[
+          { id: 'a', name: 'Garden Trust' },
+          { id: 'b', name: 'Food Bank' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText(/Stewarded by/).textContent).toBe(
+      'Stewarded by Garden Trust and Food Bank',
+    );
+  });
+});
+
+describe('ProjectLastUpdated', () => {
+  it('shows the date of the last update', () => {
+    renderWithIntl(<ProjectLastUpdated lastUpdatedAt="2026-12-01T10:00:00Z" />);
+
+    expect(screen.getByText('Last updated Dec 1, 2026')).toBeTruthy();
+  });
+});

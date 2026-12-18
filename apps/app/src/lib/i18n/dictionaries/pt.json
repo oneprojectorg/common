@@ -2781,6 +2781,26 @@
     "navTitle": "Projetos",
     "pageTitle": "Projetos",
     "pageSubtitle": "O trabalho que organizações e pessoas no Common estão fazendo, e as decisões que o originaram.",
-    "createMenuAction": "Projeto"
+    "createMenuAction": "Projeto",
+    "notBuiltYet": "Ainda não disponível",
+    "list": {
+      "yoursTab": "Seus projetos",
+      "followingTab": "Seguindo",
+      "allTab": "Todos os projetos",
+      "statusFilterLabel": "Status",
+      "allStatusesOption": "Todos os status",
+      "notStartedStatus": "Não iniciado",
+      "inProgressStatus": "Em andamento",
+      "completeStatus": "Concluído",
+      "droppedStatus": "Abandonado",
+      "stewardedBy": "Gerido por <names></names>",
+      "lastUpdated": "Última atualização: {date}",
+      "noUpdatesYet": "Nenhuma atualização ainda",
+      "notFromDecisionProcess": "Não veio de um processo de decisão",
+      "emptyTitle": "Nenhum projeto ainda",
+      "emptyDescription": "Os projetos aparecem aqui quando um processo de decisão financia propostas, ou quando uma organização inicia um.",
+      "loadingMore": "Carregando mais projetos",
+      "loadError": "Não foi possível carregar os projetos."
+    }
   }
 }

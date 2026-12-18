@@ -2781,6 +2781,26 @@
     "navTitle": "Projects",
     "pageTitle": "Projects",
     "pageSubtitle": "Work that organizations and people on Common are doing, and the decisions it came from.",
-    "createMenuAction": "Project"
+    "createMenuAction": "Project",
+    "notBuiltYet": "Not built yet",
+    "list": {
+      "yoursTab": "Your projects",
+      "followingTab": "Following",
+      "allTab": "All projects",
+      "statusFilterLabel": "Status",
+      "allStatusesOption": "All statuses",
+      "notStartedStatus": "Not started",
+      "inProgressStatus": "In progress",
+      "completeStatus": "Complete",
+      "droppedStatus": "Dropped",
+      "stewardedBy": "Stewarded by <names></names>",
+      "lastUpdated": "Last updated {date}",
+      "noUpdatesYet": "No updates yet",
+      "notFromDecisionProcess": "Not from a decision process",
+      "emptyTitle": "No projects yet",
+      "emptyDescription": "Projects show up here when a decision process funds proposals, or when an organization starts one.",
+      "loadingMore": "Loading more projects",
+      "loadError": "The projects could not load."
+    }
   }
 }

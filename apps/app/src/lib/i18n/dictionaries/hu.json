@@ -2781,6 +2781,26 @@
     "navTitle": "Projektek",
     "pageTitle": "Projektek",
     "pageSubtitle": "Szervezetek és emberek munkája a Commonon, és a döntések, amelyekből született.",
-    "createMenuAction": "Projekt"
+    "createMenuAction": "Projekt",
+    "notBuiltYet": "Még nem készült el",
+    "list": {
+      "yoursTab": "Saját projektek",
+      "followingTab": "Követett",
+      "allTab": "Összes projekt",
+      "statusFilterLabel": "Állapot",
+      "allStatusesOption": "Minden állapot",
+      "notStartedStatus": "Nem kezdődött el",
+      "inProgressStatus": "Folyamatban",
+      "completeStatus": "Befejezve",
+      "droppedStatus": "Elvetve",
+      "stewardedBy": "Gondozza: <names></names>",
+      "lastUpdated": "Utoljára frissítve: {date}",
+      "noUpdatesYet": "Még nincs frissítés",
+      "notFromDecisionProcess": "Nem döntési folyamatból származik",
+      "emptyTitle": "Még nincsenek projektek",
+      "emptyDescription": "A projektek itt jelennek meg, amikor egy döntési folyamat javaslatokat finanszíroz, vagy amikor egy szervezet elindít egyet.",
+      "loadingMore": "További projektek betöltése",
+      "loadError": "A projekteket nem sikerült betölteni."
+    }
   }
 }
