@@ -287,6 +287,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
     });
     const processInstanceId = context.instance.instance.id;
     const reviewerCaller = await createAuthenticatedCaller(reviewer.email);
+    await setAnonymousParticipation(processInstanceId);
     const { participantNumber } =
       await reviewerCaller.decision.setProcessVisibility({
         processInstanceId,
@@ -335,6 +336,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
     });
     const processInstanceId = context.instance.instance.id;
     const reviewerCaller = await createAuthenticatedCaller(reviewer.email);
+    await setAnonymousParticipation(processInstanceId);
     await reviewerCaller.decision.setProcessVisibility({
       processInstanceId,
       isAnonymous: true,

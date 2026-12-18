@@ -331,6 +331,7 @@ describe.concurrent('platform.admin.assignReviews', () => {
       email: orgMember.email,
       name: 'Anonymous organization member',
     });
+    await setAnonymousParticipation(instanceId);
     await setProcessVisibility({
       user: orgMember.user,
       input: { processInstanceId: instanceId, isAnonymous: true },
