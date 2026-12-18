@@ -31,6 +31,7 @@ export async function addCategoryReviewer({
   const reviewerProfileId = await resolveShownProfileId(
     instance.profileId,
     shownReviewerProfileId,
+    { viewerAuthUserId: user.id },
   );
   if (!reviewerProfileId) {
     throw new ValidationError('Unknown reviewer');

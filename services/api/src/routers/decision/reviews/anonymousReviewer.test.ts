@@ -95,6 +95,7 @@ async function createAnonymousReviewer(
   }
 
   return {
+    setup,
     processInstanceId,
     phaseId,
     admin,
@@ -188,6 +189,37 @@ describe.concurrent('reviewer screens for an anonymous reviewer', () => {
     });
     expect(byRealId.reviewer).toBeNull();
     expect(byRealId.isEligible).toBe(false);
+  });
+
+  it('lets an anonymous admin name themself by their own real id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, processInstanceId, admin } = await createAnonymousReviewer(
+      task.id,
+      onTestFinished,
+    );
+    const { terms, configCategories } = await seedTwoCategories(onTestFinished);
+    await injectInstanceCategories(processInstanceId, configCategories);
+    await setProcessVisibility({
+      user: setup.user,
+      input: { processInstanceId, isAnonymous: true },
+    });
+    const adminUser = await db.query.users.findFirst({
+      where: { authUserId: setup.user.id },
+      columns: { profileId: true },
+    });
+    if (!adminUser?.profileId) {
+      throw new Error('Test setup created an admin without a profile');
+    }
+
+    const added = await admin.decision.addCategoryReviewer({
+      processInstanceId,
+      taxonomyTermId: terms[0]!.id,
+      reviewerProfileId: adminUser.profileId,
+    });
+
+    expect(added.reviewerProfileId).toBe(adminUser.profileId);
   });
 
   it('adds and removes a category reviewer through the shown id', async ({

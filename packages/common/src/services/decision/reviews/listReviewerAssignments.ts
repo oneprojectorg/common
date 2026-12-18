@@ -68,6 +68,7 @@ export async function listReviewerAssignments({
   const reviewerProfileId = await resolveShownProfileId(
     instance.profileId,
     shownReviewerProfileId,
+    { viewerAuthUserId: user.id },
   );
   if (!reviewerProfileId) {
     return reviewerAssignmentsSchema.parse({
