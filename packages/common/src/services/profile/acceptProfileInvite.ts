@@ -93,7 +93,6 @@ export const acceptProfileInvite = async ({
           tx,
           profileUserId: existingMembership.id,
           invite,
-          keepHeldPermissions: true,
         });
       }
 
