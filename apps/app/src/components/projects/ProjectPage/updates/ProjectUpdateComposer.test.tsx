@@ -94,7 +94,7 @@ describe('ProjectUpdateComposer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
     const field = screen.getByRole('textbox', { name: 'Post an update' });
-    expect(toast.error).toHaveBeenCalledWith('Write a line or two first.');
+    expect(toast).toHaveBeenCalledWith('Write a line or two first.');
     expect(document.activeElement).toBe(field);
     expect(field.getAttribute('aria-invalid')).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
@@ -125,7 +125,7 @@ describe('ProjectUpdateComposer', () => {
       'hold',
     );
 
-    expect(toast.info).toHaveBeenCalledWith('Not built yet');
+    expect(toast).toHaveBeenCalledWith('Not built yet');
     expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
       action: 'update_status',
     });

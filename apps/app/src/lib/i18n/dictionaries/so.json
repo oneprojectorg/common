@@ -2958,8 +2958,6 @@
       "loadMoreError": "Warbixinno kale ma soo bixin.",
       "loadedCount": "{count, plural, one {# warbixin ayaa la soo saaray} other {# warbixinno ayaa la soo saaray}}",
       "composerAvatarTitle": "Waxaad u dhigaysaa sida {name}",
-      "todayDate": "Maanta",
-      "yesterdayDate": "Shalay",
       "repliesToggleLabel": "{count, plural, one {# jawaab} other {# jawaabood}}",
       "replyAction": "Ka jawaab",
       "replyLabel": "Jawaab",

@@ -1,4 +1,4 @@
-import { useFormatUpdateDate } from './useFormatUpdateDate';
+import { useProjectDates } from '../../projectDates';
 
 /** When an update, a reply or a timeline event happened, as "Today", "Yesterday" or "Dec 3". */
 export const ProjectUpdateTime = ({
@@ -9,11 +9,11 @@ export const ProjectUpdateTime = ({
   date: string;
   className?: string;
 }) => {
-  const formatUpdateDate = useFormatUpdateDate();
+  const { formatRelativeDate } = useProjectDates();
 
   return (
     <time dateTime={date} className={className}>
-      {formatUpdateDate(date)}
+      {formatRelativeDate(date)}
     </time>
   );
 };

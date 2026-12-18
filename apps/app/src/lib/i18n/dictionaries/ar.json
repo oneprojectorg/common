@@ -2958,8 +2958,6 @@
       "loadMoreError": "لم يتم تحميل المزيد من التحديثات.",
       "loadedCount": "{count, plural, zero {لم يتم تحميل أي تحديث} one {تم تحميل تحديث واحد} two {تم تحميل تحديثين} few {تم تحميل # تحديثات} many {تم تحميل # تحديثًا} other {تم تحميل # تحديث}}",
       "composerAvatarTitle": "تنشر باسم {name}",
-      "todayDate": "اليوم",
-      "yesterdayDate": "أمس",
       "repliesToggleLabel": "{count, plural, zero {لا توجد ردود} one {رد واحد} two {ردان} few {# ردود} many {# ردًا} other {# رد}}",
       "replyAction": "رد",
       "replyLabel": "رد",

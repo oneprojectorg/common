@@ -2958,8 +2958,6 @@
       "loadMoreError": "No se cargaron más novedades.",
       "loadedCount": "{count, plural, one {# novedad cargada} other {# novedades cargadas}}",
       "composerAvatarTitle": "Publicando como {name}",
-      "todayDate": "Hoy",
-      "yesterdayDate": "Ayer",
       "repliesToggleLabel": "{count, plural, one {# respuesta} other {# respuestas}}",
       "replyAction": "Responder",
       "replyLabel": "Respuesta",

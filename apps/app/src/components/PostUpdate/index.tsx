@@ -596,7 +596,7 @@ const PostUpdateWithUser = ({
     }
 
     if (emptyPostError) {
-      toast.error(emptyPostError);
+      toast(emptyPostError);
       fieldRef.current?.focus();
     }
   };

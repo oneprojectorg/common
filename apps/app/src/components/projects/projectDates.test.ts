@@ -58,6 +58,17 @@ describe('formatProjectRelativeDate', () => {
     ).toBe('Yesterday');
   });
 
+  it('says Yesterday across a year boundary', () => {
+    expect(
+      formatProjectRelativeDate({
+        date: '2026-12-31T15:00:00.000Z',
+        now: new Date('2027-01-01T15:00:00.000Z'),
+        format,
+        labels,
+      }),
+    ).toBe('Yesterday');
+  });
+
   it('gives the date for an earlier day', () => {
     expect(
       formatProjectRelativeDate({
