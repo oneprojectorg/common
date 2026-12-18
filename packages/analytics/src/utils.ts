@@ -870,3 +870,27 @@ export async function trackProjectUnfollowed({
     profile_id: profileId,
   });
 }
+
+/**
+ * Track when a user posts a top-level update on a project
+ */
+export async function trackProjectUpdatePosted({
+  userId,
+  projectId,
+  profileId,
+  postId,
+  attachmentCount,
+}: {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  postId: string;
+  attachmentCount: number;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_update_posted', {
+    project_id: projectId,
+    profile_id: profileId,
+    post_id: postId,
+    attachment_count: attachmentCount,
+  });
+}

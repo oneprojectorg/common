@@ -7,6 +7,7 @@ import {
   trackProjectDeleted,
   trackProjectFollowed,
   trackProjectUnfollowed,
+  trackProjectUpdatePosted,
   trackProjectUpdated,
   trackRelationshipAdded,
   trackUserPost,
@@ -283,6 +284,27 @@ describe('project events', () => {
       distinctId: 'user-1',
       event: 'project_deleted',
       properties: { project_id: 'project-1', profile_id: 'profile-1' },
+    });
+  });
+
+  it('reports a project update post with its ids and attachment count', async () => {
+    await trackProjectUpdatePosted({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      postId: 'post-1',
+      attachmentCount: 2,
+    });
+
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_update_posted',
+      properties: {
+        project_id: 'project-1',
+        profile_id: 'profile-1',
+        post_id: 'post-1',
+        attachment_count: 2,
+      },
     });
   });
 });

@@ -11,6 +11,7 @@ import {
   trackProjectDeleted as trackProjectDeletedOriginal,
   trackProjectFollowed as trackProjectFollowedOriginal,
   trackProjectUnfollowed as trackProjectUnfollowedOriginal,
+  trackProjectUpdatePosted as trackProjectUpdatePostedOriginal,
   trackProjectUpdated as trackProjectUpdatedOriginal,
   trackProposalSubmitted as trackProposalSubmittedOriginal,
   trackRelationshipAccepted as trackRelationshipAcceptedOriginal,
@@ -266,3 +267,27 @@ export const trackProjectUnfollowed = ({
   profileId: string;
 }) =>
   trackProjectUnfollowedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+/**
+ * Track a top-level project update post with automatic context injection
+ */
+export const trackProjectUpdatePosted = ({
+  ctx,
+  projectId,
+  profileId,
+  postId,
+  attachmentCount,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+  postId: string;
+  attachmentCount: number;
+}) =>
+  trackProjectUpdatePostedOriginal({
+    userId: ctx.user.id,
+    projectId,
+    profileId,
+    postId,
+    attachmentCount,
+  });

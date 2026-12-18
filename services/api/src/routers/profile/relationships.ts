@@ -21,6 +21,7 @@ import {
   trackProposalFollowed,
   trackProposalLiked,
 } from '../../utils/analytics';
+import { getProjectIdByProfileId } from '../../utils/getProjectIdByProfileId';
 
 type ProposalInfo = {
   proposalId: string;
@@ -57,12 +58,7 @@ async function getFollowedProjectId({
     return null;
   }
 
-  const project = await db.query.projects.findFirst({
-    where: { profileId: targetProfileId },
-    columns: { id: true },
-  });
-
-  return project?.id ?? null;
+  return getProjectIdByProfileId({ profileId: targetProfileId });
 }
 
 // Channels the proposal detail query subscribes to: the liked proposal, plus
