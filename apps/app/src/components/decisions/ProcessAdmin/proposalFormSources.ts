@@ -15,7 +15,6 @@ export interface ProposalFormSourceDecision {
 }
 
 export interface ProposalFormSource {
-  key: string;
   processInstanceId: string;
   phaseId: string;
   processName: string;
@@ -41,7 +40,6 @@ export function getProposalFormSources({
     return (instanceData.phases ?? [])
       .filter(collectsProposals)
       .map((phase): ProposalFormSource => ({
-        key: `${id}:${phase.phaseId}`,
         processInstanceId: id,
         phaseId: phase.phaseId,
         processName: decision.name,

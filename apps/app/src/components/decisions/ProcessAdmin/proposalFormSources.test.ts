@@ -34,7 +34,6 @@ describe('getProposalFormSources', () => {
 
     expect(sources).toEqual([
       {
-        key: 'a:collect',
         processInstanceId: 'a',
         phaseId: 'collect',
         processName: 'Process a',

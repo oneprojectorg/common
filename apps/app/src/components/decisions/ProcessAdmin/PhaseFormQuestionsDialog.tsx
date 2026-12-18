@@ -176,7 +176,7 @@ function FormSourceList({
   return (
     <ul className="flex flex-col gap-2">
       {sources.map((source) => (
-        <li key={source.key}>
+        <li key={`${source.processInstanceId}:${source.phaseId}`}>
           <Button
             variant="outline"
             className="h-auto w-full justify-start gap-3 p-3 text-start"
