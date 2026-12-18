@@ -15,6 +15,7 @@ const projectStewardEncoder = baseProfileEncoder.pick({
   name: true,
   slug: true,
   type: true,
+  bio: true,
   avatarImage: true,
 });
 

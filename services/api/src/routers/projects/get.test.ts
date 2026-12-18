@@ -77,7 +77,9 @@ describe.concurrent('projects.get', () => {
     expect(asAdmin).toMatchObject({
       id: project.id,
       slug: project.slug,
-      stewards: [{ id: steward.profileId, type: 'org', avatarImage: null }],
+      stewards: [
+        { id: steward.profileId, type: 'org', bio: null, avatarImage: null },
+      ],
       access: { update: true, delete: true },
     });
     expect(asMember.access).toEqual({ update: false, delete: false });

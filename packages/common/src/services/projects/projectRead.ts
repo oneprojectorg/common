@@ -19,6 +19,8 @@ type ProjectSteward = {
   name: string;
   slug: string;
   type: Profile['type'];
+  /** The organization's one-line description. */
+  bio: string | null;
   avatarImage: ProjectHeaderImage | null;
 };
 
@@ -73,7 +75,7 @@ export const projectReadShape = {
       columns: {},
       with: {
         stewardProfile: {
-          columns: { id: true, name: true, slug: true, type: true },
+          columns: { id: true, name: true, slug: true, type: true, bio: true },
           with: {
             avatarImage: {
               columns: { id: true, name: true, metadata: true },
