@@ -3,7 +3,10 @@ import { useLocale } from 'next-intl';
 
 import { useTranslations } from '@/lib/i18n';
 
-/** When a steward last posted an update. Static until projects have updates. */
+/**
+ * When a steward last posted an update. The list card does not render it yet:
+ * `projects.list` gives no date of the last update.
+ */
 export const ProjectLastUpdated = ({
   lastUpdatedAt,
 }: {

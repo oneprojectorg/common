@@ -62,12 +62,13 @@ describe('ProjectListItem', () => {
     ).toBeTruthy();
   });
 
-  it('shows the description, the default status and the origin', () => {
+  it('shows the description, the default status and the origin, and no last-update line', () => {
     renderWithIntl(<ProjectListItem project={project} />);
 
     expect(screen.getByText('Raised beds for the neighbourhood')).toBeTruthy();
     expect(screen.getByText('Not started')).toBeTruthy();
-    expect(screen.getByText('No updates yet')).toBeTruthy();
+    expect(screen.queryByText('No updates yet')).toBeNull();
+    expect(screen.queryByText(/Last updated/)).toBeNull();
     expect(screen.getByText('Not from a decision process')).toBeTruthy();
     expect(screen.queryByText(/Stewarded by/)).toBeNull();
   });
