@@ -265,6 +265,88 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
     expect(result.proposal.submittedBy?.avatarImage ?? null).toBe(null);
   });
 
+  it('shows an anonymous reviewer by their number on the review screens', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const context = await testData.createContext();
+    const reviewer = await testData.createReviewer(context);
+    const created = await testData.createReviewAssignment({
+      context,
+      reviewer,
+      title: 'Reviewed anonymously',
+    });
+    await createProposalReview({
+      assignmentId: created.assignment.id,
+      state: ProposalReviewState.SUBMITTED,
+      reviewData: { answers: {}, rationales: {} },
+      submittedAt: new Date().toISOString(),
+    });
+    const processInstanceId = context.instance.instance.id;
+    const reviewerCaller = await createAuthenticatedCaller(reviewer.email);
+    const { participantNumber } =
+      await reviewerCaller.decision.setProcessVisibility({
+        processInstanceId,
+        isAnonymous: true,
+      });
+
+    const adminCaller = await createAuthenticatedCaller(
+      context.defaultReviewer.email,
+    );
+    const single = await adminCaller.decision.getProposalWithReviewAggregates({
+      processInstanceId,
+      proposalId: created.proposal.id,
+    });
+    const list = await adminCaller.decision.listWithReviewAggregates({
+      processInstanceId,
+    });
+
+    const redacted = { name: '', slug: '', participantNumber };
+    expect(single.reviews[0]?.reviewer).toMatchObject(redacted);
+    expect(single.aggregates.reviewers[0]?.profile).toMatchObject(redacted);
+    expect(
+      list.items.find((item) => item.proposal.id === created.proposal.id)
+        ?.aggregates.reviewers[0]?.profile,
+    ).toMatchObject(redacted);
+    expect(JSON.stringify([single, list])).not.toContain(reviewer.profileId);
+  });
+
+  it('shows an anonymous reviewer their own review under their own id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const context = await testData.createContext();
+    await testData.setCurrentPhase(context.instance.instance.id, 'review');
+    const reviewer = await testData.createReviewer(context);
+    const created = await testData.createReviewAssignment({
+      context,
+      reviewer,
+      title: 'Own anonymous review',
+    });
+    await createProposalReview({
+      assignmentId: created.assignment.id,
+      state: ProposalReviewState.SUBMITTED,
+      reviewData: { answers: {}, rationales: {} },
+      submittedAt: new Date().toISOString(),
+    });
+    const processInstanceId = context.instance.instance.id;
+    const reviewerCaller = await createAuthenticatedCaller(reviewer.email);
+    await reviewerCaller.decision.setProcessVisibility({
+      processInstanceId,
+      isAnonymous: true,
+    });
+
+    const own = await reviewerCaller.decision.getProposalWithReviewAggregates({
+      processInstanceId,
+      proposalId: created.proposal.id,
+      phaseId: 'review',
+    });
+
+    expect(own.reviews[0]?.reviewer.id).toBe(reviewer.profileId);
+  });
+
   it('returns aggregates and submitted-only reviews[] for a proposal with mixed states', async ({
     task,
     onTestFinished,

@@ -30,6 +30,7 @@ import { ProposalPreview } from '../ProposalPreview';
 import { AuthorNotesSection } from '../Review/AuthorNotesSection';
 import type { ReviewFormStatus } from '../Review/ReviewFormContext';
 import type { PreviousReviewPhase } from '../Review/ReviewTabs';
+import { useReviewerName } from '../ReviewAssignments/useReviewerAssignments';
 import {
   PhaseReviews,
   PhaseReviewsTabPanel,
@@ -71,6 +72,7 @@ export function ReviewSummaryView({
   isAdmin,
 }: ReviewSummaryViewProps) {
   const t = useTranslations();
+  const reviewerName = useReviewerName();
   const formatAuthorName = useAuthorName();
   const { user } = useRequiredUser();
   const utils = trpc.useUtils();
@@ -325,10 +327,7 @@ export function ReviewSummaryView({
               // Remount per reviewer so the skeleton covers the next read.
               key={selectedStaleReview.review.id}
               reviewId={selectedStaleReview.review.id}
-              reviewerName={
-                selectedStaleReview.reviewer.name ??
-                selectedStaleReview.reviewer.slug
-              }
+              reviewerName={reviewerName(selectedStaleReview.reviewer)}
             >
               {currentProposalPane}
             </ReviewedVersionPane>

@@ -93,6 +93,7 @@ export async function listCategoryReviewerStatus({
   const redactor = await getReviewerRedactor(
     instance.profileId,
     categoryReviewers.map((row) => row.reviewerProfileId),
+    { viewerAuthUserId: user.id },
   );
   const reviewersByTermId = new Map<string, CategoryReviewerStatusSchema[]>();
   for (const categoryReviewer of categoryReviewers) {

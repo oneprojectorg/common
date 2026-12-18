@@ -16,6 +16,7 @@ import { getCurrentProposalHistoryIds } from './proposal/history';
 import { encodeProposalAuthor } from './proposalAuthor';
 import { isReviewOutOfDate } from './review/staleness';
 import { assertCanReadPhaseReviews } from './reviewHelpers';
+import { getReviewerRedactor } from './reviewerPseudonyms';
 import { instanceOptionalPhaseRefSchema } from './schemas/instance';
 import {
   type ProposalWithSubmittedReviews,
@@ -88,23 +89,34 @@ export async function getProposalWithReviewAggregates(
     throw new NotFoundError('Proposal', proposalId);
   }
 
-  const authorPseudonyms = await getProcessPseudonymIndex({
-    viewerAuthUserId: user?.id,
-    instanceProfileId: instance.profileId,
-    authors: [proposal.submittedBy],
-  });
+  const [authorPseudonyms, reviewerRedactor] = await Promise.all([
+    getProcessPseudonymIndex({
+      viewerAuthUserId: user?.id,
+      instanceProfileId: instance.profileId,
+      authors: [proposal.submittedBy],
+    }),
+    getReviewerRedactor(
+      instance.profileId,
+      proposal.reviewAssignments.map((assignment) => assignment.reviewer.id),
+      { viewerAuthUserId: user?.id },
+    ),
+  ]);
+  const reviewAssignments = proposal.reviewAssignments.map((assignment) => ({
+    ...assignment,
+    reviewer: reviewerRedactor.redact(assignment.reviewer),
+  }));
 
   // One batched lookup for the whole read; the staleness rule is a pure
   // comparison against it, so nothing fans out per review row.
   const currentProposalHistoryId = currentHistoryIdByProposal.get(proposal.id);
 
   const aggregates = getComputedReviewAggregates({
-    reviewAssignments: proposal.reviewAssignments,
+    reviewAssignments,
     scoredCriterionKeys,
     currentProposalHistoryId,
   });
 
-  const reviews = proposal.reviewAssignments.flatMap((assignment) => {
+  const reviews = reviewAssignments.flatMap((assignment) => {
     const reviewRow = assignment.reviews[0];
     const scored = getSubmittedReviewScore(reviewRow, scoredCriterionKeys);
     if (!scored || !reviewRow) {
