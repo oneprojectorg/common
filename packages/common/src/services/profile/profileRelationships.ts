@@ -16,8 +16,11 @@ import {
   getCurrentProfileId,
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
+import {
+  getPseudonymsByProfile,
+  pseudonymKey,
+} from '../decision/pseudonymLookup';
 import { toPseudonymousProfile } from '../decision/pseudonymousProfileId';
-import { getPseudonymNumbers, pseudonymKey } from '../posts/postPseudonyms';
 
 export const addRelationship = async ({
   targetProfileId,
@@ -347,10 +350,12 @@ const applyRelationshipPrivacy = async <R extends RelationshipRow>({
       Boolean(id),
     ),
   );
-  const numbers = await getPseudonymNumbers(
-    scopes,
-    rows.flatMap((row) => (row.sourceProfile ? [row.sourceProfile.id] : [])),
-  );
+  const numbers = await getPseudonymsByProfile({
+    scopeProfileIds: scopes,
+    profileIds: rows.flatMap((row) =>
+      row.sourceProfile ? [row.sourceProfile.id] : [],
+    ),
+  });
 
   return rows.flatMap((row) => {
     const scope = row.targetProfile

@@ -79,6 +79,7 @@ export async function unconfirmCategoryDevelopment({
   const redactor = await getReviewerRedactor(
     access.isAdmin ? access.scopeProfileId : null,
     updated.map(({ reviewerProfileId }) => reviewerProfileId),
+    { viewerAuthUserId: user.id },
   );
   return {
     reviewers: updated.map(({ reviewerProfileId }) => ({

@@ -12,6 +12,7 @@ import {
 import { invalidateProfileUserAccessCache } from '../access';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
 import { acceptPhaseInvites } from '../decision/phaseInvitees';
+import { getScopePseudonymsByAuthUser } from '../decision/pseudonymLookup';
 import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
 
@@ -184,9 +185,9 @@ const isAnonymousIn = async (
   profileId: string,
   authUserId: string,
 ): Promise<boolean> =>
-  Boolean(
-    await db.query.processPseudonyms.findFirst({
-      where: { profileId, authUserId, isAnonymous: true },
-      columns: { id: true },
-    }),
-  );
+  (
+    await getScopePseudonymsByAuthUser({
+      scopeProfileId: profileId,
+      authUserIds: [authUserId],
+    })
+  ).has(authUserId);

@@ -108,6 +108,9 @@ describe('encodeProposalAuthor', () => {
       city: null,
       state: null,
       avatarImage: null,
+      avatarImageId: null,
+      headerImage: null,
+      individual: null,
       isAnonymous: true,
       participantNumber: 483,
     });
@@ -128,5 +131,18 @@ describe('encodeProposalAuthor', () => {
     expect(encoded.participantNumber).toBeNull();
     expect(encoded.email).toBeNull();
     expect(encoded.avatarImage).toBeNull();
+  });
+
+  it('redacts the avatar image id of an author with no process scope', () => {
+    const encoded = encodeProposalAuthor(
+      {
+        ...author,
+        avatarImageId: 'img-1',
+        profileUsers: [claimed('u1')],
+      },
+      new Map([['u1', 483]]),
+    );
+
+    expect(encoded.avatarImageId).toBeNull();
   });
 });

@@ -25,6 +25,7 @@ import {
 } from '@op/db/schema';
 
 import { toAccountContact } from '../../profile/schemas/accountContact';
+import { isAnonymousPseudonym } from '../pseudonymLookup';
 import { pseudonymousProfileIdSql } from '../reviewerPseudonyms';
 import type { ReviewerStatus } from '../schemas/reviewAssignments';
 import type { EligibleReviewerSchema } from '../schemas/reviews';
@@ -93,7 +94,7 @@ export function buildPhaseReviewerRollup({
       and(
         eq(pseudonymUsers.profileId, profiles.id),
         eq(processPseudonyms.profileId, scopeProfileId),
-        eq(processPseudonyms.isAnonymous, true),
+        isAnonymousPseudonym(),
       ),
     )
     .limit(1)

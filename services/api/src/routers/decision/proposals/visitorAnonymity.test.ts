@@ -1,6 +1,8 @@
+import { getProposal } from '@op/common';
 import {
   TestDecisionsDataManager,
   setAnonymousParticipation,
+  supabaseTestAdminClient,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { describe, expect, it } from 'vitest';
@@ -27,10 +29,15 @@ async function createVisitorCaller(testData: TestDecisionsDataManager) {
     where: { authUserId: data.user.id },
     columns: { profileId: true },
   });
-  if (userRecord?.profileId) {
-    testData.trackProfileForCleanup(userRecord.profileId);
+  if (!userRecord?.profileId) {
+    throw new Error('Visitor sign-in created no profile');
   }
-  return createCaller(await createTestContextWithSession(data.session));
+  testData.trackProfileForCleanup(userRecord.profileId);
+  return {
+    caller: createCaller(await createTestContextWithSession(data.session)),
+    authUserId: data.user.id,
+    profileId: userRecord.profileId,
+  };
 }
 
 async function draftAsVisitor(
@@ -44,7 +51,7 @@ async function draftAsVisitor(
     await setAnonymousParticipation(instance.id);
   }
 
-  const visitor = await createVisitorCaller(testData);
+  const { caller: visitor } = await createVisitorCaller(testData);
   const draft = await visitor.decision.createProposal({
     processInstanceId: instance.id,
     proposalData: { title: 'A visitor draft' },
@@ -80,5 +87,57 @@ describe.concurrent('a visitor who drafts a proposal', () => {
     });
 
     expect(visibility).toEqual({ isAnonymous: false, participantNumber: null });
+  });
+
+  it('shows their participant name before they claim an account and their name after, in a process that does not allow anonymity', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    await testData.makeDecisionPublic(setup.instance.profileId);
+    const visitor = await createVisitorCaller(testData);
+    const draft = await visitor.caller.decision.createProposal({
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'A visitor draft' },
+    });
+    testData.trackProfileForCleanup(draft.profileId);
+    await visitor.caller.decision.submitProposal({ proposalId: draft.id });
+
+    const beforeClaim = await getProposal({
+      profileId: draft.profileId,
+      user: setup.user,
+    });
+    expect(beforeClaim.submittedBy).toMatchObject({
+      id: visitor.profileId,
+      name: expect.stringMatching(/^Participant \d+$/),
+      slug: '',
+      isAnonymous: true,
+      participantNumber: null,
+    });
+
+    const { error } = await supabaseTestAdminClient.auth.admin.updateUserById(
+      visitor.authUserId,
+      {
+        email: `visitor-${visitor.authUserId}@oneproject.test`,
+        email_confirm: true,
+      },
+    );
+    expect(error).toBeNull();
+    const visitorProfile = await db.query.profiles.findFirst({
+      where: { id: visitor.profileId },
+      columns: { name: true },
+    });
+
+    const afterClaim = await getProposal({
+      profileId: draft.profileId,
+      user: setup.user,
+    });
+    expect(afterClaim.submittedBy).toMatchObject({
+      id: visitor.profileId,
+      name: visitorProfile?.name,
+      isAnonymous: false,
+      participantNumber: null,
+    });
   });
 });

@@ -4,12 +4,14 @@ import type { User } from '@op/supabase/lib';
 
 import { NotFoundError, ValidationError } from '../../utils';
 import { assertCategoryReviewerAdmin } from './categoryReviewerHelpers';
+import { getEligibleReviewerProfileIds } from './getEligibleReviewerProfileIds';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
 import { resolveShownProfileId } from './reviewerPseudonyms';
 
 /**
  * Adds a reviewer to a category's scope (admin-gated), idempotent via ON
- * CONFLICT. Dangling scope rows are tolerated (no eligibility check).
+ * CONFLICT. Only a current eligible reviewer can be added; a scope row can
+ * still dangle later, when the reviewer loses eligibility.
  */
 export async function addCategoryReviewer({
   processInstanceId,
@@ -28,11 +30,22 @@ export async function addCategoryReviewer({
     processInstanceId,
     user,
   });
-  const reviewerProfileId = await resolveShownProfileId(
-    instance.profileId,
-    shownReviewerProfileId,
-    { viewerAuthUserId: user.id },
-  );
+  const [resolvedReviewerProfileId, eligibleReviewerProfileIds] =
+    await Promise.all([
+      resolveShownProfileId(instance.profileId, shownReviewerProfileId, {
+        viewerAuthUserId: user.id,
+      }),
+      instance.profileId
+        ? getEligibleReviewerProfileIds({
+            decisionProfileId: instance.profileId,
+          })
+        : Promise.resolve<string[]>([]),
+    ]);
+  const reviewerProfileId =
+    resolvedReviewerProfileId &&
+    eligibleReviewerProfileIds.includes(resolvedReviewerProfileId)
+      ? resolvedReviewerProfileId
+      : null;
   if (!reviewerProfileId) {
     throw new ValidationError('Unknown reviewer');
   }
