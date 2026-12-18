@@ -51,7 +51,7 @@ export function ReviewerDetail({
       <div className="flex items-center justify-between border-b border-border pb-4">
         <div className="flex items-center gap-2">
           <ProfileAvatar
-            profile={item.reviewer}
+            profile={{ ...item.reviewer, name: reviewerName(item.reviewer) }}
             withLink={false}
             className="size-6"
           />

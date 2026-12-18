@@ -373,7 +373,7 @@ function ReviewerRow({
     >
       <div className="flex items-center gap-3">
         <ProfileAvatar
-          profile={item.reviewer}
+          profile={{ ...item.reviewer, name: reviewerName }}
           withLink={false}
           className="size-10"
         />
@@ -422,7 +422,7 @@ function PendingReviewerRow({
     <div className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-background p-4">
       <div className="flex min-w-0 items-center gap-3">
         <ProfileAvatar
-          profile={reviewer.profile}
+          profile={{ ...reviewer.profile, name: reviewerName }}
           withLink={false}
           className="size-10"
         />
