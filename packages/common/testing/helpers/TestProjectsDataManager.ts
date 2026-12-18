@@ -63,9 +63,15 @@ export class TestProjectsDataManager {
     onTestFinished(() => this.cleanup());
   }
 
-  /** A network user that is a member of no project and no organization. */
-  async createUser(): Promise<User> {
-    const { authUserId, email } = await this.users.createStandaloneUser();
+  /**
+   * A user that is a member of no project and no organization. Without
+   * `emailDomain`, the user is inside the walled garden.
+   */
+  async createUser({
+    emailDomain,
+  }: { emailDomain?: string } = {}): Promise<User> {
+    const { authUserId, email } =
+      await this.users.createStandaloneUser(emailDomain);
 
     return toUser({ authUserId, email });
   }
