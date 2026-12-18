@@ -12,6 +12,7 @@ import {
   loadMemberGrants,
   loadPendingDecisionInvite,
   readCachedProfileAccess,
+  seedCachedProfileAccess,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import type { OnTestFinished } from '../../../test/helpers/phaseTestUtils';
@@ -266,8 +267,16 @@ describe.concurrent('gates of a phase, through the real procedures', () => {
     // The entries a deployed cache holds for the person from that look.
     const readCachedAccess = (profileId: string, fresh: string) =>
       readCachedProfileAccess({ authUserId, profileId, fresh });
-    await readCachedAccess(decisionProfileId, 'stale');
-    await readCachedAccess(phase.profileId, 'stale');
+    await seedCachedProfileAccess({
+      authUserId,
+      profileId: decisionProfileId,
+      value: 'stale',
+    });
+    await seedCachedProfileAccess({
+      authUserId,
+      profileId: phase.profileId,
+      value: 'stale',
+    });
 
     const invite = await loadPendingDecisionInvite({
       decisionProfileId,

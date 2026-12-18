@@ -1,6 +1,7 @@
 import {
   assertProfileTypeAccess,
   getProfileAccessRoles,
+  invalidateProfileUserAccessCache,
   runWithRequestCache,
 } from '@op/common';
 import {
@@ -105,8 +106,15 @@ describe('statements of an access check on a decision', () => {
     );
     const readRoles = () =>
       getProfileAccessRoles({ user: admin, profileId: decisionProfileId });
+    const dropCachedAccess = () =>
+      invalidateProfileUserAccessCache({
+        authUserId: admin.id,
+        profileId: decisionProfileId,
+      });
 
+    await dropCachedAccess();
     const oneCall = await recordStatements(readRoles);
+    await dropCachedAccess();
     const twoCallsInOneRequest = await recordStatements(() =>
       runWithRequestCache(async () => {
         await readRoles();

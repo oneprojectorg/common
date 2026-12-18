@@ -221,6 +221,21 @@ export const joinDecision = async ({
 };
 
 // The harness runs no Redis and the access reads skip the in-process layer: only this probe sees the entry.
+export const seedCachedProfileAccess = ({
+  authUserId,
+  profileId,
+  value,
+}: {
+  authUserId: string;
+  profileId: string;
+  value: string;
+}) =>
+  cache({
+    type: 'profileUser',
+    params: profileUserCacheKey({ user: { id: authUserId }, profileId }),
+    fetch: async () => value,
+  });
+
 export const readCachedProfileAccess = ({
   authUserId,
   profileId,
@@ -234,6 +249,7 @@ export const readCachedProfileAccess = ({
     type: 'profileUser',
     params: profileUserCacheKey({ user: { id: authUserId }, profileId }),
     fetch: async () => fresh,
+    options: { skipCacheWrite: () => true },
   });
 
 export const deletePendingDecisionInvites = async ({
