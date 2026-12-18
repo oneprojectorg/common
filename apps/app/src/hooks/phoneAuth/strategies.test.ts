@@ -137,8 +137,11 @@ describe('createSupabaseOtpStrategy', () => {
     });
 
     const result = await strategy.requestCode(PHONE);
-    expect(result).toMatchObject({ ok: false, reason: 'rate_limited' });
-    expect(result).not.toHaveProperty('retryAfterSeconds', expect.anything());
+    expect(result).toMatchObject({
+      ok: false,
+      reason: 'rate_limited',
+      retryAfterSeconds: undefined,
+    });
   });
 
   /**

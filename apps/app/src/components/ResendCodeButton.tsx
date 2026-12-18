@@ -13,10 +13,6 @@ type ResendCodeButtonProps = Omit<
   secondsLeft: number;
 };
 
-/**
- * "Resend code", held off while `secondsLeft` counts down. The button keeps
- * its name and its focus while it waits, and says once when it is ready.
- */
 export const ResendCodeButton = ({
   label,
   secondsLeft,
@@ -26,6 +22,7 @@ export const ResendCodeButton = ({
   const t = useTranslations('auth');
   const hintId = useId();
   const isWaiting = secondsLeft > 0;
+  const time = formatCountdown(secondsLeft);
 
   const [hasWaited, setHasWaited] = useState(false);
   if (isWaiting && !hasWaited) {
@@ -39,12 +36,13 @@ export const ResendCodeButton = ({
         aria-label={label}
         aria-describedby={isWaiting ? hintId : undefined}
         disabled={disabled || isWaiting}
-        focusableWhenDisabled={isWaiting}
+        focusableWhenDisabled
       >
         {isWaiting ? (
           <span aria-hidden>
             {t.rich('resendCodeIn', {
-              time: formatCountdown(secondsLeft),
+              label,
+              time,
               countdown: (chunks) => (
                 <bdi className="tabular-nums">{chunks}</bdi>
               ),
@@ -55,7 +53,7 @@ export const ResendCodeButton = ({
         )}
       </Button>
       <span id={hintId} hidden>
-        {t('resendCodeWaitHint')}
+        {t('resendCodeWaitHint', { time })}
       </span>
       <span role="status" className="sr-only">
         {hasWaited && !isWaiting ? t('resendCodeReady') : ''}

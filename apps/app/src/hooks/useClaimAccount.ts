@@ -41,6 +41,7 @@ export type ClaimEmailResult =
       ok: false;
       /** Supabase error code (e.g. 'email_exists') — for copy mapping. */
       code?: string;
+      status?: number;
       /** Raw Supabase message. Not for display: English-only. */
       message?: string;
       /**
@@ -61,7 +62,7 @@ export function getClaimEmailErrorMessage(
   if (result.alreadySignedIn) {
     return t('onboarding.alreadySignedInError');
   }
-  const refusal = getRefusedSendMessage(result, t);
+  const refusal = getRefusedSendMessage({ failure: result, t });
   if (refusal) {
     return refusal;
   }
@@ -83,7 +84,7 @@ export function getClaimPhoneErrorMessage(
   if (result.alreadySignedIn) {
     return t('onboarding.alreadySignedInError');
   }
-  const refusal = getRefusedSendMessage(result, t);
+  const refusal = getRefusedSendMessage({ failure: result, t });
   if (refusal) {
     return refusal;
   }
@@ -153,7 +154,12 @@ export function useClaimAccount() {
         // before attributing a draft).
         const { error } = await supabase.auth.signInAnonymously();
         if (error) {
-          return { ok: false, code: error.code, message: error.message };
+          return {
+            ok: false,
+            code: error.code,
+            status: error.status,
+            message: error.message,
+          };
         }
         // The new session isn't reflected in the cached account query.
         // Fire-and-forget: the refetch only matters if the modal is abandoned,
@@ -166,7 +172,12 @@ export function useClaimAccount() {
       // with the generic copy so the reply does not confirm the account.
       const { data, error } = await supabase.auth.updateUser({ email });
       if (error) {
-        return { ok: false, code: error.code, message: error.message };
+        return {
+          ok: false,
+          code: error.code,
+          status: error.status,
+          message: error.message,
+        };
       }
       // No pending change + email already set ⇒ applied immediately (no OTP).
       if (isEmailChangeApplied({ user: data.user, email })) {
@@ -206,7 +217,12 @@ export function useClaimAccount() {
       if (!sessionData.session && mintAnonSession) {
         const { error } = await supabase.auth.signInAnonymously();
         if (error) {
-          return { ok: false, code: error.code, message: error.message };
+          return {
+            ok: false,
+            code: error.code,
+            status: error.status,
+            message: error.message,
+          };
         }
         void utils.account.getMyAccount.invalidate();
       }
@@ -215,7 +231,12 @@ export function useClaimAccount() {
         phone: parsed.data,
       });
       if (error) {
-        return { ok: false, code: error.code, message: error.message };
+        return {
+          ok: false,
+          code: error.code,
+          status: error.status,
+          message: error.message,
+        };
       }
 
       if (isPhoneChangeApplied({ user: data.user, phone: parsed.data })) {

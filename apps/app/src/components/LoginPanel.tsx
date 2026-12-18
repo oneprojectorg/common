@@ -177,7 +177,11 @@ export const LoginPanel = () => {
 
   const refusedSend = getResendWait(login.error);
   const loginError = refusedSend ? null : login.error;
-  const emailSendError = getRefusedSendMessage(login.error, t);
+  const isWaitOver =
+    !!refusedSend?.retryAfterSeconds && resendCooldown.secondsLeft === 0;
+  const emailSendError = isWaitOver
+    ? undefined
+    : getRefusedSendMessage({ failure: login.error, t });
 
   const combinedError = (loginError?.message || error) ?? undefined;
 

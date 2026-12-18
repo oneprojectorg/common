@@ -115,6 +115,38 @@ describe('SignInChannelRow', () => {
     expect(screen.getByLabelText('Email address')).toBeTruthy();
   });
 
+  it('asks to wait when the send is refused for timing', async () => {
+    const onRequestCode = vi.fn(
+      async (): Promise<RequestChannelCodeResult> => ({
+        ok: false,
+        reason: 'rateLimited',
+        retryAfterSeconds: 9,
+      }),
+    );
+    const { user } = renderRow({ onRequestCode });
+
+    await startAdd(user);
+
+    expect(await screen.findByText(/too many requests/i)).toBeTruthy();
+    expect(screen.getByLabelText('Email address')).toBeTruthy();
+  });
+
+  it('says to try later when the send cap is hit', async () => {
+    const onRequestCode = vi.fn(
+      async (): Promise<RequestChannelCodeResult> => ({
+        ok: false,
+        reason: 'rateLimited',
+      }),
+    );
+    const { user } = renderRow({ onRequestCode });
+
+    await startAdd(user);
+
+    expect(
+      await screen.findByText(/can't send more codes right now/i),
+    ).toBeTruthy();
+  });
+
   it('confirms without a code step when the deployment applied the change on the spot', async () => {
     const onRequestCode = vi.fn(
       async (): Promise<RequestChannelCodeResult> => ({
@@ -345,6 +377,32 @@ describe('SignInChannelRow', () => {
     expect(await screen.findByText('Code sent again.')).toBeTruthy();
   });
 
+  it('counts down from the server wait when a resend is refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onRequestCode = vi
+      .fn<() => Promise<RequestChannelCodeResult>>()
+      .mockResolvedValueOnce(needsOtp)
+      .mockResolvedValueOnce({
+        ok: false,
+        reason: 'rateLimited',
+        retryAfterSeconds: 9,
+      });
+    const { user } = renderRow({ onRequestCode });
+
+    await startAdd(user);
+    const resend = await screen.findByRole('button', { name: 'Resend code' });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    await user.click(resend);
+
+    expect(await screen.findByText(/too many requests/i)).toBeTruthy();
+    expect(resend.textContent).toBe('Resend code in 0:09');
+  });
+
   it('confirms a phone code against the formatted number', async () => {
     const { onRequestCode, onVerifyCode, user } = renderRow({
       channel: 'phone',
@@ -354,6 +412,9 @@ describe('SignInChannelRow', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.type(screen.getByLabelText('Phone number'), '+1 500 555 0123');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(
+      (await screen.findByRole('button', { name: 'Resend code' })).textContent,
+    ).toBe('Resend code in 1:00');
     await user.type(screen.getByLabelText(/code we texted to/i), '123456');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 

@@ -49,11 +49,13 @@ export const getResendWait = (error: unknown): ResendWait | null => {
   };
 };
 
-/** Copy for a send refused for timing, or `undefined` for any other failure. */
-export function getRefusedSendMessage(
-  failure: unknown,
-  t: TranslateFn,
-): string | undefined {
+export const getRefusedSendMessage = ({
+  failure,
+  t,
+}: {
+  failure: unknown;
+  t: TranslateFn;
+}): string | undefined => {
   const refusal = getResendWait(failure);
   if (!refusal) {
     return undefined;
@@ -61,7 +63,7 @@ export function getRefusedSendMessage(
   return refusal.retryAfterSeconds
     ? t('auth.resendTooSoonError')
     : t('auth.codeSendLimitError');
-}
+};
 
 const isObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null;

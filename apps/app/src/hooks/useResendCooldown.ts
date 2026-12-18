@@ -15,18 +15,25 @@ const TICK_MS = 250;
  */
 export const useResendCooldown = () => {
   const [availableAt, setAvailableAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [secondsLeft, setSecondsLeft] = useState(0);
 
   useEffect(() => {
     if (availableAt === null) {
       return;
     }
 
-    const interval = setInterval(() => {
-      const current = Date.now();
-      setNow(current);
+    const getLeft = () =>
+      Math.max(0, Math.ceil((availableAt - Date.now()) / 1000));
+    let shown = getLeft();
 
-      if (current >= availableAt) {
+    const interval = setInterval(() => {
+      const left = getLeft();
+      if (left !== shown) {
+        shown = left;
+        setSecondsLeft(left);
+      }
+
+      if (left === 0) {
         setAvailableAt(null);
       }
     }, TICK_MS);
@@ -35,19 +42,14 @@ export const useResendCooldown = () => {
   }, [availableAt]);
 
   const start = useCallback((seconds: number) => {
-    const current = Date.now();
-    setNow(current);
-    setAvailableAt(current + seconds * 1000);
+    setAvailableAt(Date.now() + seconds * 1000);
+    setSecondsLeft(seconds);
   }, []);
 
   const reset = useCallback(() => {
     setAvailableAt(null);
+    setSecondsLeft(0);
   }, []);
-
-  const secondsLeft =
-    availableAt === null
-      ? 0
-      : Math.max(0, Math.ceil((availableAt - now) / 1000));
 
   return { secondsLeft, start, reset };
 };

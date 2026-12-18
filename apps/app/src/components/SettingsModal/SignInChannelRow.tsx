@@ -185,11 +185,17 @@ export const SignInChannelRow = ({
   const sendCode = async (
     draft: string,
   ): Promise<'sent' | SendError | 'applied' | 'appliedStale'> => {
+    const generation = editorGeneration.current;
     const result = await onRequestCode({ channel, value: draft });
+    const startCooldown = (seconds: number) => {
+      if (editorGeneration.current === generation) {
+        resendCooldown.start(seconds);
+      }
+    };
     if (!result.ok) {
       if (result.reason === 'rateLimited') {
         if (result.retryAfterSeconds) {
-          resendCooldown.start(result.retryAfterSeconds);
+          startCooldown(result.retryAfterSeconds);
           return 'tooSoon';
         }
         return 'sendLimit';
@@ -197,7 +203,7 @@ export const SignInChannelRow = ({
       return result.reason === 'inUse' ? 'inUse' : 'sendFailed';
     }
     if (result.needsOtp) {
-      resendCooldown.start(RESEND_COOLDOWN_SECONDS[channel]);
+      startCooldown(RESEND_COOLDOWN_SECONDS[channel]);
       return 'sent';
     }
     return result.refreshed ? 'applied' : 'appliedStale';
@@ -232,22 +238,20 @@ export const SignInChannelRow = ({
       patchEnterStep({ pending: false, error: outcome });
       return;
     }
-    if (outcome === 'sent') {
-      setEditor((previous) =>
-        previous?.step === 'enter'
-          ? {
-              step: 'code',
-              mode: previous.mode,
-              value: sentValue,
-              code: '',
-              error: null,
-              resent: false,
-              pending: false,
-              forCurrentEmail: false,
-            }
-          : previous,
-      );
-    }
+    setEditor((previous) =>
+      previous?.step === 'enter'
+        ? {
+            step: 'code',
+            mode: previous.mode,
+            value: sentValue,
+            code: '',
+            error: null,
+            resent: false,
+            pending: false,
+            forCurrentEmail: false,
+          }
+        : previous,
+    );
   };
 
   const submitCode = async (event: FormEvent<HTMLFormElement>) => {
@@ -320,15 +324,13 @@ export const SignInChannelRow = ({
       patchCodeStep({ pending: false, resent: false, error: outcome });
       return;
     }
-    if (outcome === 'sent') {
-      patchCodeStep({
-        pending: false,
-        code: '',
-        error: null,
-        resent: true,
-        forCurrentEmail: false,
-      });
-    }
+    patchCodeStep({
+      pending: false,
+      code: '',
+      error: null,
+      resent: true,
+      forCurrentEmail: false,
+    });
   };
 
   const confirmRemove = () => {

@@ -30,6 +30,34 @@ describe('getClaimPhoneErrorMessage', () => {
       getClaimPhoneErrorMessage({ ok: false, alreadySignedIn: true }, t),
     ).toBe(t('onboarding.alreadySignedInError'));
   });
+
+  it('given the send was refused for timing, then the message asks to wait', () => {
+    expect(
+      getClaimPhoneErrorMessage(
+        {
+          ok: false,
+          code: 'over_sms_send_rate_limit',
+          message:
+            'For security purposes, you can only request this after 42 seconds.',
+        },
+        t,
+      ),
+    ).toBe(t('auth.resendTooSoonError'));
+  });
+
+  it('given a 429 with an unfamiliar code, then the message says to try later', () => {
+    expect(
+      getClaimPhoneErrorMessage(
+        {
+          ok: false,
+          code: 'over_request_rate_limit',
+          status: 429,
+          message: 'Request rate limit reached',
+        },
+        t,
+      ),
+    ).toBe(t('auth.codeSendLimitError'));
+  });
 });
 
 describe('getClaimEmailErrorMessage', () => {

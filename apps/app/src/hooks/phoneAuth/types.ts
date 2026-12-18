@@ -25,7 +25,6 @@ export type PhoneCodeResult =
       ok: false;
       reason: PhoneCodeFailure;
       diagnostic?: string;
-      /** Seconds until GoTrue accepts another send, when it said. */
       retryAfterSeconds?: number;
     };
 

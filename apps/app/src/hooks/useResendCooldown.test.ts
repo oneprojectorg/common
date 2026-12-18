@@ -33,6 +33,23 @@ describe('useResendCooldown', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('re-renders once a second, not on every tick', () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useResendCooldown();
+    });
+
+    act(() => result.current.start(30));
+    const rendersAtStart = renders;
+    for (let tick = 0; tick < 20; tick += 1) {
+      act(() => vi.advanceTimersByTime(250));
+    }
+
+    expect(result.current.secondsLeft).toBe(25);
+    expect(renders - rendersAtStart).toBe(5);
+  });
+
   it('restarts with a new wait', () => {
     const { result } = renderHook(() => useResendCooldown());
 

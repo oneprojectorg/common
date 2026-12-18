@@ -424,7 +424,7 @@ describe('AuthCodeStepActions', () => {
     expect(
       document.getElementById(resend.getAttribute('aria-describedby') ?? '')
         ?.textContent,
-    ).toBe('You can ask for a new code in a few seconds.');
+    ).toBe('You can ask for a new code in 0:42.');
 
     resend.focus();
     expect(document.activeElement).toBe(resend);
