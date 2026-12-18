@@ -502,25 +502,11 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
 
   return (
     <SelectionCard isSelected={isSelected}>
-      <div className="flex flex-col gap-1">
-        {href ? (
-          <Link
-            href={href}
-            className="text-base text-foreground hover:underline"
-          >
-            <bdi>{fields.title}</bdi>
-          </Link>
-        ) : (
-          <span className="text-base">
-            <bdi>{fields.title}</bdi>
-          </span>
-        )}
-        {fields.submitterName ? (
-          <span className="text-sm text-muted-foreground">
-            {fields.submitterName}
-          </span>
-        ) : null}
-      </div>
+      <CardHeading
+        title={fields.title}
+        href={href}
+        submitterName={fields.submitterName}
+      />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {showBudget && fields.budget ? (
@@ -530,39 +516,11 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
           <SelectionCategoryChips labels={fields.categories} />
         )}
         {count ? (
-          <>
-            <span>
-              <span className="sr-only">
-                {t('decisions.review.placeLabel')}{' '}
-              </span>
-              <PlaceBadge
-                place={count.position}
-                isMuted={props.isSkipped && !isSelected}
-              />
-            </span>
-            {count.rankPoints !== null ? (
-              <span className="text-base">
-                {t('decisions.review.pointsCount', { count: count.rankPoints })}
-              </span>
-            ) : null}
-            <span className="text-sm text-muted-foreground">
-              {t('decisions.review.votersCount', { count: count.voteCount })}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {t('decisions.review.rankedFirstCount', {
-                count: count.firstRankCount,
-              })}
-            </span>
-            {count.cost !== undefined ? (
-              <span className="text-base">
-                {formatCountAmount({
-                  amount: count.cost,
-                  unit: count.unit,
-                  currency,
-                })}
-              </span>
-            ) : null}
-          </>
+          <CountStats
+            count={count}
+            currency={currency}
+            isMuted={Boolean(props.isSkipped) && !isSelected}
+          />
         ) : null}
         {showVotes ? (
           <span className="text-sm text-muted-foreground">
@@ -779,3 +737,72 @@ function formatCountAmount({
     ? formatBallotAmount({ amount, unit })
     : formatCurrency(amount, undefined, currency);
 }
+
+const CardHeading = ({
+  title,
+  href,
+  submitterName,
+}: {
+  title: string;
+  href: string | undefined;
+  submitterName: string | null | undefined;
+}) => (
+  <div className="flex flex-col gap-1">
+    {href ? (
+      <Link href={href} className="text-base text-foreground hover:underline">
+        <bdi>{title}</bdi>
+      </Link>
+    ) : (
+      <span className="text-base">
+        <bdi>{title}</bdi>
+      </span>
+    )}
+    {submitterName ? (
+      <span className="text-sm text-muted-foreground">
+        <bdi>{submitterName}</bdi>
+      </span>
+    ) : null}
+  </div>
+);
+
+const CountStats = ({
+  count,
+  currency,
+  isMuted,
+}: {
+  count: NonNullable<SelectableRowProps['count']>;
+  currency: SelectableRowProps['currency'];
+  isMuted: boolean;
+}) => {
+  const t = useTranslations();
+  return (
+    <>
+      <span>
+        <span className="sr-only">{t('decisions.review.placeLabel')} </span>
+        <PlaceBadge place={count.position} isMuted={isMuted} />
+      </span>
+      {count.rankPoints !== null ? (
+        <span className="text-base">
+          {t('decisions.review.pointsCount', { count: count.rankPoints })}
+        </span>
+      ) : null}
+      <span className="text-sm text-muted-foreground">
+        {t('decisions.review.votersCount', { count: count.voteCount })}
+      </span>
+      <span className="text-sm text-muted-foreground">
+        {t('decisions.review.rankedFirstCount', {
+          count: count.firstRankCount,
+        })}
+      </span>
+      {count.cost !== undefined ? (
+        <span className="text-base">
+          {formatCountAmount({
+            amount: count.cost,
+            unit: count.unit,
+            currency,
+          })}
+        </span>
+      ) : null}
+    </>
+  );
+};

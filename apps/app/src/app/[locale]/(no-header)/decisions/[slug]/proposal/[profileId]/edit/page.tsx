@@ -309,7 +309,7 @@ function ProposalEditorContent({
   return (
     <div
       className={cn(
-        'flex h-screen bg-background transition-[padding]',
+        'flex h-screen bg-background transition-padding',
         // Only the version history reserves the gutter; it previews a version
         // beside the live document. The review-notes sheet slides over instead.
         isVersionsAsideOpen && 'sm:pe-96',
