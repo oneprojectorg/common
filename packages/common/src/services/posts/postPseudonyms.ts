@@ -8,8 +8,10 @@ import {
   users,
 } from '@op/db/schema';
 
-import { REDACTED_AUTHOR_FIELDS } from '../decision/proposalAuthor';
-import { pseudonymousProfileId } from '../decision/pseudonymousProfileId';
+import {
+  pseudonymousProfileId,
+  toPseudonymousProfile,
+} from '../decision/pseudonymousProfileId';
 
 type ScopedPost = { id: string; rootProfileId?: string | null };
 
@@ -189,15 +191,11 @@ export async function redactPostPseudonyms<T extends PostWithIdentities>(
       ...(post.profileId ? { profileId: shownId(post.profileId, author) } : {}),
       ...(post.profile
         ? {
-            profile: {
-              ...post.profile,
-              ...REDACTED_AUTHOR_FIELDS,
-              name: '',
-              headerImage: null,
-              individual: null,
-              id: shownId(post.profile.id, author),
+            profile: toPseudonymousProfile(post.profile, {
+              scopeProfileId: author.scopeProfileId,
               participantNumber: author.participantNumber,
-            },
+              keepId: post.profile.id === viewerProfileId,
+            }),
           }
         : {}),
     };

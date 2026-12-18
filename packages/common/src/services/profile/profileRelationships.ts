@@ -16,7 +16,7 @@ import {
   getCurrentProfileId,
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
-import { pseudonymousProfileId } from '../decision/pseudonymousProfileId';
+import { toPseudonymousProfile } from '../decision/pseudonymousProfileId';
 import { getPseudonymNumbers, pseudonymKey } from '../posts/postPseudonyms';
 
 export const addRelationship = async ({
@@ -382,15 +382,11 @@ const applyRelationshipPrivacy = async <R extends RelationshipRow>({
     return [
       {
         ...row,
-        sourceProfile: {
-          ...source,
-          id: pseudonymousProfileId(scope, participantNumber),
-          name: '',
-          slug: '',
-          bio: null,
-          avatarImage: null,
+        sourceProfile: toPseudonymousProfile(source, {
+          scopeProfileId: scope,
           participantNumber,
-        },
+          keepId: false,
+        }),
       },
     ];
   });

@@ -1,4 +1,4 @@
-import { pseudonymousProfileId } from './pseudonymousProfileId';
+import { toPseudonymousProfile } from './pseudonymousProfileId';
 
 /**
  * Column picks for the `submittedBy`/`profile` relations on list rows. Wide
@@ -78,7 +78,7 @@ export function isAnonymousAuthor(
   );
 }
 
-export const REDACTED_AUTHOR_FIELDS = {
+const REDACTED_AUTHOR_FIELDS = {
   slug: '',
   city: null,
   state: null,
@@ -91,6 +91,7 @@ export const REDACTED_AUTHOR_FIELDS = {
 
 export function encodeProposalAuthor<
   T extends {
+    id: string;
     name: string | null;
     type?: string;
     profileUsers?: AuthorProfileUsers;
@@ -116,17 +117,19 @@ export function encodeProposalAuthor<
       (member) => member.authUserId === pseudonyms.viewerAuthUserId,
     ),
   );
+  if (participantNumber !== null && pseudonyms.instanceProfileId) {
+    return {
+      ...toPseudonymousProfile(author, {
+        scopeProfileId: pseudonyms.instanceProfileId,
+        participantNumber,
+        keepId: isViewer,
+      }),
+      isAnonymous: true,
+    };
+  }
   return {
     ...author,
     ...REDACTED_AUTHOR_FIELDS,
-    ...(participantNumber !== null && pseudonyms.instanceProfileId && !isViewer
-      ? {
-          id: pseudonymousProfileId(
-            pseudonyms.instanceProfileId,
-            participantNumber,
-          ),
-        }
-      : {}),
     name: participantNumber === null ? author.name : '',
     isAnonymous: true,
     participantNumber,
