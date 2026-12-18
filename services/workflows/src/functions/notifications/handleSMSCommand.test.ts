@@ -9,6 +9,7 @@ import {
   formatSmsLanguageMenu,
   getUserLocale,
   parsePhoneNumber,
+  invalidateProfileUserAccessCache,
   removeDecisionPublicAccess,
   resolveVoterAddress,
   setUserLocale,
@@ -1438,6 +1439,10 @@ describe('handleSMSCommand registration over SMS', () => {
           eq(profileUsers.authUserId, member.authUserId),
         ),
       );
+    await invalidateProfileUserAccessCache({
+      authUserId: member.authUserId,
+      profileId: instance!.profileId!,
+    });
 
     const { result } = await run(
       smsInboundEvent({
