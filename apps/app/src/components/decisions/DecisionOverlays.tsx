@@ -51,7 +51,7 @@ export const DecisionOverlays = ({
       </Suspense>
       {canJoin ? (
         <Suspense fallback={null}>
-          <JoinAccountModal />
+          <JoinAccountModal processInstanceId={processInstance.id} />
         </Suspense>
       ) : null}
     </DecisionTranslationProvider>
