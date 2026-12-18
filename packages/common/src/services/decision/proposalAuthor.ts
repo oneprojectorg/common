@@ -1,6 +1,9 @@
 import { EntityType } from '@op/db/schema';
 
-import { toPseudonymousProfile } from './pseudonymousProfileId';
+import {
+  REDACTED_PROFILE_FIELDS,
+  toPseudonymousProfile,
+} from './pseudonymousProfileId';
 
 /**
  * Column picks for the `submittedBy`/`profile` relations on list rows. Wide
@@ -70,17 +73,6 @@ export function getAuthorParticipantNumber(
   return null;
 }
 
-const REDACTED_AUTHOR_FIELDS = {
-  slug: '',
-  city: null,
-  state: null,
-  bio: null,
-  mission: null,
-  email: null,
-  website: null,
-  avatarImage: null,
-} as const;
-
 export function encodeProposalAuthor<
   T extends {
     id: string;
@@ -119,7 +111,7 @@ export function encodeProposalAuthor<
   }
   return {
     ...author,
-    ...REDACTED_AUTHOR_FIELDS,
+    ...REDACTED_PROFILE_FIELDS,
     name: participantNumber === null ? author.name : '',
     isAnonymous: true,
     participantNumber,

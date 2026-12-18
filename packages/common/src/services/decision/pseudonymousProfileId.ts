@@ -17,7 +17,7 @@ export const pseudonymousProfileId = (
   ].join('-');
 };
 
-const REDACTED_PROFILE_FIELDS = {
+export const REDACTED_PROFILE_FIELDS = {
   slug: '',
   city: null,
   state: null,
