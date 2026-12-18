@@ -4,6 +4,7 @@ import {
   accessZones,
   profileUserPermissionsOnAccessZones,
   profileUserToAccessRoles,
+  profileUsers,
 } from '@op/db/schema';
 import { logger } from '@op/logging';
 
@@ -14,7 +15,8 @@ import {
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 
 /**
- * Gives a new member the role of their invite, or else its permissions.
+ * Gives a member the role of their invite, or else adds its permissions to
+ * the ones they hold.
  *
  * Makes NO access check. The caller invalidates the member's access cache
  * after the commit.
@@ -23,12 +25,10 @@ export const grantInviteAccess = async ({
   tx,
   profileUserId,
   invite,
-  keepHeldPermissions = false,
 }: {
   tx: TransactionType;
   profileUserId: string;
   invite: Pick<ProfileInvite, 'accessRoleId' | 'metadata'>;
-  keepHeldPermissions?: boolean;
 }): Promise<void> => {
   if (invite.accessRoleId) {
     await tx.insert(profileUserToAccessRoles).values({
@@ -55,12 +55,10 @@ export const grantInviteAccess = async ({
   await setProfileUserPermissions({
     tx,
     profileUserId,
-    permissions: keepHeldPermissions
-      ? withHeldPermissions(
-          permissions.data,
-          await getHeldPermissions(tx, profileUserId),
-        )
-      : permissions.data,
+    permissions: withHeldPermissions(
+      permissions.data,
+      await getHeldPermissions(tx, profileUserId),
+    ),
   });
 };
 
@@ -68,6 +66,11 @@ async function getHeldPermissions(
   tx: TransactionType,
   profileUserId: string,
 ): Promise<ProfileUserPermissions> {
+  await tx
+    .select({ id: profileUsers.id })
+    .from(profileUsers)
+    .where(eq(profileUsers.id, profileUserId))
+    .for('update');
   const rows = await tx
     .select({
       zone: accessZones.name,
