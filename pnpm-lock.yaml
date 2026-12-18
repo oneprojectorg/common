@@ -13808,7 +13808,7 @@ snapshots:
 
   '@types/mssql@9.1.9(supports-color@8.1.1)':
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       tarn: 3.1.2
       tedious: 20.0.0(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -13860,7 +13860,7 @@ snapshots:
 
   '@types/readable-stream@4.0.24':
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
 
   '@types/resolve@1.20.6': {}
 
@@ -15562,7 +15562,7 @@ snapshots:
 
   jest-worker@27.5.1:
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
@@ -17551,7 +17551,7 @@ snapshots:
       '@azure/identity': 4.13.2(supports-color@8.1.1)
       '@azure/keyvault-keys': 4.10.2(supports-color@8.1.1)
       '@js-joda/core': 6.1.0
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       bl: 6.1.6
       iconv-lite: 0.7.3
       js-md4: 0.3.2
