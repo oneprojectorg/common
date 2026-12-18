@@ -9,12 +9,14 @@ import {
   sql,
 } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
-import { z } from 'zod';
 
 import {
   pseudonymousProfileId,
   toPseudonymousProfile,
 } from './pseudonymousProfileId';
+
+const UUID_SHAPE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function getReviewerPseudonyms(
   scopeProfileId: string | null,
@@ -93,7 +95,7 @@ export async function resolveShownProfileIds(
   shownIds: string[],
   { viewerAuthUserId }: { viewerAuthUserId?: string } = {},
 ): Promise<Map<string, string>> {
-  const validIds = shownIds.filter((id) => z.uuid().safeParse(id).success);
+  const validIds = shownIds.filter((id) => UUID_SHAPE.test(id));
   if (!scopeProfileId) {
     return new Map(validIds.map((id) => [id, id]));
   }

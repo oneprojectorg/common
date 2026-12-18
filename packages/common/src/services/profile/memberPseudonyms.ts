@@ -69,14 +69,16 @@ export async function getMemberScope(profileId: string): Promise<string> {
 
 export async function applyMemberPseudonyms(
   members: ProfileUserWithRelations[],
+  { scopeProfileId }: { scopeProfileId?: string } = {},
 ): Promise<MemberWithPseudonym[]> {
   if (members.length === 0) {
     return [];
   }
-  const scopes = await getMemberScopes(
-    members.map((member) => member.profileId),
-  );
-  const scopeOf = (profileId: string) => scopes.get(profileId) ?? profileId;
+  const scopes = scopeProfileId
+    ? new Map<string, string>()
+    : await getMemberScopes(members.map((member) => member.profileId));
+  const scopeOf = (profileId: string) =>
+    scopeProfileId ?? scopes.get(profileId) ?? profileId;
   const pairs = members.map((member) => ({
     profileId: scopeOf(member.profileId),
     authUserId: member.authUserId,
