@@ -52,6 +52,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
+import { useAuthorName } from '../useAuthorName';
 import {
   FOCUSABLE_DISABLED_CLASS,
   PhaseCopyInviteesDialog,
@@ -342,7 +343,11 @@ function PhaseInviteeListSuspense({
               <ul className="flex flex-col">
                 {people.map((person) => (
                   <InviteeRow
-                    key={person.email}
+                    key={
+                      person.participantNumber
+                        ? `participant-${person.participantNumber}`
+                        : person.email
+                    }
                     phaseId={phaseId}
                     isDraft={isDraft}
                     invitee={person}
@@ -472,7 +477,12 @@ function InviteeRow({
   const [isMenuOpen, setMenuOpen] = useState(false);
   const rowRef = useRef<HTMLLIElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const name = invitee.name || invitee.email;
+  const formatAuthorName = useAuthorName();
+  const name =
+    formatAuthorName({
+      name: invitee.name,
+      participantNumber: invitee.participantNumber,
+    }) ?? invitee.email;
   const status = {
     added: t('inviteeStatus.added'),
     invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),

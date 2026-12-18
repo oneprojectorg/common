@@ -7,8 +7,39 @@ import {
   listAllPhasePeople,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
+import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('listPhaseInvitees', () => {
+  it('shows a participant who is anonymous in the process by their number only', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createMemberEmail } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'voting',
+    );
+    const memberEmail = await createMemberEmail();
+    const memberCaller = await createAuthenticatedCaller(memberEmail);
+    const visibility = await memberCaller.decision.setProcessVisibility({
+      processInstanceId: phase.processInstanceId,
+      isAnonymous: true,
+    });
+
+    const items = await listAllPhasePeople(adminCaller, { phaseId: phase.id });
+
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        source: 'participant',
+        email: '',
+        name: null,
+        profile: null,
+        participantNumber: visibility.participantNumber,
+      }),
+    );
+    expect(JSON.stringify(items)).not.toContain(memberEmail);
+  });
+
   it('lists invitees oldest first', async ({ task, onTestFinished }) => {
     const { phase, adminCaller, createAccount, listInvited } =
       await setupInviteePhase(task, onTestFinished);

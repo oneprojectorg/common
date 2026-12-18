@@ -17,6 +17,8 @@ export const phaseInviteeSchema = z.object({
   source: z.enum(['invited', 'participant']),
   /** When the status was reached. */
   at: z.string(),
+  /** Set for a participant who is anonymous in the process; their identity is left out. */
+  participantNumber: z.number().int().nullish(),
 });
 
 export type PhaseInvitee = z.infer<typeof phaseInviteeSchema>;
