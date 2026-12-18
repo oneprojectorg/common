@@ -775,6 +775,7 @@
     "profileFilterLabel": "প্রোফাইল",
     "createDecisionError": "প্রক্রিয়া তৈরি করতে ব্যর্থ",
     "createDecisionAction": "নতুন প্রক্রিয়া",
+    "createDecisionProcessMenuAction": "সিদ্ধান্ত গ্রহণের প্রক্রিয়া",
     "inviteOthersAction": "অন্যদের Common-এ আমন্ত্রণ জানান",
     "createOrganizationAction": "সংগঠন তৈরি করুন",
     "supportLinkLabel": "ফিচার অনুরোধ এবং সহায়তা",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "অ্যাডমিনরা এই পর্যায়ে কাগজের ব্যালট প্রিন্ট করতে পারেন।"
   },
   "Exit": "প্রস্থান",
-  "Change": "পরিবর্তন করুন"
+  "Change": "পরিবর্তন করুন",
+  "projects": {
+    "projectsNavTitle": "প্রকল্পসমূহ",
+    "projectsPageTitle": "প্রকল্পসমূহ",
+    "projectsPageSubtitle": "Common-এ সংগঠন ও মানুষেরা যে কাজ করছে, এবং যে সিদ্ধান্ত থেকে তা এসেছে।",
+    "createProjectMenuAction": "প্রকল্প"
+  }
 }

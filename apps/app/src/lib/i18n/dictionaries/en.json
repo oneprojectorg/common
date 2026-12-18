@@ -775,6 +775,7 @@
     "profileFilterLabel": "Profile",
     "createDecisionError": "Failed to create process",
     "createDecisionAction": "New process",
+    "createDecisionProcessMenuAction": "Decision process",
     "inviteOthersAction": "Invite others to Common",
     "createOrganizationAction": "Create organization",
     "supportLinkLabel": "Feature Requests & Support",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "Admins can print paper ballots during this phase."
   },
   "Exit": "Exit",
-  "Change": "Change"
+  "Change": "Change",
+  "projects": {
+    "projectsNavTitle": "Projects",
+    "projectsPageTitle": "Projects",
+    "projectsPageSubtitle": "Work that organizations and people on Common are doing, and the decisions it came from.",
+    "createProjectMenuAction": "Project"
+  }
 }

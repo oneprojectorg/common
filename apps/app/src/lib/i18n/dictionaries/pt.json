@@ -775,6 +775,7 @@
     "profileFilterLabel": "Perfil",
     "createDecisionError": "Falha ao criar o processo",
     "createDecisionAction": "Novo processo",
+    "createDecisionProcessMenuAction": "Processo de decisão",
     "inviteOthersAction": "Convidar outros para a Common",
     "createOrganizationAction": "Criar organização",
     "supportLinkLabel": "Solicitações de funcionalidades e suporte",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "Os administradores podem imprimir cédulas em papel durante esta fase."
   },
   "Exit": "Sair",
-  "Change": "Alterar"
+  "Change": "Alterar",
+  "projects": {
+    "projectsNavTitle": "Projetos",
+    "projectsPageTitle": "Projetos",
+    "projectsPageSubtitle": "O trabalho que organizações e pessoas no Common estão fazendo, e as decisões que o originaram.",
+    "createProjectMenuAction": "Projeto"
+  }
 }

@@ -775,6 +775,7 @@
     "profileFilterLabel": "Profil",
     "createDecisionError": "Nem sikerült létrehozni a folyamatot",
     "createDecisionAction": "Új folyamat",
+    "createDecisionProcessMenuAction": "Döntési folyamat",
     "inviteOthersAction": "Hívjon meg másokat a Commonra",
     "createOrganizationAction": "Szervezet létrehozása",
     "supportLinkLabel": "Funkciókérések és támogatás",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "Az adminisztrátorok ebben a szakaszban papír szavazólapokat nyomtathatnak."
   },
   "Exit": "Kilépés",
-  "Change": "Módosítás"
+  "Change": "Módosítás",
+  "projects": {
+    "projectsNavTitle": "Projektek",
+    "projectsPageTitle": "Projektek",
+    "projectsPageSubtitle": "Szervezetek és emberek munkája a Commonon, és a döntések, amelyekből született.",
+    "createProjectMenuAction": "Projekt"
+  }
 }

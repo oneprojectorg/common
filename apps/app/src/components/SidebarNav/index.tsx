@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
@@ -17,11 +18,19 @@ import {
   useSidebar,
 } from '@op/sense/Sidebar';
 import { ReactNode, Suspense, useState } from 'react';
-import { LuActivity, LuHouse, LuMessageCircle, LuUsers } from 'react-icons/lu';
+import {
+  LuActivity,
+  LuFolder,
+  LuHouse,
+  LuMessageCircle,
+  LuUsers,
+} from 'react-icons/lu';
 
 import { Link, usePathname, useTranslations } from '@/lib/i18n';
 
 import ErrorBoundary from '../ErrorBoundary';
+import { PROJECTS_FEATURE_FLAG } from '../projects/featureFlag';
+import { PROJECTS_PATH } from '../projects/paths';
 
 interface NavLinkProps {
   href: string;
@@ -44,6 +53,7 @@ export const SidebarNav = ({
   // be told — otherwise the nav stays on the left in Arabic while everything
   // else mirrors around it.
   const isRtl = useDirection() === 'rtl';
+  const isProjectsEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
 
   return (
     // Offset below the full-width header via --header-height (shadcn sidebar-16).
@@ -77,6 +87,14 @@ export const SidebarNav = ({
               <NavLink href="/org" active={pathname.startsWith('/org')}>
                 <LuUsers /> {t('Organizations')}
               </NavLink>
+              {isProjectsEnabled && (
+                <NavLink
+                  href={PROJECTS_PATH}
+                  active={pathname.startsWith(PROJECTS_PATH)}
+                >
+                  <LuFolder /> {t('projects.projectsNavTitle')}
+                </NavLink>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

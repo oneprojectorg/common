@@ -775,6 +775,7 @@
     "profileFilterLabel": "Profil",
     "createDecisionError": "Échec de la création du processus",
     "createDecisionAction": "Nouveau processus",
+    "createDecisionProcessMenuAction": "Processus de décision",
     "inviteOthersAction": "Inviter d'autres sur Common",
     "createOrganizationAction": "Créer une organisation",
     "supportLinkLabel": "Demandes de fonctionnalités et support",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "Les administrateurs peuvent imprimer des bulletins papier pendant cette phase."
   },
   "Exit": "Quitter",
-  "Change": "Modifier"
+  "Change": "Modifier",
+  "projects": {
+    "projectsNavTitle": "Projets",
+    "projectsPageTitle": "Projets",
+    "projectsPageSubtitle": "Le travail que mènent les organisations et les personnes sur Common, et les décisions dont il est issu.",
+    "createProjectMenuAction": "Projet"
+  }
 }

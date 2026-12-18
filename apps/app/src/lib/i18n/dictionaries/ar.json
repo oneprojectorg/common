@@ -775,6 +775,7 @@
     "profileFilterLabel": "الملف الشخصي",
     "createDecisionError": "فشل إنشاء العملية",
     "createDecisionAction": "عملية جديدة",
+    "createDecisionProcessMenuAction": "عملية اتخاذ القرار",
     "inviteOthersAction": "ادعُ آخرين إلى Common",
     "createOrganizationAction": "إنشاء منظمة",
     "supportLinkLabel": "طلبات الميزات والدعم",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "يمكن للمشرفين طباعة بطاقات الاقتراع الورقية خلال هذه المرحلة."
   },
   "Exit": "خروج",
-  "Change": "تغيير"
+  "Change": "تغيير",
+  "projects": {
+    "projectsNavTitle": "المشاريع",
+    "projectsPageTitle": "المشاريع",
+    "projectsPageSubtitle": "العمل الذي تقوم به المنظمات والأشخاص على Common، والقرارات التي نشأ عنها.",
+    "createProjectMenuAction": "مشروع"
+  }
 }

@@ -775,6 +775,7 @@
     "profileFilterLabel": "Profile",
     "createDecisionError": "Ku guuldareystay abuurista habka",
     "createDecisionAction": "Hab cusub",
+    "createDecisionProcessMenuAction": "Habka go'aan qaadashada",
     "inviteOthersAction": "Casuumee dadka kale Common-ka",
     "createOrganizationAction": "Abuur urur",
     "supportLinkLabel": "Codsiyada Sifooyinka & Taageerada",
@@ -2775,5 +2776,11 @@
     "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta marxaladdaan."
   },
   "Exit": "Ka bax",
-  "Change": "Beddel"
+  "Change": "Beddel",
+  "projects": {
+    "projectsNavTitle": "Mashaariicda",
+    "projectsPageTitle": "Mashaariicda",
+    "projectsPageSubtitle": "Shaqada ay ururada iyo dadka Common ku jira qabanayaan, iyo go'aannada ay ka timid.",
+    "createProjectMenuAction": "Mashruuc"
+  }
 }
