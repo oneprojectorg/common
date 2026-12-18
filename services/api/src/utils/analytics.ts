@@ -1,4 +1,5 @@
 import {
+  trackAnonymousParticipationChanged as trackAnonymousParticipationChangedOriginal,
   trackEventWithContext,
   trackFundingToggle as trackFundingToggleOriginal,
   trackProcessVisibilitySaved as trackProcessVisibilitySavedOriginal,
@@ -194,4 +195,19 @@ export const trackProcessVisibilitySaved = ({
     userId: ctx.user.id,
     processInstanceId,
     isAnonymous,
+  });
+
+export const trackAnonymousParticipationChanged = ({
+  ctx,
+  processInstanceId,
+  allowed,
+}: {
+  ctx: AnalyticsContext;
+  processInstanceId: string;
+  allowed: boolean;
+}) =>
+  trackAnonymousParticipationChangedOriginal({
+    userId: ctx.user.id,
+    processInstanceId,
+    allowed,
   });
