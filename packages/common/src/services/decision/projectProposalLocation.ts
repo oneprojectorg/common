@@ -43,6 +43,7 @@ export const projectProposalLocation = <
   TAuthor extends {
     id: string;
     name: string | null;
+    type: string;
     profileUsers: AuthorProfileUsers;
   },
   TProfile,

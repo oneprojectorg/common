@@ -125,6 +125,7 @@ export async function getDecisionReviewAssignments({
                   id: true,
                   name: true,
                   slug: true,
+                  type: true,
                 },
                 with: {
                   profileUsers: {
@@ -239,6 +240,7 @@ export async function getDecisionReviewAssignments({
     id: string;
     name: string | null;
     slug: string | null;
+    type: string;
     profileUsers: AuthorProfileUsers;
   }): AuthorRef => {
     const encoded = encodeProposalAuthor(author, authorPseudonyms);

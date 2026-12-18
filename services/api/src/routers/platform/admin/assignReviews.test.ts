@@ -5,6 +5,7 @@ import {
   ProcessStatus,
   ProposalStatus,
   processInstances,
+  profileUsers,
   profiles,
   proposals,
 } from '@op/db/schema';
@@ -307,6 +308,48 @@ describe.concurrent('platform.admin.assignReviews', () => {
       name: '',
       participantNumber: candidate.participantNumber,
     });
+  });
+
+  it('keeps an organization author named when one of its members is anonymous', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, testData, instanceId, proposal, phaseId, caller, reviewer } =
+      await createSetupWithProposal(task.id, onTestFinished);
+    const orgMember = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    await db.insert(profileUsers).values({
+      authUserId: orgMember.authUserId,
+      profileId: setup.organization.profileId,
+      email: orgMember.email,
+      name: 'Anonymous organization member',
+    });
+    await setProcessVisibility({
+      user: orgMember.user,
+      input: { processInstanceId: instanceId, isAnonymous: true },
+    });
+    await caller.assignReviews({
+      instanceId,
+      phaseId,
+      reviewerProfileId: reviewer.profileId,
+      proposalIds: [proposal.id],
+    });
+
+    const listing = await caller.listDecisionReviewAssignments({
+      instanceId,
+      phaseId,
+    });
+
+    const assigned = listing.reviewers[0]?.assignments[0]?.author;
+    const candidate = listing.proposals.find(
+      (row) => row.id === proposal.id,
+    )?.author;
+    for (const author of [assigned, candidate]) {
+      expect(author).toMatchObject({ participantNumber: null });
+      expect(author?.name).not.toBe('');
+    }
   });
 
   it('refuses the real profile id of an anonymous reviewer', async ({
