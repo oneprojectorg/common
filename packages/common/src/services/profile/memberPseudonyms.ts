@@ -1,8 +1,8 @@
 import { type SQLWrapper, and, db, eq, inArray, sql } from '@op/db/client';
 import {
   processInstances,
+  processPhases,
   processPseudonyms,
-  profileUsers,
   proposals,
 } from '@op/db/schema';
 
@@ -23,38 +23,48 @@ export const isNotPseudonymousIn = (
       AND pp.is_anonymous
   )`;
 
-const memberScope = (profileId: SQLWrapper) =>
-  sql`COALESCE((
-    SELECT ${processInstances.profileId} FROM ${proposals}
-    INNER JOIN ${processInstances} ON ${processInstances.id} = ${proposals.processInstanceId}
-    WHERE ${proposals.profileId} = ${profileId}
-  ), ${profileId})`;
-
-export const isNotPseudonymousMember = (
-  t: Pick<typeof profileUsers, 'profileId' | 'authUserId'> = profileUsers,
-) => isNotPseudonymousIn(memberScope(t.profileId), t.authUserId);
-
-async function getMemberScopes(
+export async function getMemberScopes(
   profileIds: string[],
 ): Promise<Map<string, string>> {
-  const rows = await db
-    .select({
-      profileId: proposals.profileId,
-      scopeProfileId: processInstances.profileId,
-    })
-    .from(proposals)
-    .innerJoin(
-      processInstances,
-      eq(processInstances.id, proposals.processInstanceId),
-    )
-    .where(inArray(proposals.profileId, [...new Set(profileIds)]));
+  const ids = [...new Set(profileIds)];
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const [proposalRows, phaseRows] = await Promise.all([
+    db
+      .select({
+        profileId: proposals.profileId,
+        scopeProfileId: processInstances.profileId,
+      })
+      .from(proposals)
+      .innerJoin(
+        processInstances,
+        eq(processInstances.id, proposals.processInstanceId),
+      )
+      .where(inArray(proposals.profileId, ids)),
+    db
+      .select({
+        profileId: processPhases.profileId,
+        scopeProfileId: processInstances.profileId,
+      })
+      .from(processPhases)
+      .innerJoin(
+        processInstances,
+        eq(processInstances.id, processPhases.processInstanceId),
+      )
+      .where(inArray(processPhases.profileId, ids)),
+  ]);
   const scopes = new Map<string, string>();
-  for (const row of rows) {
-    if (row.scopeProfileId) {
+  for (const row of [...proposalRows, ...phaseRows]) {
+    if (row.profileId && row.scopeProfileId) {
       scopes.set(row.profileId, row.scopeProfileId);
     }
   }
   return scopes;
+}
+
+export async function getMemberScope(profileId: string): Promise<string> {
+  return (await getMemberScopes([profileId])).get(profileId) ?? profileId;
 }
 
 export async function applyMemberPseudonyms(
