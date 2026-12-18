@@ -237,8 +237,10 @@ const ProjectVisibilitySelect = () => {
   const showNotBuiltYet = useNotBuiltYet();
 
   return (
+    // The band sets the photo's light text; the select keeps its own surface.
     <NativeSelect
       size="sm"
+      className="text-foreground"
       value="public"
       aria-label={t('visibilityLabel')}
       onChange={() => showNotBuiltYet('page_visibility')}

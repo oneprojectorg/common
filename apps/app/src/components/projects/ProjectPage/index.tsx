@@ -119,6 +119,7 @@ const ProjectPageSuspense = ({
               project={project}
               locationEditProps={getEditProps('location')}
               aboutEditProps={getEditProps('about')}
+              canStartEditing={editingSection === null}
             />
           </TabsContent>
           <TabsContent value={'followers' satisfies ProjectTab}>
@@ -134,10 +135,13 @@ const ProjectOverview = ({
   project,
   locationEditProps,
   aboutEditProps,
+  canStartEditing,
 }: {
   project: ProjectWithAccess;
   locationEditProps: ProjectEditProps;
   aboutEditProps: ProjectEditProps;
+  /** False while a section is in edit mode. */
+  canStartEditing: boolean;
 }) => {
   const t = useTranslations('projects.page');
   const { formatDate } = useProjectDates();
@@ -191,6 +195,7 @@ const ProjectOverview = ({
           stewards={project.stewards}
           pending={[]}
           canEdit={canUpdate}
+          canStartEditing={canStartEditing}
         />
         <ProjectHistoryCard rows={historyRows} />
       </aside>

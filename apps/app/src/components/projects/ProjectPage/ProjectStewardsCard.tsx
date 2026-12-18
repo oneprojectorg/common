@@ -25,11 +25,14 @@ export const ProjectStewardsCard = ({
   stewards,
   pending,
   canEdit,
+  canStartEditing,
 }: {
   stewards: Array<ProjectSteward>;
   /** Organizations asked to steward that did not accept yet. Shown only to an editor. */
   pending: Array<ProjectSteward>;
   canEdit: boolean;
+  /** False while another section is in edit mode, which hides the Edit action. */
+  canStartEditing: boolean;
 }) => {
   const t = useTranslations('projects.page');
   const showNotBuiltYet = useNotBuiltYet();
@@ -46,7 +49,7 @@ export const ProjectStewardsCard = ({
     <ProjectSideSection
       title={t('stewardsHeading')}
       action={
-        canEdit ? (
+        canEdit && canStartEditing ? (
           <ProjectSideAction
             icon={<LuPencil aria-hidden />}
             label={tRoot('Edit')}
