@@ -9,6 +9,7 @@ import {
 } from '../access';
 import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertProposalsAllowed } from './assertProposalsAllowed';
+import { invalidateDecisionInstance } from './decisionCache';
 import { insertProposalDraft } from './insertProposalDraft';
 import { getPhases } from './instancePhases';
 import { decisionPermission } from './permissions';
@@ -72,8 +73,6 @@ export const createProposal = async ({
     phaseId: currentPhaseId,
   });
 
-  await ensureVisitorPseudonym({ instance, user });
-
   const draftInputs = await resolveProposalDraftInputs({
     authUserId,
     instanceProfileId: instance.profileId,
@@ -81,16 +80,22 @@ export const createProposal = async ({
     proposalData: data.proposalData,
   });
 
-  const createdProposal = await db.transaction((tx) =>
-    insertProposalDraft({
-      tx,
-      user,
-      processInstanceId: data.processInstanceId,
-      proposalData: data.proposalData,
-      attachmentIds: data.attachmentIds,
-      ...draftInputs,
+  const { createdProposal, madeAnonymous } = await db.transaction(
+    async (tx) => ({
+      madeAnonymous: await ensureVisitorPseudonym({ instance, user, db: tx }),
+      createdProposal: await insertProposalDraft({
+        tx,
+        user,
+        processInstanceId: data.processInstanceId,
+        proposalData: data.proposalData,
+        attachmentIds: data.attachmentIds,
+        ...draftInputs,
+      }),
     }),
   );
+  if (madeAnonymous) {
+    await invalidateDecisionInstance(instance.id);
+  }
 
   // The author's cached `user` entry predates this membership.
   await invalidateProfileUserAccessCache({

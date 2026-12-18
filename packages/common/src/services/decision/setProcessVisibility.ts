@@ -148,20 +148,20 @@ export const ensureVisitorPseudonym = async ({
   instance: { id: string; profileId: string | null; instanceData: unknown };
   user: Pick<User, 'id' | 'is_anonymous'>;
   db?: DbClient;
-}): Promise<void> => {
+}): Promise<boolean> => {
   if (
     !user.is_anonymous ||
     !instance.profileId ||
     !allowsAnonymousParticipation(instance.instanceData)
   ) {
-    return;
+    return false;
   }
   await assignPseudonym({
     db,
     profileId: instance.profileId,
     authUserId: user.id,
   });
-  await invalidateDecisionInstance(instance.id);
+  return true;
 };
 
 const pairFilter = (profileId: string, authUserId: string) =>
