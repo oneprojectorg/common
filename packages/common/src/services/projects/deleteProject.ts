@@ -11,8 +11,9 @@ import { projectFallbackPlaceId } from './utils';
 
 /**
  * Deletes a project for good. Deleting its profile cascades to the project
- * row, the memberships, the location link and the posts. The cover object in
- * storage stays, as it does when other profiles are deleted.
+ * row, the memberships, the steward links, the location link and the posts.
+ * The cover object in storage stays, as it does when other profiles are
+ * deleted.
  */
 export const deleteProject = async ({
   projectId,

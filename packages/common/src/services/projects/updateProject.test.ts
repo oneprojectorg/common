@@ -11,9 +11,10 @@ describe.concurrent('updateProject', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({
-      user: creator,
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject({
       data: { description: 'Old.', website: 'https://example.org' },
     });
 
@@ -40,9 +41,10 @@ describe.concurrent('updateProject', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({
-      user: creator,
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject({
       data: { location: { lat: 1, lng: 2, address: 'First place' } },
     });
     const placeId = `test-place-${randomUUID()}`;
@@ -81,9 +83,10 @@ describe.concurrent('updateProject', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({
-      user: creator,
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject({
       data: { location: { lat: 1, lng: 2 } },
     });
 
@@ -100,9 +103,10 @@ describe.concurrent('updateProject', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({
-      user: creator,
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject({
       data: { description: 'Kept.', website: 'https://example.org' },
     });
 
@@ -128,40 +132,68 @@ describe.concurrent('updateProject', () => {
     });
   });
 
-  it('denies a member who may only read the project', async ({
+  it('denies a Member of the steward organization and a direct reader', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
-    const reader = await testData.addReadOnlyMember({ project });
+    const { project, steward } = await testData.createProject();
+    const reader = await testData.addDirectMember({ project, role: 'Member' });
 
-    await expect(
-      updateProject({
-        user: reader,
-        data: { projectId: project.id, name: 'Renamed by a reader' },
-      }),
-    ).rejects.toThrow(UnauthorizedError);
+    for (const user of [steward.member, reader]) {
+      await expect(
+        updateProject({
+          user,
+          data: { projectId: project.id, name: 'Renamed by a reader' },
+        }),
+      ).rejects.toThrow(UnauthorizedError);
+    }
   });
 
-  it('denies a user who is not a member of the project', async ({
+  it('denies an Admin of an organization that does not steward the project', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const [creator, outsider] = await Promise.all([
-      testData.createUser(),
+    const [{ project }, otherOrganization, outsider] = await Promise.all([
+      testData.createProject(),
+      testData.createStewardOrganization(),
       testData.createUser(),
     ]);
-    const project = await testData.createProject({ user: creator });
+
+    for (const user of [otherOrganization.admin, outsider]) {
+      await expect(
+        updateProject({
+          user,
+          data: { projectId: project.id, name: 'Taken over' },
+        }),
+      ).rejects.toThrow(UnauthorizedError);
+    }
+  });
+
+  it('lets an Admin of a second steward and a direct Admin update the project', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project } = await testData.createProject();
+    const [secondSteward, directAdmin] = await Promise.all([
+      testData.addSteward({ project }),
+      testData.addDirectMember({ project, role: 'Admin' }),
+    ]);
 
     await expect(
       updateProject({
-        user: outsider,
-        data: { projectId: project.id, name: 'Taken over' },
+        user: secondSteward.admin,
+        data: { projectId: project.id, name: 'By the second steward' },
       }),
-    ).rejects.toThrow(UnauthorizedError);
+    ).resolves.toMatchObject({ name: 'By the second steward' });
+    await expect(
+      updateProject({
+        user: directAdmin,
+        data: { projectId: project.id, name: 'By a direct Admin' },
+      }),
+    ).resolves.toMatchObject({ name: 'By a direct Admin' });
   });
 
   it('treats an unknown project id as not found', async ({

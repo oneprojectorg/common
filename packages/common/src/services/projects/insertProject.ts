@@ -1,15 +1,7 @@
 import type { TransactionType } from '@op/db/client';
-import {
-  EntityType,
-  profileUserToAccessRoles,
-  profileUsers,
-  profiles,
-  projects,
-} from '@op/db/schema';
-import type { User } from '@op/supabase/lib';
+import { EntityType, profileStewards, profiles, projects } from '@op/db/schema';
 
-import { CommonError } from '../../utils';
-import { assertGlobalRole } from '../assert';
+import { CommonError, ValidationError } from '../../utils';
 import type { LocationData } from '../decision/proposalDataSchema';
 import { syncProfileLocation } from '../profile/syncProfileLocation';
 import { generateUniqueProfileSlug } from '../profile/utils';
@@ -17,14 +9,18 @@ import { type Project, getProjectRow } from './projectRead';
 import { projectFallbackPlaceId } from './utils';
 
 /**
- * Writes a new project with its profile, the creator's owner membership with
- * the global Admin role, and its location, inside the caller's transaction.
- * The caller asserts access and drops the creator's access cache after the
- * commit. Without `processInstanceId` the project starts from scratch.
+ * Writes a new project with its profile, its steward links and its location,
+ * inside the caller's transaction. The caller asserts access. Nobody becomes
+ * a member of the project's profile: the members of the steward organizations
+ * act on it (ADR 0027). Without `processInstanceId` the project starts from
+ * scratch.
+ *
+ * @param stewardProfileIds - The profiles of the organizations that steward
+ *   the project. At least one; a repeated id is written once.
  */
 export const insertProject = async ({
   tx,
-  user,
+  stewardProfileIds,
   name,
   description,
   website,
@@ -32,14 +28,19 @@ export const insertProject = async ({
   processInstanceId,
 }: {
   tx: TransactionType;
-  user: User;
+  stewardProfileIds: string[];
   name: string;
   description?: string;
   website?: string;
   location?: LocationData | null;
   processInstanceId?: string;
 }): Promise<Project> => {
-  const adminRole = await assertGlobalRole('Admin', tx);
+  const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
+
+  if (uniqueStewardProfileIds.length === 0) {
+    throw new ValidationError('A project needs at least one steward');
+  }
+
   const slug = await generateUniqueProfileSlug({ name, db: tx });
 
   const [profile] = await tx
@@ -57,25 +58,6 @@ export const insertProject = async ({
     throw new CommonError('Failed to create project profile');
   }
 
-  const [profileUser] = await tx
-    .insert(profileUsers)
-    .values({
-      profileId: profile.id,
-      authUserId: user.id,
-      email: user.email,
-      isOwner: true,
-    })
-    .returning({ id: profileUsers.id });
-
-  if (!profileUser) {
-    throw new CommonError('Failed to create project profile user');
-  }
-
-  await tx.insert(profileUserToAccessRoles).values({
-    profileUserId: profileUser.id,
-    accessRoleId: adminRole.id,
-  });
-
   const [project] = await tx
     .insert(projects)
     .values({ profileId: profile.id, processInstanceId })
@@ -84,6 +66,13 @@ export const insertProject = async ({
   if (!project) {
     throw new CommonError('Failed to create project');
   }
+
+  await tx.insert(profileStewards).values(
+    uniqueStewardProfileIds.map((stewardProfileId) => ({
+      profileId: profile.id,
+      stewardProfileId,
+    })),
+  );
 
   if (location) {
     await syncProfileLocation({

@@ -12,9 +12,10 @@ describe.concurrent('deleteProject', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({
-      user: creator,
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject({
       data: { location: { lat: 1, lng: 2 } },
     });
 
@@ -41,41 +42,47 @@ describe.concurrent('deleteProject', () => {
     expect(members).toEqual([]);
     expect(locationLink).toBeUndefined();
     expect(locationRow).toBeUndefined();
+
+    const stewardRows = await db.query.profileStewards.findMany({
+      where: { profileId: project.profileId },
+    });
+    expect(stewardRows).toEqual([]);
   });
 
-  it('denies a member who may only read the project', async ({
+  it('denies a Member of the steward organization, a direct reader and an Admin of another organization', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
-    const reader = await testData.addReadOnlyMember({ project });
-
-    await expect(
-      deleteProject({ user: reader, projectId: project.id }),
-    ).rejects.toThrow(UnauthorizedError);
-  });
-
-  it('denies a user who is not a member of the project', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const [creator, outsider] = await Promise.all([
-      testData.createUser(),
-      testData.createUser(),
+    const [{ project, steward }, otherOrganization] = await Promise.all([
+      testData.createProject(),
+      testData.createStewardOrganization(),
     ]);
-    const project = await testData.createProject({ user: creator });
+    const reader = await testData.addDirectMember({ project, role: 'Member' });
 
-    await expect(
-      deleteProject({ user: outsider, projectId: project.id }),
-    ).rejects.toThrow(UnauthorizedError);
+    for (const user of [steward.member, reader, otherOrganization.admin]) {
+      await expect(
+        deleteProject({ user, projectId: project.id }),
+      ).rejects.toThrow(UnauthorizedError);
+    }
 
     const projectRow = await db.query.projects.findFirst({
       where: { id: project.id },
     });
     expect(projectRow).toBeDefined();
+  });
+
+  it('lets an Admin of a second steward organization delete the project', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project } = await testData.createProject();
+    const secondSteward = await testData.addSteward({ project });
+
+    await expect(
+      deleteProject({ user: secondSteward.admin, projectId: project.id }),
+    ).resolves.toEqual({ id: project.id, profileId: project.profileId });
   });
 
   it('treats an unknown project id as not found', async ({

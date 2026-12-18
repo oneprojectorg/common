@@ -1,7 +1,8 @@
 import { TestProjectsDataManager } from '@op/common/testing';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { db } from '@op/db/client';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -11,13 +12,15 @@ import {
 } from '../../test/helpers/gating';
 import { createAuthenticatedCaller } from '../../test/supabase-utils';
 
+const GATED_INPUT = { stewardProfileId: randomUUID() };
+
 describeAccessTierGating('projects.create', {
   noJwt: accessTierGatingCell(
     'rejects no-JWT caller at the access-tier gate',
     async ({ callers }) => {
       const caller = await callers.noJwt();
       await expectFailsAccessTierGate(
-        caller.projects.create({ name: 'Gated' }),
+        caller.projects.create({ ...GATED_INPUT, name: 'Gated' }),
         'none',
       );
     },
@@ -28,7 +31,7 @@ describeAccessTierGating('projects.create', {
     async ({ callers }) => {
       const caller = await callers.anonJwt();
       await expectFailsAccessTierGate(
-        caller.projects.create({ name: 'Gated' }),
+        caller.projects.create({ ...GATED_INPUT, name: 'Gated' }),
         'anon',
       );
     },
@@ -39,7 +42,7 @@ describeAccessTierGating('projects.create', {
     async ({ callers }) => {
       const caller = await callers.userJwt();
       await expectFailsAccessTierGate(
-        caller.projects.create({ name: 'Gated' }),
+        caller.projects.create({ ...GATED_INPUT, name: 'Gated' }),
         'user',
       );
     },
@@ -49,7 +52,9 @@ describeAccessTierGating('projects.create', {
     'admits network-JWT caller past the access-tier gate',
     async ({ callers }) => {
       const caller = await callers.networkJwt();
-      await expectPassesAccessTierGate(caller.projects.create({ name: ' ' }));
+      await expectPassesAccessTierGate(
+        caller.projects.create({ ...GATED_INPUT, name: ' ' }),
+      );
     },
   ),
 });
@@ -60,10 +65,11 @@ describe.concurrent('projects.create', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const caller = await createAuthenticatedCaller(creator.email ?? '');
+    const steward = await testData.createStewardOrganization();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
 
     const project = await caller.projects.create({
+      stewardProfileId: steward.profileId,
       name: '  Bike Lanes  ',
       description: 'Paint lanes.',
       website: 'https://example.org/bikes',
@@ -77,7 +83,42 @@ describe.concurrent('projects.create', () => {
       website: 'https://example.org/bikes',
       processInstanceId: null,
       location: { address: 'Downtown', lat: 1.5, lng: 2.5 },
+      stewards: [{ id: steward.profileId, type: 'org' }],
     });
+    await vi.waitFor(() =>
+      expect(mockCapture).toHaveBeenCalledWith({
+        distinctId: steward.admin.id,
+        event: 'project_created',
+        properties: expect.objectContaining({
+          project_id: project.id,
+          steward_profile_id: steward.profileId,
+        }),
+      }),
+    );
+  });
+
+  it('answers 403 to a Member of the steward organization and 404 to a steward that is not an organization', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const steward = await testData.createStewardOrganization();
+    const memberCaller = await createAuthenticatedCaller(
+      steward.member.email ?? '',
+    );
+
+    await expect(
+      memberCaller.projects.create({
+        stewardProfileId: steward.profileId,
+        name: 'By a member',
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    await expect(
+      memberCaller.projects.create({
+        stewardProfileId: randomUUID(),
+        name: 'No steward',
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 
   it('rejects a blank name and a website that is not a public URL', async ({
@@ -85,17 +126,28 @@ describe.concurrent('projects.create', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const caller = await createAuthenticatedCaller(creator.email ?? '');
+    const steward = await testData.createStewardOrganization();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
 
-    await expect(caller.projects.create({ name: '   ' })).rejects.toMatchObject(
-      { code: 'BAD_REQUEST' },
-    );
     await expect(
-      caller.projects.create({ name: 'Valid', website: 'not a url' }),
+      caller.projects.create({
+        stewardProfileId: steward.profileId,
+        name: '   ',
+      }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(
-      caller.projects.create({ name: 'Valid', website: 'http://localhost' }),
+      caller.projects.create({
+        stewardProfileId: steward.profileId,
+        name: 'Valid',
+        website: 'not a url',
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      caller.projects.create({
+        stewardProfileId: steward.profileId,
+        name: 'Valid',
+        website: 'http://localhost',
+      }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
@@ -104,9 +156,13 @@ describe.concurrent('projects.create', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const caller = await createAuthenticatedCaller(creator.email ?? '');
-    const input = { name: 'No process', processInstanceId: randomUUID() };
+    const steward = await testData.createStewardOrganization();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    const input = {
+      stewardProfileId: steward.profileId,
+      name: 'No process',
+      processInstanceId: randomUUID(),
+    };
 
     const project = await caller.projects.create(input);
     testData.trackProject(project);
@@ -124,8 +180,8 @@ describe.concurrent('projects.create', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const caller = await createAuthenticatedCaller(creator.email ?? '');
+    const steward = await testData.createStewardOrganization();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
     const pin = { lat: 1, lng: 2 };
 
     for (const placeId of [
@@ -135,6 +191,7 @@ describe.concurrent('projects.create', () => {
     ]) {
       await expect(
         caller.projects.create({
+          stewardProfileId: steward.profileId,
           name: 'Bad place',
           location: { ...pin, placeId },
         }),
@@ -145,6 +202,7 @@ describe.concurrent('projects.create', () => {
     const placeId = 'p'.repeat(512);
     testData.trackPlaceId(placeId);
     const project = await caller.projects.create({
+      stewardProfileId: steward.profileId,
       name: 'Long place',
       location: { ...pin, placeId },
     });

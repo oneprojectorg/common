@@ -211,6 +211,7 @@ describe('project events', () => {
       processInstanceId: 'instance-1',
       hasLocation: true,
       hasWebsite: false,
+      stewardProfileId: 'steward-1',
     });
 
     expect(lastEvent()).toEqual({
@@ -222,6 +223,7 @@ describe('project events', () => {
         process_instance_id: 'instance-1',
         has_location: true,
         has_website: false,
+        steward_profile_id: 'steward-1',
       },
     });
   });

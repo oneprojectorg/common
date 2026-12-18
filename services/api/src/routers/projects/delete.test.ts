@@ -61,8 +61,10 @@ describe.concurrent('projects.delete', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject();
     const caller = await createAuthenticatedCaller(creator.email ?? '');
 
     await expect(

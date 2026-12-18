@@ -200,13 +200,16 @@ const getProjectEventParams = (project: Project) => ({
 export const trackProjectCreated = ({
   ctx,
   project,
+  stewardProfileId,
 }: {
   ctx: AnalyticsContext;
   project: Project;
+  stewardProfileId: string;
 }) =>
   trackProjectCreatedOriginal({
     userId: ctx.user.id,
     ...getProjectEventParams(project),
+    stewardProfileId,
   });
 
 /**

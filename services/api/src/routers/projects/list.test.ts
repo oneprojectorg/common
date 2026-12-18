@@ -55,9 +55,8 @@ describe('projects.list', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const older = await testData.createProject({ user: creator });
-    const newer = await testData.createProject({ user: creator });
+    const { project: older, steward } = await testData.createProject();
+    const { project: newer } = await testData.createProject({ steward });
     await Promise.all([
       db
         .update(projects)
@@ -68,7 +67,7 @@ describe('projects.list', () => {
         .set({ createdAt: NEWER })
         .where(eq(projects.id, newer.id)),
     ]);
-    const caller = await createAuthenticatedCaller(creator.email ?? '');
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
 
     const firstPage = await caller.projects.list({ limit: 1 });
     expect(firstPage.items).toEqual([
@@ -86,5 +85,31 @@ describe('projects.list', () => {
       limit: 1,
     });
     expect(secondPage.items.map((project) => project.id)).toEqual([older.id]);
+  });
+
+  it('filters by steward and by the caller organizations, and returns each project with its stewards', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const outsider = await testData.createUser();
+    const [memberCaller, outsiderCaller] = await Promise.all([
+      createAuthenticatedCaller(steward.member.email ?? ''),
+      createAuthenticatedCaller(outsider.email ?? ''),
+    ]);
+
+    const [bySteward, byCallerOrganizations, forOutsider] = await Promise.all([
+      outsiderCaller.projects.list({ stewardProfileId: steward.profileId }),
+      memberCaller.projects.list({ stewardedByCallerOrganizations: true }),
+      outsiderCaller.projects.list({ stewardedByCallerOrganizations: true }),
+    ]);
+
+    expect(bySteward.items).toEqual([project]);
+    expect(byCallerOrganizations.items).toEqual([project]);
+    expect(byCallerOrganizations.items[0]?.stewards).toEqual([
+      expect.objectContaining({ id: steward.profileId }),
+    ]);
+    expect(forOutsider).toEqual({ items: [], next: null });
   });
 });

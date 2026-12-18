@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { baseProfileEncoder } from './baseProfile';
 import { storageItemEncoder } from './storageItem';
 
 const projectLocationEncoder = z.object({
@@ -7,6 +8,14 @@ const projectLocationEncoder = z.object({
   address: z.string().nullable(),
   lat: z.number(),
   lng: z.number(),
+});
+
+const projectStewardEncoder = baseProfileEncoder.pick({
+  id: true,
+  name: true,
+  slug: true,
+  type: true,
+  avatarImage: true,
 });
 
 export const projectEncoder = z.object({
@@ -19,6 +28,7 @@ export const projectEncoder = z.object({
   website: z.string().nullable(),
   headerImage: storageItemEncoder.nullable(),
   location: projectLocationEncoder.nullable(),
+  stewards: z.array(projectStewardEncoder),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 });

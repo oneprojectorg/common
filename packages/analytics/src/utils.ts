@@ -793,14 +793,17 @@ const getProjectEventProperties = ({
 /**
  * Track when a user creates a project
  */
-export async function trackProjectCreated(
-  params: ProjectEventParams,
-): Promise<void> {
-  await trackEventWithContext(
-    params.userId,
-    'project_created',
-    getProjectEventProperties(params),
-  );
+export async function trackProjectCreated({
+  stewardProfileId,
+  ...params
+}: ProjectEventParams & {
+  /** The profile of the organization that stewards the new project. */
+  stewardProfileId: string;
+}): Promise<void> {
+  await trackEventWithContext(params.userId, 'project_created', {
+    ...getProjectEventProperties(params),
+    steward_profile_id: stewardProfileId,
+  });
 }
 
 /**

@@ -1,4 +1,10 @@
-import { db } from '@op/db/client';
+import { type SQL, and, db, eq, exists, sql } from '@op/db/client';
+import {
+  organizationUsers,
+  organizations,
+  profileStewards,
+  type projects,
+} from '@op/db/schema';
 
 import {
   type Paginated,
@@ -6,31 +12,44 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
+import type { AccessUser } from '../access';
 import { type Project, projectReadShape, toProject } from './projectRead';
 import type { ListProjectsInput } from './schemas';
 
 type ProjectCursor = { value: string; id: string };
 
-/** Every project, newest first. */
+/** Projects newest first, optionally only those of one or more stewards. */
 export const listProjects = async ({
+  user,
   cursor,
   limit,
-}: ListProjectsInput): Promise<Paginated<Project>> => {
+  stewardProfileId,
+  stewardedByCallerOrganizations,
+}: ListProjectsInput & { user: AccessUser }): Promise<Paginated<Project>> => {
   const decodedCursor = cursor ? decodeCursor<ProjectCursor>(cursor) : null;
 
   const rows = await db.query.projects.findMany({
     ...projectReadShape,
-    where: decodedCursor
-      ? {
-          RAW: (table) =>
-            getCursorCondition({
-              column: table.createdAt,
-              tieBreakerColumn: table.id,
-              cursor: decodedCursor,
-              direction: 'desc',
-            }),
-        }
-      : undefined,
+    where: {
+      // `table` is the aliased base table of the relational query.
+      RAW: (table) =>
+        and(
+          decodedCursor
+            ? getCursorCondition({
+                column: table.createdAt,
+                tieBreakerColumn: table.id,
+                cursor: decodedCursor,
+                direction: 'desc',
+              })
+            : undefined,
+          stewardProfileId
+            ? isStewardedBy({ project: table, stewardProfileId })
+            : undefined,
+          stewardedByCallerOrganizations
+            ? isStewardedByOrganizationOf({ project: table, user })
+            : undefined,
+        ) ?? sql`true`,
+    },
     orderBy: { createdAt: 'desc', id: 'desc' },
     limit: limit + 1,
   });
@@ -47,3 +66,49 @@ export const listProjects = async ({
 
   return { items: items.map(toProject), next };
 };
+
+const isStewardedBy = ({
+  project,
+  stewardProfileId,
+}: {
+  project: typeof projects;
+  stewardProfileId: string;
+}): SQL =>
+  exists(
+    db
+      .select({ id: profileStewards.id })
+      .from(profileStewards)
+      .where(
+        and(
+          eq(profileStewards.profileId, project.profileId),
+          eq(profileStewards.stewardProfileId, stewardProfileId),
+        ),
+      ),
+  );
+
+const isStewardedByOrganizationOf = ({
+  project,
+  user,
+}: {
+  project: typeof projects;
+  user: AccessUser;
+}): SQL =>
+  exists(
+    db
+      .select({ id: profileStewards.id })
+      .from(profileStewards)
+      .innerJoin(
+        organizations,
+        eq(organizations.profileId, profileStewards.stewardProfileId),
+      )
+      .innerJoin(
+        organizationUsers,
+        eq(organizationUsers.organizationId, organizations.id),
+      )
+      .where(
+        and(
+          eq(profileStewards.profileId, project.profileId),
+          eq(organizationUsers.authUserId, user.id),
+        ),
+      ),
+  );

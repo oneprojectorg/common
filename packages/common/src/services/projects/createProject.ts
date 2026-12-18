@@ -1,15 +1,16 @@
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
+import { permission } from 'access-zones';
 
-import { invalidateProfileUserAccessCache } from '../access';
+import { assertOrgAccess, assertOrganizationByProfileId } from '../assert';
 import { insertProject } from './insertProject';
 import type { Project } from './projectRead';
 import type { CreateProjectInput } from './schemas';
 
 /**
- * Creates a project from scratch: no proposal and no process. The creator
- * becomes the owner and an Admin of the project's profile. The procedure tier
- * is the gate: every caller it admits may create a project.
+ * Creates a project from scratch: no proposal and no process. The organization
+ * whose profile is `stewardProfileId` stewards it, and the caller needs
+ * `profile: CREATE` in that organization.
  */
 export const createProject = async ({
   data,
@@ -18,22 +19,24 @@ export const createProject = async ({
   data: CreateProjectInput;
   user: User;
 }): Promise<Project> => {
-  const project = await db.transaction((tx) =>
+  const organization = await assertOrganizationByProfileId(
+    data.stewardProfileId,
+  );
+
+  await assertOrgAccess({
+    user,
+    organizationId: organization.id,
+    permissions: { profile: permission.CREATE },
+  });
+
+  return db.transaction((tx) =>
     insertProject({
       tx,
-      user,
+      stewardProfileIds: [data.stewardProfileId],
       name: data.name,
       description: data.description,
       website: data.website,
       location: data.location,
     }),
   );
-
-  // The creator's cached access entry predates this membership.
-  await invalidateProfileUserAccessCache({
-    authUserId: user.id,
-    profileId: project.profileId,
-  });
-
-  return project;
 };

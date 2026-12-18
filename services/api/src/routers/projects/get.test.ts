@@ -53,31 +53,34 @@ describeAccessTierGating('projects.get', {
 });
 
 describe.concurrent('projects.get', () => {
-  it('returns the project with what the caller may do on it', async ({
+  it('returns the project with its stewards and what the caller may do on it', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const [creator, outsider] = await Promise.all([
-      testData.createUser(),
+    const [{ project, steward }, outsider] = await Promise.all([
+      testData.createProject(),
       testData.createUser(),
     ]);
-    const project = await testData.createProject({ user: creator });
-    const [creatorCaller, outsiderCaller] = await Promise.all([
-      createAuthenticatedCaller(creator.email ?? ''),
+    const [adminCaller, memberCaller, outsiderCaller] = await Promise.all([
+      createAuthenticatedCaller(steward.admin.email ?? ''),
+      createAuthenticatedCaller(steward.member.email ?? ''),
       createAuthenticatedCaller(outsider.email ?? ''),
     ]);
 
-    const [asCreator, asOutsider] = await Promise.all([
-      creatorCaller.projects.get({ slug: project.slug }),
+    const [asAdmin, asMember, asOutsider] = await Promise.all([
+      adminCaller.projects.get({ slug: project.slug }),
+      memberCaller.projects.get({ slug: project.slug }),
       outsiderCaller.projects.get({ slug: project.slug }),
     ]);
 
-    expect(asCreator).toMatchObject({
+    expect(asAdmin).toMatchObject({
       id: project.id,
       slug: project.slug,
+      stewards: [{ id: steward.profileId, type: 'org', avatarImage: null }],
       access: { update: true, delete: true },
     });
+    expect(asMember.access).toEqual({ update: false, delete: false });
     expect(asOutsider.access).toEqual({ update: false, delete: false });
   });
 });

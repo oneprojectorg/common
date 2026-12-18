@@ -56,6 +56,8 @@ const projectLocationSchema = locationValueSchema
   );
 
 export const createProjectInputSchema = z.object({
+  /** The profile of the organization that stewards the project. */
+  stewardProfileId: z.uuid(),
   name: projectNameSchema,
   description: projectDescriptionSchema.optional(),
   website: projectWebsiteSchema.optional(),
@@ -84,6 +86,11 @@ export const projectRefInputSchema = z.object({
 });
 
 /** Filters (process, organization, status) are added as optional fields. */
-export const listProjectsInputSchema = paginationInput('md');
+export const listProjectsInputSchema = paginationInput('md').extend({
+  /** Only projects that this profile stewards. Omit for every steward. */
+  stewardProfileId: z.uuid().optional(),
+  /** Only projects that an organization of the caller stewards. */
+  stewardedByCallerOrganizations: z.boolean().optional(),
+});
 
 export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;

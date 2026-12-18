@@ -1,14 +1,52 @@
 import { db } from '@op/db/client';
-import type { AccessZonePermissionInput } from 'access-zones';
+import {
+  type AccessZonePermissionInput,
+  type RoleOrGrant,
+  checkPermission,
+} from 'access-zones';
 
-import { NotFoundError } from '../../utils';
-import type { AccessUser } from '../access';
-import { assertProfileAccess } from '../assert';
+import { NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  type AccessUser,
+  getOrgAccessUser,
+  getProfileAccessRoles,
+} from '../access';
 
 /**
- * Asserts the caller holds `permissions` on the project's profile and returns
- * the project's ids. No organization fallback: only members of the project's
- * profile pass.
+ * The caller's effective roles on a stewarded profile: their direct roles and
+ * permissions on it, plus their roles in every organization that stewards it
+ * (ADR 0027). Empty when the caller has no grant.
+ */
+export const getProjectAccessRoles = async ({
+  user,
+  profileId,
+}: {
+  user?: AccessUser;
+  profileId: string;
+}): Promise<RoleOrGrant[]> => {
+  const [profileRoles, stewardOrganizationIds] = await Promise.all([
+    getProfileAccessRoles({ user, profileId }),
+    // The public sentinel is never an organization member.
+    user ? getStewardOrganizationIds({ profileId }) : [],
+  ]);
+
+  const stewardOrganizationUsers = await Promise.all(
+    stewardOrganizationIds.map((organizationId) =>
+      getOrgAccessUser({ user, organizationId }),
+    ),
+  );
+
+  return [
+    ...profileRoles,
+    ...stewardOrganizationUsers.flatMap(
+      (organizationUser) => organizationUser?.roles ?? [],
+    ),
+  ];
+};
+
+/**
+ * Asserts the caller holds `permissions` on the project's profile, through a
+ * direct membership or a steward organization, and returns the project's ids.
  */
 export const assertProjectAccess = async ({
   user,
@@ -28,11 +66,35 @@ export const assertProjectAccess = async ({
     throw new NotFoundError('Project', projectId);
   }
 
-  await assertProfileAccess({
+  const roles = await getProjectAccessRoles({
     user,
     profileId: project.profileId,
-    permissions,
   });
 
+  if (!checkPermission(permissions, roles)) {
+    throw new UnauthorizedError('Not authorized');
+  }
+
   return project;
+};
+
+const getStewardOrganizationIds = async ({
+  profileId,
+}: {
+  profileId: string;
+}): Promise<string[]> => {
+  const stewards = await db.query.profileStewards.findMany({
+    where: { profileId },
+    columns: {},
+    with: {
+      stewardProfile: {
+        columns: {},
+        with: { organization: { columns: { id: true } } },
+      },
+    },
+  });
+
+  return stewards.flatMap(
+    ({ stewardProfile }) => stewardProfile.organization?.id ?? [],
+  );
 };

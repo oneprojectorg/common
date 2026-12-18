@@ -170,11 +170,10 @@ describe.concurrent('project follow analytics', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const [creator, follower] = await Promise.all([
-      testData.createUser(),
+    const [{ project }, follower] = await Promise.all([
+      testData.createProject(),
       testData.createUser(),
     ]);
-    const project = await testData.createProject({ user: creator });
     const caller = await createAuthenticatedCaller(follower.email ?? '');
     const target = {
       targetProfileId: project.profileId,

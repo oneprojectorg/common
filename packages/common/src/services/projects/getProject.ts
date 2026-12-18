@@ -2,7 +2,8 @@ import { db } from '@op/db/client';
 import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
-import { type AccessUser, getProfileAccessRoles } from '../access';
+import type { AccessUser } from '../access';
+import { getProjectAccessRoles } from './projectAuth';
 import { type Project, getProjectRow } from './projectRead';
 
 /** What the caller may do on the project. For the UI only, not a gate. */
@@ -28,7 +29,7 @@ export const getProject = async ({
     throw new NotFoundError('Project', slug);
   }
 
-  const roles = await getProfileAccessRoles({
+  const roles = await getProjectAccessRoles({
     user,
     profileId: project.profileId,
   });

@@ -58,8 +58,10 @@ describeAccessTierGating('projects.update', {
 describe.concurrent('projects.update', () => {
   it('returns the updated project', async ({ task, onTestFinished }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject();
     const caller = await createAuthenticatedCaller(creator.email ?? '');
 
     const updated = await caller.projects.update({
@@ -88,8 +90,10 @@ describe.concurrent('projects.update', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject();
     const caller = await createAuthenticatedCaller(creator.email ?? '');
 
     await expect(
@@ -104,20 +108,22 @@ describe.concurrent('projects.update', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('answers 403 to a user who is not a member', async ({
+  it('answers 403 to a Member of the steward organization and to a non-member', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const [creator, outsider] = await Promise.all([
-      testData.createUser(),
+    const [{ project, steward }, outsider] = await Promise.all([
+      testData.createProject(),
       testData.createUser(),
     ]);
-    const project = await testData.createProject({ user: creator });
-    const caller = await createAuthenticatedCaller(outsider.email ?? '');
 
-    await expect(
-      caller.projects.update({ projectId: project.id, name: 'Taken over' }),
-    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    for (const user of [steward.member, outsider]) {
+      const caller = await createAuthenticatedCaller(user.email ?? '');
+
+      await expect(
+        caller.projects.update({ projectId: project.id, name: 'Taken over' }),
+      ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    }
   });
 });

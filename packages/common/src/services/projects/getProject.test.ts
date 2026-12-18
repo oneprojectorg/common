@@ -9,40 +9,45 @@ import { NotFoundError } from '../../utils';
 import { getProject } from './getProject';
 
 describe.concurrent('getProject', () => {
-  it('returns the project and tells its creator they may manage it', async ({
+  it('returns the project with its stewards and tells a steward Admin they may manage it', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({
-      user: creator,
+    const { project, steward } = await testData.createProject({
       data: { description: 'A description.' },
     });
 
-    const result = await getProject({ slug: project.slug, user: creator });
+    const result = await getProject({
+      slug: project.slug,
+      user: steward.admin,
+    });
 
     expect(result).toEqual({
       ...project,
       access: { update: true, delete: true },
     });
+    expect(result.stewards).toEqual([
+      expect.objectContaining({ id: steward.profileId, type: EntityType.ORG }),
+    ]);
   });
 
-  it('lets a non-member read the project but offers them no action', async ({
+  it('lets a steward Member and a non-member read the project but offers them no action', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const [creator, outsider] = await Promise.all([
-      testData.createUser(),
+    const [{ project, steward }, outsider] = await Promise.all([
+      testData.createProject(),
       testData.createUser(),
     ]);
-    const project = await testData.createProject({ user: creator });
 
-    const result = await getProject({ slug: project.slug, user: outsider });
+    for (const user of [steward.member, outsider]) {
+      const result = await getProject({ slug: project.slug, user });
 
-    expect(result.id).toBe(project.id);
-    expect(result.access).toEqual({ update: false, delete: false });
+      expect(result.id).toBe(project.id);
+      expect(result.access).toEqual({ update: false, delete: false });
+    }
   });
 
   it('treats a slug that names no project as not found', async ({

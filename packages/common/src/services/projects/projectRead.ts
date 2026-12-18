@@ -1,4 +1,5 @@
 import type { DbClient } from '@op/db/client';
+import type { Profile } from '@op/db/schema';
 
 type ProjectLocation = {
   placeId: string;
@@ -13,6 +14,14 @@ type ProjectHeaderImage = {
   metadata: unknown;
 };
 
+type ProjectSteward = {
+  id: string;
+  name: string;
+  slug: string;
+  type: Profile['type'];
+  avatarImage: ProjectHeaderImage | null;
+};
+
 export type Project = {
   id: string;
   profileId: string;
@@ -23,6 +32,7 @@ export type Project = {
   website: string | null;
   headerImage: ProjectHeaderImage | null;
   location: ProjectLocation | null;
+  stewards: ProjectSteward[];
   createdAt: string | null;
   updatedAt: string | null;
 };
@@ -58,6 +68,20 @@ export const projectReadShape = {
           limit: 1,
         },
       },
+    },
+    stewards: {
+      columns: {},
+      with: {
+        stewardProfile: {
+          columns: { id: true, name: true, slug: true, type: true },
+          with: {
+            avatarImage: {
+              columns: { id: true, name: true, metadata: true },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc', id: 'asc' },
     },
   },
 } as const;
@@ -102,6 +126,7 @@ export const toProject = (row: ProjectRow): Project => {
           lng: place.location.x,
         }
       : null,
+    stewards: row.stewards.map(({ stewardProfile }) => stewardProfile),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

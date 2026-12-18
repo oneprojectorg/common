@@ -11,7 +11,7 @@ export const listProjectsRouter = router({
     .input(listProjectsInputSchema)
     .output(projectListEncoder)
     .query(async ({ ctx, input }) => {
-      const result = await listProjects(input);
+      const result = await listProjects({ ...input, user: ctx.user });
 
       ctx.registerQueryChannels([Channels.projects()]);
 

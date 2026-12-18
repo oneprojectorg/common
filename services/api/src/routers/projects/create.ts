@@ -15,7 +15,13 @@ export const createProjectRouter = router({
 
       ctx.registerMutationChannels([Channels.projects()]);
 
-      waitUntil(trackProjectCreated({ ctx, project }));
+      waitUntil(
+        trackProjectCreated({
+          ctx,
+          project,
+          stewardProfileId: input.stewardProfileId,
+        }),
+      );
 
       return projectEncoder.parse(project);
     }),

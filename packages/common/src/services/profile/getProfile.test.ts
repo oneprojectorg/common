@@ -39,8 +39,7 @@ describe.concurrent('getProfile', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const creator = await testData.createUser();
-    const project = await testData.createProject({ user: creator });
+    const { project } = await testData.createProject();
 
     const result = await getProfile({ slug: project.slug });
 
