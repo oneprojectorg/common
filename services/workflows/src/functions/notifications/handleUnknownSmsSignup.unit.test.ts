@@ -143,6 +143,15 @@ afterEach(() => {
 });
 
 describe('handleUnknownSmsSignup', () => {
+  it('given a new number texts twice in quick succession, then neither text is dropped and their steps never run at once', () => {
+    expect(handleUnknownSmsSignup.opts.debounce).toBeUndefined();
+    expect(handleUnknownSmsSignup.opts.singleton).toBeUndefined();
+    expect(handleUnknownSmsSignup.opts.concurrency).toEqual({
+      key: 'event.data.from',
+      limit: 1,
+    });
+  });
+
   it('skips the signup flow entirely when the feature flag is disabled', async () => {
     vi.mocked(isServerFeatureEnabled).mockResolvedValue(false);
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
@@ -202,6 +211,46 @@ describe('handleUnknownSmsSignup', () => {
       }),
     );
     expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
+  });
+
+  it('given another text for the number created the account first, then this text is forwarded and no second welcome is sent', async () => {
+    const sendSms = unknownNumberWithProvider(
+      vi.fn<SendSms>().mockResolvedValue(accepted),
+    );
+    vi.mocked(createConfirmedPhoneAccount).mockResolvedValue({
+      status: 'already_confirmed',
+      authUserId: 'auth-user-1',
+    });
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result, ctx } = await t.execute({
+      events: [
+        onLine({
+          from: FROM,
+          keyword: 'show',
+          authUserId: null,
+          messageSid: 'SM-second-text',
+        }),
+      ],
+      steps: [{ id: 'forward-confirmed-command', handler: () => ({}) }],
+    });
+
+    expect(result).toEqual({ message: 'known number, forwarded' });
+    expect(ctx.step.sendEvent).toHaveBeenCalledWith(
+      'forward-confirmed-command',
+      expect.objectContaining({
+        id: 'sms-inbound-SM-second-text-forward',
+        data: expect.objectContaining({
+          keyword: 'show',
+          authUserId: 'auth-user-1',
+        }),
+      }),
+    );
+    expect(createConfirmedPhoneAccount).toHaveBeenCalledWith({
+      phone: FROM,
+      signupMessageSid: 'SM-second-text',
+    });
+    expect(sendSms).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -328,7 +377,10 @@ describe('handleUnknownSmsSignup', () => {
       authUserId: 'auth-user-2',
       replayed: false,
     });
-    expect(createConfirmedPhoneAccount).toHaveBeenCalledWith({ phone: FROM });
+    expect(createConfirmedPhoneAccount).toHaveBeenCalledWith({
+      phone: FROM,
+      signupMessageSid: expect.any(String),
+    });
     expect(recordPhoneSignupConsent).toHaveBeenCalledWith({
       authUserId: 'auth-user-2',
     });

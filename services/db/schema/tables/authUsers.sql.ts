@@ -1,5 +1,6 @@
 import {
   boolean,
+  jsonb,
   pgSchema,
   text,
   timestamp,
@@ -21,6 +22,7 @@ export const authUsers = auth.table('users', {
   createdAt: timestamp('created_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }),
   isAnonymous: boolean('is_anonymous').notNull().default(false),
+  rawAppMetaData: jsonb('raw_app_meta_data'),
 });
 
 export type AuthUser = typeof authUsers.$inferSelect;
