@@ -17,6 +17,7 @@ import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
+import { Separator } from '@op/sense/Separator';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
@@ -819,12 +820,19 @@ function PhasePageFrame({
               <Skeleton className="h-5 w-16" />
             )}
             {processName ? (
-              <p
-                dir="auto"
-                className="min-w-0 truncate font-serif text-label ltr:text-left rtl:text-right"
-              >
-                {processName}
-              </p>
+              <>
+                <Separator
+                  aria-hidden="true"
+                  orientation="vertical"
+                  className="data-vertical:h-6 data-vertical:self-center"
+                />
+                <p
+                  dir="auto"
+                  className="min-w-0 truncate font-serif text-label ltr:text-left rtl:text-right"
+                >
+                  {processName}
+                </p>
+              </>
             ) : null}
           </div>
           <div className="shrink-0" inert={isLeaving}>
