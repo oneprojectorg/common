@@ -22,6 +22,7 @@ const basePostsEncoder = createSelectSchema(posts)
         id: z.string(),
         name: z.string(),
         timestamp: z.date(),
+        participantNumber: z.number().int().nullish(),
       }),
     ),
     commentCount: z.number(),
@@ -29,7 +30,9 @@ const basePostsEncoder = createSelectSchema(posts)
     // admin while an active moderation flag hides them from everyone else;
     // drives the "Flagged" indicator. Absent on legacy/unenriched payloads.
     isFlagged: z.boolean().optional(),
-    profile: profileWithAvatarEncoder.nullish(),
+    profile: profileWithAvatarEncoder
+      .extend({ participantNumber: z.number().int().nullish() })
+      .nullish(),
   })
   .strip();
 

@@ -33,6 +33,7 @@ import { schemaHasOptions } from '../proposalFormSchema';
 import { ProposalFormRenderer } from './ProposalFormRenderer';
 import { useOptionalVersionPreview } from './VersionPreviewContext';
 import { handleMutationError } from './handleMutationError';
+import { useCollabUserName } from './useCollabUserName';
 import { useProposalCollabToken } from './useProposalCollabToken';
 import { type ProposalDraftFields, useProposalDraft } from './useProposalDraft';
 import { useProposalValidation } from './useProposalValidation';
@@ -88,7 +89,6 @@ export function ProposalFormProvider({
   children: ReactNode;
 }) {
   const { user } = useRequiredUser();
-  const t = useTranslations();
 
   const getToken = useProposalCollabToken(proposal.profileId);
 
@@ -106,8 +106,10 @@ export function ProposalFormProvider({
     );
   }, [proposal?.proposalData]);
 
-  const userName =
-    user.profile?.name ?? t('decisions.proposals.anonymousAuthor');
+  const userName = useCollabUserName({
+    processInstanceId: proposal.processInstanceId,
+    profileName: user.profile?.name,
+  });
 
   const formSchema = proposal.formSchema ?? null;
 

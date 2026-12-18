@@ -13,8 +13,10 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
+import { getPostAuthorPseudonyms } from '../posts/postPseudonyms';
 import { hasVisibleSource } from './notificationVisibility';
 import { PROCESS_ANNOUNCEMENT_VERB } from './processAnnouncementSeen';
+import { COMMENT_POSTED, PROPOSAL_COMMENT_POSTED } from './views';
 
 export interface ListNotificationsInput {
   authUserId: string;
@@ -69,11 +71,54 @@ export const listNotifications = async ({
         })
       : null;
 
-  return {
-    items: page.map(({ notification, activity }) => ({
-      ...notification,
-      activity,
-    })),
-    next,
-  };
+  const items = page.map(({ notification, activity }) => ({
+    ...notification,
+    activity,
+  }));
+
+  return { items: await redactAnonymousCommenters(items), next };
 };
+
+const COMMENT_VERBS = new Set([PROPOSAL_COMMENT_POSTED, COMMENT_POSTED]);
+
+const commentPostId = (item: NotificationListItem) =>
+  COMMENT_VERBS.has(item.activity.verb) &&
+  item.activity.objectType === 'post' &&
+  item.activity.objectId
+    ? item.activity.objectId
+    : null;
+
+const redactAnonymousCommenters = async (
+  items: NotificationListItem[],
+): Promise<NotificationListItem[]> => {
+  const postIds = items.map(commentPostId);
+  const pseudonyms = await getPostAuthorPseudonyms(
+    postIds.flatMap((postId) => (postId ? [postId] : [])),
+  );
+  if (pseudonyms.size === 0) {
+    return items;
+  }
+
+  return items.map((item, index) => {
+    const postId = postIds[index];
+    const participantNumber = postId ? pseudonyms.get(postId) : undefined;
+    if (participantNumber === undefined || !isRecord(item.activity.snapshot)) {
+      return item;
+    }
+    return {
+      ...item,
+      activity: {
+        ...item.activity,
+        actorId: null,
+        snapshot: {
+          ...item.activity.snapshot,
+          commenterName: '',
+          participantNumber,
+        },
+      },
+    };
+  });
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);

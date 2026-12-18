@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { listProfileRecipients } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { getPostAuthorPseudonyms } from '../posts/postPseudonyms';
 import { recordVerbActivity } from './recordActivity';
 import { defineVerb } from './verbs/types';
 import type { ProposalCommentSnapshot } from './views';
@@ -25,6 +26,7 @@ const proposalCommentContextSchema = z.object({
   decisionSlug: z.string().nullable(),
   proposalProfileId: z.string(),
   commenterName: z.string(),
+  participantNumber: z.number().int().nullable().default(null),
   commentContent: z.string(),
   submittedByProfileId: z.string().nullable(),
   submittedBy: z
@@ -47,7 +49,7 @@ export const getProposalCommentContext = async ({
   proposalId,
   authorProfileId,
 }: GetProposalCommentContextInput): Promise<ProposalCommentActivityContext | null> => {
-  const [proposal, commenter, comment] = await Promise.all([
+  const [proposal, commenter, comment, pseudonyms] = await Promise.all([
     db.query.proposals.findFirst({
       where: { id: proposalId },
       with: {
@@ -68,18 +70,22 @@ export const getProposalCommentContext = async ({
       .where(eq(posts.id, postId))
       .limit(1)
       .then((rows) => rows[0] ?? null),
+    getPostAuthorPseudonyms([postId]),
   ]);
 
   if (!proposal || !proposal.profile || !commenter || !comment) {
     return null;
   }
 
+  const participantNumber = pseudonyms.get(postId) ?? null;
+
   return {
     proposalTitle: proposal.profile.name ?? 'Proposal',
     processName: proposal.processInstance?.name ?? 'Untitled process',
     decisionSlug: proposal.processInstance?.profile?.slug ?? null,
     proposalProfileId: proposal.profileId,
-    commenterName: commenter.name,
+    commenterName: participantNumber === null ? commenter.name : '',
+    participantNumber,
     commentContent: comment.content ?? '',
     submittedByProfileId: proposal.submittedByProfileId,
     submittedBy: proposal.submittedBy
@@ -105,6 +111,7 @@ export const proposalCommentPostedVerb = defineVerb({
     targetId: proposalId,
     snapshot: {
       commenterName: context.commenterName,
+      participantNumber: context.participantNumber,
       proposalTitle: context.proposalTitle,
       processName: context.processName,
       decisionSlug: context.decisionSlug,

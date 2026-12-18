@@ -22,6 +22,8 @@ import { LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useReviewerName } from '@/components/decisions/ReviewAssignments/useReviewerAssignments';
+
 /** Picker option: `{ value, label }` so base-ui resolves the label automatically. */
 type ReviewerOption = { value: string; label: string };
 
@@ -50,6 +52,7 @@ export function CategoryReviewerCard({
   eligibleReviewers,
 }: CategoryReviewerCardProps) {
   const t = useTranslations();
+  const reviewerName = useReviewerName();
   const utils = trpc.useUtils();
   const posthog = usePostHog();
 
@@ -89,12 +92,16 @@ export function CategoryReviewerCard({
         (reviewer) =>
           !assignedIds.has(reviewer.id) && reviewer.id !== pendingId,
       )
-      .map((reviewer) => ({ value: reviewer.id, label: reviewer.name }));
+      .map((reviewer) => ({
+        value: reviewer.id,
+        label: reviewerName(reviewer),
+      }));
   }, [
     eligibleReviewers,
     reviewers,
     addReviewer.isPending,
     addReviewer.variables,
+    reviewerName,
   ]);
 
   const handleAdd = (selected: ReviewerOption[]) => {
@@ -186,9 +193,11 @@ export function CategoryReviewerCard({
               >
                 <div className="flex items-center gap-2">
                   <Avatar className="size-6 shrink-0">
-                    <AvatarFallback name={reviewer.profile.name} />
+                    <AvatarFallback name={reviewerName(reviewer.profile)} />
                   </Avatar>
-                  <span className="text-base">{reviewer.profile.name}</span>
+                  <span className="text-base">
+                    {reviewerName(reviewer.profile)}
+                  </span>
                 </div>
                 <Button
                   variant="ghost"
@@ -212,7 +221,7 @@ export function CategoryReviewerCard({
                     });
                   }}
                   aria-label={t('decisions.removeNamed', {
-                    name: reviewer.profile.name,
+                    name: reviewerName(reviewer.profile),
                   })}
                 >
                   <LuX className="size-4" />

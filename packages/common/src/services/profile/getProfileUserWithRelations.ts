@@ -1,23 +1,15 @@
-import { db, eq } from '@op/db/client';
+import { db } from '@op/db/client';
 import {
   type AccessRole,
   type ObjectsInStorage,
   type Profile,
   type ProfileUser,
-  profileUsers,
 } from '@op/db/schema';
 
-/**
- * Type for profile user query result with relations.
- */
-export type ProfileUserQueryResult = ProfileUser & {
-  serviceUser: {
-    profile: (Profile & { avatarImage: ObjectsInStorage | null }) | null;
-  } | null;
-  roles: Array<{
-    accessRole: AccessRole;
-  }>;
-};
+import {
+  type MemberWithPseudonym,
+  applyMemberPseudonyms,
+} from './memberPseudonyms';
 
 type ProfileWithAvatar = Profile & { avatarImage: ObjectsInStorage | null };
 
@@ -33,37 +25,18 @@ export type ProfileUserWithRelations = ProfileUser & {
  * Fetch a single profile user with full relations.
  * Returns the same shape as items from listProfileUsers.
  */
-export const getProfileUserWithRelations = async (
-  profileUserId: string,
-): Promise<ProfileUserWithRelations | null> => {
-  const profileUser = await db._query.profileUsers.findFirst({
-    where: eq(profileUsers.id, profileUserId),
-    with: {
-      serviceUser: {
-        with: {
-          profile: {
-            with: {
-              avatarImage: true,
-            },
-          },
-        },
-      },
-      roles: {
-        with: {
-          accessRole: true,
-        },
-      },
-    },
-  });
+type ProfileUserRow = ProfileUser & {
+  serviceUser: { profile: ProfileWithAvatar | null } | null;
+  roles: Array<{ accessRole: AccessRole }>;
+};
 
-  if (!profileUser) {
-    return null;
-  }
-
-  const { serviceUser, roles, ...baseProfileUser } =
-    profileUser as ProfileUserQueryResult;
+/** The member shape listProfileUsers and getProfileUserWithRelations return. */
+export const toProfileUserWithRelations = ({
+  serviceUser,
+  roles,
+  ...baseProfileUser
+}: ProfileUserRow): ProfileUserWithRelations => {
   const userProfile = serviceUser?.profile;
-
   return {
     ...baseProfileUser,
     name: userProfile?.name || baseProfileUser.name,
@@ -71,4 +44,25 @@ export const getProfileUserWithRelations = async (
     profile: userProfile ?? null,
     roles: roles.map((roleJunction) => roleJunction.accessRole),
   };
+};
+
+export const getProfileUserWithRelations = async (
+  profileUserId: string,
+): Promise<MemberWithPseudonym | null> => {
+  const profileUser = await db.query.profileUsers.findFirst({
+    where: { id: profileUserId },
+    with: {
+      serviceUser: { with: { profile: { with: { avatarImage: true } } } },
+      roles: { with: { accessRole: true } },
+    },
+  });
+
+  if (!profileUser) {
+    return null;
+  }
+
+  const [member] = await applyMemberPseudonyms([
+    toProfileUserWithRelations(profileUser),
+  ]);
+  return member ?? null;
 };

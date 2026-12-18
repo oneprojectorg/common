@@ -21,6 +21,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { DecisionInvitesSkeleton } from '@/components/Onboarding/DecisionInvitesSkeleton';
 import { DecisionInviteCard } from '@/components/decisions/DecisionInviteCard';
+import { needsShownNameToAccept } from '@/components/decisions/acceptInviteError';
 import { FormContainer } from '@/components/form/FormContainer';
 
 const NoAccessMessage = () => {
@@ -54,8 +55,12 @@ const ForbiddenWithInviteCheck = () => {
     onSuccess: () => {
       window.location.reload();
     },
-    onError: () => {
-      toast.error(t('decisions.acceptInvitesError'));
+    onError: (error) => {
+      toast.error(
+        needsShownNameToAccept(error)
+          ? t('decisions.acceptInviteShowNameFirst')
+          : t('decisions.acceptInvitesError'),
+      );
     },
   });
 

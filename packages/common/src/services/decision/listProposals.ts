@@ -16,6 +16,7 @@ import {
 import type { AccessUser } from '../access';
 import { getActivelyFlaggedItemIds } from '../moderation/moderationVisibility';
 import { getListTotals } from './getListTotals';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import type { ProposalAdvanceTarget } from './getProposalAdvanceTarget';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
@@ -25,7 +26,7 @@ import type { InstanceWithPhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
 import { resolvePhaseAdvancement } from './proposalAdvancement';
 import {
-  isAnonymousAuthor,
+  encodeProposalAuthor,
   proposalAuthorRelation,
   proposalProfileColumns,
 } from './proposalAuthor';
@@ -283,33 +284,43 @@ export const listProposals = async ({
     .map((proposal) => proposal.profileId)
     .filter((id): id is string => Boolean(id));
 
-  const [relationshipData, documentContentMap, selectedIds, flaggedIds] =
-    await Promise.all([
-      getProposalRelationshipData({ profileIds, currentProfileId }),
-      getProposalDocumentsContent(
-        proposalList.map((proposal) => {
-          const parsed = parseProposalData(proposal.proposalData);
-          return {
-            id: proposal.id,
-            proposalData: proposal.proposalData,
-            formSchema: formSchemaFor(proposal.id),
-            collaborationDocVersionId:
-              proposal.status === ProposalStatus.DRAFT
-                ? undefined
-                : parsed.collaborationDocVersionId,
-          };
-        }),
-        // A single unavailable document must not break the whole list.
-        { onFetchError: 'omit' },
-      ),
-      getSelectedProposalIds(processInstanceId),
-      // Flagged items reach this point only for their creator or an admin —
-      // decorate them so the UI can render the "Flagged" indicator.
-      getActivelyFlaggedItemIds(
-        'proposal',
-        proposalList.map((proposal) => proposal.id),
-      ),
-    ]);
+  const [
+    relationshipData,
+    authorPseudonyms,
+    documentContentMap,
+    selectedIds,
+    flaggedIds,
+  ] = await Promise.all([
+    getProposalRelationshipData({ profileIds, currentProfileId }),
+    getProcessPseudonymIndex({
+      viewerAuthUserId: user?.id,
+      instanceProfileId: instance.profileId,
+      authors: proposalList.map((proposal) => proposal.submittedBy),
+    }),
+    getProposalDocumentsContent(
+      proposalList.map((proposal) => {
+        const parsed = parseProposalData(proposal.proposalData);
+        return {
+          id: proposal.id,
+          proposalData: proposal.proposalData,
+          formSchema: formSchemaFor(proposal.id),
+          collaborationDocVersionId:
+            proposal.status === ProposalStatus.DRAFT
+              ? undefined
+              : parsed.collaborationDocVersionId,
+        };
+      }),
+      // A single unavailable document must not break the whole list.
+      { onFetchError: 'omit' },
+    ),
+    getSelectedProposalIds(processInstanceId),
+    // Flagged items reach this point only for their creator or an admin —
+    // decorate them so the UI can render the "Flagged" indicator.
+    getActivelyFlaggedItemIds(
+      'proposal',
+      proposalList.map((proposal) => proposal.id),
+    ),
+  ]);
 
   const hasAdminPermission = checkPermission(
     { profile: permission.ADMIN },
@@ -327,10 +338,7 @@ export const listProposals = async ({
       ? proposal.submittedBy[0]
       : proposal.submittedBy;
     const submittedBy = rawSubmittedBy
-      ? (() => {
-          const { profileUsers, ...author } = rawSubmittedBy;
-          return { ...author, isAnonymous: isAnonymousAuthor(profileUsers) };
-        })()
+      ? encodeProposalAuthor(rawSubmittedBy, authorPseudonyms)
       : rawSubmittedBy;
     const profile = Array.isArray(proposal.profile)
       ? proposal.profile[0]

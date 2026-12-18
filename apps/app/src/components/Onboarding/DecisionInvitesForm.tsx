@@ -10,6 +10,8 @@ import { ReactNode, Suspense, useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { needsShownNameToAccept } from '@/components/decisions/acceptInviteError';
+
 import ErrorBoundary from '../ErrorBoundary';
 import { ErrorMessage } from '../ErrorMessage';
 import { DecisionInviteCard } from '../decisions/DecisionInviteCard';
@@ -87,7 +89,11 @@ export const DecisionInvitesForm = ({
       onComplete();
     } catch (error) {
       setIsLoading(false);
-      toast.error(t('decisions.acceptInvitesError'));
+      toast.error(
+        needsShownNameToAccept(error)
+          ? t('decisions.acceptInviteShowNameFirst')
+          : t('decisions.acceptInvitesError'),
+      );
     }
   };
 

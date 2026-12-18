@@ -2,9 +2,10 @@ import { db } from '@op/db/client';
 import { type CategoryReviewer, categoryReviewers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import { NotFoundError } from '../../utils';
+import { NotFoundError, ValidationError } from '../../utils';
 import { assertCategoryReviewerAdmin } from './categoryReviewerHelpers';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
+import { resolveShownProfileId } from './reviewerPseudonyms';
 
 /**
  * Adds a reviewer to a category's scope (admin-gated), idempotent via ON
@@ -13,7 +14,7 @@ import { reconcileReviewAssignments } from './reconcileReviewAssignments';
 export async function addCategoryReviewer({
   processInstanceId,
   taxonomyTermId,
-  reviewerProfileId,
+  reviewerProfileId: shownReviewerProfileId,
   phaseId,
   user,
 }: {
@@ -23,7 +24,18 @@ export async function addCategoryReviewer({
   phaseId?: string;
   user: User;
 }): Promise<CategoryReviewer> {
-  await assertCategoryReviewerAdmin({ processInstanceId, user });
+  const instance = await assertCategoryReviewerAdmin({
+    processInstanceId,
+    user,
+  });
+  const reviewerProfileId = await resolveShownProfileId(
+    instance.profileId,
+    shownReviewerProfileId,
+    { viewerAuthUserId: user.id },
+  );
+  if (!reviewerProfileId) {
+    throw new ValidationError('Unknown reviewer');
+  }
 
   const [inserted] = await db
     .insert(categoryReviewers)
@@ -64,5 +76,5 @@ export async function addCategoryReviewer({
     affected: { taxonomyTermId },
   });
 
-  return row;
+  return { ...row, reviewerProfileId: shownReviewerProfileId };
 }

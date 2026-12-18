@@ -6,6 +6,7 @@ import {
   CommonError,
   ConflictError,
   NotFoundError,
+  PreconditionFailedError,
   UnauthorizedError,
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
@@ -52,6 +53,15 @@ export const acceptProfileInvite = async ({
 
   const acceptedOn = new Date().toISOString();
 
+  const grantsAccess =
+    Boolean(invite.accessRoleId) || invite.metadata?.permissions !== undefined;
+
+  if (grantsAccess && (await isAnonymousIn(invite.profileId, user.id))) {
+    throw new PreconditionFailedError(
+      'Show your name in this process to accept this invitation',
+    );
+  }
+
   // 3. Check user isn't already a member
   const existingMembership = await db.query.profileUsers.findFirst({
     where: {
@@ -61,9 +71,30 @@ export const acceptProfileInvite = async ({
   });
 
   if (existingMembership) {
-    // Clears a member's stale pending invite; their current role is kept.
+    const invitedAsMember =
+      grantsAccess && invite.metadata?.forExistingMember === true;
+    const heldRoleIds = invitedAsMember
+      ? (
+          await db.query.profileUserToAccessRoles.findMany({
+            where: { profileUserId: existingMembership.id },
+            columns: { accessRoleId: true },
+          })
+        ).map((row) => row.accessRoleId)
+      : [];
+    const grantsNewAccess =
+      invitedAsMember &&
+      !(invite.accessRoleId && heldRoleIds.includes(invite.accessRoleId));
+
     const phaseProfileIds = await db.transaction(async (tx) => {
       await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
+
+      if (grantsNewAccess) {
+        await grantInviteAccess({
+          tx,
+          profileUserId: existingMembership.id,
+          invite,
+        });
+      }
 
       return invite.profile.type === EntityType.DECISION
         ? acceptPhaseInvites({
@@ -76,10 +107,20 @@ export const acceptProfileInvite = async ({
         : [];
     });
     await Promise.all(
-      phaseProfileIds.map((profileId) =>
-        invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
+      [...phaseProfileIds, ...(grantsNewAccess ? [invite.profileId] : [])].map(
+        (profileId) =>
+          invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
       ),
     );
+
+    if (grantsNewAccess && invite.profile.type === EntityType.DECISION) {
+      emitDecisionMemberRolesChanged({
+        decisionProfileId: invite.profileId,
+        authUserId: user.id,
+        addedRoleIds: invite.accessRoleId ? [invite.accessRoleId] : [],
+        removedRoleIds: [],
+      });
+    }
 
     return { profileUser: existingMembership };
   }
@@ -138,3 +179,14 @@ export const acceptProfileInvite = async ({
 
   return { profileUser: result.profileUser };
 };
+
+const isAnonymousIn = async (
+  profileId: string,
+  authUserId: string,
+): Promise<boolean> =>
+  Boolean(
+    await db.query.processPseudonyms.findFirst({
+      where: { profileId, authUserId, isAnonymous: true },
+      columns: { id: true },
+    }),
+  );

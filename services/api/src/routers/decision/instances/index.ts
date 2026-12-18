@@ -6,6 +6,7 @@ import { duplicateInstanceRouter } from './duplicateInstance';
 import { getCategoriesRouter } from './getCategories';
 import { getDecisionBySlugRouter } from './getDecisionBySlug';
 import { getInstanceRouter, getLegacyInstanceRouter } from './getInstance';
+import { getMyProcessVisibilityRouter } from './getMyProcessVisibility';
 import { getPhaseReviewProgressRouter } from './getPhaseReviewProgress';
 import { getVotingProgressRouter } from './getVotingProgress';
 import { listDecisionProfilesRouter } from './listDecisionProfiles';
@@ -13,6 +14,7 @@ import { listLegacyInstancesRouter } from './listLegacyInstances';
 import { listProposalSubmittersRouter } from './listProposalSubmitters';
 import { listSelectionCandidatesRouter } from './listSelectionCandidates';
 import { removeOverviewHeroImageRouter } from './removeOverviewHeroImage';
+import { setProcessVisibilityRouter } from './setProcessVisibility';
 import { signOverviewHeroImageUploadUrlRouter } from './signOverviewHeroImageUploadUrl';
 import { submitManualSelectionRouter } from './submitManualSelection';
 import { transitionFromPhaseRouter } from './transitionFromPhase';
@@ -40,4 +42,6 @@ export const instancesRouter = mergeRouters(
   listDecisionProfilesRouter,
   getDecisionBySlugRouter,
   listProposalSubmittersRouter,
+  setProcessVisibilityRouter,
+  getMyProcessVisibilityRouter,
 );

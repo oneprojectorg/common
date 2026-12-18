@@ -30,7 +30,7 @@ import {
 import { accountContactText } from './accountContactText';
 import {
   type ReviewerAssignmentsInput,
-  getReviewerName,
+  useReviewerName,
   useReviewerAssignments,
 } from './useReviewerAssignments';
 
@@ -150,6 +150,7 @@ function ReviewerSheetContent({
   const headingId = useId();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const { summary, assignments, pagination } = useReviewerAssignments(input);
+  const reviewerName = useReviewerName();
 
   if (!summary?.reviewer) {
     return (
@@ -160,7 +161,7 @@ function ReviewerSheetContent({
   }
 
   const { reviewer } = summary;
-  const name = getReviewerName(reviewer);
+  const name = reviewerName(reviewer);
   const contact = accountContactText(reviewer.contact);
   const hasAssignments = summary.total > 0 || summary.remainingCount > 0;
 

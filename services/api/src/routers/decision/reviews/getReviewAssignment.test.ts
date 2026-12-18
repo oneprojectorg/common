@@ -56,6 +56,14 @@ async function createAuthenticatedCaller(email: string) {
   return createCaller(await createTestContextWithSession(session));
 }
 
+function collaborationDocIdOf(proposalData: unknown): string {
+  const { collaborationDocId } = parseProposalData(proposalData);
+  if (!collaborationDocId) {
+    throw new Error('Test proposal has no collaboration document');
+  }
+  return collaborationDocId;
+}
+
 function seedMockCollab(collaborationDocId: string) {
   mockCollab.setDocResponse(collaborationDocId, {
     type: 'doc',
@@ -91,9 +99,9 @@ describe.concurrent('getReviewAssignment', () => {
       title: 'Live Proposal Review',
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
     seedMockCollab(collaborationDocId);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -115,6 +123,44 @@ describe.concurrent('getReviewAssignment', () => {
     });
   });
 
+  it('redacts the author when they chose anonymity on the process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Anonymous Author Review',
+    });
+
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
+    seedMockCollab(collaborationDocId);
+
+    const authorCaller = await createAuthenticatedCaller(created.author.email);
+    await authorCaller.decision.setProcessVisibility({
+      processInstanceId: created.instance.instance.id,
+      isAnonymous: true,
+    });
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    const result = await reviewerCaller.decision.getReviewAssignment({
+      assignmentId: created.assignment.id,
+    });
+
+    expect(result.assignment.proposal.submittedBy).toMatchObject({
+      isAnonymous: true,
+      slug: '',
+      name: '',
+      participantNumber: expect.any(Number),
+    });
+    expect(result.assignment.proposal.submittedBy?.avatarImage ?? null).toBe(
+      null,
+    );
+  });
+
   it('flags a submitted review as out of date once the proposal moves on, and serves the live content', async ({
     task,
     onTestFinished,
@@ -129,9 +175,9 @@ describe.concurrent('getReviewAssignment', () => {
       'review',
     );
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
     seedMockCollab(collaborationDocId);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -214,9 +260,9 @@ describe.concurrent('getReviewAssignment', () => {
       title: 'Community Garden Expansion',
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
     seedMockCollab(collaborationDocId);
 
     const [, , , reviewerCaller] = await Promise.all([
@@ -282,9 +328,9 @@ describe.concurrent('getReviewAssignment', () => {
       title: 'Fresh Assignment',
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
     seedMockCollab(collaborationDocId);
 
     const reviewerCaller = await createAuthenticatedCaller(
@@ -317,9 +363,9 @@ describe.concurrent('getReviewAssignment', () => {
       status: ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
     seedMockCollab(collaborationDocId);
 
     const revisionRequest = await createRevisionRequest({
@@ -357,9 +403,9 @@ describe.concurrent('getReviewAssignment', () => {
     const created = await testData.createReviewAssignment();
     const otherReviewer = await testData.createReviewer(created.context);
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
+    const collaborationDocId = collaborationDocIdOf(
+      created.proposal.proposalData,
+    );
     seedMockCollab(collaborationDocId);
 
     const otherCaller = await createAuthenticatedCaller(otherReviewer.email);

@@ -1,4 +1,9 @@
-import { createPostOnProfile } from '@op/common';
+import {
+  createPost,
+  createPostOnProfile,
+  setProcessVisibility,
+  toggleLike,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -427,4 +432,176 @@ describeAccessTierGating('posts.listProposalComments', {
       );
     },
   ),
+});
+
+async function createAnonymousCommenter(testData: TestDecisionsDataManager) {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instance = setup.instance.instance;
+  if (!instance.profileId) {
+    throw new Error('Test setup created an instance without a profile');
+  }
+  const member = await testData.createMemberUser({
+    organization: { id: setup.organization.id },
+    instanceProfileIds: [instance.profileId],
+  });
+  const memberProfile = await db.query.profiles.findFirst({
+    where: { id: member.profileId },
+    columns: { name: true, slug: true },
+  });
+  if (!memberProfile?.name) {
+    throw new Error('Test setup created a member without a profile name');
+  }
+  const visibility = await setProcessVisibility({
+    input: { processInstanceId: instance.id, isAnonymous: true },
+    user: member.user,
+  });
+  const proposal = await testData.createProposal({
+    userEmail: setup.userEmail,
+    processInstanceId: instance.id,
+    proposalData: { title: 'Proposal with an anonymous commenter' },
+  });
+  const adminComment = await createPostOnProfile({
+    content: 'Written by the process admin',
+    targetProfileId: proposal.profileId,
+    authUserId: setup.user.id,
+  });
+
+  return {
+    setup,
+    member,
+    memberProfile,
+    participantNumber: visibility.participantNumber,
+    proposal,
+    adminComment,
+  };
+}
+
+describe.concurrent('proposal comments by an anonymous participant', () => {
+  it('shows the commenter and liker as their participant number to the process admin', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const {
+      setup,
+      member,
+      memberProfile,
+      participantNumber,
+      proposal,
+      adminComment,
+    } = await createAnonymousCommenter(testData);
+    const memberComment = await createPostOnProfile({
+      content: 'Written while anonymous',
+      targetProfileId: proposal.profileId,
+      authUserId: member.authUserId,
+    });
+    await toggleLike({ user: member.user, postId: adminComment.id });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.posts.listProposalComments({
+      profileId: proposal.profileId,
+    });
+
+    const byId = new Map(result.items.map((item) => [item.post.id, item.post]));
+    expect(byId.get(memberComment.id)?.profile).toMatchObject({
+      name: '',
+      slug: '',
+      email: null,
+      avatarImage: null,
+      participantNumber,
+    });
+    expect(byId.get(adminComment.id)?.likeUsers).toEqual([
+      expect.objectContaining({ name: '', participantNumber }),
+    ]);
+    const payload = JSON.stringify(result);
+    expect(payload).not.toContain(memberProfile.name);
+    expect(payload).not.toContain(memberProfile.slug);
+    expect(payload).not.toContain(member.email);
+    expect(payload).not.toContain(member.profileId);
+  });
+
+  it('keeps the real profile id on the participant’s own comment', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { member, participantNumber, proposal } =
+      await createAnonymousCommenter(testData);
+    const own = await createPost({
+      content: 'My own anonymous comment',
+      profileId: proposal.profileId,
+      proposalId: proposal.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const caller = await createAuthenticatedCaller(member.email);
+    const result = await caller.posts.listProposalComments({
+      profileId: proposal.profileId,
+    });
+
+    expect(
+      result.items.find((item) => item.post.id === own.id)?.post.profile,
+    ).toMatchObject({ id: member.profileId, name: '', participantNumber });
+  });
+
+  it('hides the anonymous author from posts.getPost', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, member, memberProfile, participantNumber, proposal } =
+      await createAnonymousCommenter(testData);
+    const comment = await createPost({
+      content: 'Read through getPost',
+      profileId: proposal.profileId,
+      proposalId: proposal.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const post = await caller.posts.getPost({ postId: comment.id });
+
+    expect(post.profile).toMatchObject({ name: '', participantNumber });
+    const payload = JSON.stringify(post);
+    expect(payload).not.toContain(memberProfile.name);
+    expect(payload).not.toContain(memberProfile.slug);
+    expect(payload).not.toContain(member.profileId);
+  });
+
+  it('hides the anonymous author of a reply on a decision update', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, member, memberProfile, participantNumber } =
+      await createAnonymousCommenter(testData);
+    const decisionProfileId = setup.instance.instance.profileId!;
+    const update = await createPost({
+      content: 'An update from the process admin',
+      profileId: decisionProfileId,
+      attachmentIds: [],
+      authUserId: setup.user.id,
+    });
+    const reply = await createPost({
+      content: 'An anonymous reply to the update',
+      parentPostId: update.id,
+      attachmentIds: [],
+      authUserId: member.authUserId,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const replies = await caller.posts.getPosts({ parentPostId: update.id });
+
+    expect(
+      replies.items.find((item) => item.id === reply.id)?.profile,
+    ).toMatchObject({ name: '', participantNumber });
+    const payload = JSON.stringify(replies);
+    expect(payload).not.toContain(memberProfile.name);
+    expect(payload).not.toContain(member.profileId);
+  });
 });

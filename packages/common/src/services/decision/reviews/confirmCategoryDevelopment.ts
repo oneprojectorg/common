@@ -6,6 +6,7 @@ import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../../utils';
 import { sendCategoryAssignmentEvents } from '../events/sendCategoryAssignmentEvents';
+import { getReviewerRedactor } from '../reviewerPseudonyms';
 import type { CategoryDevelopmentReviewerSchema } from '../schemas/reviews';
 import {
   assertCategoryDevelopAccess,
@@ -77,9 +78,13 @@ export async function confirmCategoryDevelopment({
     });
   }
 
+  const redactor = await getReviewerRedactor(
+    access.isAdmin ? access.scopeProfileId : null,
+    updated.map(({ reviewerProfileId }) => reviewerProfileId),
+  );
   return {
     reviewers: updated.map(({ reviewerProfileId }) => ({
-      reviewerProfileId,
+      reviewerProfileId: redactor.shownId(reviewerProfileId),
       developConfirmedAt: now,
     })),
   };

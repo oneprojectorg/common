@@ -14,6 +14,7 @@ import { assertProfileAccess, assertUserByAuthId } from '../assert';
 import { getInstance } from './getInstance';
 import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIdForAssignment } from './proposal/history';
+import { proposalAuthorRelation } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isReviewOutOfDate } from './review/staleness';
 import type {
@@ -30,11 +31,7 @@ import { getPhaseReviewSettings } from './utils/phaseSettings';
 export const reviewAssignmentWithConfig = {
   proposal: {
     with: {
-      submittedBy: {
-        with: {
-          avatarImage: true,
-        },
-      },
+      submittedBy: proposalAuthorRelation,
       profile: true,
     },
   },
@@ -60,17 +57,13 @@ export function proposalWithRevisionRequestsConfig(
   const assignmentsWhere = phaseId != null ? { phaseId } : undefined;
 
   return {
-    submittedBy: {
-      with: {
-        avatarImage: true,
-      },
-    },
+    submittedBy: proposalAuthorRelation,
     profile: true,
     processInstance: {
       columns: {},
       with: {
         profile: {
-          columns: { slug: true as const },
+          columns: { id: true as const, slug: true as const },
         },
       },
     },

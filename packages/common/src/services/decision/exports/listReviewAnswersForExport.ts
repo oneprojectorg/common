@@ -4,6 +4,7 @@ import { ProposalReviewState } from '@op/db/schema';
 import { NotFoundError, ValidationError } from '../../../utils';
 import { getFormSchemaFieldOrder } from '../getFormSchemaFieldOrder';
 import { getPhases } from '../instancePhases';
+import { getReviewerRedactor } from '../reviewerPseudonyms';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import {
   type RubricReviewData,
@@ -24,6 +25,7 @@ export interface SubmittedReviewAnswers {
   phaseId: string;
   answers: RubricReviewData['answers'];
   reviewerName: string;
+  reviewerParticipantNumber: number | null;
   /** ISO time the review was submitted. */
   submittedAt: string;
 }
@@ -62,7 +64,7 @@ export const listReviewAnswersForExport = async ({
 
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
-    columns: { id: true, instanceData: true },
+    columns: { id: true, profileId: true, instanceData: true },
   });
   if (!instance) {
     throw new NotFoundError('Process instance', processInstanceId);
@@ -122,12 +124,16 @@ export const listReviewAnswersForExport = async ({
     with: {
       assignment: {
         columns: { proposalId: true, phaseId: true },
-        with: { reviewer: { columns: { name: true } } },
+        with: { reviewer: { columns: { id: true, name: true } } },
       },
     },
     orderBy: { submittedAt: 'asc', id: 'asc' },
   });
 
+  const redactor = await getReviewerRedactor(
+    instance.profileId,
+    rows.map((row) => row.assignment.reviewer.id),
+  );
   const reviewsByProposalId = new Map<string, SubmittedReviewAnswers[]>();
   for (const row of rows) {
     if (!row.submittedAt) {
@@ -139,7 +145,10 @@ export const listReviewAnswersForExport = async ({
     reviews.push({
       phaseId: row.assignment.phaseId,
       answers: rubricReviewDataSchema.parse(row.reviewData).answers,
-      reviewerName: row.assignment.reviewer.name,
+      reviewerName: redactor.redact(row.assignment.reviewer).name,
+      reviewerParticipantNumber: redactor.participantNumberOf(
+        row.assignment.reviewer.id,
+      ),
       submittedAt: new Date(row.submittedAt).toISOString(),
     });
     reviewsByProposalId.set(row.assignment.proposalId, reviews);

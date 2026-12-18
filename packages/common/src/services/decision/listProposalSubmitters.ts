@@ -17,6 +17,7 @@ import { alias } from 'drizzle-orm/pg-core';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
+import { isNotPseudonymousIn } from '../profile/memberPseudonyms';
 import { getProposalSubmittersCacheParams } from './decisionCache';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
@@ -55,6 +56,7 @@ export const listProposalSubmitters = async ({
   if (!instance?.profileId) {
     throw new UnauthorizedError('User does not have access to this process');
   }
+  const instanceProfileId = instance.profileId;
 
   await assertInstanceProfileAccess({
     user,
@@ -127,7 +129,13 @@ export const listProposalSubmitters = async ({
             objectsInStorage,
             eq(profiles.avatarImageId, objectsInStorage.id),
           )
-          .where(and(scope, eq(submitterAuthUser.isAnonymous, false)))
+          .where(
+            and(
+              scope,
+              eq(submitterAuthUser.isAnonymous, false),
+              isNotPseudonymousIn(instanceProfileId, profileUsers.authUserId),
+            ),
+          )
           .limit(PROPOSAL_SUBMITTER_FACE_PILE_MAX),
 
         // Total: every distinct submitter in scope, including anonymous

@@ -21,6 +21,8 @@ import { LuCircleX } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { formatBudget } from '../BudgetDisplay';
 import { TranslateLink } from '../TranslateLink';
 import {
@@ -45,6 +47,7 @@ export function useProposalCardData({
   cardTranslation?: ProposalTranslation;
 }) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const canLinkToProfile = useCanLinkToProfile();
   const { title, budget, category } = resolveProposalSystemFields(proposal);
 
@@ -74,7 +77,10 @@ export function useProposalCardData({
   const authors = proposal.submittedBy
     ? [
         {
-          name: proposal.submittedBy.name || proposal.submittedBy.slug || '',
+          name:
+            formatAuthorName(proposal.submittedBy) ||
+            proposal.submittedBy.slug ||
+            '',
           avatarSrc: avatar.src,
           avatarSrcSet: avatar.srcSet,
           href: authorHref,

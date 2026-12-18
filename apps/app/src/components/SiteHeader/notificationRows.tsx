@@ -4,6 +4,8 @@ import type { NotificationEncoded } from '@op/api/encoders';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '../decisions/useAuthorName';
+
 export const NotificationRowContent = ({
   notification,
 }: {
@@ -30,12 +32,17 @@ const ProposalCommentRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
+  const formatAuthorName = useAuthorName();
 
   return (
     <>
       <span className="text-label">
         {t.rich('proposalCommentSummary', {
-          commenterName: snapshot.commenterName,
+          commenterName:
+            formatAuthorName({
+              name: snapshot.commenterName,
+              participantNumber: snapshot.participantNumber,
+            }) ?? '',
           proposalTitle: snapshot.proposalTitle,
           name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
           title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
@@ -55,12 +62,17 @@ const PostCommentRow = ({
   >['snapshot'];
 }) => {
   const t = useTranslations('notifications');
+  const formatAuthorName = useAuthorName();
 
   return (
     <>
       <span className="text-label">
         {t.rich('postCommentSummary', {
-          commenterName: snapshot.commenterName,
+          commenterName:
+            formatAuthorName({
+              name: snapshot.commenterName,
+              participantNumber: snapshot.participantNumber,
+            }) ?? '',
           name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
         })}
       </span>
