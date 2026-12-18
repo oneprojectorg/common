@@ -14,6 +14,7 @@ import { getPhases } from './instancePhases';
 import { decisionPermission } from './permissions';
 import type { ProposalDataInput } from './proposalDataSchema';
 import { resolveProposalDraftInputs } from './proposalDraftInputs';
+import { ensureVisitorPseudonym } from './setProcessVisibility';
 import { assertInstancePhase } from './utils/instance';
 
 export interface CreateProposalInput {
@@ -70,6 +71,8 @@ export const createProposal = async ({
     instance: { phases },
     phaseId: currentPhaseId,
   });
+
+  await ensureVisitorPseudonym({ instance, user });
 
   const draftInputs = await resolveProposalDraftInputs({
     authUserId,
