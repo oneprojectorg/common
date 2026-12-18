@@ -5,6 +5,7 @@ import {
   db,
   eq,
   inArray,
+  or,
   sql,
 } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
@@ -80,6 +81,9 @@ export async function resolveShownProfileIds(
   if (!scopeProfileId) {
     return new Map(shownIds.map((id) => [id, id]));
   }
+  if (shownIds.length === 0) {
+    return new Map();
+  }
 
   const rows = await db
     .select({
@@ -92,6 +96,13 @@ export async function resolveShownProfileIds(
       and(
         eq(processPseudonyms.profileId, scopeProfileId),
         eq(processPseudonyms.isAnonymous, true),
+        or(
+          inArray(users.profileId, shownIds),
+          inArray(
+            pseudonymousProfileIdSql(scopeProfileId, processPseudonyms.number),
+            shownIds,
+          ),
+        ),
       ),
     );
 
