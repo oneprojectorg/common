@@ -18,6 +18,7 @@ export interface AssignReviewsToReviewerInput {
   phaseId: string;
   reviewerProfileId: string;
   proposalIds: string[];
+  viewerAuthUserId?: string;
 }
 
 /**
@@ -43,6 +44,7 @@ export async function assignReviewsToReviewer({
   phaseId,
   reviewerProfileId,
   proposalIds,
+  viewerAuthUserId,
 }: AssignReviewsToReviewerInput): Promise<number> {
   if (proposalIds.length === 0) {
     throw new ValidationError('No proposals selected');
@@ -70,7 +72,9 @@ export async function assignReviewsToReviewer({
       decisionProfileId
         ? getEligibleReviewerProfileIds({ decisionProfileId })
         : Promise.resolve<string[]>([]),
-      resolveShownProfileId(decisionProfileId, reviewerProfileId),
+      resolveShownProfileId(decisionProfileId, reviewerProfileId, {
+        viewerAuthUserId,
+      }),
     ]);
   const realReviewerProfileId =
     resolvedReviewerProfileId &&

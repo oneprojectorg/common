@@ -213,7 +213,7 @@ export const listProfileUsers = async ({
     ({ sortKey: _sortKey, ...result }) => toProfileUserWithRelations(result),
   );
 
-  const items = await applyMemberPseudonyms(members);
+  const items = await applyMemberPseudonyms(members, { scopeProfileId });
 
   const lastResult = resultItems[resultItems.length - 1];
   const buildNextCursor = (): string | null =>

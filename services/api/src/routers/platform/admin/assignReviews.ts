@@ -18,12 +18,13 @@ export const assignReviewsRouter = router({
       }),
     )
     .output(z.object({ createdCount: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const createdCount = await assignReviewsToReviewer({
         instanceId: input.instanceId,
         phaseId: input.phaseId,
         reviewerProfileId: input.reviewerProfileId,
         proposalIds: input.proposalIds,
+        viewerAuthUserId: ctx.user.id,
       });
 
       return { createdCount };

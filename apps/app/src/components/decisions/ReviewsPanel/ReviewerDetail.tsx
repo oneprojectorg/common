@@ -31,6 +31,7 @@ export function ReviewerDetail({
   onBack,
 }: ReviewerDetailProps) {
   const reviewerName = useReviewerName();
+  const shownName = reviewerName(item.reviewer);
   const { hasOverallRecommendation, hasScoring, totalPoints } = rubricSummary;
 
   const recommendationLabel = (() => {
@@ -51,11 +52,12 @@ export function ReviewerDetail({
       <div className="flex items-center justify-between border-b border-border pb-4">
         <div className="flex items-center gap-2">
           <ProfileAvatar
-            profile={{ ...item.reviewer, name: reviewerName(item.reviewer) }}
+            profile={{ ...item.reviewer, name: shownName }}
+            alt=""
             withLink={false}
             className="size-6"
           />
-          <Header3>{reviewerName(item.reviewer)}</Header3>
+          <Header3>{shownName}</Header3>
         </div>
         {(recommendationLabel || hasScoring) && (
           <div className="flex items-center gap-1">
