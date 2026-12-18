@@ -15,14 +15,19 @@ export function useCollabUserName({
 }): string {
   const t = useTranslations();
   const formatAuthorName = useAuthorName();
-  const [visibility] = trpc.decision.getMyProcessVisibility.useSuspenseQuery({
+  const { data: visibility } = trpc.decision.getMyProcessVisibility.useQuery({
     processInstanceId,
   });
+  const fallback = t('decisions.proposals.anonymousAuthor');
+
+  if (!visibility) {
+    return fallback;
+  }
 
   return (
     formatAuthorName({
       name: profileName,
       participantNumber: visibility.participantNumber,
-    }) ?? t('decisions.proposals.anonymousAuthor')
+    }) ?? fallback
   );
 }

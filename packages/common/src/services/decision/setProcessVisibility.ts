@@ -51,7 +51,16 @@ export const getProcessVisibility = async ({
   user: User;
   db?: DbClient;
 }): Promise<ProcessVisibility> => {
-  const instance = await findVisibilityInstance(db, processInstanceId);
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: { profileId: true },
+  });
+  if (!instance) {
+    throw new NotFoundError('Decision instance', processInstanceId);
+  }
+  if (!instance.profileId) {
+    return { isAnonymous: false, participantNumber: null };
+  }
 
   const pseudonym = await db.query.processPseudonyms.findFirst({
     where: {
