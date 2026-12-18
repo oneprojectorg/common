@@ -25,7 +25,7 @@ import {
 } from '@op/db/schema';
 
 import { toAccountContact } from '../../profile/schemas/accountContact';
-import { pseudonymousProfileIdSql } from '../pseudonymousProfileId';
+import { pseudonymousProfileIdSql } from '../reviewerPseudonyms';
 import type { ReviewerStatus } from '../schemas/reviewAssignments';
 import type { EligibleReviewerSchema } from '../schemas/reviews';
 import { escapeLikePattern, splitSearchWords } from '../utils/search';

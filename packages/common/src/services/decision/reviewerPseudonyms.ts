@@ -1,4 +1,4 @@
-import { and, db, eq } from '@op/db/client';
+import { type SQL, type SQLWrapper, and, db, eq, sql } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
 
 import { getPseudonymNumbers, pseudonymKey } from '../posts/postPseudonyms';
@@ -102,3 +102,11 @@ export async function resolveShownProfileId(
   const resolved = await resolveShownProfileIds(scopeProfileId, [shownId]);
   return resolved.get(shownId) ?? null;
 }
+
+export const pseudonymousProfileIdSql = (
+  scopeProfileId: string,
+  participantNumber: SQLWrapper,
+): SQL<string> => {
+  const hex = sql`encode(sha256(convert_to('pseudonym:' || ${scopeProfileId}::text || ':' || (${participantNumber})::text, 'UTF8')), 'hex')`;
+  return sql<string>`(substr(${hex}, 1, 8) || '-' || substr(${hex}, 9, 4) || '-8' || substr(${hex}, 14, 3) || '-' || to_hex(((position(substr(${hex}, 17, 1) in '0123456789abcdef') - 1) & 3) | 8) || substr(${hex}, 18, 3) || '-' || substr(${hex}, 21, 12))::uuid`;
+};
