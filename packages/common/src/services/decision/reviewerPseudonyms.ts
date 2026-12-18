@@ -10,7 +10,10 @@ import {
 } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
 
-import { getPseudonymsByProfile, pseudonymKey } from './pseudonymLookup';
+import {
+  getScopePseudonymsByProfile,
+  isAnonymousPseudonym,
+} from './pseudonymLookup';
 import {
   pseudonymousProfileId,
   toPseudonymousProfile,
@@ -24,22 +27,13 @@ async function getReviewerPseudonyms(
   profileIds: string[],
   viewerAuthUserId: string | undefined,
 ): Promise<Map<string, number>> {
-  if (!scopeProfileId) {
-    return new Map();
-  }
-  const numbers = await getPseudonymsByProfile({
-    scopeProfileIds: [scopeProfileId],
-    profileIds,
-    excludeAuthUserId: viewerAuthUserId,
-  });
-  const byProfileId = new Map<string, number>();
-  for (const profileId of profileIds) {
-    const number = numbers.get(pseudonymKey(scopeProfileId, profileId));
-    if (number !== undefined) {
-      byProfileId.set(profileId, number);
-    }
-  }
-  return byProfileId;
+  return scopeProfileId
+    ? getScopePseudonymsByProfile({
+        scopeProfileId,
+        profileIds,
+        excludeAuthUserId: viewerAuthUserId,
+      })
+    : new Map();
 }
 
 export async function getReviewerRedactor(
@@ -106,7 +100,7 @@ export async function resolveShownProfileIds(
     .where(
       and(
         eq(processPseudonyms.profileId, scopeProfileId),
-        eq(processPseudonyms.isAnonymous, true),
+        isAnonymousPseudonym(),
         or(
           inArray(users.profileId, validIds),
           inArray(

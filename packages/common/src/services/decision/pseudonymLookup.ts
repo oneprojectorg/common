@@ -4,6 +4,7 @@ import {
   db as defaultDb,
   eq,
   inArray,
+  isNull,
   ne,
 } from '@op/db/client';
 import { processPseudonyms, users } from '@op/db/schema';
@@ -11,7 +12,28 @@ import { processPseudonyms, users } from '@op/db/schema';
 export const pseudonymKey = (scopeProfileId: string, id: string) =>
   `${scopeProfileId}:${id}`;
 
+export const isAnonymousPseudonym = () =>
+  and(
+    eq(processPseudonyms.isAnonymous, true),
+    isNull(processPseudonyms.retiredAt),
+  );
+
 const unique = (ids: ReadonlyArray<string>) => [...new Set(ids)];
+
+const inScope = (
+  numbers: Map<string, number>,
+  scopeProfileId: string,
+  ids: ReadonlyArray<string>,
+) => {
+  const byId = new Map<string, number>();
+  for (const id of ids) {
+    const number = numbers.get(pseudonymKey(scopeProfileId, id));
+    if (number !== undefined) {
+      byId.set(id, number);
+    }
+  }
+  return byId;
+};
 
 export async function getPseudonymsByAuthUser({
   scopeProfileIds,
@@ -39,7 +61,7 @@ export async function getPseudonymsByAuthUser({
       and(
         inArray(processPseudonyms.profileId, scopes),
         inArray(processPseudonyms.authUserId, ids),
-        eq(processPseudonyms.isAnonymous, true),
+        isAnonymousPseudonym(),
       ),
     );
   return new Map(
@@ -59,19 +81,15 @@ export async function getScopePseudonymsByAuthUser({
   authUserIds: ReadonlyArray<string>;
   db?: DbClient;
 }): Promise<Map<string, number>> {
-  const numbers = await getPseudonymsByAuthUser({
-    scopeProfileIds: [scopeProfileId],
+  return inScope(
+    await getPseudonymsByAuthUser({
+      scopeProfileIds: [scopeProfileId],
+      authUserIds,
+      db,
+    }),
+    scopeProfileId,
     authUserIds,
-    db,
-  });
-  const byAuthUser = new Map<string, number>();
-  for (const authUserId of authUserIds) {
-    const number = numbers.get(pseudonymKey(scopeProfileId, authUserId));
-    if (number !== undefined) {
-      byAuthUser.set(authUserId, number);
-    }
-  }
-  return byAuthUser;
+  );
 }
 
 export async function getPseudonymsByProfile({
@@ -103,7 +121,7 @@ export async function getPseudonymsByProfile({
       and(
         inArray(processPseudonyms.profileId, scopes),
         inArray(users.profileId, ids),
-        eq(processPseudonyms.isAnonymous, true),
+        isAnonymousPseudonym(),
         excludeAuthUserId
           ? ne(processPseudonyms.authUserId, excludeAuthUserId)
           : undefined,
@@ -117,4 +135,27 @@ export async function getPseudonymsByProfile({
     }
   }
   return numbers;
+}
+
+export async function getScopePseudonymsByProfile({
+  scopeProfileId,
+  profileIds,
+  excludeAuthUserId,
+  db,
+}: {
+  scopeProfileId: string;
+  profileIds: ReadonlyArray<string>;
+  excludeAuthUserId?: string;
+  db?: DbClient;
+}): Promise<Map<string, number>> {
+  return inScope(
+    await getPseudonymsByProfile({
+      scopeProfileIds: [scopeProfileId],
+      profileIds,
+      excludeAuthUserId,
+      db,
+    }),
+    scopeProfileId,
+    profileIds,
+  );
 }
