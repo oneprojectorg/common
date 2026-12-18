@@ -1,12 +1,23 @@
 import { match } from '@op/core';
-import { and, db, eq, inArray, ne, sql } from '@op/db/client';
+import {
+  aliasedTable,
+  and,
+  db,
+  eq,
+  inArray,
+  ne,
+  notExists,
+  sql,
+} from '@op/db/client';
 import {
   EntityType,
+  authUsers,
   locations,
   organizations,
   organizationsStrategies,
   organizationsTerms,
   profiles,
+  users,
 } from '@op/db/schema';
 import { logger } from '@op/logging';
 
@@ -84,6 +95,8 @@ export const listProfiles = async ({
         )
       : undefined;
 
+    const authAccounts = aliasedTable(authUsers, 'authAccounts');
+
     // Listing has no access check, so phase names would leak across decisions.
     const whereClause = and(
       cursorCondition,
@@ -91,6 +104,18 @@ export const listProfiles = async ({
       focusAreaCondition,
       strategyCondition,
       ne(profiles.type, EntityType.PHASE),
+      notExists(
+        db
+          .select({ id: users.id })
+          .from(users)
+          .innerJoin(authAccounts, eq(authAccounts.id, users.authUserId))
+          .where(
+            and(
+              eq(users.profileId, profiles.id),
+              eq(authAccounts.isAnonymous, true),
+            ),
+          ),
+      ),
     );
 
     const result = await db._query.profiles.findMany({
