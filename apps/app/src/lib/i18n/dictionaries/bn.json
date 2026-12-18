@@ -2888,7 +2888,8 @@
       "locationRemoveAction": "{place} সরান",
       "locationChangeAction": "অবস্থান পরিবর্তন করুন",
       "stewardsGroupTitle": "তত্ত্বাবধায়ক",
-      "stewardRoleDescription": "তত্ত্বাবধায়ক",
+      "stewardRoleDescription": "তত্ত্বাবধায়ক। আপনার সংস্থা।",
+      "stewardChangeAction": "তত্ত্বাবধায়ক সংস্থা পরিবর্তন করুন",
       "addOrganizationAction": "একটি সংস্থা যোগ করুন",
       "visibilityGroupTitle": "কে এটি দেখতে পারে",
       "visibilityPublicLabel": "সর্বজনীন",
@@ -2901,9 +2902,13 @@
       "updatesChangeAction": "কত ঘন ঘন আপডেট দিতে হবে তা পরিবর্তন করুন",
       "submitAction": "প্রকল্প তৈরি করুন",
       "createdTitle": "প্রকল্প তৈরি হয়েছে",
-      "createdDescription": "পৃষ্ঠায় বলা হয়েছে যে এটি কোনো সিদ্ধান্ত প্রক্রিয়া থেকে আসেনি।",
+      "createdDescription": "তত্ত্বাবধানে <bdi>{steward}</bdi>। পৃষ্ঠায় বলা হয়েছে যে এটি কোনো সিদ্ধান্ত প্রক্রিয়া থেকে আসেনি।",
       "coverNotSavedDescription": "কভার ছবিটি সংরক্ষণ করা হয়নি। আপনি প্রকল্প পৃষ্ঠায় এটি যোগ করতে পারেন।",
-      "createError": "প্রকল্পটি তৈরি করা যায়নি। আবার চেষ্টা করুন।"
+      "createError": "প্রকল্পটি তৈরি করা যায়নি। আবার চেষ্টা করুন।",
+      "createForbiddenError": "আপনি এই সংস্থার জন্য প্রকল্প তৈরি করতে পারবেন না। এর কোনো অ্যাডমিনকে বলুন।",
+      "noStewardTitle": "প্রকল্পগুলোর তত্ত্বাবধান করে সংস্থাগুলো।",
+      "noStewardDescription": "প্রকল্প তৈরি করতে আপনাকে Common-এ কোনো সংস্থার অ্যাডমিন হতে হবে।",
+      "noStewardExitAction": "প্রকল্পগুলোতে যান"
     }
   }
 }

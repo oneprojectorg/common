@@ -1,6 +1,7 @@
 import { type LocationData, createProjectInputSchema } from '@op/common/client';
 
 export interface CreateProjectValues {
+  stewardProfileId: string;
   name: string;
   description?: string;
   website?: string;
@@ -19,6 +20,8 @@ export interface ProjectCover {
 }
 
 export interface ProjectDetails {
+  /** The profile id of the organization that will steward the project. */
+  stewardProfileId: string;
   name: string;
   description: string;
   website: string;
@@ -45,17 +48,24 @@ export interface DetailsErrors {
 /** From scratch is two steps; the proposal path is not built yet. */
 export const TOTAL_STEPS = 2;
 
-export const INITIAL_STATE: WizardState = {
-  screen: 'source',
-  source: null,
-  details: {
-    name: '',
-    description: '',
-    website: '',
-    location: null,
-    cover: null,
-  },
-};
+export function getInitialState({
+  stewardProfileId,
+}: {
+  stewardProfileId: string;
+}): WizardState {
+  return {
+    screen: 'source',
+    source: null,
+    details: {
+      stewardProfileId,
+      name: '',
+      description: '',
+      website: '',
+      location: null,
+      cover: null,
+    },
+  };
+}
 
 export function wizardReducer(
   state: WizardState,
@@ -111,6 +121,7 @@ export function getCreateProjectValues(
   const website = details.website.trim();
 
   return {
+    stewardProfileId: details.stewardProfileId,
     name: details.name.trim(),
     description: description || undefined,
     website: website || undefined,

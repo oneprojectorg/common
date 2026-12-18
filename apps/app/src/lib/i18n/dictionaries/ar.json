@@ -2888,7 +2888,8 @@
       "locationRemoveAction": "إزالة {place}",
       "locationChangeAction": "تغيير الموقع",
       "stewardsGroupTitle": "الأوصياء",
-      "stewardRoleDescription": "وصي",
+      "stewardRoleDescription": "وصي. مؤسستك.",
+      "stewardChangeAction": "تغيير المؤسسة الوصية",
       "addOrganizationAction": "إضافة منظمة",
       "visibilityGroupTitle": "من يمكنه رؤيته",
       "visibilityPublicLabel": "عام",
@@ -2901,9 +2902,13 @@
       "updatesChangeAction": "تغيير عدد مرات استحقاق التحديثات",
       "submitAction": "إنشاء المشروع",
       "createdTitle": "تم إنشاء المشروع",
-      "createdDescription": "تذكر الصفحة أنه لم يأتِ من عملية اتخاذ قرار.",
+      "createdDescription": "بوصاية <bdi>{steward}</bdi>. تذكر الصفحة أنه لم يأتِ من عملية اتخاذ قرار.",
       "coverNotSavedDescription": "لم تُحفظ صورة الغلاف. يمكنك إضافتها في صفحة المشروع.",
-      "createError": "تعذّر إنشاء المشروع. حاول مرة أخرى."
+      "createError": "تعذّر إنشاء المشروع. حاول مرة أخرى.",
+      "createForbiddenError": "لا يمكنك إنشاء مشاريع لهذه المؤسسة. اطلب ذلك من أحد مسؤوليها.",
+      "noStewardTitle": "تتولى المؤسسات الوصاية على المشاريع.",
+      "noStewardDescription": "لإنشاء مشروع، يجب أن تكون مسؤولًا في مؤسسة على Common.",
+      "noStewardExitAction": "الانتقال إلى المشاريع"
     }
   }
 }

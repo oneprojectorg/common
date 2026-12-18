@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  INITIAL_STATE,
   getCreateProjectValues,
   getDetailsErrors,
+  getInitialState,
   isNameMissing,
   progressPercent,
   wizardReducer,
 } from './flow';
 
+const INITIAL_STATE = getInitialState({ stewardProfileId: 'organization-1' });
 const details = INITIAL_STATE.details;
 
 describe('wizardReducer', () => {
@@ -39,6 +40,17 @@ describe('wizardReducer', () => {
 
     expect(back.screen).toBe('source');
     expect(back.details.name).toBe('Garden');
+  });
+
+  it('starts with the given steward and changes it', () => {
+    expect(INITIAL_STATE.details.stewardProfileId).toBe('organization-1');
+
+    const changed = wizardReducer(INITIAL_STATE, {
+      type: 'editDetails',
+      patch: { stewardProfileId: 'organization-2' },
+    });
+
+    expect(changed.details.stewardProfileId).toBe('organization-2');
   });
 });
 
@@ -92,6 +104,7 @@ describe('getCreateProjectValues', () => {
         website: ' https://example.org ',
       }),
     ).toEqual({
+      stewardProfileId: 'organization-1',
       name: 'Garden',
       description: undefined,
       website: 'https://example.org',

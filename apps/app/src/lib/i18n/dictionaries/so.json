@@ -2888,7 +2888,8 @@
       "locationRemoveAction": "Ka saar {place}",
       "locationChangeAction": "Beddel goobta",
       "stewardsGroupTitle": "Ilaaliyeyaal",
-      "stewardRoleDescription": "Ilaaliye",
+      "stewardRoleDescription": "Ilaaliye. Ururkaaga.",
+      "stewardChangeAction": "Beddel ururka ilaalinaya",
       "addOrganizationAction": "Ku dar urur",
       "visibilityGroupTitle": "Yaa arki kara",
       "visibilityPublicLabel": "Dadweyne",
@@ -2901,9 +2902,13 @@
       "updatesChangeAction": "Beddel inta jeer ee cusbooneysiin la rabo",
       "submitAction": "Samee mashruuc",
       "createdTitle": "Mashruuca waa la sameeyay",
-      "createdDescription": "Bogga wuxuu sheegayaa inaanu ka iman hawl go'aan qaadasho.",
+      "createdDescription": "Waxaa ilaaliya <bdi>{steward}</bdi>. Bogga wuxuu sheegayaa inaanu ka iman hawl go'aan qaadasho.",
       "coverNotSavedDescription": "Sawirka daboolka lama kaydin. Waxaad ku dari kartaa bogga mashruuca.",
-      "createError": "Mashruuca lama samayn karin. Mar kale isku day."
+      "createError": "Mashruuca lama samayn karin. Mar kale isku day.",
+      "createForbiddenError": "Uma samayn kartid mashaariic ururkan. Weydii mid ka mid ah maamulayaashiisa.",
+      "noStewardTitle": "Mashaariicda waxaa ilaaliya ururro.",
+      "noStewardDescription": "Si aad mashruuc u samayso, waa inaad maamule ka tahay urur ku jira Common.",
+      "noStewardExitAction": "U gudub Mashaariicda"
     }
   }
 }

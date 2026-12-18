@@ -2888,7 +2888,8 @@
       "locationRemoveAction": "Remover {place}",
       "locationChangeAction": "Alterar local",
       "stewardsGroupTitle": "Responsáveis",
-      "stewardRoleDescription": "Responsável",
+      "stewardRoleDescription": "Responsável. Sua organização.",
+      "stewardChangeAction": "Mudar a organização responsável",
       "addOrganizationAction": "Adicionar uma organização",
       "visibilityGroupTitle": "Quem pode ver",
       "visibilityPublicLabel": "Público",
@@ -2901,9 +2902,13 @@
       "updatesChangeAction": "Alterar a frequência das atualizações",
       "submitAction": "Criar projeto",
       "createdTitle": "Projeto criado",
-      "createdDescription": "A página diz que ele não veio de um processo de decisão.",
+      "createdDescription": "Sob responsabilidade de <bdi>{steward}</bdi>. A página diz que ele não veio de um processo de decisão.",
       "coverNotSavedDescription": "A foto de capa não foi salva. Você pode adicioná-la na página do projeto.",
-      "createError": "Não foi possível criar o projeto. Tente novamente."
+      "createError": "Não foi possível criar o projeto. Tente novamente.",
+      "createForbiddenError": "Você não pode criar projetos para esta organização. Peça a quem a administra.",
+      "noStewardTitle": "Os projetos ficam a cargo de organizações.",
+      "noStewardDescription": "Para criar um projeto, você precisa administrar uma organização no Common.",
+      "noStewardExitAction": "Ir para Projetos"
     }
   }
 }

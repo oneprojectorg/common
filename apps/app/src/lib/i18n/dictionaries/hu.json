@@ -2888,7 +2888,8 @@
       "locationRemoveAction": "{place} eltávolítása",
       "locationChangeAction": "Helyszín módosítása",
       "stewardsGroupTitle": "Gondnokok",
-      "stewardRoleDescription": "Gondnok",
+      "stewardRoleDescription": "Gondnok. A te szervezeted.",
+      "stewardChangeAction": "A gondnok szervezet módosítása",
       "addOrganizationAction": "Szervezet hozzáadása",
       "visibilityGroupTitle": "Ki láthatja",
       "visibilityPublicLabel": "Nyilvános",
@@ -2901,9 +2902,13 @@
       "updatesChangeAction": "A frissítések gyakoriságának módosítása",
       "submitAction": "Projekt létrehozása",
       "createdTitle": "Projekt létrehozva",
-      "createdDescription": "Az oldalon az áll, hogy nem döntéshozatali folyamatból származik.",
+      "createdDescription": "Gondnok: <bdi>{steward}</bdi>. Az oldalon az áll, hogy nem döntéshozatali folyamatból származik.",
       "coverNotSavedDescription": "A borítóképet nem sikerült menteni. A projekt oldalán hozzáadhatod.",
-      "createError": "A projektet nem sikerült létrehozni. Próbáld újra."
+      "createError": "A projektet nem sikerült létrehozni. Próbáld újra.",
+      "createForbiddenError": "Ehhez a szervezethez nem hozhatsz létre projektet. Kérd meg valamelyik adminisztrátorát.",
+      "noStewardTitle": "A projekteket szervezetek gondozzák.",
+      "noStewardDescription": "Projekt létrehozásához egy Common-beli szervezet adminisztrátorának kell lenned.",
+      "noStewardExitAction": "Ugrás a projektekhez"
     }
   }
 }

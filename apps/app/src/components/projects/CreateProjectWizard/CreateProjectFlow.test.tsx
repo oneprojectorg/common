@@ -19,6 +19,7 @@ const {
   toast,
   capture,
   posthogCapture,
+  account,
 } = vi.hoisted(() => ({
   create: vi.fn(),
   uploadProjectCover: vi.fn(),
@@ -31,9 +32,19 @@ const {
   }),
   capture: vi.fn(),
   posthogCapture: vi.fn(),
+  account: {
+    currentProfileId: 'person-profile',
+    organizationUsers: [] as Array<{
+      organization: {
+        profile: { id: string; name: string; avatarImage: null };
+      };
+      permissions: { profile: { create: boolean } };
+    }>,
+  },
 }));
 
 vi.mock('@op/api/client', () => ({
+  isTRPCClientError: () => true,
   trpc: {
     useUtils: () => ({ client: { projects: { create: { mutate: create } } } }),
     taxonomy: {
@@ -47,11 +58,7 @@ vi.mock('@op/api/client', () => ({
 vi.mock('./uploadProjectCover', () => ({ uploadProjectCover }));
 
 vi.mock('@/utils/UserProvider', () => ({
-  useRequiredUser: () => ({
-    user: {
-      profile: { id: 'profile-1', name: 'Alice', avatarImage: null },
-    },
-  }),
+  useRequiredUser: () => ({ user: account }),
 }));
 
 vi.mock('posthog-js', () => ({ default: { capture: posthogCapture } }));
@@ -70,10 +77,24 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => '/en/projects/new',
 }));
 
+const organizationUser = ({
+  id,
+  name,
+  canCreate = true,
+}: {
+  id: string;
+  name: string;
+  canCreate?: boolean;
+}) => ({
+  organization: { profile: { id, name, avatarImage: null } },
+  permissions: { profile: { create: canCreate } },
+});
+
 const project = {
   id: 'project-1',
   profileId: 'project-profile-1',
   slug: 'community-garden',
+  stewards: [{ id: 'garden-club-profile', name: 'Garden Club' }],
 };
 
 const renderFlow = () =>
@@ -106,6 +127,10 @@ describe('CreateProjectFlow', () => {
     // jsdom has no object URLs; the cover preview needs one.
     URL.createObjectURL = vi.fn(() => 'blob:cover');
     URL.revokeObjectURL = vi.fn();
+    account.currentProfileId = 'person-profile';
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+    ];
   });
 
   afterEach(cleanup);
@@ -120,6 +145,7 @@ describe('CreateProjectFlow', () => {
       expect(replace).toHaveBeenCalledWith('/en/projects/community-garden'),
     );
     expect(create).toHaveBeenCalledWith({
+      stewardProfileId: 'garden-club-profile',
       name: 'Community garden',
       description: undefined,
       website: undefined,
@@ -127,8 +153,124 @@ describe('CreateProjectFlow', () => {
     });
     expect(uploadProjectCover).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('Project created', {
-      description: 'The page says it did not come from a decision process.',
+      description: expect.anything(),
     });
+    const [, options] = toast.success.mock.lastCall ?? [];
+    render(<p data-testid="description">{options?.description}</p>);
+    expect(screen.getByTestId('description').textContent).toBe(
+      'Stewarded by Garden Club. The page says it did not come from a decision process.',
+    );
+  });
+
+  it('stewards the project with the current profile when it is an organization', async () => {
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+      organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
+    ];
+    account.currentProfileId = 'tool-library-profile';
+    create.mockResolvedValue(project);
+    await renderAtDetails();
+
+    expect(screen.getByText('Tool Library')).toBeTruthy();
+    expect(screen.getByText('Steward. Your organization.')).toBeTruthy();
+
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ stewardProfileId: 'tool-library-profile' }),
+      ),
+    );
+  });
+
+  it('stewards the project with the first organization the person may create in', async () => {
+    account.organizationUsers = [
+      organizationUser({
+        id: 'member-only-profile',
+        name: 'Member Only',
+        canCreate: false,
+      }),
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+    ];
+    await renderAtDetails();
+
+    expect(screen.getByText('Garden Club')).toBeTruthy();
+    expect(screen.queryByText('Member Only')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Change the stewarding organization',
+      }),
+    ).toBeNull();
+  });
+
+  it('lets the person choose among the organizations they may create in', async () => {
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+      organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
+    ];
+    create.mockResolvedValue(project);
+    await renderAtDetails();
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Change the stewarding organization',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Tool Library' }),
+    );
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ stewardProfileId: 'tool-library-profile' }),
+      ),
+    );
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'project_create_steward_changed',
+      { steward_profile_id: 'tool-library-profile' },
+    );
+  });
+
+  it('explains that organizations steward projects when the person may create in none', async () => {
+    account.organizationUsers = [
+      organizationUser({
+        id: 'member-only-profile',
+        name: 'Member Only',
+        canCreate: false,
+      }),
+    ];
+    renderFlow();
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Projects are stewarded by organizations.',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(posthogCapture).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Go to Projects' }),
+    );
+
+    expect(push).toHaveBeenCalledWith('/en/projects');
+  });
+
+  it('says so when the server refuses the organization', async () => {
+    create.mockRejectedValue(
+      Object.assign(new Error('Unauthorized'), { data: { httpStatus: 403 } }),
+    );
+    await renderAtDetails();
+
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'You cannot create projects for this organization. Ask one of its admins.',
+      ),
+    );
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('sends one create when the button is pressed twice', async () => {

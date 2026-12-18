@@ -23,11 +23,11 @@ import { SourceStep } from './SourceStep';
 import {
   type CreateProjectValues,
   type DetailsErrors,
-  INITIAL_STATE,
   TOTAL_STEPS,
   type WizardScreen,
   getCreateProjectValues,
   getDetailsErrors,
+  getInitialState,
   isNameMissing,
   progressPercent,
   stepOf,
@@ -36,12 +36,15 @@ import {
 
 export function CreateProjectWizard({
   stewards,
+  defaultStewardProfileId,
   onSubmit,
   onExit,
   onNotBuilt,
   isSubmitting = false,
 }: {
+  /** The organizations the person may create a project in. */
   stewards: ProjectSteward[];
+  defaultStewardProfileId: string;
   onSubmit: (values: CreateProjectValues) => void;
   onExit: (screen: WizardScreen) => void;
   /** Called by the parts of the flow that have no backend yet. */
@@ -50,7 +53,11 @@ export function CreateProjectWizard({
 }) {
   const t = useTranslations('projects.createWizard');
   const tShared = useTranslations();
-  const [state, dispatch] = useReducer(wizardReducer, INITIAL_STATE);
+  const [state, dispatch] = useReducer(
+    wizardReducer,
+    { stewardProfileId: defaultStewardProfileId },
+    getInitialState,
+  );
   const { screen, source, details } = state;
   const [errors, setErrors] = useState<DetailsErrors>({});
   const step = stepOf(screen);

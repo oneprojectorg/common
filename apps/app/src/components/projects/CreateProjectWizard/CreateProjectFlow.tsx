@@ -1,12 +1,21 @@
 'use client';
 
-import { getPublicUrl } from '@/utils';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
+import { Button } from '@op/sense/Button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@op/sense/Empty';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { LuFolder } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
@@ -14,24 +23,53 @@ import {
   clearWizardOrigin,
   takeWizardOrigin,
 } from '@/components/decisions/CreateProcessWizard/wizardProgress';
+import { getHttpStatus } from '@/components/decisions/DevelopProposals/getHttpStatus';
 
 import { useNotBuiltYet } from '../notBuiltYet';
 import { PROJECTS_PATH, getProjectPath } from '../paths';
 import { CreateProjectWizard } from './CreateProjectWizard';
 import type { ProjectSteward } from './ProjectStewardsField';
 import type { CreateProjectValues, WizardScreen } from './flow';
+import { getStewardOrganizations } from './getStewardOrganizations';
 import {
   trackProjectCreateExited,
   trackProjectCreateStarted,
 } from './projectAnalytics';
 import { uploadProjectCover } from './uploadProjectCover';
 
+const HTTP_STATUS_FORBIDDEN = 403;
+
 export function CreateProjectFlow() {
+  const { user } = useRequiredUser();
+  const stewards = getStewardOrganizations(user);
+  // The current profile when the person may create in it, else the first.
+  const defaultSteward =
+    stewards.find((steward) => steward.id === user.currentProfileId) ??
+    stewards[0];
+
+  if (!defaultSteward) {
+    return <NoStewardOrganization />;
+  }
+
+  return (
+    <CreateProjectFlowForStewards
+      stewards={stewards}
+      defaultStewardProfileId={defaultSteward.id}
+    />
+  );
+}
+
+function CreateProjectFlowForStewards({
+  stewards,
+  defaultStewardProfileId,
+}: {
+  stewards: ProjectSteward[];
+  defaultStewardProfileId: string;
+}) {
   const tWizard = useTranslations('projects.createWizard');
   const router = useRouter();
   const showNotBuiltYet = useNotBuiltYet();
   const utils = trpc.useUtils();
-  const { user } = useRequiredUser();
   const hasStarted = useRef(false);
   const isSubmitting = useRef(false);
   const hasExited = useRef(false);
@@ -77,28 +115,23 @@ export function CreateProjectFlow() {
       clearWizardOrigin();
       // Not push: Back must not reopen the wizard.
       router.replace(getProjectPath(project.slug));
-      toast.success(tWizard('createdTitle'), {
-        description: isCoverSaved
-          ? tWizard('createdDescription')
-          : tWizard('coverNotSavedDescription'),
-      });
+      const [steward] = project.stewards;
+      let description;
+      if (!isCoverSaved) {
+        description = tWizard('coverNotSavedDescription');
+      } else if (steward) {
+        description = tWizard.rich('createdDescription', {
+          steward: steward.name,
+          bdi: (chunks) => <bdi>{chunks}</bdi>,
+        });
+      }
+
+      toast.success(tWizard('createdTitle'), { description });
     },
     onError: (error) => {
       logger.error('Failed to create a project', { error });
     },
   });
-
-  const profile = user.profile;
-  const stewards: ProjectSteward[] = profile
-    ? [
-        {
-          id: profile.id,
-          name: profile.name,
-          avatarUrl: getPublicUrl(profile.avatarImage?.name),
-          description: tWizard('stewardRoleDescription'),
-        },
-      ]
-    : [];
 
   const submit = (values: CreateProjectValues) => {
     if (isSubmitting.current) {
@@ -109,9 +142,13 @@ export function CreateProjectFlow() {
 
     // Per-call, so it runs only while this screen is still mounted.
     createProject.mutate(values, {
-      onError: () => {
+      onError: (error) => {
         isSubmitting.current = false;
-        toast.error(tWizard('createError'));
+        toast.error(
+          getHttpStatus(error) === HTTP_STATUS_FORBIDDEN
+            ? tWizard('createForbiddenError')
+            : tWizard('createError'),
+        );
       },
     });
   };
@@ -130,10 +167,38 @@ export function CreateProjectFlow() {
   return (
     <CreateProjectWizard
       stewards={stewards}
+      defaultStewardProfileId={defaultStewardProfileId}
       onSubmit={submit}
       onExit={exit}
       onNotBuilt={showNotBuiltYet}
       isSubmitting={createProject.isPending || createProject.isSuccess}
     />
+  );
+}
+
+function NoStewardOrganization() {
+  const t = useTranslations('projects.createWizard');
+  const router = useRouter();
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-muted px-4">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuFolder aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle render={<h1 />}>{t('noStewardTitle')}</EmptyTitle>
+          <EmptyDescription>{t('noStewardDescription')}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            variant="outline"
+            onClick={() => router.push(takeWizardOrigin() ?? PROJECTS_PATH)}
+          >
+            {t('noStewardExitAction')}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    </div>
   );
 }
