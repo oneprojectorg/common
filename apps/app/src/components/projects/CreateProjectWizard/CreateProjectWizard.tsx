@@ -10,6 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { STEP_HEADING_ID } from '@/components/decisions/CreateProcessWizard/StepHeading';
 
+import type { NotBuiltYetAction } from '../notBuiltYet';
 import { DetailsStep, NAME_INPUT_ID, WEBSITE_INPUT_ID } from './DetailsStep';
 import type { ProjectSteward } from './ProjectStewardsField';
 import { SourceStep } from './SourceStep';
@@ -37,7 +38,7 @@ export function CreateProjectWizard({
   onSubmit: (values: CreateProjectValues) => void;
   onExit: (screen: WizardScreen) => void;
   /** Called by the parts of the flow that have no backend yet. */
-  onNotBuilt: () => void;
+  onNotBuilt: (action: NotBuiltYetAction) => void;
   isSubmitting?: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
@@ -91,7 +92,7 @@ export function CreateProjectWizard({
 
   const submitSource = () => {
     if (source === 'proposal') {
-      onNotBuilt();
+      onNotBuilt('wizard_source_proposal');
       return;
     }
 

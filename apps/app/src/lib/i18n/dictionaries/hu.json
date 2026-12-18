@@ -2804,6 +2804,7 @@
       "yoursEmptyTitle": "Nem gondozol egy projektet sem",
       "yoursEmptyDescription": "A projekteket szervezetek gondozzák. Ha egy szervezet, amelynek tagja vagy, projektet visz, az itt jelenik meg. A követett projekteket a Követett lapon találod.",
       "seeFollowingAction": "Követett projektek megtekintése",
+      "createProjectAction": "Projekt létrehozása",
       "loadingMore": "További projektek betöltése",
       "loadedCount": "{count, plural, one {# projekt látható} other {# projekt látható}}",
       "loadError": "A projekteket nem sikerült betölteni.",

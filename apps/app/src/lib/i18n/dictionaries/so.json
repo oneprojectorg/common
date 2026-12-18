@@ -2804,6 +2804,7 @@
       "yoursEmptyTitle": "Ma maamushid wax mashruuc ah",
       "yoursEmptyDescription": "Ururrada ayaa maamula mashaariicda. Marka urur aad ka tirsan tahay uu mashruuc wado, halkan ayuu ka muuqdaa. Mashaariicda aad la socoto waxay ku jiraan tabka La socdo.",
       "seeFollowingAction": "Arag waxaad la socoto",
+      "createProjectAction": "Samee mashruuc",
       "loadingMore": "Mashaariic kale ayaa la soo rarayaa",
       "loadedCount": "{count, plural, one {# mashruuc ayaa la muujiyay} other {# mashruuc ayaa la muujiyay}}",
       "loadError": "Mashaariicda lama soo rari karin.",

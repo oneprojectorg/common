@@ -20,6 +20,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { StepHeading } from '@/components/decisions/CreateProcessWizard/StepHeading';
 
+import type { NotBuiltYetAction } from '../notBuiltYet';
 import { ProjectCoverField } from './ProjectCoverField';
 import { ProjectLocationField } from './ProjectLocationField';
 import {
@@ -53,7 +54,7 @@ export function DetailsStep({
   stewards: ProjectSteward[];
   onEdit: (patch: Partial<ProjectDetails>) => void;
   /** Called by the parts of the form that have no backend yet. */
-  onNotBuilt: () => void;
+  onNotBuilt: (action: NotBuiltYetAction) => void;
   disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
@@ -155,7 +156,7 @@ export function DetailsStep({
       <DetailsGroup id="project-group-stewards" title={t('stewardsGroupTitle')}>
         <ProjectStewardsField
           stewards={stewards}
-          onAddOrganization={onNotBuilt}
+          onAddOrganization={() => onNotBuilt('wizard_stewards_add')}
           disabled={disabled}
         />
       </DetailsGroup>
@@ -166,7 +167,7 @@ export function DetailsStep({
       >
         <ProjectVisibilityField
           visibility="public"
-          onChangeRequest={onNotBuilt}
+          onChangeRequest={() => onNotBuilt('wizard_visibility')}
           disabled={disabled}
         />
       </DetailsGroup>
@@ -174,7 +175,7 @@ export function DetailsStep({
       <DetailsGroup id="project-group-updates" title={t('updatesGroupTitle')}>
         <ProjectUpdateCadenceField
           cadenceMonths={DEFAULT_CADENCE_MONTHS}
-          onChangeRequest={onNotBuilt}
+          onChangeRequest={() => onNotBuilt('wizard_cadence')}
           disabled={disabled}
         />
       </DetailsGroup>

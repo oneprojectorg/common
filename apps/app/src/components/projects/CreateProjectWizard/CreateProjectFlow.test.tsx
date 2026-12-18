@@ -9,13 +9,19 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { CreateProjectFlow } from './CreateProjectFlow';
 
-const { create, uploadProjectCover, replace, push, toast } = vi.hoisted(() => ({
-  create: vi.fn(),
-  uploadProjectCover: vi.fn(),
-  replace: vi.fn(),
-  push: vi.fn(),
-  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
-}));
+const { create, uploadProjectCover, replace, push, toast, capture } =
+  vi.hoisted(() => ({
+    create: vi.fn(),
+    uploadProjectCover: vi.fn(),
+    replace: vi.fn(),
+    push: vi.fn(),
+    toast: Object.assign(vi.fn(), {
+      error: vi.fn(),
+      success: vi.fn(),
+      info: vi.fn(),
+    }),
+    capture: vi.fn(),
+  }));
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -39,6 +45,8 @@ vi.mock('@/utils/UserProvider', () => ({
 }));
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
+
+vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
 vi.mock('@op/logging/client', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -206,7 +214,10 @@ describe('CreateProjectFlow', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(toast).toHaveBeenCalledWith('Not built yet');
+    expect(toast.info).toHaveBeenCalledWith('Not built yet');
+    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
+      action: 'wizard_source_proposal',
+    });
     expect(screen.queryByLabelText('Name')).toBeNull();
   });
 });

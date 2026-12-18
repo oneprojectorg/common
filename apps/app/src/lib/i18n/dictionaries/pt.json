@@ -2804,6 +2804,7 @@
       "yoursEmptyTitle": "Você não gere nenhum projeto",
       "yoursEmptyDescription": "As organizações gerem os projetos. Quando uma da qual você faz parte gere um projeto, ele aparece aqui. Os projetos que você segue ficam na aba Seguindo.",
       "seeFollowingAction": "Ver o que você segue",
+      "createProjectAction": "Criar um projeto",
       "loadingMore": "Carregando mais projetos",
       "loadedCount": "{count, plural, one {# projeto exibido} other {# projetos exibidos}}",
       "loadError": "Não foi possível carregar os projetos.",

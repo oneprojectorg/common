@@ -12,7 +12,10 @@ import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { ButtonLink } from '@/components/ButtonLink';
+
 import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
+import { NEW_PROJECT_PATH } from '../paths';
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { ProjectListItem } from './ProjectListItem';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
@@ -129,7 +132,13 @@ const ProjectsListTabs = () => {
                       onSeeFollowing={() => selectTab('following')}
                     />
                   ) : (
-                    <ProjectsEmptyState />
+                    <ProjectsEmptyState
+                      action={
+                        <ButtonLink href={NEW_PROJECT_PATH}>
+                          {t('createProjectAction')}
+                        </ButtonLink>
+                      }
+                    />
                   )
                 }
               />

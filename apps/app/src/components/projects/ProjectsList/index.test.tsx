@@ -53,7 +53,7 @@ vi.mock('@op/api/client', () => ({
               pages: [
                 {
                   items: listState.isEmpty ? [] : [project],
-                  next: 'cursor',
+                  next: listState.isEmpty ? null : 'cursor',
                 },
               ],
             },
@@ -167,5 +167,16 @@ describe('ProjectsList', () => {
       .click(screen.getByRole('button', { name: en['Try again'] }));
 
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('links the empty state to the create-a-project flow', () => {
+    listState.isEmpty = true;
+    renderProjectsList();
+
+    expect(
+      screen
+        .getByRole('link', { name: en.projects.list.createProjectAction })
+        .getAttribute('href'),
+    ).toBe('/projects/new');
   });
 });

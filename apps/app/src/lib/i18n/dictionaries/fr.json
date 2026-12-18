@@ -2804,6 +2804,7 @@
       "yoursEmptyTitle": "Vous ne gérez aucun projet",
       "yoursEmptyDescription": "Ce sont les organisations qui gèrent les projets. Quand une organisation dont vous faites partie mène un projet, il apparaît ici. Les projets que vous suivez se trouvent dans l’onglet Suivis.",
       "seeFollowingAction": "Voir ce que vous suivez",
+      "createProjectAction": "Créer un projet",
       "loadingMore": "Chargement d’autres projets",
       "loadedCount": "{count, plural, one {# projet affiché} other {# projets affichés}}",
       "loadError": "Les projets n’ont pas pu être chargés.",

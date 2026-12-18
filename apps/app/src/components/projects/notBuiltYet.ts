@@ -10,7 +10,11 @@ export type NotBuiltYetAction =
   | 'list_tab_following'
   | 'list_status_filter'
   | 'page_set_cadence'
-  | 'page_stewards_edit';
+  | 'page_stewards_edit'
+  | 'wizard_source_proposal'
+  | 'wizard_stewards_add'
+  | 'wizard_visibility'
+  | 'wizard_cadence';
 
 /**
  * Returns a function that shows the "Not built yet" toast and records which

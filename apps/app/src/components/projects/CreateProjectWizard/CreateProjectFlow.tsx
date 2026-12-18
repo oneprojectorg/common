@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { useNotBuiltYet } from '../notBuiltYet';
 import { PROJECTS_PATH, getProjectPath } from '../paths';
 import { CreateProjectWizard } from './CreateProjectWizard';
 import type { ProjectSteward } from './ProjectStewardsField';
@@ -21,9 +22,9 @@ import {
 import { uploadProjectCover } from './uploadProjectCover';
 
 export function CreateProjectFlow() {
-  const t = useTranslations('projects');
   const tWizard = useTranslations('projects.createWizard');
   const router = useRouter();
+  const showNotBuiltYet = useNotBuiltYet();
   const utils = trpc.useUtils();
   const { user } = useRequiredUser();
   const hasStarted = useRef(false);
@@ -118,7 +119,7 @@ export function CreateProjectFlow() {
       stewards={stewards}
       onSubmit={submit}
       onExit={exit}
-      onNotBuilt={() => toast(t('notBuiltYet'))}
+      onNotBuilt={showNotBuiltYet}
       isSubmitting={createProject.isPending || createProject.isSuccess}
     />
   );
