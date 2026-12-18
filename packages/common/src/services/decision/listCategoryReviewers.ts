@@ -2,6 +2,7 @@ import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 
 import { getProcessCategories } from './getProcessCategories';
+import { getReviewerRedactor } from './reviewerPseudonyms';
 import type { ProcessCategory } from './schemas';
 
 export interface CategoryReviewerProfile {
@@ -14,6 +15,7 @@ export interface CategoryReviewerProfile {
     name: string;
     slug: string;
     avatarImageId: string | null;
+    participantNumber?: number;
   };
 }
 
@@ -42,42 +44,52 @@ export async function listCategoryReviewers({
     return [];
   }
 
-  const scopeRows = await db.query.categoryReviewers.findMany({
-    where: {
-      processInstanceId,
-      phaseId: phaseId ?? { isNull: true },
-    },
-    columns: {
-      id: true,
-      reviewerProfileId: true,
-      taxonomyTermId: true,
-      phaseId: true,
-    },
-    with: {
-      reviewer: {
-        columns: {
-          id: true,
-          name: true,
-          slug: true,
-          avatarImageId: true,
+  const [scopeRows, instance] = await Promise.all([
+    db.query.categoryReviewers.findMany({
+      where: {
+        processInstanceId,
+        phaseId: phaseId ?? { isNull: true },
+      },
+      columns: {
+        id: true,
+        reviewerProfileId: true,
+        taxonomyTermId: true,
+        phaseId: true,
+      },
+      with: {
+        reviewer: {
+          columns: {
+            id: true,
+            name: true,
+            slug: true,
+            avatarImageId: true,
+          },
         },
       },
-    },
-  });
+    }),
+    db.query.processInstances.findFirst({
+      where: { id: processInstanceId },
+      columns: { profileId: true },
+    }),
+  ]);
+  const redactor = await getReviewerRedactor(
+    instance?.profileId ?? null,
+    scopeRows.map((row) => row.reviewerProfileId),
+  );
 
   const reviewersByTermId = new Map<string, CategoryReviewerProfile[]>();
   for (const row of scopeRows) {
     const bucket = reviewersByTermId.get(row.taxonomyTermId) ?? [];
     bucket.push({
       scopeId: row.id,
-      reviewerProfileId: row.reviewerProfileId,
+      reviewerProfileId: redactor.shownId(row.reviewerProfileId),
       phaseId: row.phaseId,
-      profile: {
+      profile: redactor.redact({
         id: row.reviewer.id,
         name: row.reviewer.name,
         slug: row.reviewer.slug,
         avatarImageId: row.reviewer.avatarImageId,
-      },
+      }),
     });
     reviewersByTermId.set(row.taxonomyTermId, bucket);
   }

@@ -115,6 +115,7 @@ const makeReview = (
   phaseId: 'review',
   answers: {},
   reviewerName: 'Grace Hopper',
+  reviewerParticipantNumber: null,
   submittedAt: '2026-02-01T00:00:00.000Z',
   ...overrides,
 });
@@ -1207,6 +1208,7 @@ describe('generateProposalsCsv review links column', () => {
       'Record',
       'Review Phase',
       'Reviewer',
+      'Reviewer Participant Number',
       'Reviewed At',
       'Review Links',
     ]);
@@ -1508,6 +1510,7 @@ describe('generateProposalsCsv review rows', () => {
       'Record',
       'Review Phase',
       'Reviewer',
+      'Reviewer Participant Number',
       'Reviewed At',
       'Review: Feasible',
       'Review: Topic',
@@ -1548,6 +1551,29 @@ describe('generateProposalsCsv review rows', () => {
         'Roads',
       ],
     ]);
+  });
+
+  it('writes an anonymous reviewer as their participant number and no name', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({
+              answers: { feasible: 'yes' },
+              reviewerName: '',
+              reviewerParticipantNumber: 4821,
+            }),
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeReviews: true,
+    });
+
+    expect(parseRows(csv)[0]).toMatchObject({
+      Reviewer: '',
+      'Reviewer Participant Number': '4821',
+    });
   });
 
   it('keeps one Proposal row with empty review cells for a proposal without a submitted review', async () => {

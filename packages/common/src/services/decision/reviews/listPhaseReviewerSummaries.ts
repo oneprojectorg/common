@@ -71,6 +71,7 @@ export async function listPhaseReviewerSummaries({
 
   const rollup = buildPhaseReviewerRollup({
     processInstanceId,
+    scopeProfileId: instance.profileId,
     phaseId,
     eligibleProfileIds,
   });

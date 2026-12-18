@@ -4,6 +4,7 @@ import type { User } from '@op/supabase/lib';
 
 import { assertCategoryReviewerAdmin } from './categoryReviewerHelpers';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
+import { resolveShownProfileId } from './reviewerPseudonyms';
 
 /**
  * Removes a reviewer from a category's scope (admin-gated), idempotent (no
@@ -14,7 +15,7 @@ import { reconcileReviewAssignments } from './reconcileReviewAssignments';
 export async function removeCategoryReviewer({
   processInstanceId,
   taxonomyTermId,
-  reviewerProfileId,
+  reviewerProfileId: shownReviewerProfileId,
   phaseId,
   user,
 }: {
@@ -24,7 +25,17 @@ export async function removeCategoryReviewer({
   phaseId?: string;
   user: User;
 }): Promise<{ removed: boolean }> {
-  await assertCategoryReviewerAdmin({ processInstanceId, user });
+  const instance = await assertCategoryReviewerAdmin({
+    processInstanceId,
+    user,
+  });
+  const reviewerProfileId = await resolveShownProfileId(
+    instance.profileId,
+    shownReviewerProfileId,
+  );
+  if (!reviewerProfileId) {
+    return { removed: false };
+  }
 
   const deleted = await db
     .delete(categoryReviewers)

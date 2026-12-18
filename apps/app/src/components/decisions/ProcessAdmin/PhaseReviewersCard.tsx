@@ -23,6 +23,7 @@ import {
   type ReviewerRow,
   buildReviewerRows,
 } from '../ReviewAssignments/buildReviewerRows';
+import { useReviewerName } from '../ReviewAssignments/useReviewerAssignments';
 
 type PhaseReviewersCardProps = {
   processInstanceId: string;
@@ -74,10 +75,16 @@ function ReviewerList({
     processInstanceId,
     phaseId,
   });
+  const reviewerName = useReviewerName();
   const { rows } = useMemo(
     () =>
-      buildReviewerRows(data.reviewers, data.eligibleReviewers, data.proposals),
-    [data.reviewers, data.eligibleReviewers, data.proposals],
+      buildReviewerRows(
+        data.reviewers,
+        data.eligibleReviewers,
+        data.proposals,
+        reviewerName,
+      ),
+    [data.reviewers, data.eligibleReviewers, data.proposals, reviewerName],
   );
   const [editReviewerId, setEditReviewerId] = useState<string | null>(null);
 

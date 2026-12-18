@@ -23,6 +23,11 @@ import { LuChevronDown, LuChevronRight, LuDownload } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import {
+  type ReviewerNameFormatter,
+  useReviewerName,
+} from '@/components/decisions/ReviewAssignments/useReviewerAssignments';
+
 import { AssignReviewsDialog } from './AssignReviewsDialog';
 
 /** Display labels for assignment statuses and review states. */
@@ -53,6 +58,7 @@ const statusBadgeVariant = (state: string | null) => {
 const exportAssignmentsToCsv = (
   reviewers: AdminDecisionReviewer[],
   phaseId: string,
+  reviewerName: ReviewerNameFormatter,
 ) => {
   // Quote + neutralize spreadsheet formula injection: a leading =, +, -, or @
   // would otherwise execute as a formula when the CSV is opened in Excel/Sheets.
@@ -68,7 +74,7 @@ const exportAssignmentsToCsv = (
     .flatMap((reviewer) =>
       reviewer.assignments.map((assignment) =>
         [
-          escape(reviewer.profile.name),
+          escape(reviewerName(reviewer.profile)),
           escape(reviewer.profile.slug),
           escape(assignment.proposalTitle ?? assignment.proposalId),
           escape(assignment.status),
@@ -102,6 +108,7 @@ export const ReviewPhasePanel = ({
   isCompleted?: boolean;
 }) => {
   const t = useTranslations();
+  const reviewerName = useReviewerName();
   const [data] =
     trpc.platform.admin.listDecisionReviewAssignments.useSuspenseQuery({
       instanceId,
@@ -121,7 +128,9 @@ export const ReviewPhasePanel = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => exportAssignmentsToCsv(data.reviewers, phaseId)}
+            onClick={() =>
+              exportAssignmentsToCsv(data.reviewers, phaseId, reviewerName)
+            }
             disabled={data.totalAssignments === 0}
           >
             <LuDownload data-icon="inline-start" />
@@ -215,6 +224,7 @@ const ReviewerRow = ({
   onToggle: () => void;
 }) => {
   const t = useTranslations();
+  const reviewerName = useReviewerName();
   const format = useFormatter();
   const timeZone = useDisplayTimeZone();
   const lastSubmittedAt = reviewer.lastSubmittedAt
@@ -234,7 +244,7 @@ const ReviewerRow = ({
           ) : (
             <LuChevronRight className="size-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" />
           )}
-          {reviewer.profile.name ?? reviewer.profile.slug}
+          {reviewerName(reviewer.profile)}
         </span>
       </TableCell>
       <TableCell>

@@ -10,10 +10,7 @@ import { getEligibleReviewerProfileIds } from './getEligibleReviewerProfileIds';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { insertReviewAssignments } from './insertReviewAssignments';
 import { getPhases } from './instancePhases';
-import {
-  getReviewerPseudonyms,
-  shownReviewerProfileId,
-} from './reviewerPseudonyms';
+import { resolveShownProfileId } from './reviewerPseudonyms';
 import { getPhaseIndex } from './utils/phaseOrder';
 
 export interface AssignReviewsToReviewerInput {
@@ -68,25 +65,18 @@ export async function assignReviewsToReviewer({
   // Mirror the automatic path: only members holding the REVIEW capability on
   // the decision profile can be assigned reviews.
   const decisionProfileId = instance.profileId;
-  const eligibleReviewerProfileIds = decisionProfileId
-    ? await getEligibleReviewerProfileIds({ decisionProfileId })
-    : [];
-  const reviewerPseudonyms = await getReviewerPseudonyms(
-    decisionProfileId,
-    eligibleReviewerProfileIds,
-  );
-
-  // An anonymous reviewer is addressed only by the id the admin sees.
-  const realReviewerProfileId = decisionProfileId
-    ? eligibleReviewerProfileIds.find(
-        (profileId) =>
-          shownReviewerProfileId(
-            decisionProfileId,
-            profileId,
-            reviewerPseudonyms.get(profileId),
-          ) === reviewerProfileId,
-      )
-    : undefined;
+  const [eligibleReviewerProfileIds, resolvedReviewerProfileId] =
+    await Promise.all([
+      decisionProfileId
+        ? getEligibleReviewerProfileIds({ decisionProfileId })
+        : Promise.resolve<string[]>([]),
+      resolveShownProfileId(decisionProfileId, reviewerProfileId),
+    ]);
+  const realReviewerProfileId =
+    resolvedReviewerProfileId &&
+    eligibleReviewerProfileIds.includes(resolvedReviewerProfileId)
+      ? resolvedReviewerProfileId
+      : null;
 
   if (!realReviewerProfileId) {
     throw new ValidationError(

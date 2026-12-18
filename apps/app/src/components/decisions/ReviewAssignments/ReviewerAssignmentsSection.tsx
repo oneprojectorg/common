@@ -26,7 +26,7 @@ import { ReviewerAssignmentsTable } from './ReviewerAssignmentsTable';
 import { ReviewerHeader } from './ReviewerHeader';
 import {
   type ReviewerAssignmentsInput,
-  getReviewerName,
+  useReviewerName,
   useReviewerAssignments,
 } from './useReviewerAssignments';
 
@@ -93,13 +93,14 @@ function ReviewerAssignmentsContent({
   const t = useTranslations();
   const headingId = useId();
   const { summary, assignments, pagination } = useReviewerAssignments(input);
+  const reviewerName = useReviewerName();
 
   if (!summary?.reviewer) {
     return <ReviewerNotFound />;
   }
 
   const { reviewer } = summary;
-  const name = getReviewerName(reviewer);
+  const name = reviewerName(reviewer);
 
   return (
     <>
