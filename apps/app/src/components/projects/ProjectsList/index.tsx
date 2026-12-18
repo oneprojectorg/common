@@ -134,7 +134,7 @@ const ProjectsListTabs = () => {
                   ) : (
                     <ProjectsEmptyState
                       action={
-                        <ButtonLink href={NEW_PROJECT_PATH}>
+                        <ButtonLink href={NEW_PROJECT_PATH} variant="outline">
                           {t('createProjectAction')}
                         </ButtonLink>
                       }
