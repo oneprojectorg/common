@@ -1,7 +1,7 @@
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { cn } from '@op/sense/lib/utils';
-import { useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { LuLink } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -23,6 +23,7 @@ export const ProjectAboutCard = ({
   amount,
   categories = [],
   canEdit,
+  action,
 }: {
   description: string | null;
   website: string | null;
@@ -31,6 +32,8 @@ export const ProjectAboutCard = ({
   /** Category names. Omit for none. */
   categories?: Array<string>;
   canEdit: boolean;
+  /** Shown at the end of the title row, for example the Edit link. Omit for none. */
+  action?: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
   const tRoot = useTranslations();
@@ -48,7 +51,7 @@ export const ProjectAboutCard = ({
   }
 
   return (
-    <ProjectSideSection title={t('aboutHeading')}>
+    <ProjectSideSection title={t('aboutHeading')} action={action}>
       <ProjectSideCard>
         {hasContent ? null : (
           <p className="text-base text-muted-foreground">{t('aboutEmpty')}</p>

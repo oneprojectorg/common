@@ -1,36 +1,29 @@
 'use client';
 
-import { getPublicUrl } from '@/utils';
 import { ResourceErrorBoundary } from '@/utils/ResourceErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
-import { Suspense, useId } from 'react';
-import { LuFolder, LuMapPin } from 'react-icons/lu';
+import { Suspense, useId, useState } from 'react';
+import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { useProjectDates } from '../projectDates';
-import { ProjectAboutCard } from './ProjectAboutCard';
+import { ProjectAboutSection } from './ProjectAboutSection';
 import { ProjectColumn } from './ProjectColumn';
-import { ProjectFollowButton } from './ProjectFollowButton';
-import {
-  ProjectFollowerCount,
-  ProjectFollowerCountBadge,
-} from './ProjectFollowerCount';
+import { ProjectFollowerCountBadge } from './ProjectFollowerCount';
 import { ProjectFollowersList } from './ProjectFollowersList';
-import { ProjectHero } from './ProjectHero';
+import { ProjectHeroSection } from './ProjectHeroSection';
 import { ProjectHistoryCard } from './ProjectHistoryCard';
-import { ProjectLocationCard } from './ProjectLocationCard';
-import { ProjectMoreMenu } from './ProjectMoreMenu';
+import { ProjectLocationSection } from './ProjectLocationSection';
 import { ProjectPageSkeleton } from './ProjectPageSkeleton';
 import { ProjectStatusCard } from './ProjectStatusCard';
 import { ProjectStewardsCard } from './ProjectStewardsCard';
-import { ProjectStewardsLine } from './ProjectStewardsLine';
 import { ProjectUpdates } from './ProjectUpdates';
-import { ProjectVisibilityTag } from './ProjectVisibilityTag';
+import type { ProjectEditSection } from './projectEdit';
 import {
   PROJECT_TABS,
   type ProjectTab,
@@ -39,62 +32,47 @@ import {
 } from './projectPageSections';
 
 /** The project page. An unknown slug or no access renders the house 404 or 403. */
-export const ProjectPage = ({ slug }: { slug: string }) => (
-  <ResourceErrorBoundary>
-    <Suspense fallback={<ProjectPageSkeleton />}>
-      <ProjectPageSuspense slug={slug} />
-    </Suspense>
-  </ResourceErrorBoundary>
-);
+export const ProjectPage = ({ slug }: { slug: string }) => {
+  // After a remove, unmount the project query before the delete's realtime
+  // refresh reads the gone project and renders the 404.
+  const [isRemoved, setIsRemoved] = useState(false);
 
-const ProjectPageSuspense = ({ slug }: { slug: string }) => {
+  if (isRemoved) {
+    return <ProjectPageSkeleton />;
+  }
+
+  return (
+    <ResourceErrorBoundary>
+      <Suspense fallback={<ProjectPageSkeleton />}>
+        <ProjectPageSuspense slug={slug} onRemoved={() => setIsRemoved(true)} />
+      </Suspense>
+    </ResourceErrorBoundary>
+  );
+};
+
+const ProjectPageSuspense = ({
+  slug,
+  onRemoved,
+}: {
+  slug: string;
+  onRemoved: () => void;
+}) => {
   const t = useTranslations('projects.page');
   const [project] = trpc.projects.get.useSuspenseQuery({ slug });
   const [tab, setTab] = useQueryState(
     'tab',
     parseAsStringLiteral(PROJECT_TABS).withDefault('overview'),
   );
+  // One section is in edit mode at a time. Opening one closes the other
+  // without saving it.
+  const [editingSection, setEditingSection] =
+    useState<ProjectEditSection | null>(null);
 
-  const canUpdate = project.access.update;
-  const address = project.location?.address;
-  const coverUrl = getPublicUrl(project.headerImage?.name);
-  const hasCover = Boolean(coverUrl);
-
-  const meta = [
-    {
-      key: 'stewards',
-      node: (
-        <ProjectStewardsLine stewards={project.stewards} hasCover={hasCover} />
-      ),
-      isShown: project.stewards.length > 0,
-    },
-    {
-      key: 'followers',
-      node: (
-        <ProjectFollowerCount
-          profileId={project.profileId}
-          hasCover={hasCover}
-          onSelect={() => setTab('followers')}
-        />
-      ),
-      isShown: true,
-    },
-    {
-      key: 'visibility',
-      node: <ProjectVisibilityTag visibility="public" />,
-      isShown: canUpdate,
-    },
-    {
-      key: 'place',
-      node: (
-        <span className="flex items-center gap-1.5">
-          <LuMapPin aria-hidden className="size-4" />
-          <bdi>{address}</bdi>
-        </span>
-      ),
-      isShown: Boolean(address),
-    },
-  ].filter((item) => item.isShown);
+  const getEditProps = (section: ProjectEditSection) => ({
+    isEditing: editingSection === section,
+    onEditingChange: (isEditing: boolean) =>
+      setEditingSection(isEditing ? section : null),
+  });
 
   const handleTabChange = (value: unknown) => {
     if (isProjectTab(value)) {
@@ -104,18 +82,11 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
 
   return (
     <div data-layout="full-bleed" className="flex w-full flex-col">
-      <ProjectHero
+      <ProjectHeroSection
         project={project}
-        coverUrl={coverUrl}
-        meta={meta}
-        actions={
-          <>
-            {canUpdate ? null : (
-              <ProjectFollowButton project={project} hasCover={hasCover} />
-            )}
-            <ProjectMoreMenu project={project} />
-          </>
-        }
+        {...getEditProps('hero')}
+        onFollowersSelect={() => setTab('followers')}
+        onRemoved={onRemoved}
       />
       <Tabs value={tab} onValueChange={handleTabChange} className="gap-0">
         <ProjectColumn className="mt-8">
@@ -133,7 +104,11 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
         </ProjectColumn>
         <ProjectColumn className="pt-8 pb-16">
           <TabsContent value={'overview' satisfies ProjectTab}>
-            <ProjectOverview project={project} />
+            <ProjectOverview
+              project={project}
+              locationEditProps={getEditProps('location')}
+              aboutEditProps={getEditProps('about')}
+            />
           </TabsContent>
           <TabsContent value={'followers' satisfies ProjectTab}>
             <ProjectFollowersList profileId={project.profileId} />
@@ -144,7 +119,20 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
   );
 };
 
-const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
+type EditProps = {
+  isEditing: boolean;
+  onEditingChange: (isEditing: boolean) => void;
+};
+
+const ProjectOverview = ({
+  project,
+  locationEditProps,
+  aboutEditProps,
+}: {
+  project: ProjectWithAccess;
+  locationEditProps: EditProps;
+  aboutEditProps: EditProps;
+}) => {
   const t = useTranslations('projects.page');
   const { formatDate } = useProjectDates();
   const updatesHeadingId = useId();
@@ -191,12 +179,8 @@ const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
           nextUpdate={canUpdate ? t('noSetCadence') : undefined}
           canSetCadence={canUpdate}
         />
-        <ProjectLocationCard location={project.location} canEdit={canUpdate} />
-        <ProjectAboutCard
-          description={project.description}
-          website={project.website}
-          canEdit={canUpdate}
-        />
+        <ProjectLocationSection project={project} {...locationEditProps} />
+        <ProjectAboutSection project={project} {...aboutEditProps} />
         <ProjectStewardsCard
           stewards={project.stewards}
           pending={[]}

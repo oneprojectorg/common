@@ -1,5 +1,4 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
-import { Header1 } from '@op/sense/Header';
 import { cn } from '@op/sense/lib/utils';
 import Image from 'next/image';
 import { Fragment, type ReactNode } from 'react';
@@ -21,12 +20,15 @@ interface ProjectHeroMetaItem {
 export const ProjectHero = ({
   project,
   coverUrl,
+  heading,
   meta,
   actions,
 }: {
   project: ProjectWithAccess;
   /** The public URL of the cover photo. Omit for the plain band. */
   coverUrl?: string;
+  /** The h1 with the name, or the name field while the band is in edit mode. */
+  heading: ReactNode;
   /** The parts of the meta line, in order. */
   meta: Array<ProjectHeroMetaItem>;
   /** The buttons at the end of the band. */
@@ -66,7 +68,7 @@ export const ProjectHero = ({
             <LuFolder aria-hidden className="size-4" />
             {t('kindLabel')}
           </p>
-          <Header1>{project.name}</Header1>
+          {heading}
           {meta.length > 0 ? (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm">
               {meta.map((item, index) => (

@@ -1,5 +1,6 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { Card } from '@op/sense/Card';
+import type { ReactNode } from 'react';
 import { LuMapPin } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -14,9 +15,12 @@ import { isLocationSectionShown } from './projectPageSections';
 export const ProjectLocationCard = ({
   location,
   canEdit,
+  action,
 }: {
   location: ProjectWithAccess['location'];
   canEdit: boolean;
+  /** Shown at the end of the title row, for example the Edit link. Omit for none. */
+  action?: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
 
@@ -25,7 +29,7 @@ export const ProjectLocationCard = ({
   }
 
   return (
-    <ProjectSideSection title={t('locationHeading')}>
+    <ProjectSideSection title={t('locationHeading')} action={action}>
       {location ? (
         <ProjectLocationMap location={location} />
       ) : (
@@ -39,10 +43,14 @@ export const ProjectLocationCard = ({
   );
 };
 
-const ProjectLocationMap = ({
+/** The map of the place and its address. */
+export const ProjectLocationMap = ({
   location,
+  action,
 }: {
   location: NonNullable<ProjectWithAccess['location']>;
+  /** Shown at the end of the address row, for example a Remove button. */
+  action?: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
   const styleUrl = useMapStyleUrl();
@@ -57,14 +65,21 @@ const ProjectLocationMap = ({
         ariaLabel={t('locationMapLabel')}
         className="h-44 sm:h-44"
       />
-      {location.address ? (
-        <p className="flex items-start gap-2 p-6 text-base">
-          <LuMapPin
-            aria-hidden
-            className="mt-1 size-4 shrink-0 text-muted-foreground"
-          />
-          <bdi>{location.address}</bdi>
-        </p>
+      {location.address || action ? (
+        <div className="flex items-start gap-2 p-6 text-base">
+          {location.address ? (
+            <p className="flex min-w-0 flex-1 items-start gap-2">
+              <LuMapPin
+                aria-hidden
+                className="mt-1 size-4 shrink-0 text-muted-foreground"
+              />
+              <bdi>{location.address}</bdi>
+            </p>
+          ) : (
+            <span className="flex-1" />
+          )}
+          {action}
+        </div>
       ) : null}
     </Card>
   );

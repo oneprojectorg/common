@@ -4,6 +4,8 @@ import { Header2, Header3 } from '@op/sense/Header';
 import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, useId } from 'react';
 
+import { PendingIcon } from './PendingIcon';
+
 /** One titled section of the project page's side column. */
 export const ProjectSideSection = ({
   title,
@@ -80,14 +82,27 @@ export const ProjectSideRow = ({
 export const ProjectSideAction = ({
   icon,
   label,
+  isPending = false,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
+  /** Shows a spinner and blocks the press while a save runs. Focus stays. */
+  isPending?: boolean;
   onClick: () => void;
 }) => (
-  <Button variant="link" size="inline" className="gap-1.5" onClick={onClick}>
-    {icon}
+  <Button
+    variant="link"
+    size="inline"
+    className="gap-1.5"
+    aria-busy={isPending || undefined}
+    onClick={() => {
+      if (!isPending) {
+        onClick();
+      }
+    }}
+  >
+    <PendingIcon isPending={isPending}>{icon}</PendingIcon>
     {label}
   </Button>
 );

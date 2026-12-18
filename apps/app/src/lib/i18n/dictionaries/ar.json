@@ -2911,6 +2911,34 @@
       "noStewardTitle": "تتولى المؤسسات الإشراف على المشاريع.",
       "noStewardDescription": "لإنشاء مشروع، يجب أن تكون مسؤولًا في مؤسسة على Common.",
       "noStewardExitAction": "الانتقال إلى المشاريع"
+    },
+    "edit": {
+      "nameLabel": "اسم المشروع",
+      "namePlaceholder": "بدون عنوان",
+      "coverMenuAction": "الغلاف",
+      "addCoverAction": "إضافة غلاف",
+      "changePhotoAction": "تغيير الصورة",
+      "removePhotoAction": "إزالة الصورة",
+      "visibilityLabel": "من يمكنه رؤيته",
+      "descriptionPlaceholder": "ما الذي يُنجز، ولمن، وأين",
+      "descriptionTooLong": "هذا الوصف طويل جدًا.",
+      "linkPlaceholder": "https://",
+      "linkHint": "اختياري. موقع ويب أو مستند أو أي مكان يوجد فيه العمل.",
+      "linkInvalid": "أدخل رابطًا كاملًا يبدأ بـ https://.",
+      "addLocationAction": "إضافة موقع",
+      "locationSearchLabel": "أين يتم العمل؟",
+      "locationChangeLabel": "تغيير المكان",
+      "locationSearchPlaceholder": "ابحث عن شارع أو حديقة أو مبنى",
+      "locationHint": "اختياري. يظهر في هذه الصفحة وعلى خريطة المشاريع، ليجده الأشخاص القريبون.",
+      "removePlaceLabel": "إزالة {place}",
+      "saveFailed": "لم يتم حفظ التغيير.",
+      "removeAction": "إزالة المشروع",
+      "archiveAction": "أرشفة المشروع",
+      "removeTitle": "هل تريد إزالة هذا المشروع؟",
+      "removeDescription": "تختفي صفحته عن الجميع، بمن فيهم الأعضاء والمتابعون. لا يمكن التراجع عن ذلك.",
+      "removedTitle": "تمت إزالة المشروع",
+      "removedDescription": "لم يعد <bdi>{name}</bdi> موجودًا على Common.",
+      "removeFailed": "لم تتم إزالة المشروع."
     }
   }
 }
