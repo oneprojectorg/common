@@ -314,6 +314,12 @@ export function useRelationshipMutations({
           context: `useRelationshipMutations.${relationshipType}`,
         });
       },
+      onReconcileError: (error) => {
+        logger.warn('Relationship refetch failed after a write', {
+          error,
+          context: `useRelationshipMutations.${relationshipType}`,
+        });
+      },
     });
   };
 
