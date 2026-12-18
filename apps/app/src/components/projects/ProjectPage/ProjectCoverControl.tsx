@@ -1,6 +1,6 @@
-import { useProfileImageUpload } from '@/hooks/useProfileImageUpload';
 import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
+import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -8,12 +8,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { toast } from '@op/sense/Toast';
+import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { LuChevronDown, LuImage, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { uploadProjectCover } from '../CreateProjectWizard/uploadProjectCover';
 import { useNotBuiltYet } from '../notBuiltYet';
+import { useCoverFileCheck } from '../useCoverFileCheck';
 import { PendingIcon } from './PendingIcon';
 import { PendingStatus } from './PendingStatus';
 
@@ -31,12 +35,29 @@ export const ProjectCoverControl = ({
   const showNotBuiltYet = useNotBuiltYet();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { upload, isUploading } = useProfileImageUpload({
-    profileId: project.profileId,
-    imageType: 'banner',
-    // saveProfileImage registers no project channel, so refresh here.
-    onSuccess: () => utils.projects.get.invalidate({ slug: project.slug }),
+  const tShared = useTranslations();
+  const isCoverFileAccepted = useCoverFileCheck();
+
+  const uploadCover = useMutation({
+    mutationFn: (file: File) =>
+      uploadProjectCover({
+        client: utils.client,
+        profileId: project.profileId,
+        file,
+      }),
+    onSuccess: () => {
+      // saveProfileImage registers no project channel, so refresh here.
+      void utils.projects.get.invalidate({ slug: project.slug });
+    },
+    onError: (error) => {
+      logger.error('Failed to save the cover photo of a project', {
+        error,
+        projectId: project.id,
+      });
+      toast.error(tShared('Something went wrong'));
+    },
   });
+  const isUploading = uploadCover.isPending;
 
   const openFilePicker = () => {
     if (!isUploading) {
@@ -53,8 +74,8 @@ export const ProjectCoverControl = ({
       onChange={(event) => {
         const file = event.target.files?.[0];
         event.target.value = '';
-        if (file) {
-          void upload(file);
+        if (file && isCoverFileAccepted(file)) {
+          uploadCover.mutate(file);
         }
       }}
     />

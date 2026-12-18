@@ -3,10 +3,9 @@ import type { trpc } from '@op/api/client';
 type ApiClient = ReturnType<typeof trpc.useUtils>['client'];
 
 /**
- * Sign, PUT and record, as `useProfileImageUpload` does. That hook needs the
- * profile id when it mounts and turns a failure into its own toast, but the
- * project's profile exists only after create, and the caller must know if the
- * photo was saved.
+ * Sign, PUT and record, as `useProfileImageUpload` does, without its preview URL
+ * and its toast. The wizard calls it after create, when the profile exists, and
+ * each caller decides what a failure means.
  */
 export async function uploadProjectCover({
   client,
