@@ -4,7 +4,10 @@ import {
   setProcessVisibility,
   toggleLike,
 } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  setAnonymousParticipation,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   ModerationFlagStatus,
@@ -454,6 +457,7 @@ async function createAnonymousCommenter(testData: TestDecisionsDataManager) {
   if (!memberProfile?.name) {
     throw new Error('Test setup created a member without a profile name');
   }
+  await setAnonymousParticipation(instance.id);
   const visibility = await setProcessVisibility({
     input: { processInstanceId: instance.id, isAnonymous: true },
     user: member.user,

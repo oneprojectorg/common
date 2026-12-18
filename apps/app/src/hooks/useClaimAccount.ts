@@ -95,7 +95,10 @@ export function getClaimPhoneErrorMessage(
  * (Google OAuth) can hand this to the auth callback's own `redirect` param
  * instead of navigating client-side.
  */
-export function getOnboardingPath(dest: string | null): string {
+export function getOnboardingPath(
+  dest: string | null,
+  { processInstanceId }: { processInstanceId?: string } = {},
+): string {
   const safeDest = dest && isSafeRedirectPath(dest) ? dest : '/';
   // A safe path isn't necessarily locale-prefixed (e.g. /info/tos), so
   // validate the first segment before building the /start URL from it.
@@ -103,12 +106,19 @@ export function getOnboardingPath(dest: string | null): string {
   const locale = SUPPORTED_LOCALES.some((l) => l === firstSegment)
     ? firstSegment
     : i18nConfig.defaultLocale;
-  return `/${locale}/start?promote=1&redirect=${encodeURIComponent(safeDest)}`;
+  const params = new URLSearchParams({ promote: '1', redirect: safeDest });
+  if (processInstanceId) {
+    params.set('decision', processInstanceId);
+  }
+  return `/${locale}/start?${params.toString()}`;
 }
 
 /** After linking, route through promote onboarding. See {@link getOnboardingPath}. */
-export function goToOnboarding(dest: string | null) {
-  window.location.href = getOnboardingPath(dest);
+export function goToOnboarding(
+  dest: string | null,
+  options?: { processInstanceId?: string },
+) {
+  window.location.href = getOnboardingPath(dest, options);
 }
 
 export function useClaimAccount() {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   flushAnalytics,
+  trackAnonymousParticipationChanged,
   trackImageUpload,
   trackProcessVisibilitySaved,
   trackRelationshipAdded,
@@ -40,6 +41,26 @@ describe('trackProcessVisibilitySaved', () => {
       distinctId: 'user-1',
       event: 'process_visibility_saved',
       properties: { is_anonymous: true },
+    });
+  });
+});
+
+describe('trackAnonymousParticipationChanged', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it('reports the process and the new setting', async () => {
+    await trackAnonymousParticipationChanged({
+      userId: 'user-1',
+      processInstanceId: 'instance-1',
+      allowed: false,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      distinctId: 'user-1',
+      event: 'anonymous_participation_changed',
+      properties: { allowed: false },
     });
   });
 });

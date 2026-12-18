@@ -22,6 +22,7 @@ export function ProposalViewLayout({
   editHref,
   canEdit = false,
   canJoin = false,
+  processInstanceId,
   commentsEnabled,
   reportProposalId,
   reviewNotesToggle,
@@ -38,6 +39,8 @@ export function ProposalViewLayout({
    * "Log in" to logged-out and anonymous visitors.
    */
   canJoin?: boolean;
+  /** The decision a join from this page returns the visitor to. */
+  processInstanceId: string;
   commentsEnabled: boolean;
   /** When set, renders the "Report" action (opens the report dialog) for the
    *  proposal with this id. */
@@ -136,7 +139,9 @@ export function ProposalViewLayout({
 
       {/* Mounted outside the sm-only header cluster so a `?join=1` deep link
           still opens the modal on mobile. */}
-      {canJoin ? <JoinAccountModal /> : null}
+      {canJoin ? (
+        <JoinAccountModal processInstanceId={processInstanceId} />
+      ) : null}
     </div>
   );
 }

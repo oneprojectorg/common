@@ -13,6 +13,7 @@ import {
   updateDecisionInstanceInputSchema,
 } from '../../../encoders/decision';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
+import { trackAnonymousParticipationChanged } from '../../../utils/analytics';
 
 const updateDecisionInstanceOutputSchema =
   decisionProfileWithSchemaEncoder.extend({ didPublish: z.boolean() });
@@ -24,11 +25,16 @@ export const updateDecisionInstanceRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { user } = ctx;
 
-      const { profile, phaseRows, phaseEndDateChanges, didPublish } =
-        await updateDecisionInstance({
-          ...input,
-          user,
-        });
+      const {
+        profile,
+        phaseRows,
+        phaseEndDateChanges,
+        didPublish,
+        anonymousParticipationChange,
+      } = await updateDecisionInstance({
+        ...input,
+        user,
+      });
 
       // Await — the client refetches `getInstance` immediately after this
       // mutation lands (via the `Channels.decisionInstance` subscription), so
@@ -46,6 +52,16 @@ export const updateDecisionInstanceRouter = router({
             phase_id: change.phaseId,
             previous_end_date: change.previousEndDate,
             new_end_date: change.newEndDate,
+          }),
+        );
+      }
+
+      if (anonymousParticipationChange !== null) {
+        waitUntil(
+          trackAnonymousParticipationChanged({
+            ctx,
+            processInstanceId: input.instanceId,
+            allowed: anonymousParticipationChange,
           }),
         );
       }

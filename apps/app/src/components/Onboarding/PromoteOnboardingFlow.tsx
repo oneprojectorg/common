@@ -1,15 +1,26 @@
 'use client';
 
 import { useCompleteOnboarding } from '@/hooks/useCompleteOnboarding';
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { analyzeError, useConnectionStatus } from '@/utils/connectionErrors';
 import { trpc } from '@op/api/client';
-import { isSafeRedirectPath } from '@op/common/client';
+import {
+  allowsAnonymousParticipation,
+  isSafeRedirectPath,
+} from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Spinner } from '@op/sense/Spinner';
 import { StepperProgressIndicator } from '@op/sense/Stepper';
 import { toast } from '@op/sense/Toast';
 import { useSearchParams } from 'next/navigation';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -31,6 +42,10 @@ import {
   VisibilityStep,
   validator as VisibilityStepValidator,
 } from './VisibilityStep';
+import {
+  type PromoteDecisionRef,
+  getPromoteDecisionRef,
+} from './promoteDecisionRef';
 import { useOnboardingFormStore } from './useOnboardingFormStore';
 
 const ProgressInPortal = (props: ProgressComponentProps) => (
@@ -50,6 +65,62 @@ export const PromoteOnboardingFlow = ({
 }: {
   hasHydrated: boolean;
 }) => {
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
+  // No fallback is safe for a non-member; the `redirect` back to their public
+  // origin page is the only real return path.
+  const promoteRedirect = isSafeRedirectPath(redirectParam)
+    ? redirectParam
+    : '/';
+
+  const decisionRef = useMemo(
+    () => getPromoteDecisionRef(searchParams, promoteRedirect),
+    [searchParams, promoteRedirect],
+  );
+
+  const renderSteps = (processInstanceId: string | null) => (
+    <PromoteOnboardingSteps
+      hasHydrated={hasHydrated}
+      processInstanceId={processInstanceId}
+      redirectParam={redirectParam}
+      promoteRedirect={promoteRedirect}
+    />
+  );
+
+  if (!decisionRef) {
+    return renderSteps(null);
+  }
+
+  return (
+    <APIErrorBoundary fallbacks={{ default: () => renderSteps(null) }}>
+      <Suspense fallback={<Spinner className="size-6" />}>
+        {decisionRef.kind === 'slug' ? (
+          <SlugAnonymityGate
+            decisionRef={decisionRef}
+            renderSteps={renderSteps}
+          />
+        ) : (
+          <InstanceAnonymityGate
+            decisionRef={decisionRef}
+            renderSteps={renderSteps}
+          />
+        )}
+      </Suspense>
+    </APIErrorBoundary>
+  );
+};
+
+const PromoteOnboardingSteps = ({
+  hasHydrated,
+  processInstanceId,
+  redirectParam,
+  promoteRedirect,
+}: {
+  hasHydrated: boolean;
+  processInstanceId: string | null;
+  redirectParam: string | null;
+  promoteRedirect: string;
+}) => {
   const t = useTranslations();
   const isOnline = useConnectionStatus();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,27 +133,27 @@ export const PromoteOnboardingFlow = ({
   const { mutateAsync: setProcessVisibility } =
     trpc.decision.setProcessVisibility.useMutation();
 
-  const searchParams = useSearchParams();
-  const redirectParam = searchParams.get('redirect');
-  // No fallback is safe for a non-member; the `redirect` back to their public
-  // origin page is the only real return path.
-  const promoteRedirect = isSafeRedirectPath(redirectParam)
-    ? redirectParam
-    : '/';
-
-  const decisionRef = useMemo((): {
-    kind: 'slug' | 'instanceId';
-    value: string;
-  } | null => {
-    const legacyId = promoteRedirect.match(
-      /\/profile\/[^/?#]+\/decisions\/([^/?#]+)/,
-    )?.[1];
-    if (legacyId) {
-      return { kind: 'instanceId', value: legacyId };
+  // The claim made the account a named one. Until the visitor chooses, keep
+  // them anonymous in the process they came from, so leaving onboarding early
+  // does not attach their activity to their name.
+  const openingVisibility = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    if (!processInstanceId) {
+      return;
     }
-    const slug = promoteRedirect.match(/\/decisions\/([^/?#]+)/)?.[1];
-    return slug ? { kind: 'slug', value: slug } : null;
-  }, [promoteRedirect]);
+    const opening = setProcessVisibility({
+      processInstanceId,
+      isAnonymous: true,
+    }).catch((error: unknown) => {
+      logger.error('Promote onboarding could not keep the visitor anonymous', {
+        error,
+      });
+    });
+    openingVisibility.current = Promise.all([
+      openingVisibility.current,
+      opening,
+    ]);
+  }, [processInstanceId, setProcessVisibility]);
 
   const getStepValues = useCallback(() => {
     return [personalDetails, {}];
@@ -99,43 +170,15 @@ export const PromoteOnboardingFlow = ({
     setIsSubmitting(true);
 
     try {
-      const resolveProcessInstanceId = async () => {
-        if (!decisionRef) {
-          return null;
+      await openingVisibility.current;
+      if (processInstanceId && personalDetails?.mode === 'name') {
+        if (personalDetails.fullName) {
+          await renameProfile({ name: personalDetails.fullName });
         }
-        if (decisionRef.kind === 'instanceId') {
-          return decisionRef.value;
-        }
-        const decision = await trpcUtils.decision.getDecisionBySlug.fetch({
-          slug: decisionRef.value,
-        });
-        return decision.processInstance.id;
-      };
-
-      if (
-        decisionRef &&
-        personalDetails?.mode === 'name' &&
-        personalDetails.fullName
-      ) {
-        await renameProfile({
-          name: personalDetails.fullName,
-        });
-        const processInstanceId = await resolveProcessInstanceId();
-        if (processInstanceId) {
-          await setProcessVisibility({
-            processInstanceId,
-            isAnonymous: false,
-          });
-        }
+        await setProcessVisibility({ processInstanceId, isAnonymous: false });
       }
-      if (decisionRef && personalDetails?.mode === 'anonymous') {
-        const processInstanceId = await resolveProcessInstanceId();
-        if (processInstanceId) {
-          await setProcessVisibility({
-            processInstanceId,
-            isAnonymous: true,
-          });
-        }
+      if (processInstanceId && personalDetails?.mode === 'anonymous') {
+        await setProcessVisibility({ processInstanceId, isAnonymous: true });
       }
       await completeOnboarding();
       await trpcUtils.account.getMyAccount.invalidate();
@@ -167,7 +210,7 @@ export const PromoteOnboardingFlow = ({
     completeOnboarding,
     renameProfile,
     setProcessVisibility,
-    decisionRef,
+    processInstanceId,
     personalDetails,
     trpcUtils,
     promoteRedirect,
@@ -194,14 +237,51 @@ export const PromoteOnboardingFlow = ({
 
   return (
     <MultiStepForm
-      steps={[decisionRef ? VisibilityStep : PersonalDetailsForm, ToSStep]}
+      steps={[
+        processInstanceId ? VisibilityStep : PersonalDetailsForm,
+        ToSStep,
+      ]}
       schemas={[
-        decisionRef ? VisibilityStepValidator : PersonalDetailsFormValidator,
+        processInstanceId
+          ? VisibilityStepValidator
+          : PersonalDetailsFormValidator,
         ToSStepValidator,
       ]}
       ProgressComponent={ProgressInPortal}
       getStepValues={getStepValues}
       hasHydrated={hasHydrated}
     />
+  );
+};
+
+const SlugAnonymityGate = ({
+  decisionRef,
+  renderSteps,
+}: {
+  decisionRef: PromoteDecisionRef;
+  renderSteps: (processInstanceId: string | null) => React.ReactNode;
+}) => {
+  const [decision] = trpc.decision.getDecisionBySlug.useSuspenseQuery({
+    slug: decisionRef.value,
+  });
+  return renderSteps(
+    allowsAnonymousParticipation(decision.processInstance.instanceData)
+      ? decision.processInstance.id
+      : null,
+  );
+};
+
+const InstanceAnonymityGate = ({
+  decisionRef,
+  renderSteps,
+}: {
+  decisionRef: PromoteDecisionRef;
+  renderSteps: (processInstanceId: string | null) => React.ReactNode;
+}) => {
+  const [instance] = trpc.decision.getInstance.useSuspenseQuery({
+    instanceId: decisionRef.value,
+  });
+  return renderSteps(
+    allowsAnonymousParticipation(instance.instanceData) ? instance.id : null,
   );
 };
