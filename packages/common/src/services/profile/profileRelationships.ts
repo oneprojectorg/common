@@ -3,13 +3,21 @@ import { and, db, eq, inArray } from '@op/db/client';
 import {
   ProfileRelationshipType,
   objectsInStorage,
+  processInstances,
   profileRelationships,
   profiles,
+  proposals,
 } from '@op/db/schema';
+import { checkPermission, permission } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
-import { getCurrentProfileId } from '../access';
+import {
+  getCurrentProfileId,
+  getProfileAccessRolesWithOrgFallback,
+} from '../access';
+import { pseudonymousProfileId } from '../decision/pseudonymousProfileId';
+import { getPseudonymNumbers, pseudonymKey } from '../posts/postPseudonyms';
 
 export const addRelationship = async ({
   targetProfileId,
@@ -211,7 +219,7 @@ export const getRelationships = async ({
   );
 
   // Transform the results to match the expected return type
-  return relationships.map((rel) => ({
+  const rows = relationships.map((rel) => ({
     relationshipType: rel.relationshipType as string,
     pending: rel.pending as boolean | null,
     createdAt: rel.createdAt as string | null,
@@ -246,4 +254,144 @@ export const getRelationships = async ({
         }
       : undefined,
   }));
+
+  return applyRelationshipPrivacy({
+    rows,
+    authUserId,
+    listedBySource: Boolean(sourceProfileId),
+  });
+};
+
+type RelationshipRow = {
+  relationshipType: string;
+  pending: boolean | null;
+  createdAt: string | null;
+  targetProfile?: { id: string };
+  sourceProfile?: {
+    id: string;
+    name: string;
+    slug: string;
+    bio: string | null;
+    avatarImage: { id: string; name: string | null } | null;
+    type: string;
+  };
+};
+
+// A relationship on a proposal belongs to that proposal's process: a reader who
+// cannot read the process sees none of it, and a participant who is anonymous
+// there appears as their participant number to everyone but themselves.
+const applyRelationshipPrivacy = async <R extends RelationshipRow>({
+  rows,
+  authUserId,
+  listedBySource,
+}: {
+  rows: R[];
+  authUserId: string | undefined;
+  listedBySource: boolean;
+}): Promise<R[]> => {
+  const targetIds = [
+    ...new Set(
+      rows.flatMap((row) => (row.targetProfile ? [row.targetProfile.id] : [])),
+    ),
+  ];
+  if (targetIds.length === 0) {
+    return rows;
+  }
+
+  const proposalScopes = await db
+    .select({
+      proposalProfileId: proposals.profileId,
+      instanceProfileId: processInstances.profileId,
+    })
+    .from(proposals)
+    .innerJoin(
+      processInstances,
+      eq(processInstances.id, proposals.processInstanceId),
+    )
+    .where(inArray(proposals.profileId, targetIds));
+  const scopeByTarget = new Map<string, string>();
+  for (const scope of proposalScopes) {
+    if (scope.instanceProfileId) {
+      scopeByTarget.set(scope.proposalProfileId, scope.instanceProfileId);
+    }
+  }
+  if (scopeByTarget.size === 0) {
+    return rows;
+  }
+
+  const user = authUserId ? { id: authUserId } : undefined;
+  const scopes = [...new Set(scopeByTarget.values())];
+  const readableScopes = new Set(
+    (
+      await Promise.all(
+        scopes.map(async (scope) =>
+          checkPermission(
+            { decisions: permission.READ },
+            await getProfileAccessRolesWithOrgFallback({
+              user,
+              profileId: scope,
+            }),
+          )
+            ? [scope]
+            : [],
+        ),
+      )
+    ).flat(),
+  );
+
+  const viewer = authUserId
+    ? await db.query.users.findFirst({
+        where: { authUserId },
+        columns: { profileId: true, currentProfileId: true },
+      })
+    : undefined;
+  const viewerProfileIds = new Set(
+    [viewer?.profileId, viewer?.currentProfileId].filter((id): id is string =>
+      Boolean(id),
+    ),
+  );
+  const numbers = await getPseudonymNumbers(
+    scopes,
+    rows.flatMap((row) => (row.sourceProfile ? [row.sourceProfile.id] : [])),
+  );
+
+  return rows.flatMap((row) => {
+    const scope = row.targetProfile
+      ? scopeByTarget.get(row.targetProfile.id)
+      : undefined;
+    if (!scope) {
+      return [row];
+    }
+    if (!readableScopes.has(scope)) {
+      return [];
+    }
+    const source = row.sourceProfile;
+    const participantNumber = source
+      ? numbers.get(pseudonymKey(scope, source.id))
+      : undefined;
+    if (
+      !source ||
+      participantNumber === undefined ||
+      viewerProfileIds.has(source.id)
+    ) {
+      return [row];
+    }
+    if (listedBySource) {
+      return [];
+    }
+    return [
+      {
+        ...row,
+        sourceProfile: {
+          ...source,
+          id: pseudonymousProfileId(scope, participantNumber),
+          name: '',
+          slug: '',
+          bio: null,
+          avatarImage: null,
+          participantNumber,
+        },
+      },
+    ];
+  });
 };
