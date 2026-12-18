@@ -9,12 +9,15 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { ProjectRemoveDialog } from './ProjectRemoveDialog';
 import { editableProject } from './projectFixture';
 
-const { deleteProject, push, toastSuccess, toastError } = vi.hoisted(() => ({
-  deleteProject: vi.fn(),
-  push: vi.fn(),
-  toastSuccess: vi.fn(),
-  toastError: vi.fn(),
-}));
+const { deleteProject, push, refresh, toastSuccess, toastError } = vi.hoisted(
+  () => ({
+    deleteProject: vi.fn(),
+    push: vi.fn(),
+    refresh: vi.fn(),
+    toastSuccess: vi.fn(),
+    toastError: vi.fn(),
+  }),
+);
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -49,7 +52,7 @@ vi.mock('@op/sense/Toast', () => ({
 
 vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, refresh }),
 }));
 
 const renderDialog = () => {
@@ -77,7 +80,7 @@ describe('ProjectRemoveDialog', () => {
 
   afterEach(cleanup);
 
-  it('removes the project and opens the projects list', async () => {
+  it('removes the project, opens the projects list and drops the cached page', async () => {
     deleteProject.mockResolvedValue({ id: editableProject.id });
     const { onRemoved } = renderDialog();
 
@@ -87,6 +90,7 @@ describe('ProjectRemoveDialog', () => {
     );
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/projects'));
+    expect(refresh).toHaveBeenCalled();
     expect(deleteProject).toHaveBeenCalledWith({
       projectId: editableProject.id,
     });
@@ -109,6 +113,7 @@ describe('ProjectRemoveDialog', () => {
       expect(toastError).toHaveBeenCalledWith('The project was not removed.'),
     );
     expect(push).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
     expect(onRemoved).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
   });

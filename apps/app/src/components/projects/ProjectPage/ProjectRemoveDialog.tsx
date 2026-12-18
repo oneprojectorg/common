@@ -51,6 +51,9 @@ export const ProjectRemoveDialog = ({
         }),
       });
       router.push(PROJECTS_PATH);
+      // Back would restore the removed page, with its dehydrated project,
+      // from the router's back/forward cache. A refresh drops that cache.
+      router.refresh();
       onRemoved();
     },
     onError: (error) => {

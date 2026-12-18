@@ -39,8 +39,8 @@ export const ProjectPage = ({ slug }: { slug: string }) => {
   // controls does not stay on screen.
   const [isRemoved, setIsRemoved] = useState(false);
 
-  // Clear the cached project once no observer is left, so Back renders the
-  // 404 and not the removed project.
+  // Clear the cached project once no observer is left, so no later read on
+  // the client finds the removed project.
   useEffect(() => {
     if (isRemoved) {
       void utils.projects.get.reset({ slug });
