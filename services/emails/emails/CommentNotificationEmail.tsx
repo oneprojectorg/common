@@ -56,8 +56,11 @@ CommentNotificationEmail.commenterLabel = ({
   participantNumber,
 }: {
   name: string;
-  participantNumber: number | null;
-}) => (participantNumber === null ? name : `Participant ${participantNumber}`);
+  participantNumber: number | null | undefined;
+}) =>
+  participantNumber === null || participantNumber === undefined
+    ? name
+    : `Participant ${participantNumber}`;
 
 CommentNotificationEmail.PreviewProps = {
   commenterName: 'Jordan Rivera',

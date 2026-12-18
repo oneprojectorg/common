@@ -26,7 +26,7 @@ const proposalCommentContextSchema = z.object({
   decisionSlug: z.string().nullable(),
   proposalProfileId: z.string(),
   commenterName: z.string(),
-  participantNumber: z.number().int().nullable(),
+  participantNumber: z.number().int().nullable().default(null),
   commentContent: z.string(),
   submittedByProfileId: z.string().nullable(),
   submittedBy: z
