@@ -42,6 +42,14 @@ const findVisibilityInstance = async (
   return { ...instance, profileId: instance.profileId };
 };
 
+const NOT_ANONYMOUS: ProcessVisibility = {
+  isAnonymous: false,
+  participantNumber: null,
+};
+
+// Returns only the caller's own pseudonym, so it answers an unknown process
+// and a process the caller cannot read the same way; `canRead` tells the
+// router whether the caller may follow the process's realtime channel.
 export const getProcessVisibility = async ({
   processInstanceId,
   user,
@@ -50,30 +58,47 @@ export const getProcessVisibility = async ({
   processInstanceId: string;
   user: User;
   db?: DbClient;
-}): Promise<ProcessVisibility> => {
+}): Promise<{ visibility: ProcessVisibility; canRead: boolean }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
-    columns: { profileId: true },
-  });
-  if (!instance) {
-    throw new NotFoundError('Decision instance', processInstanceId);
-  }
-  if (!instance.profileId) {
-    return { isAnonymous: false, participantNumber: null };
-  }
-
-  const pseudonym = await db.query.processPseudonyms.findFirst({
-    where: {
-      profileId: instance.profileId,
-      authUserId: user.id,
-      isAnonymous: true,
+    columns: {
+      id: true,
+      profileId: true,
+      ownerProfileId: true,
+      processId: true,
+      currentStateId: true,
     },
-    columns: { number: true },
   });
+  if (!instance?.profileId) {
+    return { visibility: NOT_ANONYMOUS, canRead: false };
+  }
 
-  return pseudonym
-    ? { isAnonymous: true, participantNumber: pseudonym.number }
-    : { isAnonymous: false, participantNumber: null };
+  const [pseudonym, canRead] = await Promise.all([
+    db.query.processPseudonyms.findFirst({
+      where: {
+        profileId: instance.profileId,
+        authUserId: user.id,
+        isAnonymous: true,
+      },
+      columns: { number: true },
+    }),
+    assertInstanceProfileAccess({
+      user,
+      instance,
+      profilePermissions: { decisions: permission.READ },
+      orgFallbackPermissions: { decisions: permission.READ },
+    }).then(
+      () => true,
+      () => false,
+    ),
+  ]);
+
+  return {
+    visibility: pseudonym
+      ? { isAnonymous: true, participantNumber: pseudonym.number }
+      : NOT_ANONYMOUS,
+    canRead,
+  };
 };
 
 export const setProcessVisibility = async ({

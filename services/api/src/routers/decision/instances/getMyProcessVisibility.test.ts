@@ -117,4 +117,22 @@ describe.concurrent('decision.getMyProcessVisibility', () => {
       ).toEqual({ isAnonymous: false, participantNumber: null });
     },
   );
+
+  it('answers an unknown process the same way as a process without a pseudonym', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    expect(
+      await caller.decision.getMyProcessVisibility({
+        processInstanceId: MISSING_INSTANCE_ID,
+      }),
+    ).toEqual({ isAnonymous: false, participantNumber: null });
+  });
 });
