@@ -87,6 +87,7 @@ export const listReviewAssignmentLocations = async ({
   });
 
   const authorPseudonyms = await getProcessPseudonymIndex({
+    viewerAuthUserId: user?.id,
     instanceProfileId: instance.profileId,
     authors: rows.map((row) => row.proposal.submittedBy),
   });

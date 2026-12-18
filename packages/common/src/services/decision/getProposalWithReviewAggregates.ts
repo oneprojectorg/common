@@ -89,6 +89,7 @@ export async function getProposalWithReviewAggregates(
   }
 
   const authorPseudonyms = await getProcessPseudonymIndex({
+    viewerAuthUserId: user?.id,
     instanceProfileId: instance.profileId,
     authors: [proposal.submittedBy],
   });

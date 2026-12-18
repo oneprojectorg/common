@@ -1,5 +1,4 @@
-import { aliasedTable, db, eq, inArray } from '@op/db/client';
-import { profiles, proposals } from '@op/db/schema';
+import { db } from '@op/db/client';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../utils';
@@ -12,8 +11,8 @@ import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getCategoriesByProposalIds } from './listProposalsWithReviewAggregates';
 import {
   type AuthorProfileUsers,
-  getAuthorParticipantNumber,
-  isAnonymousAuthor,
+  encodeProposalAuthor,
+  proposalAuthorRelation,
 } from './proposalAuthor';
 import { type BudgetData, parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
@@ -21,9 +20,9 @@ import { resolveProposalFormSchemas } from './resolveProposalFormSchema';
 import { eligibleAssignmentPredicate } from './reviews/assignmentEligibility';
 import {
   type AdminDecisionReviewAssignments,
+  type adminAuthorRefSchema,
   adminDecisionReviewAssignmentsSchema,
 } from './schemas/adminDecisionInstance';
-import type { adminAuthorRefSchema } from './schemas/adminDecisionInstance';
 import type { ProposalCategoryItem } from './schemas/proposalCategory';
 
 const proposalTitleData = z.object({ title: z.string().nullish() }).partial();
@@ -153,26 +152,16 @@ export async function getDecisionReviewAssignments({
     ]),
   ];
 
-  const proposalProfiles = aliasedTable(profiles, 'proposal_profiles');
   const assignableProposalsPromise =
     phaseProposalIds.length > 0
-      ? db
-          .select({
-            id: proposals.id,
-            proposalData: proposals.proposalData,
-            profileName: proposalProfiles.name,
-            submittedByProfileId: proposals.submittedByProfileId,
-            authorId: profiles.id,
-            authorName: profiles.name,
-            authorSlug: profiles.slug,
-          })
-          .from(proposals)
-          .leftJoin(profiles, eq(proposals.submittedByProfileId, profiles.id))
-          .leftJoin(
-            proposalProfiles,
-            eq(proposals.profileId, proposalProfiles.id),
-          )
-          .where(inArray(proposals.id, phaseProposalIds))
+      ? db.query.proposals.findMany({
+          where: { id: { in: phaseProposalIds } },
+          columns: { id: true, proposalData: true },
+          with: {
+            profile: { columns: { name: true } },
+            submittedBy: proposalAuthorRelation,
+          },
+        })
       : Promise.resolve([]);
 
   const eligibleReviewersPromise =
@@ -223,34 +212,11 @@ export async function getDecisionReviewAssignments({
     ),
   ]);
 
-  const assignableAuthorIds = [
-    ...new Set(
-      assignableProposals
-        .map((proposal) => proposal.authorId)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
-  const assignableAuthors =
-    assignableAuthorIds.length > 0
-      ? await db.query.profiles.findMany({
-          where: { id: { in: assignableAuthorIds } },
-          columns: { id: true },
-          with: {
-            profileUsers: {
-              columns: { authUserId: true },
-              with: { authUser: { columns: { isAnonymous: true } } },
-            },
-          },
-        })
-      : [];
-  const assignableAuthorUsersById = new Map<string, AuthorProfileUsers>(
-    assignableAuthors.map((author) => [author.id, author.profileUsers]),
-  );
   const authorPseudonyms = await getProcessPseudonymIndex({
     instanceProfileId: instance.profileId,
     authors: [
       ...assignments.map((assignment) => assignment.proposal.submittedBy),
-      ...assignableAuthors,
+      ...assignableProposals.map((proposal) => proposal.submittedBy),
     ],
   });
 
@@ -260,23 +226,12 @@ export async function getDecisionReviewAssignments({
     slug: string | null;
     profileUsers: AuthorProfileUsers;
   }): AuthorRef => {
-    if (!isAnonymousAuthor(author.profileUsers, authorPseudonyms)) {
-      return {
-        id: author.id,
-        name: author.name,
-        slug: author.slug,
-        participantNumber: null,
-      };
-    }
-    const participantNumber = getAuthorParticipantNumber(
-      author.profileUsers,
-      authorPseudonyms,
-    );
+    const encoded = encodeProposalAuthor(author, authorPseudonyms);
     return {
-      id: author.id,
-      name: participantNumber === null ? author.name : '',
-      slug: '',
-      participantNumber,
+      id: encoded.id,
+      name: encoded.name,
+      slug: encoded.slug,
+      participantNumber: encoded.participantNumber,
     };
   };
 
@@ -383,23 +338,18 @@ export async function getDecisionReviewAssignments({
         contact: toAccountContact(account?.authUser),
       })),
     proposals: assignableProposals.map((proposal) => {
+      const author = proposal.submittedBy
+        ? toAuthorRef(proposal.submittedBy)
+        : null;
       return {
         id: proposal.id,
         title: resolveProposalTitle(
-          proposal.profileName,
+          proposal.profile?.name ?? null,
           proposal.proposalData,
         ),
-        submittedByProfileId: proposal.submittedByProfileId,
+        submittedByProfileId: author?.id ?? null,
         categories: categoriesByProposalId.get(proposal.id) ?? [],
-        author: proposal.authorId
-          ? toAuthorRef({
-              id: proposal.authorId,
-              name: proposal.authorName,
-              slug: proposal.authorSlug,
-              profileUsers:
-                assignableAuthorUsersById.get(proposal.authorId) ?? null,
-            })
-          : null,
+        author,
       };
     }),
   });

@@ -72,6 +72,7 @@ export async function getReviewAssignment({
     ),
     getProposalAttachmentsWithSignedUrls(proposalSnapshot.id),
     getProcessPseudonymIndex({
+      viewerAuthUserId: user?.id,
       instanceProfileId: instance.profileId,
       authors: [assignment.proposal.submittedBy],
     }),

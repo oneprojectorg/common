@@ -7,9 +7,9 @@ import {
   proposals,
   users,
 } from '@op/db/schema';
-import { createHash } from 'node:crypto';
 
 import { REDACTED_AUTHOR_FIELDS } from '../decision/proposalAuthor';
+import { pseudonymousProfileId } from '../decision/pseudonymousProfileId';
 
 type ScopedPost = { id: string; rootProfileId?: string | null };
 
@@ -24,24 +24,7 @@ type PostWithIdentities = ScopedPost & {
 const pseudonymKey = (scopeProfileId: string, profileId: string) =>
   `${scopeProfileId}:${profileId}`;
 
-export const pseudonymousProfileId = (
-  scopeProfileId: string,
-  participantNumber: number,
-): string => {
-  const hex = createHash('sha256')
-    .update(`pseudonym:${scopeProfileId}:${participantNumber}`)
-    .digest('hex');
-  const variant = ((parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `8${hex.slice(13, 16)}`,
-    `${variant}${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join('-');
-};
-
-export async function getPostPseudonymScopes(
+async function getPostPseudonymScopes(
   scopedPosts: ScopedPost[],
 ): Promise<Map<string, string[]>> {
   const scopes = new Map<string, string[]>();
