@@ -100,7 +100,6 @@ export function buildPhaseReviewerRollup({
     .as('pseudonym');
   const isNamed = sql`${pseudonym.number} is null`;
 
-  // An anonymous reviewer is filtered, sorted and paged by what admins see.
   return (
     db
       .select({

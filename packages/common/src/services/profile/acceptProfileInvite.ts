@@ -56,9 +56,6 @@ export const acceptProfileInvite = async ({
   const grantsAccess =
     Boolean(invite.accessRoleId) || invite.metadata?.permissions !== undefined;
 
-  // Someone anonymous in this process would gain a role or permissions that
-  // the member list shows, which links the invited email to their
-  // participant number, so they accept only after they show their name.
   if (grantsAccess && (await isAnonymousIn(invite.profileId, user.id))) {
     throw new PreconditionFailedError(
       'Show your name in this process to accept this invitation',
@@ -74,9 +71,6 @@ export const acceptProfileInvite = async ({
   });
 
   if (existingMembership) {
-    // An invite the invite path sent to this member, while they were
-    // anonymous, is theirs to accept. Any other invite is stale and leaves the
-    // current role as it is.
     const invitedAsMember =
       grantsAccess && invite.metadata?.forExistingMember === true;
     const heldRoleIds = invitedAsMember

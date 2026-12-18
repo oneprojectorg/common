@@ -68,7 +68,6 @@ export async function listEligibleReviewers({
     getReviewerRedactor(instance.profileId, eligibleIds),
   ]);
 
-  // A name match would find an anonymous reviewer by their real name.
   return rows
     .filter((row) => !searchPattern || !redactor.isAnonymous(row.id))
     .map(({ account, ...reviewer }) => ({
