@@ -294,7 +294,7 @@ describe('CreateProjectFlow', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(toast.info).toHaveBeenCalledWith('Not built yet');
+    expect(toast).toHaveBeenCalledWith('Not built yet');
     expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
       action: 'wizard_source_proposal',
     });
