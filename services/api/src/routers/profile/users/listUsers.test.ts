@@ -943,6 +943,71 @@ describe.concurrent('profile.users.listUsers with a pseudonymous member', () => 
     expect(cursorText).not.toContain(realName);
     expect(cursorText).not.toContain(member.email);
   });
+  it('shows a proposal author who is anonymous in the process by their number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId],
+    });
+    const proposal = await testData.createProposal({
+      userEmail: member.email,
+      processInstanceId: instance.id,
+      proposalData: { title: 'A shared proposal' },
+    });
+    const authorRow = await db.query.profileUsers.findFirst({
+      where: { profileId: proposal.profileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!authorRow) {
+      throw new Error('Test setup made the author no proposal member');
+    }
+    await testData.grantProfileAccess(
+      proposal.profileId,
+      setup.user.id,
+      setup.userEmail,
+      true,
+    );
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const before = await caller.listUsers({ profileId: proposal.profileId });
+    const realName = before.items.find(
+      (item) => item.id === authorRow.id,
+    )?.name;
+    if (!realName) {
+      throw new Error('Test setup created an author without a name');
+    }
+
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+    const listed = await caller.listUsers({ profileId: proposal.profileId });
+    const searched = await caller.listUsers({
+      profileId: proposal.profileId,
+      query: realName,
+    });
+
+    expect(listed.items.find((item) => item.id === authorRow.id)).toMatchObject(
+      {
+        name: '',
+        email: null,
+        participantNumber: visibility.participantNumber,
+      },
+    );
+    expect(searched.items.map((item) => item.id)).not.toContain(authorRow.id);
+  });
 });
 
 describe.concurrent('profile.users.listUsers keyset pagination', () => {
