@@ -180,7 +180,7 @@
     "tooManyAttemptsError": "Túl sok próbálkozás. Várjon egy percet, és próbálja újra.",
     "smsUnavailableError": "Az SMS-es bejelentkezés jelenleg nem érhető el.",
     "codeSendError": "Nem tudtuk elküldeni a kódot.",
-    "resendTooSoonError": "Épp most küldtünk egy kódot. Várjon néhány másodpercet, mielőtt újat kér.",
+    "resendTooSoonError": "Túl sok kérés. Várjon néhány másodpercet, majd próbálja újra.",
     "codeSendLimitError": "Jelenleg nem tudunk több kódot küldeni. Próbálja újra később.",
     "offlineError": "A(z) {appName} nem tud csatlakozni az internethez. Ellenőrizze az internetkapcsolatát, majd próbálja újra.",
     "policyUpdateTitle": "Frissítettük a szabályzatainkat.",

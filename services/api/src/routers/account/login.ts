@@ -121,20 +121,18 @@ const login = router({
         });
 
         if (authResponse.error) {
-          const { code, message } = authResponse.error;
-          const sendError = getCodeSendError({ code, message });
-          const logData = {
-            authErrorCode: code,
-            authErrorMessage: message,
-            emailDomain,
-          };
+          const sendError = getCodeSendError(authResponse.error);
 
           if (sendError instanceof RateLimitError) {
-            logger.warn('Login code send refused by rate limit', logData);
+            logger.warn('Login code send refused by rate limit', {
+              authErrorCode: authResponse.error.code,
+              retryAfterSeconds: sendError.retryAfterSeconds,
+              emailDomain,
+            });
           } else {
             logger.error('Login error', {
               error: authResponse.error,
-              ...logData,
+              emailDomain,
             });
           }
 
@@ -148,12 +146,14 @@ const login = router({
 
 export const getCodeSendError = ({
   code,
+  status,
   message,
 }: {
   code?: string;
+  status?: number;
   message: string;
 }): CommonError => {
-  if (code === 'over_email_send_rate_limit') {
+  if (code === 'over_email_send_rate_limit' || status === 429) {
     return new RateLimitError(message, {
       retryAfterSeconds: getRetryAfterSeconds(message),
     });

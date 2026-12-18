@@ -180,7 +180,7 @@
     "tooManyAttemptsError": "Demasiadas tentativas. Aguarde um minuto e tente novamente.",
     "smsUnavailableError": "O início de sessão por SMS não está disponível de momento.",
     "codeSendError": "Não conseguimos enviar o código.",
-    "resendTooSoonError": "Acabamos de enviar um código. Aguarde alguns segundos antes de pedir outro.",
+    "resendTooSoonError": "Muitas solicitações. Aguarde alguns segundos e tente de novo.",
     "codeSendLimitError": "Não podemos enviar mais códigos no momento. Tente novamente mais tarde.",
     "offlineError": "{appName} não consegue se conectar à internet. Por favor, verifique sua conexão com a internet e tente novamente.",
     "policyUpdateTitle": "Atualizamos nossas políticas.",

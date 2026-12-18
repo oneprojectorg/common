@@ -9,10 +9,6 @@ const RATE_LIMIT_CODES = new Set([
   'over_sms_send_rate_limit',
 ]);
 
-/**
- * Reads a refused code send from either an `account.login` tRPC error or a
- * Supabase Auth error. Returns `null` for any other failure.
- */
 export const getResendWait = (error: unknown): ResendWait | null => {
   if (!isObject(error)) {
     return null;

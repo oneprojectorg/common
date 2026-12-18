@@ -168,6 +168,16 @@ describe('getCodeSendError', () => {
     expect(error).toHaveProperty('retryAfterSeconds', undefined);
   });
 
+  it('turns any other 429 into a rate limit', () => {
+    const error = getCodeSendError({
+      status: 429,
+      message: 'Request rate limit reached',
+    });
+
+    expect(error).toBeInstanceOf(RateLimitError);
+    expect(error).toHaveProperty('retryAfterSeconds', undefined);
+  });
+
   it('keeps any other refusal a generic sign-in error', () => {
     const error = getCodeSendError({
       code: 'unexpected_failure',
