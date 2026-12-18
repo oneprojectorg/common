@@ -1,4 +1,4 @@
-import { type SQLWrapper, and, db, eq, inArray, sql } from '@op/db/client';
+import { type SQLWrapper, db, eq, inArray, sql } from '@op/db/client';
 import {
   processInstances,
   processPhases,
@@ -6,6 +6,10 @@ import {
   proposals,
 } from '@op/db/schema';
 
+import {
+  getPseudonymsByAuthUser,
+  pseudonymKey,
+} from '../decision/pseudonymLookup';
 import type { ProfileUserWithRelations } from './getProfileUserWithRelations';
 
 export type MemberWithPseudonym = ProfileUserWithRelations & {
@@ -84,33 +88,14 @@ export async function applyMemberPseudonyms(
     authUserId: member.authUserId,
   }));
 
-  const rows = await db
-    .select({
-      profileId: processPseudonyms.profileId,
-      authUserId: processPseudonyms.authUserId,
-      number: processPseudonyms.number,
-    })
-    .from(processPseudonyms)
-    .where(
-      and(
-        inArray(
-          processPseudonyms.profileId,
-          pairs.map((pair) => pair.profileId),
-        ),
-        inArray(
-          processPseudonyms.authUserId,
-          pairs.map((pair) => pair.authUserId),
-        ),
-        eq(processPseudonyms.isAnonymous, true),
-      ),
-    );
-  const numbers = new Map(
-    rows.map((row) => [`${row.profileId}:${row.authUserId}`, row.number]),
-  );
+  const numbers = await getPseudonymsByAuthUser({
+    scopeProfileIds: pairs.map((pair) => pair.profileId),
+    authUserIds: pairs.map((pair) => pair.authUserId),
+  });
 
   return members.map((member) => {
     const participantNumber = numbers.get(
-      `${scopeOf(member.profileId)}:${member.authUserId}`,
+      pseudonymKey(scopeOf(member.profileId), member.authUserId),
     );
     if (participantNumber === undefined) {
       return { ...member, participantNumber: null };
