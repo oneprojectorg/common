@@ -72,7 +72,20 @@ export async function getReviewerRedactor(
   const isAnonymous = (profileId: string) => pseudonyms.has(profileId);
   const participantNumberOf = (profileId: string) =>
     pseudonyms.get(profileId) ?? null;
-  return { redact, shownId, isAnonymous, participantNumberOf };
+  const redactReviewers = <A extends { reviewer: { id: string } }>(
+    assignments: A[],
+  ) =>
+    assignments.map((assignment) => ({
+      ...assignment,
+      reviewer: redact(assignment.reviewer),
+    }));
+  return {
+    redact,
+    redactReviewers,
+    shownId,
+    isAnonymous,
+    participantNumberOf,
+  };
 }
 
 export async function resolveShownProfileIds(

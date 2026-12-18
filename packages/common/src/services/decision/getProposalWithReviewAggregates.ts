@@ -101,10 +101,9 @@ export async function getProposalWithReviewAggregates(
       { viewerAuthUserId: user?.id },
     ),
   ]);
-  const reviewAssignments = proposal.reviewAssignments.map((assignment) => ({
-    ...assignment,
-    reviewer: reviewerRedactor.redact(assignment.reviewer),
-  }));
+  const reviewAssignments = reviewerRedactor.redactReviewers(
+    proposal.reviewAssignments,
+  );
 
   // One batched lookup for the whole read; the staleness rule is a pure
   // comparison against it, so nothing fans out per review row.
