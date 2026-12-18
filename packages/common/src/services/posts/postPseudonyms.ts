@@ -21,7 +21,7 @@ type PostWithIdentities = ScopedPost & {
   parentPost?: PostWithIdentities | null;
 };
 
-const pseudonymKey = (scopeProfileId: string, profileId: string) =>
+export const pseudonymKey = (scopeProfileId: string, profileId: string) =>
   `${scopeProfileId}:${profileId}`;
 
 async function getPostPseudonymScopes(
@@ -65,7 +65,7 @@ async function getPostPseudonymScopes(
   return scopes;
 }
 
-async function getPseudonymNumbers(
+export async function getPseudonymNumbers(
   scopeProfileIds: string[],
   profileIds: string[],
 ): Promise<Map<string, number>> {

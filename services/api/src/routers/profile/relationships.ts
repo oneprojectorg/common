@@ -195,6 +195,7 @@ export const profileRelationshipRouter = router({
                   })
                   .nullable(),
                 type: z.string(),
+                participantNumber: z.number().int().optional(),
               })
               .optional(),
           }),
