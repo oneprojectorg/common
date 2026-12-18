@@ -6,6 +6,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -50,6 +51,10 @@ export const profileUsers = pgTable(
       .concurrently(),
     index('profileUsers_profile_idx').on(table.profileId).concurrently(),
     index('profileUsers_auth_user_id_idx').on(table.authUserId).concurrently(),
+    uniqueIndex('profile_users_profile_auth_user_uniq').on(
+      table.profileId,
+      table.authUserId,
+    ),
   ],
 );
 

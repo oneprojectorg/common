@@ -638,21 +638,33 @@ export async function grantDecisionProfileAccess(
 ): Promise<void> {
   const { profileId, authUserId, email, isAdmin = true } = opts;
 
-  const [profileUser] = await db
+  // createDecisionInstance already adds the creator as a member, so the
+  // membership can exist before this grant.
+  await db
     .insert(profileUsers)
     .values({
       profileId,
       authUserId,
       email,
     })
-    .returning();
+    .onConflictDoNothing({
+      target: [profileUsers.profileId, profileUsers.authUserId],
+    });
 
-  if (profileUser) {
-    await db.insert(profileUserToAccessRoles).values({
+  const profileUser = await db.query.profileUsers.findFirst({
+    where: { profileId, authUserId },
+  });
+  if (!profileUser) {
+    throw new Error(`Failed to grant ${authUserId} access to ${profileId}`);
+  }
+
+  await db
+    .insert(profileUserToAccessRoles)
+    .values({
       profileUserId: profileUser.id,
       accessRoleId: isAdmin ? ROLES.ADMIN.id : ROLES.MEMBER.id,
-    });
-  }
+    })
+    .onConflictDoNothing();
 }
 
 export interface MakeDecisionPublicOptions {

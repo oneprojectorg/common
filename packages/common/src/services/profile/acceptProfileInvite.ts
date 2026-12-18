@@ -3,7 +3,6 @@ import { EntityType, profileUsers } from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
 import {
-  CommonError,
   ConflictError,
   NotFoundError,
   UnauthorizedError,
@@ -96,10 +95,15 @@ export const acceptProfileInvite = async ({
         email: user.email!,
         name: user.user_metadata?.name || user.email?.split('@')[0],
       })
+      .onConflictDoNothing({
+        target: [profileUsers.profileId, profileUsers.authUserId],
+      })
       .returning();
 
+    // A concurrent write added the membership after the check above. Rolling
+    // back leaves the invite pending, so a retry takes the member branch.
     if (!profileUser) {
-      throw new CommonError('Failed to create profile user');
+      throw new ConflictError('You are already a member of this profile');
     }
 
     await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
