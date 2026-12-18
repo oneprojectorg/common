@@ -2957,7 +2957,17 @@
       "loadError": "A hírek nem töltődtek be.",
       "loadMoreError": "A további hírek nem töltődtek be.",
       "loadedCount": "{count, plural, other {# hír betöltve}}",
-      "empty": "Még nincs hír."
+      "composerAvatarTitle": "Közzététel mint {name}",
+      "todayDate": "Ma",
+      "yesterdayDate": "Tegnap",
+      "repliesToggleLabel": "{count, plural, other {# válasz}}",
+      "replyAction": "Válasz",
+      "replyLabel": "Válasz",
+      "replyPlaceholder": "Tegyél fel kérdést vagy írj megjegyzést",
+      "replySubmitAction": "Válasz",
+      "replyError": "A válasz nem jelent meg. Próbáld újra.",
+      "repliesLoadError": "A válaszok nem töltődtek be.",
+      "emptyTitle": "Itt még nincs semmi"
     }
   }
 }

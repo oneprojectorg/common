@@ -1,21 +1,22 @@
-import type { CommonUser, Organization, Post } from '@op/api/encoders';
+import type { CommonUser, Post } from '@op/api/encoders';
 import type { ReactNode } from 'react';
 
 import { PostItem } from '@/components/PostFeed';
 
-/** One update in the project timeline. */
+import { ProjectUpdateReplies } from './ProjectUpdateReplies';
+import { ProjectUpdateTime } from './ProjectUpdateTime';
+
+/** One update in the project timeline, with its replies in place. */
 export const ProjectUpdatePost = ({
   post,
   user,
   onLikeClick,
-  onCommentClick,
   statusChange,
   phase,
 }: {
   post: Post;
   user?: CommonUser;
   onLikeClick: (postId: string) => Promise<unknown>;
-  onCommentClick: (post: Post, organization: Organization | null) => void;
   /** What the update did to the status, for example " moved this to Done". Omit for none. */
   statusChange?: ReactNode;
   /** The phase the project was in when the update did not change it. Omit for none. */
@@ -26,11 +27,17 @@ export const ProjectUpdatePost = ({
     organization={null}
     user={user}
     withLinks
+    stacked
     onLikeClick={onLikeClick}
-    onCommentClick={onCommentClick}
     className="py-5 sm:px-0"
+    mainClassName="gap-3"
     avatarClassName="size-10"
+    nameClassName="font-strong text-foreground"
+    nameLinkClassName="hover:underline"
     nameSuffix={statusChange}
+    timestamp={
+      post.createdAt ? <ProjectUpdateTime date={post.createdAt} /> : undefined
+    }
     timestampSuffix={
       phase ? (
         <>
@@ -39,5 +46,7 @@ export const ProjectUpdatePost = ({
         </>
       ) : undefined
     }
+    linkPreviewVariant="card"
+    actions={<ProjectUpdateReplies post={post} />}
   />
 );

@@ -2957,7 +2957,17 @@
       "loadError": "As novidades não carregaram.",
       "loadMoreError": "Não carregaram mais novidades.",
       "loadedCount": "{count, plural, one {# novidade carregada} other {# novidades carregadas}}",
-      "empty": "Ainda não há novidades."
+      "composerAvatarTitle": "Publicando como {name}",
+      "todayDate": "Hoje",
+      "yesterdayDate": "Ontem",
+      "repliesToggleLabel": "{count, plural, one {# resposta} other {# respostas}}",
+      "replyAction": "Responder",
+      "replyLabel": "Resposta",
+      "replyPlaceholder": "Faça uma pergunta ou deixe uma nota",
+      "replySubmitAction": "Responder",
+      "replyError": "A resposta não foi publicada. Tente de novo.",
+      "repliesLoadError": "As respostas não carregaram.",
+      "emptyTitle": "Ainda não há nada aqui"
     }
   }
 }

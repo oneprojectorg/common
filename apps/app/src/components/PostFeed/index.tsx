@@ -41,7 +41,7 @@ import { TranslateLink } from '@/components/decisions/TranslateLink';
 
 import { DiscussionModal } from '../DiscussionModal';
 import { FeedContent, FeedHeader, FeedItem, FeedMain } from '../Feed';
-import { LinkPreview } from '../LinkPreview';
+import { LinkPreview, type LinkPreviewVariant } from '../LinkPreview';
 import { OrganizationAvatar } from '../OrganizationAvatar';
 import { DeletePostMenuItem } from './DeletePostMenuItem';
 import { ReportPostModal } from './ReportPostModal';
@@ -51,10 +51,12 @@ const PostDisplayName = ({
   profile,
   displayName,
   withLinks,
+  linkClassName,
 }: {
   profile?: Profile;
   displayName?: string;
   withLinks: boolean;
+  linkClassName?: string;
 }) => {
   const canLinkToProfile = useCanLinkToProfile();
 
@@ -69,7 +71,7 @@ const PostDisplayName = ({
     const href = profile?.type === 'org' ? `/org/${slug}` : `/profile/${slug}`;
 
     return (
-      <Link href={href}>
+      <Link href={href} className={linkClassName}>
         <bdi>{displayName}</bdi>
       </Link>
     );
@@ -80,16 +82,18 @@ const PostDisplayName = ({
 
 const PostTimestamp = ({
   createdAt,
+  timestamp,
   suffix,
 }: {
   createdAt: Date | string;
+  timestamp?: ReactNode;
   suffix?: ReactNode;
 }) => {
   const relativeTime = useRelativeTime(createdAt);
 
   return (
     <span className="text-sm text-muted-foreground">
-      {relativeTime}
+      {timestamp ?? relativeTime}
       {suffix}
     </span>
   );
@@ -179,19 +183,27 @@ const AttachmentImage = ({
   );
 };
 
-const PostUrls = memo(({ urls }: { urls: string[] }) => {
-  if (urls.length === 0) {
-    return null;
-  }
+const PostUrls = memo(
+  ({
+    urls,
+    linkPreviewVariant,
+  }: {
+    urls: string[];
+    linkPreviewVariant?: LinkPreviewVariant;
+  }) => {
+    if (urls.length === 0) {
+      return null;
+    }
 
-  return (
-    <div>
-      {urls.map((url) => (
-        <LinkPreview key={url} url={url} />
-      ))}
-    </div>
-  );
-});
+    return (
+      <div>
+        {urls.map((url) => (
+          <LinkPreview key={url} url={url} variant={linkPreviewVariant} />
+        ))}
+      </div>
+    );
+  },
+);
 
 PostUrls.displayName = 'PostUrls';
 
@@ -443,6 +455,12 @@ export const PostItem = ({
   stacked = false,
   nameSuffix,
   timestampSuffix,
+  timestamp,
+  actions,
+  mainClassName,
+  nameClassName,
+  nameLinkClassName,
+  linkPreviewVariant,
 }: {
   post: Post;
   organization: Organization | null;
@@ -459,6 +477,18 @@ export const PostItem = ({
   nameSuffix?: ReactNode;
   /** Rendered after the time, for example " · In progress". Omit for none. */
   timestampSuffix?: ReactNode;
+  /** Shown in place of the relative time ("1m ago"). Omit for the relative time. */
+  timestamp?: ReactNode;
+  /** Shown in place of the like and comment buttons. Omit for those buttons. */
+  actions?: ReactNode;
+  /** Classes for the column that holds the head and the body. */
+  mainClassName?: string;
+  /** Classes for the author's name. */
+  nameClassName?: string;
+  /** Classes for the link on the author's name. */
+  nameLinkClassName?: string;
+  /** How a link in the post is previewed. Omit for the default preview. */
+  linkPreviewVariant?: LinkPreviewVariant;
 }) => {
   const { displayPost, handleLikeClick } = useOptimisticLike(post, onLikeClick);
 
@@ -477,7 +507,7 @@ export const PostItem = ({
           className={cn('size-8', avatarClassName)}
         />
       )}
-      <FeedMain className={cn(stacked && 'gap-4')}>
+      <FeedMain className={cn(stacked && 'gap-4', mainClassName)}>
         <FeedHeader className="relative w-full justify-between">
           <div className="flex gap-2">
             {stacked && (
@@ -488,17 +518,21 @@ export const PostItem = ({
               />
             )}
             <div className="flex flex-col items-start">
-              <Header3 className="font-sans text-base font-normal">
+              <Header3
+                className={cn('font-sans text-base font-normal', nameClassName)}
+              >
                 <PostDisplayName
                   profile={profile}
                   displayName={displayName}
                   withLinks={withLinks}
+                  linkClassName={nameLinkClassName}
                 />
                 {nameSuffix}
               </Header3>
               {post.createdAt ? (
                 <PostTimestamp
                   createdAt={post.createdAt}
+                  timestamp={timestamp}
                   suffix={timestampSuffix}
                 />
               ) : null}
@@ -507,24 +541,35 @@ export const PostItem = ({
           <PostMenu post={post} user={user} organization={organization} />
         </FeedHeader>
         <FeedContent>
-          <PostBody post={post} />
+          <PostBody post={post} linkPreviewVariant={linkPreviewVariant} />
           {contentFooter}
-          <div className="-ms-2 flex items-center">
-            <PostLikeButton post={displayPost} onLikeClick={handleLikeClick} />
-            {onCommentClick ? (
-              <PostCommentButton
-                post={post}
-                onCommentClick={() => onCommentClick(post, organization)}
+          {actions ?? (
+            <div className="-ms-2 flex items-center">
+              <PostLikeButton
+                post={displayPost}
+                onLikeClick={handleLikeClick}
               />
-            ) : null}
-          </div>
+              {onCommentClick ? (
+                <PostCommentButton
+                  post={post}
+                  onCommentClick={() => onCommentClick(post, organization)}
+                />
+              ) : null}
+            </div>
+          )}
         </FeedContent>
       </FeedMain>
     </FeedItem>
   );
 };
 
-const PostBody = ({ post }: { post: Post }) => {
+const PostBody = ({
+  post,
+  linkPreviewVariant,
+}: {
+  post: Post;
+  linkPreviewVariant?: LinkPreviewVariant;
+}) => {
   const content = post.content ?? '';
   const translation = usePostTranslation({ postId: post.id, content });
   const { urls } = useMemo(() => detectLinks(content), [content]);
@@ -535,7 +580,7 @@ const PostBody = ({ post }: { post: Post }) => {
       <PostFlaggedIndicator post={post} />
       <PostContent content={translation.translation ?? content} />
       <PostAttachments attachments={post.attachments} />
-      <PostUrls urls={urls} />
+      <PostUrls urls={urls} linkPreviewVariant={linkPreviewVariant} />
     </>
   );
 };

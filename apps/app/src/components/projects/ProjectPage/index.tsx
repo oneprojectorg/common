@@ -170,7 +170,7 @@ const ProjectOverview = ({
     <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-8 xl:gap-12">
       <section
         aria-labelledby={updatesHeadingId}
-        className="flex min-w-0 flex-1 flex-col gap-4"
+        className="flex min-w-0 flex-1 flex-col gap-2"
       >
         <Header2 id={updatesHeadingId} className="text-title font-normal">
           {t('updatesHeading')}

@@ -22,7 +22,7 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LuImage, LuX } from 'react-icons/lu';
 
@@ -35,21 +35,43 @@ import { OrganizationAvatar } from '../OrganizationAvatar';
 interface PostUpdateOptions {
   /** The accessible name of the text field. Omit to use the placeholder only. */
   fieldLabel?: string;
-  /** The message an empty submit shows at the field. Omit to disable the submit button while the field is empty. */
+  /** The toast an empty submit shows; the field then gets focus. Omit to disable the submit button while the field is empty. */
   emptyPostError?: string;
   /** The toast text when the server rejects the post. Omit to show the server message. */
   createErrorMessage?: string;
   /** Controls shown in the bar after the media button. */
   toolbarActions?: ReactNode;
+  /** The tooltip on the author's avatar, for example "Posting as Ada". Omit for none. */
+  avatarTitle?: string;
+  /** The size of the buttons in the bar. Omit for `md`. */
+  buttonSize?: 'sm' | 'md';
+  /** The most characters the field accepts. Omit to let the person type past the character limit. */
+  maxLength?: number;
+  /** Classes for the parts of the composer. */
+  classNames?: {
+    field?: string;
+    mediaButton?: string;
+    toolbar?: string;
+    counter?: string;
+  };
 }
 
-const TextCounter = ({ text, max }: { text: string; max: number }) => {
+const TextCounter = ({
+  text,
+  max,
+  className,
+}: {
+  text: string;
+  max: number;
+  className?: string;
+}) => {
   return (
     <span
       aria-live="polite"
       className={cn(
         'text-sm text-muted-foreground',
         text.length > max && 'text-destructive',
+        className,
       )}
     >
       {text.length}/{max}
@@ -72,6 +94,10 @@ const PostUpdateWithUser = ({
   emptyPostError,
   createErrorMessage,
   toolbarActions,
+  avatarTitle,
+  buttonSize = 'md',
+  maxLength,
+  classNames,
 }: {
   organization?: Organization | null;
   className?: string;
@@ -86,9 +112,7 @@ const PostUpdateWithUser = ({
 } & PostUpdateOptions) => {
   const { user } = useUser();
   const [content, setContent] = useState('');
-  const [isEmptyPostErrorShown, setIsEmptyPostErrorShown] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const emptyPostErrorId = useId();
   const [detectedUrls, setDetectedUrls] = useState<string[]>([]);
   const [lastFailedPost, setLastFailedPost] = useState<{
     content: string;
@@ -572,14 +596,13 @@ const PostUpdateWithUser = ({
     }
 
     if (emptyPostError) {
-      setIsEmptyPostErrorShown(true);
+      toast.error(emptyPostError);
       fieldRef.current?.focus();
     }
   };
 
   const handleContentChange = (value: string) => {
     setContent(value);
-    setIsEmptyPostErrorShown(false);
     const { urls } = detectLinks(value);
     setDetectedUrls(urls);
   };
@@ -606,6 +629,7 @@ const PostUpdateWithUser = ({
       >
         <InputGroupAddon
           align="inline-start"
+          title={avatarTitle}
           className="cursor-default items-start p-0"
         >
           {organization ? (
@@ -626,26 +650,17 @@ const PostUpdateWithUser = ({
           <InputGroupTextarea
             ref={fieldRef}
             aria-label={fieldLabel}
-            aria-invalid={isEmptyPostErrorShown || undefined}
-            aria-describedby={
-              isEmptyPostErrorShown ? emptyPostErrorId : undefined
-            }
+            maxLength={maxLength}
             rows={1}
-            className="min-h-0 overflow-y-hidden ps-1 pt-1"
+            className={cn(
+              'min-h-0 overflow-y-hidden ps-1 pt-1',
+              classNames?.field,
+            )}
             placeholder={placeholder || t('composerPlaceholder')}
             value={content}
             onChange={(e) => handleContentChange(e.target.value ?? '')}
             onKeyDown={handleKeyDown}
           />
-          {emptyPostError ? (
-            <p
-              id={emptyPostErrorId}
-              aria-live="polite"
-              className="ps-1 text-sm text-destructive"
-            >
-              {isEmptyPostErrorShown ? emptyPostError : null}
-            </p>
-          ) : null}
           {fileUpload.filePreviews?.length > 0 && (
             <div className="w-full px-3">
               {fileUpload.filePreviews.map((filePreview) => (
@@ -706,11 +721,12 @@ const PostUpdateWithUser = ({
             className={cn(
               'flex-wrap justify-between border-t p-0',
               content ? 'border-border' : 'border-transparent',
+              classNames?.toolbar,
             )}
           >
             <InputGroupButton
-              size="md"
-              className="-ms-3 text-primary"
+              size={buttonSize}
+              className={cn('-ms-3 text-primary', classNames?.mediaButton)}
               onClick={() => {
                 const input = document.createElement('input');
                 input.type = 'file';
@@ -735,10 +751,14 @@ const PostUpdateWithUser = ({
             </InputGroupButton>
             {toolbarActions}
             <div className="ms-auto flex items-center gap-2">
-              <TextCounter text={content} max={characterLimit} />
+              <TextCounter
+                text={content}
+                max={characterLimit}
+                className={classNames?.counter}
+              />
               {lastFailedPost && (
                 <InputGroupButton
-                  size="md"
+                  size={buttonSize}
                   variant="outline"
                   onClick={retryFailedPost}
                   disabled={
@@ -752,7 +772,7 @@ const PostUpdateWithUser = ({
               )}
               <InputGroupButton
                 type="submit"
-                size="md"
+                size={buttonSize}
                 variant="default"
                 disabled={
                   (!emptyPostError &&

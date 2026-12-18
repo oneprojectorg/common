@@ -2957,7 +2957,17 @@
       "loadError": "The updates did not load.",
       "loadMoreError": "More updates did not load.",
       "loadedCount": "{count, plural, one {# update loaded} other {# updates loaded}}",
-      "empty": "No updates yet."
+      "composerAvatarTitle": "Posting as {name}",
+      "todayDate": "Today",
+      "yesterdayDate": "Yesterday",
+      "repliesToggleLabel": "{count, plural, one {# reply} other {# replies}}",
+      "replyAction": "Reply",
+      "replyLabel": "Reply",
+      "replyPlaceholder": "Ask a question or leave a note",
+      "replySubmitAction": "Reply",
+      "replyError": "The reply was not posted. Try again.",
+      "repliesLoadError": "The replies did not load.",
+      "emptyTitle": "Nothing here yet"
     }
   }
 }

@@ -2957,7 +2957,17 @@
       "loadError": "আপডেটগুলো লোড হয়নি।",
       "loadMoreError": "আরও আপডেট লোড হয়নি।",
       "loadedCount": "{count, plural, one {#টি আপডেট লোড হয়েছে} other {#টি আপডেট লোড হয়েছে}}",
-      "empty": "এখনও কোনো আপডেট নেই।"
+      "composerAvatarTitle": "{name} হিসেবে পোস্ট করছেন",
+      "todayDate": "আজ",
+      "yesterdayDate": "গতকাল",
+      "repliesToggleLabel": "{count, plural, one {#টি উত্তর} other {#টি উত্তর}}",
+      "replyAction": "উত্তর দিন",
+      "replyLabel": "উত্তর",
+      "replyPlaceholder": "একটি প্রশ্ন করুন বা একটি নোট রাখুন",
+      "replySubmitAction": "উত্তর দিন",
+      "replyError": "উত্তরটি পোস্ট হয়নি। আবার চেষ্টা করুন।",
+      "repliesLoadError": "উত্তরগুলো লোড হয়নি।",
+      "emptyTitle": "এখানে এখনও কিছু নেই"
     }
   }
 }

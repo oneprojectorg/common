@@ -79,37 +79,25 @@ describe('ProjectUpdateComposer', () => {
 
   afterEach(cleanup);
 
-  it('names the field and counts up to 480', () => {
+  it('names the field, stops it at 480 and says who posts', () => {
     renderComposer();
 
-    expect(
-      screen.getByRole('textbox', { name: 'Post an update' }),
-    ).toBeTruthy();
+    const field = screen.getByRole('textbox', { name: 'Post an update' });
+    expect(field.getAttribute('maxlength')).toBe('480');
     expect(screen.getByText('0/480')).toBeTruthy();
+    expect(screen.getByTitle('Posting as Ada')).toBeTruthy();
   });
 
-  it('shows a message at the field on an empty submit and posts nothing', async () => {
+  it('shows a toast and focuses the field on an empty submit, and posts nothing', async () => {
     renderComposer();
 
     await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
     const field = screen.getByRole('textbox', { name: 'Post an update' });
-    expect(screen.getByText('Write a line or two first.')).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith('Write a line or two first.');
     expect(document.activeElement).toBe(field);
-    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-invalid')).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
-  });
-
-  it('clears the message when the person types', async () => {
-    renderComposer();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
-    await userEvent.type(
-      screen.getByRole('textbox', { name: 'Post an update' }),
-      'The beds are in.',
-    );
-
-    expect(screen.queryByText('Write a line or two first.')).toBeNull();
   });
 
   it('posts the text on the project profile', async () => {

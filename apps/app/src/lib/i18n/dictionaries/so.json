@@ -2957,7 +2957,17 @@
       "loadError": "Warbixinnada ma soo bixin.",
       "loadMoreError": "Warbixinno kale ma soo bixin.",
       "loadedCount": "{count, plural, one {# warbixin ayaa la soo saaray} other {# warbixinno ayaa la soo saaray}}",
-      "empty": "Weli warbixin ma jirto."
+      "composerAvatarTitle": "Waxaad u dhigaysaa sida {name}",
+      "todayDate": "Maanta",
+      "yesterdayDate": "Shalay",
+      "repliesToggleLabel": "{count, plural, one {# jawaab} other {# jawaabood}}",
+      "replyAction": "Ka jawaab",
+      "replyLabel": "Jawaab",
+      "replyPlaceholder": "Weydii su’aal ama dhig qoraal",
+      "replySubmitAction": "Ka jawaab",
+      "replyError": "Jawaabta lama dhigin. Mar kale isku day.",
+      "repliesLoadError": "Jawaabaha ma soo bixin.",
+      "emptyTitle": "Weli wax halkan ma yaallaan"
     }
   }
 }

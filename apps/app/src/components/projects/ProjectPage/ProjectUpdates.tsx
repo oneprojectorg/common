@@ -23,7 +23,7 @@ export const ProjectUpdates = ({
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
 }) => (
-  <div className="flex flex-col gap-4">
+  <div className="flex flex-col gap-6">
     {canPost ? <ProjectUpdateComposer profileId={profileId} /> : null}
     <QueryErrorResetBoundary>
       {({ reset }) => (

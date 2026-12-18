@@ -1,20 +1,16 @@
 import { useUser } from '@/utils/UserProvider';
-import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
-import { useLocale } from 'next-intl';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@op/sense/Empty';
 import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  DiscussionModalContainer,
-  PostFeedSkeleton,
-  usePostFeedActions,
-} from '@/components/PostFeed';
+import { PostFeedSkeleton, usePostFeedActions } from '@/components/PostFeed';
 
+import { PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
 
@@ -31,8 +27,8 @@ export const ProjectUpdatesFeedSuspense = ({
   createdAt?: string;
 }) => {
   const t = useTranslations('projects.updates');
+  const tProjects = useTranslations('projects');
   const tRoot = useTranslations();
-  const locale = useLocale();
   const { user } = useUser();
 
   const [
@@ -55,12 +51,9 @@ export const ProjectUpdatesFeedSuspense = ({
     },
   );
 
-  const {
-    discussionModal,
-    handleLikeClick,
-    handleCommentClick,
-    handleModalClose,
-  } = usePostFeedActions();
+  const { handleLikeClick } = usePostFeedActions();
+  // No project has a phase yet, so every update was posted while it had not started.
+  const phase = tProjects(PROJECT_STATUS_LABEL_KEYS.notStarted);
 
   const isCreatedRowShown = Boolean(createdAt) && !hasNextPage;
   const isEmpty = posts.length === 0 && !isCreatedRowShown && !hasNextPage;
@@ -68,7 +61,14 @@ export const ProjectUpdatesFeedSuspense = ({
   return (
     <>
       {isEmpty ? (
-        <p className="text-sm text-muted-foreground">{t('empty')}</p>
+        <Empty className="px-0 pt-8 pb-2">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LuFolder aria-hidden />
+            </EmptyMedia>
+            <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex flex-col">
           {posts.map((post) => (
@@ -77,15 +77,14 @@ export const ProjectUpdatesFeedSuspense = ({
                 post={post}
                 user={user}
                 onLikeClick={handleLikeClick}
-                onCommentClick={handleCommentClick}
+                phase={phase}
               />
             </li>
           ))}
           {isCreatedRowShown && createdAt ? (
             <li>
               <ProjectTimelineSystemRow
-                icon={<LuFolder className="size-4" />}
-                date={formatDate(createdAt, locale)}
+                icon={<LuFolder className="size-5" />}
                 dateTime={createdAt}
               >
                 {t('createdEvent')}
@@ -125,11 +124,6 @@ export const ProjectUpdatesFeedSuspense = ({
           {isFetchingNextPage ? <PostFeedSkeleton numPosts={1} /> : null}
         </div>
       ) : null}
-
-      <DiscussionModalContainer
-        discussionModal={discussionModal}
-        onClose={handleModalClose}
-      />
     </>
   );
 };

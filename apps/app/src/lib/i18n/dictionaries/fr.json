@@ -2957,7 +2957,17 @@
       "loadError": "Les actualités ne se sont pas chargées.",
       "loadMoreError": "Les actualités suivantes ne se sont pas chargées.",
       "loadedCount": "{count, plural, one {# actualité chargée} other {# actualités chargées}}",
-      "empty": "Pas encore d’actualité."
+      "composerAvatarTitle": "Publication en tant que {name}",
+      "todayDate": "Aujourd’hui",
+      "yesterdayDate": "Hier",
+      "repliesToggleLabel": "{count, plural, one {# réponse} other {# réponses}}",
+      "replyAction": "Répondre",
+      "replyLabel": "Réponse",
+      "replyPlaceholder": "Posez une question ou laissez une note",
+      "replySubmitAction": "Répondre",
+      "replyError": "La réponse n’a pas été publiée. Réessayez.",
+      "repliesLoadError": "Les réponses ne se sont pas chargées.",
+      "emptyTitle": "Rien pour le moment"
     }
   }
 }

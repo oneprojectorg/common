@@ -1,3 +1,4 @@
+import { useUser } from '@/utils/UserProvider';
 import { toast } from '@op/sense/Toast';
 
 import { useTranslations } from '@/lib/i18n';
@@ -17,6 +18,8 @@ const CURRENT_STATUS_OPTION = 'stay';
 export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
   const t = useTranslations('projects');
   const showNotBuiltYet = useNotBuiltYet();
+  const { user } = useUser();
+  const profileName = user?.currentProfile?.name;
 
   const statusOptions = [
     {
@@ -44,8 +47,21 @@ export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
   return (
     <PostUpdate
       profileId={profileId}
-      className="p-4"
+      className="gap-4 p-4 shadow-2xs"
+      classNames={{
+        field: 'ps-0',
+        mediaButton: 'ms-0 px-3 hover:bg-accent',
+        toolbar: 'border-transparent',
+        counter: 'tabular-nums',
+      }}
+      buttonSize="sm"
+      avatarTitle={
+        profileName
+          ? t('updates.composerAvatarTitle', { name: profileName })
+          : undefined
+      }
       characterLimit={PROJECT_UPDATE_CHARACTER_LIMIT}
+      maxLength={PROJECT_UPDATE_CHARACTER_LIMIT}
       placeholder={t('updates.composerPlaceholder')}
       fieldLabel={t('updates.composerLabel')}
       label={t('updates.postAction')}

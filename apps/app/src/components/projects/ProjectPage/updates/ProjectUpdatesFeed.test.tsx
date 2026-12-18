@@ -19,13 +19,7 @@ vi.mock('@/utils/UserProvider', () => ({
 vi.mock('@/components/PostFeed', () => ({
   PostItem: ({ post }: { post: { content: string } }) => <p>{post.content}</p>,
   PostFeedSkeleton: () => null,
-  DiscussionModalContainer: () => null,
-  usePostFeedActions: () => ({
-    discussionModal: { isOpen: false },
-    handleLikeClick: vi.fn(),
-    handleCommentClick: vi.fn(),
-    handleModalClose: vi.fn(),
-  }),
+  usePostFeedActions: () => ({ handleLikeClick: vi.fn() }),
 }));
 
 const CREATED_AT = '2026-12-01T10:00:00.000Z';
@@ -184,10 +178,10 @@ describe('the project updates feed', () => {
     expect(server.requests.first).toBe(2);
   });
 
-  it('says there are no updates when there are no posts and no created date', async () => {
+  it('says there is nothing yet when there are no posts and no created date', async () => {
     server.isEmpty = true;
     renderUpdates();
 
-    expect(await screen.findByText('No updates yet.')).toBeTruthy();
+    expect(await screen.findByText('Nothing here yet')).toBeTruthy();
   });
 });
