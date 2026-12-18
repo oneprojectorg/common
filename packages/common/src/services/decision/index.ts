@@ -258,6 +258,7 @@ export type {
 export {
   createInstanceDataFromTemplate,
   getInstancePhases,
+  toStoredPhase,
 } from './schemas/instanceData';
 export type {
   DecisionSchemaDefinition,

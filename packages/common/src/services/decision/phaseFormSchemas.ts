@@ -3,12 +3,13 @@ import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
 import { isFormJsonSchema } from './readFormJsonSchema';
-import type {
-  PhaseFormSchemaLink,
-  PhaseInstanceData,
+import {
+  type NewPhaseInstanceData,
+  type PhaseInstanceData,
+  toStoredPhase,
 } from './schemas/instanceData';
+import type { PhaseFormSchemaLink } from './schemas/phaseFormSchemas';
 import type { FormJsonSchema } from './types';
-import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals, isReviewPhase } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
@@ -81,7 +82,7 @@ export const insertPhaseFormSchemaLink = async ({
 /**
  * Creates the form row of a new phase that collects proposals, from
  * `template`, else the default.
- * Returns undefined when the phase gets no row.
+ * Returns the link to give the phase, or undefined when the phase gets no row.
  */
 export const insertCollectingPhaseForm = async ({
   tx,
@@ -91,17 +92,14 @@ export const insertCollectingPhaseForm = async ({
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phase: Pick<PhaseInstanceData, 'rules' | 'formSchemas'>;
+  phase: Pick<PhaseInstanceData, 'rules'>;
   formSchema: FormJsonSchema | null;
-}): Promise<string | undefined> => {
-  if (
-    getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null ||
-    !collectsProposals(phase)
-  ) {
+}): Promise<PhaseFormSchemaLink | undefined> => {
+  if (!collectsProposals(phase)) {
     return undefined;
   }
 
-  return insertFormSchema({
+  return insertPhaseForm({
     tx,
     processInstanceId,
     type: 'proposal',
@@ -132,7 +130,7 @@ export const attachPhaseForms = async ({
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phases: readonly PhaseInstanceData[];
+  phases: readonly NewPhaseInstanceData[];
   // Omitted, no phase gets a proposal form row.
   proposalForms?: ProposalFormOptions & {
     instanceFormSchema: FormJsonSchema | null;
@@ -144,39 +142,29 @@ export const attachPhaseForms = async ({
     const listed =
       proposalForms !== undefined &&
       (proposalForms.phaseIds?.has(phase.phaseId) ?? true);
-    const proposalFormSchemaId =
-      listed && getPhaseFormSchemaId({ phase, type: 'proposal' }) === null
-        ? await insertProposalForm({
-            tx,
-            processInstanceId,
-            phase,
-            form: proposalForms.formByPhaseId?.get(phase.phaseId),
-            instanceFormSchema: proposalForms.instanceFormSchema,
-          })
-        : undefined;
-    const reviewFormSchemaId = await insertPhaseRubricForm({
+    const proposalLink = listed
+      ? await insertProposalForm({
+          tx,
+          processInstanceId,
+          phase,
+          form: proposalForms.formByPhaseId?.get(phase.phaseId),
+          instanceFormSchema: proposalForms.instanceFormSchema,
+        })
+      : undefined;
+    const reviewLink = await insertPhaseRubricForm({
       tx,
       processInstanceId,
-      phase,
       rubric:
         phase.reviewFormSchema ??
         (isReviewPhase(phase) ? instanceRubric : undefined),
     });
 
-    const added = toPhaseFormSchemaLinks({
-      proposal: proposalFormSchemaId,
-      review: reviewFormSchemaId,
-    });
-    const rowPhase = reviewFormSchemaId
-      ? withoutReviewFormSchema(phase)
-      : phase;
+    const added = [proposalLink, reviewLink].filter(
+      (link): link is PhaseFormSchemaLink => link !== undefined,
+    );
+    const storedPhase = toStoredPhase(phase);
     withForms.push(
-      added.length > 0
-        ? {
-            ...rowPhase,
-            formSchemas: [...(phase.formSchemas ?? []), ...added],
-          }
-        : rowPhase,
+      added.length > 0 ? { ...storedPhase, formSchemas: added } : storedPhase,
     );
   }
   return withForms;
@@ -195,37 +183,17 @@ export const assertRubricReadable = (
   return rubric;
 };
 
-/** The phase without its review form, which a form row holds in its place. */
-export const withoutReviewFormSchema = ({
-  reviewFormSchema: _reviewFormSchema,
-  ...phase
-}: PhaseInstanceData): PhaseInstanceData => phase;
-
-/** The links of the form rows a phase was just given, by type. */
-export const toPhaseFormSchemaLinks = ({
-  proposal,
-  review,
-}: {
-  proposal?: string;
-  review?: string;
-}): PhaseFormSchemaLink[] => [
-  ...(proposal ? [{ id: proposal, type: 'proposal' as const }] : []),
-  ...(review ? [{ id: review, type: 'review' as const }] : []),
-];
-
 const insertPhaseRubricForm = async ({
   tx,
   processInstanceId,
-  phase,
   rubric,
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phase: PhaseInstanceData;
   rubric?: FormJsonSchema;
-}): Promise<string | undefined> =>
-  rubric && getPhaseFormSchemaId({ phase, type: 'review' }) === null
-    ? insertFormSchema({
+}): Promise<PhaseFormSchemaLink | undefined> =>
+  rubric
+    ? insertPhaseForm({
         tx,
         processInstanceId,
         type: 'review',
@@ -242,12 +210,12 @@ const insertProposalForm = async ({
 }: {
   tx: TransactionType;
   processInstanceId: string;
-  phase: PhaseInstanceData;
+  phase: Pick<PhaseInstanceData, 'rules'>;
   form?: CopiedForm;
   instanceFormSchema: FormJsonSchema | null;
-}): Promise<string | undefined> =>
+}): Promise<PhaseFormSchemaLink | undefined> =>
   form
-    ? insertFormSchema({
+    ? insertPhaseForm({
         tx,
         processInstanceId,
         type: 'proposal',
@@ -260,3 +228,28 @@ const insertProposalForm = async ({
         phase,
         formSchema: instanceFormSchema,
       });
+
+/** Creates a form row and returns the link a phase gets to it. */
+const insertPhaseForm = async ({
+  tx,
+  processInstanceId,
+  type,
+  name,
+  schema,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  type: PhaseFormSchemaLink['type'];
+  name?: string;
+  schema: FormJsonSchema;
+}): Promise<PhaseFormSchemaLink> => ({
+  type,
+  formSchemaId: await insertFormSchema({
+    tx,
+    processInstanceId,
+    type,
+    name,
+    schema,
+  }),
+  schema,
+});

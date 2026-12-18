@@ -37,7 +37,10 @@ import { parseSchemaOptions } from './proposalDataSchema';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import { readFormJsonSchema } from './readFormJsonSchema';
 import type { PhaseOverride } from './schemas/instanceData';
-import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
+import type {
+  PhaseFormSchemaInput,
+  PhaseFormSchemaLink,
+} from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';
 import {
   getRankedChoicePipelineChange,
@@ -76,7 +79,11 @@ export const updatePhase = async ({
   phaseId: string;
   name?: string;
   data?: PhaseDataUpdate;
-}): Promise<{ phase: ProcessPhase; profile: Profile }> => {
+}): Promise<{
+  phase: ProcessPhase;
+  profile: Profile;
+  formSchemas: PhaseFormSchemaLink[];
+}> => {
   if (name === undefined && data === undefined) {
     throw new ValidationError('Nothing to update');
   }
@@ -199,12 +206,17 @@ export const updatePhase = async ({
 
       if (before && (formSchemaId || changesVoterBudget(before, phase))) {
         // The link of a form created above is not in the rows read under the lock.
-        const formSchemas = formSchemaId
-          ? [
-              ...before.formSchemas.filter(({ type }) => type !== 'proposal'),
-              { id: formSchemaId, type: 'proposal' as const },
-            ]
-          : before.formSchemas;
+        const formSchemas =
+          formSchema && formSchemaId
+            ? [
+                ...before.formSchemas.filter(({ type }) => type !== 'proposal'),
+                {
+                  type: 'proposal' as const,
+                  formSchemaId,
+                  schema: formSchema.schema,
+                },
+              ]
+            : before.formSchemas;
         const phases = stored.phases.map((row) =>
           row.id === phaseId
             ? {
@@ -258,10 +270,10 @@ export const updatePhase = async ({
     });
   }
 
-  // The loaded row carries the rubric of the review link.
   return {
     phase: saved ? { ...result.phase, data: saved.data } : result.phase,
     profile: result.profile,
+    formSchemas: saved?.formSchemas ?? [],
   };
 };
 
@@ -333,9 +345,9 @@ const withRankedChoicePipeline = ({
   clear,
 }: {
   before?: PhaseData;
-  set: Record<string, unknown>;
+  set: PhaseData;
   clear: string[];
-}): { set: Record<string, unknown>; clear: string[] } => {
+}): { set: PhaseData; clear: string[] } => {
   const change = getRankedChoicePipelineChange({
     before,
     after: toPhaseRowData({ ...before, ...set }),

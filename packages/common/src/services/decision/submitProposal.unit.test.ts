@@ -65,6 +65,7 @@ vi.mock('./resolveBoundary', () => ({
 
 vi.mock('./resolveProposalFormSchema', () => ({
   resolveProposalFormSchema: vi.fn(),
+  getFormJsonSchemas: vi.fn(async () => new Map()),
 }));
 
 vi.mock('./validateProposalAgainstTemplate', () => ({

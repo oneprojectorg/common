@@ -233,7 +233,7 @@ describe.concurrent('duplicateInstance', () => {
       const draft = await createWizardDraft(task, onTestFinished);
       const instanceId = draft.created.processInstance.id;
       const [first] = await loadPhaseRows(instanceId);
-      const firstFormId = first?.formSchemas[0]?.id;
+      const firstFormId = first?.formSchemas[0]?.formSchemaId;
       if (!first || !firstFormId) {
         throw new Error('The wizard draft phase has no form row');
       }
@@ -259,7 +259,7 @@ describe.concurrent('duplicateInstance', () => {
       draft.testData.trackProfileForCleanup(second.profileId);
       const secondFormId = (await loadPhaseRows(instanceId)).find(
         ({ id }) => id === second.id,
-      )?.formSchemas[0]?.id;
+      )?.formSchemas[0]?.formSchemaId;
       if (!secondFormId) {
         throw new Error('The added phase has no form row');
       }
@@ -303,21 +303,21 @@ describe.concurrent('duplicateInstance', () => {
       const formOf = (formSchemaId: string | undefined) =>
         copyForms.find(({ id }) => id === formSchemaId);
 
-      expect(rows.map(({ formSchemas }) => formOf(formSchemas[0]?.id))).toEqual(
-        [
-          expect.objectContaining({
-            name: 'Grant application',
-            schema: instanceFormSchema,
-          }),
-          expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
-        ],
-      );
+      expect(
+        rows.map(({ formSchemas }) => formOf(formSchemas[0]?.formSchemaId)),
+      ).toEqual([
+        expect.objectContaining({
+          name: 'Grant application',
+          schema: instanceFormSchema,
+        }),
+        expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
+      ]);
       expect(
         await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
       ).toEqual(
         rows.map(({ formSchemas }) => [
           {
-            formSchemaId: formSchemas[0]?.id,
+            formSchemaId: formSchemas[0]?.formSchemaId,
             type: ProcessPhaseFormSchemaType.PROPOSAL,
           },
         ]),
@@ -368,9 +368,9 @@ describe.concurrent('duplicateInstance', () => {
         );
         expect(reviewLinks).toHaveLength(1);
         expect(
-          copyForms.find(({ id }) => id === reviewLinks[0]?.id),
+          copyForms.find(({ id }) => id === reviewLinks[0]?.formSchemaId),
         ).toMatchObject({ name: 'Rubric', schema: PHASE_RUBRIC });
-        expect(copyFirst?.data.reviewFormSchema).toEqual(PHASE_RUBRIC);
+        expect(reviewLinks[0]?.schema).toEqual(PHASE_RUBRIC);
         expect(
           copySecond?.formSchemas.filter(({ type }) => type === 'review'),
         ).toEqual([]);
@@ -459,9 +459,6 @@ describe.concurrent('duplicateInstance', () => {
           formSchemas.filter(({ type }) => type === 'review'),
         ),
       ).toEqual([]);
-      expect(rows.map(({ data }) => data.reviewFormSchema)).toEqual(
-        rows.map(() => undefined),
-      );
     });
 
     it('gives no form to the copy of a source phase row that holds only a leftover pointer', async ({
@@ -521,7 +518,7 @@ describe.concurrent('duplicateInstance', () => {
           copyForms.find(({ id }) => id === formSchemaId);
 
         expect(
-          rows.map(({ formSchemas }) => formOf(formSchemas[0]?.id)),
+          rows.map(({ formSchemas }) => formOf(formSchemas[0]?.formSchemaId)),
         ).toEqual([
           expect.objectContaining({
             name: 'Grant application',
@@ -547,9 +544,9 @@ describe.concurrent('duplicateInstance', () => {
       testData.trackProfileForCleanup(duplicate.id);
 
       const [row] = await loadPhaseRows(duplicate.processInstance.id);
-      expect(row?.formSchemas[0]?.id).not.toBe(firstFormId);
+      expect(row?.formSchemas[0]?.formSchemaId).not.toBe(firstFormId);
       const copyForm = await db.query.formSchemas.findFirst({
-        where: { id: row?.formSchemas[0]?.id },
+        where: { id: row?.formSchemas[0]?.formSchemaId },
       });
       expect(copyForm?.schema).toEqual(DEFAULT_PROPOSAL_FORM);
     });
@@ -901,8 +898,9 @@ describe.concurrent('duplicateInstance', () => {
 
     const fullPhases = await loadPhaseRows(fullCopy.processInstance.id);
     expect(
-      fullPhases.find((p) => (p.data.phaseId ?? p.slug) === 'submission')?.data
-        .reviewFormSchema,
+      fullPhases
+        .find((p) => (p.data.phaseId ?? p.slug) === 'submission')
+        ?.formSchemas.find(({ type }) => type === 'review')?.schema,
     ).toMatchObject({ properties: { viability: { title: 'Viability' } } });
 
     // Minimal-phase branch: identity-only phases still carry the rubric.
@@ -916,7 +914,9 @@ describe.concurrent('duplicateInstance', () => {
     const minimalPhase = (
       await loadPhaseRows(minimalCopy.processInstance.id)
     ).find((p) => (p.data.phaseId ?? p.slug) === 'submission');
-    expect(minimalPhase?.data.reviewFormSchema).toMatchObject({
+    expect(
+      minimalPhase?.formSchemas.find(({ type }) => type === 'review')?.schema,
+    ).toMatchObject({
       properties: { viability: { title: 'Viability' } },
     });
     expect(minimalPhase?.data.rules).toBeUndefined();
@@ -964,7 +964,7 @@ describe.concurrent('duplicateInstance', () => {
     });
     const instanceData = instance!.instanceData as DecisionInstanceData;
     for (const phase of instanceData.phases) {
-      expect(phase.reviewFormSchema).toBeUndefined();
+      expect(phase).not.toHaveProperty('reviewFormSchema');
     }
   });
 
