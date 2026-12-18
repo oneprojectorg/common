@@ -12,8 +12,10 @@ on:
 permissions:
   contents: read
 
+# A cancelled Tests run's publisher gets its own group, so a late cancellation
+# can't cancel the replacement's publisher that it skips in favour of.
 concurrency:
-  group: pr-metrics-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}
+  group: pr-metrics-${{ github.event.pull_request.number || github.event.workflow_run.head_sha }}${{ github.event.workflow_run.conclusion == 'cancelled' && '-cancelled' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -83,6 +85,9 @@ jobs:
         id: pr
         env:
           PR_FILE: ${{ runner.temp }}/in/pr.txt
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
         run: |
           set -uo pipefail
           claimed=$( (tr -cd '0-9' < "$PR_FILE" | head -c 9) 2>/dev/null || true)
@@ -102,6 +107,19 @@ jobs:
           if [ "$actual" != "$HEAD_SHA" ]; then
             echo "PR #$claimed is at '$actual', not $HEAD_SHA — superseded, skipping."
             exit 0
+          fi
+          # A run cancelled by a newer run on the same commit leaves that run
+          # to publish; the head-SHA check above can't tell the two apart. A
+          # run of another PR on this commit publishes only there, so it
+          # doesn't count (fork PRs list no pull_requests; those count).
+          if [ "$RUN_CONCLUSION" = cancelled ]; then
+            others=$(gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?head_sha=$HEAD_SHA&event=pull_request_target&per_page=100" \
+              --jq "[.workflow_runs[] | select(.id != $RUN_ID and .conclusion != \"cancelled\")
+                | select((.pull_requests | length) == 0 or any(.pull_requests[]; .number == $claimed))] | length" || true)
+            if [ "${others:-0}" -gt 0 ]; then
+              echo "Another run tests $HEAD_SHA for PR #$claimed and will publish; skipping."
+              exit 0
+            fi
           fi
           echo "number=$claimed" >> "$GITHUB_OUTPUT"
 
