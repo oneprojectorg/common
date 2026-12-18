@@ -1,3 +1,4 @@
+import { RateLimitError } from '@op/common';
 import {
   inviteEmail,
   signUpAllowlistedUser,
@@ -17,6 +18,7 @@ import type {
 } from '../../test/helpers/gating/callers';
 import { createTestContextWithSession } from '../../test/supabase-utils';
 import { createCallerFactory } from '../../trpcFactory';
+import { getCodeSendError } from './login';
 
 const createCaller = createCallerFactory(appRouter);
 
@@ -140,5 +142,40 @@ describe.concurrent('account.login: allow-list × account-existence matrix', () 
     await expect(
       caller.account.login({ email, usingOAuth: true }),
     ).resolves.toBe(true);
+  });
+});
+
+describe('getCodeSendError', () => {
+  it('turns the per-user interval refusal into a 429 with the wait', () => {
+    const error = getCodeSendError({
+      code: 'over_email_send_rate_limit',
+      message:
+        'For security purposes, you can only request this after 7 seconds.',
+    });
+
+    expect(error).toBeInstanceOf(RateLimitError);
+    expect(error.statusCode).toBe(429);
+    expect(error).toHaveProperty('retryAfterSeconds', 7);
+  });
+
+  it('turns the hourly cap into a 429 with no wait', () => {
+    const error = getCodeSendError({
+      code: 'over_email_send_rate_limit',
+      message: 'email rate limit exceeded',
+    });
+
+    expect(error).toBeInstanceOf(RateLimitError);
+    expect(error).toHaveProperty('retryAfterSeconds', undefined);
+  });
+
+  it('keeps any other refusal a generic sign-in error', () => {
+    const error = getCodeSendError({
+      code: 'unexpected_failure',
+      message: 'Error sending magic link email',
+    });
+
+    expect(error).not.toBeInstanceOf(RateLimitError);
+    expect(error.statusCode).toBe(500);
+    expect(error.message).toMatch(/error signing you in/);
   });
 });

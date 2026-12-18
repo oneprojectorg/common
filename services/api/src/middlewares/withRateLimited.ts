@@ -32,7 +32,12 @@ const withRateLimited = (opts = { windowSize: 10, maxRequests: 10 }) => {
     );
 
     if (isRateLimited.status) {
-      throw new RateLimitError();
+      throw new RateLimitError(undefined, {
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil(isRateLimited.timeToRefresh / 1000),
+        ),
+      });
     }
 
     return next({

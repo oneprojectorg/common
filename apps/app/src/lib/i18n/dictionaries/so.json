@@ -180,6 +180,8 @@
     "tooManyAttemptsError": "Isku dayo badan. Hal daqiiqo sug oo mar kale isku day.",
     "smsUnavailableError": "Gelitaanka fariinta ayaa hadda la heli karin.",
     "codeSendError": "Ma aanan dirin koodhka.",
+    "resendTooSoonError": "Koodh ayaa hadda la diray. Sug dhowr ilbiriqsi ka hor intaadan mid kale codsan.",
+    "codeSendLimitError": "Hadda ma diri karno koodhad kale. Mar dambe isku day.",
     "offlineError": "{appName} kama xiri karo internetka. Fadlan hubi xiriirkaaga internetka oo mar kale isku day.",
     "policyUpdateTitle": "Waan cusbooneysiinnay siyaasadahayaga.",
     "policyUpdateSubtitle": "Dib u eeg isbeddellada oo aqbal si aad u sii isticmaasho Common.",

@@ -103,9 +103,12 @@ export class ModerationError extends CommonError {
 export class RateLimitError extends CommonError {
   public readonly statusCode: number = 429;
 
-  constructor(message?: string) {
+  public readonly retryAfterSeconds?: number;
+
+  constructor(message?: string, options?: { retryAfterSeconds?: number }) {
     const defaultMessage = 'Too many requests. Please try again later.';
     super(message ?? defaultMessage);
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 }
 

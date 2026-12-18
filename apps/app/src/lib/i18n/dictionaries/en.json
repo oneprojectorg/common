@@ -180,6 +180,8 @@
     "tooManyAttemptsError": "Too many attempts. Wait a minute and try again.",
     "smsUnavailableError": "Signing in by text is unavailable right now.",
     "codeSendError": "We could not send a code.",
+    "resendTooSoonError": "A code was just sent. Wait a few seconds before asking for another.",
+    "codeSendLimitError": "We can't send more codes right now. Try again later.",
     "offlineError": "{appName} can't connect to the internet. Please check your internet connection and try again.",
     "policyUpdateTitle": "We've updated our policies.",
     "policyUpdateSubtitle": "Review the changes and accept to keep using Common.",

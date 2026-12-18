@@ -180,6 +180,8 @@
     "tooManyAttemptsError": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
     "smsUnavailableError": "El inicio de sesión por SMS no está disponible ahora mismo.",
     "codeSendError": "No pudimos enviar el código.",
+    "resendTooSoonError": "Acabamos de enviar un código. Espera unos segundos antes de pedir otro.",
+    "codeSendLimitError": "No podemos enviar más códigos en este momento. Inténtalo más tarde.",
     "offlineError": "{appName} no puede conectarse a internet. Por favor verifica tu conexión a internet e intenta de nuevo.",
     "policyUpdateTitle": "Hemos actualizado nuestras políticas.",
     "policyUpdateSubtitle": "Revisa los cambios y acéptalos para seguir usando Common.",
