@@ -10,6 +10,7 @@ import {
   getCurrentProfileId,
   getProfileAccessRoles,
 } from '../access';
+import { assertCanReadProjectPosts } from '../posts/access';
 import { hasActiveModerationFlag } from './moderationVisibility';
 import type { ModerationItemType } from './types';
 
@@ -72,6 +73,7 @@ export const assertModerationItemAccess = async ({
         [EntityType.DECISION]: { decisions: permission.READ },
       },
     });
+    await assertProjectPostReadAccess({ user, profileIds });
 
     // An already-flagged post is restricted to its author + root-profile admins
     // (see getPost's gate); only that audience may flag it, so hidden content
@@ -154,5 +156,26 @@ export const assertModerationItemAccess = async ({
   });
   if (!row) {
     throw new NotFoundError('User', itemId);
+  }
+};
+
+// The type policy in `assertModerationItemAccess` lets a project pass, so a
+// project post takes the post read gate here.
+const assertProjectPostReadAccess = async ({
+  user,
+  profileIds,
+}: {
+  user?: User;
+  profileIds: string[];
+}) => {
+  if (profileIds.length === 0) {
+    return;
+  }
+  const projectProfile = await db.query.profiles.findFirst({
+    where: { id: { in: profileIds }, type: EntityType.PROJECT },
+    columns: { id: true },
+  });
+  if (projectProfile) {
+    await assertCanReadProjectPosts({ user });
   }
 };

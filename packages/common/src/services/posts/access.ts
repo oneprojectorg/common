@@ -3,7 +3,7 @@ import { EntityType } from '@op/db/schema';
 import { logger } from '@op/logging';
 import { checkPermission, permission } from 'access-zones';
 
-import { NotFoundError, UnauthorizedError } from '../../utils';
+import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import {
   type AccessUser,
   assertInstanceProfileAccess,
@@ -110,16 +110,25 @@ export const assertPostReadAccess = async ({
       };
     }
 
-    // A project is readable only inside the walled garden, so its posts are
-    // too. The project's admins moderate them.
+    // The project's admins moderate its posts.
     case EntityType.PROJECT:
-      await assertOnWalledGarden({ user, deniedMessage: READ_DENIED });
+      await assertCanReadProjectPosts({ user });
       return { proposal: null, moderationProfileId: profileId };
 
     default:
       throw new UnauthorizedError('You do not have access to these posts');
   }
 };
+
+/**
+ * A project is readable only inside the walled garden, so its posts are too.
+ * For a caller that already has the profile type, such as a feed or a flag.
+ */
+export const assertCanReadProjectPosts = ({
+  user,
+}: {
+  user: AccessUser | undefined;
+}) => assertOnWalledGarden({ user, deniedMessage: READ_DENIED });
 
 /** A flagged post is NotFound to everyone but its author and its moderators. */
 export const assertCanReadFlaggedPost = async ({
@@ -275,12 +284,15 @@ export const assertPostWriteAccess = async ({
   rootProfileId,
   rootPostId,
   targetProfileId,
+  proposalId,
   resolvedInstance = null,
 }: {
   user: AccessUser | undefined;
   rootProfileId: string | null;
   rootPostId: string | null;
   targetProfileId?: string | null;
+  /** The proposal a top-level comment names. Only a decision root accepts one. */
+  proposalId?: string;
   /** Pass `resolvePostRoots`'s instance so the comment gate doesn't re-read it. */
   resolvedInstance?: ResolvedInstance | null;
 }) => {
@@ -369,6 +381,7 @@ export const assertPostWriteAccess = async ({
         user,
         projectProfileId: rootProfileId,
         isAnnouncement,
+        proposalId,
       });
       return;
 
@@ -378,24 +391,31 @@ export const assertPostWriteAccess = async ({
   }
 };
 
-// An update needs `profile: UPDATE` on the project itself, with no organization
-// fallback. Replies use the same walled-garden gate as org-feed comments.
+// Every write needs the walled garden, so a writer can read the feed. An update
+// also needs `profile: UPDATE` on the project itself, with no organization
+// fallback.
 const assertProjectPostWriteAccess = async ({
   user,
   projectProfileId,
   isAnnouncement,
+  proposalId,
 }: {
   user: AccessUser | undefined;
   projectProfileId: string;
   isAnnouncement: boolean;
+  proposalId?: string;
 }) => {
+  await assertOnWalledGarden({ user });
   if (isAnnouncement) {
     await assertProfileAccess({
       user,
       profileId: projectProfileId,
       permissions: { profile: permission.UPDATE },
     });
-    return;
   }
-  await assertOnWalledGarden({ user });
+  // A proposal id would send a proposal-comment email for a post that is not
+  // on that proposal.
+  if (proposalId) {
+    throw new ValidationError('A project post cannot name a proposal');
+  }
 };

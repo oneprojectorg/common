@@ -14,7 +14,7 @@ import {
   getCurrentProfileId,
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
-import { assertPostReadAccess } from './access';
+import { assertCanReadProjectPosts } from './access';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -97,21 +97,15 @@ export const getPosts = async (input: GetPostsInput) => {
   // otherwise leniently pass — and leak — it.
   if (profileIdsToAuthorize.length > 0) {
     const gatedProfiles = await db
-      .select({ id: profilesTable.id, type: profilesTable.type })
+      .select({ type: profilesTable.type })
       .from(profilesTable)
       .where(inArray(profilesTable.id, profileIdsToAuthorize));
 
-    // A project feed and its threads take the same read gate as listProfilePosts.
-    await Promise.all(
-      gatedProfiles
-        .filter((profile) => profile.type === EntityType.PROJECT)
-        .map((profile) =>
-          assertPostReadAccess({
-            user: authUserId ? { id: authUserId } : undefined,
-            profileId: profile.id,
-          }),
-        ),
-    );
+    if (gatedProfiles.some(({ type }) => type === EntityType.PROJECT)) {
+      await assertCanReadProjectPosts({
+        user: authUserId ? { id: authUserId } : undefined,
+      });
+    }
 
     const rejectsThroughThisEndpoint = gatedProfiles.some(
       (profile) =>

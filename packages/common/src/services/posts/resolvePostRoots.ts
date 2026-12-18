@@ -27,7 +27,7 @@ export type ResolvedPostRoots = {
 
 // Resolves the two write-time root columns for a new post:
 //   - rootProfileId: the profile whose membership/permission gates read
-//     access. Top-level on decision/org/individual = that profile id.
+//     access. Top-level on decision/org/project/individual = that profile id.
 //     Top-level on a proposal = the proposal's parent decision profile id
 //     (proposals carry no permissions of their own). Comment/reply =
 //     inherits the parent post's rootProfileId. NULL when no profile context

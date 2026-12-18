@@ -2,10 +2,12 @@ import { TestProfileUserDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
   EntityType,
+  moderationFlags,
   postReactions,
   posts,
   postsToProfiles,
 } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { createGatingCallers } from '../../test/helpers/gating/callers';
@@ -94,13 +96,11 @@ describe.concurrent('project-profile post authorization', () => {
       await createProjectProfile(testData);
 
     const adminCaller = await createAuthenticatedCaller(adminUser.email);
-    // The spacing keeps postsToProfiles.createdAt strictly ordered.
     for (let i = 0; i < 3; i++) {
       await adminCaller.posts.createPost({
         content: `Update ${i}.`,
         profileId: profile.id,
       });
-      await new Promise((resolve) => setTimeout(resolve, 5));
     }
 
     const nonMemberCaller = await createAuthenticatedCaller(nonMember.email);
@@ -230,13 +230,18 @@ describe.concurrent('project-profile post authorization', () => {
       includeChildren: false,
     };
 
-    const noJwtCaller = await createGatingCallers(onTestFinished).noJwt();
-    await expect(noJwtCaller.posts.getPosts(feedInput)).rejects.toMatchObject({
-      cause: { name: 'UnauthorizedError' },
-    });
-    await expect(noJwtCaller.posts.getPosts(threadInput)).rejects.toMatchObject(
-      { cause: { name: 'UnauthorizedError' } },
-    );
+    const callers = createGatingCallers(onTestFinished);
+    for (const deniedCaller of [
+      await callers.noJwt(),
+      await callers.userJwt(),
+    ]) {
+      await expect(
+        deniedCaller.posts.getPosts(feedInput),
+      ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+      await expect(
+        deniedCaller.posts.getPosts(threadInput),
+      ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    }
 
     const nonMemberCaller = await createAuthenticatedCaller(nonMember.email);
     const feed = await nonMemberCaller.posts.getPosts(feedInput);
@@ -247,5 +252,166 @@ describe.concurrent('project-profile post authorization', () => {
     expect(thread.items.map((post) => post.content)).toEqual([
       'Reply in the thread.',
     ]);
+  });
+
+  it('rejects a top-level update from a project admin outside the walled garden', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await testData.createProfile({
+      type: EntityType.PROJECT,
+      emailDomain: 'example.com',
+    });
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    await expect(
+      adminCaller.posts.createPost({
+        content: 'Update from outside the walled garden.',
+        profileId: profile.id,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  });
+
+  it('rejects a project update that names a proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await createProjectProfile(testData);
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    await expect(
+      adminCaller.posts.createPost({
+        content: 'Update that names a proposal.',
+        profileId: profile.id,
+        proposalId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
+  it('treats a post with both the project profileId and a parentPostId as a reply that needs no profile UPDATE', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser, memberUsers } =
+      await createProjectProfile(testData);
+    const [member] = memberUsers;
+    if (!member) {
+      throw new Error('Expected a project member');
+    }
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    const update = await adminCaller.posts.createPost({
+      content: 'Update to reply to.',
+      profileId: profile.id,
+    });
+
+    const memberCaller = await createAuthenticatedCaller(member.email);
+    const reply = await memberCaller.posts.createPost({
+      content: 'A reply that also names the project.',
+      profileId: profile.id,
+      parentPostId: update.id,
+    });
+    const [replyRow] = await db
+      .select({ rootPostId: posts.rootPostId })
+      .from(posts)
+      .where(eq(posts.id, reply.id));
+    expect(replyRow).toEqual({ rootPostId: update.id });
+  });
+
+  it('rejects translating a project post for a caller with no JWT', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await createProjectProfile(testData);
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    const update = await adminCaller.posts.createPost({
+      content: 'Update to translate.',
+      profileId: profile.id,
+    });
+
+    const noJwtCaller = await createGatingCallers(onTestFinished).noJwt();
+    await expect(
+      noJwtCaller.translation.translatePost({
+        postId: update.id,
+        targetLocale: 'es',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  });
+
+  it('lets a walled-garden non-member flag a project post, and rejects a caller with no JWT and a user outside the walled garden', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser, nonMember } =
+      await createProjectProfile(testData);
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    const update = await adminCaller.posts.createPost({
+      content: 'Update to flag.',
+      profileId: profile.id,
+    });
+    onTestFinished(async () => {
+      await db
+        .delete(moderationFlags)
+        .where(eq(moderationFlags.itemId, update.id));
+    });
+    const input = { itemType: 'post' as const, itemId: update.id };
+
+    const callers = createGatingCallers(onTestFinished);
+    for (const deniedCaller of [
+      await callers.noJwt(),
+      await callers.userJwt(),
+    ]) {
+      await expect(
+        deniedCaller.moderation.flagItem(input),
+      ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    }
+
+    const nonMemberCaller = await createAuthenticatedCaller(nonMember.email);
+    const { flagId } = await nonMemberCaller.moderation.flagItem(input);
+    expect(flagId).toBeTruthy();
+  });
+
+  it('lets the project admin delete a reply by another user, and rejects a non-member deleting an update', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser, nonMember } =
+      await createProjectProfile(testData);
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    const update = await adminCaller.posts.createPost({
+      content: 'Update to keep.',
+      profileId: profile.id,
+    });
+    const nonMemberCaller = await createAuthenticatedCaller(nonMember.email);
+    const reply = await nonMemberCaller.posts.createPost({
+      content: 'Reply to remove.',
+      parentPostId: update.id,
+    });
+
+    await expect(
+      nonMemberCaller.organization.deletePost({ id: update.id }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    await adminCaller.organization.deletePost({ id: reply.id });
+
+    const remaining = await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.rootPostId, update.id));
+    expect(remaining).toHaveLength(0);
+    const [kept] = await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.id, update.id));
+    expect(kept).toEqual({ id: update.id });
   });
 });

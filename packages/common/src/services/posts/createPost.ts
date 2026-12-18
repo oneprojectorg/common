@@ -43,13 +43,14 @@ export const createPost = async (input: CreatePostServiceInput) => {
 
   // Access gate: must pass before any row is written. Dispatches by the
   // root profile type — DECISION via the existing announcement/comment
-  // split, ORG comments via walled-garden membership, INDIVIDUAL/USER
-  // deny-by-default (no individual-post surface yet).
+  // split, ORG comments and PROJECT posts via walled-garden membership,
+  // INDIVIDUAL/USER deny-by-default (no individual-post surface yet).
   await assertPostWriteAccess({
     user: { id: authUserId },
     rootProfileId,
     rootPostId,
     targetProfileId,
+    proposalId,
     resolvedInstance,
   });
 
