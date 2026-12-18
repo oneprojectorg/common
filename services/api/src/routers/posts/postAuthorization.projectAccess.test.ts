@@ -197,4 +197,55 @@ describe.concurrent('project-profile post authorization', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
+
+  it('gates getPosts on a project feed and on a project thread to the walled garden', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser, nonMember } =
+      await createProjectProfile(testData);
+
+    const adminCaller = await createAuthenticatedCaller(adminUser.email);
+    const update = await adminCaller.posts.createPost({
+      content: 'Update with a thread.',
+      profileId: profile.id,
+    });
+    await adminCaller.posts.createPost({
+      content: 'Reply in the thread.',
+      parentPostId: update.id,
+    });
+
+    const feedInput = {
+      profileId: profile.id,
+      parentPostId: null,
+      limit: 10,
+      offset: 0,
+      includeChildren: false,
+    };
+    const threadInput = {
+      parentPostId: update.id,
+      limit: 10,
+      offset: 0,
+      includeChildren: false,
+    };
+
+    const noJwtCaller = await createGatingCallers(onTestFinished).noJwt();
+    await expect(noJwtCaller.posts.getPosts(feedInput)).rejects.toMatchObject({
+      cause: { name: 'UnauthorizedError' },
+    });
+    await expect(noJwtCaller.posts.getPosts(threadInput)).rejects.toMatchObject(
+      { cause: { name: 'UnauthorizedError' } },
+    );
+
+    const nonMemberCaller = await createAuthenticatedCaller(nonMember.email);
+    const feed = await nonMemberCaller.posts.getPosts(feedInput);
+    expect(feed.items.map((post) => post.content)).toEqual([
+      'Update with a thread.',
+    ]);
+    const thread = await nonMemberCaller.posts.getPosts(threadInput);
+    expect(thread.items.map((post) => post.content)).toEqual([
+      'Reply in the thread.',
+    ]);
+  });
 });
