@@ -32,12 +32,9 @@ import { db, eq } from '@op/db/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 
-import type {
-  DecisionInstanceData,
-  DecisionSchemaDefinition,
-  FormJsonSchema,
-} from '../../src';
+import type { DecisionSchemaDefinition, FormJsonSchema } from '../../src';
 import {
   addUserToOrganization,
   createOrganization,
@@ -666,6 +663,10 @@ export interface MakeDecisionPublicOptions {
   permissionBits?: number;
 }
 
+const anonymityConfigShape = z.looseObject({
+  config: z.looseObject({}).optional(),
+});
+
 export async function setAnonymousParticipation(
   instanceId: string,
   allowed = true,
@@ -677,7 +678,7 @@ export async function setAnonymousParticipation(
   if (!instance) {
     throw new Error(`setAnonymousParticipation: no instance ${instanceId}`);
   }
-  const instanceData = instance.instanceData as DecisionInstanceData;
+  const instanceData = anonymityConfigShape.parse(instance.instanceData);
   await db
     .update(processInstances)
     .set({
