@@ -7,9 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../lib/i18n/dictionaries/en.json';
 import { ProjectUpdateComposer } from './ProjectUpdateComposer';
 
-const { mutate, toast } = vi.hoisted(() => ({
+const { mutate, toast, capture } = vi.hoisted(() => ({
   mutate: vi.fn(),
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+  toast: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+  }),
+  capture: vi.fn(),
 }));
 
 vi.mock('@op/api/client', () => ({
@@ -25,6 +30,8 @@ vi.mock('@op/api/client', () => ({
 }));
 
 vi.mock('@op/sense/Toast', () => ({ toast }));
+
+vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
 vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({
@@ -130,6 +137,9 @@ describe('ProjectUpdateComposer', () => {
       'hold',
     );
 
-    expect(toast).toHaveBeenCalledWith('Not built yet');
+    expect(toast.info).toHaveBeenCalledWith('Not built yet');
+    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
+      action: 'update_status',
+    });
   });
 });

@@ -41,12 +41,11 @@ const PAGES: Record<string, { items: unknown[]; next: string | null }> = {
   'page-2': { items: [{ id: 'post-1', content: 'First update' }], next: null },
 };
 
+const requests: Record<string, number> = { first: 0, 'page-2': 0 };
+const failures: Record<string, number> = { first: 0, 'page-2': 0 };
+
 /** Requests per page, how many of the next requests for each page fail, and whether the profile has no posts. */
-const server = {
-  isEmpty: false,
-  requests: { first: 0, 'page-2': 0 } as Record<string, number>,
-  failures: { first: 0, 'page-2': 0 } as Record<string, number>,
-};
+const server = { isEmpty: false, requests, failures };
 
 const getPageKey = (input: unknown) => {
   if (

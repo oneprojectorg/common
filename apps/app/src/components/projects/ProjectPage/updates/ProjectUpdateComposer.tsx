@@ -4,9 +4,9 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PostUpdate } from '@/components/PostUpdate';
 
+import { useNotBuiltYet } from '../../notBuiltYet';
+import { PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
 import { ProjectUpdateStatusSelect } from './ProjectUpdateStatusSelect';
-
-type ProjectUpdatesUnbuiltAction = 'update_status';
 
 const PROJECT_UPDATE_CHARACTER_LIMIT = 480;
 
@@ -22,19 +22,19 @@ export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
     {
       id: CURRENT_STATUS_OPTION,
       label: t('updates.statusStayOption', {
-        phase: t('page.statusNotStarted'),
+        phase: t(PROJECT_STATUS_LABEL_KEYS.notStarted),
       }),
     },
     {
       id: 'in-progress',
       label: t('updates.statusMoveOption', {
-        phase: t('page.statusInProgress'),
+        phase: t(PROJECT_STATUS_LABEL_KEYS.inProgress),
       }),
     },
     {
       id: 'complete',
       label: t('updates.statusMoveOption', {
-        phase: t('page.statusComplete'),
+        phase: t(PROJECT_STATUS_LABEL_KEYS.complete),
       }),
     },
     { id: 'hold', label: t('updates.statusHoldOption') },
@@ -67,12 +67,4 @@ export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
       }
     />
   );
-};
-
-const useNotBuiltYet = () => {
-  const t = useTranslations('projects');
-
-  return (_action: ProjectUpdatesUnbuiltAction) => {
-    toast(t('notBuiltYet'));
-  };
 };

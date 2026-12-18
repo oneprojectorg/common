@@ -14,6 +14,7 @@ export type NotBuiltYetAction =
   | 'page_cover_remove'
   | 'page_visibility'
   | 'page_archive'
+  | 'update_status'
   | 'wizard_source_proposal'
   | 'wizard_stewards_add'
   | 'wizard_visibility'
