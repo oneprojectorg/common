@@ -1,7 +1,7 @@
 import { createDecisionRole, setProcessVisibility } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import { ProcessStatus, objectsInStorage, profiles } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -61,6 +61,14 @@ async function createAnonymousReviewer(
     instanceProfileIds: [decisionProfileId],
     roleIds: { [decisionProfileId]: reviewerRole.id },
   });
+  const [avatar] = await db
+    .insert(objectsInStorage)
+    .values({ bucketId: 'assets', name: `anonymous-reviewer/${taskId}` })
+    .returning();
+  await db
+    .update(profiles)
+    .set({ avatarImageId: avatar!.id })
+    .where(eq(profiles.id, reviewer.profileId));
   await setProcessVisibility({
     user: reviewer.user,
     input: { processInstanceId, isAnonymous: true },
@@ -142,6 +150,7 @@ describe.concurrent('reviewer screens for an anonymous reviewer', () => {
     expect(JSON.stringify(picker)).not.toContain(reviewer.profileId);
     expect(picker.items.find((row) => row.id === shown.id)).toMatchObject({
       name: '',
+      avatarImageId: null,
       contact: null,
       participantNumber: shown.participantNumber,
     });
@@ -213,7 +222,7 @@ describe.concurrent('reviewer screens for an anonymous reviewer', () => {
         ?.reviewers[0],
     ).toMatchObject({
       reviewerProfileId: shown.id,
-      profile: { id: shown.id, name: '' },
+      profile: { id: shown.id, name: '', avatarImageId: null },
     });
 
     await expect(
