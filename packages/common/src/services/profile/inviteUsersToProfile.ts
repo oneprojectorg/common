@@ -462,17 +462,23 @@ export const createProfileInvites = async ({
       allowListEmailsSet.add(email);
     }
 
+    const forExistingMember = Boolean(
+      existingUser && existingProfileUserAuthIds.has(existingUser.authUserId),
+    );
     preparedInvites.push({
       email,
       ...(invitation.roleId === undefined
         ? {
             accessRoleId: null,
-            metadata: { permissions: invitation.permissions },
+            metadata: {
+              permissions: invitation.permissions,
+              ...(forExistingMember ? { forExistingMember } : {}),
+            },
             grantsDecisionAdmin: hasAdminBit(invitation.permissions.decisions),
           }
         : {
             accessRoleId: invitation.roleId,
-            metadata: null,
+            metadata: forExistingMember ? { forExistingMember } : null,
             grantsDecisionAdmin: adminRoleIds.has(invitation.roleId),
           }),
       inviteeProfileId: existingUser?.profileId ?? undefined,
