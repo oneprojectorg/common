@@ -17,7 +17,10 @@ import {
 import { CommonError } from '../../utils/error';
 import { type Paginated } from '../../utils/pagination';
 import { assertProfile, assertProfileAdmin } from '../assert';
-import type { ProfileUserWithRelations } from './getProfileUserWithRelations';
+import {
+  type ProfileUserWithRelations,
+  toProfileUserWithRelations,
+} from './getProfileUserWithRelations';
 import {
   type MemberWithPseudonym,
   applyMemberPseudonyms,
@@ -201,18 +204,7 @@ export const listProfileUsers = async ({
 
   // Transform results
   const members: ProfileUserWithRelations[] = resultItems.map(
-    ({ sortKey: _sortKey, ...result }) => {
-      const { serviceUser, roles, ...baseProfileUser } = result;
-      const userProfile = serviceUser?.profile;
-
-      return {
-        ...baseProfileUser,
-        name: userProfile?.name || baseProfileUser.name,
-        about: userProfile?.bio || baseProfileUser.about,
-        profile: userProfile ?? null,
-        roles: roles.map((roleJunction) => roleJunction.accessRole),
-      };
-    },
+    ({ sortKey: _sortKey, ...result }) => toProfileUserWithRelations(result),
   );
 
   const items = await applyMemberPseudonyms(members);
