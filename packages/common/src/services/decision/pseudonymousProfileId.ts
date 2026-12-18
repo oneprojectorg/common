@@ -26,6 +26,7 @@ const REDACTED_PROFILE_FIELDS = {
   email: null,
   website: null,
   avatarImage: null,
+  avatarImageId: null,
   headerImage: null,
   individual: null,
 } as const;
