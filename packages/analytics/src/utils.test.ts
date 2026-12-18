@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   flushAnalytics,
   trackImageUpload,
+  trackProcessVisibilityChanged,
   trackRelationshipAdded,
   trackUserPost,
 } from './utils';
@@ -22,6 +23,26 @@ vi.mock('./client', () => ({
 }));
 
 const lastEvent = () => capture.mock.calls.at(-1)?.[0];
+
+describe('trackProcessVisibilityChanged', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it('reports the process and whether the person is anonymous', async () => {
+    await trackProcessVisibilityChanged({
+      userId: 'user-1',
+      processInstanceId: 'instance-1',
+      isAnonymous: true,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      distinctId: 'user-1',
+      event: 'process_visibility_changed',
+      properties: { is_anonymous: true },
+    });
+  });
+});
 
 describe('trackUserPost', () => {
   afterEach(() => {

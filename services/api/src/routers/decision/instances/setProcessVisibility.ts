@@ -1,7 +1,9 @@
 import { Channels, setProcessVisibility } from '@op/common';
+import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
+import { trackProcessVisibilityChanged } from '../../../utils/analytics';
 
 export const setProcessVisibilityRouter = router({
   setProcessVisibility: authenticatedConfirmedProcedure({
@@ -28,6 +30,13 @@ export const setProcessVisibilityRouter = router({
       ctx.registerMutationChannels([
         Channels.decisionInstance(input.processInstanceId),
       ]);
+      waitUntil(
+        trackProcessVisibilityChanged({
+          ctx,
+          processInstanceId: input.processInstanceId,
+          isAnonymous: visibility.isAnonymous,
+        }),
+      );
 
       return visibility;
     }),
