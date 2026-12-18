@@ -140,6 +140,30 @@ export const setProcessVisibility = async ({
   return visibility;
 };
 
+export const ensureVisitorPseudonym = async ({
+  instance,
+  user,
+  db = defaultDb,
+}: {
+  instance: { id: string; profileId: string | null; instanceData: unknown };
+  user: Pick<User, 'id' | 'is_anonymous'>;
+  db?: DbClient;
+}): Promise<void> => {
+  if (
+    !user.is_anonymous ||
+    !instance.profileId ||
+    !allowsAnonymousParticipation(instance.instanceData)
+  ) {
+    return;
+  }
+  await assignPseudonym({
+    db,
+    profileId: instance.profileId,
+    authUserId: user.id,
+  });
+  await invalidateDecisionInstance(instance.id);
+};
+
 const pairFilter = (profileId: string, authUserId: string) =>
   and(
     eq(processPseudonyms.profileId, profileId),
