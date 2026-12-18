@@ -33,6 +33,7 @@ function createIo(
 ) {
   const sends: boolean[] = [];
   const errors: unknown[] = [];
+  const reconcileErrors: unknown[] = [];
   const overlaps: string[] = [];
   const counts = { reconcile: 0 };
   let active: string | null = null;
@@ -63,9 +64,10 @@ function createIo(
         await (options.reconcile?.() ?? Promise.resolve());
       }),
     onError: (error) => errors.push(error),
+    onReconcileError: (error) => reconcileErrors.push(error),
   };
 
-  return { io, sends, errors, overlaps, counts };
+  return { io, sends, errors, reconcileErrors, overlaps, counts };
 }
 
 describe('requestRelationship', () => {
@@ -287,14 +289,15 @@ describe('requestRelationship', () => {
 
   it('keeps a reconcile failure out of the outcome', async () => {
     const boom = new Error('refetch failed');
-    const { io, errors } = createIo({
+    const { io, errors, reconcileErrors } = createIo({
       reconcile: () => Promise.reject(boom),
     });
 
     await expect(requestRelationship('refetch:likes', true, io)).resolves.toBe(
       'applied',
     );
-    expect(errors).toEqual([boom]);
+    expect(errors).toEqual([]);
+    expect(reconcileErrors).toEqual([boom]);
   });
 
   it('shares one drain between two mounts of the same proposal', async () => {

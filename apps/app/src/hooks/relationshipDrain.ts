@@ -23,6 +23,8 @@ export interface RelationshipDrainIo {
   /** Drop the optimistic state and refetch the truth. */
   reconcile: () => Promise<void>;
   onError: (error: unknown) => void;
+  /** The write landed but the refetch after it failed. */
+  onReconcileError: (error: unknown) => void;
 }
 
 export type RelationshipPressOutcome = 'applied' | 'superseded' | 'failed';
@@ -93,7 +95,7 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
     try {
       await state.io.reconcile();
     } catch (error) {
-      state.io.onError(error);
+      state.io.onReconcileError(error);
     } finally {
       const unappliedOutcome = succeeded ? 'superseded' : 'failed';
       for (const waiter of waiters) {
