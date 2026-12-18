@@ -2,7 +2,11 @@ import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProjectSideCard, ProjectSideSection } from './ProjectSideSection';
+import {
+  ProjectSideRow,
+  ProjectSideRowsCard,
+  ProjectSideSection,
+} from './ProjectSideSection';
 
 interface ProjectHistoryRow {
   id: string;
@@ -22,21 +26,19 @@ export const ProjectHistoryCard = ({
 
   return (
     <ProjectSideSection title={t('historyHeading')}>
-      <ProjectSideCard>
-        <ul className="flex flex-col gap-3">
-          {rows.map((row) => (
-            <li key={row.id} className="flex flex-col gap-0.5">
-              <p className="text-sm font-strong">{row.title}</p>
-              {row.detail ? (
-                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  {row.icon}
-                  {row.detail}
-                </p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </ProjectSideCard>
+      <ProjectSideRowsCard>
+        {rows.map((row) => (
+          <ProjectSideRow key={row.id} className="flex flex-col gap-1">
+            <p className="text-base">{row.title}</p>
+            {row.detail ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                {row.icon}
+                {row.detail}
+              </p>
+            ) : null}
+          </ProjectSideRow>
+        ))}
+      </ProjectSideRowsCard>
     </ProjectSideSection>
   );
 };

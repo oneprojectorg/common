@@ -1,4 +1,3 @@
-import { getPublicUrl } from '@/utils';
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { Header1 } from '@op/sense/Header';
 import { cn } from '@op/sense/lib/utils';
@@ -8,7 +7,7 @@ import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProfileColumn } from '@/components/Profile/ProfileContent';
+import { ProjectColumn } from './ProjectColumn';
 
 interface ProjectHeroMetaItem {
   key: string;
@@ -21,22 +20,24 @@ interface ProjectHeroMetaItem {
  */
 export const ProjectHero = ({
   project,
+  coverUrl,
   meta,
   actions,
 }: {
   project: ProjectWithAccess;
+  /** The public URL of the cover photo. Omit for the plain band. */
+  coverUrl?: string;
   /** The parts of the meta line, in order. */
   meta: Array<ProjectHeroMetaItem>;
   /** The buttons at the end of the band. */
   actions: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
-  const coverUrl = getPublicUrl(project.headerImage?.name);
 
   return (
     <section
       className={cn(
-        'relative isolate overflow-hidden',
+        'relative isolate overflow-hidden border-b',
         coverUrl ? 'bg-hero text-hero-foreground' : 'bg-muted text-foreground',
       )}
     >
@@ -59,26 +60,32 @@ export const ProjectHero = ({
         </>
       ) : null}
 
-      <ProfileColumn className="flex min-h-55 flex-col gap-4 pt-12 pb-7 md:flex-row md:justify-between">
-        <div className="flex min-w-0 grow flex-col justify-end gap-2">
-          <p className="flex items-center gap-1.5 text-sm">
+      <ProjectColumn className="relative flex min-h-55 flex-col items-start gap-6 pt-8 pb-6 sm:flex-row sm:items-stretch sm:justify-between sm:pt-12 sm:pb-7">
+        <div className="flex w-full min-w-0 grow flex-col justify-end gap-1.5 md:max-w-205">
+          <p className="flex items-center gap-2 text-sm">
             <LuFolder aria-hidden className="size-4" />
             {t('kindLabel')}
           </p>
           <Header1>{project.name}</Header1>
           {meta.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm">
               {meta.map((item, index) => (
                 <Fragment key={item.key}>
-                  {index > 0 ? <span aria-hidden>·</span> : null}
+                  {index > 0 ? (
+                    <span aria-hidden className="opacity-70">
+                      ·
+                    </span>
+                  ) : null}
                   {item.node}
                 </Fragment>
               ))}
             </div>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-start gap-2">{actions}</div>
-      </ProfileColumn>
+        <div className="flex shrink-0 items-start gap-2 md:absolute md:end-6 md:top-6">
+          {actions}
+        </div>
+      </ProjectColumn>
     </section>
   );
 };

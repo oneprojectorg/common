@@ -2787,6 +2787,8 @@
     "inProgressStatus": "En cours",
     "completeStatus": "Terminé",
     "droppedStatus": "Abandonné",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
     "list": {
       "yoursTab": "Vos projets",
       "followingTab": "Suivis",
@@ -2846,7 +2848,8 @@
       "historyHeading": "Historique",
       "historyCreatedTitle": "Créé",
       "historyFromScratchDetail": "{date} · Ne vient pas d’un processus de décision",
-      "historyNotFromProcess": "Ne vient pas d’un processus de décision"
+      "historyNotFromProcess": "Ne vient pas d’un processus de décision",
+      "followerViewerBadge": "Vous"
     }
   }
 }

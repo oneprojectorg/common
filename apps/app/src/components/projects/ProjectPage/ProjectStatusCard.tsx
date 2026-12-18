@@ -1,12 +1,11 @@
-import { formatDate } from '@/utils/formatting';
 import { StatusDot } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
-import { useLocale } from 'next-intl';
 import { LuCheck, LuClock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { useNotBuiltYet } from '../notBuiltYet';
+import { useProjectDates } from '../projectDates';
 import {
   PROJECT_STATUS_INTENTS,
   PROJECT_STATUS_LABEL_KEYS,
@@ -51,7 +50,7 @@ export const ProjectStatusCard = ({
 }) => {
   const t = useTranslations('projects.page');
   const tProjects = useTranslations('projects');
-  const locale = useLocale();
+  const { formatRelativeDate } = useProjectDates();
   const showNotBuiltYet = useNotBuiltYet();
 
   return (
@@ -68,18 +67,18 @@ export const ProjectStatusCard = ({
       }
     >
       <ProjectSideCard>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <StatusDot
               intent={PROJECT_STATUS_INTENTS[status]}
               size="md"
-              className="text-label"
+              className="text-base"
             >
               {tProjects(PROJECT_STATUS_LABEL_KEYS[status])}
             </StatusDot>
             {setAt ? (
               <span className="text-sm text-muted-foreground">
-                {formatDate(setAt, locale)}
+                {formatRelativeDate(setAt)}
               </span>
             ) : null}
           </div>
@@ -93,14 +92,17 @@ export const ProjectStatusCard = ({
           ) : null}
         </div>
 
-        <ol aria-label={t('phasesLabel')} className="flex flex-col gap-2">
+        <ol
+          aria-label={t('phasesLabel')}
+          className="flex flex-col border-t pt-4"
+        >
           {phases.map((phase) => (
-            <ProjectPhaseStep key={phase.id} phase={phase} locale={locale} />
+            <ProjectPhaseStep key={phase.id} phase={phase} />
           ))}
         </ol>
 
         {nextUpdate ? (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <p className="flex items-center gap-2 text-base text-muted-foreground">
             <LuClock aria-hidden className="size-4" />
             {nextUpdate}
           </p>
@@ -110,32 +112,28 @@ export const ProjectStatusCard = ({
   );
 };
 
-const ProjectPhaseStep = ({
-  phase,
-  locale,
-}: {
-  phase: ProjectPhase;
-  locale: string;
-}) => {
+const ProjectPhaseStep = ({ phase }: { phase: ProjectPhase }) => {
   const t = useTranslations('projects.page');
   const tProjects = useTranslations('projects');
+  const { formatDate } = useProjectDates();
   const isCurrent = phase.state === 'current';
 
   return (
     <li
       aria-current={isCurrent ? 'step' : undefined}
-      className="flex items-center gap-2 text-sm"
+      className="flex min-h-9 items-center gap-3 text-base"
     >
       <ProjectPhaseMark state={phase.state} />
       <span
         className={cn(
           'min-w-0 flex-1',
           phase.state === 'ahead' ? 'text-muted-foreground' : 'text-foreground',
+          isCurrent && 'font-strong',
         )}
       >
         {tProjects(PROJECT_STATUS_LABEL_KEYS[phase.id])}
         {isCurrent ? (
-          <span className="text-muted-foreground">
+          <span className="font-normal text-muted-foreground">
             {' · '}
             {t('phaseNow')}
           </span>
@@ -145,8 +143,8 @@ const ProjectPhaseStep = ({
         ) : null}
       </span>
       {phase.reachedAt && phase.state !== 'ahead' ? (
-        <span className="text-xs text-muted-foreground">
-          {formatDate(phase.reachedAt, locale)}
+        <span className="text-sm whitespace-nowrap text-muted-foreground">
+          {formatDate(phase.reachedAt)}
         </span>
       ) : null}
     </li>
@@ -158,9 +156,20 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
     return (
       <span
         aria-hidden
-        className="flex size-4 shrink-0 items-center justify-center rounded-full bg-success-muted text-success"
+        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
       >
-        <LuCheck className="size-3" />
+        <LuCheck className="size-3" strokeWidth={3} />
+      </span>
+    );
+  }
+
+  if (state === 'current') {
+    return (
+      <span
+        aria-hidden
+        className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary"
+      >
+        <span className="size-2.5 rounded-full bg-primary" />
       </span>
     );
   }
@@ -168,10 +177,7 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
   return (
     <span
       aria-hidden
-      className={cn(
-        'size-4 shrink-0 rounded-full',
-        state === 'current' ? 'bg-foreground' : 'border border-border',
-      )}
+      className="size-5 shrink-0 rounded-full border-2 border-input"
     />
   );
 };

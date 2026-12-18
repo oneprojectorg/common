@@ -4,6 +4,7 @@ import { ProfileRelationshipType } from '@op/api/encoders';
 import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
+import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -14,16 +15,23 @@ import { useTranslations } from '@/lib/i18n';
  */
 export const ProjectFollowerCount = ({
   profileId,
+  hasCover,
   onSelect,
 }: {
   profileId: string;
+  /** The band shows a cover photo, so the underline takes its on-photo color. */
+  hasCover: boolean;
   onSelect: () => void;
 }) => (
   <span aria-live="polite">
     <ProjectFollowerCountBoundary
       fallback={<Skeleton className="inline-block h-4 w-20" />}
     >
-      <ProjectFollowerCountSuspense profileId={profileId} onSelect={onSelect} />
+      <ProjectFollowerCountSuspense
+        profileId={profileId}
+        hasCover={hasCover}
+        onSelect={onSelect}
+      />
     </ProjectFollowerCountBoundary>
   </span>
 );
@@ -70,9 +78,11 @@ const ProjectFollowerCountBoundary = ({
 
 const ProjectFollowerCountSuspense = ({
   profileId,
+  hasCover,
   onSelect,
 }: {
   profileId: string;
+  hasCover: boolean;
   onSelect: () => void;
 }) => {
   const t = useTranslations('projects.page');
@@ -81,7 +91,10 @@ const ProjectFollowerCountSuspense = ({
   return (
     <Button
       variant="bare"
-      className="underline underline-offset-4"
+      className={cn(
+        'underline underline-offset-3',
+        hasCover ? 'decoration-hero-foreground/60' : 'decoration-input',
+      )}
       onClick={onSelect}
     >
       {t('followerCount', { count: followers.length })}

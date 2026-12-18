@@ -34,7 +34,7 @@ export const ProjectMoreMenu = ({
     try {
       await navigator.clipboard.writeText(url.toString());
       trackProjectLinkCopied({ projectId: project.id });
-      toast.success(t('linkCopied'));
+      toast(t('linkCopied'));
     } catch (error) {
       logger.warn('Project link copy failed', { error, projectId: project.id });
       toast.error(t('linkCopyFailed'));
@@ -55,7 +55,7 @@ export const ProjectMoreMenu = ({
       >
         <LuEllipsis aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuItem onClick={handleCopyLink}>
           <LuLink aria-hidden />
           {t('copyLinkAction')}

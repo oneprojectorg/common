@@ -1,6 +1,7 @@
 import { Button } from '@op/sense/Button';
 import { Card, CardContent } from '@op/sense/Card';
 import { Header2, Header3 } from '@op/sense/Header';
+import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, useId } from 'react';
 
 /** One titled section of the project page's side column. */
@@ -17,7 +18,7 @@ export const ProjectSideSection = ({
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex min-h-8 items-center justify-between gap-2">
         <Header2 id={headingId} className="text-title font-normal">
           {title}
@@ -37,7 +38,7 @@ export const ProjectSideGroup = ({
   label: string;
   children: ReactNode;
 }) => (
-  <div className="flex flex-col gap-1">
+  <div className="flex flex-col gap-2">
     <Header3 className="font-sans text-base font-strong">{label}</Header3>
     {children}
   </div>
@@ -50,6 +51,31 @@ export const ProjectSideCard = ({ children }: { children: ReactNode }) => (
   </Card>
 );
 
+/**
+ * A side section card that is a list of rows, such as History or Stewards:
+ * each row 16px top and bottom, with a hairline between rows.
+ */
+export const ProjectSideRowsCard = ({ children }: { children: ReactNode }) => (
+  <Card className="gap-0 py-0">
+    <CardContent className="px-6">
+      <ul className="flex flex-col">{children}</ul>
+    </CardContent>
+  </Card>
+);
+
+/** One row of a `ProjectSideRowsCard`. */
+export const ProjectSideRow = ({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) => (
+  <li className={cn('border-t py-4 first:border-t-0', className)}>
+    {children}
+  </li>
+);
+
 /** The link-style action at the end of a side section title row. */
 export const ProjectSideAction = ({
   icon,
@@ -60,7 +86,7 @@ export const ProjectSideAction = ({
   label: string;
   onClick: () => void;
 }) => (
-  <Button variant="link" size="sm" className="h-auto px-0" onClick={onClick}>
+  <Button variant="link" size="inline" className="gap-1.5" onClick={onClick}>
     {icon}
     {label}
   </Button>

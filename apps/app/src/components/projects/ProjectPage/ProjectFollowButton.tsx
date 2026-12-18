@@ -8,6 +8,7 @@ import {
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import { toast } from '@op/sense/Toast';
+import { cn } from '@op/sense/lib/utils';
 import { Suspense } from 'react';
 import { LuBell, LuCheck } from 'react-icons/lu';
 
@@ -21,8 +22,11 @@ import { PendingIcon } from './PendingIcon';
  */
 export const ProjectFollowButton = ({
   project,
+  hasCover,
 }: {
   project: ProjectWithAccess;
+  /** The band shows a cover photo, so the button needs its on-photo colors. */
+  hasCover: boolean;
 }) => {
   const tRoot = useTranslations();
   const { user } = useUser();
@@ -36,7 +40,11 @@ export const ProjectFollowButton = ({
     <APIErrorBoundary fallbacks={{ default: () => null }}>
       <Suspense
         fallback={
-          <Button variant="outline" disabled>
+          <Button
+            variant="outline"
+            disabled
+            className={cn(hasCover && ON_COVER_OUTLINE)}
+          >
             <LuBell aria-hidden data-icon="inline-start" />
             {tRoot('Follow')}
           </Button>
@@ -45,18 +53,25 @@ export const ProjectFollowButton = ({
         <ProjectFollowButtonSuspense
           project={project}
           currentProfileId={currentProfileId}
+          hasCover={hasCover}
         />
       </Suspense>
     </APIErrorBoundary>
   );
 };
 
+const ON_COVER_OUTLINE = 'border-background';
+const ON_COVER_FOLLOWING =
+  'border border-hero-foreground/50 bg-hero-foreground/20 text-hero-foreground hover:bg-hero-foreground/30 active:bg-hero-foreground/30 aria-expanded:bg-hero-foreground/20 aria-expanded:text-hero-foreground';
+
 const ProjectFollowButtonSuspense = ({
   project,
   currentProfileId,
+  hasCover,
 }: {
   project: ProjectWithAccess;
   currentProfileId: string;
+  hasCover: boolean;
 }) => {
   const t = useTranslations('projects.page');
   const tRoot = useTranslations();
@@ -83,7 +98,7 @@ const ProjectFollowButtonSuspense = ({
 
   const follow = trpc.profile.addRelationship.useMutation({
     onSuccess: async () => {
-      toast.success(t('followSuccess'), {
+      toast(t('followSuccess'), {
         description: t('followSuccessDescription'),
       });
       await refreshFollowers();
@@ -122,6 +137,9 @@ const ProjectFollowButtonSuspense = ({
   return (
     <Button
       variant={isFollowing ? 'secondary' : 'outline'}
+      className={cn(
+        hasCover && (isFollowing ? ON_COVER_FOLLOWING : ON_COVER_OUTLINE),
+      )}
       aria-busy={isPending || undefined}
       onClick={handleFollowToggle}
     >

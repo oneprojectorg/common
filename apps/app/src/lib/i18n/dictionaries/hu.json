@@ -2787,6 +2787,8 @@
     "inProgressStatus": "Folyamatban",
     "completeStatus": "Befejezve",
     "droppedStatus": "Elvetve",
+    "today": "Ma",
+    "yesterday": "Tegnap",
     "list": {
       "yoursTab": "Saját projektek",
       "followingTab": "Követett",
@@ -2846,7 +2848,8 @@
       "historyHeading": "Előzmények",
       "historyCreatedTitle": "Létrehozva",
       "historyFromScratchDetail": "{date} · Nem döntési folyamatból származik",
-      "historyNotFromProcess": "Nem döntési folyamatból származik"
+      "historyNotFromProcess": "Nem döntési folyamatból származik",
+      "followerViewerBadge": "Te"
     }
   }
 }

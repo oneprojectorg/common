@@ -1,4 +1,3 @@
-import { Badge } from '@op/sense/Badge';
 import { LuGlobe, LuLock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -15,18 +14,18 @@ export const ProjectVisibilityTag = ({
   const t = useTranslations('projects.page');
 
   return (
-    <Badge variant="outline" size="md">
+    <span className="inline-flex items-center gap-1.5">
       {visibility === 'public' ? (
         <>
-          <LuGlobe aria-hidden data-icon="inline-start" />
+          <LuGlobe aria-hidden className="size-4" />
           {t('visibilityPublic')}
         </>
       ) : (
         <>
-          <LuLock aria-hidden data-icon="inline-start" />
+          <LuLock aria-hidden className="size-4" />
           {t('visibilityPrivate')}
         </>
       )}
-    </Badge>
+    </span>
   );
 };

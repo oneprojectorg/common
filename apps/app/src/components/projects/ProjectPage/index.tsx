@@ -1,27 +1,26 @@
 'use client';
 
+import { getPublicUrl } from '@/utils';
 import { ResourceErrorBoundary } from '@/utils/ResourceErrorBoundary';
-import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { useLocale } from 'next-intl';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { Suspense, useId } from 'react';
 import { LuFolder, LuMapPin } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ProfileColumn } from '@/components/Profile/ProfileContent';
-import { ProfileFollowers } from '@/components/screens/ProfileFollowers';
-
+import { useProjectDates } from '../projectDates';
 import { ProjectAboutCard } from './ProjectAboutCard';
+import { ProjectColumn } from './ProjectColumn';
 import { ProjectFollowButton } from './ProjectFollowButton';
 import {
   ProjectFollowerCount,
   ProjectFollowerCountBadge,
 } from './ProjectFollowerCount';
+import { ProjectFollowersList } from './ProjectFollowersList';
 import { ProjectHero } from './ProjectHero';
 import { ProjectHistoryCard } from './ProjectHistoryCard';
 import { ProjectLocationCard } from './ProjectLocationCard';
@@ -61,6 +60,8 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
 
   const canUpdate = project.access.update;
   const address = project.location?.address;
+  const coverUrl = getPublicUrl(project.headerImage?.name);
+  const hasCover = Boolean(coverUrl);
 
   const meta = [
     {
@@ -73,6 +74,7 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
       node: (
         <ProjectFollowerCount
           profileId={project.profileId}
+          hasCover={hasCover}
           onSelect={() => setTab('followers')}
         />
       ),
@@ -86,7 +88,7 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
     {
       key: 'place',
       node: (
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-1.5">
           <LuMapPin aria-hidden className="size-4" />
           <bdi>{address}</bdi>
         </span>
@@ -105,16 +107,19 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
     <div data-layout="full-bleed" className="flex w-full flex-col">
       <ProjectHero
         project={project}
+        coverUrl={coverUrl}
         meta={meta}
         actions={
           <>
-            {canUpdate ? null : <ProjectFollowButton project={project} />}
+            {canUpdate ? null : (
+              <ProjectFollowButton project={project} hasCover={hasCover} />
+            )}
             <ProjectMoreMenu project={project} />
           </>
         }
       />
-      <Tabs value={tab} onValueChange={handleTabChange}>
-        <ProfileColumn className="mt-8">
+      <Tabs value={tab} onValueChange={handleTabChange} className="gap-0">
+        <ProjectColumn className="mt-8">
           <div className="border-b">
             <TabsList variant="line">
               <TabsTrigger value={'overview' satisfies ProjectTab}>
@@ -126,18 +131,15 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
               </TabsTrigger>
             </TabsList>
           </div>
-        </ProfileColumn>
-        <ProfileColumn className="pt-8 pb-12">
+        </ProjectColumn>
+        <ProjectColumn className="pt-8 pb-16">
           <TabsContent value={'overview' satisfies ProjectTab}>
             <ProjectOverview project={project} />
           </TabsContent>
           <TabsContent value={'followers' satisfies ProjectTab}>
-            <p className="text-sm text-muted-foreground">
-              {t('followersNote')}
-            </p>
-            <ProfileFollowers profileId={project.profileId} />
+            <ProjectFollowersList profileId={project.profileId} />
           </TabsContent>
-        </ProfileColumn>
+        </ProjectColumn>
       </Tabs>
     </div>
   );
@@ -145,15 +147,13 @@ const ProjectPageSuspense = ({ slug }: { slug: string }) => {
 
 const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
   const t = useTranslations('projects.page');
-  const locale = useLocale();
+  const { formatDate } = useProjectDates();
   const updatesHeadingId = useId();
   const canUpdate = project.access.update;
   const createdAt = project.createdAt ?? undefined;
 
   const historyRows = getProjectHistoryEntries(project).map((entry) => {
-    const date = entry.createdAt
-      ? formatDate(entry.createdAt, locale)
-      : undefined;
+    const date = entry.createdAt ? formatDate(entry.createdAt) : undefined;
     let detail = date;
     if (entry.isFromScratch) {
       detail = date
@@ -170,7 +170,7 @@ const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
   });
 
   return (
-    <div className="flex flex-col gap-12 lg:flex-row lg:items-start">
+    <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-8 xl:gap-12">
       <section
         aria-labelledby={updatesHeadingId}
         className="flex min-w-0 flex-1 flex-col gap-4"
@@ -181,10 +181,9 @@ const ProjectOverview = ({ project }: { project: ProjectWithAccess }) => {
         <ProjectUpdates profileId={project.profileId} canPost={canUpdate} />
       </section>
 
-      <aside className="flex flex-col gap-10 lg:w-104 lg:shrink-0">
+      <aside className="flex flex-col gap-10 lg:w-80 lg:shrink-0 xl:w-104">
         <ProjectStatusCard
           status="notStarted"
-          setAt={createdAt}
           phases={[
             { id: 'notStarted', state: 'current', reachedAt: createdAt },
             { id: 'inProgress', state: 'ahead' },

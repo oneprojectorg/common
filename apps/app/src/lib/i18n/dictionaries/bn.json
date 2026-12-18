@@ -2787,6 +2787,8 @@
     "inProgressStatus": "চলছে",
     "completeStatus": "সম্পন্ন",
     "droppedStatus": "বাদ দেওয়া হয়েছে",
+    "today": "আজ",
+    "yesterday": "গতকাল",
     "list": {
       "yoursTab": "আপনার প্রকল্পসমূহ",
       "followingTab": "অনুসরণ করছেন",
@@ -2846,7 +2848,8 @@
       "historyHeading": "ইতিহাস",
       "historyCreatedTitle": "তৈরি হয়েছে",
       "historyFromScratchDetail": "{date} · কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
-      "historyNotFromProcess": "কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়"
+      "historyNotFromProcess": "কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
+      "followerViewerBadge": "আপনি"
     }
   }
 }

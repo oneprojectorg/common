@@ -51,7 +51,7 @@ export const ProjectAboutCard = ({
     <ProjectSideSection title={t('aboutHeading')}>
       <ProjectSideCard>
         {hasContent ? null : (
-          <p className="text-sm text-muted-foreground">{t('aboutEmpty')}</p>
+          <p className="text-base text-muted-foreground">{t('aboutEmpty')}</p>
         )}
         {trimmedDescription ? (
           <ProjectSideGroup label={tRoot('Description')}>
@@ -60,7 +60,7 @@ export const ProjectAboutCard = ({
         ) : null}
         {amount !== undefined ? (
           <ProjectSideGroup label={tRoot('Amount')}>
-            <p className="text-sm">{amount}</p>
+            <p className="text-base">{amount}</p>
           </ProjectSideGroup>
         ) : null}
         {categories.length > 0 ? (
@@ -78,13 +78,13 @@ export const ProjectAboutCard = ({
         ) : null}
         {websiteUrl && website ? (
           <ProjectSideGroup label={t('linkLabel')}>
-            <p className="flex items-start gap-2 text-sm">
-              <LuLink aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <p className="flex min-h-8 items-center gap-2.5 text-base">
+              <LuLink aria-hidden className="size-5 shrink-0 text-primary" />
               <a
                 href={websiteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-w-0 break-all text-primary underline underline-offset-4"
+                className="min-w-0 break-all text-primary no-underline hover:underline"
               >
                 <bdi>{website}</bdi>
               </a>
@@ -126,7 +126,7 @@ const ProjectDescription = ({ text }: { text: string }) => {
         id={descriptionId}
         dir="auto"
         className={cn(
-          'w-full text-sm whitespace-pre-line ltr:text-left rtl:text-right',
+          'w-full text-base whitespace-pre-line ltr:text-left rtl:text-right',
           !isExpanded && 'line-clamp-6',
         )}
       >
@@ -135,8 +135,7 @@ const ProjectDescription = ({ text }: { text: string }) => {
       {isOverflowing || isExpanded ? (
         <Button
           variant="link"
-          size="sm"
-          className="h-auto px-0"
+          size="inline"
           aria-expanded={isExpanded}
           aria-controls={descriptionId}
           onClick={() => setIsExpanded((expanded) => !expanded)}

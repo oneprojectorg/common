@@ -2787,6 +2787,8 @@
     "inProgressStatus": "Socda",
     "completeStatus": "Dhammaystiran",
     "droppedStatus": "La joojiyay",
+    "today": "Maanta",
+    "yesterday": "Shalay",
     "list": {
       "yoursTab": "Mashaariicdaada",
       "followingTab": "La socdo",
@@ -2846,7 +2848,8 @@
       "historyHeading": "Taariikh",
       "historyCreatedTitle": "La abuuray",
       "historyFromScratchDetail": "{date} · Kama iman hannaan go'aan",
-      "historyNotFromProcess": "Kama iman hannaan go'aan"
+      "historyNotFromProcess": "Kama iman hannaan go'aan",
+      "followerViewerBadge": "Adiga"
     }
   }
 }

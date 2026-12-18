@@ -7,6 +7,8 @@ import { useNotBuiltYet } from '../notBuiltYet';
 import {
   ProjectSideAction,
   ProjectSideCard,
+  ProjectSideRow,
+  ProjectSideRowsCard,
   ProjectSideSection,
 } from './ProjectSideSection';
 import { isStewardsSectionShown } from './projectPageSections';
@@ -57,28 +59,30 @@ export const ProjectStewardsCard = ({
         ) : null
       }
     >
-      <ProjectSideCard>
-        {isEmpty ? (
-          <p className="text-sm text-muted-foreground">{t('stewardsEmpty')}</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {stewards.map((steward) => (
-              <ProjectStewardRow
-                key={steward.id}
-                steward={steward}
-                detail={steward.description}
-              />
-            ))}
-            {visiblePending.map((steward) => (
-              <ProjectStewardRow
-                key={steward.id}
-                steward={steward}
-                detail={t('stewardPendingStatus')}
-              />
-            ))}
-          </ul>
-        )}
-      </ProjectSideCard>
+      {isEmpty ? (
+        <ProjectSideCard>
+          <p className="text-base text-muted-foreground">
+            {t('stewardsEmpty')}
+          </p>
+        </ProjectSideCard>
+      ) : (
+        <ProjectSideRowsCard>
+          {stewards.map((steward) => (
+            <ProjectStewardRow
+              key={steward.id}
+              steward={steward}
+              detail={steward.description}
+            />
+          ))}
+          {visiblePending.map((steward) => (
+            <ProjectStewardRow
+              key={steward.id}
+              steward={steward}
+              detail={t('stewardPendingStatus')}
+            />
+          ))}
+        </ProjectSideRowsCard>
+      )}
     </ProjectSideSection>
   );
 };
@@ -90,7 +94,7 @@ const ProjectStewardRow = ({
   steward: ProjectStewardOrganization;
   detail?: string;
 }) => (
-  <li className="flex items-center gap-3">
+  <ProjectSideRow className="flex items-center gap-3">
     <ProfileAvatar
       name={steward.name}
       src={steward.avatarUrl}
@@ -98,10 +102,7 @@ const ProjectStewardRow = ({
       size="lg"
     />
     <div className="flex min-w-0 flex-col">
-      <p
-        dir="auto"
-        className="truncate text-sm font-strong ltr:text-left rtl:text-right"
-      >
+      <p dir="auto" className="truncate text-base ltr:text-left rtl:text-right">
         {steward.name}
       </p>
       {detail ? (
@@ -113,5 +114,5 @@ const ProjectStewardRow = ({
         </p>
       ) : null}
     </div>
-  </li>
+  </ProjectSideRow>
 );

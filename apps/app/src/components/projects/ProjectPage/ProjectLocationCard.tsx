@@ -30,7 +30,9 @@ export const ProjectLocationCard = ({
         <ProjectLocationMap location={location} />
       ) : (
         <ProjectSideCard>
-          <p className="text-sm text-muted-foreground">{t('locationEmpty')}</p>
+          <p className="text-base text-muted-foreground">
+            {t('locationEmpty')}
+          </p>
         </ProjectSideCard>
       )}
     </ProjectSideSection>
@@ -56,8 +58,11 @@ const ProjectLocationMap = ({
         className="h-44 sm:h-44"
       />
       {location.address ? (
-        <p className="flex items-start gap-2 p-6 text-sm">
-          <LuMapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <p className="flex items-start gap-2 p-6 text-base">
+          <LuMapPin
+            aria-hidden
+            className="mt-1 size-4 shrink-0 text-muted-foreground"
+          />
           <bdi>{location.address}</bdi>
         </p>
       ) : null}

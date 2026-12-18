@@ -2787,6 +2787,8 @@
     "inProgressStatus": "قيد التنفيذ",
     "completeStatus": "مكتمل",
     "droppedStatus": "متوقف",
+    "today": "اليوم",
+    "yesterday": "أمس",
     "list": {
       "yoursTab": "مشاريعك",
       "followingTab": "المتابَعة",
@@ -2846,7 +2848,8 @@
       "historyHeading": "السجل",
       "historyCreatedTitle": "تم الإنشاء",
       "historyFromScratchDetail": "{date} · ليس من عملية قرار",
-      "historyNotFromProcess": "ليس من عملية قرار"
+      "historyNotFromProcess": "ليس من عملية قرار",
+      "followerViewerBadge": "أنت"
     }
   }
 }
