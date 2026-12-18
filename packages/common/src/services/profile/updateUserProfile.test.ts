@@ -1,4 +1,4 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import { TestProfileUserDataManager, asAuthUser } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
   EntityType,
@@ -9,19 +9,10 @@ import {
   taxonomyTerms,
   users,
 } from '@op/db/schema';
-import type { User } from '@op/supabase/lib';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { updateUserProfile } from './updateUserProfile';
-
-const asAuthUser = (authUserId: string): User => ({
-  id: authUserId,
-  app_metadata: {},
-  user_metadata: {},
-  aud: 'authenticated',
-  created_at: new Date().toISOString(),
-});
 
 const seedFocusAreaTerms = async ({
   testId,
@@ -220,5 +211,40 @@ describe.concurrent('updateUserProfile', () => {
     expect(terms.map((t) => t.taxonomyTermId).sort()).toEqual(
       [housing!.id, transit!.id].sort(),
     );
+  });
+  it('clears the focus areas and the pronouns when the update sends them empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { adminUsers } = await testData.createProfile({
+      type: EntityType.ORG,
+    });
+    const member = adminUsers[0]!;
+    const [housing] = await seedFocusAreaTerms({
+      testId: task.id,
+      labels: ['Housing'],
+      onTestFinished,
+    });
+    await updateUserProfile({
+      user: asAuthUser(member.authUserId),
+      input: { focusAreas: [housing!], pronouns: 'they/them' },
+    });
+
+    await updateUserProfile({
+      user: asAuthUser(member.authUserId),
+      input: { focusAreas: [], pronouns: '' },
+    });
+
+    const [individualRecord] = await db
+      .select()
+      .from(individuals)
+      .where(eq(individuals.profileId, member.userProfileId));
+    const terms = await db
+      .select({ taxonomyTermId: individualsTerms.taxonomyTermId })
+      .from(individualsTerms)
+      .where(eq(individualsTerms.individualId, individualRecord!.id));
+    expect(terms).toEqual([]);
+    expect(individualRecord?.pronouns).toBeNull();
   });
 });
