@@ -2276,6 +2276,7 @@
       "fieldRemoveChoice": "{number}. lehetőség eltávolítása",
       "fieldLocked": "Nem módosítható",
       "titleField": "Cím",
+      "titleFieldDefault": "{noun, select, idea {Az ötlet neve} letter {A szándéknyilatkozat neve} application {A pályázat neve} submission {A beadvány neve} other {A javaslat neve}}",
       "discardPhaseChangesTitle": "Elveti a módosításait?",
       "discardPhaseChangesDescription": "Ebben a szakaszban nem mentett módosítások vannak. Ha most kilép, elvesznek.",
       "phaseNameLabel": "Fázis neve",

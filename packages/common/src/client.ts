@@ -305,6 +305,7 @@ export {
   type PhaseKind,
   type ProcessType,
   createInstanceSchema,
+  proposalTitleLabelInputSchema,
 } from './services/decision/schemas/createInstance';
 export {
   getPresetRules,

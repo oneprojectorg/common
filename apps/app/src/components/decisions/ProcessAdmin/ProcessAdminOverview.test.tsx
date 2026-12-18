@@ -900,6 +900,7 @@ describe('ProcessAdminOverview', () => {
             advancement: { method: 'manual' },
           },
         },
+        proposalTitleLabel: 'Submission name',
       },
       { onSuccess: expect.any(Function) },
     );
