@@ -833,3 +833,37 @@ export async function trackProjectDeleted({
     profile_id: profileId,
   });
 }
+
+type ProjectFollowEventParams = {
+  userId: string;
+  projectId: string;
+  profileId: string;
+};
+
+/**
+ * Track when a user follows a project
+ */
+export async function trackProjectFollowed({
+  userId,
+  projectId,
+  profileId,
+}: ProjectFollowEventParams): Promise<void> {
+  await trackEventWithContext(userId, 'project_followed', {
+    project_id: projectId,
+    profile_id: profileId,
+  });
+}
+
+/**
+ * Track when a user stops following a project
+ */
+export async function trackProjectUnfollowed({
+  userId,
+  projectId,
+  profileId,
+}: ProjectFollowEventParams): Promise<void> {
+  await trackEventWithContext(userId, 'project_unfollowed', {
+    project_id: projectId,
+    profile_id: profileId,
+  });
+}

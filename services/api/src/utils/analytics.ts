@@ -9,6 +9,8 @@ import {
   trackProposalLiked as trackProposalLikedOriginal,
   trackProjectCreated as trackProjectCreatedOriginal,
   trackProjectDeleted as trackProjectDeletedOriginal,
+  trackProjectFollowed as trackProjectFollowedOriginal,
+  trackProjectUnfollowed as trackProjectUnfollowedOriginal,
   trackProjectUpdated as trackProjectUpdatedOriginal,
   trackProposalSubmitted as trackProposalSubmittedOriginal,
   trackRelationshipAccepted as trackRelationshipAcceptedOriginal,
@@ -235,3 +237,31 @@ export const trackProjectDeleted = ({
   profileId: string;
 }) =>
   trackProjectDeletedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+/**
+ * Track a project follow with automatic context injection
+ */
+export const trackProjectFollowed = ({
+  ctx,
+  projectId,
+  profileId,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+}) =>
+  trackProjectFollowedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+/**
+ * Track a project unfollow with automatic context injection
+ */
+export const trackProjectUnfollowed = ({
+  ctx,
+  projectId,
+  profileId,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+}) =>
+  trackProjectUnfollowedOriginal({ userId: ctx.user.id, projectId, profileId });

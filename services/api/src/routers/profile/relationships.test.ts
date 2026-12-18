@@ -1,9 +1,18 @@
 import {
+  TestProfileUserDataManager,
+  TestProjectsDataManager,
+} from '@op/common/testing';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
+import { EntityType } from '@op/db/schema';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
   accessTierGatingCell,
   describeAccessTierGating,
   expectFailsAccessTierGate,
   expectPassesAccessTierGate,
 } from '../../test/helpers/gating';
+import { createAuthenticatedCaller } from '../../test/supabase-utils';
 
 describeAccessTierGating('profile.addRelationship', {
   noJwt: accessTierGatingCell('rejects no-JWT caller', async ({ callers }) => {
@@ -153,4 +162,70 @@ describeAccessTierGating('profile.getRelationships', {
       );
     },
   ),
+});
+
+describe.concurrent('project follow analytics', () => {
+  it('sends project_followed and project_unfollowed for a project', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const [creator, follower] = await Promise.all([
+      testData.createUser(),
+      testData.createUser(),
+    ]);
+    const project = await testData.createProject({ user: creator });
+    const caller = await createAuthenticatedCaller(follower.email ?? '');
+    const target = {
+      targetProfileId: project.profileId,
+      relationshipType: 'following',
+    } as const;
+
+    await caller.profile.addRelationship(target);
+    await vi.waitFor(() =>
+      expect(mockCapture).toHaveBeenCalledWith({
+        distinctId: follower.id,
+        event: 'project_followed',
+        properties: { project_id: project.id, profile_id: project.profileId },
+      }),
+    );
+
+    await caller.profile.removeRelationship(target);
+    await vi.waitFor(() =>
+      expect(mockCapture).toHaveBeenCalledWith({
+        distinctId: follower.id,
+        event: 'project_unfollowed',
+        properties: { project_id: project.id, profile_id: project.profileId },
+      }),
+    );
+  });
+
+  it('sends no project event for an organization', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const projects = new TestProjectsDataManager(task.id, onTestFinished);
+    const profiles = new TestProfileUserDataManager(task.id, onTestFinished);
+    const [follower, { profile: organization }] = await Promise.all([
+      projects.createUser(),
+      profiles.createProfile({ type: EntityType.ORG }),
+    ]);
+    const caller = await createAuthenticatedCaller(follower.email ?? '');
+
+    await caller.profile.addRelationship({
+      targetProfileId: organization.id,
+      relationshipType: 'following',
+    });
+    await caller.profile.removeRelationship({
+      targetProfileId: organization.id,
+      relationshipType: 'following',
+    });
+
+    const projectEvents = mockCapture.mock.calls.filter(
+      ([event]) =>
+        event?.distinctId === follower.id &&
+        ['project_followed', 'project_unfollowed'].includes(event?.event),
+    );
+    expect(projectEvents).toEqual([]);
+  });
 });

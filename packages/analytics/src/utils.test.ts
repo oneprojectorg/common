@@ -5,6 +5,8 @@ import {
   trackImageUpload,
   trackProjectCreated,
   trackProjectDeleted,
+  trackProjectFollowed,
+  trackProjectUnfollowed,
   trackProjectUpdated,
   trackRelationshipAdded,
   trackUserPost,
@@ -243,6 +245,29 @@ describe('project events', () => {
       },
     });
     expect(lastEvent()?.properties.process_instance_id).toBeUndefined();
+  });
+
+  it('reports a followed and an unfollowed project with their ids', async () => {
+    const params = {
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+    };
+    const properties = { project_id: 'project-1', profile_id: 'profile-1' };
+
+    await trackProjectFollowed(params);
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_followed',
+      properties,
+    });
+
+    await trackProjectUnfollowed(params);
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_unfollowed',
+      properties,
+    });
   });
 
   it('reports a deleted project with its ids', async () => {
