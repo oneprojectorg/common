@@ -17,8 +17,6 @@ import {
   serializePendingEngagement,
 } from '@/components/decisions/pendingEngagement';
 
-export { canEngageWithProposals } from '@/utils/canEngageWithProposals';
-
 /** Like/follow state and handlers for a proposal's engagement controls. */
 export interface ProposalEngagement {
   isLiked: boolean;
@@ -93,7 +91,7 @@ export function useProposalEngagement({
           });
           return loaded.currentStateId ?? null;
         } catch (error) {
-          logger.warn('Join modal opened without a pending engagement', {
+          logger.error('Join modal opened without a pending engagement', {
             error,
           });
           return null;

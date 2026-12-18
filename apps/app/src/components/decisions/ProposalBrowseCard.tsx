@@ -1,6 +1,6 @@
 'use client';
 
-import { canEngageWithProposals } from '@/hooks/useProposalEngagement';
+import { canEngageWithProposals } from '@/utils/canEngageWithProposals';
 import { type DecisionAccess, ProposalStatus } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
 import { cn } from '@op/sense/lib/utils';
