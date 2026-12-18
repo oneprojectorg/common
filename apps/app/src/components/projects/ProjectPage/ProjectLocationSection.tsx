@@ -87,30 +87,15 @@ const ProjectLocationEditor = ({
   // The search is the first field, so it takes focus when the editor opens.
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>('search');
   const { location } = project;
-  const placeholder = t('locationSearchPlaceholder');
 
-  // LocationSearchField does not name its input: its aria-label stays on the
-  // Combobox root. Until it takes a label id and a placeholder, set them on
-  // the input here.
-  useEffect(() => {
-    const input = searchNode?.querySelector('input');
-    if (!input) {
-      return;
-    }
-
-    input.id = inputId;
-    input.placeholder = placeholder;
-    input.setAttribute('aria-labelledby', labelId);
-    input.setAttribute('aria-describedby', hintId);
-  }, [searchNode, inputId, labelId, hintId, placeholder]);
-
+  // `searchNode` changes when the search remounts, so the new input gets focus.
   useEffect(() => {
     if (focusTarget === 'remove') {
       removeButtonRef.current?.focus();
     } else if (focusTarget === 'search') {
-      searchNode?.querySelector('input')?.focus();
+      document.getElementById(inputId)?.focus();
     }
-  }, [focusTarget, searchNode]);
+  }, [focusTarget, searchNode, inputId]);
 
   const handleSelect = (nextLocation: LocationData) => {
     if (update.isPending) {
@@ -182,8 +167,7 @@ const ProjectLocationEditor = ({
           />
         ) : null}
 
-        {/* The key resets the search after each change of place, and the new
-            wrapper node lets the effect above name the new input. */}
+        {/* The key resets the search after each change of place. */}
         <div
           key={location?.placeId ?? 'none'}
           ref={setSearchNode}
@@ -193,6 +177,10 @@ const ProjectLocationEditor = ({
             {location ? t('locationChangeLabel') : t('locationSearchLabel')}
           </FieldLabel>
           <LocationSearchField
+            inputId={inputId}
+            labelId={labelId}
+            hintId={hintId}
+            placeholder={t('locationSearchPlaceholder')}
             onSelect={handleSelect}
             center={
               location ? { lng: location.lng, lat: location.lat } : undefined

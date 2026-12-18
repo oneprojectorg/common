@@ -7,8 +7,8 @@ import { LuArchive, LuTrash2 } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectRemoveItem } from './projectEdit';
-import { useNotBuiltYet } from './useNotBuiltYet';
 
 /**
  * The More menu item that removes the project. A project with updates offers

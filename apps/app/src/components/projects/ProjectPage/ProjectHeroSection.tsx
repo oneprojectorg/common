@@ -8,6 +8,7 @@ import { LuCheck, LuMapPin, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useNotBuiltYet } from '../notBuiltYet';
 import { PendingIcon } from './PendingIcon';
 import { PendingStatus } from './PendingStatus';
 import { ProjectCoverControl } from './ProjectCoverControl';
@@ -22,7 +23,6 @@ import { ProjectStewardsLine } from './ProjectStewardsLine';
 import { ProjectVisibilityTag } from './ProjectVisibilityTag';
 import { type ProjectEditProps, getRenamedName } from './projectEdit';
 import { useEditActionFocus } from './useEditActionFocus';
-import { useNotBuiltYet } from './useNotBuiltYet';
 import { useUpdateProject } from './useUpdateProject';
 
 /**

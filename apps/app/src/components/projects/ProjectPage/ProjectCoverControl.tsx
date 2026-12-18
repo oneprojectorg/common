@@ -13,9 +13,9 @@ import { LuChevronDown, LuImage, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useNotBuiltYet } from '../notBuiltYet';
 import { PendingIcon } from './PendingIcon';
 import { PendingStatus } from './PendingStatus';
-import { useNotBuiltYet } from './useNotBuiltYet';
 
 /**
  * Adds or changes the cover photo while the cover band is in edit mode.
