@@ -6,7 +6,11 @@ import { usePostHog } from 'posthog-js/react';
 import { useTranslations } from '@/lib/i18n';
 
 /** A Projects control that has no backend yet. Extend it as parts are added. */
-export type NotBuiltYetAction = 'list_tab_following' | 'list_status_filter';
+export type NotBuiltYetAction =
+  | 'list_tab_following'
+  | 'list_status_filter'
+  | 'page_set_cadence'
+  | 'page_stewards_edit';
 
 /**
  * Returns a function that shows the "Not built yet" toast and records which

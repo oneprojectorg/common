@@ -13,8 +13,8 @@ import { type ReactNode, Suspense } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
+import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { ProjectListItem } from './ProjectListItem';
-import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from './ProjectStatus';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
 import { ProjectsEmptyState } from './ProjectsEmptyState';
 import { YourProjectsEmptyState } from './YourProjectsEmptyState';
@@ -52,6 +52,7 @@ export const ProjectsList = () => (
 
 const ProjectsListTabs = () => {
   const t = useTranslations('projects.list');
+  const tProjects = useTranslations('projects');
   const utils = trpc.useUtils();
   const showNotBuiltYet = useNotBuiltYet();
   const [{ tab }, setSearchParams] = useQueryStates(projectsSearchParams);
@@ -60,7 +61,7 @@ const ProjectsListTabs = () => {
     { id: ALL_STATUSES, label: t('allStatusesOption') },
     ...PROJECT_STATUSES.map((status) => ({
       id: status,
-      label: t(PROJECT_STATUS_LABEL_KEYS[status]),
+      label: tProjects(PROJECT_STATUS_LABEL_KEYS[status]),
     })),
   ];
 

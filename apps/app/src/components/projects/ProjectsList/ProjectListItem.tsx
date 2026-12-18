@@ -8,7 +8,7 @@ import { Link, useTranslations } from '@/lib/i18n';
 
 import { PROJECTS_PATH } from '../paths';
 import { ProjectLastUpdated } from './ProjectLastUpdated';
-import { ProjectStatus } from './ProjectStatus';
+import { ProjectStatusLabel } from './ProjectStatusLabel';
 import { ProjectStewardsLine } from './ProjectStewardsLine';
 
 /** One project in the directory. The whole card links to the project page. */
@@ -37,7 +37,7 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
           ) : null}
         </div>
         <div className="flex shrink-0 flex-col gap-1 px-4 pt-2 pb-4 text-sm text-muted-foreground sm:items-end sm:py-6 sm:ps-0 sm:pe-6 sm:text-end">
-          <ProjectStatus status="notStarted" />
+          <ProjectStatusLabel status="notStarted" />
           <ProjectLastUpdated />
           {project.processInstanceId === null ? (
             <p>{t('notFromDecisionProcess')}</p>

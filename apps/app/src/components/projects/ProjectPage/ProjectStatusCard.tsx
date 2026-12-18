@@ -6,17 +6,17 @@ import { LuCheck, LuClock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useNotBuiltYet } from '../notBuiltYet';
+import {
+  PROJECT_STATUS_INTENTS,
+  PROJECT_STATUS_LABEL_KEYS,
+  type ProjectStatus,
+} from '../projectStatus';
 import {
   ProjectSideAction,
   ProjectSideCard,
   ProjectSideSection,
 } from './ProjectSideSection';
-import {
-  PROJECT_STATUS_INTENTS,
-  PROJECT_STATUS_LABEL_KEYS,
-  type ProjectStatus,
-} from './projectStatus';
-import { useNotBuiltYet } from './useNotBuiltYet';
 
 type ProjectPhaseState = 'done' | 'current' | 'ahead';
 
@@ -50,6 +50,7 @@ export const ProjectStatusCard = ({
   canSetCadence: boolean;
 }) => {
   const t = useTranslations('projects.page');
+  const tProjects = useTranslations('projects');
   const locale = useLocale();
   const showNotBuiltYet = useNotBuiltYet();
 
@@ -74,7 +75,7 @@ export const ProjectStatusCard = ({
               size="md"
               className="text-label"
             >
-              {t(PROJECT_STATUS_LABEL_KEYS[status])}
+              {tProjects(PROJECT_STATUS_LABEL_KEYS[status])}
             </StatusDot>
             {setAt ? (
               <span className="text-sm text-muted-foreground">
@@ -117,6 +118,7 @@ const ProjectPhaseStep = ({
   locale: string;
 }) => {
   const t = useTranslations('projects.page');
+  const tProjects = useTranslations('projects');
   const isCurrent = phase.state === 'current';
 
   return (
@@ -131,7 +133,7 @@ const ProjectPhaseStep = ({
           phase.state === 'ahead' ? 'text-muted-foreground' : 'text-foreground',
         )}
       >
-        {t(PROJECT_STATUS_LABEL_KEYS[phase.id])}
+        {tProjects(PROJECT_STATUS_LABEL_KEYS[phase.id])}
         {isCurrent ? (
           <span className="text-muted-foreground">
             {' · '}

@@ -3,13 +3,13 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useNotBuiltYet } from '../notBuiltYet';
 import {
   ProjectSideAction,
   ProjectSideCard,
   ProjectSideSection,
 } from './ProjectSideSection';
 import { isStewardsSectionShown } from './projectPageSections';
-import { useNotBuiltYet } from './useNotBuiltYet';
 
 interface ProjectStewardOrganization {
   id: string;

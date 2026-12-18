@@ -9,12 +9,12 @@ export const PROJECT_STATUSES = [
 
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
-/** Keys in the `projects.page` namespace. */
+/** Keys in the `projects` namespace. */
 export const PROJECT_STATUS_LABEL_KEYS = {
-  notStarted: 'statusNotStarted',
-  inProgress: 'statusInProgress',
-  complete: 'statusComplete',
-  dropped: 'statusDropped',
+  notStarted: 'notStartedStatus',
+  inProgress: 'inProgressStatus',
+  complete: 'completeStatus',
+  dropped: 'droppedStatus',
 } as const satisfies Record<ProjectStatus, string>;
 
 // Sense StatusDot has no hollow dot (not started) and no primary intent (in

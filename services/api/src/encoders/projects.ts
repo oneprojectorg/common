@@ -47,6 +47,8 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
 });
 
+export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
+
 export const deletedProjectEncoder = z.object({
   id: z.uuid(),
 });
