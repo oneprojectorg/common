@@ -181,19 +181,13 @@ export const decideResumeStep = ({
   if (!raw) {
     return strayProof && !isJoinEligible ? { type: 'clear' } : { type: 'idle' };
   }
-  if (!pending) {
-    return { type: 'clear' };
-  }
-  if (!hasProof) {
+  if (!pending || !hasProof) {
     return { type: 'clear' };
   }
   if (isJoinEligible) {
     return { type: 'wait' };
   }
-  if (!canInteract || !canEngage) {
-    return { type: 'fail' };
-  }
-  if (lookupFailed) {
+  if (!canInteract || !canEngage || lookupFailed) {
     return { type: 'fail' };
   }
   if (stateUnknown) {
@@ -201,4 +195,35 @@ export const decideResumeStep = ({
   }
   const already = pending.action === 'like' ? isLiked : isFollowed;
   return { type: 'apply', shouldWrite: !already };
+};
+
+export const runResumeStep = async ({
+  step,
+  write,
+  onApplied,
+  onFailed,
+}: {
+  step: { type: 'fail' } | { type: 'apply'; shouldWrite: boolean };
+  write: () => Promise<'applied' | 'superseded' | 'failed'>;
+  onApplied: () => void;
+  onFailed: () => void;
+}): Promise<void> => {
+  if (step.type === 'fail') {
+    onFailed();
+    return;
+  }
+  if (!step.shouldWrite) {
+    onApplied();
+    return;
+  }
+  try {
+    const outcome = await write();
+    if (outcome === 'applied') {
+      onApplied();
+    } else if (outcome === 'failed') {
+      onFailed();
+    }
+  } catch {
+    onFailed();
+  }
 };

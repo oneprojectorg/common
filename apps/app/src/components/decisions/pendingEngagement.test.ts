@@ -11,6 +11,7 @@ import {
   savePendingEngagementProof,
   serializePendingEngagement,
   withPendingEngagement,
+  runResumeStep,
 } from './pendingEngagement';
 
 const profileId = '92bac10d-d6a6-4907-91b8-2f6f2f961afc';
@@ -340,5 +341,58 @@ describe('decideResumeStep', () => {
       type: 'apply',
       shouldWrite: false,
     });
+  });
+});
+
+describe('runResumeStep', () => {
+  const run = (
+    step: Parameters<typeof runResumeStep>[0]['step'],
+    write: () => Promise<'applied' | 'superseded' | 'failed'>,
+  ) => {
+    const calls: string[] = [];
+    return runResumeStep({
+      step,
+      write: () => {
+        calls.push('write');
+        return write();
+      },
+      onApplied: () => calls.push('applied'),
+      onFailed: () => calls.push('failed'),
+    }).then(() => calls);
+  };
+
+  it('reports a failure without writing', async () => {
+    expect(await run({ type: 'fail' }, async () => 'applied')).toEqual([
+      'failed',
+    ]);
+  });
+
+  it('announces an action that already holds without writing it again', async () => {
+    expect(
+      await run({ type: 'apply', shouldWrite: false }, async () => 'applied'),
+    ).toEqual(['applied']);
+  });
+
+  it('announces a write that lands', async () => {
+    expect(
+      await run({ type: 'apply', shouldWrite: true }, async () => 'applied'),
+    ).toEqual(['write', 'applied']);
+  });
+
+  it('reports a write that fails or rejects', async () => {
+    expect(
+      await run({ type: 'apply', shouldWrite: true }, async () => 'failed'),
+    ).toEqual(['write', 'failed']);
+    expect(
+      await run({ type: 'apply', shouldWrite: true }, () =>
+        Promise.reject(new Error('down')),
+      ),
+    ).toEqual(['write', 'failed']);
+  });
+
+  it('stays quiet when a later press superseded the write', async () => {
+    expect(
+      await run({ type: 'apply', shouldWrite: true }, async () => 'superseded'),
+    ).toEqual(['write']);
   });
 });
