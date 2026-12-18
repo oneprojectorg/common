@@ -8,6 +8,7 @@ import {
   TEST_PERMISSION_BITS,
 } from '@op/common/testing/data';
 import { ProposalStatus } from '@op/db/schema';
+import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -305,10 +306,10 @@ test.describe('Join account flow (public decision header)', () => {
       new RegExp(`/proposal/${proposal.profileId}`),
       { timeout: 20000 },
     );
-    await expect(page.getByText('Your like was counted').first()).toBeVisible({
-      timeout: 15000,
-    });
+    const countedToasts = toasts(page, 'Your like was counted');
+    await expect(countedToasts).toHaveCount(1, { timeout: 15000 });
     await expect(like).toHaveAccessibleName('1 Like');
+    await expect(countedToasts).toHaveCount(1);
     await expect(page).not.toHaveURL(/resume=/);
 
     await page.reload({ waitUntil: 'networkidle' });
@@ -387,10 +388,10 @@ test.describe('Join account flow (public decision header)', () => {
       waitUntil: 'networkidle',
     });
 
-    await expect(page.getByText(/couldn.t be counted/).first()).toBeVisible({
+    await expect(toasts(page, /couldn.t be counted/)).toHaveCount(1, {
       timeout: 15000,
     });
-    await expect(page.getByText('Your like was counted')).not.toBeVisible();
+    await expect(toasts(page, 'Your like was counted')).toHaveCount(0);
     await expect(page).not.toHaveURL(/resume=/);
   });
 
@@ -461,10 +462,10 @@ test.describe('Join account flow (public decision header)', () => {
       waitUntil: 'networkidle',
     });
 
-    await expect(page.getByText(/couldn.t be counted/).first()).toBeVisible({
+    await expect(toasts(page, /couldn.t be counted/)).toHaveCount(1, {
       timeout: 15000,
     });
-    await expect(page.getByText('Your like was counted')).not.toBeVisible();
+    await expect(toasts(page, 'Your like was counted')).toHaveCount(0);
     await expect(page).not.toHaveURL(/resume=/);
   });
 
@@ -494,3 +495,7 @@ test.describe('Join account flow (public decision header)', () => {
     await expect(page.getByRole('button', { name: 'Join' })).not.toBeVisible();
   });
 });
+
+function toasts(page: Page, text: string | RegExp) {
+  return page.locator('[data-slot="toast"]').filter({ hasText: text });
+}
