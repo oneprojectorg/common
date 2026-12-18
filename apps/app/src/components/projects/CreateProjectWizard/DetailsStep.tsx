@@ -1,6 +1,11 @@
 'use client';
 
 import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_NAME_MAX_LENGTH,
+  PROJECT_WEBSITE_MAX_LENGTH,
+} from '@op/common/client';
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -23,13 +28,7 @@ import {
 } from './ProjectStewardsField';
 import { ProjectUpdateCadenceField } from './ProjectUpdateCadenceField';
 import { ProjectVisibilityField } from './ProjectVisibilityField';
-import {
-  type DetailsErrors,
-  PROJECT_DESCRIPTION_MAX_LENGTH,
-  PROJECT_NAME_MAX_LENGTH,
-  PROJECT_WEBSITE_MAX_LENGTH,
-  type ProjectDetails,
-} from './flow';
+import type { DetailsErrors, ProjectDetails } from './flow';
 
 export const NAME_INPUT_ID = 'project-name';
 export const WEBSITE_INPUT_ID = 'project-website';

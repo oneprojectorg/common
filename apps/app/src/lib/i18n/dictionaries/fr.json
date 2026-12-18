@@ -2898,6 +2898,7 @@
       "submitAction": "Créer le projet",
       "createdTitle": "Projet créé",
       "createdDescription": "La page indique qu’il ne vient pas d’un processus de décision.",
+      "coverNotSavedDescription": "La photo de couverture n’a pas été enregistrée. Vous pouvez l’ajouter sur la page du projet.",
       "createError": "Impossible de créer le projet. Réessayez."
     }
   }

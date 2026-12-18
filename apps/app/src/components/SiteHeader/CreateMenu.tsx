@@ -10,13 +10,14 @@ import {
 } from '@op/sense/DropdownMenu';
 import { usePostHog } from 'posthog-js/react';
 import { type ComponentType, useState } from 'react';
-import { LuBuilding, LuMessageCircle, LuPlus } from 'react-icons/lu';
+import { LuBuilding, LuFolder, LuMessageCircle, LuPlus } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
 import { CreateOrganizationModal } from '@/components/Profile/ProfileDetails/CreateOrganizationModal';
 import { WIZARD_PATH } from '@/components/decisions/CreateProcessWizard/entry';
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
+import { NEW_PROJECT_PATH } from '@/components/projects/paths';
 
 interface CreateMenuItem {
   /** Sent as the `item` property of `create_menu_item_selected`. */
@@ -51,6 +52,12 @@ export const CreateMenu = () => {
       icon: LuBuilding,
       label: t('Organization'),
       onSelect: () => setIsCreatingOrganization(true),
+    },
+    {
+      item: 'project',
+      icon: LuFolder,
+      label: t('projects.createMenuAction'),
+      onSelect: () => router.push(NEW_PROJECT_PATH),
     },
   ];
 

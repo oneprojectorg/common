@@ -2898,6 +2898,7 @@
       "submitAction": "Crear proyecto",
       "createdTitle": "Proyecto creado",
       "createdDescription": "La página dice que no surgió de un proceso de decisión.",
+      "coverNotSavedDescription": "La foto de portada no se guardó. Puedes añadirla en la página del proyecto.",
       "createError": "No se pudo crear el proyecto. Inténtalo de nuevo."
     }
   }

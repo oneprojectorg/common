@@ -2898,6 +2898,7 @@
       "submitAction": "Projekt létrehozása",
       "createdTitle": "Projekt létrehozva",
       "createdDescription": "Az oldalon az áll, hogy nem döntéshozatali folyamatból származik.",
+      "coverNotSavedDescription": "A borítóképet nem sikerült menteni. A projekt oldalán hozzáadhatod.",
       "createError": "A projektet nem sikerült létrehozni. Próbáld újra."
     }
   }

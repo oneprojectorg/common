@@ -2898,6 +2898,7 @@
       "submitAction": "Samee mashruuc",
       "createdTitle": "Mashruuca waa la sameeyay",
       "createdDescription": "Bogga wuxuu sheegayaa inaanu ka iman hawl go'aan qaadasho.",
+      "coverNotSavedDescription": "Sawirka daboolka lama kaydin. Waxaad ku dari kartaa bogga mashruuca.",
       "createError": "Mashruuca lama samayn karin. Mar kale isku day."
     }
   }

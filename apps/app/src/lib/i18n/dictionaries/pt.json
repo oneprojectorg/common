@@ -2898,6 +2898,7 @@
       "submitAction": "Criar projeto",
       "createdTitle": "Projeto criado",
       "createdDescription": "A página diz que ele não veio de um processo de decisão.",
+      "coverNotSavedDescription": "A foto de capa não foi salva. Você pode adicioná-la na página do projeto.",
       "createError": "Não foi possível criar o projeto. Tente novamente."
     }
   }

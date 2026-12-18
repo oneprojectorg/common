@@ -1,4 +1,4 @@
-import type { LocationData } from '@op/common/client';
+import { type LocationData, createProjectInputSchema } from '@op/common/client';
 
 export interface CreateProjectValues {
   name: string;
@@ -38,10 +38,6 @@ export interface DetailsErrors {
   name?: DetailsError;
   website?: DetailsError;
 }
-
-export const PROJECT_NAME_MAX_LENGTH = 256;
-export const PROJECT_WEBSITE_MAX_LENGTH = 255;
-export const PROJECT_DESCRIPTION_MAX_LENGTH = 2000;
 
 /** From scratch is two steps; the proposal path is not built yet. */
 export const TOTAL_STEPS = 2;
@@ -90,13 +86,16 @@ export function progressPercent(screen: WizardScreen): number {
 export function getDetailsErrors(details: ProjectDetails): DetailsErrors {
   const errors: DetailsErrors = {};
 
-  if (details.name.trim().length === 0) {
+  if (!createProjectInputSchema.shape.name.safeParse(details.name).success) {
     errors.name = 'nameRequired';
   }
 
   const website = details.website.trim();
 
-  if (website.length > 0 && !isWebAddress(website)) {
+  if (
+    website.length > 0 &&
+    !createProjectInputSchema.shape.website.safeParse(website).success
+  ) {
     errors.website = 'websiteInvalid';
   }
 
@@ -116,14 +115,4 @@ export function getCreateProjectValues(
     location: details.location ?? undefined,
     coverFile: details.coverFile ?? undefined,
   };
-}
-
-function isWebAddress(value: string): boolean {
-  try {
-    const url = new URL(value);
-
-    return url.protocol === 'https:' || url.protocol === 'http:';
-  } catch {
-    return false;
-  }
 }

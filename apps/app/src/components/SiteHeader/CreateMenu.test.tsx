@@ -84,6 +84,29 @@ describe('CreateMenu', () => {
     });
   });
 
+  it('opens the project wizard', async () => {
+    renderMenu();
+    await openMenu();
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Project' }),
+    );
+
+    expect(push).toHaveBeenCalledWith('/en/projects/new');
+    expect(capture).toHaveBeenCalledWith('create_menu_item_selected', {
+      item: 'project',
+    });
+  });
+
+  it('lists the items in order', async () => {
+    renderMenu();
+    await openMenu();
+    await screen.findByRole('menuitem', { name: 'Project' });
+
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent?.trim()),
+    ).toEqual(['Decision process', 'Organization', 'Project']);
+  });
+
   it('keeps its accessible name when icon-only on mobile', () => {
     viewport.isMobile = true;
 

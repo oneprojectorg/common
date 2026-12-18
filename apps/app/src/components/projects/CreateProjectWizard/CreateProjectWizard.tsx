@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@op/sense/Button';
+import { Header2 } from '@op/sense/Header';
 import { Progress } from '@op/sense/Progress';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { LuArrowLeft, LuArrowRight } from 'react-icons/lu';
@@ -144,9 +145,9 @@ export function CreateProjectWizard({
             </Button>
           ) : null}
         </div>
-        <p className="truncate text-center text-sm font-strong">
+        <Header2 className="truncate text-center text-label">
           {t('newProjectTitle')}
-        </p>
+        </Header2>
         <div className="flex justify-end">
           <Button
             variant="outline"
