@@ -63,7 +63,7 @@ export function RubricRatingSettings({
               />
             }
             label={t('rubricRatingRange', { max: option })}
-            className="bg-background px-3 py-1.5"
+            className="bg-background"
           />
         ))}
       </RadioGroup>
