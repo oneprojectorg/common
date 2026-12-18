@@ -18,6 +18,7 @@ import {
   hasPendingEngagementProof,
   hasStoredPendingEngagementProof,
   parsePendingEngagement,
+  runResumeStep,
 } from './pendingEngagement';
 
 export const ResumePendingEngagement = ({
@@ -78,40 +79,17 @@ export const ResumePendingEngagement = ({
       settle();
       return;
     }
-    const failureMessage =
-      pending.action === 'like'
-        ? t('resumeLikeFailed')
-        : t('resumeFollowFailed');
-    if (step.type === 'fail') {
-      toast.error(failureMessage);
-      settle();
-      return;
-    }
-    const announce = () => {
-      const message =
-        pending.action === 'like'
-          ? t('resumeLikeCounted')
-          : t('resumeFollowCounted');
-      toast.success(message);
-    };
-    if (!step.shouldWrite) {
-      announce();
-      settle();
-      return;
-    }
-    const write = pending.action === 'like' ? handleLike : handleFollow;
-    void write()
-      .then(
-        (outcome) => {
-          if (outcome === 'applied') {
-            announce();
-          } else if (outcome === 'failed') {
-            toast.error(failureMessage);
-          }
-        },
-        () => toast.error(failureMessage),
-      )
-      .finally(settle);
+    const isLike = pending.action === 'like';
+    void runResumeStep({
+      step,
+      write: isLike ? handleLike : handleFollow,
+      onApplied: () =>
+        toast.success(
+          isLike ? t('resumeLikeCounted') : t('resumeFollowCounted'),
+        ),
+      onFailed: () =>
+        toast.error(isLike ? t('resumeLikeFailed') : t('resumeFollowFailed')),
+    }).finally(settle);
   });
 
   return null;
