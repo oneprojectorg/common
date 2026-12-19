@@ -40,6 +40,7 @@ export const ProjectUpdateComposer = ({
   const getStatusLabel = (value: ProjectStatus) =>
     t(PROJECT_STATUS_LABEL_KEYS[value]);
 
+  const utils = trpc.useUtils();
   const setStatus = trpc.projects.setStatus.useMutation();
 
   const changeStatus = (change: {
@@ -49,12 +50,15 @@ export const ProjectUpdateComposer = ({
     setStatus.mutate(
       { projectId, ...change },
       {
-        onSuccess: (result) =>
+        onSuccess: (result) => {
+          void utils.projects.get.invalidate();
+          void utils.projects.listStatusUpdates.invalidate({ projectId });
           toast.success(t('updates.postedTitle'), {
             description: t('updates.postedMovedDescription', {
               phase: getStatusLabel(result.status),
             }),
-          }),
+          });
+        },
         onError: (error) => {
           logger.error('Project status change failed', { error, projectId });
           toast.error(t('updates.statusError'), {

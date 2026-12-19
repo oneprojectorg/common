@@ -35,7 +35,12 @@ const { mutate, setStatus, toast, useCreatePostMutation } = vi.hoisted(() => {
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({}),
+    useUtils: () => ({
+      projects: {
+        get: { invalidate: vi.fn() },
+        listStatusUpdates: { invalidate: vi.fn() },
+      },
+    }),
     organization: {
       createPost: { useMutation: () => ({ mutate, isPending: false }) },
     },
