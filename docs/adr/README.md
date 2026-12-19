@@ -92,3 +92,4 @@ what it decided.
 - [0025. Record external ballots as batches of numbered ballots](./0025-record-external-ballots-as-batches.md)
 - [0026. Link phases to form schemas through a join table](./0026-link-phases-to-form-schemas-through-a-join-table.md)
 - [0027. Let the members of a steward organization act on a profile it stewards](./0027-let-a-steward-organization-act-on-a-profile-it-stewards.md)
+- [0028. Keep a profile's status as the latest row of its status updates](./0028-keep-a-profile-status-as-the-latest-row-of-its-status-updates.md)
