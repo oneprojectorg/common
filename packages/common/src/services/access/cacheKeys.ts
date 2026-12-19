@@ -61,6 +61,14 @@ export const orgUserCacheKey = ({
  * entry never holds the public grant, so dropping the sentinel's entry
  * revokes public access for every caller.
  */
+export const mergedProfileUserCacheKey = ({
+  user,
+  profileId,
+}: {
+  user?: AccessUser;
+  profileId: string;
+}): [string, string] => [profileId, resolveAccessUserIds(user).join(':')];
+
 export const profilePublicAccessCacheKey = (profileId: string): [string] => [
   profileId,
 ];

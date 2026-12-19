@@ -18,6 +18,7 @@ import type { ProfileMinimal } from '../profile/schemas/profileMinimal';
 import type { ProfileUserBase } from '../profile/schemas/profileUser';
 import {
   type AccessUser,
+  mergedProfileUserCacheKey,
   orgUserCacheKey,
   profilePublicAccessCacheKey,
   profileUserCacheKey,
@@ -615,7 +616,15 @@ export const invalidateProfileUserAccessCache = async ({
             params: profilePublicAccessCacheKey(profileId),
           }),
         ]
-      : []),
+      : [
+          invalidate({
+            type: 'profileUser',
+            params: mergedProfileUserCacheKey({
+              user: { id: authUserId },
+              profileId,
+            }),
+          }),
+        ]),
     invalidate({
       type: 'user',
       params: [authUserId],
