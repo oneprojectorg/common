@@ -1,3 +1,4 @@
+import { invalidate } from '@op/cache';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import {
   EntityType,
@@ -33,11 +34,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
+import type { DecisionSchemaDefinition, FormJsonSchema } from '../../src';
 import {
-  type DecisionSchemaDefinition,
-  type FormJsonSchema,
-  invalidateProfileUserCacheForProfile,
-} from '../../src';
+  profilePublicAccessCacheKey,
+  profileUserCacheKey,
+} from '../../src/services/access/cacheKeys';
 import {
   addUserToOrganization,
   createOrganization,
@@ -702,7 +703,16 @@ export async function makeDecisionPublic(
     profileId,
   });
 
-  await invalidateProfileUserCacheForProfile(profileId);
+  await Promise.all([
+    invalidate({
+      type: 'profilePublicAccess',
+      params: profilePublicAccessCacheKey(profileId),
+    }),
+    invalidate({
+      type: 'profileUser',
+      params: profileUserCacheKey({ profileId }),
+    }),
+  ]);
 }
 
 /**
