@@ -133,10 +133,13 @@ const makePost = (commentCount: number): Post => ({
   parentPost: null,
 });
 
+let lastQueryClient: QueryClient | undefined;
+
 const renderReplies = (commentCount: number, canModerate = false) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
+  lastQueryClient = queryClient;
   const trpcClient = trpc.createClient({ links: [serverLink] });
 
   return render(
@@ -272,6 +275,13 @@ describe('ProjectUpdateReplies', () => {
 
   it("offers Delete on another person's reply to a viewer who may moderate, and removes the reply", async () => {
     renderReplies(2, true);
+    lastQueryClient?.setQueryData(
+      [
+        ['posts', 'listProfilePosts'],
+        { input: { profileId: 'p' }, type: 'infinite' },
+      ],
+      { pages: [], pageParams: [] },
+    );
 
     await userEvent.click(screen.getByRole('button', { name: '2 replies' }));
     await screen.findByText('Great news.');
@@ -288,6 +298,15 @@ describe('ProjectUpdateReplies', () => {
       expect(server.deletedInputs).toEqual([{ id: 'reply-2' }]),
     );
     expect(screen.queryByText('Can I help on Saturday?')).toBeNull();
+    // The feed holds the reply count, so it reads the update again.
+    await vi.waitFor(() =>
+      expect(
+        lastQueryClient
+          ?.getQueryCache()
+          .findAll({ queryKey: [['posts', 'listProfilePosts']] })
+          .map((query) => query.state.isInvalidated),
+      ).toEqual([true]),
+    );
   });
 
   it("offers Delete only on the viewer's own reply to a viewer who may not moderate", async () => {
