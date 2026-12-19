@@ -68,10 +68,7 @@ const renderDialog = () => {
   return { onOpenChange };
 };
 
-const getOptions = (
-  mutate: typeof createPost,
-  call = 0,
-): MutateOptions => {
+const getOptions = (mutate: typeof createPost, call = 0): MutateOptions => {
   const options = mutate.mock.calls[call]?.[1];
   if (!options) {
     throw new Error('The mutation was not called');
