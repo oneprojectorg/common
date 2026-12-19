@@ -55,7 +55,7 @@ export function ProjectStewardsField({
             title={steward.name}
             titleClassName="font-normal"
             description={t('stewardRoleDescription')}
-            descriptionClassName="mt-1.5 text-base text-foreground"
+            descriptionClassName="mt-1.5 text-base whitespace-normal text-foreground"
             className="min-w-0 flex-1"
           />
           {stewards.length > 1 ? (
