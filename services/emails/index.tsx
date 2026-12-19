@@ -215,6 +215,7 @@ export * from './emails/ReviewSubmittedEmail';
 export * from './emails/ReviewReminderEmail';
 export * from './emails/RevisionRequestedEmail';
 export * from './emails/DecisionUpdateNotificationEmail';
+export * from './emails/ProjectUpdateNotificationEmail';
 export * from './emails/ContentFlaggedEmail';
 export * from './emails/ProposalMergedEmail';
 export * from './emails/ProposalMergedIntoYoursEmail';

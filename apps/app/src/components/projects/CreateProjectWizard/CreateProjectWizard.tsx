@@ -1,0 +1,356 @@
+'use client';
+
+import { Button } from '@op/sense/Button';
+import { Progress } from '@op/sense/Progress';
+import { toast } from '@op/sense/Toast';
+import {
+  type KeyboardEvent,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import { LuArrowLeft, LuArrowRight } from 'react-icons/lu';
+
+import { useTranslations } from '@/lib/i18n';
+
+import { STEP_HEADING_ID } from '@/components/decisions/CreateProcessWizard/StepHeading';
+
+import type { NotBuiltYetAction } from '../notBuiltYet';
+import { DetailsStep, NAME_INPUT_ID, WEBSITE_INPUT_ID } from './DetailsStep';
+import type { ProjectSteward } from './ProjectStewardsField';
+import { SourceStep } from './SourceStep';
+import {
+  type CreateProjectValues,
+  type DetailsErrors,
+  type ProposalPrefill,
+  type WizardScreen,
+  getAvailableStewardProfileIds,
+  getCreateProjectValues,
+  getDetailsErrors,
+  getInitialState,
+  getTotalSteps,
+  isNameMissing,
+  progressPercent,
+  stepOf,
+  wizardReducer,
+} from './flow';
+
+export function CreateProjectWizard({
+  stewards,
+  defaultStewardProfileId,
+  prefill,
+  title,
+  onSubmit,
+  onExit,
+  onNotBuilt,
+  isSubmitting = false,
+}: {
+  /** The organizations the person may create a project in. */
+  stewards: ProjectSteward[];
+  defaultStewardProfileId: string;
+  /** The details of the selected proposal the project is made from. Omit to start from scratch. */
+  prefill?: ProposalPrefill;
+  /** The top bar's title. Omit for "New project". */
+  title?: string;
+  onSubmit: (values: CreateProjectValues) => void;
+  onExit: (screen: WizardScreen) => void;
+  /** Called by the parts of the flow that have no backend yet. */
+  onNotBuilt: (action: NotBuiltYetAction) => void;
+  isSubmitting?: boolean;
+}) {
+  const t = useTranslations('projects.createWizard');
+  const tShared = useTranslations();
+  const [state, dispatch] = useReducer(
+    wizardReducer,
+    { stewardProfileId: defaultStewardProfileId, prefill },
+    getInitialState,
+  );
+  const { screen, source } = state;
+  // The organizations can change while the wizard is open. A choice that is
+  // gone drops out, and with none left the default comes back.
+  const details = {
+    ...state.details,
+    stewardProfileIds: getAvailableStewardProfileIds({
+      stewards,
+      stewardProfileIds: state.details.stewardProfileIds,
+      defaultStewardProfileId,
+    }),
+  };
+  const [errors, setErrors] = useState<DetailsErrors>({});
+  const step = stepOf(state);
+  const totalSteps = getTotalSteps(source);
+
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const wasSubmitting = useRef(isSubmitting);
+
+  // A failed create ends the submit without leaving the page. The button was
+  // disabled while it loaded, so focus went to the body; give it back.
+  useEffect(() => {
+    if (wasSubmitting.current && !isSubmitting) {
+      submitButtonRef.current?.focus();
+    }
+
+    wasSubmitting.current = isSubmitting;
+  }, [isSubmitting]);
+
+  // The preview URL lives as long as the wizard; revoke the last one on leave.
+  const coverPreviewUrl = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    coverPreviewUrl.current = details.cover?.previewUrl;
+  }, [details.cover]);
+
+  useEffect(
+    () => () => {
+      if (coverPreviewUrl.current) {
+        URL.revokeObjectURL(coverPreviewUrl.current);
+      }
+    },
+    [],
+  );
+
+  // Step 2 opens on its first field; step 1 focuses its heading so it is
+  // announced. Not on mount.
+  const hasStepped = useRef(false);
+
+  useEffect(() => {
+    if (!hasStepped.current) {
+      hasStepped.current = true;
+
+      return;
+    }
+
+    document
+      .getElementById(screen === 'details' ? NAME_INPUT_ID : STEP_HEADING_ID)
+      ?.focus();
+  }, [screen]);
+
+  // Escape leaves the wizard, unless a popup or a search with text takes it.
+  // In the capture phase, so the check sees the control before it reacts.
+  useEffect(() => {
+    if (isSubmitting) {
+      return;
+    }
+
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return;
+      }
+
+      if (isEscapeTakenByControl(event.target)) {
+        return;
+      }
+
+      onExit(screen);
+    };
+
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [isSubmitting, onExit, screen]);
+
+  const isNameEmpty = isNameMissing(details);
+
+  const askForName = () => {
+    toast.error(t('nameRequiredError'));
+    document.getElementById(NAME_INPUT_ID)?.focus();
+  };
+
+  const submitSource = () => {
+    if (!source) {
+      toast.error(t('sourceRequiredError'));
+      return;
+    }
+
+    if (source === 'proposal') {
+      onNotBuilt('wizard_source_proposal');
+      return;
+    }
+
+    dispatch({ type: 'next' });
+  };
+
+  const submitDetails = () => {
+    if (isSubmitting) {
+      return;
+    }
+
+    if (isNameEmpty) {
+      askForName();
+      return;
+    }
+
+    const nextErrors = getDetailsErrors(details);
+    setErrors(nextErrors);
+
+    if (nextErrors.website) {
+      document.getElementById(WEBSITE_INPUT_ID)?.focus();
+      return;
+    }
+
+    onSubmit(getCreateProjectValues(details));
+  };
+
+  let body;
+  if (screen === 'source') {
+    body = (
+      <SourceStep
+        source={source}
+        onSourceChange={(next) =>
+          dispatch({ type: 'chooseSource', source: next })
+        }
+      />
+    );
+  } else {
+    body = (
+      <DetailsStep
+        details={details}
+        source={source}
+        errors={errors}
+        stewards={stewards}
+        onEdit={(patch) => {
+          dispatch({ type: 'editDetails', patch });
+          // An error stays until the person edits that field.
+          if ('website' in patch) {
+            setErrors({});
+          }
+        }}
+        onNotBuilt={onNotBuilt}
+        disabled={isSubmitting}
+      />
+    );
+  }
+
+  const isLastStep = screen === 'details';
+
+  // A disabled submit button turns off implicit submission, so Enter is
+  // handled here: it explains what is missing instead of doing nothing.
+  const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+      return;
+    }
+
+    if (!isLastStep) {
+      // The radio prevents Enter's default, so step 1 submits from here.
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.getAttribute('role') === 'radio'
+      ) {
+        event.preventDefault();
+        submitSource();
+      }
+
+      return;
+    }
+
+    if (
+      !event.defaultPrevented &&
+      event.target instanceof HTMLInputElement &&
+      isNameEmpty
+    ) {
+      event.preventDefault();
+      askForName();
+    }
+  };
+
+  return (
+    <div className="flex h-dvh animate-in flex-col bg-muted fade-in slide-in-from-bottom-3 motion-reduce:animate-none">
+      <Progress
+        value={progressPercent(state)}
+        aria-label={t('newProjectTitle')}
+        getAriaValueText={() =>
+          t('stepProgress', { current: step, total: totalSteps })
+        }
+        className="shrink-0 **:data-[slot=progress-indicator]:rounded-none *:data-[slot=progress-track]:h-1 *:data-[slot=progress-track]:rounded-none *:data-[slot=progress-track]:bg-accent-border"
+      />
+
+      <div className="grid h-15 shrink-0 grid-cols-3 items-center gap-4 border-b bg-background px-4 md:px-8">
+        <div>
+          {isLastStep && source !== 'proposal' ? (
+            <Button
+              variant="link"
+              disabled={isSubmitting}
+              onClick={() => dispatch({ type: 'back' })}
+            >
+              <LuArrowLeft className="rtl:-scale-x-100" />
+              {tShared('Back')}
+            </Button>
+          ) : null}
+        </div>
+        <span
+          dir="auto"
+          className="truncate text-center font-serif text-label font-normal"
+        >
+          {title ?? t('newProjectTitle')}
+        </span>
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => onExit(screen)}
+          >
+            {tShared('Exit')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <form
+          noValidate
+          onKeyDown={handleFormKeyDown}
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            if (isLastStep) {
+              submitDetails();
+            } else {
+              submitSource();
+            }
+          }}
+          className="mx-auto flex w-full max-w-lg flex-col px-4 pt-8 pb-40 sm:px-6"
+        >
+          {body}
+
+          {/* Step 1 shows Continue only once something is picked. */}
+          {isLastStep || source ? (
+            <Button
+              ref={submitButtonRef}
+              type="submit"
+              loading={isSubmitting}
+              disabled={isLastStep && isNameEmpty}
+              className="mt-6 w-full"
+            >
+              {isLastStep ? t('submitAction') : tShared('Continue')}
+              <LuArrowRight className="rtl:-scale-x-100" />
+            </Button>
+          ) : null}
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Whether Escape belongs to the focused control: an open popup closes, and a
+ * search with text clears, before Escape leaves the wizard.
+ */
+function isEscapeTakenByControl(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (target.closest('[role="listbox"], [role="menu"], [role="dialog"]')) {
+    return true;
+  }
+
+  if (target.getAttribute('aria-expanded') === 'true') {
+    return true;
+  }
+
+  return (
+    target instanceof HTMLInputElement &&
+    target.getAttribute('role') === 'combobox' &&
+    target.value !== ''
+  );
+}

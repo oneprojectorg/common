@@ -47,6 +47,27 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a projectUpdate/posted row', () => {
+    const id = randomUUID();
+    const payload = {
+      postId: randomUUID(),
+      projectProfileId: randomUUID(),
+      authorProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.projectUpdatePosted.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.projectUpdatePosted.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

@@ -1,0 +1,240 @@
+'use client';
+
+import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_NAME_MAX_LENGTH,
+  PROJECT_WEBSITE_MAX_LENGTH,
+} from '@op/common/client';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@op/sense/Field';
+import { Input } from '@op/sense/Input';
+import { Textarea } from '@op/sense/Textarea';
+import type { ReactNode } from 'react';
+
+import { useTranslations } from '@/lib/i18n';
+
+import { StepHeading } from '@/components/decisions/CreateProcessWizard/StepHeading';
+
+import type { NotBuiltYetAction } from '../notBuiltYet';
+import { ProjectCoverField } from './ProjectCoverField';
+import { ProjectLocationField } from './ProjectLocationField';
+import {
+  type ProjectSteward,
+  ProjectStewardsField,
+} from './ProjectStewardsField';
+import { ProjectUpdateCadenceField } from './ProjectUpdateCadenceField';
+import { ProjectVisibilityField } from './ProjectVisibilityField';
+import type { DetailsErrors, ProjectDetails, ProjectSource } from './flow';
+import {
+  trackProjectCreateStewardAdded,
+  trackProjectCreateStewardRemoved,
+} from './projectAnalytics';
+
+export const NAME_INPUT_ID = 'project-name';
+export const WEBSITE_INPUT_ID = 'project-website';
+
+const WEBSITE_HINT_ID = 'project-website-hint';
+const WEBSITE_ERROR_ID = 'project-website-error';
+const LOCATION_HINT_ID = 'project-location-hint';
+const LOCATION_GROUP_ID = 'project-group-location';
+const DEFAULT_CADENCE_MONTHS = 3;
+
+export function DetailsStep({
+  details,
+  source,
+  errors,
+  stewards,
+  onEdit,
+  onNotBuilt,
+  disabled,
+}: {
+  details: ProjectDetails;
+  /** Where the project comes from; a selected proposal fills the details. */
+  source: ProjectSource | null;
+  errors: DetailsErrors;
+  stewards: ProjectSteward[];
+  onEdit: (patch: Partial<ProjectDetails>) => void;
+  /** Called by the parts of the form that have no backend yet. */
+  onNotBuilt: (action: NotBuiltYetAction) => void;
+  disabled: boolean;
+}) {
+  const t = useTranslations('projects.createWizard');
+  const tProposal = useTranslations('projects.fromProposal');
+  const isFromProposal = source === 'proposal';
+
+  return (
+    <div className="flex flex-col gap-6">
+      <StepHeading
+        title={t('detailsHeading')}
+        description={
+          isFromProposal
+            ? tProposal('detailsDescription')
+            : t('detailsDescription')
+        }
+        align="start"
+      />
+
+      <DetailsGroup id="project-group-details" title={t('detailsGroupTitle')}>
+        <div className="flex flex-col gap-6">
+          <Field>
+            <FieldLabel htmlFor={NAME_INPUT_ID}>{t('nameLabel')}</FieldLabel>
+            <Input
+              id={NAME_INPUT_ID}
+              value={details.name}
+              onChange={(event) => onEdit({ name: event.target.value })}
+              placeholder={t('namePlaceholder')}
+              maxLength={PROJECT_NAME_MAX_LENGTH}
+              autoComplete="off"
+              dir="auto"
+              readOnly={disabled}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor="project-description">
+              {t('descriptionLabel')}
+            </FieldLabel>
+            <Textarea
+              id="project-description"
+              value={details.description}
+              onChange={(event) => onEdit({ description: event.target.value })}
+              placeholder={t('descriptionPlaceholder')}
+              maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+              readOnly={disabled}
+            />
+          </Field>
+
+          <ProjectCoverField
+            cover={details.cover}
+            onChange={(cover) => onEdit({ cover })}
+            disabled={disabled}
+          />
+
+          <Field data-invalid={errors.website ? true : undefined}>
+            <FieldLabel htmlFor={WEBSITE_INPUT_ID}>
+              {t('websiteLabel')}
+            </FieldLabel>
+            <Input
+              id={WEBSITE_INPUT_ID}
+              type="url"
+              value={details.website}
+              onChange={(event) => onEdit({ website: event.target.value })}
+              placeholder={t('websitePlaceholder')}
+              maxLength={PROJECT_WEBSITE_MAX_LENGTH}
+              autoComplete="off"
+              dir="ltr"
+              readOnly={disabled}
+              aria-invalid={errors.website ? true : undefined}
+              aria-describedby={
+                errors.website
+                  ? `${WEBSITE_HINT_ID} ${WEBSITE_ERROR_ID}`
+                  : WEBSITE_HINT_ID
+              }
+            />
+            <FieldDescription id={WEBSITE_HINT_ID}>
+              {t('websiteHint')}
+            </FieldDescription>
+            <FieldError id={WEBSITE_ERROR_ID}>
+              {errors.website ? t('websiteInvalidError') : null}
+            </FieldError>
+          </Field>
+        </div>
+      </DetailsGroup>
+
+      <DetailsGroup id={LOCATION_GROUP_ID} title={t('locationGroupTitle')}>
+        <div className="flex flex-col gap-2">
+          <ProjectLocationField
+            value={details.location}
+            onChange={(location) => onEdit({ location })}
+            hintId={LOCATION_HINT_ID}
+            labelId={LOCATION_GROUP_ID}
+            disabled={disabled}
+          />
+          <FieldDescription id={LOCATION_HINT_ID}>
+            {isFromProposal && details.location
+              ? tProposal('locationHint')
+              : t('locationHint')}
+          </FieldDescription>
+        </div>
+      </DetailsGroup>
+
+      <DetailsGroup id="project-group-stewards" title={t('stewardsGroupTitle')}>
+        <ProjectStewardsField
+          stewards={stewards}
+          stewardProfileIds={details.stewardProfileIds}
+          askedStewards={details.askedStewards}
+          onAdd={(organization) => {
+            onEdit(
+              stewards.some(({ id }) => id === organization.id)
+                ? {
+                    stewardProfileIds: [
+                      ...details.stewardProfileIds,
+                      organization.id,
+                    ],
+                  }
+                : { askedStewards: [...details.askedStewards, organization] },
+            );
+            trackProjectCreateStewardAdded({
+              stewardProfileId: organization.id,
+            });
+          }}
+          onRemove={(stewardProfileId) => {
+            onEdit({
+              stewardProfileIds: details.stewardProfileIds.filter(
+                (id) => id !== stewardProfileId,
+              ),
+              askedStewards: details.askedStewards.filter(
+                ({ id }) => id !== stewardProfileId,
+              ),
+            });
+            trackProjectCreateStewardRemoved({ stewardProfileId });
+          }}
+          onInvite={() => onNotBuilt('wizard_steward_invite_email')}
+          disabled={disabled}
+        />
+      </DetailsGroup>
+
+      <DetailsGroup
+        id="project-group-visibility"
+        title={t('visibilityGroupTitle')}
+      >
+        <ProjectVisibilityField
+          visibility="public"
+          onChangeRequest={() => onNotBuilt('wizard_visibility')}
+          disabled={disabled}
+        />
+      </DetailsGroup>
+
+      <DetailsGroup id="project-group-updates" title={t('updatesGroupTitle')}>
+        <ProjectUpdateCadenceField
+          cadenceMonths={DEFAULT_CADENCE_MONTHS}
+          onChangeRequest={() => onNotBuilt('wizard_cadence')}
+          disabled={disabled}
+        />
+      </DetailsGroup>
+    </div>
+  );
+}
+
+function DetailsGroup({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="font-sans text-base font-strong">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}

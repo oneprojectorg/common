@@ -1,6 +1,6 @@
 import { invalidate } from '@op/cache';
 import { type TransactionType, db } from '@op/db/client';
-import { attachments, posts, postsToProfiles } from '@op/db/schema';
+import { EntityType, attachments, posts, postsToProfiles } from '@op/db/schema';
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
 import { CreatePostInput } from '@op/types';
@@ -32,24 +32,27 @@ export const createPost = async (input: CreatePostServiceInput) => {
   // root (rootPostId) at write time, handling the proposal → parent-decision
   // lookup so rootProfileId is always the correct gate even when the target is
   // a proposal profile (which carries no permissions of its own).
-  const [profileId, { rootProfileId, rootPostId, resolvedInstance }] =
-    await Promise.all([
-      getCurrentProfileId(authUserId),
-      resolvePostRoots({
-        targetProfileId,
-        parentPostId,
-      }),
-    ]);
+  const [
+    profileId,
+    { rootProfileId, rootPostId, targetProfileType, resolvedInstance },
+  ] = await Promise.all([
+    getCurrentProfileId(authUserId),
+    resolvePostRoots({
+      targetProfileId,
+      parentPostId,
+    }),
+  ]);
 
   // Access gate: must pass before any row is written. Dispatches by the
   // root profile type — DECISION via the existing announcement/comment
-  // split, ORG comments via walled-garden membership, INDIVIDUAL/USER
-  // deny-by-default (no individual-post surface yet).
+  // split, ORG comments and PROJECT posts via walled-garden membership,
+  // INDIVIDUAL/USER deny-by-default (no individual-post surface yet).
   await assertPostWriteAccess({
     user: { id: authUserId },
     rootProfileId,
     rootPostId,
     targetProfileId,
+    proposalId,
     resolvedInstance,
   });
 
@@ -64,11 +67,18 @@ export const createPost = async (input: CreatePostServiceInput) => {
           .where(eq(postsToProfiles.postId, parentPostId))
       : [];
 
-  let postKind: 'comment' | 'proposalComment' | 'decisionUpdate' | undefined;
+  let postKind:
+    | 'comment'
+    | 'proposalComment'
+    | 'projectUpdate'
+    | 'decisionUpdate'
+    | undefined;
   if (parentPostId) {
     postKind = 'comment';
   } else if (proposalId && targetProfileId) {
     postKind = 'proposalComment';
+  } else if (targetProfileId && targetProfileType === EntityType.PROJECT) {
+    postKind = 'projectUpdate';
   } else if (targetProfileId) {
     postKind = 'decisionUpdate';
   }
@@ -123,6 +133,18 @@ export const createPost = async (input: CreatePostServiceInput) => {
         payload: {
           postId: newPost.id,
           proposalId: proposalId!,
+          authorProfileId: profileId,
+        },
+        db: tx,
+      });
+    }
+
+    if (postKind === 'projectUpdate' && targetProfileId) {
+      await writeOutboxEvent({
+        eventName: Events.projectUpdatePosted.name,
+        payload: {
+          postId: newPost.id,
+          projectProfileId: targetProfileId,
           authorProfileId: profileId,
         },
         db: tx,

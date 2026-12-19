@@ -11,10 +11,15 @@ import { useTranslations } from '@/lib/i18n';
 
 import { sanitizeEmbedHtml } from './sanitizeEmbedHtml';
 
+/** `card`: a bordered card with the title, the description and a source line, and no image. */
+export type LinkPreviewVariant = 'default' | 'card';
+
 interface LinkPreviewProps {
   url: string;
   className?: string;
   onRemove?: () => void;
+  /** Omit for the default preview with the image or the embed. */
+  variant?: LinkPreviewVariant;
 }
 
 /**
@@ -31,7 +36,7 @@ function getDomain(url: string): string {
 }
 
 export const LinkPreview = memo(
-  ({ url, className, onRemove }: LinkPreviewProps) => {
+  ({ url, className, onRemove, variant = 'default' }: LinkPreviewProps) => {
     const t = useTranslations('editor');
     const {
       data: previewData,
@@ -51,6 +56,22 @@ export const LinkPreview = memo(
       () => sanitizeEmbedHtml(previewData?.html),
       [previewData?.html],
     );
+
+    if (variant === 'card') {
+      const isPreviewShown = !loading && !error && !previewData?.error;
+
+      return (
+        <LinkPreviewCard
+          href={safeUrl}
+          domain={domain}
+          title={isPreviewShown ? previewData?.meta?.title : undefined}
+          description={
+            isPreviewShown ? previewData?.meta?.description : undefined
+          }
+          className={className}
+        />
+      );
+    }
 
     // Loading state: show card with spinner and domain
     if (loading) {
@@ -162,3 +183,42 @@ export const LinkPreview = memo(
 );
 
 LinkPreview.displayName = 'LinkPreview';
+
+const LinkPreviewCard = ({
+  href,
+  domain,
+  title,
+  description,
+  className,
+}: {
+  href: string;
+  domain: string;
+  title?: string;
+  description?: string;
+  className?: string;
+}) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    className={cn(
+      'flex flex-col gap-1 rounded-lg border border-border p-4 text-base text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+      className,
+    )}
+  >
+    <span dir="auto" className="font-strong">
+      {title ?? domain}
+    </span>
+    {description ? (
+      <span dir="auto" className="text-muted-foreground">
+        {description}
+      </span>
+    ) : null}
+    <span className="mt-2 flex min-w-0 items-center gap-2 text-muted-foreground">
+      <LuGlobe aria-hidden className="size-4 shrink-0" />
+      <span dir="auto" className="truncate ltr:text-left rtl:text-right">
+        {title ? `${title} · ${domain}` : domain}
+      </span>
+    </span>
+  </a>
+);

@@ -9,11 +9,8 @@ import { checkPermission, permission } from 'access-zones';
 import { type SQL, and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { PAGE_LIMIT, UnauthorizedError } from '../../utils';
-import {
-  assertProfileTypeAccess,
-  getCurrentProfileId,
-  getProfileAccessRolesWithOrgFallback,
-} from '../access';
+import { assertProfileTypeAccess, getCurrentProfileId } from '../access';
+import { assertCanReadProjectPosts, getPostGoverningRoles } from './access';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -100,6 +97,12 @@ export const getPosts = async (input: GetPostsInput) => {
       .from(profilesTable)
       .where(inArray(profilesTable.id, profileIdsToAuthorize));
 
+    if (gatedProfiles.some(({ type }) => type === EntityType.PROJECT)) {
+      await assertCanReadProjectPosts({
+        user: authUserId ? { id: authUserId } : undefined,
+      });
+    }
+
     const rejectsThroughThisEndpoint = gatedProfiles.some(
       (profile) =>
         profile.type === EntityType.PROPOSAL ||
@@ -124,7 +127,7 @@ export const getPosts = async (input: GetPostsInput) => {
   const [actorProfileId, governingRoles] = await Promise.all([
     authUserId ? getCurrentProfileId(authUserId) : undefined,
     profileIdsToAuthorize[0]
-      ? getProfileAccessRolesWithOrgFallback({
+      ? getPostGoverningRoles({
           user: authUserId ? { id: authUserId } : undefined,
           profileId: profileIdsToAuthorize[0],
         })

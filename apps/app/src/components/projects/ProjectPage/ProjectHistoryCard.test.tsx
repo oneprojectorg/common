@@ -1,0 +1,238 @@
+// @vitest-environment jsdom
+import type { ProjectHistoryEvent } from '@op/api/encoders';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '@/lib/i18n/dictionaries/en.json';
+
+import { ProjectHistoryCard } from './ProjectHistoryCard';
+
+const { listHistory } = vi.hoisted(() => ({ listHistory: vi.fn() }));
+
+vi.mock('@op/api/client', async () => {
+  const { useSuspenseInfiniteQuery } = await import('@tanstack/react-query');
+
+  return {
+    trpc: {
+      projects: {
+        listHistory: {
+          useSuspenseInfiniteQuery: (input: { projectId: string }) => {
+            const query = useSuspenseInfiniteQuery({
+              queryKey: ['listHistory', input],
+              queryFn: () => listHistory(input),
+              initialPageParam: null,
+              getNextPageParam: () => null,
+              retry: false,
+            });
+
+            return [query.data, query];
+          },
+        },
+      },
+    },
+  };
+});
+
+vi.mock('@op/hooks', () => ({
+  useInfiniteScroll: () => ({ ref: vi.fn(), shouldShowTrigger: false }),
+}));
+
+vi.mock('@/lib/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/i18n')>()),
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
+}));
+
+const organization = {
+  id: 'profile-organization',
+  name: 'Tree Builders',
+  slug: 'tree-builders',
+  type: 'org',
+  avatarImage: null,
+};
+
+const person = {
+  id: 'profile-person',
+  name: 'Sam Rivera',
+  slug: 'sam-rivera',
+  type: 'individual',
+  avatarImage: null,
+};
+
+const event = (
+  overrides: Partial<ProjectHistoryEvent> & Pick<ProjectHistoryEvent, 'type'>,
+): ProjectHistoryEvent => ({
+  id: `${overrides.type}-${Math.random()}`,
+  occurredAt: '2026-03-04T10:00:00.000Z',
+  profile: null,
+  status: null,
+  note: null,
+  ...overrides,
+});
+
+const renderCard = async ({
+  events,
+  isFromScratch = true,
+}: {
+  events: ProjectHistoryEvent[];
+  isFromScratch?: boolean;
+}) => {
+  listHistory.mockResolvedValue({ items: events, next: null });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider
+        locale="en"
+        messages={en}
+        timeZone="UTC"
+        now={new Date('2026-12-19T12:00:00.000Z')}
+      >
+        <ProjectHistoryCard
+          projectId="project-1"
+          isFromScratch={isFromScratch}
+        />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+
+  // The skeleton rows are list items with no text.
+  return waitFor(() => {
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]?.textContent).not.toBe('');
+    return rows;
+  });
+};
+
+const rowAt = (rows: HTMLElement[], index: number) => {
+  const row = rows[index];
+  if (!row) {
+    throw new Error(`No row ${index}`);
+  }
+  return row;
+};
+
+afterEach(() => {
+  cleanup();
+  listHistory.mockReset();
+});
+
+describe('ProjectHistoryCard', () => {
+  it('words each event type and links the organization or person', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'restored', profile: person }),
+        event({ type: 'archived', profile: organization }),
+        event({ type: 'status_changed', profile: person, status: 'complete' }),
+        event({ type: 'steward_joined', profile: organization }),
+        event({ type: 'steward_added', profile: organization }),
+        event({ type: 'created' }),
+      ],
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Sam Rivera restored this project',
+      'Tree Builders archived this project',
+      'Sam Rivera moved this to Complete',
+      'Tree Builders joined as a steward',
+      'Tree Builders was asked to steward this project',
+      'Created',
+    ]);
+    expect(
+      within(rowAt(rows, 0))
+        .getByRole('link', { name: 'Sam Rivera' })
+        .getAttribute('href'),
+    ).toBe('/profile/sam-rivera');
+    expect(
+      within(rowAt(rows, 1))
+        .getByRole('link', { name: 'Tree Builders' })
+        .getAttribute('href'),
+    ).toBe('/org/tree-builders');
+  });
+
+  it('words a status event whose profile is gone without an actor', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'restored' }),
+        event({ type: 'archived' }),
+        event({ type: 'status_changed', status: 'in_progress' }),
+      ],
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Project restored',
+      'Project archived',
+      'Moved to In progress',
+    ]);
+  });
+
+  it('dates each row, and says a project from scratch did not come from a process', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'steward_joined', profile: organization }),
+        event({ type: 'created', occurredAt: '2025-11-02T10:00:00.000Z' }),
+      ],
+    });
+
+    expect(rowAt(rows, 0).textContent).toContain('Mar 4');
+    expect(rowAt(rows, 1).textContent).toContain(
+      'Nov 2, 2025 · Not from a decision process',
+    );
+  });
+
+  it('shows only the date on the created row of a project from a process', async () => {
+    const rows = await renderCard({
+      events: [event({ type: 'created' })],
+      isFromScratch: false,
+    });
+
+    expect(rowAt(rows, 0).textContent).toContain('Mar 4');
+    expect(rowAt(rows, 0).textContent).not.toContain(
+      'Not from a decision process',
+    );
+  });
+
+  it('shows the reason of an archive under its row, and none when it is gone', async () => {
+    const rows = await renderCard({
+      events: [
+        event({
+          type: 'archived',
+          profile: organization,
+          note: 'The garden closed for the winter.',
+        }),
+        event({ type: 'archived', profile: organization }),
+      ],
+    });
+
+    const reason = within(rowAt(rows, 0)).getByText(
+      'The garden closed for the winter.',
+    );
+    expect(reason.getAttribute('dir')).toBe('auto');
+    expect(rowAt(rows, 1).querySelectorAll('p')).toHaveLength(2);
+  });
+
+  it('names who created the project, and says only Created when that is not known', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: organization }),
+        event({ type: 'created' }),
+      ],
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Created by Tree Builders',
+      'Created',
+    ]);
+    expect(
+      within(rowAt(rows, 0))
+        .getByRole('link', { name: 'Tree Builders' })
+        .getAttribute('href'),
+    ).toBe('/org/tree-builders');
+  });
+});

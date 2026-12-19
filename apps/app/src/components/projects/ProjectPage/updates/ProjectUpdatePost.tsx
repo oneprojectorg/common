@@ -1,0 +1,56 @@
+import type { CommonUser, Post } from '@op/api/encoders';
+import type { ReactNode } from 'react';
+
+import { PostItem } from '@/components/PostFeed';
+
+import { ProjectUpdateReplies } from './ProjectUpdateReplies';
+import { ProjectUpdateTime } from './ProjectUpdateTime';
+
+/** One update in the project timeline, with its replies in place. */
+export const ProjectUpdatePost = ({
+  post,
+  user,
+  onLikeClick,
+  statusChange,
+  phase,
+  canModerate,
+}: {
+  post: Post;
+  user?: CommonUser;
+  onLikeClick: (postId: string) => Promise<unknown>;
+  /** What the update did to the status, for example " moved this to Done". Omit for none. */
+  statusChange?: ReactNode;
+  /** The phase the project was in when the update did not change it. Omit for none. */
+  phase?: string;
+  /** Whether the viewer may delete any update or reply. */
+  canModerate: boolean;
+}) => (
+  <PostItem
+    post={post}
+    organization={null}
+    user={user}
+    withLinks
+    stacked
+    onLikeClick={onLikeClick}
+    className="pt-4 pb-5 sm:px-0"
+    mainClassName="gap-3"
+    avatarClassName="size-10"
+    nameClassName="font-strong text-foreground"
+    nameLinkClassName="hover:underline"
+    nameSuffix={statusChange}
+    timestamp={
+      post.createdAt ? <ProjectUpdateTime date={post.createdAt} /> : undefined
+    }
+    timestampSuffix={
+      phase ? (
+        <>
+          {' · '}
+          <bdi>{phase}</bdi>
+        </>
+      ) : undefined
+    }
+    linkPreviewVariant="card"
+    canModerate={canModerate}
+    actions={<ProjectUpdateReplies post={post} canModerate={canModerate} />}
+  />
+);

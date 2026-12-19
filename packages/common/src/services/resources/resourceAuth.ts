@@ -1,4 +1,10 @@
-import { AccessControlException, permission } from 'access-zones';
+import { db } from '@op/db/client';
+import { EntityType } from '@op/db/schema';
+import {
+  AccessControlException,
+  checkPermission,
+  permission,
+} from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils/error';
 import {
@@ -7,6 +13,7 @@ import {
   assertProfileTypeAccess,
 } from '../access';
 import { assertProfileAccess } from '../assert';
+import { getProjectAccessRoles } from '../projects';
 import {
   getProfileIdsForCollection,
   getScopesForResource,
@@ -14,6 +21,45 @@ import {
 
 const isDenied = (error: unknown): boolean =>
   error instanceof AccessControlException || error instanceof UnauthorizedError;
+
+/**
+ * Asserts a resource write on the profiles. `assertProfileTypeAccess` passes a
+ * project, because it reads direct members only, so a project also needs
+ * `profile: UPDATE` through its steward organizations (ADR 0027).
+ */
+export const assertResourceWriteAccess = async ({
+  user,
+  profileIds,
+  policies,
+}: {
+  user: { id: string };
+  profileIds: string[];
+  policies: ProfileTypePolicies;
+}): Promise<void> => {
+  await assertProfileTypeAccess({ user, profileIds, policies });
+
+  if (profileIds.length === 0) {
+    return;
+  }
+
+  const projectProfiles = await db.query.profiles.findMany({
+    where: { id: { in: profileIds }, type: EntityType.PROJECT },
+    columns: { id: true },
+  });
+  const projectRoles = await Promise.all(
+    projectProfiles.map(({ id }) =>
+      getProjectAccessRoles({ user, profileId: id }),
+    ),
+  );
+
+  if (
+    !projectRoles.every((roles) =>
+      checkPermission({ profile: permission.UPDATE }, roles),
+    )
+  ) {
+    throw new UnauthorizedError("You don't have access to do this");
+  }
+};
 
 // Asserts the user has the policy-required permission on at least one of the
 // parent profiles. Returns the profileId that granted access — useful for
@@ -34,7 +80,7 @@ export const assertAnyParentProfileAccess = async ({
   }
   for (const profileId of sortedProfileIds) {
     try {
-      await assertProfileTypeAccess({
+      await assertResourceWriteAccess({
         user,
         profileIds: [profileId],
         policies,

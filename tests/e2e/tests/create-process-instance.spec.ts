@@ -19,7 +19,7 @@ test.describe('Create Process Instance', () => {
     test.setTimeout(144_000);
 
     // 1. Seed a draft process from the template and open it in the builder.
-    //    The header's New process button opens the new setup wizard. As in
+    //    The header's Create menu opens the new setup wizard. As in
     //    the app's create flow, the creator's own profile owns the process.
     const template = await getSeededTemplate();
     const instance = await createDecisionInstance({
@@ -233,7 +233,8 @@ test.describe('Create process wizard', () => {
     test.setTimeout(90_000);
 
     await page.goto('/en/decisions');
-    await page.getByRole('button', { name: 'New process' }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Decision process' }).click();
     await expectScreen(page, 'Set up your decision process on Common');
     await page.getByRole('button', { name: 'Get started' }).click();
 

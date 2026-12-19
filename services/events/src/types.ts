@@ -242,6 +242,31 @@ export const Events = {
       authorProfileId: z.string().uuid(),
     }),
   },
+  projectUpdatePosted: {
+    name: 'projectUpdate/posted' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+    }),
+  },
+  projectUpdateNotified: {
+    name: 'projectUpdate/notified' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+    }),
+  },
+  // One per organization asked; the asker's accounts never hear about it.
+  projectStewardAsked: {
+    name: 'projectSteward/asked' as const,
+    schema: z.object({
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
   // Keyed on the edge, not the proposal pair: the edge soft-deletes on unmerge,
   // so the notification can re-check the merge before announcing it.
   proposalMerged: {

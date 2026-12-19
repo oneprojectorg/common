@@ -7,11 +7,22 @@ import {
   trackProposalCommented as trackProposalCommentedOriginal,
   trackProposalFollowed as trackProposalFollowedOriginal,
   trackProposalLiked as trackProposalLikedOriginal,
+  trackProjectCreated as trackProjectCreatedOriginal,
+  trackProjectDeleted as trackProjectDeletedOriginal,
+  trackProjectFollowed as trackProjectFollowedOriginal,
+  trackProjectStatusChanged as trackProjectStatusChangedOriginal,
+  trackProjectStewardsAdded as trackProjectStewardsAddedOriginal,
+  trackProjectStewardsRemoved as trackProjectStewardsRemovedOriginal,
+  trackProjectStewardshipsAccepted as trackProjectStewardshipsAcceptedOriginal,
+  trackProjectUnfollowed as trackProjectUnfollowedOriginal,
+  trackProjectUpdatePosted as trackProjectUpdatePostedOriginal,
+  trackProjectUpdated as trackProjectUpdatedOriginal,
   trackProposalSubmitted as trackProposalSubmittedOriginal,
   trackRelationshipAccepted as trackRelationshipAcceptedOriginal,
   trackRelationshipAdded as trackRelationshipAddedOriginal,
   trackUserPost as trackUserPostOriginal,
 } from '@op/analytics';
+import type { Project } from '@op/common';
 
 /**
  * Analytics utilities that auto-inject `user.id`. Accepts any ctx with a
@@ -179,3 +190,166 @@ export const trackEvent = (
 ) => {
   return trackEventWithContext(ctx.user.id, event, properties);
 };
+
+const getProjectEventParams = (project: Project) => ({
+  projectId: project.id,
+  profileId: project.profileId,
+  processInstanceId: project.processInstanceId ?? undefined,
+  hasLocation: project.location !== null,
+  hasWebsite: project.website !== null,
+});
+
+/**
+ * Track a project creation with automatic context injection
+ */
+export const trackProjectCreated = ({
+  ctx,
+  project,
+  proposalCount,
+}: {
+  ctx: AnalyticsContext;
+  project: Project;
+  /** How many proposals the project was made from. 0 from scratch. */
+  proposalCount: number;
+}) =>
+  trackProjectCreatedOriginal({
+    userId: ctx.user.id,
+    ...getProjectEventParams(project),
+    stewardProfileIds: project.stewards.map(({ id }) => id),
+    proposalCount,
+  });
+
+/**
+ * Track a project update with automatic context injection
+ */
+export const trackProjectUpdated = ({
+  ctx,
+  project,
+}: {
+  ctx: AnalyticsContext;
+  project: Project;
+}) =>
+  trackProjectUpdatedOriginal({
+    userId: ctx.user.id,
+    ...getProjectEventParams(project),
+  });
+
+/**
+ * Track a project deletion with automatic context injection
+ */
+export const trackProjectDeleted = ({
+  ctx,
+  projectId,
+  profileId,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+}) =>
+  trackProjectDeletedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+type ProjectStewardsTrackParams = {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+  stewardProfileIds: string[];
+};
+
+/**
+ * Track new steward links of a project with automatic context injection
+ */
+export const trackProjectStewardsAdded = ({
+  ctx,
+  pendingCount,
+  ...params
+}: ProjectStewardsTrackParams & { pendingCount: number }) =>
+  trackProjectStewardsAddedOriginal({
+    userId: ctx.user.id,
+    ...params,
+    pendingCount,
+  });
+
+/**
+ * Track removed steward links of a project with automatic context injection
+ */
+export const trackProjectStewardsRemoved = ({
+  ctx,
+  ...params
+}: ProjectStewardsTrackParams) =>
+  trackProjectStewardsRemovedOriginal({ userId: ctx.user.id, ...params });
+
+/**
+ * Track accepted steward links of a project with automatic context injection
+ */
+export const trackProjectStewardshipsAccepted = ({
+  ctx,
+  ...params
+}: ProjectStewardsTrackParams) =>
+  trackProjectStewardshipsAcceptedOriginal({ userId: ctx.user.id, ...params });
+
+/**
+ * Track a project follow with automatic context injection
+ */
+export const trackProjectFollowed = ({
+  ctx,
+  projectId,
+  profileId,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+}) =>
+  trackProjectFollowedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+/**
+ * Track a project unfollow with automatic context injection
+ */
+export const trackProjectUnfollowed = ({
+  ctx,
+  projectId,
+  profileId,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+}) =>
+  trackProjectUnfollowedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+/**
+ * Track a top-level project update post with automatic context injection
+ */
+export const trackProjectUpdatePosted = ({
+  ctx,
+  projectId,
+  profileId,
+  postId,
+  attachmentCount,
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+  postId: string;
+  attachmentCount: number;
+}) =>
+  trackProjectUpdatePostedOriginal({
+    userId: ctx.user.id,
+    projectId,
+    profileId,
+    postId,
+    attachmentCount,
+  });
+
+/**
+ * Track a project status change with automatic context injection
+ */
+export const trackProjectStatusChanged = ({
+  ctx,
+  ...params
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+  status: string;
+  previousStatus: string;
+  hasPost: boolean;
+}) => trackProjectStatusChangedOriginal({ userId: ctx.user.id, ...params });

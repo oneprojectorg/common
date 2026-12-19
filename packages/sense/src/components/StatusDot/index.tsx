@@ -36,7 +36,8 @@ function StatusDot({
   children,
 }: StatusDotProps) {
   return (
-    <div className={cn('flex items-center gap-1.5', className)}>
+    // A span, so a status can sit inside a heading or a link.
+    <span className={cn('flex items-center gap-1.5', className)}>
       <span
         className={cn(
           'rounded-full',
@@ -46,7 +47,7 @@ function StatusDot({
         aria-hidden
       />
       {children}
-    </div>
+    </span>
   );
 }
 

@@ -185,6 +185,39 @@ describe('NotificationsMenu', () => {
     expect(link.textContent).toContain('Count me in');
   });
 
+  it('renders a project update row that links to the project', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            category: 'thingsYouFollow',
+            verb: 'projectUpdate/posted',
+            href: '/projects/riverside-garden',
+            snapshot: {
+              authorName: 'Ada',
+              projectName: 'Riverside Garden',
+              projectSlug: 'riverside-garden',
+              updateExcerpt: 'We planted ten trees',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Ada posted an update in Riverside Garden/,
+    });
+    expect(link.getAttribute('href')).toBe('/projects/riverside-garden');
+    expect(link.textContent).toContain('We planted ten trees');
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },

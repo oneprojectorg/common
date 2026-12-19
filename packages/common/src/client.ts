@@ -430,6 +430,35 @@ export {
   type AllowedUploadMimeType,
 } from './utils/storage';
 
+export {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_HISTORY_EVENT_TYPES,
+  PROJECT_NAME_MAX_LENGTH,
+  PROJECT_PROPOSALS_MAX_COUNT,
+  PROJECT_STATUSES,
+  PROJECT_STEWARDS_MAX_COUNT,
+  PROJECT_WEBSITE_MAX_LENGTH,
+  createProjectFromProposalsInputSchema,
+  createProjectInputSchema,
+  getProjectInputSchema,
+  isProjectStatus,
+  listProjectHistoryInputSchema,
+  listProjectStatusUpdatesInputSchema,
+  listProjectsByProposalsInputSchema,
+  listProjectsInputSchema,
+  projectProposalsInputSchema,
+  projectRefInputSchema,
+  projectStewardsInputSchema,
+  setProjectStatusInputSchema,
+  updateProjectInputSchema,
+  type CreateProjectInput,
+  type ListProjectsInput,
+  type ProjectHistoryEventType,
+  type ProjectStatus,
+  type ProjectStewardsInput,
+  type UpdateProjectInput,
+} from './services/projects/schemas';
+
 // Resource constants (no server dependencies)
 export {
   MAX_RESOURCE_FILE_SIZE,

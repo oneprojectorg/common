@@ -166,6 +166,7 @@ const STATIC_AUTH_ROUTES: RouteScan[] = [
   { url: '/en/profile', label: 'Profile index', auth: 'authenticated' },
   { url: '/en/search', label: 'Search', auth: 'authenticated' },
   { url: '/en/org', label: 'Org index', auth: 'authenticated' },
+  { url: '/en/projects', label: 'Projects index', auth: 'authenticated' },
   // Intentional: scans the not-found page so its a11y is tracked alongside real routes.
   {
     url: '/en/does-not-exist',

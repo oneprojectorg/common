@@ -6,6 +6,8 @@ import {
   getNotificationView,
   getPostPath,
   getProposalPath,
+  PROJECT_STEWARD_ASKED,
+  PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
 
@@ -127,5 +129,55 @@ describe('reply notification view', () => {
     expect(
       getNotificationView(COMMENT_POSTED)?.read(replySnapshot)?.href,
     ).toBeNull();
+  });
+});
+
+describe('project update notification view', () => {
+  const projectUpdateSnapshot = {
+    authorName: 'Ada',
+    projectName: 'Shade trees',
+    projectSlug: 'shade-trees',
+    updateExcerpt: 'We planted the first ten trees',
+  };
+
+  it('keys the project update view on the event name the pipeline records', () => {
+    expect(PROJECT_UPDATE_POSTED).toBe(Events.projectUpdatePosted.name);
+  });
+
+  it('reads a project update snapshot and links to the project page', () => {
+    expect(
+      getNotificationView(PROJECT_UPDATE_POSTED)?.read(projectUpdateSnapshot),
+    ).toEqual({
+      snapshot: projectUpdateSnapshot,
+      href: '/projects/shade-trees',
+    });
+  });
+
+  it('rejects a project update snapshot without the project slug', () => {
+    const { projectSlug: _projectSlug, ...withoutSlug } = projectUpdateSnapshot;
+
+    expect(
+      getNotificationView(PROJECT_UPDATE_POSTED)?.read(withoutSlug),
+    ).toBeNull();
+  });
+
+  it('keys the steward ask view on the event name the pipeline records', () => {
+    expect(PROJECT_STEWARD_ASKED).toBe(Events.projectStewardAsked.name);
+  });
+
+  it('reads a steward ask snapshot and links to the project page', () => {
+    const stewardAskedSnapshot = {
+      askerName: 'Ada',
+      organizationName: 'Tool Library',
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+    };
+
+    expect(
+      getNotificationView(PROJECT_STEWARD_ASKED)?.read(stewardAskedSnapshot),
+    ).toEqual({
+      snapshot: stewardAskedSnapshot,
+      href: '/projects/shade-trees',
+    });
   });
 });

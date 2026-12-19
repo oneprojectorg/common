@@ -1,0 +1,201 @@
+import { type TransactionType, db } from '@op/db/client';
+import { profileStatusUpdates } from '@op/db/schema';
+import type { User } from '@op/supabase/lib';
+import { permission } from 'access-zones';
+
+import { CommonError, ConflictError, ValidationError } from '../../utils';
+import { getCurrentProfileId } from '../access';
+import { lockProject } from './lockProject';
+import { assertProjectAccess } from './projectAuth';
+import {
+  getLatestProjectPhases,
+  getLatestProjectStatuses,
+} from './projectStatus';
+import {
+  ARCHIVED_PROJECT_STATUS,
+  type ProjectStatus,
+  type SetProjectStatusInput,
+  isProjectStatus,
+} from './schemas';
+
+type ProjectStatusChange = {
+  id: string;
+  profileId: string;
+  status: ProjectStatus;
+  statusUpdatedAt: string | null;
+  previousStatus: ProjectStatus;
+  /** False when the project already had the status, so nothing was written. */
+  isChanged: boolean;
+};
+
+/** Archiving and restoring take the bit that removing a project takes. */
+const ARCHIVE_PERMISSIONS = { profile: permission.DELETE };
+
+/**
+ * Sets a project's status by adding a row to `profile_status_updates`. When
+ * the project already has the status, it writes nothing. `archived` needs the
+ * update that gives the reason; an archived project takes no other status
+ * until it is restored.
+ */
+export const setProjectStatus = async ({
+  user,
+  projectId,
+  status,
+  postId,
+}: SetProjectStatusInput & { user: User }): Promise<ProjectStatusChange> => {
+  const isArchive = status === ARCHIVED_PROJECT_STATUS;
+  const { profileId } = await assertProjectAccess({
+    user,
+    projectId,
+    permissions: isArchive
+      ? ARCHIVE_PERMISSIONS
+      : { profile: permission.UPDATE },
+  });
+
+  if (!isProjectStatus(status)) {
+    throw new ValidationError(`Unknown project status: ${status}`, {
+      status: 'Must be a project status',
+    });
+  }
+
+  if (isArchive && !postId) {
+    throw new ValidationError('An archive needs the update that says why', {
+      postId: 'Required to archive a project',
+    });
+  }
+
+  if (postId) {
+    await assertProjectUpdatePost({ postId, profileId });
+  }
+
+  return recordProjectStatus({
+    user,
+    projectId,
+    profileId,
+    postId,
+    resolveStatus: (current) => {
+      if (current === ARCHIVED_PROJECT_STATUS && !isArchive) {
+        throw new ConflictError('Restore the project to change its phase');
+      }
+
+      return status;
+    },
+  });
+};
+
+/**
+ * Restores an archived project: adds a row with the status it had before the
+ * archive, which is the latest row that is not `archived`. A project that is
+ * not archived is left as it is.
+ */
+export const restoreProject = async ({
+  user,
+  projectId,
+}: {
+  user: User;
+  projectId: string;
+}): Promise<ProjectStatusChange> => {
+  const { profileId } = await assertProjectAccess({
+    user,
+    projectId,
+    permissions: ARCHIVE_PERMISSIONS,
+  });
+
+  return recordProjectStatus({
+    user,
+    projectId,
+    profileId,
+    resolveStatus: async (current, tx) => {
+      if (current !== ARCHIVED_PROJECT_STATUS) {
+        return current;
+      }
+
+      const { phase } = await getLatestProjectPhases({ db: tx, profileId });
+      return phase;
+    },
+  });
+};
+
+/**
+ * The only writer of `profile_status_updates`. Under the project's lock it
+ * reads the current status, asks `resolveStatus` for the next one, and adds a
+ * row when the two differ.
+ */
+const recordProjectStatus = async ({
+  user,
+  projectId,
+  profileId,
+  postId,
+  resolveStatus,
+}: {
+  user: User;
+  projectId: string;
+  profileId: string;
+  postId?: string;
+  resolveStatus: (
+    current: ProjectStatus,
+    tx: TransactionType,
+  ) => ProjectStatus | Promise<ProjectStatus>;
+}): Promise<ProjectStatusChange> => {
+  const createdByProfileId = await getCurrentProfileId(user.id);
+
+  return db.transaction(async (tx) => {
+    // Two changes at once read the current status one after the other.
+    await lockProject({ tx, projectId });
+
+    const { current, currentSetAt } = await getLatestProjectStatuses({
+      db: tx,
+      profileId,
+    });
+    const status = await resolveStatus(current, tx);
+
+    if (current === status) {
+      return {
+        id: projectId,
+        profileId,
+        status,
+        statusUpdatedAt: currentSetAt,
+        previousStatus: current,
+        isChanged: false,
+      };
+    }
+
+    const [row] = await tx
+      .insert(profileStatusUpdates)
+      .values({ profileId, status, postId, createdByProfileId })
+      .returning({ createdAt: profileStatusUpdates.createdAt });
+
+    if (!row) {
+      throw new CommonError('Failed to set the project status');
+    }
+
+    return {
+      id: projectId,
+      profileId,
+      status,
+      statusUpdatedAt: row.createdAt,
+      previousStatus: current,
+      isChanged: true,
+    };
+  });
+};
+
+/** Asserts that the post is a top-level update on the project's profile. */
+const assertProjectUpdatePost = async ({
+  postId,
+  profileId,
+}: {
+  postId: string;
+  profileId: string;
+}): Promise<void> => {
+  const post = await db.query.posts.findFirst({
+    where: { id: postId },
+    columns: { parentPostId: true, rootProfileId: true },
+  });
+
+  if (!post || post.parentPostId !== null || post.rootProfileId !== profileId) {
+    throw new ValidationError('The post is not an update on this project', {
+      postId: 'Must be an update on this project',
+    });
+  }
+};

@@ -11,9 +11,12 @@ export const DecisionResultsTabs = ({
   className,
   showBallotTab = true,
   showMyProposalsTab = true,
+  additionalTabs,
 }: {
   children: ReactNode;
   className?: string;
+  /** Tab triggers after the built-in ones. Their panels go in `children`. */
+  additionalTabs?: ReactNode;
   /** Whether to surface the "My ballot" tab — only when a voting phase took place. */
   showBallotTab?: boolean;
   /** Needs a profile to filter on. */
@@ -47,6 +50,7 @@ export const DecisionResultsTabs = ({
               {t('proposals.myBallotOption')}
             </TabsTrigger>
           ) : null}
+          {additionalTabs}
         </TabsList>
       </div>
       {children}

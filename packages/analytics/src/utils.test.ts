@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   flushAnalytics,
   trackImageUpload,
+  trackProjectCreated,
+  trackProjectDeleted,
+  trackProjectFollowed,
+  trackProjectUnfollowed,
+  trackProjectUpdatePosted,
+  trackProjectUpdated,
   trackRelationshipAdded,
   trackUserPost,
 } from './utils';
@@ -190,5 +196,117 @@ describe('flushAnalytics', () => {
     flush.mockRejectedValue(new Error('PostHog unavailable'));
 
     await expect(flushAnalytics()).rejects.toThrow('PostHog unavailable');
+  });
+});
+
+describe('project events', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it('reports a created project with ids and booleans only', async () => {
+    await trackProjectCreated({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      processInstanceId: 'instance-1',
+      hasLocation: true,
+      hasWebsite: false,
+      stewardProfileIds: ['steward-1', 'steward-2'],
+      proposalCount: 2,
+    });
+
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_created',
+      properties: {
+        project_id: 'project-1',
+        profile_id: 'profile-1',
+        process_instance_id: 'instance-1',
+        has_location: true,
+        has_website: false,
+        steward_profile_ids: ['steward-1', 'steward-2'],
+        proposal_count: 2,
+      },
+    });
+  });
+
+  it('reports an updated project from scratch with no process instance id', async () => {
+    await trackProjectUpdated({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      hasLocation: false,
+      hasWebsite: true,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      event: 'project_updated',
+      properties: {
+        project_id: 'project-1',
+        profile_id: 'profile-1',
+        has_location: false,
+        has_website: true,
+      },
+    });
+    expect(lastEvent()?.properties.process_instance_id).toBeUndefined();
+  });
+
+  it('reports a followed and an unfollowed project with their ids', async () => {
+    const params = {
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+    };
+    const properties = { project_id: 'project-1', profile_id: 'profile-1' };
+
+    await trackProjectFollowed(params);
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_followed',
+      properties,
+    });
+
+    await trackProjectUnfollowed(params);
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_unfollowed',
+      properties,
+    });
+  });
+
+  it('reports a deleted project with its ids', async () => {
+    await trackProjectDeleted({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+    });
+
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_deleted',
+      properties: { project_id: 'project-1', profile_id: 'profile-1' },
+    });
+  });
+
+  it('reports a project update post with its ids and attachment count', async () => {
+    await trackProjectUpdatePosted({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      postId: 'post-1',
+      attachmentCount: 2,
+    });
+
+    expect(lastEvent()).toEqual({
+      distinctId: 'user-1',
+      event: 'project_update_posted',
+      properties: {
+        project_id: 'project-1',
+        profile_id: 'profile-1',
+        post_id: 'post-1',
+        attachment_count: 2,
+      },
+    });
   });
 });

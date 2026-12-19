@@ -10,6 +10,7 @@ vi.mock('@op/db/client', () => ({
       postsToProfiles: { findMany: vi.fn() },
       users: { findFirst: vi.fn() },
       proposals: { findFirst: vi.fn() },
+      profiles: { findFirst: vi.fn() },
     },
   },
 }));

@@ -1,0 +1,157 @@
+import { db } from '@op/db/client';
+import { checkPermission, permission } from 'access-zones';
+
+import { NotFoundError } from '../../utils';
+import type { AccessUser } from '../access';
+import {
+  getActingForStewardProfileIds,
+  getProjectAccessRoles,
+} from './projectAuth';
+import {
+  type ProjectProposal,
+  getProjectProposals,
+} from './projectProposalLinks';
+import {
+  type Project,
+  type ProjectSteward,
+  getProjectRow,
+} from './projectRead';
+import {
+  type ProjectArchive,
+  getLatestProjectPhases,
+  getProjectArchive,
+} from './projectStatus';
+import { ARCHIVED_PROJECT_STATUS, type ProjectStatus } from './schemas';
+
+/** The decision process a project came from. */
+type ProjectProcess = {
+  id: string;
+  name: string;
+  /** The slug of the process's decision profile. Null for a legacy process. */
+  slug: string | null;
+};
+
+/** What the caller may do on the project. For the UI only, not a gate. */
+type ProjectAccess = {
+  update: boolean;
+  delete: boolean;
+  admin: boolean;
+};
+
+/**
+ * Reads a project by its profile's slug. Every caller that the procedure tier
+ * admits may read it; `access` tells the UI which actions to offer.
+ */
+export const getProject = async ({
+  slug,
+  user,
+}: {
+  slug: string;
+  user: AccessUser;
+}): Promise<
+  Project & {
+    access: ProjectAccess;
+    phase: ProjectStatus;
+    phaseUpdatedAt: string | null;
+    previousPhase: ProjectStatus | null;
+    archive: ProjectArchive | null;
+    answerableStewardProfileIds: string[];
+    process: ProjectProcess | null;
+    proposals: ProjectProposal[];
+  }
+> => {
+  const project = await getProjectRow({ db, where: { profile: { slug } } });
+
+  if (!project) {
+    throw new NotFoundError('Project', slug);
+  }
+
+  const [
+    roles,
+    { phase, phaseSetAt, previousPhase },
+    archive,
+    answerableStewardProfileIds,
+    process,
+    proposals,
+  ] = await Promise.all([
+    getProjectAccessRoles({ user, profileId: project.profileId }),
+    getLatestProjectPhases({ profileId: project.profileId }),
+    project.status === ARCHIVED_PROJECT_STATUS
+      ? getProjectArchive({ profileId: project.profileId })
+      : null,
+    getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
+    project.processInstanceId
+      ? getProjectProcess({ processInstanceId: project.processInstanceId })
+      : null,
+    getProjectProposals({ projectId: project.id }),
+  ]);
+
+  return {
+    ...project,
+    phase,
+    phaseUpdatedAt: phaseSetAt,
+    previousPhase,
+    archive,
+    answerableStewardProfileIds,
+    process,
+    proposals,
+    access: {
+      update: checkPermission({ profile: permission.UPDATE }, roles),
+      delete: checkPermission({ profile: permission.DELETE }, roles),
+      admin: checkPermission({ profile: permission.ADMIN }, roles),
+    },
+  };
+};
+
+/**
+ * The pending stewardships the caller may accept or decline: those of each
+ * organization in which they hold the stewardship bits. In the stewards' order.
+ */
+const getAnswerableStewardProfileIds = async ({
+  user,
+  stewards,
+}: {
+  user: AccessUser;
+  stewards: ProjectSteward[];
+}): Promise<string[]> => {
+  const pendingProfileIds = stewards
+    .filter(({ acceptedAt }) => acceptedAt === null)
+    .map(({ id }) => id);
+
+  if (pendingProfileIds.length === 0) {
+    return [];
+  }
+
+  const organizations = await db.query.organizations.findMany({
+    where: { profileId: { in: pendingProfileIds } },
+    columns: { id: true, profileId: true },
+  });
+  const answerableProfileIds = await getActingForStewardProfileIds({
+    user,
+    organizations,
+  });
+
+  return pendingProfileIds.filter((profileId) =>
+    answerableProfileIds.has(profileId),
+  );
+};
+
+const getProjectProcess = async ({
+  processInstanceId,
+}: {
+  processInstanceId: string;
+}): Promise<ProjectProcess | null> => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: { id: true, name: true },
+    with: { profile: { columns: { slug: true } } },
+  });
+
+  return instance
+    ? {
+        id: instance.id,
+        name: instance.name,
+        slug: instance.profile?.slug ?? null,
+      }
+    : null;
+};

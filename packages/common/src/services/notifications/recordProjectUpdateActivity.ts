@@ -1,0 +1,188 @@
+import { db } from '@op/db/client';
+import {
+  EntityType,
+  ProfileRelationshipType,
+  posts,
+  profileRelationships,
+  profiles,
+} from '@op/db/schema';
+import { Events } from '@op/events';
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import {
+  type EmailRecipient,
+  listIndividualProfileRecipientsByProfileId,
+  listOrganizationProfileRecipients,
+  listProfileRecipients,
+} from '../email/recipients';
+import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { getNetworkMembership } from '../user';
+import { defineVerb } from './verbs/types';
+import type { ProjectUpdateSnapshot } from './views';
+
+const EXCERPT_LENGTH = 280;
+
+interface ProjectUpdatePayload {
+  postId: string;
+  projectProfileId: string;
+  authorProfileId: string;
+}
+
+const projectUpdateContextSchema = z.object({
+  author: z.object({ id: z.string(), type: z.string(), name: z.string() }),
+  projectName: z.string(),
+  projectSlug: z.string(),
+  updateContent: z.string(),
+});
+
+type ProjectUpdateContext = z.infer<typeof projectUpdateContextSchema>;
+
+export const getProjectUpdateContext = async ({
+  postId,
+  projectProfileId,
+  authorProfileId,
+}: ProjectUpdatePayload): Promise<ProjectUpdateContext | null> => {
+  const [author, update, project] = await Promise.all([
+    db
+      .select({ id: profiles.id, type: profiles.type, name: profiles.name })
+      .from(profiles)
+      .where(eq(profiles.id, authorProfileId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null),
+    db
+      .select({ content: posts.content, parentPostId: posts.parentPostId })
+      .from(posts)
+      .where(eq(posts.id, postId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null),
+    db
+      .select({ type: profiles.type, name: profiles.name, slug: profiles.slug })
+      .from(profiles)
+      .where(eq(profiles.id, projectProfileId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null),
+  ]);
+
+  if (
+    !author ||
+    !update ||
+    update.parentPostId ||
+    project?.type !== EntityType.PROJECT
+  ) {
+    return null;
+  }
+
+  return {
+    author,
+    projectName: project.name,
+    projectSlug: project.slug,
+    updateContent: update.content ?? '',
+  };
+};
+
+/**
+ * The accounts that hear about an update on a project: every person who
+ * follows it and the Admins of every organization that follows it, inside the
+ * walled garden, without the author's own accounts.
+ */
+export const listProjectFollowerRecipients = async ({
+  projectProfileId,
+  author,
+}: {
+  projectProfileId: string;
+  author: { id: string; type: string };
+}): Promise<Array<EmailRecipient>> => {
+  const [followers, authorRecipients] = await Promise.all([
+    db
+      .select({ id: profiles.id, type: profiles.type })
+      .from(profileRelationships)
+      .innerJoin(
+        profiles,
+        eq(profiles.id, profileRelationships.sourceProfileId),
+      )
+      .where(
+        and(
+          eq(profileRelationships.targetProfileId, projectProfileId),
+          eq(
+            profileRelationships.relationshipType,
+            ProfileRelationshipType.FOLLOWING,
+          ),
+          sql`${profileRelationships.pending} is not true`,
+        ),
+      ),
+    listProfileRecipients(author),
+  ]);
+
+  const personProfileIds = followers
+    .filter(
+      ({ type }) => type === EntityType.INDIVIDUAL || type === EntityType.USER,
+    )
+    .map(({ id }) => id);
+  const organizationProfileIds = followers
+    .filter(({ type }) => type === EntityType.ORG)
+    .map(({ id }) => id);
+
+  const [personRecipients, organizationRecipients] = await Promise.all([
+    listIndividualProfileRecipientsByProfileId(personProfileIds),
+    Promise.all(organizationProfileIds.map(listOrganizationProfileRecipients)),
+  ]);
+
+  const authorIds = new Set(
+    authorRecipients.map(({ authUserId }) => authUserId),
+  );
+  const candidates = new Map<string, EmailRecipient>();
+  for (const recipient of [
+    ...[...personRecipients.values()].flat(),
+    ...organizationRecipients.flat(),
+  ]) {
+    if (!authorIds.has(recipient.authUserId)) {
+      candidates.set(recipient.authUserId, recipient);
+    }
+  }
+
+  const insideWalledGarden = await Promise.all(
+    [...candidates.values()].map(async (recipient) =>
+      (await getNetworkMembership(recipient.email)) ? recipient : null,
+    ),
+  );
+
+  return insideWalledGarden.filter((recipient) => recipient !== null);
+};
+
+export const projectUpdatePostedVerb = defineVerb({
+  verb: Events.projectUpdatePosted.name,
+  load: getProjectUpdateContext,
+  contextSchema: projectUpdateContextSchema,
+  buildActivity: (context, { postId, projectProfileId, authorProfileId }) => ({
+    actorId: authorProfileId,
+    objectType: 'post',
+    objectId: postId,
+    targetType: 'profile',
+    targetId: projectProfileId,
+    snapshot: {
+      authorName: context.author.name,
+      projectName: context.projectName,
+      projectSlug: context.projectSlug,
+      updateExcerpt: context.updateContent.slice(0, EXCERPT_LENGTH),
+    } satisfies ProjectUpdateSnapshot,
+  }),
+  isSuppressed: ({ postId }) => hasActiveModerationFlag('post', postId),
+  resolveRecipients: async ({ author }, { projectProfileId }) => {
+    const recipients = await listProjectFollowerRecipients({
+      projectProfileId,
+      author,
+    });
+
+    return recipients.map(({ authUserId }) => ({
+      authUserId,
+      category: 'thingsYouFollow' as const,
+      actionRequired: false,
+    }));
+  },
+  messages: {
+    gone: 'Project update is gone; nothing recorded',
+    suppressed: 'Moderation hides the update; no notification',
+    noRecipients: 'No followers to notify',
+  },
+});

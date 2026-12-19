@@ -1,4 +1,7 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import {
+  TestProfileUserDataManager,
+  TestProjectsDataManager,
+} from '@op/common/testing';
 import { EntityType } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -29,5 +32,20 @@ describe.concurrent('getProfile', () => {
     await expect(getProfile({ slug: profile.slug })).rejects.toThrow(
       NotFoundError,
     );
+  });
+
+  it('resolves a project profile by its slug', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project } = await testData.createProject();
+
+    const result = await getProfile({ slug: project.slug });
+
+    expect(result).toMatchObject({
+      id: project.profileId,
+      type: EntityType.PROJECT,
+    });
   });
 });
