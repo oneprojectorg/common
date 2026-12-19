@@ -1,9 +1,16 @@
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProjectsDataManager,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { projects } from '@op/db/schema';
+import { processInstances, projects } from '@op/db/schema';
+import { ROLES } from '@op/db/seedData/accessControl';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import { NotFoundError, UnauthorizedError } from '../../utils';
 import { listProjects } from './listProjects';
+import { setProjectStatus } from './setProjectStatus';
 
 // Later than any project another test makes, and microseconds apart: a cursor
 // that went through a JS Date would drop them and repeat or skip a row.
@@ -12,6 +19,13 @@ const OLDER = '2999-01-01 00:00:00.000001+00';
 
 const setCreatedAt = (projectId: string, createdAt: string) =>
   db.update(projects).set({ createdAt }).where(eq(projects.id, projectId));
+
+// No service links a project to a process yet, so the tests write the column.
+const setProcessInstance = (projectId: string, processInstanceId: string) =>
+  db
+    .update(projects)
+    .set({ processInstanceId })
+    .where(eq(projects.id, projectId));
 
 describe('listProjects', () => {
   it('lists projects newest first and pages through them with a cursor', async ({
@@ -138,5 +152,138 @@ describe('listProjects', () => {
     await expect(
       listProjects({ ...input, user: outsider, cursor: null }),
     ).resolves.toEqual({ items: [], next: null });
+  });
+
+  it('lists only the projects of one or several processes, combined with statuses, across pages', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { user, instances } = await decisions.createDecisionSetup({
+      instanceCount: 3,
+    });
+    const [first, second, third] = instances.map(({ instance }) => instance.id);
+    if (!first || !second || !third) {
+      throw new Error('Expected three process instances');
+    }
+
+    const { project: oldestOfFirst, steward } = await testData.createProject();
+    const { project: newestOfFirst } = await testData.createProject({
+      steward,
+    });
+    const { project: ofSecond } = await testData.createProject({ steward });
+    const { project: ofThird } = await testData.createProject({ steward });
+    const { project: withoutProcess } = await testData.createProject({
+      steward,
+    });
+
+    await Promise.all([
+      setProcessInstance(oldestOfFirst.id, first),
+      setProcessInstance(newestOfFirst.id, first),
+      setProcessInstance(ofSecond.id, second),
+      setProcessInstance(ofThird.id, third),
+      setCreatedAt(oldestOfFirst.id, '2003-01-01 00:00:00.000001+00'),
+      setCreatedAt(ofSecond.id, '2003-01-01 00:00:00.000002+00'),
+      setCreatedAt(newestOfFirst.id, '2003-01-01 00:00:00.000003+00'),
+      // Newest of all, so it would lead an unfiltered page.
+      setCreatedAt(withoutProcess.id, NEWER),
+      setCreatedAt(ofThird.id, NEWER),
+    ]);
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: ofSecond.id,
+      status: 'in_progress',
+    });
+
+    const listIds = async (
+      input: Omit<Parameters<typeof listProjects>[0], 'user' | 'cursor'>,
+    ) => {
+      const { items } = await listProjects({ user, cursor: null, ...input });
+      return items.map(({ id }) => id);
+    };
+
+    expect(await listIds({ limit: 10, processInstanceIds: [first] })).toEqual([
+      newestOfFirst.id,
+      oldestOfFirst.id,
+    ]);
+    expect(
+      await listIds({ limit: 10, processInstanceIds: [first, second] }),
+    ).toEqual([newestOfFirst.id, ofSecond.id, oldestOfFirst.id]);
+    expect(
+      await listIds({
+        limit: 10,
+        processInstanceIds: [first, second],
+        statuses: ['in_progress'],
+      }),
+    ).toEqual([ofSecond.id]);
+    expect(
+      await listIds({
+        limit: 10,
+        processInstanceIds: [first, second],
+        statuses: ['not_started'],
+      }),
+    ).toEqual([newestOfFirst.id, oldestOfFirst.id]);
+
+    const input = { user, limit: 2, processInstanceIds: [first, second] };
+    const firstPage = await listProjects({ ...input, cursor: null });
+    expect(firstPage.items.map(({ id }) => id)).toEqual([
+      newestOfFirst.id,
+      ofSecond.id,
+    ]);
+    expect(firstPage.items[1]).toMatchObject({ processInstanceId: second });
+
+    const secondPage = await listProjects({ ...input, cursor: firstPage.next });
+    expect(secondPage.items.map(({ id }) => id)).toEqual([oldestOfFirst.id]);
+    expect(secondPage.next).toBeNull();
+  });
+
+  it('filters by a process only for a caller who may read it, through the public grant too, with no organization fallback', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, organization } = await decisions.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const { project } = await testData.createProject();
+    await setProcessInstance(project.id, instance.instance.id);
+    const input = {
+      cursor: null,
+      limit: 10,
+      processInstanceIds: [instance.instance.id],
+    };
+
+    const outsider = await testData.createUser();
+    await expect(
+      listProjects({ ...input, user: outsider }),
+    ).rejects.toBeInstanceOf(UnauthorizedError);
+
+    // A decision owned by an organization admits that organization's admins
+    // to its reads by the fallback. The filter does not.
+    await db
+      .update(processInstances)
+      .set({ ownerProfileId: organization.profileId })
+      .where(eq(processInstances.id, instance.instance.id));
+    const organizationAdmin = await decisions.createMemberUser({
+      organization,
+      orgRoleId: ROLES.ADMIN.id,
+    });
+    await expect(
+      listProjects({ ...input, user: organizationAdmin.user }),
+    ).rejects.toBeInstanceOf(UnauthorizedError);
+
+    await expect(
+      listProjects({
+        ...input,
+        user: outsider,
+        processInstanceIds: [randomUUID()],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    await decisions.makeDecisionPublic(instance.profileId);
+    const { items } = await listProjects({ ...input, user: outsider });
+    expect(items.map(({ id }) => id)).toEqual([project.id]);
   });
 });

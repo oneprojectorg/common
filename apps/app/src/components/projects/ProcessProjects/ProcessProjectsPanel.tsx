@@ -1,0 +1,559 @@
+'use client';
+
+import { getPublicUrl } from '@/utils';
+import { trpc } from '@op/api/client';
+import type { ListedProject } from '@op/api/encoders';
+import {
+  PAGE_LIMIT,
+  PROJECT_STATUSES,
+  type ProjectStatus,
+  isProjectStatus,
+  nextCursor,
+} from '@op/common/client';
+import { useInfiniteScroll } from '@op/hooks';
+import { Button } from '@op/sense/Button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@op/sense/DropdownMenu';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@op/sense/Empty';
+import { Header2 } from '@op/sense/Header';
+import { ProfileAvatar } from '@op/sense/ProfileAvatar';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@op/sense/Select';
+import { StatusDot } from '@op/sense/StatusDot';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@op/sense/Table';
+import { ToggleGroup, ToggleGroupItem } from '@op/sense/ToggleGroup';
+import { useLocale } from 'next-intl';
+import { type MouseEvent, useState, useTransition } from 'react';
+import {
+  LuBuilding2,
+  LuEllipsis,
+  LuFolder,
+  LuList,
+  LuMap,
+  LuPencil,
+} from 'react-icons/lu';
+
+import { Link, useRouter, useTranslations } from '@/lib/i18n';
+
+import { ProjectStatusFilter } from '../ProjectsList/ProjectStatusFilter';
+import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
+import { ProjectsNoMatchEmptyState } from '../ProjectsList/ProjectsNoMatchEmptyState';
+import { useNotBuiltYet } from '../notBuiltYet';
+import { getProjectPath } from '../paths';
+import { useProjectDates } from '../projectDates';
+import {
+  PROJECT_STATUS_INTENTS,
+  PROJECT_STATUS_LABEL_KEYS,
+} from '../projectStatus';
+
+interface ProcessProjectsPanelProps {
+  instanceId: string;
+  isAdmin: boolean;
+}
+
+const ALL_STATUSES = 'all';
+
+/** The statuses a steward sets. Archived is set by the archive action. */
+const PHASE_STATUSES = PROJECT_STATUSES.filter(
+  (status) => status !== 'archived',
+);
+
+/**
+ * The projects of one decision process: a status rollup, a toolbar and a
+ * table. Parts that need data the process does not have yet are static.
+ */
+export const ProcessProjectsPanel = ({
+  instanceId,
+  isAdmin,
+}: ProcessProjectsPanelProps) => {
+  const [status, setStatus] = useState<ProjectStatus | null>(null);
+  const [, startTransition] = useTransition();
+  // A transition keeps the current rows on screen while the next ones load.
+  const selectStatus = (nextStatus: ProjectStatus | null) =>
+    startTransition(() => setStatus(nextStatus));
+
+  return (
+    <div className="mx-auto flex w-full max-w-page flex-col gap-4">
+      <ProcessProjectsRollup
+        status={status}
+        onStatusChange={selectStatus}
+        isAdmin={isAdmin}
+      />
+      <ProcessProjectsResults
+        instanceId={instanceId}
+        isAdmin={isAdmin}
+        status={status}
+        onStatusChange={selectStatus}
+      />
+    </div>
+  );
+};
+
+const ProcessProjectsResults = ({
+  instanceId,
+  isAdmin,
+  status,
+  onStatusChange,
+}: ProcessProjectsPanelProps & {
+  status: ProjectStatus | null;
+  onStatusChange: (status: ProjectStatus | null) => void;
+}) => {
+  const t = useTranslations('projects.processTab');
+  const tList = useTranslations('projects.list');
+  const tProjects = useTranslations('projects');
+  const tCommon = useTranslations();
+  const [
+    { pages },
+    { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError },
+  ] = trpc.projects.list.useSuspenseInfiniteQuery(
+    {
+      limit: PAGE_LIMIT.md,
+      processInstanceIds: [instanceId],
+      statuses: status ? [status] : undefined,
+    },
+    { getNextPageParam: nextCursor },
+  );
+  const { ref, shouldShowTrigger } = useInfiniteScroll(fetchNextPage, {
+    hasNextPage,
+    isFetchingNextPage,
+    enabled: !isFetchNextPageError,
+  });
+
+  const projects = pages.flatMap((page) => page.items);
+
+  if (projects.length === 0) {
+    return status ? (
+      <ProjectsNoMatchEmptyState
+        statusLabel={tProjects(PROJECT_STATUS_LABEL_KEYS[status])}
+        onClearFilter={() => onStatusChange(null)}
+      />
+    ) : (
+      <ProcessProjectsEmptyState />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ProcessProjectsToolbar
+        title={
+          hasNextPage
+            ? t('countAtLeast', { count: projects.length })
+            : t('count', { count: projects.length })
+        }
+        status={status}
+        onStatusChange={onStatusChange}
+      />
+      <ProcessProjectsTable projects={projects} isAdmin={isAdmin} />
+      <div aria-live="polite">
+        {isFetchNextPageError ? (
+          <div className="flex items-center justify-center gap-3 py-4">
+            <p className="text-sm text-muted-foreground">
+              {tList('loadMoreError')}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => fetchNextPage()}>
+              {tCommon('Try again')}
+            </Button>
+          </div>
+        ) : (
+          <p className="sr-only">
+            {isFetchingNextPage ? tList('loadingMore') : null}
+          </p>
+        )}
+      </div>
+      {shouldShowTrigger ? <div ref={ref} /> : null}
+    </div>
+  );
+};
+
+/**
+ * One filter per status. The counts, the on-hold and overdue totals and Edit
+ * phases need per-process phases, which are not built yet.
+ */
+const ProcessProjectsRollup = ({
+  status,
+  onStatusChange,
+  isAdmin,
+}: {
+  status: ProjectStatus | null;
+  onStatusChange: (status: ProjectStatus | null) => void;
+  isAdmin: boolean;
+}) => {
+  const t = useTranslations('projects.processTab');
+  const tProjects = useTranslations('projects');
+  const showNotBuiltYet = useNotBuiltYet();
+
+  return (
+    <div
+      role="group"
+      aria-label={t('rollupLabel')}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2"
+    >
+      {PHASE_STATUSES.map((phaseStatus) => (
+        <Button
+          key={phaseStatus}
+          variant="ghost"
+          size="sm"
+          aria-pressed={status === phaseStatus}
+          className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          onClick={() =>
+            onStatusChange(status === phaseStatus ? null : phaseStatus)
+          }
+        >
+          <StatusDot intent={PROJECT_STATUS_INTENTS[phaseStatus]}>
+            {tProjects(PROJECT_STATUS_LABEL_KEYS[phaseStatus])}
+          </StatusDot>
+        </Button>
+      ))}
+      {isAdmin ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ms-auto text-muted-foreground"
+          onClick={() => showNotBuiltYet('process_projects_edit_phases')}
+        >
+          <LuPencil aria-hidden data-icon="inline-start" />
+          {t('editPhasesAction')}
+        </Button>
+      ) : null}
+    </div>
+  );
+};
+
+const ProcessProjectsToolbar = ({
+  title,
+  status,
+  onStatusChange,
+}: {
+  title: string;
+  status: ProjectStatus | null;
+  onStatusChange: (status: ProjectStatus | null) => void;
+}) => {
+  const t = useTranslations('projects.processTab');
+  const tList = useTranslations('projects.list');
+  const tProjects = useTranslations('projects');
+  const showNotBuiltYet = useNotBuiltYet();
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <Header2 className="text-title font-normal">{title}</Header2>
+      <div className="flex flex-wrap items-center gap-3">
+        <ProjectStatusFilter
+          statuses={[
+            { id: ALL_STATUSES, label: tList('allStatusesOption') },
+            ...PHASE_STATUSES.map((phaseStatus) => ({
+              id: phaseStatus,
+              label: tProjects(PROJECT_STATUS_LABEL_KEYS[phaseStatus]),
+            })),
+          ]}
+          value={status ?? ALL_STATUSES}
+          onChange={(statusId) =>
+            onStatusChange(isProjectStatus(statusId) ? statusId : null)
+          }
+        />
+        <NotBuiltYetSelect
+          label={t('stewardFilterLabel')}
+          valueLabel={t('allStewardsOption')}
+          onOpen={() => showNotBuiltYet('process_projects_steward_filter')}
+        />
+        <NotBuiltYetSelect
+          label={t('sortLabel')}
+          valueLabel={t('sortNextUpdateOption')}
+          onOpen={() => showNotBuiltYet('process_projects_sort')}
+        />
+        <ToggleGroup
+          value={['list']}
+          onValueChange={(groupValue) => {
+            if (groupValue.includes('map')) {
+              showNotBuiltYet('process_projects_map_view');
+            }
+          }}
+          variant="outline"
+          size="icon"
+          spacing={0}
+          aria-label={t('viewLabel')}
+        >
+          <ToggleGroupItem value="list" aria-label={t('listViewOption')}>
+            <LuList aria-hidden />
+          </ToggleGroupItem>
+          <ToggleGroupItem value="map" aria-label={t('mapViewOption')}>
+            <LuMap aria-hidden />
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </div>
+  );
+};
+
+/** A filter whose options need data that is not built yet: opening it shows the toast. */
+const NotBuiltYetSelect = ({
+  label,
+  valueLabel,
+  onOpen,
+}: {
+  label: string;
+  valueLabel: string;
+  onOpen: () => void;
+}) => (
+  <Select
+    items={[{ value: ALL_STATUSES, label: valueLabel }]}
+    value={ALL_STATUSES}
+    open={false}
+    onOpenChange={(open) => {
+      if (open) {
+        onOpen();
+      }
+    }}
+  >
+    <SelectTrigger aria-label={label}>
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent align="end">
+      <SelectItem value={ALL_STATUSES}>{valueLabel}</SelectItem>
+    </SelectContent>
+  </Select>
+);
+
+const ProcessProjectsTable = ({
+  projects,
+  isAdmin,
+}: {
+  projects: ListedProject[];
+  isAdmin: boolean;
+}) => {
+  const t = useTranslations('projects.processTab');
+  const router = useRouter();
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('projectColumn')}</TableHead>
+          <TableHead className="max-sm:hidden">{t('stewardsColumn')}</TableHead>
+          <TableHead>{t('statusColumn')}</TableHead>
+          <TableHead className="max-md:hidden">
+            {t('lastUpdatedColumn')}
+          </TableHead>
+          <TableHead>{t('nextUpdateColumn')}</TableHead>
+          {isAdmin ? (
+            <TableHead className="w-11">
+              <span className="sr-only">{t('actionsColumn')}</span>
+            </TableHead>
+          ) : null}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {projects.map((project) => (
+          <ProcessProjectRow
+            key={project.id}
+            project={project}
+            isAdmin={isAdmin}
+            onOpen={() => router.push(getProjectPath(project.slug))}
+          />
+        ))}
+      </TableBody>
+    </Table>
+  );
+};
+
+// The title is the link; a click anywhere else on the row opens the project too.
+const ProcessProjectRow = ({
+  project,
+  isAdmin,
+  onOpen,
+}: {
+  project: ListedProject;
+  isAdmin: boolean;
+  onOpen: () => void;
+}) => {
+  const t = useTranslations('projects.list');
+  const { formatDate } = useProjectDates();
+
+  const openFromRow = (event: MouseEvent<HTMLTableRowElement>) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest('a, button, [role="menu"]')
+    ) {
+      return;
+    }
+    onOpen();
+  };
+
+  return (
+    <TableRow className="cursor-pointer" onClick={openFromRow}>
+      <TableCell className="max-w-0 min-w-40 sm:w-2/5">
+        <Link
+          href={getProjectPath(project.slug)}
+          dir="auto"
+          className="block truncate font-strong text-foreground ltr:text-left rtl:text-right"
+        >
+          {project.name}
+        </Link>
+      </TableCell>
+      <TableCell className="max-w-0 max-sm:hidden sm:w-3/10">
+        <ProcessProjectStewards stewards={project.stewards} />
+      </TableCell>
+      <TableCell>
+        <ProjectStatusLabel status={project.status} />
+      </TableCell>
+      <TableCell className="max-md:hidden">
+        {project.lastUpdatedAt ? (
+          formatDate(project.lastUpdatedAt)
+        ) : (
+          <span className="text-muted-foreground">{t('noUpdatesYet')}</span>
+        )}
+      </TableCell>
+      <TableCell>
+        <ProcessProjectNextUpdate status={project.status} />
+      </TableCell>
+      {isAdmin ? (
+        <TableCell className="text-end">
+          <ProcessProjectActions project={project} onOpen={onOpen} />
+        </TableCell>
+      ) : null}
+    </TableRow>
+  );
+};
+
+/** The first steward's avatar and every steward's name, truncated to the cell. */
+const ProcessProjectStewards = ({
+  stewards,
+}: {
+  stewards: ListedProject['stewards'];
+}) => {
+  const locale = useLocale();
+  const [firstSteward] = stewards;
+
+  if (!firstSteward) {
+    return null;
+  }
+
+  const names = new Intl.ListFormat(locale, {
+    style: 'long',
+    type: 'conjunction',
+  }).format(stewards.map((steward) => steward.name));
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <ProfileAvatar
+        name={firstSteward.name}
+        src={getPublicUrl(firstSteward.avatarImage?.name)}
+        alt=""
+        size="sm"
+      />
+      <span
+        dir="auto"
+        className="min-w-0 truncate ltr:text-left rtl:text-right"
+      >
+        {names}
+      </span>
+    </div>
+  );
+};
+
+/**
+ * When the next update is due. Update cadence is not built yet, so a project
+ * that still owes updates has no set cadence.
+ */
+const ProcessProjectNextUpdate = ({ status }: { status: ProjectStatus }) => {
+  const tPage = useTranslations('projects.page');
+  const tProjects = useTranslations('projects');
+  const owesUpdates = status === 'not_started' || status === 'in_progress';
+
+  return (
+    <span className="text-muted-foreground">
+      {owesUpdates
+        ? tPage('noSetCadence')
+        : tProjects(PROJECT_STATUS_LABEL_KEYS[status])}
+    </span>
+  );
+};
+
+const ProcessProjectActions = ({
+  project,
+  onOpen,
+}: {
+  project: ListedProject;
+  onOpen: () => void;
+}) => {
+  const t = useTranslations('projects.processTab');
+  const showNotBuiltYet = useNotBuiltYet();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('moreActionsLabel', { name: project.name })}
+          />
+        }
+      >
+        <LuEllipsis aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuItem onClick={onOpen}>
+          <LuFolder aria-hidden />
+          {t('openProjectAction')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => showNotBuiltYet('process_projects_post_update')}
+        >
+          <LuPencil aria-hidden />
+          {t('postUpdateForStewardsAction')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => showNotBuiltYet('process_projects_change_stewards')}
+        >
+          <LuBuilding2 aria-hidden />
+          {t('changeStewardsAction')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+/** The process has no project yet. Projects come from its selected proposals. */
+const ProcessProjectsEmptyState = () => {
+  const t = useTranslations('projects.processTab');
+  const tList = useTranslations('projects.list');
+  const tDecisions = useTranslations('decisions');
+
+  return (
+    <Empty className="pt-8">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <LuFolder aria-hidden />
+        </EmptyMedia>
+        <EmptyTitle render={<h2 />}>{tList('emptyTitle')}</EmptyTitle>
+        <EmptyDescription>
+          {t('emptyDescription', {
+            tab: tDecisions('review.selectedProposalsHeading'),
+          })}
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+};

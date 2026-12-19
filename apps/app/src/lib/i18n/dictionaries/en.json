@@ -3042,6 +3042,31 @@
       "bannerArchivedBy": "<actor></actor> archived this project on {date}",
       "bannerArchived": "This project was archived on {date}",
       "composerOff": "Archived projects take no updates. Restore it to post again."
+    },
+    "processTab": {
+      "tabLabel": "Projects",
+      "rollupLabel": "Projects by status",
+      "editPhasesAction": "Edit phases",
+      "count": "{count, plural, one {# project} other {# projects}}",
+      "countAtLeast": "{count}+ projects",
+      "stewardFilterLabel": "Steward",
+      "allStewardsOption": "All stewards",
+      "sortLabel": "Sort",
+      "sortNextUpdateOption": "Next update first",
+      "viewLabel": "View",
+      "listViewOption": "List view",
+      "mapViewOption": "Map view",
+      "projectColumn": "Project",
+      "stewardsColumn": "Stewards",
+      "statusColumn": "Status",
+      "lastUpdatedColumn": "Last updated",
+      "nextUpdateColumn": "Next update",
+      "actionsColumn": "Actions",
+      "moreActionsLabel": "More actions for {name}",
+      "openProjectAction": "Open project",
+      "postUpdateForStewardsAction": "Post an update for them",
+      "changeStewardsAction": "Change stewards",
+      "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due."
     }
   }
 }

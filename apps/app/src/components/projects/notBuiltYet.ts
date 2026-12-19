@@ -14,7 +14,13 @@ export type NotBuiltYetAction =
   | 'wizard_source_proposal'
   | 'wizard_visibility'
   | 'wizard_cadence'
-  | 'wizard_steward_invite_email';
+  | 'wizard_steward_invite_email'
+  | 'process_projects_edit_phases'
+  | 'process_projects_steward_filter'
+  | 'process_projects_sort'
+  | 'process_projects_map_view'
+  | 'process_projects_post_update'
+  | 'process_projects_change_stewards';
 
 /**
  * Returns a function that shows the "Not built yet" toast and records which

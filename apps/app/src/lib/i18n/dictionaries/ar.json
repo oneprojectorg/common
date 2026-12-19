@@ -3042,6 +3042,31 @@
       "bannerArchivedBy": "<actor></actor> أرشف هذا المشروع في {date}",
       "bannerArchived": "أُرشف هذا المشروع في {date}",
       "composerOff": "المشاريع المؤرشفة لا تقبل تحديثات. استعده لتنشر مجددًا."
+    },
+    "processTab": {
+      "tabLabel": "المشاريع",
+      "rollupLabel": "المشاريع حسب الحالة",
+      "editPhasesAction": "تعديل المراحل",
+      "count": "{count, plural, zero {لا مشاريع} one {مشروع واحد} two {مشروعان} few {# مشاريع} many {# مشروعًا} other {# مشروع}}",
+      "countAtLeast": "{count}+ مشروع",
+      "stewardFilterLabel": "المشرف",
+      "allStewardsOption": "كل المشرفين",
+      "sortLabel": "الترتيب",
+      "sortNextUpdateOption": "التحديث التالي أولًا",
+      "viewLabel": "العرض",
+      "listViewOption": "عرض القائمة",
+      "mapViewOption": "عرض الخريطة",
+      "projectColumn": "المشروع",
+      "stewardsColumn": "المشرفون",
+      "statusColumn": "الحالة",
+      "lastUpdatedColumn": "آخر تحديث",
+      "nextUpdateColumn": "التحديث التالي",
+      "actionsColumn": "الإجراءات",
+      "moreActionsLabel": "إجراءات أخرى لـ {name}",
+      "openProjectAction": "فتح المشروع",
+      "postUpdateForStewardsAction": "نشر تحديث نيابةً عنهم",
+      "changeStewardsAction": "تغيير المشرفين",
+      "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق."
     }
   }
 }

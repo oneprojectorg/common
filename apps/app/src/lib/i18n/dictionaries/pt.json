@@ -3042,6 +3042,31 @@
       "bannerArchivedBy": "<actor></actor> arquivou este projeto em {date}",
       "bannerArchived": "Este projeto foi arquivado em {date}",
       "composerOff": "Projetos arquivados não recebem novidades. Restaure-o para publicar de novo."
+    },
+    "processTab": {
+      "tabLabel": "Projetos",
+      "rollupLabel": "Projetos por estado",
+      "editPhasesAction": "Editar fases",
+      "count": "{count, plural, one {# projeto} other {# projetos}}",
+      "countAtLeast": "{count}+ projetos",
+      "stewardFilterLabel": "Gestor",
+      "allStewardsOption": "Todos os gestores",
+      "sortLabel": "Ordenar",
+      "sortNextUpdateOption": "Próxima atualização primeiro",
+      "viewLabel": "Visualização",
+      "listViewOption": "Visualização em lista",
+      "mapViewOption": "Visualização em mapa",
+      "projectColumn": "Projeto",
+      "stewardsColumn": "Gestores",
+      "statusColumn": "Estado",
+      "lastUpdatedColumn": "Última atualização",
+      "nextUpdateColumn": "Próxima atualização",
+      "actionsColumn": "Ações",
+      "moreActionsLabel": "Mais ações para {name}",
+      "openProjectAction": "Abrir projeto",
+      "postUpdateForStewardsAction": "Publicar uma atualização por eles",
+      "changeStewardsAction": "Alterar gestores",
+      "emptyDescription": "Escolha propostas na aba {tab} e crie projetos a partir delas. Eles aparecem aqui com o estado, a última atualização e a próxima atualização prevista."
     }
   }
 }

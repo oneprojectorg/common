@@ -17,6 +17,8 @@ export const PROJECT_DESCRIPTION_MAX_LENGTH = 5000;
 export const PROJECT_WEBSITE_MAX_LENGTH = 255;
 /** How many steward links one project can have, pending links included. */
 export const PROJECT_STEWARDS_MAX_COUNT = 10;
+/** How many decision processes one `projects.list` call can filter on. */
+const PROJECT_PROCESS_FILTER_MAX_COUNT = 10;
 
 /**
  * The statuses of a project, in the order a project moves through them.
@@ -140,6 +142,12 @@ export const listProjectsInputSchema = paginationInput('md').extend({
     .array(statusSchema)
     .min(1)
     .max(PROJECT_STATUSES.length)
+    .optional(),
+  /** Only projects of these decision processes. Omit for every project. */
+  processInstanceIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(PROJECT_PROCESS_FILTER_MAX_COUNT)
     .optional(),
 });
 

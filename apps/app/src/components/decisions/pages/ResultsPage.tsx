@@ -26,6 +26,11 @@ import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n/routing';
 
+import {
+  ProcessProjectsTabPanel,
+  ProcessProjectsTabTrigger,
+} from '@/components/projects/ProcessProjects/ProcessProjectsTab';
+
 import { DecisionActionBar } from '../DecisionActionBar';
 import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
@@ -263,6 +268,14 @@ function ResultsPageContent({
             className="first:mt-8"
             showBallotTab={showBallotTab}
             showMyProposalsTab={showMyProposalsTab}
+            additionalTabs={
+              isLegacy ? null : (
+                <ProcessProjectsTabTrigger
+                  instanceId={instanceId}
+                  isAdmin={instance.access?.admin ?? false}
+                />
+              )
+            }
           >
             <DecisionResultsTabPanel value="funded">
               <APIErrorBoundary
@@ -340,6 +353,13 @@ function ResultsPageContent({
                 </APIErrorBoundary>
               </DecisionResultsTabPanel>
             ) : null}
+
+            {isLegacy ? null : (
+              <ProcessProjectsTabPanel
+                instanceId={instanceId}
+                isAdmin={instance.access?.admin ?? false}
+              />
+            )}
           </DecisionResultsTabs>
         </div>
       </div>

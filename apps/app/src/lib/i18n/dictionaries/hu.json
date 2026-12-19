@@ -3042,6 +3042,31 @@
       "bannerArchivedBy": "<actor></actor> archiválta ezt a projektet ekkor: {date}",
       "bannerArchived": "Ezt a projektet archiválták ekkor: {date}",
       "composerOff": "Archivált projekthez nem lehet hírt írni. Állítsd vissza, hogy újra posztolhass."
+    },
+    "processTab": {
+      "tabLabel": "Projektek",
+      "rollupLabel": "Projektek állapot szerint",
+      "editPhasesAction": "Szakaszok szerkesztése",
+      "count": "{count, plural, one {# projekt} other {# projekt}}",
+      "countAtLeast": "{count}+ projekt",
+      "stewardFilterLabel": "Gondozó",
+      "allStewardsOption": "Minden gondozó",
+      "sortLabel": "Rendezés",
+      "sortNextUpdateOption": "Következő frissítés elöl",
+      "viewLabel": "Nézet",
+      "listViewOption": "Listanézet",
+      "mapViewOption": "Térképnézet",
+      "projectColumn": "Projekt",
+      "stewardsColumn": "Gondozók",
+      "statusColumn": "Állapot",
+      "lastUpdatedColumn": "Utolsó frissítés",
+      "nextUpdateColumn": "Következő frissítés",
+      "actionsColumn": "Műveletek",
+      "moreActionsLabel": "További műveletek: {name}",
+      "openProjectAction": "Projekt megnyitása",
+      "postUpdateForStewardsAction": "Frissítés közzététele helyettük",
+      "changeStewardsAction": "Gondozók módosítása",
+      "emptyDescription": "Válasszon javaslatokat a(z) {tab} lapon, és hozzon létre belőlük projekteket. Itt jelennek meg az állapotukkal, az utolsó frissítéssel és a következő esedékes frissítéssel."
     }
   }
 }

@@ -3042,6 +3042,31 @@
       "bannerArchivedBy": "<actor></actor> a archivé ce projet le {date}",
       "bannerArchived": "Ce projet a été archivé le {date}",
       "composerOff": "Un projet archivé ne reçoit pas d’actualités. Restaurez-le pour publier de nouveau."
+    },
+    "processTab": {
+      "tabLabel": "Projets",
+      "rollupLabel": "Projets par statut",
+      "editPhasesAction": "Modifier les phases",
+      "count": "{count, plural, one {# projet} other {# projets}}",
+      "countAtLeast": "{count}+ projets",
+      "stewardFilterLabel": "Porteur",
+      "allStewardsOption": "Tous les porteurs",
+      "sortLabel": "Trier",
+      "sortNextUpdateOption": "Prochaine mise à jour d’abord",
+      "viewLabel": "Affichage",
+      "listViewOption": "Vue en liste",
+      "mapViewOption": "Vue en carte",
+      "projectColumn": "Projet",
+      "stewardsColumn": "Porteurs",
+      "statusColumn": "Statut",
+      "lastUpdatedColumn": "Dernière mise à jour",
+      "nextUpdateColumn": "Prochaine mise à jour",
+      "actionsColumn": "Actions",
+      "moreActionsLabel": "Plus d’actions pour {name}",
+      "openProjectAction": "Ouvrir le projet",
+      "postUpdateForStewardsAction": "Publier une mise à jour pour eux",
+      "changeStewardsAction": "Modifier les porteurs",
+      "emptyDescription": "Choisissez des propositions dans l’onglet {tab} et créez-en des projets. Ils apparaissent ici avec leur statut, leur dernière mise à jour et la prochaine mise à jour attendue."
     }
   }
 }

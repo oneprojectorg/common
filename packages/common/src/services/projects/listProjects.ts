@@ -22,8 +22,10 @@ import {
   profileStewards,
   type projects,
 } from '@op/db/schema';
+import { permission } from 'access-zones';
 
 import {
+  NotFoundError,
   type Paginated,
   ValidationError,
   decodeCursor,
@@ -31,6 +33,7 @@ import {
   getCursorCondition,
 } from '../../utils';
 import { type AccessUser, getCurrentProfileId } from '../access';
+import { assertProfileAccess } from '../assert';
 import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 import { type Project, projectReadShape, toProject } from './projectRead';
 import { currentProjectStatus } from './projectStatus';
@@ -45,7 +48,8 @@ type ListedProject = Project & {
 
 /**
  * Projects newest first, optionally only those of one or more stewards, those
- * the caller follows, or those with one of some statuses. Each project lists
+ * the caller follows, those with one of some statuses, or those of some
+ * decision processes the caller may read. Each project lists
  * its accepted stewards only, and the filters count accepted links only.
  */
 export const listProjects = async ({
@@ -56,6 +60,7 @@ export const listProjects = async ({
   stewardedByCallerOrganizations,
   followedByCaller,
   statuses,
+  processInstanceIds,
 }: ListProjectsInput & { user: AccessUser }): Promise<
   Paginated<ListedProject>
 > => {
@@ -65,6 +70,10 @@ export const listProjects = async ({
     throw new ValidationError(`Unknown project status: ${invalidStatus}`, {
       statuses: 'Must be project statuses',
     });
+  }
+
+  if (processInstanceIds) {
+    await assertProcessInstancesReadAccess({ user, processInstanceIds });
   }
 
   const decodedCursor = cursor ? decodeCursor<ProjectCursor>(cursor) : null;
@@ -111,6 +120,9 @@ export const listProjects = async ({
           statuses
             ? inArray(currentProjectStatus(table.profileId), statuses)
             : undefined,
+          processInstanceIds
+            ? inArray(table.processInstanceId, processInstanceIds)
+            : undefined,
         ) ?? sql`true`,
     },
     orderBy: { createdAt: 'desc', id: 'desc' },
@@ -134,6 +146,42 @@ export const listProjects = async ({
     })),
     next,
   };
+};
+
+/**
+ * Asserts the caller may read each decision process the way its results are
+ * read: `decisions: READ` on the process's own profile, the public grant
+ * included. No organization fallback.
+ */
+const assertProcessInstancesReadAccess = async ({
+  user,
+  processInstanceIds,
+}: {
+  user: AccessUser;
+  processInstanceIds: string[];
+}): Promise<void> => {
+  const instances = await db.query.processInstances.findMany({
+    where: { id: { in: processInstanceIds } },
+    columns: { id: true, profileId: true },
+  });
+
+  await Promise.all(
+    [...new Set(processInstanceIds)].map(async (processInstanceId) => {
+      const profileId = instances.find(
+        (instance) => instance.id === processInstanceId,
+      )?.profileId;
+
+      if (!profileId) {
+        throw new NotFoundError('Process instance', processInstanceId);
+      }
+
+      await assertProfileAccess({
+        user,
+        profileId,
+        permissions: { decisions: permission.READ },
+      });
+    }),
+  );
 };
 
 const isStewardedBy = ({

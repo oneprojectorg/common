@@ -3042,6 +3042,31 @@
       "bannerArchivedBy": "<actor></actor> ayaa kaydiyey mashruucan {date}",
       "bannerArchived": "Mashruucan waxaa la kaydiyey {date}",
       "composerOff": "Mashaariicda la kaydiyey ma qaataan warbixino. Soo celi si aad mar kale wax u dhigto."
+    },
+    "processTab": {
+      "tabLabel": "Mashaariic",
+      "rollupLabel": "Mashaariicda xaaladda ahaan",
+      "editPhasesAction": "Wax ka beddel wejiyada",
+      "count": "{count, plural, one {# mashruuc} other {# mashaariic}}",
+      "countAtLeast": "{count}+ mashaariic",
+      "stewardFilterLabel": "Maamule",
+      "allStewardsOption": "Dhammaan maamulayaasha",
+      "sortLabel": "Kala soocid",
+      "sortNextUpdateOption": "Cusboonaysiinta xigta marka hore",
+      "viewLabel": "Muuqaal",
+      "listViewOption": "Muuqaal liis",
+      "mapViewOption": "Muuqaal khariidad",
+      "projectColumn": "Mashruuc",
+      "stewardsColumn": "Maamulayaal",
+      "statusColumn": "Xaaladda",
+      "lastUpdatedColumn": "Cusboonaysiintii u dambeysay",
+      "nextUpdateColumn": "Cusboonaysiinta xigta",
+      "actionsColumn": "Ficillada",
+      "moreActionsLabel": "Ficillo kale oo loogu talagalay {name}",
+      "openProjectAction": "Fur mashruuca",
+      "postUpdateForStewardsAction": "U dhig cusboonaysiin iyaga dartood",
+      "changeStewardsAction": "Beddel maamulayaasha",
+      "emptyDescription": "Ka dooro soo jeedinno tab-ka {tab} oo ka samee mashaariic. Halkan ayay ka muuqdaan iyagoo wata xaaladdooda, cusboonaysiintii u dambeysay iyo cusboonaysiinta xigta ee la filayo."
     }
   }
 }
