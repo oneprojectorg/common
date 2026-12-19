@@ -48,6 +48,11 @@ the members of another. The table has no role column.
   per-profile override row (0021).
 - The creator of a project gets no `profile_users` row. Creating a project
   needs `profile: CREATE` in the steward organization.
+- `projects.created_by_profile_id`, `profile_stewards.created_by_profile_id`
+  and `profile_stewards.accepted_by_profile_id` record the acting profile of
+  the person who created the project, added or asked the link, and accepted
+  it. They are facts for the record: they grant nothing, and no access check
+  reads them.
 
 Relation to 0021: the decision fallback through `owner_profile_id` is the
 single-organization case of this rule. Decisions do not move to this table in

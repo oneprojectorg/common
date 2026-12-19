@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {طُلب من <bdi>{name}</bdi> المشاركة في الإشراف} other {طُلب من # مؤسسات المشاركة في الإشراف}}",
       "historyHeading": "السجل",
       "historyCreatedTitle": "تم الإنشاء",
+      "historyCreatedByTitle": "أنشأته <profile>{name}</profile>",
       "historyFromScratchDetail": "{date} · ليس من عملية قرار",
       "historyStewardAsked": "طُلب من <profile>{name}</profile> الإشراف على هذا المشروع",
       "historyStewardJoined": "انضمت <profile>{name}</profile> كمشرف",

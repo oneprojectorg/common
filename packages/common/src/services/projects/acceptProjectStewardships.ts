@@ -3,6 +3,7 @@ import { profileStewards } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils';
+import { getCurrentProfileId } from '../access';
 import { assertOrgAccess } from '../assert';
 import {
   STEWARDSHIP_PERMISSIONS,
@@ -47,6 +48,8 @@ export const acceptProjectStewardships = async ({
     ),
   );
 
+  const acceptedByProfileId = await getCurrentProfileId(user.id);
+
   const project = await db.query.projects.findFirst({
     where: { id: projectId },
     columns: { id: true, profileId: true },
@@ -77,7 +80,7 @@ export const acceptProjectStewardships = async ({
 
     const accepted = await tx
       .update(profileStewards)
-      .set({ acceptedAt: sql`now()` })
+      .set({ acceptedAt: sql`now()`, acceptedByProfileId })
       .where(
         and(
           eq(profileStewards.profileId, project.profileId),

@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi>-কে যৌথ তত্ত্বাবধানের অনুরোধ করা হয়েছে} other {#টি সংস্থাকে যৌথ তত্ত্বাবধানের অনুরোধ করা হয়েছে}}",
       "historyHeading": "ইতিহাস",
       "historyCreatedTitle": "তৈরি হয়েছে",
+      "historyCreatedByTitle": "<profile>{name}</profile> তৈরি করেছে",
       "historyFromScratchDetail": "{date} · কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
       "historyStewardAsked": "<profile>{name}</profile>-কে এই প্রকল্পের তত্ত্বাবধান করতে বলা হয়েছে",
       "historyStewardJoined": "<profile>{name}</profile> তত্ত্বাবধায়ক হিসেবে যোগ দিয়েছে",

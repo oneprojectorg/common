@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> waxaa laga codsaday inuu wada maamulo} other {# urur ayaa laga codsaday inay wada maamulaan}}",
       "historyHeading": "Taariikh",
       "historyCreatedTitle": "La abuuray",
+      "historyCreatedByTitle": "Waxaa sameeyay <profile>{name}</profile>",
       "historyFromScratchDetail": "{date} · Kama iman hannaan go'aan",
       "historyStewardAsked": "<profile>{name}</profile> waxaa la weydiiyay inay maamusho mashruucan",
       "historyStewardJoined": "<profile>{name}</profile> waxay ku biirtay maamule ahaan",

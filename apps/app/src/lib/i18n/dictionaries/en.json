@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> asked to co-steward} other {# organizations asked to co-steward}}",
       "historyHeading": "History",
       "historyCreatedTitle": "Created",
+      "historyCreatedByTitle": "Created by <profile>{name}</profile>",
       "historyFromScratchDetail": "{date} · Not from a decision process",
       "historyStewardAsked": "<profile>{name}</profile> was asked to steward this project",
       "historyStewardJoined": "<profile>{name}</profile> joined as a steward",

@@ -1,3 +1,4 @@
+import { getCurrentProfileId } from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { db } from '@op/db/client';
@@ -84,6 +85,25 @@ describe.concurrent('projects.create', () => {
       processInstanceId: null,
       location: { address: 'Downtown', lat: 1.5, lng: 2.5 },
       stewards: [{ id: steward.profileId, type: 'org' }],
+    });
+    const actorProfileId = await getCurrentProfileId(steward.admin.id);
+    const row = await db.query.projects.findFirst({
+      where: { id: project.id },
+      columns: { createdByProfileId: true },
+      with: {
+        stewards: {
+          columns: { createdByProfileId: true, acceptedByProfileId: true },
+        },
+      },
+    });
+    expect(row).toEqual({
+      createdByProfileId: actorProfileId,
+      stewards: [
+        {
+          createdByProfileId: actorProfileId,
+          acceptedByProfileId: actorProfileId,
+        },
+      ],
     });
     await vi.waitFor(() =>
       expect(mockCapture).toHaveBeenCalledWith({

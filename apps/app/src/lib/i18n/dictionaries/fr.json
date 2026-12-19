@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> invitée à co-porter} other {# organisations invitées à co-porter}}",
       "historyHeading": "Historique",
       "historyCreatedTitle": "Créé",
+      "historyCreatedByTitle": "Créé par <profile>{name}</profile>",
       "historyFromScratchDetail": "{date} · Ne vient pas d’un processus de décision",
       "historyStewardAsked": "<profile>{name}</profile> a été invitée à gérer ce projet",
       "historyStewardJoined": "<profile>{name}</profile> a rejoint les gestionnaires",

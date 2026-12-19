@@ -17,6 +17,8 @@ import { projectFallbackPlaceId } from './utils';
  *
  * @param stewardProfileIds - The profiles of the organizations that steward
  *   the project. At least one; a repeated id is written once.
+ * @param createdByProfileId - The acting profile of the person who creates
+ *   the project. A record only; omit when no person acts.
  */
 export const insertProject = async ({
   tx,
@@ -26,6 +28,7 @@ export const insertProject = async ({
   website,
   location,
   processInstanceId,
+  createdByProfileId,
 }: {
   tx: TransactionType;
   stewardProfileIds: string[];
@@ -34,6 +37,7 @@ export const insertProject = async ({
   website?: string;
   location?: LocationData | null;
   processInstanceId?: string;
+  createdByProfileId?: string;
 }): Promise<Project> => {
   const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
 
@@ -60,7 +64,7 @@ export const insertProject = async ({
 
   const [project] = await tx
     .insert(projects)
-    .values({ profileId: profile.id, processInstanceId })
+    .values({ profileId: profile.id, processInstanceId, createdByProfileId })
     .returning({ id: projects.id });
 
   if (!project) {
@@ -72,6 +76,8 @@ export const insertProject = async ({
       profileId: profile.id,
       stewardProfileId,
       acceptedAt: sql`now()`,
+      createdByProfileId,
+      acceptedByProfileId: createdByProfileId,
     })),
   );
 

@@ -178,7 +178,9 @@ const ProjectHistoryTitle = ({ event }: { event: ProjectHistoryEvent }) => {
 
   switch (event.type) {
     case 'created':
-      return t('historyCreatedTitle');
+      return profile
+        ? t.rich('historyCreatedByTitle', { name, profile: profileLink })
+        : t('historyCreatedTitle');
     case 'steward_added':
       return t.rich('historyStewardAsked', { name, profile: profileLink });
     case 'steward_joined':

@@ -34,12 +34,30 @@ export const profileStewards = pgTable(
       withTimezone: true,
       mode: 'string',
     }),
+    /**
+     * The acting profile of the person who added or asked the link. A record
+     * only: no access check reads it. Null when that profile is gone.
+     */
+    createdByProfileId: uuid('created_by_profile_id').references(
+      () => profiles.id,
+      { onDelete: 'set null' },
+    ),
+    /**
+     * The acting profile of the person who accepted the link. A record only:
+     * `acceptedAt` alone decides access. Null when that profile is gone.
+     */
+    acceptedByProfileId: uuid('accepted_by_profile_id').references(
+      () => profiles.id,
+      { onDelete: 'set null' },
+    ),
     ...timestamps,
   },
   (table) => [
     ...serviceRolePolicies,
     uniqueIndex().on(table.profileId, table.stewardProfileId),
     index().on(table.stewardProfileId),
+    index().on(table.createdByProfileId),
+    index().on(table.acceptedByProfileId),
   ],
 );
 

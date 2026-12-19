@@ -5,6 +5,7 @@ import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { ValidationError } from '../../utils';
+import { getCurrentProfileId } from '../access';
 import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { lockProject } from './lockProject';
 import {
@@ -50,10 +51,10 @@ export const addProjectStewards = async ({
     stewardProfileIds: uniqueStewardProfileIds,
   });
 
-  const actingForProfileIds = await getActingForStewardProfileIds({
-    user,
-    organizations,
-  });
+  const [actingForProfileIds, actorProfileId] = await Promise.all([
+    getActingForStewardProfileIds({ user, organizations }),
+    getCurrentProfileId(user.id),
+  ]);
 
   return db.transaction(async (tx) => {
     await lockProject({ tx, projectId });
@@ -81,13 +82,17 @@ export const addProjectStewards = async ({
 
     if (addedStewardProfileIds.length > 0) {
       await tx.insert(profileStewards).values(
-        addedStewardProfileIds.map((stewardProfileId) => ({
-          profileId: project.profileId,
-          stewardProfileId,
-          acceptedAt: actingForProfileIds.has(stewardProfileId)
-            ? sql`now()`
-            : null,
-        })),
+        addedStewardProfileIds.map((stewardProfileId) => {
+          const isAccepted = actingForProfileIds.has(stewardProfileId);
+
+          return {
+            profileId: project.profileId,
+            stewardProfileId,
+            acceptedAt: isAccepted ? sql`now()` : null,
+            createdByProfileId: actorProfileId,
+            acceptedByProfileId: isAccepted ? actorProfileId : null,
+          };
+        }),
       );
     }
 

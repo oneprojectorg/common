@@ -1,3 +1,4 @@
+import { getCurrentProfileId } from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
@@ -101,6 +102,33 @@ describe.concurrent('projects.addStewards', () => {
       { id: own.profileId, isAccepted: true },
       { id: other.profileId, isAccepted: false },
     ]);
+
+    const actorProfileId = await getCurrentProfileId(steward.admin.id);
+    const links = await db.query.profileStewards.findMany({
+      where: {
+        profileId: project.profileId,
+        stewardProfileId: { in: [own.profileId, other.profileId] },
+      },
+      columns: {
+        stewardProfileId: true,
+        createdByProfileId: true,
+        acceptedByProfileId: true,
+      },
+    });
+    expect(links).toEqual(
+      expect.arrayContaining([
+        {
+          stewardProfileId: own.profileId,
+          createdByProfileId: actorProfileId,
+          acceptedByProfileId: actorProfileId,
+        },
+        {
+          stewardProfileId: other.profileId,
+          createdByProfileId: actorProfileId,
+          acceptedByProfileId: null,
+        },
+      ]),
+    );
 
     // The ask gives the other organization nothing yet.
     const otherAdminCaller = await callerFor(other.admin);

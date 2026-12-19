@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {Se pidió a <bdi>{name}</bdi> que cogestione} other {Se pidió a # organizaciones que cogestionen}}",
       "historyHeading": "Historial",
       "historyCreatedTitle": "Creado",
+      "historyCreatedByTitle": "Creado por <profile>{name}</profile>",
       "historyFromScratchDetail": "{date} · No viene de un proceso de decisión",
       "historyStewardAsked": "Se pidió a <profile>{name}</profile> que gestione este proyecto",
       "historyStewardJoined": "<profile>{name}</profile> se unió como gestora",

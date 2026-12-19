@@ -1,6 +1,7 @@
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 
+import { getCurrentProfileId } from '../access';
 import { assertOrgAccess } from '../assert';
 import { insertProject } from './insertProject';
 import {
@@ -36,6 +37,8 @@ export const createProject = async ({
     ),
   );
 
+  const createdByProfileId = await getCurrentProfileId(user.id);
+
   return db.transaction((tx) =>
     insertProject({
       tx,
@@ -44,6 +47,7 @@ export const createProject = async ({
       description: data.description,
       website: data.website,
       location: data.location,
+      createdByProfileId,
     }),
   );
 };

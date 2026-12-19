@@ -2863,6 +2863,7 @@
       "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> felkérést kapott a közös gondozásra} other {# szervezet felkérést kapott a közös gondozásra}}",
       "historyHeading": "Előzmények",
       "historyCreatedTitle": "Létrehozva",
+      "historyCreatedByTitle": "Létrehozta: <profile>{name}</profile>",
       "historyFromScratchDetail": "{date} · Nem döntési folyamatból származik",
       "historyStewardAsked": "<profile>{name}</profile> felkérést kapott a projekt gondozására",
       "historyStewardJoined": "<profile>{name}</profile> gondozóként csatlakozott",

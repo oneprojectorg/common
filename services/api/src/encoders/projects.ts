@@ -148,7 +148,7 @@ export const projectHistoryEncoder = paginated(
     id: z.string(),
     type: z.enum(PROJECT_HISTORY_EVENT_TYPES),
     occurredAt: z.string(),
-    /** The steward organization, or who set the status. Null when unknown. */
+    /** Who created the project or set the status, or the steward organization. Null when unknown. */
     profile: baseProfileEncoder
       .pick({ id: true, name: true, slug: true, type: true, avatarImage: true })
       .nullable(),

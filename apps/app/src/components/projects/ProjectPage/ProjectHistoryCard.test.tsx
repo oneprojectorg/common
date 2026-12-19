@@ -216,4 +216,23 @@ describe('ProjectHistoryCard', () => {
     expect(reason.getAttribute('dir')).toBe('auto');
     expect(rowAt(rows, 1).querySelectorAll('p')).toHaveLength(2);
   });
+
+  it('names who created the project, and says only Created when that is not known', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: organization }),
+        event({ type: 'created' }),
+      ],
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Created by Tree Builders',
+      'Created',
+    ]);
+    expect(
+      within(rowAt(rows, 0))
+        .getByRole('link', { name: 'Tree Builders' })
+        .getAttribute('href'),
+    ).toBe('/org/tree-builders');
+  });
 });

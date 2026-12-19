@@ -42,8 +42,8 @@ type ProjectHistoryEvent = {
   type: ProjectHistoryEventType;
   occurredAt: string;
   /**
-   * The steward organization of a steward event, or the profile that set a
-   * status. Null on `created`, and when the profile is gone.
+   * The profile that created the project or set a status, or the steward
+   * organization of a steward event. Null when it is not known or is gone.
    */
   profile: ProjectHistoryProfile | null;
   /** The status a `status_changed` event moved the project to. */
@@ -160,7 +160,7 @@ const getProjectHistoryEvents = ({
         key: sql`'created:' || ${projects.id}`,
         type: sql`'created'::text`,
         occurredAt: sql`${projects.createdAt}`,
-        profileId: sql`null::uuid`,
+        profileId: sql`${projects.createdByProfileId}`,
         status: sql`null::text`,
         note: sql`null::text`,
       }),

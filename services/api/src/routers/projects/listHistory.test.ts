@@ -1,3 +1,4 @@
+import { getCurrentProfileId } from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -7,6 +8,7 @@ import {
   posts,
   profileStatusUpdates,
   profileStewards,
+  projects,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { randomUUID } from 'node:crypto';
@@ -170,7 +172,11 @@ describe.concurrent('projects.listHistory', () => {
       { type: 'steward_added', profileId: coSteward.profileId, status: null },
       // The creating steward joined in the same transaction, with no ask.
       { type: 'steward_joined', profileId: steward.profileId, status: null },
-      { type: 'created', profileId: null, status: null },
+      {
+        type: 'created',
+        profileId: await getCurrentProfileId(steward.admin.id),
+        status: null,
+      },
     ]);
     expect(items[0]?.profile).toMatchObject({
       id: steward.profileId,
@@ -301,6 +307,30 @@ describe.concurrent('projects.listHistory', () => {
     await db.delete(posts).where(eq(posts.id, reason.id));
 
     expect(await archiveNote(steward.admin)).toBeNull();
+  });
+
+  it('names who created the project, and no one when that is not known', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const caller = await callerFor(steward.admin);
+    const createdBy = async () => {
+      const { items } = await caller.projects.listHistory({
+        projectId: project.id,
+      });
+      return items.find(({ type }) => type === 'created')?.profile?.id ?? null;
+    };
+
+    expect(await createdBy()).toBe(await getCurrentProfileId(steward.admin.id));
+
+    await db
+      .update(projects)
+      .set({ createdByProfileId: null })
+      .where(eq(projects.id, project.id));
+
+    expect(await createdBy()).toBeNull();
   });
 
   it('lets any network caller read it, and returns 404 for an unknown project', async ({

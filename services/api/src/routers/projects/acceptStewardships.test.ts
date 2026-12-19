@@ -1,4 +1,6 @@
+import { getCurrentProfileId } from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
+import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -110,6 +112,16 @@ describe.concurrent('projects.acceptStewardships', () => {
     ]);
     expect(result.stewards.every(({ acceptedAt }) => acceptedAt !== null)).toBe(
       true,
+    );
+    const link = await db.query.profileStewards.findFirst({
+      where: {
+        profileId: project.profileId,
+        stewardProfileId: pending.profileId,
+      },
+      columns: { acceptedByProfileId: true },
+    });
+    expect(link?.acceptedByProfileId).toBe(
+      await getCurrentProfileId(pending.admin.id),
     );
     await expect(
       caller.projects.update({ projectId: project.id, name: 'Accepted' }),
