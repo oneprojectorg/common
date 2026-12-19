@@ -30,6 +30,8 @@ describe.concurrent('getProject', () => {
       previousPhase: null,
       archive: null,
       answerableStewardProfileIds: [],
+      process: null,
+      proposals: [],
       access: { update: true, delete: true, admin: true },
     });
     expect(result.stewards).toEqual([
