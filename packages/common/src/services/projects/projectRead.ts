@@ -1,5 +1,12 @@
-import type { DbClient } from '@op/db/client';
+import type { AnyColumn, DbClient } from '@op/db/client';
 import type { Profile } from '@op/db/schema';
+
+import {
+  currentProjectStatus,
+  projectStatusUpdatedAt,
+  toProjectStatus,
+} from './projectStatus';
+import type { ProjectStatus } from './schemas';
 
 type ProjectLocation = {
   placeId: string;
@@ -37,6 +44,9 @@ export type Project = {
   headerImage: ProjectHeaderImage | null;
   location: ProjectLocation | null;
   stewards: ProjectSteward[];
+  status: ProjectStatus;
+  /** When the status was set. Null while the project has the default status. */
+  statusUpdatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 };
@@ -94,6 +104,12 @@ export const projectReadShape = {
     },
     stewards: projectStewardShape,
   },
+  extras: {
+    status: (table: { profileId: AnyColumn }) =>
+      currentProjectStatus(table.profileId).as('status'),
+    statusUpdatedAt: (table: { profileId: AnyColumn }) =>
+      projectStatusUpdatedAt(table.profileId).as('status_updated_at'),
+  },
 } as const;
 
 type ProjectWhere = { id: string } | { profile: { slug: string } };
@@ -137,6 +153,8 @@ export const toProject = (row: ProjectRow): Project => {
         }
       : null,
     stewards: row.stewards.map(toProjectSteward),
+    status: toProjectStatus(row.status),
+    statusUpdatedAt: row.statusUpdatedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

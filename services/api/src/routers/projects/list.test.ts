@@ -130,4 +130,70 @@ describe('projects.list', () => {
       [steward.profileId],
     ]);
   });
+
+  it('filters by one or several statuses, counts a project with no status row as not started, and pages under the filter', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project: oldest, steward } = await testData.createProject();
+    const { project: middle } = await testData.createProject({ steward });
+    const { project: newest } = await testData.createProject({ steward });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    await Promise.all([
+      caller.projects.setStatus({
+        projectId: oldest.id,
+        status: 'in_progress',
+      }),
+      caller.projects.setStatus({ projectId: middle.id, status: 'complete' }),
+    ]);
+    const listIds = async (statuses: string[]) => {
+      const { items } = await caller.projects.list({
+        stewardProfileId: steward.profileId,
+        statuses,
+      });
+      return items.map(({ id }) => id);
+    };
+
+    expect(await listIds(['complete'])).toEqual([middle.id]);
+    expect(await listIds(['not_started'])).toEqual([newest.id]);
+    expect(await listIds(['not_started', 'in_progress'])).toEqual([
+      newest.id,
+      oldest.id,
+    ]);
+    expect(await listIds(['dropped'])).toEqual([]);
+
+    const firstPage = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+      statuses: ['not_started', 'in_progress'],
+      limit: 1,
+    });
+    const secondPage = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+      statuses: ['not_started', 'in_progress'],
+      limit: 1,
+      cursor: firstPage.next,
+    });
+
+    expect(firstPage.items.map(({ id }) => id)).toEqual([newest.id]);
+    expect(secondPage).toEqual({
+      items: [
+        expect.objectContaining({ id: oldest.id, status: 'in_progress' }),
+      ],
+      next: null,
+    });
+  });
+
+  it('refuses a status that is not a project status', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { steward } = await testData.createProject();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    await expect(
+      caller.projects.list({ statuses: ['not_started', 'on_hold'] }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+  });
 });

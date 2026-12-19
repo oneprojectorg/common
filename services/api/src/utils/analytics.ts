@@ -10,6 +10,7 @@ import {
   trackProjectCreated as trackProjectCreatedOriginal,
   trackProjectDeleted as trackProjectDeletedOriginal,
   trackProjectFollowed as trackProjectFollowedOriginal,
+  trackProjectStatusChanged as trackProjectStatusChangedOriginal,
   trackProjectStewardsAdded as trackProjectStewardsAddedOriginal,
   trackProjectStewardsRemoved as trackProjectStewardsRemovedOriginal,
   trackProjectStewardshipsAccepted as trackProjectStewardshipsAcceptedOriginal,
@@ -333,3 +334,18 @@ export const trackProjectUpdatePosted = ({
     postId,
     attachmentCount,
   });
+
+/**
+ * Track a project status change with automatic context injection
+ */
+export const trackProjectStatusChanged = ({
+  ctx,
+  ...params
+}: {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+  status: string;
+  previousStatus: string;
+  hasPost: boolean;
+}) => trackProjectStatusChangedOriginal({ userId: ctx.user.id, ...params });

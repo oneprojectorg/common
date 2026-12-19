@@ -421,6 +421,30 @@ export const relations = defineRelations(schema, (r) => ({
   },
 
   /**
+   * Profile status update relations
+   *
+   * `profileId` and `createdByProfileId` both point at `profiles`, so each
+   * relation has an alias.
+   */
+  profileStatusUpdates: {
+    profile: r.one.profiles({
+      from: r.profileStatusUpdates.profileId,
+      to: r.profiles.id,
+      alias: 'profileStatusUpdate_profile',
+      optional: false,
+    }),
+    post: r.one.posts({
+      from: r.profileStatusUpdates.postId,
+      to: r.posts.id,
+    }),
+    createdByProfile: r.one.profiles({
+      from: r.profileStatusUpdates.createdByProfileId,
+      to: r.profiles.id,
+      alias: 'profileStatusUpdate_createdByProfile',
+    }),
+  },
+
+  /**
    * Profiles locations relations (join table)
    */
   profilesLocations: {

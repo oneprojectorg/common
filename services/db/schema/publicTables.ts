@@ -123,6 +123,8 @@ export {
 export type { Profile } from './tables/profiles.sql';
 export { profileStewards } from './tables/profileStewards.sql';
 export type { ProfileSteward } from './tables/profileStewards.sql';
+export { profileStatusUpdates } from './tables/profileStatusUpdates.sql';
+export type { ProfileStatusUpdate } from './tables/profileStatusUpdates.sql';
 export { projects } from './tables/projects.sql';
 export {
   organizationRelationships,

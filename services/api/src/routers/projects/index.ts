@@ -5,7 +5,9 @@ import { createProjectRouter } from './create';
 import { deleteProjectRouter } from './delete';
 import { getProjectRouter } from './get';
 import { listProjectsRouter } from './list';
+import { listProjectStatusUpdatesRouter } from './listStatusUpdates';
 import { removeProjectStewardsRouter } from './removeStewards';
+import { setProjectStatusRouter } from './setStatus';
 import { updateProjectRouter } from './update';
 
 export const projectsRouter = mergeRouters(
@@ -17,4 +19,6 @@ export const projectsRouter = mergeRouters(
   addProjectStewardsRouter,
   acceptProjectStewardshipsRouter,
   removeProjectStewardsRouter,
+  setProjectStatusRouter,
+  listProjectStatusUpdatesRouter,
 );

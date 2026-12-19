@@ -1,4 +1,13 @@
-import { type SQL, and, db, eq, exists, isNotNull, sql } from '@op/db/client';
+import {
+  type SQL,
+  and,
+  db,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  sql,
+} from '@op/db/client';
 import {
   organizationUsers,
   organizations,
@@ -8,20 +17,22 @@ import {
 
 import {
   type Paginated,
+  ValidationError,
   decodeCursor,
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
 import type { AccessUser } from '../access';
 import { type Project, projectReadShape, toProject } from './projectRead';
-import type { ListProjectsInput } from './schemas';
+import { currentProjectStatus } from './projectStatus';
+import { type ListProjectsInput, isProjectStatus } from './schemas';
 
 type ProjectCursor = { value: string; id: string };
 
 /**
- * Projects newest first, optionally only those of one or more stewards. Each
- * project lists its accepted stewards only, and the filters count accepted
- * links only.
+ * Projects newest first, optionally only those of one or more stewards or
+ * with one of some statuses. Each project lists its accepted stewards only,
+ * and the filters count accepted links only.
  */
 export const listProjects = async ({
   user,
@@ -29,7 +40,16 @@ export const listProjects = async ({
   limit,
   stewardProfileId,
   stewardedByCallerOrganizations,
+  statuses,
 }: ListProjectsInput & { user: AccessUser }): Promise<Paginated<Project>> => {
+  const invalidStatus = statuses?.find((status) => !isProjectStatus(status));
+
+  if (invalidStatus !== undefined) {
+    throw new ValidationError(`Unknown project status: ${invalidStatus}`, {
+      statuses: 'Must be project statuses',
+    });
+  }
+
   const decodedCursor = cursor ? decodeCursor<ProjectCursor>(cursor) : null;
 
   const rows = await db.query.projects.findMany({
@@ -58,6 +78,9 @@ export const listProjects = async ({
             : undefined,
           stewardedByCallerOrganizations
             ? isStewardedByOrganizationOf({ project: table, user })
+            : undefined,
+          statuses
+            ? inArray(currentProjectStatus(table.profileId), statuses)
             : undefined,
         ) ?? sql`true`,
     },

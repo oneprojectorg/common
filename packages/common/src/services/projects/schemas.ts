@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { paginationInput } from '../../utils/pagination';
+import { PAGE_LIMIT, paginationInput } from '../../utils/pagination';
 import { locationValueSchema } from '../decision/proposalDataSchema';
 import {
   LOCATION_PLACE_ID_MAX_LENGTH,
@@ -17,6 +17,25 @@ export const PROJECT_DESCRIPTION_MAX_LENGTH = 5000;
 export const PROJECT_WEBSITE_MAX_LENGTH = 255;
 /** How many steward links one project can have, pending links included. */
 export const PROJECT_STEWARDS_MAX_COUNT = 10;
+
+/** The statuses of a project, in the order a project moves through them. */
+export const PROJECT_STATUSES = [
+  'not_started',
+  'in_progress',
+  'complete',
+  'dropped',
+] as const;
+
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/** The status of a project that has no status update. */
+export const DEFAULT_PROJECT_STATUS = 'not_started' satisfies ProjectStatus;
+
+export const isProjectStatus = (value: string): value is ProjectStatus =>
+  PROJECT_STATUSES.some((status) => status === value);
+
+/** A status is text, so the service checks it against the project statuses. */
+const statusSchema = z.string().min(1).max(64);
 
 const projectNameSchema = z.string().trim().min(1).max(PROJECT_NAME_MAX_LENGTH);
 
@@ -107,6 +126,31 @@ export const listProjectsInputSchema = paginationInput('md').extend({
   stewardProfileId: z.uuid().optional(),
   /** Only projects that an organization of the caller stewards. */
   stewardedByCallerOrganizations: z.boolean().optional(),
+  /** Only projects with one of these statuses. Omit for every status. */
+  statuses: z
+    .array(statusSchema)
+    .min(1)
+    .max(PROJECT_STATUSES.length)
+    .optional(),
 });
 
 export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;
+
+export const setProjectStatusInputSchema = z.object({
+  projectId: z.uuid(),
+  status: statusSchema,
+  /** The update that announces the change. Omit for none. */
+  postId: z.uuid().optional(),
+});
+
+export type SetProjectStatusInput = z.infer<typeof setProjectStatusInputSchema>;
+
+/** The updates in `postIds`, which is one page of the project's feed. */
+export const listProjectStatusUpdatesInputSchema = z.object({
+  projectId: z.uuid(),
+  postIds: z.array(z.uuid()).max(PAGE_LIMIT.max),
+});
+
+export type ListProjectStatusUpdatesInput = z.infer<
+  typeof listProjectStatusUpdatesInputSchema
+>;

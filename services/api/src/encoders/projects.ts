@@ -1,3 +1,4 @@
+import { PROJECT_STATUSES, list } from '@op/common/client';
 import { z } from 'zod';
 
 import { baseProfileEncoder } from './baseProfile';
@@ -35,6 +36,9 @@ export const projectEncoder = z.object({
   headerImage: storageItemEncoder.nullable(),
   location: projectLocationEncoder.nullable(),
   stewards: z.array(projectStewardEncoder),
+  status: z.enum(PROJECT_STATUSES),
+  /** When the status was set. Null while the project has the default status. */
+  statusUpdatedAt: z.string().nullable(),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 });
@@ -56,6 +60,8 @@ const projectAccessEncoder = z.object({
 
 export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
+  /** The status before the current one. Null when it had none. */
+  previousStatus: z.enum(PROJECT_STATUSES).nullable(),
 });
 
 export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
@@ -63,3 +69,20 @@ export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
 export const deletedProjectEncoder = z.object({
   id: z.uuid(),
 });
+
+/** The project's status after `setStatus`. */
+export const projectStatusEncoder = projectEncoder.pick({
+  id: true,
+  status: true,
+  statusUpdatedAt: true,
+});
+
+/** The status of each update in a page of the project's feed. */
+export const projectUpdateStatusesEncoder = list(
+  z.object({
+    postId: z.uuid(),
+    /** The status the update moved the project to, or had when it was posted. */
+    status: z.enum(PROJECT_STATUSES),
+    isStatusChange: z.boolean(),
+  }),
+);

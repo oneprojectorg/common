@@ -954,3 +954,31 @@ export async function trackProjectUpdatePosted({
     attachment_count: attachmentCount,
   });
 }
+
+/**
+ * Track when a user changes the status of a project
+ */
+export async function trackProjectStatusChanged({
+  userId,
+  projectId,
+  profileId,
+  status,
+  previousStatus,
+  hasPost,
+}: {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  status: string;
+  previousStatus: string;
+  /** Whether an update announced the change. */
+  hasPost: boolean;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_status_changed', {
+    project_id: projectId,
+    profile_id: profileId,
+    status,
+    previous_status: previousStatus,
+    has_post: hasPost,
+  });
+}

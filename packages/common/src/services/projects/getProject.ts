@@ -5,6 +5,8 @@ import { NotFoundError } from '../../utils';
 import type { AccessUser } from '../access';
 import { getProjectAccessRoles } from './projectAuth';
 import { type Project, getProjectRow } from './projectRead';
+import { getLatestProjectStatuses } from './projectStatus';
+import type { ProjectStatus } from './schemas';
 
 /** What the caller may do on the project. For the UI only, not a gate. */
 type ProjectAccess = {
@@ -23,20 +25,23 @@ export const getProject = async ({
 }: {
   slug: string;
   user: AccessUser;
-}): Promise<Project & { access: ProjectAccess }> => {
+}): Promise<
+  Project & { access: ProjectAccess; previousStatus: ProjectStatus | null }
+> => {
   const project = await getProjectRow({ db, where: { profile: { slug } } });
 
   if (!project) {
     throw new NotFoundError('Project', slug);
   }
 
-  const roles = await getProjectAccessRoles({
-    user,
-    profileId: project.profileId,
-  });
+  const [roles, { previous }] = await Promise.all([
+    getProjectAccessRoles({ user, profileId: project.profileId }),
+    getLatestProjectStatuses({ profileId: project.profileId }),
+  ]);
 
   return {
     ...project,
+    previousStatus: previous,
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
