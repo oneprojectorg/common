@@ -36,6 +36,7 @@ const steward = (id: string, name: string): Project['stewards'][number] => ({
   name,
   slug: id,
   type: EntityType.ORG,
+  bio: null,
   avatarImage: null,
 });
 
@@ -115,8 +116,8 @@ describe('ProjectStewardsLine', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('names every steward in one list', () => {
-    renderWithIntl(
+  it('names two stewards with the avatar of the first one only', () => {
+    const { container } = renderWithIntl(
       <ProjectStewardsLine
         stewards={[steward('a', 'Garden Trust'), steward('b', 'Food Bank')]}
       />,
@@ -125,11 +126,11 @@ describe('ProjectStewardsLine', () => {
     expect(screen.getByText(/Stewarded by/).textContent).toBe(
       'Stewarded by Garden Trust and Food Bank',
     );
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(1);
   });
 
-  it('shows at most three avatars and still names every steward', () => {
-    renderWithIntl(
+  it('names every steward of a longer list with one avatar', () => {
+    const { container } = renderWithIntl(
       <ProjectStewardsLine
         stewards={[
           steward('a', 'Garden Trust'),
@@ -140,7 +141,7 @@ describe('ProjectStewardsLine', () => {
       />,
     );
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(1);
     expect(screen.getByText(/Stewarded by/).textContent).toBe(
       'Stewarded by Garden Trust, Food Bank, Tool Library, and Youth Club',
     );
