@@ -1,6 +1,7 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
@@ -11,18 +12,20 @@ import { useQueryStates } from 'nuqs';
 import { type ReactNode, Suspense } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
-import { usePathname, useTranslations } from '@/lib/i18n';
+import { useTranslations } from '@/lib/i18n';
 
-import { ButtonLink } from '@/components/ButtonLink';
-import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
-
+import {
+  getDefaultStewardOrganization,
+  getStewardOrganizations,
+} from '../CreateProjectWizard/getStewardOrganizations';
 import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
-import { NEW_PROJECT_PATH } from '../paths';
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
+import { useOpenCreateProject } from '../useOpenCreateProject';
 import { ProjectListItem } from './ProjectListItem';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
 import { ProjectsEmptyState } from './ProjectsEmptyState';
 import { YourProjectsEmptyState } from './YourProjectsEmptyState';
+import { YourProjectsStewardEmptyState } from './YourProjectsStewardEmptyState';
 import {
   BUILT_PROJECT_TABS,
   DEFAULT_PROJECT_TAB,
@@ -60,7 +63,14 @@ const ProjectsListTabs = () => {
   const tProjects = useTranslations('projects');
   const utils = trpc.useUtils();
   const showNotBuiltYet = useNotBuiltYet();
-  const pathname = usePathname();
+  const openCreateProject = useOpenCreateProject();
+  const user = useMaybeUser();
+  const defaultSteward = user
+    ? getDefaultStewardOrganization({
+        stewards: getStewardOrganizations(user),
+        currentProfileId: user.currentProfileId,
+      })
+    : undefined;
   const [{ tab }, setSearchParams] = useQueryStates(projectsSearchParams);
 
   const statuses = [
@@ -131,20 +141,18 @@ const ProjectsListTabs = () => {
                 input={getProjectsListInput(builtTab)}
                 emptyState={
                   builtTab === 'yours' ? (
-                    <YourProjectsEmptyState
+                    <YourProjectsTabEmptyState
+                      organizationName={defaultSteward?.name}
+                      onCreateProject={openCreateProject}
                       onSeeFollowing={() => selectTab('following')}
                     />
                   ) : (
                     <ProjectsEmptyState
                       action={
-                        <ButtonLink
-                          href={NEW_PROJECT_PATH}
-                          variant="outline"
-                          onClick={() => saveWizardOrigin(pathname)}
-                        >
+                        <Button variant="outline" onClick={openCreateProject}>
                           <LuPlus data-icon="inline-start" />
                           {t('createProjectAction')}
-                        </ButtonLink>
+                        </Button>
                       }
                     />
                   )
@@ -222,6 +230,26 @@ const ProjectsTabSuspense = ({
     </div>
   );
 };
+
+// A person who may create a project sees the create variant; any other person
+// is pointed at the projects they follow.
+const YourProjectsTabEmptyState = ({
+  organizationName,
+  onCreateProject,
+  onSeeFollowing,
+}: {
+  organizationName?: string;
+  onCreateProject: () => void;
+  onSeeFollowing: () => void;
+}) =>
+  organizationName === undefined ? (
+    <YourProjectsEmptyState onSeeFollowing={onSeeFollowing} />
+  ) : (
+    <YourProjectsStewardEmptyState
+      organizationName={organizationName}
+      onCreateProject={onCreateProject}
+    />
+  );
 
 const ProjectsToolbar = ({
   tabs,

@@ -25,14 +25,43 @@ const project: Project = {
   updatedAt: '2026-12-01T10:00:00.000Z',
 };
 
-const { capture, fetchNextPage, infiniteScroll, listInput, listState } =
-  vi.hoisted(() => ({
-    capture: vi.fn(),
-    fetchNextPage: vi.fn(),
-    infiniteScroll: vi.fn(),
-    listInput: vi.fn(),
-    listState: { isFetchNextPageError: false, isEmpty: false },
-  }));
+const {
+  capture,
+  fetchNextPage,
+  infiniteScroll,
+  listInput,
+  listState,
+  push,
+  toast,
+  account,
+} = vi.hoisted(() => ({
+  capture: vi.fn(),
+  fetchNextPage: vi.fn(),
+  infiniteScroll: vi.fn(),
+  listInput: vi.fn(),
+  listState: { isFetchNextPageError: false, isEmpty: false },
+  push: vi.fn(),
+  toast: vi.fn(),
+  account: {
+    currentProfileId: null,
+    organizationUsers: [] as Array<{
+      organization: {
+        profile: { id: string; name: string; avatarImage: null };
+      };
+      permissions: { profile: { create: boolean } };
+    }>,
+  },
+}));
+
+vi.mock('@/utils/UserProvider', () => ({ useMaybeUser: () => account }));
+
+vi.mock('@op/sense/Toast', () => ({ toast }));
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/en/projects',
+}));
 
 vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
@@ -96,6 +125,7 @@ afterEach(() => {
   vi.clearAllMocks();
   listState.isFetchNextPageError = false;
   listState.isEmpty = false;
+  account.organizationUsers = [];
 });
 
 describe('ProjectsList', () => {
@@ -169,14 +199,57 @@ describe('ProjectsList', () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
-  it('links the empty state to the create-a-project flow', () => {
+  it('offers a person who may create in an organization to create a project from "Your projects"', async () => {
     listState.isEmpty = true;
+    account.organizationUsers = [
+      {
+        organization: {
+          profile: {
+            id: 'garden-club',
+            name: 'Garden Club',
+            avatarImage: null,
+          },
+        },
+        permissions: { profile: { create: true } },
+      },
+    ];
     renderProjectsList();
 
     expect(
-      screen
-        .getByRole('link', { name: en.projects.list.createProjectAction })
-        .getAttribute('href'),
-    ).toBe('/projects/new');
+      screen.getByRole('heading', {
+        name: en.projects.list.yoursStewardEmptyTitle,
+      }),
+    ).toBeTruthy();
+    const organizationName = screen.getByText('Garden Club');
+    expect(organizationName.tagName).toBe('BDI');
+    expect(organizationName.parentElement?.textContent).toBe(
+      'Projects that Garden Club stewards show up here. Turn a selected proposal into a project, or start one from scratch.',
+    );
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: en.projects.list.createProjectAction,
+      }),
+    );
+
+    expect(push).toHaveBeenCalledWith('/en/projects/new');
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('tells a person who may create in no organization that organizations steward projects, and stays on the page', async () => {
+    listState.isEmpty = true;
+    renderProjectsList('?tab=all');
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: en.projects.list.createProjectAction,
+      }),
+    );
+
+    expect(toast).toHaveBeenCalledWith(
+      en.projects.createWizard.noStewardTitle,
+      { description: en.projects.createWizard.noStewardDescription },
+    );
+    expect(push).not.toHaveBeenCalled();
   });
 });

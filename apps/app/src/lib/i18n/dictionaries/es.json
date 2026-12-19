@@ -2804,6 +2804,8 @@
       "yoursEmptyTitle": "No gestionas ningún proyecto",
       "yoursEmptyDescription": "Las organizaciones gestionan los proyectos. Cuando una a la que perteneces gestiona un proyecto, aparece aquí. Los proyectos que sigues están en la pestaña Siguiendo.",
       "seeFollowingAction": "Ver lo que sigues",
+      "yoursStewardEmptyTitle": "Todavía no gestionas ningún proyecto",
+      "yoursStewardEmptyDescription": "Aquí aparecen los proyectos a cargo de <bdi>{organization}</bdi>. Convierte una propuesta seleccionada en un proyecto o empieza uno desde cero.",
       "createProjectAction": "Crear un proyecto",
       "loadingMore": "Cargando más proyectos",
       "loadedCount": "{count, plural, one {# proyecto mostrado} other {# proyectos mostrados}}",

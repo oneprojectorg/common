@@ -24,3 +24,19 @@ export function getStewardOrganizations(user: CommonUser): ProjectSteward[] {
     ];
   });
 }
+
+/**
+ * The organization a new project starts with: the current profile when the
+ * person may create in it, else the first one. Undefined when there is none.
+ */
+export function getDefaultStewardOrganization({
+  stewards,
+  currentProfileId,
+}: {
+  stewards: ProjectSteward[];
+  currentProfileId?: string | null;
+}): ProjectSteward | undefined {
+  return (
+    stewards.find((steward) => steward.id === currentProfileId) ?? stewards[0]
+  );
+}

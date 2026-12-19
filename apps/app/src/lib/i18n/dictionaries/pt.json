@@ -2804,6 +2804,8 @@
       "yoursEmptyTitle": "Você não gere nenhum projeto",
       "yoursEmptyDescription": "As organizações gerem os projetos. Quando uma da qual você faz parte gere um projeto, ele aparece aqui. Os projetos que você segue ficam na aba Seguindo.",
       "seeFollowingAction": "Ver o que você segue",
+      "yoursStewardEmptyTitle": "Você ainda não gere nenhum projeto",
+      "yoursStewardEmptyDescription": "Os projetos sob responsabilidade de <bdi>{organization}</bdi> aparecem aqui. Transforme uma proposta selecionada em um projeto ou comece um do zero.",
       "createProjectAction": "Criar um projeto",
       "loadingMore": "Carregando mais projetos",
       "loadedCount": "{count, plural, one {# projeto exibido} other {# projetos exibidos}}",

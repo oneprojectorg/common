@@ -2804,6 +2804,8 @@
       "yoursEmptyTitle": "لا تشرف على أي مشروع",
       "yoursEmptyDescription": "المؤسسات هي التي تشرف على المشاريع. عندما تشرف مؤسسة تنتمي إليها على مشروع، يظهر هنا. المشاريع التي تتابعها موجودة في علامة التبويب المتابَعة.",
       "seeFollowingAction": "عرض ما تتابعه",
+      "yoursStewardEmptyTitle": "لا تشرف على أي مشروع بعد",
+      "yoursStewardEmptyDescription": "تظهر هنا المشاريع التي تشرف عليها <bdi>{organization}</bdi>. حوّل مقترحًا مختارًا إلى مشروع، أو ابدأ مشروعًا من الصفر.",
       "createProjectAction": "أنشئ مشروعًا",
       "loadingMore": "جارٍ تحميل مزيد من المشاريع",
       "loadedCount": "{count, plural, zero {لا توجد مشاريع معروضة} one {مشروع واحد معروض} two {مشروعان معروضان} few {# مشاريع معروضة} many {# مشروعًا معروضًا} other {# مشروع معروض}}",

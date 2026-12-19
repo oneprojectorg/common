@@ -17,7 +17,7 @@ import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 import { CreateOrganizationModal } from '@/components/Profile/ProfileDetails/CreateOrganizationModal';
 import { WIZARD_PATH } from '@/components/decisions/CreateProcessWizard/entry';
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
-import { NEW_PROJECT_PATH } from '@/components/projects/paths';
+import { useOpenCreateProject } from '@/components/projects/useOpenCreateProject';
 
 interface CreateMenuItem {
   /** Sent as the `item` property of `create_menu_item_selected`. */
@@ -34,6 +34,7 @@ export const CreateMenu = () => {
   const isMobile = useIsMobile();
   const posthog = usePostHog();
   const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
+  const openCreateProject = useOpenCreateProject();
 
   const label = t('Create');
 
@@ -57,10 +58,7 @@ export const CreateMenu = () => {
       item: 'project',
       icon: LuFolder,
       label: t('projects.createMenuAction'),
-      onSelect: () => {
-        saveWizardOrigin(pathname);
-        router.push(NEW_PROJECT_PATH);
-      },
+      onSelect: openCreateProject,
     },
   ];
 

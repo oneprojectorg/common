@@ -2804,6 +2804,8 @@
       "yoursEmptyTitle": "You don’t steward any projects",
       "yoursEmptyDescription": "Organizations steward projects. When one you belong to runs a project, it shows up here. The projects you follow are on the Following tab.",
       "seeFollowingAction": "See what you follow",
+      "yoursStewardEmptyTitle": "You don’t steward any projects yet",
+      "yoursStewardEmptyDescription": "Projects that <bdi>{organization}</bdi> stewards show up here. Turn a selected proposal into a project, or start one from scratch.",
       "createProjectAction": "Create a project",
       "loadingMore": "Loading more projects",
       "loadedCount": "{count, plural, one {# project shown} other {# projects shown}}",

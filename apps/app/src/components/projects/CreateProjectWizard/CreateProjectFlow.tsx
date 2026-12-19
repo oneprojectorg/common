@@ -30,7 +30,10 @@ import { PROJECTS_PATH, getProjectPath } from '../paths';
 import { CreateProjectWizard } from './CreateProjectWizard';
 import type { ProjectSteward } from './ProjectStewardsField';
 import type { CreateProjectValues, WizardScreen } from './flow';
-import { getStewardOrganizations } from './getStewardOrganizations';
+import {
+  getDefaultStewardOrganization,
+  getStewardOrganizations,
+} from './getStewardOrganizations';
 import {
   trackProjectCreateExited,
   trackProjectCreateStarted,
@@ -42,10 +45,10 @@ const HTTP_STATUS_FORBIDDEN = 403;
 export function CreateProjectFlow() {
   const { user } = useRequiredUser();
   const stewards = getStewardOrganizations(user);
-  // The current profile when the person may create in it, else the first.
-  const defaultSteward =
-    stewards.find((steward) => steward.id === user.currentProfileId) ??
-    stewards[0];
+  const defaultSteward = getDefaultStewardOrganization({
+    stewards,
+    currentProfileId: user.currentProfileId,
+  });
 
   if (!defaultSteward) {
     return <NoStewardOrganization />;

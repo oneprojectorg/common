@@ -7,12 +7,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../lib/i18n/dictionaries/en.json';
 import { CreateMenu } from './CreateMenu';
 
-const { viewport, push, saveWizardOrigin, capture } = vi.hoisted(() => ({
-  viewport: { isMobile: false },
-  push: vi.fn(),
-  saveWizardOrigin: vi.fn(),
-  capture: vi.fn(),
-}));
+const { viewport, push, saveWizardOrigin, capture, toast, account } =
+  vi.hoisted(() => ({
+    viewport: { isMobile: false },
+    push: vi.fn(),
+    saveWizardOrigin: vi.fn(),
+    capture: vi.fn(),
+    toast: vi.fn(),
+    account: {
+      currentProfileId: null,
+      organizationUsers: [] as Array<{
+        organization: {
+          profile: { id: string; name: string; avatarImage: null };
+        };
+        permissions: { profile: { create: boolean } };
+      }>,
+    },
+  }));
+
+const GARDEN_CLUB_ADMIN = {
+  organization: {
+    profile: { id: 'garden-club', name: 'Garden Club', avatarImage: null },
+  },
+  permissions: { profile: { create: true } },
+};
+
+vi.mock('@/utils/UserProvider', () => ({ useMaybeUser: () => account }));
+
+vi.mock('@op/sense/Toast', () => ({ toast }));
 
 vi.mock('@/hooks/useIsMobile', () => ({
   useIsMobile: () => viewport.isMobile,
@@ -50,6 +72,7 @@ const openMenu = () =>
 describe('CreateMenu', () => {
   beforeEach(() => {
     viewport.isMobile = false;
+    account.organizationUsers = [GARDEN_CLUB_ADMIN];
     vi.clearAllMocks();
   });
 
@@ -96,6 +119,22 @@ describe('CreateMenu', () => {
     expect(capture).toHaveBeenCalledWith('create_menu_item_selected', {
       item: 'project',
     });
+  });
+
+  it('tells a person who may create in no organization that organizations steward projects, and stays on the page', async () => {
+    account.organizationUsers = [];
+    renderMenu();
+    await openMenu();
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Project' }),
+    );
+
+    expect(toast).toHaveBeenCalledWith(
+      en.projects.createWizard.noStewardTitle,
+      { description: en.projects.createWizard.noStewardDescription },
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(saveWizardOrigin).not.toHaveBeenCalled();
   });
 
   it('lists the items in order', async () => {
