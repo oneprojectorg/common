@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "0327d324-ccee-475f-b566-f009c706d341",
+  "id": "44f06461-566a-40c7-974b-1570cf826116",
   "prevIds": [
     "0b701c8f-4994-429a-bb94-1e8312499ad8"
   ],
@@ -6401,6 +6401,19 @@
       "generated": null,
       "identity": null,
       "name": "steward_profile_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "accepted_at",
       "entityType": "columns",
       "schema": "public",
       "table": "profile_stewards"

@@ -22,15 +22,25 @@ grants roles on a profile through `profile_users`. Organization roles are on
 
 We will record a steward link in a new table, `profile_stewards`. A row
 (`profile_id`, `steward_profile_id`) is an explicit grant from one profile to
-the members of another. Each row is an accepted steward. The table has no
-status or role column.
+the members of another. The table has no role column.
 
+- An organization must accept before it is a steward. `accepted_at` is null
+  while the link is pending. A pending link grants nothing, and no read that
+  grants access or filters by steward counts it.
+- A link is accepted at once when the person who adds it holds
+  `profile: CREATE` in the steward organization, the same bit that creating a
+  project needs. Otherwise a person with `profile: CREATE` in that
+  organization accepts it later.
+- A project Admin removes any link. A person with `profile: CREATE` in the
+  steward organization removes that organization's link: this declines a
+  pending link or leaves. A project keeps at least one accepted steward.
 - Today the steward is always an organization's profile, and only projects
   have steward rows.
 - A caller's effective roles on a stewarded profile are the union of:
   - their direct `profile_users` roles and direct permissions on it
     ([0024](./0024-grant-permissions-to-a-profile-member-directly.md)), and
-  - their roles in each steward organization (`organization_users`).
+  - their roles in each organization with an accepted link
+    (`organization_users`).
 - Code still checks bits with `checkPermission`, never role names.
 - Nothing is copied into `profile_users`. An organization membership change
   applies at once, through the `orgUser` cache and its invalidation.
@@ -58,7 +68,10 @@ explicit row, not a fallback.
   `assertProfileAccess` on a project sees direct members only.
 - The resolver reads organization roles with their global bits. It does not
   yet read override rows for the stewarded profile.
-- When the last steward row of a profile is deleted, the profile has no
-  steward. Only a direct member can then act on it. The rule for this case is
-  open.
+- The last accepted steward of a project cannot be removed. When a steward
+  organization is deleted, the cascade can still leave a profile with no
+  accepted steward. Only a direct member can then act on it. The rule for
+  this case is open.
+- An organization can be asked to steward without its consent, but the ask
+  gives it nothing until a person in it accepts.
 - There are two sources of roles to reason about for one profile.
