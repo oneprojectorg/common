@@ -1,4 +1,9 @@
-import { PROJECT_STATUSES, list } from '@op/common/client';
+import {
+  PROJECT_HISTORY_EVENT_TYPES,
+  PROJECT_STATUSES,
+  list,
+  paginated,
+} from '@op/common/client';
 import { z } from 'zod';
 
 import { baseProfileEncoder } from './baseProfile';
@@ -133,4 +138,23 @@ export const projectUpdateStatusesEncoder = list(
 
 export type ProjectTimelineItem = z.infer<
   typeof projectUpdateStatusesEncoder
+>['items'][number];
+
+/** One page of a project's history, newest first. */
+export const projectHistoryEncoder = paginated(
+  z.object({
+    id: z.string(),
+    type: z.enum(PROJECT_HISTORY_EVENT_TYPES),
+    occurredAt: z.string(),
+    /** The steward organization, or who set the status. Null when unknown. */
+    profile: baseProfileEncoder
+      .pick({ id: true, name: true, slug: true, type: true, avatarImage: true })
+      .nullable(),
+    /** The status a `status_changed` event moved the project to. */
+    status: z.enum(PROJECT_STATUSES).nullable(),
+  }),
+);
+
+export type ProjectHistoryEvent = z.infer<
+  typeof projectHistoryEncoder
 >['items'][number];

@@ -1,0 +1,267 @@
+import { TestProjectsDataManager } from '@op/common/testing';
+import { db } from '@op/db/client';
+import { profileStatusUpdates, profileStewards } from '@op/db/schema';
+import type { User } from '@op/supabase/lib';
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+
+import {
+  accessTierGatingCell,
+  describeAccessTierGating,
+  expectFailsAccessTierGate,
+  expectPassesAccessTierGate,
+} from '../../test/helpers/gating';
+import { createAuthenticatedCaller } from '../../test/supabase-utils';
+
+const callerFor = (user: User) => {
+  if (!user.email) {
+    throw new Error(`User ${user.id} has no email`);
+  }
+  return createAuthenticatedCaller(user.email);
+};
+
+const input = () => ({ projectId: randomUUID() });
+
+const MILLISECONDS_PER_MINUTE = 60 * 1000;
+
+/** The time `minutes` after `start`, as an ISO 8601 string. */
+const minutesAfter = (start: string, minutes: number) =>
+  new Date(
+    new Date(start).getTime() + minutes * MILLISECONDS_PER_MINUTE,
+  ).toISOString();
+
+const insertStatus = ({
+  profileId,
+  status,
+  createdAt,
+  createdBy,
+}: {
+  profileId: string;
+  status: string;
+  createdAt: string;
+  createdBy: { profileId: string };
+}) =>
+  db.insert(profileStatusUpdates).values({
+    profileId,
+    status,
+    createdAt,
+    createdByProfileId: createdBy.profileId,
+  });
+
+describeAccessTierGating('projects.listHistory', {
+  noJwt: accessTierGatingCell(
+    'rejects no-JWT caller at the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.noJwt();
+      await expectFailsAccessTierGate(
+        caller.projects.listHistory(input()),
+        'none',
+      );
+    },
+  ),
+
+  anonJwt: accessTierGatingCell(
+    'rejects anon-JWT caller at the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.anonJwt();
+      await expectFailsAccessTierGate(
+        caller.projects.listHistory(input()),
+        'anon',
+      );
+    },
+  ),
+
+  userJwt: accessTierGatingCell(
+    'rejects user-JWT caller at the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.userJwt();
+      await expectFailsAccessTierGate(
+        caller.projects.listHistory(input()),
+        'user',
+      );
+    },
+  ),
+
+  networkJwt: accessTierGatingCell(
+    'admits network-JWT caller past the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.networkJwt();
+      await expectPassesAccessTierGate(caller.projects.listHistory(input()));
+    },
+  ),
+});
+
+describe.concurrent('projects.listHistory', () => {
+  it('merges creation, steward links and status changes, newest first', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const coSteward = await testData.createStewardOrganization();
+    const start = project.createdAt ?? '';
+    const { profileId } = project;
+
+    await db.insert(profileStewards).values({
+      profileId,
+      stewardProfileId: coSteward.profileId,
+      createdAt: minutesAfter(start, 1),
+      acceptedAt: minutesAfter(start, 3),
+    });
+    await insertStatus({
+      profileId,
+      status: 'in_progress',
+      createdAt: minutesAfter(start, 2),
+      createdBy: steward,
+    });
+    await insertStatus({
+      profileId,
+      status: 'archived',
+      createdAt: minutesAfter(start, 4),
+      createdBy: coSteward,
+    });
+    await insertStatus({
+      profileId,
+      status: 'in_progress',
+      createdAt: minutesAfter(start, 5),
+      createdBy: steward,
+    });
+    await insertStatus({
+      profileId,
+      status: 'complete',
+      createdAt: minutesAfter(start, 6),
+      createdBy: steward,
+    });
+
+    const reader = await callerFor(await testData.createUser());
+    const { items, next } = await reader.projects.listHistory({
+      projectId: project.id,
+      limit: 100,
+    });
+
+    expect(next).toBeNull();
+    expect(
+      items.map(({ type, profile, status }) => ({
+        type,
+        profileId: profile?.id ?? null,
+        status,
+      })),
+    ).toEqual([
+      {
+        type: 'status_changed',
+        profileId: steward.profileId,
+        status: 'complete',
+      },
+      { type: 'restored', profileId: steward.profileId, status: null },
+      { type: 'archived', profileId: coSteward.profileId, status: null },
+      { type: 'steward_joined', profileId: coSteward.profileId, status: null },
+      {
+        type: 'status_changed',
+        profileId: steward.profileId,
+        status: 'in_progress',
+      },
+      { type: 'steward_added', profileId: coSteward.profileId, status: null },
+      // The creating steward joined in the same transaction, with no ask.
+      { type: 'steward_joined', profileId: steward.profileId, status: null },
+      { type: 'created', profileId: null, status: null },
+    ]);
+    expect(items[0]?.profile).toMatchObject({
+      id: steward.profileId,
+      name: expect.any(String),
+      slug: expect.any(String),
+      type: 'org',
+    });
+  });
+
+  it('pages through events that share a time with no duplicate and no gap', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const sameTime = minutesAfter(project.createdAt ?? '', 1);
+
+    for (const status of ['in_progress', 'complete', 'in_progress']) {
+      await insertStatus({
+        profileId: project.profileId,
+        status,
+        createdAt: sameTime,
+        createdBy: steward,
+      });
+    }
+    const coSteward = await testData.createStewardOrganization();
+    await db.insert(profileStewards).values({
+      profileId: project.profileId,
+      stewardProfileId: coSteward.profileId,
+      createdAt: sameTime,
+      acceptedAt: minutesAfter(sameTime, 1),
+    });
+
+    const caller = await callerFor(steward.admin);
+    const all = await caller.projects.listHistory({
+      projectId: project.id,
+      limit: 100,
+    });
+
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof caller.projects.listHistory>> =
+        await caller.projects.listHistory({
+          projectId: project.id,
+          limit: 2,
+          cursor,
+        });
+      expect(page.items.length).toBeLessThanOrEqual(2);
+      paged.push(...page.items.map(({ id }) => id));
+      cursor = page.next;
+    } while (cursor);
+
+    expect(all.items).toHaveLength(7);
+    expect(paged).toEqual(all.items.map(({ id }) => id));
+    expect(new Set(paged).size).toBe(paged.length);
+  });
+
+  it('shows an ask that is not accepted yet to project Admins only', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const pending = await testData.addPendingSteward({ project });
+
+    const hasPendingAsk = async (user: User) => {
+      const caller = await callerFor(user);
+      const { items } = await caller.projects.listHistory({
+        projectId: project.id,
+      });
+      return items.some(
+        ({ type, profile }) =>
+          type === 'steward_added' && profile?.id === pending.profileId,
+      );
+    };
+
+    expect(await hasPendingAsk(steward.admin)).toBe(true);
+    expect(await hasPendingAsk(steward.member)).toBe(false);
+    expect(await hasPendingAsk(pending.admin)).toBe(false);
+    expect(await hasPendingAsk(await testData.createUser())).toBe(false);
+  });
+
+  it('lets any network caller read it, and returns 404 for an unknown project', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project } = await testData.createProject();
+    const outsider = await callerFor(await testData.createUser());
+
+    const { items } = await outsider.projects.listHistory({
+      projectId: project.id,
+    });
+    expect(items.map(({ type }) => type)).toContain('created');
+
+    await expect(
+      outsider.projects.listHistory({ projectId: randomUUID() }),
+    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
+  });
+});

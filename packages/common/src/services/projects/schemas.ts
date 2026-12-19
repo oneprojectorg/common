@@ -177,3 +177,24 @@ export const listProjectStatusUpdatesInputSchema = z.object({
 export type ListProjectStatusUpdatesInput = z.infer<
   typeof listProjectStatusUpdatesInputSchema
 >;
+
+/** What can happen to a project, as its History shows it. */
+export const PROJECT_HISTORY_EVENT_TYPES = [
+  'created',
+  'steward_added',
+  'steward_joined',
+  'status_changed',
+  'archived',
+  'restored',
+] as const;
+
+export type ProjectHistoryEventType =
+  (typeof PROJECT_HISTORY_EVENT_TYPES)[number];
+
+export const listProjectHistoryInputSchema = paginationInput('sm').extend({
+  projectId: z.uuid(),
+});
+
+export type ListProjectHistoryInput = z.infer<
+  typeof listProjectHistoryInputSchema
+>;

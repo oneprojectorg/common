@@ -1,0 +1,258 @@
+import {
+  type SQL,
+  and,
+  db,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from '@op/db/client';
+import { profileStatusUpdates, profileStewards, projects } from '@op/db/schema';
+import { checkPermission, permission } from 'access-zones';
+import { alias, unionAll } from 'drizzle-orm/pg-core';
+
+import { type Paginated, decodeCursor, encodeCursor } from '../../utils';
+import type { AccessUser } from '../access';
+import { getProjectAccess } from './projectAuth';
+import { type ProjectSteward } from './projectRead';
+import { toProjectStatus } from './projectStatus';
+import {
+  ARCHIVED_PROJECT_STATUS,
+  type ListProjectHistoryInput,
+  type ProjectHistoryEventType,
+  type ProjectStatus,
+} from './schemas';
+
+type ProjectHistoryProfile = Pick<
+  ProjectSteward,
+  'id' | 'name' | 'slug' | 'type' | 'avatarImage'
+>;
+
+type ProjectHistoryEvent = {
+  id: string;
+  type: ProjectHistoryEventType;
+  occurredAt: string;
+  /**
+   * The steward organization of a steward event, or the profile that set a
+   * status. Null on `created`, and when the profile is gone.
+   */
+  profile: ProjectHistoryProfile | null;
+  /** The status a `status_changed` event moved the project to. */
+  status: ProjectStatus | null;
+};
+
+type ProjectHistoryCursor = { value: string; id: string };
+
+/**
+ * What happened to the project, newest first: its creation, each steward ask
+ * and acceptance, and each status change. Every caller that the procedure
+ * tier admits may read it, as `getProject`; an ask that is not accepted yet
+ * shows only to project Admins, who are the ones that see pending stewards.
+ */
+export const listProjectHistory = async ({
+  user,
+  projectId,
+  cursor,
+  limit,
+}: ListProjectHistoryInput & { user: AccessUser }): Promise<
+  Paginated<ProjectHistoryEvent>
+> => {
+  const { project, roles } = await getProjectAccess({ user, projectId });
+  const canSeePendingStewards = checkPermission(
+    { profile: permission.ADMIN },
+    roles,
+  );
+
+  const events = getProjectHistoryEvents({
+    projectId,
+    profileId: project.profileId,
+    canSeePendingStewards,
+  });
+  const decodedCursor = cursor
+    ? decodeCursor<ProjectHistoryCursor>(cursor)
+    : null;
+
+  const rows = await db
+    .select()
+    .from(events)
+    .where(
+      decodedCursor
+        ? sql`(${events.occurredAt}, ${events.eventKey}) < (${decodedCursor.value}::timestamptz, ${decodedCursor.id}::text)`
+        : undefined,
+    )
+    .orderBy(desc(events.occurredAt), desc(events.eventKey))
+    .limit(limit + 1);
+
+  const page = rows.slice(0, limit);
+  const profileIds = [
+    ...new Set(page.flatMap(({ profileId }) => profileId ?? [])),
+  ];
+  const profiles =
+    profileIds.length > 0
+      ? await db.query.profiles.findMany({
+          where: { id: { in: profileIds } },
+          columns: { id: true, name: true, slug: true, type: true },
+          with: {
+            avatarImage: { columns: { id: true, name: true, metadata: true } },
+          },
+        })
+      : [];
+  const profilesById = new Map(
+    profiles.map((profile) => [profile.id, profile]),
+  );
+
+  const lastRow = page.at(-1);
+  const next =
+    rows.length > limit && lastRow
+      ? encodeCursor<ProjectHistoryCursor>({
+          value: lastRow.occurredAt,
+          id: lastRow.eventKey,
+        })
+      : null;
+
+  return {
+    items: page.map((row) => ({
+      id: row.eventKey,
+      type: row.type,
+      occurredAt: row.occurredAt,
+      profile: (row.profileId && profilesById.get(row.profileId)) || null,
+      status:
+        row.type === 'status_changed' && row.status !== null
+          ? toProjectStatus(row.status)
+          : null,
+    })),
+    next,
+  };
+};
+
+/**
+ * The events of one project from all their sources, as one subquery. Each
+ * `event_key` is unique, so it orders events that share a time.
+ */
+const getProjectHistoryEvents = ({
+  projectId,
+  profileId,
+  canSeePendingStewards,
+}: {
+  projectId: string;
+  profileId: string;
+  canSeePendingStewards: boolean;
+}) => {
+  const created = db
+    .select(
+      eventColumns({
+        key: sql`'created:' || ${projects.id}`,
+        type: sql`'created'::text`,
+        occurredAt: sql`${projects.createdAt}`,
+        profileId: sql`null::uuid`,
+        status: sql`null::text`,
+      }),
+    )
+    .from(projects)
+    .where(and(eq(projects.id, projectId), isNotNull(projects.createdAt)));
+
+  // A link accepted when it was made (by its own organization) had no ask.
+  const stewardAsked = db
+    .select(
+      eventColumns({
+        key: sql`'steward_added:' || ${profileStewards.id}`,
+        type: sql`'steward_added'::text`,
+        occurredAt: sql`${profileStewards.createdAt}`,
+        profileId: sql`${profileStewards.stewardProfileId}`,
+        status: sql`null::text`,
+      }),
+    )
+    .from(profileStewards)
+    .where(
+      and(
+        eq(profileStewards.profileId, profileId),
+        isNotNull(profileStewards.createdAt),
+        or(
+          isNull(profileStewards.acceptedAt),
+          gt(profileStewards.acceptedAt, profileStewards.createdAt),
+        ),
+        canSeePendingStewards
+          ? undefined
+          : isNotNull(profileStewards.acceptedAt),
+      ),
+    );
+
+  const stewardJoined = db
+    .select(
+      eventColumns({
+        key: sql`'steward_joined:' || ${profileStewards.id}`,
+        type: sql`'steward_joined'::text`,
+        occurredAt: sql`${profileStewards.acceptedAt}`,
+        profileId: sql`${profileStewards.stewardProfileId}`,
+        status: sql`null::text`,
+      }),
+    )
+    .from(profileStewards)
+    .where(
+      and(
+        eq(profileStewards.profileId, profileId),
+        isNotNull(profileStewards.acceptedAt),
+      ),
+    );
+
+  const statusRow = profileStatusUpdates;
+  const earlierRow = alias(profileStatusUpdates, 'earlier_status_row');
+  const previousStatus = db
+    .select({ status: earlierRow.status })
+    .from(earlierRow)
+    .where(
+      and(
+        eq(earlierRow.profileId, statusRow.profileId),
+        sql`(${earlierRow.createdAt}, ${earlierRow.id}) < (${statusRow.createdAt}, ${statusRow.id})`,
+      ),
+    )
+    .orderBy(desc(earlierRow.createdAt), desc(earlierRow.id))
+    .limit(1);
+
+  // A restore is a row with no update right after an archive.
+  const statusChanges = db
+    .select(
+      eventColumns({
+        key: sql`'status:' || ${statusRow.id}`,
+        type: sql`case
+          when ${statusRow.status} = ${ARCHIVED_PROJECT_STATUS} then 'archived'
+          when ${statusRow.postId} is null and (${previousStatus}) = ${ARCHIVED_PROJECT_STATUS} then 'restored'
+          else 'status_changed'
+        end`,
+        occurredAt: sql`${statusRow.createdAt}`,
+        profileId: sql`${statusRow.createdByProfileId}`,
+        status: sql`${statusRow.status}`,
+      }),
+    )
+    .from(statusRow)
+    .where(
+      and(eq(statusRow.profileId, profileId), isNotNull(statusRow.createdAt)),
+    );
+
+  return unionAll(created, stewardAsked, stewardJoined, statusChanges).as(
+    'project_history',
+  );
+};
+
+const eventColumns = ({
+  key,
+  type,
+  occurredAt,
+  profileId,
+  status,
+}: {
+  key: SQL;
+  type: SQL;
+  occurredAt: SQL;
+  profileId: SQL;
+  status: SQL;
+}) => ({
+  eventKey: sql<string>`(${key})::text`.as('event_key'),
+  type: sql<ProjectHistoryEventType>`(${type})::text`.as('type'),
+  occurredAt: sql<string>`(${occurredAt})::timestamptz`.as('occurred_at'),
+  profileId: sql<string | null>`(${profileId})::uuid`.as('profile_id'),
+  status: sql<string | null>`(${status})::text`.as('status'),
+});

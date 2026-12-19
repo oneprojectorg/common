@@ -432,6 +432,7 @@ export {
 
 export {
   PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_HISTORY_EVENT_TYPES,
   PROJECT_NAME_MAX_LENGTH,
   PROJECT_STATUSES,
   PROJECT_STEWARDS_MAX_COUNT,
@@ -439,6 +440,7 @@ export {
   createProjectInputSchema,
   getProjectInputSchema,
   isProjectStatus,
+  listProjectHistoryInputSchema,
   listProjectStatusUpdatesInputSchema,
   listProjectsInputSchema,
   projectRefInputSchema,
@@ -447,6 +449,7 @@ export {
   updateProjectInputSchema,
   type CreateProjectInput,
   type ListProjectsInput,
+  type ProjectHistoryEventType,
   type ProjectStatus,
   type ProjectStewardsInput,
   type UpdateProjectInput,

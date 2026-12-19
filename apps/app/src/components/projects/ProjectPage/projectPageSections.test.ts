@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  getProjectHistoryEntries,
   getSafeWebsiteUrl,
   isAboutSectionShown,
   isFromScratch,
@@ -59,32 +58,6 @@ describe('isFromScratch', () => {
     expect(isFromScratch({ processInstanceId: PROCESS_INSTANCE_ID })).toBe(
       false,
     );
-  });
-});
-
-describe('getProjectHistoryEntries', () => {
-  it('gives a project from scratch one created entry', () => {
-    expect(
-      getProjectHistoryEntries({
-        createdAt: '2026-12-01T10:00:00.000Z',
-        processInstanceId: null,
-      }),
-    ).toEqual([
-      {
-        id: 'created',
-        createdAt: '2026-12-01T10:00:00.000Z',
-        isFromScratch: true,
-      },
-    ]);
-  });
-
-  it('marks the created entry of a project from a process', () => {
-    expect(
-      getProjectHistoryEntries({
-        createdAt: null,
-        processInstanceId: PROCESS_INSTANCE_ID,
-      }),
-    ).toEqual([{ id: 'created', createdAt: null, isFromScratch: false }]);
   });
 });
 

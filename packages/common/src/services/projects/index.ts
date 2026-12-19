@@ -3,6 +3,7 @@ export { addProjectStewards } from './addProjectStewards';
 export { createProject } from './createProject';
 export { deleteProject } from './deleteProject';
 export { getProject } from './getProject';
+export { listProjectHistory } from './listProjectHistory';
 export { listProjects } from './listProjects';
 export { listProjectStatusUpdates } from './listProjectStatusUpdates';
 export { getProjectAccessRoles } from './projectAuth';

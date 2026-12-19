@@ -1,14 +1,9 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
+import { PAGE_LIMIT } from '@op/common/client';
 
 export const PROJECT_TABS = ['overview', 'followers'] as const;
 
 export type ProjectTab = (typeof PROJECT_TABS)[number];
-
-interface ProjectHistoryEntry {
-  id: 'created';
-  createdAt: string | null;
-  isFromScratch: boolean;
-}
 
 // A viewer who can edit sees each side section, also an empty one, so they
 // know what to fill. Other viewers see a section only when it has content.
@@ -57,15 +52,11 @@ export const isFromScratch = ({
 }: Pick<ProjectWithAccess, 'processInstanceId'>): boolean =>
   processInstanceId === null;
 
-export const getProjectHistoryEntries = (
-  project: Pick<ProjectWithAccess, 'createdAt' | 'processInstanceId'>,
-): Array<ProjectHistoryEntry> => [
-  {
-    id: 'created',
-    createdAt: project.createdAt,
-    isFromScratch: isFromScratch(project),
-  },
-];
+/** The input of the History card's first page. The server prefetches it. */
+export const getProjectHistoryInput = (projectId: string) => ({
+  projectId,
+  limit: PAGE_LIMIT.sm,
+});
 
 /**
  * The stored website as a link target, or null when it is not an http(s) URL.

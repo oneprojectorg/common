@@ -12,6 +12,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 
 import { ProjectPage } from '@/components/projects/ProjectPage';
+import { getProjectHistoryInput } from '@/components/projects/ProjectPage/projectPageSections';
 import { assertProjectsEnabled } from '@/components/projects/assertProjectsEnabled';
 
 // cache() lets generateMetadata and the page share one read per request. The
@@ -54,9 +55,9 @@ const ProjectRoute = async ({
     getUser(),
   ]);
 
-  // The follower reads need the project's profile id, so they run after the
-  // project read. They use the exact inputs of the client queries, so the
-  // client renders the counts and the follow state with no request.
+  // The follower and history reads need the project's ids, so they run after
+  // the project read. They use the exact inputs of the client queries, so the
+  // client renders the counts, the follow state and the history with no request.
   const currentProfileId = user?.currentProfile?.id;
   await Promise.all([
     utils.profile.getRelationships.fetch({
@@ -70,6 +71,10 @@ const ProjectRoute = async ({
           types: [ProfileRelationshipType.FOLLOWING],
         })
       : null,
+    // A prefetch does not throw; on failure the card reads again on the client.
+    utils.projects.listHistory.prefetchInfinite(
+      getProjectHistoryInput(project.id),
+    ),
   ]).catch((error: unknown) => {
     // The client queries read again under their own boundaries.
     logger.warn('Project follower prefetch failed', {

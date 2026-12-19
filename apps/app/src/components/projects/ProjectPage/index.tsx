@@ -7,11 +7,9 @@ import { Header2 } from '@op/sense/Header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { Suspense, useEffect, useId, useState } from 'react';
-import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useProjectDates } from '../projectDates';
 import { ProjectAboutSection } from './ProjectAboutSection';
 import { ProjectArchivedBanner } from './ProjectArchivedBanner';
 import { ProjectColumn } from './ProjectColumn';
@@ -28,7 +26,7 @@ import type { ProjectEditProps, ProjectEditSection } from './projectEdit';
 import {
   PROJECT_TABS,
   type ProjectTab,
-  getProjectHistoryEntries,
+  isFromScratch,
   isProjectTab,
 } from './projectPageSections';
 
@@ -150,27 +148,9 @@ const ProjectOverview = ({
   stewardsEditProps: ProjectEditProps;
 }) => {
   const t = useTranslations('projects.page');
-  const { formatDate } = useProjectDates();
   const updatesHeadingId = useId();
   const canUpdate = project.access.update;
   const createdAt = project.createdAt ?? undefined;
-
-  const historyRows = getProjectHistoryEntries(project).map((entry) => {
-    const date = entry.createdAt ? formatDate(entry.createdAt) : undefined;
-    let detail = date;
-    if (entry.isFromScratch) {
-      detail = date
-        ? t('historyFromScratchDetail', { date })
-        : t('historyNotFromProcess');
-    }
-
-    return {
-      id: entry.id,
-      title: t('historyCreatedTitle'),
-      icon: <LuFolder aria-hidden className="size-4 shrink-0" />,
-      detail,
-    };
-  });
 
   return (
     <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-8 xl:gap-12">
@@ -204,7 +184,10 @@ const ProjectOverview = ({
         <ProjectLocationSection project={project} {...locationEditProps} />
         <ProjectAboutSection project={project} {...aboutEditProps} />
         <ProjectStewardsSection project={project} {...stewardsEditProps} />
-        <ProjectHistoryCard rows={historyRows} />
+        <ProjectHistoryCard
+          projectId={project.id}
+          isFromScratch={isFromScratch(project)}
+        />
       </aside>
     </div>
   );
