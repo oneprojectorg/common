@@ -29,6 +29,8 @@ const profileId = 'decision-profile';
 // Each key holds one principal: a member's key is their own id, and the
 // sentinel's key is the sentinel. See `profileUserCacheKey`.
 const memberKey = 'member-1';
+// The merged key that servers from before the split read: own id ∪ public.
+const legacyMemberKey = `member-1:${GLOBAL_USER_PUBLIC}`;
 
 const invalidatedKeys = (type: string) =>
   invalidateMultiple.mock.calls
@@ -54,6 +56,7 @@ describe('invalidateProfileUserCacheForProfile', () => {
     expect(invalidatedProfileUserKeys()).toEqual([
       [profileId, memberKey],
       [profileId, GLOBAL_USER_PUBLIC],
+      [profileId, legacyMemberKey],
     ]);
     expect(invalidatedPublicAccessKeys()).toEqual([[profileId]]);
   });
@@ -69,6 +72,7 @@ describe('invalidateProfileUserCacheForProfile', () => {
     expect(invalidatedProfileUserKeys()).toEqual([
       [profileId, memberKey],
       [profileId, GLOBAL_USER_PUBLIC],
+      [profileId, legacyMemberKey],
     ]);
     expect(invalidatedPublicAccessKeys()).toEqual([[profileId]]);
   });
@@ -80,5 +84,16 @@ describe('invalidateProfileUserCacheForProfile', () => {
       [profileId, GLOBAL_USER_PUBLIC],
     ]);
     expect(invalidatedPublicAccessKeys()).toEqual([[profileId]]);
+  });
+
+  it('also drops the merged key that servers from before the split still read', async () => {
+    memberRows = [{ profileId, authUserId: 'member-1' }];
+
+    await invalidateProfileUserCacheForProfile(profileId);
+
+    expect(invalidatedProfileUserKeys()).toContainEqual([
+      profileId,
+      legacyMemberKey,
+    ]);
   });
 });
