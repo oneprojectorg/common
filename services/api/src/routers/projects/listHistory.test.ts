@@ -170,8 +170,7 @@ describe.concurrent('projects.listHistory', () => {
         status: 'in_progress',
       },
       { type: 'steward_added', profileId: coSteward.profileId, status: null },
-      // The creating steward joined in the same transaction, with no ask.
-      { type: 'steward_joined', profileId: steward.profileId, status: null },
+      // The created event tells of the steward set at creation.
       {
         type: 'created',
         profileId: await getCurrentProfileId(steward.admin.id),
@@ -230,9 +229,65 @@ describe.concurrent('projects.listHistory', () => {
       cursor = page.next;
     } while (cursor);
 
-    expect(all.items).toHaveLength(7);
+    expect(all.items).toHaveLength(6);
     expect(paged).toEqual(all.items.map(({ id }) => id));
     expect(new Set(paged).size).toBe(paged.length);
+  });
+
+  it('keeps the ask and the later join of a steward linked at creation but accepted afterwards', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const [stillPending, acceptedLater, addedLater] = await Promise.all([
+      testData.createStewardOrganization(),
+      testData.createStewardOrganization(),
+      testData.createStewardOrganization(),
+    ]);
+    const start = project.createdAt ?? '';
+
+    await db.insert(profileStewards).values([
+      {
+        profileId: project.profileId,
+        stewardProfileId: stillPending.profileId,
+        createdAt: start,
+      },
+      {
+        profileId: project.profileId,
+        stewardProfileId: acceptedLater.profileId,
+        createdAt: start,
+        acceptedAt: minutesAfter(start, 1),
+      },
+      {
+        profileId: project.profileId,
+        stewardProfileId: addedLater.profileId,
+        createdAt: minutesAfter(start, 2),
+        acceptedAt: minutesAfter(start, 2),
+      },
+    ]);
+
+    const caller = await callerFor(steward.admin);
+    const { items } = await caller.projects.listHistory({
+      projectId: project.id,
+      limit: 100,
+    });
+
+    expect(
+      items.map(({ type, profile }) => ({ type, profileId: profile?.id })),
+    ).toEqual([
+      { type: 'steward_joined', profileId: addedLater.profileId },
+      { type: 'steward_joined', profileId: acceptedLater.profileId },
+      expect.objectContaining({ type: 'steward_added' }),
+      expect.objectContaining({ type: 'steward_added' }),
+      expect.objectContaining({ type: 'created' }),
+    ]);
+    expect(
+      items
+        .filter(({ type }) => type === 'steward_added')
+        .map(({ profile }) => profile?.id)
+        .sort(),
+    ).toEqual([stillPending.profileId, acceptedLater.profileId].sort());
   });
 
   it('shows an ask that is not accepted yet to project Admins only', async ({

@@ -56,7 +56,7 @@ type ProjectHistoryCursor = { value: string; id: string };
 
 /**
  * What happened to the project, newest first: its creation, each steward ask
- * and acceptance, and each status change. Every caller that the procedure
+ * and acceptance after it, and each status change. Every caller that the procedure
  * tier admits may read it, as `getProject`; an ask that is not accepted yet
  * shows only to project Admins, who are the ones that see pending stewards.
  */
@@ -193,6 +193,8 @@ const getProjectHistoryEvents = ({
       ),
     );
 
+  // A link made and accepted in the project's own creation transaction, where
+  // now() is one time, is told by the created event.
   const stewardJoined = db
     .select(
       eventColumns({
@@ -205,10 +207,12 @@ const getProjectHistoryEvents = ({
       }),
     )
     .from(profileStewards)
+    .innerJoin(projects, eq(projects.id, projectId))
     .where(
       and(
         eq(profileStewards.profileId, profileId),
         isNotNull(profileStewards.acceptedAt),
+        sql`(${profileStewards.createdAt}, ${profileStewards.acceptedAt}) is distinct from (${projects.createdAt}, ${projects.createdAt})`,
       ),
     );
 
