@@ -114,6 +114,7 @@
     "openLabel": "Abrir notificações",
     "panelTitle": "Notificações",
     "postCommentSummary": "<name>{commenterName}</name> comentou na sua publicação",
+    "projectUpdateSummary": "<name>{authorName}</name> publicou uma atualização em <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} não lidas"
   },

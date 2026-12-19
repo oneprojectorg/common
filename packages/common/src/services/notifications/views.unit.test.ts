@@ -6,6 +6,7 @@ import {
   getNotificationView,
   getPostPath,
   getProposalPath,
+  PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
 
@@ -126,6 +127,36 @@ describe('reply notification view', () => {
   it('gives no link when the parent post has neither an organization nor a decision', () => {
     expect(
       getNotificationView(COMMENT_POSTED)?.read(replySnapshot)?.href,
+    ).toBeNull();
+  });
+});
+
+describe('project update notification view', () => {
+  const projectUpdateSnapshot = {
+    authorName: 'Ada',
+    projectName: 'Shade trees',
+    projectSlug: 'shade-trees',
+    updateExcerpt: 'We planted the first ten trees',
+  };
+
+  it('keys the project update view on the event name the pipeline records', () => {
+    expect(PROJECT_UPDATE_POSTED).toBe(Events.projectUpdatePosted.name);
+  });
+
+  it('reads a project update snapshot and links to the project page', () => {
+    expect(
+      getNotificationView(PROJECT_UPDATE_POSTED)?.read(projectUpdateSnapshot),
+    ).toEqual({
+      snapshot: projectUpdateSnapshot,
+      href: '/projects/shade-trees',
+    });
+  });
+
+  it('rejects a project update snapshot without the project slug', () => {
+    const { projectSlug: _projectSlug, ...withoutSlug } = projectUpdateSnapshot;
+
+    expect(
+      getNotificationView(PROJECT_UPDATE_POSTED)?.read(withoutSlug),
     ).toBeNull();
   });
 });

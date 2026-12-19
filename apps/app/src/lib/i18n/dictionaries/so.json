@@ -114,6 +114,7 @@
     "openLabel": "Fur ogeysiisyada",
     "panelTitle": "Ogeysiisyo",
     "postCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay qoraalkaaga",
+    "projectUpdateSummary": "<name>{authorName}</name> ayaa cusbooneysiin ku dhajiyay <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },

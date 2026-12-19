@@ -114,6 +114,7 @@
     "openLabel": "Értesítések megnyitása",
     "panelTitle": "Értesítések",
     "postCommentSummary": "<name>{commenterName}</name> hozzászólt a bejegyzéséhez",
+    "projectUpdateSummary": "<name>{authorName}</name> frissítést tett közzé ebben: <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },

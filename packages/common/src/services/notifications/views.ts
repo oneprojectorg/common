@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
 export const COMMENT_POSTED = 'comment/posted';
+export const PROJECT_UPDATE_POSTED = 'projectUpdate/posted';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -55,6 +56,18 @@ export const postCommentSnapshotSchema = z.object({
 
 export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
 
+export const getProjectPath = ({ projectSlug }: { projectSlug: string }) =>
+  `/projects/${projectSlug}`;
+
+export const projectUpdateSnapshotSchema = z.object({
+  authorName: z.string(),
+  projectName: z.string(),
+  projectSlug: z.string(),
+  updateExcerpt: z.string(),
+});
+
+export type ProjectUpdateSnapshot = z.infer<typeof projectUpdateSnapshotSchema>;
+
 export interface NotificationView {
   read: (
     snapshot: unknown,
@@ -94,6 +107,10 @@ const notificationViews: Record<string, NotificationView> = {
         ? getProposalPath({ decisionSlug, proposalProfileId })
         : getDecisionUpdatesPath({ decisionSlug });
     },
+  ),
+  [PROJECT_UPDATE_POSTED]: defineView(
+    projectUpdateSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
   ),
 };
 
