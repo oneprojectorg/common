@@ -310,6 +310,24 @@ describe.concurrent('projects.getProposalPrefill', () => {
     expect(prefill.description).toContain('Fix the crossing.');
   });
 
+  it('answers 409 to a proposal that is already a project', async (context) => {
+    const { projects, instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+    const input = {
+      processInstanceId: instanceId,
+      proposalIds: [selectedProposal(selected).id],
+    };
+    const project = await caller.projects.createFromProposals({
+      ...input,
+      name: 'Once',
+    });
+    projects.trackProject(project);
+
+    await expect(
+      caller.projects.getProposalPrefill(input),
+    ).rejects.toMatchObject({ cause: { statusCode: 409 } });
+  });
+
   it('answers 403 to a caller who may not make the project', async (context) => {
     const { projects, instanceId, selected } =
       await createProcessWithSelection(context);

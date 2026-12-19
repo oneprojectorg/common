@@ -1,7 +1,7 @@
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 
-import { NotFoundError } from '../../utils';
+import { ConflictError, NotFoundError } from '../../utils';
 import { getProposalDocumentsContent } from '../decision/getProposalDocumentsContent';
 import {
   type LocationData,
@@ -15,6 +15,7 @@ import {
   assertCanCreateProjectsFromProposals,
   assertProposalsConvertible,
 } from './projectProposalAccess';
+import { getProposalProjects } from './projectProposalLinks';
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -38,7 +39,8 @@ type ProjectProposalPrefill = {
 
 /**
  * The details a project made from these proposals starts with, read from the
- * first one. The caller needs the same access as to make the project.
+ * first one. The caller needs the same access as to make the project, and a
+ * proposal that is already a project has none.
  */
 export const getProjectProposalPrefill = async ({
   data,
@@ -54,11 +56,12 @@ export const getProjectProposalPrefill = async ({
     processInstanceId,
   });
 
-  const [[proposal], instance, steward] = await Promise.all([
+  const [[proposal], proposalProjects, instance, steward] = await Promise.all([
     assertProposalsConvertible({
       processInstanceId,
       proposalIds: data.proposalIds,
     }),
+    getProposalProjects({ processInstanceId, proposalIds: data.proposalIds }),
     db.query.processInstances.findFirst({
       where: { id: processInstanceId },
       columns: { instanceData: true, processId: true },
@@ -78,6 +81,10 @@ export const getProjectProposalPrefill = async ({
 
   if (!steward) {
     throw new NotFoundError('Organization', stewardProfileId);
+  }
+
+  if (proposalProjects.length > 0) {
+    throw new ConflictError('A proposal is already a project');
   }
 
   const proposalData = parseProposalData(proposal.proposalData);
