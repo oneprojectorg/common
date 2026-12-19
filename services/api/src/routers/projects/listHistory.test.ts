@@ -1,6 +1,13 @@
 import { TestProjectsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
-import { profileStatusUpdates, profileStewards } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import {
+  ModerationFlagStatus,
+  ModerationSource,
+  moderationFlags,
+  posts,
+  profileStatusUpdates,
+  profileStewards,
+} from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -245,6 +252,55 @@ describe.concurrent('projects.listHistory', () => {
     expect(await hasPendingAsk(steward.member)).toBe(false);
     expect(await hasPendingAsk(pending.admin)).toBe(false);
     expect(await hasPendingAsk(await testData.createUser())).toBe(false);
+  });
+
+  it('gives an archive its reason, and hides a flagged reason from all but project Admins', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const stewardCaller = await callerFor(steward.admin);
+    const reason = await stewardCaller.posts.createPost({
+      content: 'Funding ended.',
+      profileId: project.profileId,
+    });
+    await stewardCaller.projects.setStatus({
+      projectId: project.id,
+      status: 'archived',
+      postId: reason.id,
+    });
+
+    const archiveNote = async (user: User) => {
+      const caller = await callerFor(user);
+      const { items } = await caller.projects.listHistory({
+        projectId: project.id,
+      });
+      return items.find(({ type }) => type === 'archived')?.note;
+    };
+    const reader = await testData.createUser();
+
+    expect(await archiveNote(reader)).toBe('Funding ended.');
+
+    onTestFinished(async () => {
+      await db
+        .delete(moderationFlags)
+        .where(eq(moderationFlags.itemId, reason.id));
+    });
+    await db.insert(moderationFlags).values({
+      itemType: 'post',
+      itemId: reason.id,
+      status: ModerationFlagStatus.FLAGGED,
+      source: ModerationSource.AUTOMATED,
+      reason: 'integration-test verdict',
+    });
+
+    expect(await archiveNote(reader)).toBeNull();
+    expect(await archiveNote(steward.admin)).toBe('Funding ended.');
+
+    await db.delete(posts).where(eq(posts.id, reason.id));
+
+    expect(await archiveNote(steward.admin)).toBeNull();
   });
 
   it('lets any network caller read it, and returns 404 for an unknown project', async ({

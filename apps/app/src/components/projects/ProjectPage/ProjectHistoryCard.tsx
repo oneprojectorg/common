@@ -149,6 +149,14 @@ const ProjectHistoryRow = ({
       <p className="text-base">
         <ProjectHistoryTitle event={event} />
       </p>
+      {event.type === 'archived' && event.note ? (
+        <p
+          dir="auto"
+          className="line-clamp-3 text-base whitespace-pre-line text-muted-foreground ltr:text-left rtl:text-right"
+        >
+          {event.note}
+        </p>
+      ) : null}
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         {content.icon}
         {content.isFromScratch ? t('historyFromScratchDetail', { date }) : date}

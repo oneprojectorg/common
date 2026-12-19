@@ -74,6 +74,7 @@ const event = (
   occurredAt: '2026-03-04T10:00:00.000Z',
   profile: null,
   status: null,
+  note: null,
   ...overrides,
 });
 
@@ -195,5 +196,24 @@ describe('ProjectHistoryCard', () => {
     expect(rowAt(rows, 0).textContent).not.toContain(
       'Not from a decision process',
     );
+  });
+
+  it('shows the reason of an archive under its row, and none when it is gone', async () => {
+    const rows = await renderCard({
+      events: [
+        event({
+          type: 'archived',
+          profile: organization,
+          note: 'The garden closed for the winter.',
+        }),
+        event({ type: 'archived', profile: organization }),
+      ],
+    });
+
+    const reason = within(rowAt(rows, 0)).getByText(
+      'The garden closed for the winter.',
+    );
+    expect(reason.getAttribute('dir')).toBe('auto');
+    expect(rowAt(rows, 1).querySelectorAll('p')).toHaveLength(2);
   });
 });

@@ -10,12 +10,18 @@ import {
   or,
   sql,
 } from '@op/db/client';
-import { profileStatusUpdates, profileStewards, projects } from '@op/db/schema';
+import {
+  posts,
+  profileStatusUpdates,
+  profileStewards,
+  projects,
+} from '@op/db/schema';
 import { checkPermission, permission } from 'access-zones';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
 
 import { type Paginated, decodeCursor, encodeCursor } from '../../utils';
-import type { AccessUser } from '../access';
+import { type AccessUser, getCurrentProfileId } from '../access';
+import { postModerationFilter } from '../posts/listPosts';
 import { getProjectAccess } from './projectAuth';
 import { type ProjectSteward } from './projectRead';
 import { toProjectStatus } from './projectStatus';
@@ -42,6 +48,8 @@ type ProjectHistoryEvent = {
   profile: ProjectHistoryProfile | null;
   /** The status a `status_changed` event moved the project to. */
   status: ProjectStatus | null;
+  /** The reason of an `archived` event. Null when its update is gone or hidden. */
+  note: string | null;
 };
 
 type ProjectHistoryCursor = { value: string; id: string };
@@ -60,16 +68,17 @@ export const listProjectHistory = async ({
 }: ListProjectHistoryInput & { user: AccessUser }): Promise<
   Paginated<ProjectHistoryEvent>
 > => {
-  const { project, roles } = await getProjectAccess({ user, projectId });
-  const canSeePendingStewards = checkPermission(
-    { profile: permission.ADMIN },
-    roles,
-  );
+  const [{ project, roles }, actorProfileId] = await Promise.all([
+    getProjectAccess({ user, projectId }),
+    getCurrentProfileId(user.id),
+  ]);
+  const isProjectAdmin = checkPermission({ profile: permission.ADMIN }, roles);
 
   const events = getProjectHistoryEvents({
     projectId,
     profileId: project.profileId,
-    canSeePendingStewards,
+    isProjectAdmin,
+    actorProfileId,
   });
   const decodedCursor = cursor
     ? decodeCursor<ProjectHistoryCursor>(cursor)
@@ -123,6 +132,7 @@ export const listProjectHistory = async ({
         row.type === 'status_changed' && row.status !== null
           ? toProjectStatus(row.status)
           : null,
+      note: row.type === 'archived' ? row.note : null,
     })),
     next,
   };
@@ -130,16 +140,19 @@ export const listProjectHistory = async ({
 
 /**
  * The events of one project from all their sources, as one subquery. Each
- * `event_key` is unique, so it orders events that share a time.
+ * `event_key` is unique, so it orders events that share a time. A project
+ * Admin sees pending asks and flagged archive reasons, as in the feed.
  */
 const getProjectHistoryEvents = ({
   projectId,
   profileId,
-  canSeePendingStewards,
+  isProjectAdmin,
+  actorProfileId,
 }: {
   projectId: string;
   profileId: string;
-  canSeePendingStewards: boolean;
+  isProjectAdmin: boolean;
+  actorProfileId: string;
 }) => {
   const created = db
     .select(
@@ -149,6 +162,7 @@ const getProjectHistoryEvents = ({
         occurredAt: sql`${projects.createdAt}`,
         profileId: sql`null::uuid`,
         status: sql`null::text`,
+        note: sql`null::text`,
       }),
     )
     .from(projects)
@@ -163,6 +177,7 @@ const getProjectHistoryEvents = ({
         occurredAt: sql`${profileStewards.createdAt}`,
         profileId: sql`${profileStewards.stewardProfileId}`,
         status: sql`null::text`,
+        note: sql`null::text`,
       }),
     )
     .from(profileStewards)
@@ -174,9 +189,7 @@ const getProjectHistoryEvents = ({
           isNull(profileStewards.acceptedAt),
           gt(profileStewards.acceptedAt, profileStewards.createdAt),
         ),
-        canSeePendingStewards
-          ? undefined
-          : isNotNull(profileStewards.acceptedAt),
+        isProjectAdmin ? undefined : isNotNull(profileStewards.acceptedAt),
       ),
     );
 
@@ -188,6 +201,7 @@ const getProjectHistoryEvents = ({
         occurredAt: sql`${profileStewards.acceptedAt}`,
         profileId: sql`${profileStewards.stewardProfileId}`,
         status: sql`null::text`,
+        note: sql`null::text`,
       }),
     )
     .from(profileStewards)
@@ -225,9 +239,19 @@ const getProjectHistoryEvents = ({
         occurredAt: sql`${statusRow.createdAt}`,
         profileId: sql`${statusRow.createdByProfileId}`,
         status: sql`${statusRow.status}`,
+        note: sql`${posts.content}`,
       }),
     )
     .from(statusRow)
+    .leftJoin(
+      posts,
+      and(
+        eq(posts.id, statusRow.postId),
+        isProjectAdmin
+          ? undefined
+          : postModerationFilter(posts, actorProfileId),
+      ),
+    )
     .where(
       and(eq(statusRow.profileId, profileId), isNotNull(statusRow.createdAt)),
     );
@@ -243,16 +267,19 @@ const eventColumns = ({
   occurredAt,
   profileId,
   status,
+  note,
 }: {
   key: SQL;
   type: SQL;
   occurredAt: SQL;
   profileId: SQL;
   status: SQL;
+  note: SQL;
 }) => ({
   eventKey: sql<string>`(${key})::text`.as('event_key'),
   type: sql<ProjectHistoryEventType>`(${type})::text`.as('type'),
   occurredAt: sql<string>`(${occurredAt})::timestamptz`.as('occurred_at'),
   profileId: sql<string | null>`(${profileId})::uuid`.as('profile_id'),
   status: sql<string | null>`(${status})::text`.as('status'),
+  note: sql<string | null>`(${note})::text`.as('note'),
 });

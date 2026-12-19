@@ -154,6 +154,8 @@ export const projectHistoryEncoder = paginated(
       .nullable(),
     /** The status a `status_changed` event moved the project to. */
     status: z.enum(PROJECT_STATUSES).nullable(),
+    /** The reason of an `archived` event. Null when its update is gone or hidden. */
+    note: z.string().nullable(),
   }),
 );
 
