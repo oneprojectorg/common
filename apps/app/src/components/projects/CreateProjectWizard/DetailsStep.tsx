@@ -155,23 +155,34 @@ export function DetailsStep({
         <ProjectStewardsField
           stewards={stewards}
           stewardProfileIds={details.stewardProfileIds}
-          onAdd={(stewardProfileId) => {
-            onEdit({
-              stewardProfileIds: [
-                ...details.stewardProfileIds,
-                stewardProfileId,
-              ],
+          askedStewards={details.askedStewards}
+          onAdd={(organization) => {
+            onEdit(
+              stewards.some(({ id }) => id === organization.id)
+                ? {
+                    stewardProfileIds: [
+                      ...details.stewardProfileIds,
+                      organization.id,
+                    ],
+                  }
+                : { askedStewards: [...details.askedStewards, organization] },
+            );
+            trackProjectCreateStewardAdded({
+              stewardProfileId: organization.id,
             });
-            trackProjectCreateStewardAdded({ stewardProfileId });
           }}
           onRemove={(stewardProfileId) => {
             onEdit({
               stewardProfileIds: details.stewardProfileIds.filter(
                 (id) => id !== stewardProfileId,
               ),
+              askedStewards: details.askedStewards.filter(
+                ({ id }) => id !== stewardProfileId,
+              ),
             });
             trackProjectCreateStewardRemoved({ stewardProfileId });
           }}
+          onInvite={() => onNotBuilt('wizard_steward_invite_email')}
           disabled={disabled}
         />
       </DetailsGroup>

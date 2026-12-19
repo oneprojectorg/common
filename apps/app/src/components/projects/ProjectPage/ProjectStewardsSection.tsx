@@ -1,6 +1,5 @@
 'use client';
 
-import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import type { Project, ProjectWithAccess } from '@op/api/encoders';
 import { PROJECT_STEWARDS_MAX_COUNT } from '@op/common/client';
@@ -13,8 +12,8 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { getOrganizationsOfUser } from '../CreateProjectWizard/getStewardOrganizations';
 import { StewardOrganizationPicker } from '../StewardOrganizationPicker';
+import { useNotBuiltYet } from '../notBuiltYet';
 import { PendingIcon } from './PendingIcon';
 import {
   ProjectSideAction,
@@ -24,12 +23,15 @@ import {
 import type { ProjectSteward } from './ProjectStewardLink';
 import { ProjectStewardRow, ProjectStewardsCard } from './ProjectStewardsCard';
 import type { ProjectEditProps } from './projectEdit';
-import { getProjectStewardGroups } from './projectPageSections';
+import {
+  getProjectStewardGroups,
+  getVisiblePendingStewards,
+} from './projectPageSections';
 import { useEditActionFocus } from './useEditActionFocus';
 
 /**
  * The Stewards section, with its edit mode for a project Admin: remove a
- * steward or an ask, and add one of the person's own organizations.
+ * steward or an ask, and ask any organization on Common.
  */
 export const ProjectStewardsSection = ({
   project,
@@ -61,7 +63,11 @@ export const ProjectStewardsSection = ({
   return (
     <ProjectStewardsCard
       stewards={accepted}
-      pending={pending}
+      pending={getVisiblePendingStewards({
+        pending,
+        canEdit,
+        answerableStewardProfileIds: project.answerableStewardProfileIds,
+      })}
       canEdit={canEdit}
       action={
         canEdit && canStartEditing ? (
@@ -92,7 +98,7 @@ const ProjectStewardsEditor = ({
   const t = useTranslations('projects.stewards');
   const tPage = useTranslations('projects.page');
   const tRoot = useTranslations();
-  const { user } = useRequiredUser();
+  const showNotBuiltYet = useNotBuiltYet();
   const inputId = useId();
   const hintId = useId();
   const [pickerNode, setPickerNode] = useState<HTMLDivElement | null>(null);
@@ -102,10 +108,7 @@ const ProjectStewardsEditor = ({
   const removingProfileId = removeStewards.isPending
     ? removeStewards.variables?.stewardProfileIds[0]
     : undefined;
-  const linkedProfileIds = new Set(project.stewards.map(({ id }) => id));
-  const organizations = getOrganizationsOfUser(user).filter(
-    ({ id }) => !linkedProfileIds.has(id),
-  );
+  const linkedProfileIds = project.stewards.map(({ id }) => id);
   const isFull = project.stewards.length >= PROJECT_STEWARDS_MAX_COUNT;
 
   const handleAdd = ({ id, name }: { id: string; name: string }) => {
@@ -215,10 +218,12 @@ const ProjectStewardsEditor = ({
           ) : (
             <>
               <StewardOrganizationPicker
-                organizations={organizations}
+                excludedProfileIds={linkedProfileIds}
                 inputId={inputId}
                 hintId={hintId}
                 onSelect={handleAdd}
+                inviteLabel={t('inviteOrganizationAction')}
+                onInvite={() => showNotBuiltYet('page_steward_invite_email')}
               />
               <FieldDescription id={hintId}>{t('addHint')}</FieldDescription>
             </>

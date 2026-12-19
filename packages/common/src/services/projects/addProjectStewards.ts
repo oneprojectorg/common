@@ -1,14 +1,16 @@
 import { db, sql } from '@op/db/client';
 import { profileStewards } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { ValidationError } from '../../utils';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { lockProject } from './lockProject';
 import {
   assertProjectAccess,
   assertStewardOrganizations,
-  canActForStewardOrganization,
+  getActingForStewardProfileIds,
 } from './projectAuth';
 import { type ProjectSteward, getProjectStewards } from './projectRead';
 import {
@@ -48,17 +50,10 @@ export const addProjectStewards = async ({
     stewardProfileIds: uniqueStewardProfileIds,
   });
 
-  const actingForProfileIds = new Set(
-    (
-      await Promise.all(
-        organizations.map(async ({ id, profileId }) =>
-          (await canActForStewardOrganization({ user, organizationId: id }))
-            ? [profileId]
-            : [],
-        ),
-      )
-    ).flat(),
-  );
+  const actingForProfileIds = await getActingForStewardProfileIds({
+    user,
+    organizations,
+  });
 
   return db.transaction(async (tx) => {
     await lockProject({ tx, projectId });
@@ -96,6 +91,22 @@ export const addProjectStewards = async ({
       );
     }
 
+    const pendingStewardProfileIds = addedStewardProfileIds.filter(
+      (profileId) => !actingForProfileIds.has(profileId),
+    );
+
+    for (const stewardProfileId of pendingStewardProfileIds) {
+      await writeOutboxEvent({
+        eventName: Events.projectStewardAsked.name,
+        payload: {
+          projectProfileId: project.profileId,
+          stewardProfileId,
+          actorAuthUserId: user.id,
+        },
+        db: tx,
+      });
+    }
+
     return {
       ...project,
       stewards: await getProjectStewards({
@@ -103,9 +114,7 @@ export const addProjectStewards = async ({
         profileId: project.profileId,
       }),
       addedStewardProfileIds,
-      pendingStewardProfileIds: addedStewardProfileIds.filter(
-        (profileId) => !actingForProfileIds.has(profileId),
-      ),
+      pendingStewardProfileIds,
     };
   });
 };

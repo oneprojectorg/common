@@ -44,6 +44,7 @@
   "Published": "প্রকাশিত",
   "Cancelled": "বাতিল",
   "Accept": "গ্রহণ করুন",
+  "Decline": "প্রত্যাখ্যান করুন",
   "Create": "তৈরি করুন",
   "Done": "সম্পন্ন",
   "Try again": "আবার চেষ্টা করুন",
@@ -115,6 +116,7 @@
     "panelTitle": "বিজ্ঞপ্তি",
     "postCommentSummary": "<name>{commenterName}</name> আপনার পোস্টে মন্তব্য করেছেন",
     "projectUpdateSummary": "<name>{authorName}</name> <title>{projectName}</title>-এ একটি আপডেট পোস্ট করেছেন",
+    "projectStewardAskedSummary": "<name>{askerName}</name> <name>{organizationName}</name>-কে <title>{projectName}</title>-এর সহ-তত্ত্বাবধায়ক হতে বলেছেন",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },
@@ -2911,8 +2913,9 @@
       "locationChangeAction": "অবস্থান পরিবর্তন করুন",
       "stewardsGroupTitle": "তত্ত্বাবধায়ক",
       "stewardRoleDescription": "তত্ত্বাবধায়ক। আপনার সংস্থা।",
+      "stewardAskedDescription": "সহ-তত্ত্বাবধায়ক হতে বলা হয়েছে।",
       "addOrganizationAction": "একটি সংস্থা যোগ করুন",
-      "stewardsAddHint": "আপনি যে প্রতিটি সংস্থা যোগ করেন সেটি আপনার সঙ্গে প্রকল্পটি তত্ত্বাবধান করে।",
+      "inviteByEmailAction": "ইমেইলে আমন্ত্রণ জানান",
       "visibilityGroupTitle": "কে এটি দেখতে পারে",
       "visibilityPublicLabel": "সর্বজনীন",
       "visibilityPublicDescription": "যে কেউ এটি দেখতে এবং অনুসরণ করতে পারে।",
@@ -2925,6 +2928,8 @@
       "submitAction": "প্রকল্প তৈরি করুন",
       "createdTitle": "প্রকল্প তৈরি হয়েছে",
       "createdDescription": "তত্ত্বাবধানে <bdi>{steward}</bdi>। পৃষ্ঠায় বলা হয়েছে যে এটি কোনো সিদ্ধান্ত প্রক্রিয়া থেকে আসেনি।",
+      "createdAskedDescription": "{count, plural, one {<bdi>{names}</bdi>-কে সহ-তত্ত্বাবধায়ক হতে বলা হয়েছে।} other {<bdi>{names}</bdi>-কে সহ-তত্ত্বাবধায়ক হতে বলা হয়েছে।}}",
+      "askNotSavedDescription": "অন্য সংস্থাগুলোকে বলা হয়নি। প্রকল্পের তত্ত্বাবধায়ক অংশ থেকে তাদের বলুন।",
       "coverNotSavedDescription": "কভার ছবিটি সংরক্ষণ করা হয়নি। আপনি প্রকল্প পৃষ্ঠায় এটি যোগ করতে পারেন।",
       "createError": "প্রকল্পটি তৈরি করা যায়নি। আবার চেষ্টা করুন।",
       "createForbiddenError": "আপনি এই সংস্থার জন্য প্রকল্প তৈরি করতে পারবেন না। এর কোনো অ্যাডমিনকে বলুন।",
@@ -2965,7 +2970,8 @@
     "stewards": {
       "searchPlaceholder": "সংস্থা খুঁজুন",
       "searchLabel": "সংস্থা খুঁজুন",
-      "searchEmpty": "আপনার কোনো সংস্থা মিলছে না।",
+      "searchEmpty": "Common-এ কোনো সংস্থা মেলেনি।",
+      "inviteOrganizationAction": "ইমেইলে একটি সংস্থাকে আমন্ত্রণ জানান",
       "removeLabel": "{name} সরান",
       "addLabel": "একজন তত্ত্বাবধায়ক যোগ করুন",
       "addHint": "আপনি যে সংস্থা যোগ করেন তাকে যৌথভাবে তত্ত্বাবধান করতে বলা হয়, এবং তাকে তা গ্রহণ করতে হয়। যে সংস্থায় আপনি প্রকল্প তৈরি করতে পারেন সেটি সঙ্গে সঙ্গে যুক্ত হয়।",
@@ -2973,6 +2979,11 @@
       "addedStatus": "{name} এখন এই প্রকল্পের তত্ত্বাবধায়ক।",
       "askedStatus": "{name}-কে যৌথভাবে তত্ত্বাবধান করতে বলা হয়েছে।",
       "removedStatus": "{name} আর তত্ত্বাবধায়ক নয়।"
+    },
+    "stewardshipAsks": {
+      "heading": "সহ-তত্ত্বাবধায়ক হওয়ার অনুরোধ",
+      "description": "আপনার সংস্থাকে এই প্রকল্পের সহ-তত্ত্বাবধায়ক হতে বলা হয়েছে।",
+      "declinedToast": "{name} এই প্রকল্পের তত্ত্বাবধায়ক হতে অস্বীকার করেছে।"
     },
     "updates": {
       "composerPlaceholder": "একটি আপডেট পোস্ট করুন",

@@ -10,6 +10,7 @@ export * from './getNotificationChannels';
 export * from './getNotificationChannelsForSource';
 export * from './recordActivity';
 export * from './recordPostCommentActivity';
+export * from './recordProjectStewardAskedActivity';
 export * from './recordProjectUpdateActivity';
 export * from './recordProposalCommentActivity';
 export * from './verbs/types';

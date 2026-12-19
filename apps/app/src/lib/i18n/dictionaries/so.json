@@ -42,6 +42,7 @@
   "Published": "La daabacay",
   "Cancelled": "La joojiyay",
   "Accept": "Aqbal",
+  "Decline": "Diid",
   "Create": "Abuur",
   "Done": "La dhammaystiray",
   "Try again": "Mar kale isku day",
@@ -115,6 +116,7 @@
     "panelTitle": "Ogeysiisyo",
     "postCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay qoraalkaaga",
     "projectUpdateSummary": "<name>{authorName}</name> ayaa cusbooneysiin ku dhajiyay <title>{projectName}</title>",
+    "projectStewardAskedSummary": "<name>{askerName}</name> ayaa ka codsaday <name>{organizationName}</name> inay wada-maamusho <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },
@@ -2911,8 +2913,9 @@
       "locationChangeAction": "Beddel goobta",
       "stewardsGroupTitle": "Ilaaliyeyaal",
       "stewardRoleDescription": "Ilaaliye. Ururkaaga.",
+      "stewardAskedDescription": "Laga codsaday inay wada-maamusho.",
       "addOrganizationAction": "Ku dar urur",
-      "stewardsAddHint": "Urur kasta oo aad ku darto wuxuu mashruuca kula maamulaa adiga.",
+      "inviteByEmailAction": "Ku casuum iimayl",
       "visibilityGroupTitle": "Yaa arki kara",
       "visibilityPublicLabel": "Dadweyne",
       "visibilityPublicDescription": "Qof kasta ayaa arki kara oo raaci kara.",
@@ -2925,6 +2928,8 @@
       "submitAction": "Samee mashruuc",
       "createdTitle": "Mashruuca waa la sameeyay",
       "createdDescription": "Waxaa ilaaliya <bdi>{steward}</bdi>. Bogga wuxuu sheegayaa inaanu ka iman hawl go'aan qaadasho.",
+      "createdAskedDescription": "{count, plural, one {<bdi>{names}</bdi> waxaa laga codsaday inay wada-maamusho.} other {<bdi>{names}</bdi> waxaa laga codsaday inay wada-maamulaan.}}",
+      "askNotSavedDescription": "Ururada kale lama codsan. Ka codso qaybta Maamulayaasha ee mashruuca.",
       "coverNotSavedDescription": "Sawirka daboolka lama kaydin. Waxaad ku dari kartaa bogga mashruuca.",
       "createError": "Mashruuca lama samayn karin. Mar kale isku day.",
       "createForbiddenError": "Uma samayn kartid mashaariic ururkan. Weydii mid ka mid ah maamulayaashiisa.",
@@ -2965,7 +2970,8 @@
     "stewards": {
       "searchPlaceholder": "Raadi ururro",
       "searchLabel": "Raadi ururro",
-      "searchEmpty": "Midna ururradaada kuma habboona.",
+      "searchEmpty": "Ma jirto urur Common ku jira oo u dhigma.",
+      "inviteOrganizationAction": "Ku casuum urur iimayl",
       "removeLabel": "Ka saar {name}",
       "addLabel": "Ku dar maamule",
       "addHint": "Ururka aad ku darto waxaa laga codsadaa inuu wada maamulo, waana inuu aqbalaa. Urur aad mashaariic ku abuuri karto isla markiiba wuu ku biiraa.",
@@ -2973,6 +2979,11 @@
       "addedStatus": "{name} hadda ayuu maamulaa mashruucan.",
       "askedStatus": "{name} waxaa laga codsaday inuu wada maamulo.",
       "removedStatus": "{name} mar dambe ma maamulo mashruuca."
+    },
+    "stewardshipAsks": {
+      "heading": "Codsi wada-maamul",
+      "description": "Ururkaaga waxaa laga codsaday inuu wada-maamulo mashruucan.",
+      "declinedToast": "{name} way diiday inay maamusho mashruucan."
     },
     "updates": {
       "composerPlaceholder": "Dhig warbixin cusub",

@@ -17,6 +17,8 @@ export const NotificationRowContent = ({
       return <PostCommentRow snapshot={notification.snapshot} />;
     case 'projectUpdate/posted':
       return <ProjectUpdateRow snapshot={notification.snapshot} />;
+    case 'projectSteward/asked':
+      return <ProjectStewardAskedRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -93,6 +95,29 @@ const ProjectUpdateRow = ({
       </span>
       <Excerpt text={snapshot.updateExcerpt} />
     </>
+  );
+};
+
+const ProjectStewardAskedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'projectSteward/asked' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <span className="text-label">
+      {t.rich('projectStewardAskedSummary', {
+        askerName: snapshot.askerName,
+        organizationName: snapshot.organizationName,
+        projectName: snapshot.projectName,
+        name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
   );
 };
 

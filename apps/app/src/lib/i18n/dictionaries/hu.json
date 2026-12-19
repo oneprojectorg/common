@@ -42,6 +42,7 @@
   "Published": "Közzétéve",
   "Cancelled": "Visszavonva",
   "Accept": "Elfogadás",
+  "Decline": "Elutasítás",
   "Create": "Létrehozás",
   "Done": "Kész",
   "Try again": "Próbálja újra",
@@ -115,6 +116,7 @@
     "panelTitle": "Értesítések",
     "postCommentSummary": "<name>{commenterName}</name> hozzászólt a bejegyzéséhez",
     "projectUpdateSummary": "<name>{authorName}</name> frissítést tett közzé ebben: <title>{projectName}</title>",
+    "projectStewardAskedSummary": "<name>{askerName}</name> felkérte a(z) <name>{organizationName}</name> szervezetet, hogy társgondnoka legyen ennek: <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },
@@ -2911,8 +2913,9 @@
       "locationChangeAction": "Helyszín módosítása",
       "stewardsGroupTitle": "Gondnokok",
       "stewardRoleDescription": "Gondnok. A te szervezeted.",
+      "stewardAskedDescription": "Felkérve társgondnoknak.",
       "addOrganizationAction": "Szervezet hozzáadása",
-      "stewardsAddHint": "Minden hozzáadott szervezet veled együtt gondozza a projektet.",
+      "inviteByEmailAction": "Meghívás e-mailben",
       "visibilityGroupTitle": "Ki láthatja",
       "visibilityPublicLabel": "Nyilvános",
       "visibilityPublicDescription": "Bárki láthatja és követheti.",
@@ -2925,6 +2928,8 @@
       "submitAction": "Projekt létrehozása",
       "createdTitle": "Projekt létrehozva",
       "createdDescription": "Gondnok: <bdi>{steward}</bdi>. Az oldalon az áll, hogy nem döntéshozatali folyamatból származik.",
+      "createdAskedDescription": "{count, plural, one {<bdi>{names}</bdi> felkérést kapott társgondnoknak.} other {<bdi>{names}</bdi> felkérést kaptak társgondnoknak.}}",
+      "askNotSavedDescription": "A többi szervezet nem kapott felkérést. Kérd fel őket a projekt Gondnokok részében.",
       "coverNotSavedDescription": "A borítóképet nem sikerült menteni. A projekt oldalán hozzáadhatod.",
       "createError": "A projektet nem sikerült létrehozni. Próbáld újra.",
       "createForbiddenError": "Ehhez a szervezethez nem hozhatsz létre projektet. Kérd meg valamelyik adminisztrátorát.",
@@ -2965,7 +2970,8 @@
     "stewards": {
       "searchPlaceholder": "Szervezetek keresése",
       "searchLabel": "Szervezetek keresése",
-      "searchEmpty": "Egyik szervezeted sem egyezik.",
+      "searchEmpty": "Egyetlen szervezet sem egyezik a Commonon.",
+      "inviteOrganizationAction": "Szervezet meghívása e-mailben",
       "removeLabel": "{name} eltávolítása",
       "addLabel": "Gondozó hozzáadása",
       "addHint": "Az általad hozzáadott szervezetet felkérjük a közös gondozásra, és el kell fogadnia. Az a szervezet, amelyben projektet hozhatsz létre, azonnal csatlakozik.",
@@ -2973,6 +2979,11 @@
       "addedStatus": "{name} most már gondozza ezt a projektet.",
       "askedStatus": "{name} felkérést kapott a közös gondozásra.",
       "removedStatus": "{name} már nem gondozza a projektet."
+    },
+    "stewardshipAsks": {
+      "heading": "Felkérés társgondnoknak",
+      "description": "A szervezetedet felkérték, hogy legyen e projekt társgondnoka.",
+      "declinedToast": "{name} elutasította, hogy gondnoka legyen ennek a projektnek."
     },
     "updates": {
       "composerPlaceholder": "Tegyél közzé egy hírt",

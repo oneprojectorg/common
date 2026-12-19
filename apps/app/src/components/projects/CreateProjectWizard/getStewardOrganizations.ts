@@ -16,14 +16,6 @@ export function getStewardOrganizations(user: CommonUser): ProjectSteward[] {
 }
 
 /**
- * Every organization the user belongs to. An organization in which they may
- * not create a profile must accept before it stewards a project.
- */
-export function getOrganizationsOfUser(user: CommonUser): ProjectSteward[] {
-  return getOrganizationsWhere({ user, isIncluded: () => true });
-}
-
-/**
  * The organization a new project starts with: the current profile when the
  * person may create in it, else the first one. Undefined when there is none.
  */

@@ -82,24 +82,12 @@ describe('ProjectStewardsCard', () => {
     expect(screen.getByText('No stewards yet.')).toBeTruthy();
   });
 
-  it('shows pending stewards only to an editor', () => {
-    const pending = [steward('Tool Library')];
+  it('shows each pending steward it is given as asked to accept', () => {
     renderWithIntl(
       <ProjectStewardsCard
         stewards={[steward('Garden Trust')]}
-        pending={pending}
+        pending={[steward('Tool Library')]}
         canEdit={false}
-      />,
-    );
-
-    expect(screen.queryByText('Asked to accept')).toBeNull();
-
-    cleanup();
-    renderWithIntl(
-      <ProjectStewardsCard
-        stewards={[steward('Garden Trust')]}
-        pending={pending}
-        canEdit
       />,
     );
 

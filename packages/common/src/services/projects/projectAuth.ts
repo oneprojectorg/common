@@ -124,6 +124,25 @@ export const canActForStewardOrganization = async ({
   );
 };
 
+/** The profile ids of the organizations the caller may act for as a steward. */
+export const getActingForStewardProfileIds = async ({
+  user,
+  organizations,
+}: {
+  user: AccessUser;
+  organizations: StewardOrganization[];
+}): Promise<Set<string>> => {
+  const permitted = await Promise.all(
+    organizations.map(async ({ id, profileId }) =>
+      (await canActForStewardOrganization({ user, organizationId: id }))
+        ? [profileId]
+        : [],
+    ),
+  );
+
+  return new Set(permitted.flat());
+};
+
 /**
  * Asserts that each id is the profile of an organization, read in one query,
  * and returns the organizations.

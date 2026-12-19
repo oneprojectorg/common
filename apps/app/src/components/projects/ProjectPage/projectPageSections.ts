@@ -46,6 +46,23 @@ export const getProjectStewardGroups = (
   pending: stewards.filter(({ acceptedAt }) => acceptedAt === null),
 });
 
+/**
+ * The asks the viewer sees: every one for a project Admin, else only those
+ * the viewer may answer.
+ */
+export const getVisiblePendingStewards = ({
+  pending,
+  canEdit,
+  answerableStewardProfileIds,
+}: {
+  pending: ProjectWithAccess['stewards'];
+  canEdit: boolean;
+  answerableStewardProfileIds: string[];
+}): ProjectWithAccess['stewards'] =>
+  canEdit
+    ? pending
+    : pending.filter(({ id }) => answerableStewardProfileIds.includes(id));
+
 /** A project made from scratch did not come from a decision process. */
 export const isFromScratch = ({
   processInstanceId,

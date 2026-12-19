@@ -133,6 +133,7 @@ describe('getCreateProjectValues', () => {
       }),
     ).toEqual({
       stewardProfileIds: ['organization-1'],
+      askedStewardProfileIds: [],
       name: 'Garden',
       description: undefined,
       website: 'https://example.org',

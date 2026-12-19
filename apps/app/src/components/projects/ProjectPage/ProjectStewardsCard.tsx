@@ -27,7 +27,7 @@ export const ProjectStewardsCard = ({
   action,
 }: {
   stewards: Array<ProjectSteward>;
-  /** Organizations asked to steward that did not accept yet. Shown only to an editor. */
+  /** Organizations asked to steward that did not accept yet, as the viewer may see them. */
   pending: Array<ProjectSteward>;
   canEdit: boolean;
   /** Shown at the end of the title row, for example the Edit action. Omit for none. */
@@ -39,8 +39,7 @@ export const ProjectStewardsCard = ({
     return null;
   }
 
-  const visiblePending = canEdit ? pending : [];
-  const isEmpty = stewards.length === 0 && visiblePending.length === 0;
+  const isEmpty = stewards.length === 0 && pending.length === 0;
 
   return (
     <ProjectSideSection title={t('stewardsHeading')} action={action}>
@@ -59,7 +58,7 @@ export const ProjectStewardsCard = ({
               detail={steward.bio ?? undefined}
             />
           ))}
-          {visiblePending.map((steward) => (
+          {pending.map((steward) => (
             <ProjectStewardRow
               key={steward.id}
               steward={steward}

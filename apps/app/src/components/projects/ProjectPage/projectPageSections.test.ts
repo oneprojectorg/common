@@ -6,6 +6,7 @@ import {
   isFromScratch,
   isLocationSectionShown,
   isProjectTab,
+  getVisiblePendingStewards,
   isStewardsSectionShown,
 } from './projectPageSections';
 
@@ -82,5 +83,50 @@ describe('isProjectTab', () => {
     [undefined, false],
   ])('accepts %j: %j', (value, expected) => {
     expect(isProjectTab(value)).toBe(expected);
+  });
+});
+
+describe('getVisiblePendingStewards', () => {
+  const asked = { id: 'asked' };
+  const other = { id: 'other' };
+  const pendingSteward = ({ id }: { id: string }) => ({
+    id,
+    name: id,
+    slug: id,
+    type: 'org',
+    bio: null,
+    avatarImage: null,
+    acceptedAt: null,
+  });
+  const pending = [pendingSteward(asked), pendingSteward(other)];
+
+  it('shows every ask to a project Admin', () => {
+    expect(
+      getVisiblePendingStewards({
+        pending,
+        canEdit: true,
+        answerableStewardProfileIds: [],
+      }).map(({ id }) => id),
+    ).toEqual(['asked', 'other']);
+  });
+
+  it('shows another viewer only the asks they may answer', () => {
+    expect(
+      getVisiblePendingStewards({
+        pending,
+        canEdit: false,
+        answerableStewardProfileIds: ['asked'],
+      }).map(({ id }) => id),
+    ).toEqual(['asked']);
+  });
+
+  it('shows no ask to a viewer who may answer none', () => {
+    expect(
+      getVisiblePendingStewards({
+        pending,
+        canEdit: false,
+        answerableStewardProfileIds: [],
+      }),
+    ).toEqual([]);
   });
 });

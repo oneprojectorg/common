@@ -14,7 +14,8 @@ import {
 } from '@op/sense/Empty';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useFormatter } from 'next-intl';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
@@ -70,6 +71,7 @@ function CreateProjectFlowForStewards({
   defaultStewardProfileId: string;
 }) {
   const tWizard = useTranslations('projects.createWizard');
+  const format = useFormatter();
   const router = useRouter();
   const showNotBuiltYet = useNotBuiltYet();
   const utils = trpc.useUtils();
@@ -88,38 +90,28 @@ function CreateProjectFlowForStewards({
   }, []);
 
   const createProject = useMutation({
-    mutationFn: async ({ coverFile, ...input }: CreateProjectValues) => {
+    mutationFn: async ({
+      coverFile,
+      askedStewardProfileIds,
+      ...input
+    }: CreateProjectValues) => {
+      // Creating needs the create bits in each steward, so the other
+      // organizations are asked once the project exists.
       const project = await utils.client.projects.create.mutate(input);
+      const [asked, isCoverSaved] = await Promise.all([
+        askStewards({ projectId: project.id, askedStewardProfileIds }),
+        saveCover({ profileId: project.profileId, coverFile }),
+      ]);
 
-      if (!coverFile) {
-        return { project, isCoverSaved: true };
-      }
-
-      // The project exists now, so a failed photo must not fail the create.
-      try {
-        await uploadProjectCover({
-          client: utils.client,
-          profileId: project.profileId,
-          file: coverFile,
-        });
-
-        return { project, isCoverSaved: true };
-      } catch (error) {
-        logger.error('Failed to save the cover photo of a new project', {
-          error,
-          projectId: project.id,
-        });
-
-        return { project, isCoverSaved: false };
-      }
+      return { project, asked, isCoverSaved };
     },
     // Hook-level, so leaving the page mid-request still lands on the project.
-    onSuccess: ({ project, isCoverSaved }) => {
+    onSuccess: ({ project, asked, isCoverSaved }) => {
       clearWizardOrigin();
       // Not push: Back must not reopen the wizard.
       router.replace(getProjectPath(project.slug));
       const [steward] = project.stewards;
-      let description;
+      let description: ReactNode;
       if (!isCoverSaved) {
         description = tWizard('coverNotSavedDescription');
       } else if (steward) {
@@ -129,12 +121,93 @@ function CreateProjectFlowForStewards({
         });
       }
 
+      if (asked === null) {
+        description = (
+          <>
+            {description} {tWizard('askNotSavedDescription')}
+          </>
+        );
+      } else if (asked.length > 0) {
+        description = (
+          <>
+            {description}{' '}
+            {tWizard.rich('createdAskedDescription', {
+              count: asked.length,
+              names: format.list(asked),
+              bdi: (chunks) => <bdi>{chunks}</bdi>,
+            })}
+          </>
+        );
+      }
+
       toast.success(tWizard('createdTitle'), { description });
     },
     onError: (error) => {
       logger.error('Failed to create a project', { error });
     },
   });
+
+  /** The names of the organizations asked, or null when the ask failed. */
+  const askStewards = async ({
+    projectId,
+    askedStewardProfileIds,
+  }: {
+    projectId: string;
+    askedStewardProfileIds: string[];
+  }): Promise<string[] | null> => {
+    if (askedStewardProfileIds.length === 0) {
+      return [];
+    }
+
+    // The project exists now, so a failed ask must not fail the create.
+    try {
+      const { stewards } = await utils.client.projects.addStewards.mutate({
+        projectId,
+        stewardProfileIds: askedStewardProfileIds,
+      });
+
+      return stewards
+        .filter(({ id }) => askedStewardProfileIds.includes(id))
+        .map(({ name }) => name);
+    } catch (error) {
+      logger.error('Failed to ask organizations to steward a new project', {
+        error,
+        projectId,
+      });
+
+      return null;
+    }
+  };
+
+  const saveCover = async ({
+    profileId,
+    coverFile,
+  }: {
+    profileId: string;
+    coverFile?: File;
+  }): Promise<boolean> => {
+    if (!coverFile) {
+      return true;
+    }
+
+    // The project exists now, so a failed photo must not fail the create.
+    try {
+      await uploadProjectCover({
+        client: utils.client,
+        profileId,
+        file: coverFile,
+      });
+
+      return true;
+    } catch (error) {
+      logger.error('Failed to save the cover photo of a new project', {
+        error,
+        profileId,
+      });
+
+      return false;
+    }
+  };
 
   const submit = (values: CreateProjectValues) => {
     if (isSubmitting.current) {

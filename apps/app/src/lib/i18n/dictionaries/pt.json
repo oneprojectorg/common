@@ -44,6 +44,7 @@
   "Published": "Publicado",
   "Cancelled": "Cancelado",
   "Accept": "Aceitar",
+  "Decline": "Recusar",
   "Create": "Criar",
   "Done": "Concluído",
   "Try again": "Tentar novamente",
@@ -115,6 +116,7 @@
     "panelTitle": "Notificações",
     "postCommentSummary": "<name>{commenterName}</name> comentou na sua publicação",
     "projectUpdateSummary": "<name>{authorName}</name> publicou uma atualização em <title>{projectName}</title>",
+    "projectStewardAskedSummary": "<name>{askerName}</name> pediu a <name>{organizationName}</name> para co-gerir <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} não lidas"
   },
@@ -2911,8 +2913,9 @@
       "locationChangeAction": "Alterar local",
       "stewardsGroupTitle": "Responsáveis",
       "stewardRoleDescription": "Responsável. Sua organização.",
+      "stewardAskedDescription": "Convidada a co-gerir.",
       "addOrganizationAction": "Adicionar uma organização",
-      "stewardsAddHint": "Cada organização que você adiciona gere o projeto com você.",
+      "inviteByEmailAction": "Convidar por e-mail",
       "visibilityGroupTitle": "Quem pode ver",
       "visibilityPublicLabel": "Público",
       "visibilityPublicDescription": "Qualquer pessoa pode ver e seguir.",
@@ -2925,6 +2928,8 @@
       "submitAction": "Criar projeto",
       "createdTitle": "Projeto criado",
       "createdDescription": "Sob responsabilidade de <bdi>{steward}</bdi>. A página diz que ele não veio de um processo de decisão.",
+      "createdAskedDescription": "{count, plural, one {<bdi>{names}</bdi> foi convidada a co-gerir.} other {<bdi>{names}</bdi> foram convidadas a co-gerir.}}",
+      "askNotSavedDescription": "As outras organizações não foram convidadas. Convide-as na seção Responsáveis do projeto.",
       "coverNotSavedDescription": "A foto de capa não foi salva. Você pode adicioná-la na página do projeto.",
       "createError": "Não foi possível criar o projeto. Tente novamente.",
       "createForbiddenError": "Você não pode criar projetos para esta organização. Peça a quem a administra.",
@@ -2965,7 +2970,8 @@
     "stewards": {
       "searchPlaceholder": "Buscar organizações",
       "searchLabel": "Buscar organizações",
-      "searchEmpty": "Nenhuma das suas organizações corresponde.",
+      "searchEmpty": "Nenhuma organização no Common corresponde.",
+      "inviteOrganizationAction": "Convidar uma organização por e-mail",
       "removeLabel": "Remover {name}",
       "addLabel": "Adicionar um gestor",
       "addHint": "A organização que você adiciona é convidada a cogerir o projeto e precisa aceitar. Uma organização em que você pode criar projetos entra na hora.",
@@ -2973,6 +2979,11 @@
       "addedStatus": "{name} agora gere este projeto.",
       "askedStatus": "{name} foi convidada a cogerir o projeto.",
       "removedStatus": "{name} não gere mais o projeto."
+    },
+    "stewardshipAsks": {
+      "heading": "Convite para co-gerir",
+      "description": "Sua organização foi convidada a co-gerir este projeto.",
+      "declinedToast": "{name} recusou gerir este projeto."
     },
     "updates": {
       "composerPlaceholder": "Publique uma novidade",

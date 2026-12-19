@@ -44,6 +44,7 @@
   "Published": "Publié",
   "Cancelled": "Annulé",
   "Accept": "Accepter",
+  "Decline": "Refuser",
   "Create": "Créer",
   "Done": "Terminé",
   "Try again": "Réessayer",
@@ -115,6 +116,7 @@
     "panelTitle": "Notifications",
     "postCommentSummary": "<name>{commenterName}</name> a commenté votre publication",
     "projectUpdateSummary": "<name>{authorName}</name> a publié une mise à jour dans <title>{projectName}</title>",
+    "projectStewardAskedSummary": "<name>{askerName}</name> a demandé à <name>{organizationName}</name> de co-gérer <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> a commenté <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} non lues"
   },
@@ -2911,8 +2913,9 @@
       "locationChangeAction": "Changer de lieu",
       "stewardsGroupTitle": "Responsables",
       "stewardRoleDescription": "Responsable. Votre organisation.",
+      "stewardAskedDescription": "Invitée à co-gérer.",
       "addOrganizationAction": "Ajouter une organisation",
-      "stewardsAddHint": "Chaque organisation que vous ajoutez porte le projet avec vous.",
+      "inviteByEmailAction": "Inviter par e-mail",
       "visibilityGroupTitle": "Qui peut le voir",
       "visibilityPublicLabel": "Public",
       "visibilityPublicDescription": "Tout le monde peut le voir et le suivre.",
@@ -2925,6 +2928,8 @@
       "submitAction": "Créer le projet",
       "createdTitle": "Projet créé",
       "createdDescription": "Sous la responsabilité de <bdi>{steward}</bdi>. La page indique qu’il ne vient pas d’un processus de décision.",
+      "createdAskedDescription": "{count, plural, one {<bdi>{names}</bdi> a été invitée à co-gérer.} other {<bdi>{names}</bdi> ont été invitées à co-gérer.}}",
+      "askNotSavedDescription": "Les autres organisations n'ont pas été invitées. Invitez-les depuis la section Responsables du projet.",
       "coverNotSavedDescription": "La photo de couverture n’a pas été enregistrée. Vous pouvez l’ajouter sur la page du projet.",
       "createError": "Impossible de créer le projet. Réessayez.",
       "createForbiddenError": "Vous ne pouvez pas créer de projets pour cette organisation. Demandez à l’un de ses administrateurs.",
@@ -2965,7 +2970,8 @@
     "stewards": {
       "searchPlaceholder": "Rechercher des organisations",
       "searchLabel": "Rechercher des organisations",
-      "searchEmpty": "Aucune de vos organisations ne correspond.",
+      "searchEmpty": "Aucune organisation sur Common ne correspond.",
+      "inviteOrganizationAction": "Inviter une organisation par e-mail",
       "removeLabel": "Retirer {name}",
       "addLabel": "Ajouter un porteur",
       "addHint": "Une organisation que vous ajoutez est invitée à co-porter le projet et doit accepter. Une organisation dans laquelle vous pouvez créer des projets le rejoint tout de suite.",
@@ -2973,6 +2979,11 @@
       "addedStatus": "{name} porte maintenant ce projet.",
       "askedStatus": "{name} a été invitée à co-porter le projet.",
       "removedStatus": "{name} ne porte plus le projet."
+    },
+    "stewardshipAsks": {
+      "heading": "Invitation à co-gérer",
+      "description": "Votre organisation a été invitée à co-gérer ce projet.",
+      "declinedToast": "{name} a refusé de gérer ce projet."
     },
     "updates": {
       "composerPlaceholder": "Publiez une actualité",

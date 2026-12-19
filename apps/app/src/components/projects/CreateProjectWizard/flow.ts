@@ -1,7 +1,11 @@
 import { type LocationData, createProjectInputSchema } from '@op/common/client';
 
+import type { ProjectSteward } from './ProjectStewardsField';
+
 export interface CreateProjectValues {
   stewardProfileIds: string[];
+  /** The organizations to ask to co-steward once the project exists. */
+  askedStewardProfileIds: string[];
   name: string;
   description?: string;
   website?: string;
@@ -22,6 +26,8 @@ export interface ProjectCover {
 export interface ProjectDetails {
   /** The profile ids of the organizations that will steward the project. */
   stewardProfileIds: string[];
+  /** The organizations the person may not create in, asked to co-steward after the create. */
+  askedStewards: ProjectSteward[];
   name: string;
   description: string;
   website: string;
@@ -58,6 +64,7 @@ export function getInitialState({
     source: null,
     details: {
       stewardProfileIds: [stewardProfileId],
+      askedStewards: [],
       name: '',
       description: '',
       website: '',
@@ -141,6 +148,7 @@ export function getCreateProjectValues(
 
   return {
     stewardProfileIds: details.stewardProfileIds,
+    askedStewardProfileIds: details.askedStewards.map(({ id }) => id),
     name: details.name.trim(),
     description: description || undefined,
     website: website || undefined,

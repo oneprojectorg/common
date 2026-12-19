@@ -29,6 +29,7 @@ describe.concurrent('getProject', () => {
       phaseUpdatedAt: null,
       previousPhase: null,
       archive: null,
+      answerableStewardProfileIds: [],
       access: { update: true, delete: true, admin: true },
     });
     expect(result.stewards).toEqual([
@@ -56,6 +57,33 @@ describe.concurrent('getProject', () => {
         admin: false,
       });
     }
+  });
+
+  it('tells an Admin of an asked organization which pending stewardships they may answer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const [asked, other] = await Promise.all([
+      testData.addPendingSteward({ project }),
+      testData.addPendingSteward({ project }),
+    ]);
+
+    const [askedAdmin, askedMember, projectAdmin] = await Promise.all(
+      [asked.admin, asked.member, steward.admin].map((user) =>
+        getProject({ slug: project.slug, user }),
+      ),
+    );
+
+    expect(askedAdmin.answerableStewardProfileIds).toEqual([asked.profileId]);
+    expect(askedAdmin.access.admin).toBe(false);
+    // The asked Admin sees the pending rows, so the page can show the ask.
+    expect(askedAdmin.stewards.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([asked.profileId, other.profileId]),
+    );
+    expect(askedMember.answerableStewardProfileIds).toEqual([]);
+    expect(projectAdmin.answerableStewardProfileIds).toEqual([]);
   });
 
   it('treats a slug that names no project as not found', async ({

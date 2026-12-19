@@ -3,8 +3,15 @@ import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
 import type { AccessUser } from '../access';
-import { getProjectAccessRoles } from './projectAuth';
-import { type Project, getProjectRow } from './projectRead';
+import {
+  getActingForStewardProfileIds,
+  getProjectAccessRoles,
+} from './projectAuth';
+import {
+  type Project,
+  type ProjectSteward,
+  getProjectRow,
+} from './projectRead';
 import {
   type ProjectArchive,
   getLatestProjectPhases,
@@ -36,6 +43,7 @@ export const getProject = async ({
     phaseUpdatedAt: string | null;
     previousPhase: ProjectStatus | null;
     archive: ProjectArchive | null;
+    answerableStewardProfileIds: string[];
   }
 > => {
   const project = await getProjectRow({ db, where: { profile: { slug } } });
@@ -44,14 +52,19 @@ export const getProject = async ({
     throw new NotFoundError('Project', slug);
   }
 
-  const [roles, { phase, phaseSetAt, previousPhase }, archive] =
-    await Promise.all([
-      getProjectAccessRoles({ user, profileId: project.profileId }),
-      getLatestProjectPhases({ profileId: project.profileId }),
-      project.status === ARCHIVED_PROJECT_STATUS
-        ? getProjectArchive({ profileId: project.profileId })
-        : null,
-    ]);
+  const [
+    roles,
+    { phase, phaseSetAt, previousPhase },
+    archive,
+    answerableStewardProfileIds,
+  ] = await Promise.all([
+    getProjectAccessRoles({ user, profileId: project.profileId }),
+    getLatestProjectPhases({ profileId: project.profileId }),
+    project.status === ARCHIVED_PROJECT_STATUS
+      ? getProjectArchive({ profileId: project.profileId })
+      : null,
+    getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
+  ]);
 
   return {
     ...project,
@@ -59,10 +72,44 @@ export const getProject = async ({
     phaseUpdatedAt: phaseSetAt,
     previousPhase,
     archive,
+    answerableStewardProfileIds,
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
       admin: checkPermission({ profile: permission.ADMIN }, roles),
     },
   };
+};
+
+/**
+ * The pending stewardships the caller may accept or decline: those of each
+ * organization in which they hold the stewardship bits. In the stewards' order.
+ */
+const getAnswerableStewardProfileIds = async ({
+  user,
+  stewards,
+}: {
+  user: AccessUser;
+  stewards: ProjectSteward[];
+}): Promise<string[]> => {
+  const pendingProfileIds = stewards
+    .filter(({ acceptedAt }) => acceptedAt === null)
+    .map(({ id }) => id);
+
+  if (pendingProfileIds.length === 0) {
+    return [];
+  }
+
+  const organizations = await db.query.organizations.findMany({
+    where: { profileId: { in: pendingProfileIds } },
+    columns: { id: true, profileId: true },
+  });
+  const answerableProfileIds = await getActingForStewardProfileIds({
+    user,
+    organizations,
+  });
+
+  return pendingProfileIds.filter((profileId) =>
+    answerableProfileIds.has(profileId),
+  );
 };

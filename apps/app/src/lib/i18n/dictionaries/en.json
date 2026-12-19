@@ -42,6 +42,7 @@
   "Published": "Published",
   "Cancelled": "Cancelled",
   "Accept": "Accept",
+  "Decline": "Decline",
   "Create": "Create",
   "Done": "Done",
   "Try again": "Try again",
@@ -115,6 +116,7 @@
     "panelTitle": "Notifications",
     "postCommentSummary": "<name>{commenterName}</name> commented on your post",
     "projectUpdateSummary": "<name>{authorName}</name> posted an update in <title>{projectName}</title>",
+    "projectStewardAskedSummary": "<name>{askerName}</name> asked <name>{organizationName}</name> to co-steward <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} unread"
   },
@@ -2911,8 +2913,9 @@
       "locationChangeAction": "Change location",
       "stewardsGroupTitle": "Stewards",
       "stewardRoleDescription": "Steward. Your organization.",
+      "stewardAskedDescription": "Asked to co-steward.",
       "addOrganizationAction": "Add an organization",
-      "stewardsAddHint": "Each organization you add stewards the project with you.",
+      "inviteByEmailAction": "Invite by email",
       "visibilityGroupTitle": "Who can see it",
       "visibilityPublicLabel": "Public",
       "visibilityPublicDescription": "Anyone can see and follow it.",
@@ -2925,6 +2928,8 @@
       "submitAction": "Create project",
       "createdTitle": "Project created",
       "createdDescription": "Stewarded by <bdi>{steward}</bdi>. The page says it did not come from a decision process.",
+      "createdAskedDescription": "{count, plural, one {<bdi>{names}</bdi> was asked to co-steward.} other {<bdi>{names}</bdi> were asked to co-steward.}}",
+      "askNotSavedDescription": "The other organizations were not asked. Ask them from the Stewards section of the project.",
       "coverNotSavedDescription": "The cover photo was not saved. You can add it on the project page.",
       "createError": "The project could not be created. Try again.",
       "createForbiddenError": "You cannot create projects for this organization. Ask one of its admins.",
@@ -2965,7 +2970,8 @@
     "stewards": {
       "searchPlaceholder": "Search organizations",
       "searchLabel": "Search organizations",
-      "searchEmpty": "None of your organizations matches.",
+      "searchEmpty": "No organization on Common matches.",
+      "inviteOrganizationAction": "Invite an organization by email",
       "removeLabel": "Remove {name}",
       "addLabel": "Add a steward",
       "addHint": "An organization you add is asked to co-steward and has to accept. An organization in which you can create projects joins at once.",
@@ -2973,6 +2979,11 @@
       "addedStatus": "{name} stewards this project now.",
       "askedStatus": "{name} was asked to co-steward.",
       "removedStatus": "{name} is no longer a steward."
+    },
+    "stewardshipAsks": {
+      "heading": "Asked to co-steward",
+      "description": "Your organization was asked to co-steward this project.",
+      "declinedToast": "{name} declined to steward this project."
     },
     "updates": {
       "composerPlaceholder": "Post an update",

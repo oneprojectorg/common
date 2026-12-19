@@ -98,6 +98,8 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   previousPhase: z.enum(PROJECT_STATUSES).nullable(),
   /** Null while the project is not archived. */
   archive: projectArchiveEncoder.nullable(),
+  /** The pending stewardships the caller may accept or decline. */
+  answerableStewardProfileIds: z.array(z.uuid()),
 });
 
 export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;

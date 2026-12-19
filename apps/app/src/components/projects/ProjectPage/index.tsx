@@ -21,6 +21,7 @@ import { ProjectLocationSection } from './ProjectLocationSection';
 import { ProjectPageSkeleton } from './ProjectPageSkeleton';
 import { ProjectStatusCard } from './ProjectStatusCard';
 import { ProjectStewardsSection } from './ProjectStewardsSection';
+import { ProjectStewardshipAsks } from './ProjectStewardshipAsks';
 import { ProjectUpdates } from './ProjectUpdates';
 import type { ProjectEditProps, ProjectEditSection } from './projectEdit';
 import {
@@ -101,6 +102,11 @@ const ProjectPageSuspense = ({
         onFollowersSelect={() => setTab('followers')}
         onRemoved={onRemoved}
       />
+      {project.answerableStewardProfileIds.length > 0 ? (
+        <ProjectColumn className="mt-8">
+          <ProjectStewardshipAsks project={project} />
+        </ProjectColumn>
+      ) : null}
       <Tabs value={tab} onValueChange={handleTabChange} className="gap-0">
         <ProjectColumn className="mt-8">
           <div className="border-b">

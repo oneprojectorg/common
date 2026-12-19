@@ -6,6 +6,7 @@ import {
   getNotificationView,
   getPostPath,
   getProposalPath,
+  PROJECT_STEWARD_ASKED,
   PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
@@ -158,5 +159,25 @@ describe('project update notification view', () => {
     expect(
       getNotificationView(PROJECT_UPDATE_POSTED)?.read(withoutSlug),
     ).toBeNull();
+  });
+
+  it('keys the steward ask view on the event name the pipeline records', () => {
+    expect(PROJECT_STEWARD_ASKED).toBe(Events.projectStewardAsked.name);
+  });
+
+  it('reads a steward ask snapshot and links to the project page', () => {
+    const stewardAskedSnapshot = {
+      askerName: 'Ada',
+      organizationName: 'Tool Library',
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+    };
+
+    expect(
+      getNotificationView(PROJECT_STEWARD_ASKED)?.read(stewardAskedSnapshot),
+    ).toEqual({
+      snapshot: stewardAskedSnapshot,
+      href: '/projects/shade-trees',
+    });
   });
 });

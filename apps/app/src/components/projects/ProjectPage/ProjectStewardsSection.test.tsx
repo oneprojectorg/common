@@ -12,22 +12,39 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { ProjectStewardsSection } from './ProjectStewardsSection';
 import { editableProject } from './projectFixture';
 
-const { addMutate, removeMutate, account } = vi.hoisted(() => ({
-  addMutate: vi.fn(),
-  removeMutate: vi.fn(),
-  account: {
-    organizationUsers: [] as Array<{
-      organization: {
-        profile: { id: string; name: string; avatarImage: null };
-      };
-      permissions: { profile: { create: boolean } };
-    }>,
-  },
-}));
+const { addMutate, removeMutate, searchable, capture, toast } = vi.hoisted(
+  () => ({
+    addMutate: vi.fn(),
+    removeMutate: vi.fn(),
+    searchable: [] as Array<{ id: string; name: string }>,
+    capture: vi.fn(),
+    toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+  }),
+);
 
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({ projects: { get: { setData: vi.fn() } } }),
+    profile: {
+      search: {
+        useQuery: ({ q }: { q: string }) => ({
+          data: [
+            {
+              type: 'org',
+              results: searchable
+                .filter(({ name }) =>
+                  name.toLowerCase().includes(q.toLowerCase()),
+                )
+                .map((organization) => ({
+                  ...organization,
+                  avatarImage: null,
+                })),
+            },
+          ],
+          isFetching: false,
+        }),
+      },
+    },
     projects: {
       addStewards: {
         useMutation: () => ({ mutate: addMutate, isPending: false }),
@@ -39,9 +56,9 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
-vi.mock('@/utils/UserProvider', () => ({
-  useRequiredUser: () => ({ user: account }),
-}));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
+
+vi.mock('@op/sense/Toast', () => ({ toast }));
 
 vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
@@ -85,7 +102,7 @@ const Harness = ({ project }: { project: ProjectWithAccess }) => {
 describe('ProjectStewardsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    account.organizationUsers = [];
+    searchable.length = 0;
   });
 
   afterEach(cleanup);
@@ -140,37 +157,25 @@ describe('ProjectStewardsSection', () => {
     ).toBeNull();
   });
 
-  it('adds one of the person’s organizations that does not steward the project yet', async () => {
-    account.organizationUsers = [
-      {
-        organization: {
-          profile: {
-            id: gardenClub?.id ?? '',
-            name: 'Garden Club',
-            avatarImage: null,
-          },
-        },
-        permissions: { profile: { create: true } },
-      },
-      {
-        organization: {
-          profile: {
-            id: 'tool-library-profile',
-            name: 'Tool Library',
-            avatarImage: null,
-          },
-        },
-        permissions: { profile: { create: false } },
-      },
-    ];
+  it('asks any organization the search finds that does not steward the project yet', async () => {
+    searchable.push(
+      { id: gardenClub?.id ?? '', name: 'Garden Club' },
+      { id: 'tool-library-profile', name: 'Tool Library' },
+    );
     render(<Harness project={editableProject} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    await userEvent.type(screen.getByLabelText('Add a steward'), 'Too');
+    await userEvent.type(screen.getByLabelText('Add a steward'), 'Gar');
 
-    expect(screen.queryByRole('option', { name: 'Garden Club' })).toBeNull();
+    expect(
+      await screen.findByText('No organization on Common matches.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Garden Club/ })).toBeNull();
+
+    await userEvent.clear(screen.getByLabelText('Add a steward'));
+    await userEvent.type(screen.getByLabelText('Add a steward'), 'Too');
     await userEvent.click(
-      await screen.findByRole('option', { name: 'Tool Library' }),
+      await screen.findByRole('option', { name: /Tool Library/ }),
     );
 
     expect(addMutate).toHaveBeenCalledWith(
@@ -180,6 +185,43 @@ describe('ProjectStewardsSection', () => {
       },
       expect.anything(),
     );
+  });
+
+  it('keeps inviting an organization by email as a part that is not built yet', async () => {
+    render(<Harness project={editableProject} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.type(screen.getByLabelText('Add a steward'), 'Zz');
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'Invite an organization by email',
+      }),
+    );
+
+    expect(toast).toHaveBeenCalledWith('Not built yet');
+    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
+      action: 'page_steward_invite_email',
+    });
+  });
+
+  it('shows a viewer who is not an Admin only the asks they may answer', () => {
+    render(
+      <Harness
+        project={{
+          ...editableProject,
+          access: { update: false, delete: false, admin: false },
+          stewards: [
+            ...editableProject.stewards,
+            steward('Tool Library', null),
+            steward('Food Bank', null),
+          ],
+          answerableStewardProfileIds: ['tool-library-profile'],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Tool Library')).toBeTruthy();
+    expect(screen.queryByText('Food Bank')).toBeNull();
   });
 
   it('closes the edit mode with Done', async () => {
