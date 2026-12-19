@@ -1,10 +1,10 @@
 import { db } from '@op/db/client';
 import { eventOutbox } from '@op/db/schema';
-import { inArray, sql } from 'drizzle-orm';
+import { inArray, or, sql } from 'drizzle-orm';
 
 // An outbox row has no foreign key, so deleting a test profile leaves the
-// rows its posts wrote behind.
-export const deleteOutboxRowsByAuthors = async (
+// rows its posts and steward asks wrote behind.
+export const deleteOutboxRowsForProfiles = async (
   profileIds: ReadonlyArray<string>,
 ): Promise<void> => {
   if (profileIds.length === 0) {
@@ -13,6 +13,13 @@ export const deleteOutboxRowsByAuthors = async (
   await db
     .delete(eventOutbox)
     .where(
-      inArray(sql`${eventOutbox.payload}->>'authorProfileId'`, [...profileIds]),
+      or(
+        inArray(sql`${eventOutbox.payload}->>'authorProfileId'`, [
+          ...profileIds,
+        ]),
+        inArray(sql`${eventOutbox.payload}->>'stewardProfileId'`, [
+          ...profileIds,
+        ]),
+      ),
     );
 };
