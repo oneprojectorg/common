@@ -102,9 +102,7 @@ describe('useProposalProjectActions', () => {
       name: 'Open project: Safer crossing',
     });
     expect(openLink.getAttribute('href')).toContain('/projects/safer-crossing');
-    expect(
-      screen.getByTestId('converted').querySelector('button'),
-    ).toBeNull();
+    expect(screen.getByTestId('converted').querySelector('button')).toBeNull();
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Create project' }),

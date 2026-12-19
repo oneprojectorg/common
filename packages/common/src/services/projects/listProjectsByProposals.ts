@@ -4,7 +4,10 @@ import { permission } from 'access-zones';
 import { NotFoundError } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { canCreateProjectsFromProposals } from './projectProposalAccess';
-import { type ProposalProject, getProposalProjects } from './projectProposalLinks';
+import {
+  type ProposalProject,
+  getProposalProjects,
+} from './projectProposalLinks';
 import type { ListProjectsByProposalsInput } from './schemas';
 
 /**
