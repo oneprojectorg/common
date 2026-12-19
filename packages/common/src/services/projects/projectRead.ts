@@ -14,7 +14,7 @@ type ProjectHeaderImage = {
   metadata: unknown;
 };
 
-type ProjectSteward = {
+export type ProjectSteward = {
   id: string;
   name: string;
   slug: string;
@@ -22,6 +22,8 @@ type ProjectSteward = {
   /** The organization's one-line description. */
   bio: string | null;
   avatarImage: ProjectHeaderImage | null;
+  /** When the organization accepted. Null while the ask is pending. */
+  acceptedAt: string | null;
 };
 
 export type Project = {
@@ -38,6 +40,25 @@ export type Project = {
   createdAt: string | null;
   updatedAt: string | null;
 };
+
+/**
+ * The steward links of a project, accepted first. Postgres sorts a null last
+ * in ascending order, so the pending links follow the accepted ones.
+ */
+const projectStewardShape = {
+  columns: { acceptedAt: true },
+  with: {
+    stewardProfile: {
+      columns: { id: true, name: true, slug: true, type: true, bio: true },
+      with: {
+        avatarImage: {
+          columns: { id: true, name: true, metadata: true },
+        },
+      },
+    },
+  },
+  orderBy: { acceptedAt: 'asc', createdAt: 'asc', id: 'asc' },
+} as const;
 
 /** The project columns and relations that every project read returns. */
 export const projectReadShape = {
@@ -71,20 +92,7 @@ export const projectReadShape = {
         },
       },
     },
-    stewards: {
-      columns: {},
-      with: {
-        stewardProfile: {
-          columns: { id: true, name: true, slug: true, type: true, bio: true },
-          with: {
-            avatarImage: {
-              columns: { id: true, name: true, metadata: true },
-            },
-          },
-        },
-      },
-      orderBy: { createdAt: 'asc', id: 'asc' },
-    },
+    stewards: projectStewardShape,
   },
 } as const;
 
@@ -128,8 +136,32 @@ export const toProject = (row: ProjectRow): Project => {
           lng: place.location.x,
         }
       : null,
-    stewards: row.stewards.map(({ stewardProfile }) => stewardProfile),
+    stewards: row.stewards.map(toProjectSteward),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 };
+
+/** Reads every steward link of a project, accepted first, then pending. */
+export const getProjectStewards = async ({
+  db,
+  profileId,
+}: {
+  db: DbClient;
+  profileId: string;
+}): Promise<ProjectSteward[]> => {
+  const rows = await db.query.profileStewards.findMany({
+    ...projectStewardShape,
+    where: { profileId },
+  });
+
+  return rows.map(toProjectSteward);
+};
+
+const toProjectSteward = ({
+  acceptedAt,
+  stewardProfile,
+}: ProjectRow['stewards'][number]): ProjectSteward => ({
+  ...stewardProfile,
+  acceptedAt,
+});

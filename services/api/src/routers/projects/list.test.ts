@@ -112,4 +112,22 @@ describe('projects.list', () => {
     ]);
     expect(forOutsider).toEqual({ items: [], next: null });
   });
+
+  it('returns the accepted stewards of each project only', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    await testData.addPendingSteward({ project });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    const { items } = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+    });
+
+    expect(items.map(({ stewards }) => stewards.map(({ id }) => id))).toEqual([
+      [steward.profileId],
+    ]);
+  });
 });

@@ -1,4 +1,4 @@
-import { type SQL, and, db, eq, exists, sql } from '@op/db/client';
+import { type SQL, and, db, eq, exists, isNotNull, sql } from '@op/db/client';
 import {
   organizationUsers,
   organizations,
@@ -18,7 +18,11 @@ import type { ListProjectsInput } from './schemas';
 
 type ProjectCursor = { value: string; id: string };
 
-/** Projects newest first, optionally only those of one or more stewards. */
+/**
+ * Projects newest first, optionally only those of one or more stewards. Each
+ * project lists its accepted stewards only, and the filters count accepted
+ * links only.
+ */
 export const listProjects = async ({
   user,
   cursor,
@@ -30,6 +34,13 @@ export const listProjects = async ({
 
   const rows = await db.query.projects.findMany({
     ...projectReadShape,
+    with: {
+      ...projectReadShape.with,
+      stewards: {
+        ...projectReadShape.with.stewards,
+        where: { acceptedAt: { isNotNull: true } },
+      },
+    },
     where: {
       // `table` is the aliased base table of the relational query.
       RAW: (table) =>
@@ -82,6 +93,7 @@ const isStewardedBy = ({
         and(
           eq(profileStewards.profileId, project.profileId),
           eq(profileStewards.stewardProfileId, stewardProfileId),
+          isNotNull(profileStewards.acceptedAt),
         ),
       ),
   );
@@ -108,6 +120,7 @@ const isStewardedByOrganizationOf = ({
       .where(
         and(
           eq(profileStewards.profileId, project.profileId),
+          isNotNull(profileStewards.acceptedAt),
           eq(organizationUsers.authUserId, user.id),
         ),
       ),

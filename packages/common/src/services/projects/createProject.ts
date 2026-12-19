@@ -1,10 +1,12 @@
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
-import { NotFoundError } from '../../utils';
 import { assertOrgAccess } from '../assert';
 import { insertProject } from './insertProject';
+import {
+  STEWARDSHIP_PERMISSIONS,
+  assertStewardOrganizations,
+} from './projectAuth';
 import type { Project } from './projectRead';
 import type { CreateProjectInput } from './schemas';
 
@@ -22,28 +24,14 @@ export const createProject = async ({
 }): Promise<Project> => {
   const stewardProfileIds = [...new Set(data.stewardProfileIds)];
 
-  const organizations = await db.query.organizations.findMany({
-    where: { profileId: { in: stewardProfileIds } },
-    columns: { id: true, profileId: true },
-  });
-
-  const organizationProfileIds = new Set(
-    organizations.map(({ profileId }) => profileId),
-  );
-  const missingProfileId = stewardProfileIds.find(
-    (profileId) => !organizationProfileIds.has(profileId),
-  );
-
-  if (missingProfileId) {
-    throw new NotFoundError('Organization', missingProfileId);
-  }
+  const organizations = await assertStewardOrganizations({ stewardProfileIds });
 
   await Promise.all(
     organizations.map((organization) =>
       assertOrgAccess({
         user,
         organizationId: organization.id,
-        permissions: { profile: permission.CREATE },
+        permissions: STEWARDSHIP_PERMISSIONS,
       }),
     ),
   );

@@ -1,4 +1,4 @@
-import type { TransactionType } from '@op/db/client';
+import { type TransactionType, sql } from '@op/db/client';
 import { EntityType, profileStewards, profiles, projects } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
@@ -10,10 +10,10 @@ import { projectFallbackPlaceId } from './utils';
 
 /**
  * Writes a new project with its profile, its steward links and its location,
- * inside the caller's transaction. The caller asserts access. Nobody becomes
- * a member of the project's profile: the members of the steward organizations
- * act on it (ADR 0027). Without `processInstanceId` the project starts from
- * scratch.
+ * inside the caller's transaction. The caller asserts access, so each steward
+ * link is accepted at once. Nobody becomes a member of the project's profile:
+ * the members of the steward organizations act on it (ADR 0027). Without
+ * `processInstanceId` the project starts from scratch.
  *
  * @param stewardProfileIds - The profiles of the organizations that steward
  *   the project. At least one; a repeated id is written once.
@@ -71,6 +71,7 @@ export const insertProject = async ({
     uniqueStewardProfileIds.map((stewardProfileId) => ({
       profileId: profile.id,
       stewardProfileId,
+      acceptedAt: sql`now()`,
     })),
   );
 

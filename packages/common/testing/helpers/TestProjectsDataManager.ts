@@ -130,10 +130,32 @@ export class TestProjectsDataManager {
   }
 
   /**
-   * Makes `steward` another steward of the project. Without `steward`, a new
-   * steward organization is made.
+   * Makes `steward` another accepted steward of the project. Without
+   * `steward`, a new steward organization is made.
    */
   async addSteward({
+    project,
+    steward,
+  }: {
+    project: Project;
+    steward?: StewardOrganization;
+  }): Promise<StewardOrganization> {
+    const projectSteward = steward ?? (await this.createStewardOrganization());
+
+    await db.insert(profileStewards).values({
+      profileId: project.profileId,
+      stewardProfileId: projectSteward.profileId,
+      acceptedAt: new Date().toISOString(),
+    });
+
+    return projectSteward;
+  }
+
+  /**
+   * Asks `steward` to steward the project: a pending link that grants
+   * nothing. Without `steward`, a new steward organization is made.
+   */
+  async addPendingSteward({
     project,
     steward,
   }: {

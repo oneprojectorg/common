@@ -93,4 +93,29 @@ describe.concurrent('projects.get', () => {
       admin: false,
     });
   });
+
+  it('returns every steward with its acceptance, accepted first', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const pending = await testData.addPendingSteward({ project });
+    const accepted = await testData.addSteward({ project });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    const { stewards } = await caller.projects.get({ slug: project.slug });
+
+    expect(stewards).toEqual([
+      expect.objectContaining({
+        id: steward.profileId,
+        acceptedAt: expect.any(String),
+      }),
+      expect.objectContaining({
+        id: accepted.profileId,
+        acceptedAt: expect.any(String),
+      }),
+      expect.objectContaining({ id: pending.profileId, acceptedAt: null }),
+    ]);
+  });
 });

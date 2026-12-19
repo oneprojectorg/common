@@ -10,14 +10,19 @@ const projectLocationEncoder = z.object({
   lng: z.number(),
 });
 
-const projectStewardEncoder = baseProfileEncoder.pick({
-  id: true,
-  name: true,
-  slug: true,
-  type: true,
-  bio: true,
-  avatarImage: true,
-});
+const projectStewardEncoder = baseProfileEncoder
+  .pick({
+    id: true,
+    name: true,
+    slug: true,
+    type: true,
+    bio: true,
+    avatarImage: true,
+  })
+  .extend({
+    /** When the organization accepted. Null while the ask is pending. */
+    acceptedAt: z.string().nullable(),
+  });
 
 export const projectEncoder = z.object({
   id: z.uuid(),
@@ -35,6 +40,12 @@ export const projectEncoder = z.object({
 });
 
 export type Project = z.infer<typeof projectEncoder>;
+
+/** The project's steward links after a change to them, accepted first. */
+export const projectStewardsEncoder = projectEncoder.pick({
+  id: true,
+  stewards: true,
+});
 
 /** What the caller may do on the project. For the UI only, not a gate. */
 const projectAccessEncoder = z.object({
