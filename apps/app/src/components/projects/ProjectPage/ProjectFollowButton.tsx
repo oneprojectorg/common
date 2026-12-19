@@ -87,8 +87,13 @@ const ProjectFollowButtonSuspense = ({
   const isFollowing = (relationships.following ?? []).length > 0;
 
   // The relationship procedures register no realtime channel for a project
-  // profile, so the follow state and the follower count refresh here.
-  const refreshFollowers = () => utils.profile.getRelationships.invalidate();
+  // profile, so the follow state, the follower count and the Following tab
+  // refresh here.
+  const refreshFollowers = () =>
+    Promise.all([
+      utils.profile.getRelationships.invalidate(),
+      utils.projects.list.invalidate({ followedByCaller: true }),
+    ]);
 
   const handleError = (error: unknown) => {
     logger.error('Project follow change failed', {

@@ -1,24 +1,20 @@
-import { formatDate } from '@/utils/formatting';
-import { useLocale } from 'next-intl';
-
 import { useTranslations } from '@/lib/i18n';
 
-/**
- * When a steward last posted an update. The list card does not render it yet:
- * `projects.list` gives no date of the last update.
- */
+import { useProjectDates } from '../projectDates';
+
+/** When the project's newest update was posted, or that it has none. */
 export const ProjectLastUpdated = ({
   lastUpdatedAt,
 }: {
-  lastUpdatedAt?: string;
+  lastUpdatedAt: string | null;
 }) => {
   const t = useTranslations('projects.list');
-  const locale = useLocale();
+  const { formatDate } = useProjectDates();
 
   return (
     <p>
       {lastUpdatedAt
-        ? t('lastUpdated', { date: formatDate(lastUpdatedAt, locale) })
+        ? t('lastUpdated', { date: formatDate(lastUpdatedAt) })
         : t('noUpdatesYet')}
     </p>
   );

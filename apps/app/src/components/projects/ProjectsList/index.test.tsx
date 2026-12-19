@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Project } from '@op/api/encoders';
+import type { ListedProject } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProjectsList } from './index';
 
-const project: Project = {
+const project: ListedProject = {
   id: '00000000-0000-4000-8000-000000000001',
   profileId: '00000000-0000-4000-8000-000000000002',
   processInstanceId: null,
@@ -25,6 +25,7 @@ const project: Project = {
   updatedAt: '2026-12-01T10:00:00.000Z',
   status: 'not_started',
   statusUpdatedAt: null,
+  lastUpdatedAt: null,
 };
 
 const {
@@ -45,6 +46,8 @@ const {
     isFetchNextPageError: false,
     isEmpty: false,
     hasArchived: false,
+    /** Whether "All projects" has a project while the other tabs are empty. */
+    allHasProjects: false,
   },
   push: vi.fn(),
   toast: vi.fn(),
@@ -84,14 +87,21 @@ vi.mock('@op/api/client', () => ({
         useSuspenseQuery: () => [
           { items: listState.hasArchived ? [project] : [], next: null },
         ],
-        useSuspenseInfiniteQuery: (input: unknown) => {
+        useSuspenseInfiniteQuery: (input: object) => {
           listInput(input);
+          const isEmpty =
+            listState.isEmpty &&
+            !(
+              listState.allHasProjects &&
+              !('stewardedByCallerOrganizations' in input) &&
+              !('followedByCaller' in input)
+            );
           return [
             {
               pages: [
                 {
-                  items: listState.isEmpty ? [] : [project],
-                  next: listState.isEmpty ? null : 'cursor',
+                  items: isEmpty ? [] : [project],
+                  next: isEmpty ? null : 'cursor',
                 },
               ],
             },
@@ -135,6 +145,7 @@ afterEach(() => {
   listState.isFetchNextPageError = false;
   listState.isEmpty = false;
   listState.hasArchived = false;
+  listState.allHasProjects = false;
   account.organizationUsers = [];
 });
 
@@ -161,17 +172,52 @@ describe('ProjectsList', () => {
     );
   });
 
-  it('keeps the tab selected and records the demand for a tab that is not built', async () => {
-    renderProjectsList('?tab=all');
+  it('lists the projects the caller follows on "Following"', async () => {
+    renderProjectsList();
 
     await userEvent
       .setup()
       .click(screen.getByRole('tab', { name: en.projects.list.followingTab }));
 
-    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
-      action: 'list_tab_following',
-    });
+    expect(isSelected(en.projects.list.followingTab)).toBe(true);
+    expect(listInput).toHaveBeenLastCalledWith(
+      expect.objectContaining({ followedByCaller: true }),
+    );
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('sends a caller who follows no project to "All projects" when a project exists', async () => {
+    listState.isEmpty = true;
+    listState.allHasProjects = true;
+    renderProjectsList('?tab=following');
+
+    expect(
+      screen.getByRole('heading', {
+        name: en.projects.list.followingEmptyTitle,
+      }),
+    ).toBeTruthy();
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: en.projects.list.browseAllProjectsAction,
+      }),
+    );
+
     expect(isSelected(en.projects.list.allTab)).toBe(true);
+  });
+
+  it('offers no way to "All projects" from "Following" when no project exists', () => {
+    listState.isEmpty = true;
+    renderProjectsList('?tab=following');
+
+    expect(
+      screen.getByText(en.projects.list.followingEmptyDescription),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: en.projects.list.browseAllProjectsAction,
+      }),
+    ).toBeNull();
   });
 
   it('sends a caller who stewards no project to the Following tab', async () => {
@@ -188,9 +234,7 @@ describe('ProjectsList', () => {
       }),
     );
 
-    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
-      action: 'list_tab_following',
-    });
+    expect(isSelected(en.projects.list.followingTab)).toBe(true);
   });
 
   it('filters by the status in the URL, and clears the filter from the no-match state', async () => {

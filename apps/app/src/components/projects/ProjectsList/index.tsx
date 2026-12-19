@@ -23,9 +23,9 @@ import {
   getDefaultStewardOrganization,
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
-import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
 import { PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { useOpenCreateProject } from '../useOpenCreateProject';
+import { FollowingProjectsEmptyState } from './FollowingProjectsEmptyState';
 import { ProjectListItem } from './ProjectListItem';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
 import { ProjectsEmptyState } from './ProjectsEmptyState';
@@ -34,22 +34,12 @@ import { YourProjectsEmptyState } from './YourProjectsEmptyState';
 import { YourProjectsStewardEmptyState } from './YourProjectsStewardEmptyState';
 import {
   ARCHIVED_PROJECTS_PROBE_INPUT,
-  BUILT_PROJECT_TABS,
   DEFAULT_PROJECT_TAB,
+  PROJECT_TABS,
+  type ProjectTab,
   getProjectsListInput,
   projectsSearchParams,
 } from './listInput';
-
-const PROJECT_TABS = ['yours', 'following', 'all'] as const;
-
-type ProjectTab = (typeof PROJECT_TABS)[number];
-
-const NOT_BUILT_TAB_ACTIONS: Record<
-  Exclude<ProjectTab, (typeof BUILT_PROJECT_TABS)[number]>,
-  NotBuiltYetAction
-> = {
-  following: 'list_tab_following',
-};
 
 const TAB_LABEL_KEYS = {
   yours: 'yoursTab',
@@ -69,7 +59,6 @@ const ProjectsListTabs = () => {
   const t = useTranslations('projects.list');
   const tProjects = useTranslations('projects');
   const utils = trpc.useUtils();
-  const showNotBuiltYet = useNotBuiltYet();
   const openCreateProject = useOpenCreateProject();
   const user = useMaybeUser();
   const defaultSteward = user
@@ -108,19 +97,12 @@ const ProjectsListTabs = () => {
   };
 
   const selectTab = (selectedTab: string) => {
-    const builtTab = BUILT_PROJECT_TABS.find(
-      (projectTab) => projectTab === selectedTab,
-    );
+    const projectTab = PROJECT_TABS.find((value) => value === selectedTab);
 
-    if (builtTab) {
+    if (projectTab) {
       void setSearchParams({
-        tab: builtTab === DEFAULT_PROJECT_TAB ? null : builtTab,
+        tab: projectTab === DEFAULT_PROJECT_TAB ? null : projectTab,
       });
-      return;
-    }
-
-    if (isNotBuiltTab(selectedTab)) {
-      showNotBuiltYet(NOT_BUILT_TAB_ACTIONS[selectedTab]);
     }
   };
 
@@ -148,8 +130,8 @@ const ProjectsListTabs = () => {
           />
         }
       />
-      {BUILT_PROJECT_TABS.map((builtTab) => (
-        <TabsContent key={builtTab} value={builtTab}>
+      {PROJECT_TABS.map((projectTab) => (
+        <TabsContent key={projectTab} value={projectTab}>
           <APIErrorBoundary
             fallbacks={{
               default: ({ resetErrorBoundary }) => (
@@ -164,15 +146,16 @@ const ProjectsListTabs = () => {
           >
             <Suspense fallback={<ProjectCardsSkeleton />}>
               <ProjectsTabSuspense
-                input={getProjectsListInput({ tab: builtTab, status })}
+                input={getProjectsListInput({ tab: projectTab, status })}
                 emptyState={
                   <ProjectsTabEmptyState
-                    tab={builtTab}
+                    tab={projectTab}
                     statusLabel={status ? getStatusLabel(status) : undefined}
                     onClearStatus={() => selectStatus(ALL_STATUSES)}
                     organizationName={defaultSteward?.name}
                     onCreateProject={openCreateProject}
                     onSeeFollowing={() => selectTab('following')}
+                    onBrowseAll={() => selectTab('all')}
                   />
                 }
               />
@@ -256,14 +239,16 @@ const ProjectsTabEmptyState = ({
   organizationName,
   onCreateProject,
   onSeeFollowing,
+  onBrowseAll,
 }: {
-  tab: (typeof BUILT_PROJECT_TABS)[number];
+  tab: ProjectTab;
   /** The label of the status filter. Omit when no filter is set. */
   statusLabel?: string;
   onClearStatus: () => void;
   organizationName?: string;
   onCreateProject: () => void;
   onSeeFollowing: () => void;
+  onBrowseAll: () => void;
 }) => {
   const t = useTranslations('projects.list');
 
@@ -284,6 +269,10 @@ const ProjectsTabEmptyState = ({
         onSeeFollowing={onSeeFollowing}
       />
     );
+  }
+
+  if (tab === 'following') {
+    return <FollowingProjectsEmptyState onBrowseAll={onBrowseAll} />;
   }
 
   return (
@@ -330,10 +319,6 @@ const ProjectsToolbar = ({
     {filter}
   </div>
 );
-
-const isNotBuiltTab = (
-  tab: string,
-): tab is keyof typeof NOT_BUILT_TAB_ACTIONS => tab in NOT_BUILT_TAB_ACTIONS;
 
 const ProjectsLoadError = ({ onRetry }: { onRetry: () => void }) => {
   const t = useTranslations('projects.list');

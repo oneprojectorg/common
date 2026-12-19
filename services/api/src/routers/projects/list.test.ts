@@ -1,6 +1,6 @@
 import { TestProjectsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { projects } from '@op/db/schema';
+import { ProfileRelationshipType, posts, projects } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -76,6 +76,7 @@ describe('projects.list', () => {
         // Pinning `createdAt` above also moves `updatedAt`.
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
+        lastUpdatedAt: null,
       },
     ]);
     expect(firstPage.next).toEqual(expect.any(String));
@@ -105,8 +106,9 @@ describe('projects.list', () => {
       outsiderCaller.projects.list({ stewardedByCallerOrganizations: true }),
     ]);
 
-    expect(bySteward.items).toEqual([project]);
-    expect(byCallerOrganizations.items).toEqual([project]);
+    const listedProject = { ...project, lastUpdatedAt: null };
+    expect(bySteward.items).toEqual([listedProject]);
+    expect(byCallerOrganizations.items).toEqual([listedProject]);
     expect(byCallerOrganizations.items[0]?.stewards).toEqual([
       expect.objectContaining({ id: steward.profileId }),
     ]);
@@ -195,5 +197,123 @@ describe('projects.list', () => {
     await expect(
       caller.projects.list({ statuses: ['not_started', 'on_hold'] }),
     ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+  });
+
+  it('filters by the projects the caller follows, ignores pending follows and the follows of others, and combines with statuses across pages', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project: older, steward } = await testData.createProject();
+    const { project: newer } = await testData.createProject({ steward });
+    const { project: pending } = await testData.createProject({ steward });
+    const { project: othersOnly } = await testData.createProject({ steward });
+    const [follower, other] = await Promise.all([
+      testData.createUser(),
+      testData.createUser(),
+    ]);
+    const [followerCaller, otherCaller, stewardCaller] = await Promise.all([
+      createAuthenticatedCaller(follower.email ?? ''),
+      createAuthenticatedCaller(other.email ?? ''),
+      createAuthenticatedCaller(steward.admin.email ?? ''),
+    ]);
+    const follow = ({
+      profileId,
+      pending: isPending = false,
+    }: {
+      profileId: string;
+      pending?: boolean;
+    }) => ({
+      targetProfileId: profileId,
+      relationshipType: ProfileRelationshipType.FOLLOWING,
+      pending: isPending,
+    });
+    await Promise.all([
+      followerCaller.profile.addRelationship(follow(older)),
+      followerCaller.profile.addRelationship(follow(newer)),
+      followerCaller.profile.addRelationship({
+        ...follow(pending),
+        pending: true,
+      }),
+      otherCaller.profile.addRelationship(follow(othersOnly)),
+      stewardCaller.projects.setStatus({
+        projectId: newer.id,
+        status: 'in_progress',
+      }),
+    ]);
+    const listIds = async (input: { statuses?: string[] } = {}) => {
+      const { items } = await followerCaller.projects.list({
+        followedByCaller: true,
+        ...input,
+      });
+      return items.map(({ id }) => id);
+    };
+
+    expect(await listIds()).toEqual([newer.id, older.id]);
+    expect(await listIds({ statuses: ['not_started'] })).toEqual([older.id]);
+
+    const firstPage = await followerCaller.projects.list({
+      followedByCaller: true,
+      limit: 1,
+    });
+    const secondPage = await followerCaller.projects.list({
+      followedByCaller: true,
+      limit: 1,
+      cursor: firstPage.next,
+    });
+
+    expect(firstPage.items.map(({ id }) => id)).toEqual([newer.id]);
+    expect(secondPage).toEqual({
+      items: [expect.objectContaining({ id: older.id })],
+      next: null,
+    });
+  });
+
+  it('dates each project by its newest top-level post, ignores replies and deleted posts, and gives null with none', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project: updated, steward } = await testData.createProject();
+    const { project: deletedOnly } = await testData.createProject({
+      steward,
+    });
+    const { project: none } = await testData.createProject({ steward });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    await caller.posts.createPost({
+      content: 'First.',
+      profileId: updated.profileId,
+    });
+    const newest = await caller.posts.createPost({
+      content: 'Second.',
+      profileId: updated.profileId,
+    });
+    await caller.posts.createPost({
+      content: 'A reply.',
+      parentPostId: newest.id,
+    });
+    const removed = await caller.posts.createPost({
+      content: 'Gone.',
+      profileId: deletedOnly.profileId,
+    });
+    await db.delete(posts).where(eq(posts.id, removed.id));
+    const [newestRow] = await db
+      .select({ createdAt: posts.createdAt })
+      .from(posts)
+      .where(eq(posts.id, newest.id));
+
+    const { items } = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+    });
+    const lastUpdatedById = new Map(
+      items.map(({ id, lastUpdatedAt }) => [id, lastUpdatedAt]),
+    );
+
+    expect(new Date(lastUpdatedById.get(updated.id) ?? '').getTime()).toEqual(
+      new Date(newestRow?.createdAt ?? '').getTime(),
+    );
+    expect(lastUpdatedById.get(deletedOnly.id)).toBeNull();
+    expect(lastUpdatedById.get(none.id)).toBeNull();
   });
 });

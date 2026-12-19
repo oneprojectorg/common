@@ -133,6 +133,8 @@ export const listProjectsInputSchema = paginationInput('md').extend({
   stewardProfileId: z.uuid().optional(),
   /** Only projects that an organization of the caller stewards. */
   stewardedByCallerOrganizations: z.boolean().optional(),
+  /** Only projects that the caller's current profile follows. */
+  followedByCaller: z.boolean().optional(),
   /** Only projects with one of these statuses. Omit for every status. */
   statuses: z
     .array(statusSchema)

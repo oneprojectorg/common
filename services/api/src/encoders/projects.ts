@@ -45,6 +45,14 @@ export const projectEncoder = z.object({
 
 export type Project = z.infer<typeof projectEncoder>;
 
+/** A project on the Projects list. */
+export const listedProjectEncoder = projectEncoder.extend({
+  /** When the newest update was posted. Null when the project has none. */
+  lastUpdatedAt: z.string().nullable(),
+});
+
+export type ListedProject = z.infer<typeof listedProjectEncoder>;
+
 /** The project's steward links after a change to them, accepted first. */
 export const projectStewardsEncoder = projectEncoder.pick({
   id: true,

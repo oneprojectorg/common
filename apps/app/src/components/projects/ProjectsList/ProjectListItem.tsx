@@ -1,5 +1,5 @@
 import { getPublicUrl } from '@/utils';
-import type { Project } from '@op/api/encoders';
+import type { ListedProject } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import Image from 'next/image';
 import { LuFolder } from 'react-icons/lu';
@@ -7,11 +7,12 @@ import { LuFolder } from 'react-icons/lu';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { PROJECTS_PATH } from '../paths';
+import { ProjectLastUpdated } from './ProjectLastUpdated';
 import { ProjectStatusLabel } from './ProjectStatusLabel';
 import { ProjectStewardsLine } from './ProjectStewardsLine';
 
 /** One project in the directory. The whole card links to the project page. */
-export const ProjectListItem = ({ project }: { project: Project }) => {
+export const ProjectListItem = ({ project }: { project: ListedProject }) => {
   const t = useTranslations('projects.list');
 
   return (
@@ -37,6 +38,7 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
         </div>
         <div className="flex shrink-0 flex-col gap-1 px-4 pt-2 pb-4 text-sm text-muted-foreground sm:items-end sm:py-6 sm:ps-0 sm:pe-6 sm:text-end">
           <ProjectStatusLabel status={project.status} />
+          <ProjectLastUpdated lastUpdatedAt={project.lastUpdatedAt} />
           {project.processInstanceId === null ? (
             <p>{t('notFromDecisionProcess')}</p>
           ) : null}

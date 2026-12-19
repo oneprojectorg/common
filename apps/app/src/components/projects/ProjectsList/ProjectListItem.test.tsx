@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EntityType, type Project } from '@op/api/encoders';
+import { EntityType, type ListedProject } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type * as React from 'react';
@@ -16,7 +16,7 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
 }));
 
-const project: Project = {
+const project: ListedProject = {
   id: '00000000-0000-4000-8000-000000000001',
   profileId: '00000000-0000-4000-8000-000000000002',
   processInstanceId: null,
@@ -31,9 +31,13 @@ const project: Project = {
   updatedAt: '2026-12-01T10:00:00.000Z',
   status: 'not_started',
   statusUpdatedAt: null,
+  lastUpdatedAt: null,
 };
 
-const steward = (id: string, name: string): Project['stewards'][number] => ({
+const steward = (
+  id: string,
+  name: string,
+): ListedProject['stewards'][number] => ({
   id,
   name,
   slug: id,
@@ -45,7 +49,12 @@ const steward = (id: string, name: string): Project['stewards'][number] => ({
 
 const renderWithIntl = (children: ReactNode) =>
   render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={messages}
+      now={new Date('2026-12-19T12:00:00Z')}
+      timeZone="UTC"
+    >
       {children}
     </NextIntlClientProvider>,
   );
@@ -65,15 +74,26 @@ describe('ProjectListItem', () => {
     ).toBeTruthy();
   });
 
-  it('shows the description, the default status and the origin, and no last-update line', () => {
+  it('shows the description, the default status, the origin, and that no update was posted', () => {
     renderWithIntl(<ProjectListItem project={project} />);
 
     expect(screen.getByText('Raised beds for the neighbourhood')).toBeTruthy();
     expect(screen.getByText('Not started')).toBeTruthy();
-    expect(screen.queryByText('No updates yet')).toBeNull();
+    expect(screen.getByText('No updates yet')).toBeTruthy();
     expect(screen.queryByText(/Last updated/)).toBeNull();
     expect(screen.getByText('Not from a decision process')).toBeTruthy();
     expect(screen.queryByText(/Stewarded by/)).toBeNull();
+  });
+
+  it('shows when the newest update was posted', () => {
+    renderWithIntl(
+      <ProjectListItem
+        project={{ ...project, lastUpdatedAt: '2026-12-01T10:00:00Z' }}
+      />,
+    );
+
+    expect(screen.getByText('Last updated Dec 1')).toBeTruthy();
+    expect(screen.queryByText('No updates yet')).toBeNull();
   });
 
   it('omits the description when it is empty', () => {
@@ -153,9 +173,21 @@ describe('ProjectStewardsLine', () => {
 });
 
 describe('ProjectLastUpdated', () => {
-  it('shows the date of the last update', () => {
-    renderWithIntl(<ProjectLastUpdated lastUpdatedAt="2026-12-01T10:00:00Z" />);
+  it('shows the date of the last update, with the year only for another year', () => {
+    renderWithIntl(
+      <>
+        <ProjectLastUpdated lastUpdatedAt="2026-12-01T10:00:00Z" />
+        <ProjectLastUpdated lastUpdatedAt="2025-03-04T10:00:00Z" />
+      </>,
+    );
 
-    expect(screen.getByText('Last updated Dec 1, 2026')).toBeTruthy();
+    expect(screen.getByText('Last updated Dec 1')).toBeTruthy();
+    expect(screen.getByText('Last updated Mar 4, 2025')).toBeTruthy();
+  });
+
+  it('says that no update was posted', () => {
+    renderWithIntl(<ProjectLastUpdated lastUpdatedAt={null} />);
+
+    expect(screen.getByText('No updates yet')).toBeTruthy();
   });
 });
