@@ -28,6 +28,7 @@ vi.mock('@op/api/client', () => ({
         get: { invalidate: vi.fn() },
         list: { invalidate: vi.fn() },
         listStatusUpdates: { invalidate: vi.fn() },
+        listHistory: { invalidate: vi.fn() },
       },
       posts: { listProfilePosts: { invalidate: vi.fn() } },
     }),

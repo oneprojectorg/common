@@ -106,15 +106,18 @@ export const ProjectStewardshipAsks = ({
 };
 
 /**
- * Accept and decline. On success the page refetches the project, so the
- * stewards and `access` change without a reload.
+ * Accept and decline. On success the page refetches the project and its
+ * history, so the stewards, `access` and History change without a reload.
  */
 const useStewardshipAnswerMutations = (project: ProjectWithAccess) => {
   const t = useTranslations('projects.edit');
   const utils = trpc.useUtils();
 
   const handlers = {
-    onSuccess: () => utils.projects.get.invalidate({ slug: project.slug }),
+    onSuccess: () => {
+      void utils.projects.get.invalidate({ slug: project.slug });
+      void utils.projects.listHistory.invalidate({ projectId: project.id });
+    },
     onError: (error: unknown) => {
       logger.error('Answering a project steward ask failed', {
         error,

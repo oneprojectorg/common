@@ -39,6 +39,7 @@ vi.mock('@op/api/client', () => ({
       projects: {
         get: { invalidate: vi.fn() },
         listStatusUpdates: { invalidate: vi.fn() },
+        listHistory: { invalidate: vi.fn() },
       },
     }),
     organization: {

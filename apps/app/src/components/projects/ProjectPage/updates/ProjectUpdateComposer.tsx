@@ -53,6 +53,7 @@ export const ProjectUpdateComposer = ({
         onSuccess: (result) => {
           void utils.projects.get.invalidate();
           void utils.projects.listStatusUpdates.invalidate({ projectId });
+          void utils.projects.listHistory.invalidate({ projectId });
           toast.success(t('updates.postedTitle'), {
             description: t('updates.postedMovedDescription', {
               phase: getStatusLabel(result.status),

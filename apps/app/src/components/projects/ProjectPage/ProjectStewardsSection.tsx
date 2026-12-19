@@ -239,7 +239,8 @@ const ProjectStewardsEditor = ({
 
 /**
  * The add and remove mutations. On success the page shows the saved stewards
- * at once; the realtime channel then refreshes `projects.get`, with `access`.
+ * and refetches the History at once; the realtime channel then refreshes
+ * `projects.get`, with `access`.
  */
 const useProjectStewardsMutations = (project: ProjectWithAccess) => {
   const t = useTranslations('projects.edit');
@@ -250,6 +251,7 @@ const useProjectStewardsMutations = (project: ProjectWithAccess) => {
       utils.projects.get.setData({ slug: project.slug }, (current) =>
         current ? { ...current, stewards } : current,
       );
+      void utils.projects.listHistory.invalidate({ projectId: project.id });
     },
     onError: (error: unknown) => {
       logger.error('Project steward change failed', {
