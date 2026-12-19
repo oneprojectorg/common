@@ -11,6 +11,7 @@ import { useTranslations } from '@/lib/i18n';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { PendingIcon } from './PendingIcon';
 import { PendingStatus } from './PendingStatus';
+import { ProjectArchiveDialog } from './ProjectArchiveDialog';
 import { ProjectCoverControl } from './ProjectCoverControl';
 import { ProjectFollowButton } from './ProjectFollowButton';
 import { ProjectFollowerCount } from './ProjectFollowerCount';
@@ -45,6 +46,7 @@ export const ProjectHeroSection = ({
   const t = useTranslations('projects.page');
   const tRoot = useTranslations();
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   const moreMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const { editActionRef, closeEditing } = useEditActionFocus({
     isEditing,
@@ -147,19 +149,28 @@ export const ProjectHeroSection = ({
               <ProjectRemoveMenuItem
                 project={project}
                 onRemoveSelect={() => setIsRemoveOpen(true)}
+                onArchiveSelect={() => setIsArchiveOpen(true)}
               />
             </ProjectMoreMenu>
           </>
         }
       />
       {project.access.delete ? (
-        <ProjectRemoveDialog
-          project={project}
-          isOpen={isRemoveOpen}
-          onOpenChange={setIsRemoveOpen}
-          onRemoved={onRemoved}
-          finalFocus={moreMenuTriggerRef}
-        />
+        <>
+          <ProjectRemoveDialog
+            project={project}
+            isOpen={isRemoveOpen}
+            onOpenChange={setIsRemoveOpen}
+            onRemoved={onRemoved}
+            finalFocus={moreMenuTriggerRef}
+          />
+          <ProjectArchiveDialog
+            project={project}
+            isOpen={isArchiveOpen}
+            onOpenChange={setIsArchiveOpen}
+            finalFocus={moreMenuTriggerRef}
+          />
+        </>
       ) : null}
     </>
   );

@@ -13,6 +13,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { useProjectDates } from '../projectDates';
 import { ProjectAboutSection } from './ProjectAboutSection';
+import { ProjectArchivedBanner } from './ProjectArchivedBanner';
 import { ProjectColumn } from './ProjectColumn';
 import { ProjectFollowerCountBadge } from './ProjectFollowerCount';
 import { ProjectFollowersList } from './ProjectFollowersList';
@@ -93,6 +94,9 @@ const ProjectPageSuspense = ({
 
   return (
     <div data-layout="full-bleed" className="flex w-full flex-col">
+      {project.archive ? (
+        <ProjectArchivedBanner project={project} archive={project.archive} />
+      ) : null}
       <ProjectHeroSection
         project={project}
         {...getEditProps('hero')}
@@ -189,9 +193,10 @@ const ProjectOverview = ({
 
       <aside className="flex flex-col gap-10 lg:w-80 lg:shrink-0 xl:w-104">
         <ProjectStatusCard
-          status={project.status}
-          previousStatus={project.previousStatus}
-          statusUpdatedAt={project.statusUpdatedAt}
+          phase={project.phase}
+          previousPhase={project.previousPhase}
+          phaseUpdatedAt={project.phaseUpdatedAt}
+          archive={project.archive}
           createdAt={createdAt}
           nextUpdate={canUpdate ? t('noSetCadence') : undefined}
           canSetCadence={canUpdate}

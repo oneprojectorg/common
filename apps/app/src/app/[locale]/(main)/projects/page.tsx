@@ -12,6 +12,7 @@ import { getTranslations } from '@/lib/i18n';
 import { ListPageLayout } from '@/components/layout/ListPageLayout';
 import { ProjectsList } from '@/components/projects/ProjectsList';
 import {
+  ARCHIVED_PROJECTS_PROBE_INPUT,
   getProjectsListInput,
   loadProjectsSearchParams,
 } from '@/components/projects/ProjectsList/listInput';
@@ -39,9 +40,10 @@ const ProjectsListingPage = async ({
     createServerUtils(),
   ]);
 
-  await utils.projects.list.prefetchInfinite(
-    getProjectsListInput({ tab, status }),
-  );
+  await Promise.all([
+    utils.projects.list.prefetchInfinite(getProjectsListInput({ tab, status })),
+    utils.projects.list.prefetch(ARCHIVED_PROJECTS_PROBE_INPUT),
+  ]);
 
   return (
     <ListPageLayout className="max-w-196 px-6 sm:gap-5 sm:px-6 sm:pt-10">

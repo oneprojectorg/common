@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "Létrehozva",
       "historyFromScratchDetail": "{date} · Nem döntési folyamatból származik",
       "historyNotFromProcess": "Nem döntési folyamatból származik",
-      "followerViewerBadge": "Te"
+      "followerViewerBadge": "Te",
+      "phaseArchivedHere": "Itt archiválva"
     },
     "createWizard": {
       "newProjectTitle": "Új projekt",
@@ -2945,7 +2946,8 @@
       "removedDescription": "<bdi>{name}</bdi> már nincs a Commonon.",
       "removeError": "A projekt nem lett eltávolítva.",
       "savingStatus": "Mentés",
-      "removingStatus": "Eltávolítás"
+      "removingStatus": "Eltávolítás",
+      "restoreAction": "Projekt visszaállítása"
     },
     "stewards": {
       "searchPlaceholder": "Szervezetek keresése",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "Válasz",
       "replyError": "A válasz nem jelent meg. Próbáld újra.",
       "repliesLoadError": "A válaszok nem töltődtek be.",
-      "emptyTitle": "Itt még nincs semmi"
+      "emptyTitle": "Itt még nincs semmi",
+      "archivedEvent": "<actor></actor> archiválta ezt a projektet",
+      "restoredEvent": "<actor></actor> visszaállította ezt a projektet",
+      "archivedEventNoActor": "Ezt a projektet archiválták",
+      "restoredEventNoActor": "Ezt a projektet visszaállították"
+    },
+    "archivedStatus": "Archivált",
+    "archive": {
+      "dialogTitle": "Archiválod ezt a projektet?",
+      "dialogDescription": "A Commonon marad az előzményeivel és a követőivel, archiváltként megjelölve, és nem tartozik több hírrel. Egy gondozó visszaállíthatja.",
+      "noteLabel": "Miért?",
+      "notePlaceholder": "Mi történt, és mit jelent ez azoknak, akik követték",
+      "noteHint": "A projekt oldalának tetején jelenik meg mindenkinek, aki látja az oldalt, és a projekt előzményeiben marad.",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "Írd le, miért. A követők tudni szeretnék.",
+      "archiveAction": "Archiválás",
+      "archivingStatus": "Archiválás folyamatban",
+      "archivedTitle": "A projekt archiválva",
+      "archivedDescription": "A követők az oldal tetején látják az okát. A Továbbiak menüből állíthatod vissza.",
+      "postError": "A projekt nincs archiválva. Próbáld újra.",
+      "statusError": "Az ok megjelent, de a projekt nincs archiválva.",
+      "restoredTitle": "A projekt visszaállítva",
+      "restoredDescription": "Az állapota újra a korábbi, és ismét hírek esedékesek.",
+      "restoreError": "A projekt nincs visszaállítva.",
+      "bannerLabel": "Archivált",
+      "bannerArchivedBy": "<actor></actor> archiválta ezt a projektet ekkor: {date}",
+      "bannerArchived": "Ezt a projektet archiválták ekkor: {date}",
+      "composerOff": "Archivált projekthez nem lehet hírt írni. Állítsd vissza, hogy újra posztolhass."
     }
   }
 }

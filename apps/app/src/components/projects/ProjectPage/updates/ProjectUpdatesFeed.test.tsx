@@ -17,6 +17,11 @@ vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({ user: undefined }),
 }));
 
+vi.mock('@/lib/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/i18n')>()),
+  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+}));
+
 vi.mock('@/components/PostFeed', () => ({
   PostItem: ({
     post,
@@ -39,23 +44,81 @@ vi.mock('@/components/PostFeed', () => ({
 
 const CREATED_AT = '2026-12-01T10:00:00.000Z';
 
+const STEWARD = {
+  id: 'steward-1',
+  name: 'Garden Club',
+  slug: 'garden-club',
+  type: 'org',
+};
+
 const PAGES: Record<string, { items: unknown[]; next: string | null }> = {
   first: {
     items: [
-      { id: 'post-3', content: 'Third update' },
-      { id: 'post-2', content: 'Second update' },
+      {
+        id: 'post-3',
+        content: 'Third update',
+        createdAt: '2026-12-05T10:00:00.000Z',
+      },
+      {
+        id: 'post-2',
+        content: 'Second update',
+        createdAt: '2026-12-04T10:00:00.000Z',
+      },
     ],
     next: 'page-2',
   },
-  'page-2': { items: [{ id: 'post-1', content: 'First update' }], next: null },
+  'page-2': {
+    items: [
+      {
+        id: 'post-reason',
+        content: 'The site closed.',
+        createdAt: '2026-12-03T10:00:00.000Z',
+        profile: STEWARD,
+      },
+      {
+        id: 'post-1',
+        content: 'First update',
+        createdAt: '2026-12-02T10:00:00.000Z',
+      },
+    ],
+    next: null,
+  },
 };
 
-// The third update moved the project; the others were posted before it started.
-const STATUSES = [
-  { postId: 'post-3', status: 'in_progress', isStatusChange: true },
-  { postId: 'post-2', status: 'not_started', isStatusChange: false },
-  { postId: 'post-1', status: 'not_started', isStatusChange: false },
-];
+// The third update moved the project; the others were posted before it
+// started. The reason archived it, and a restore followed on page two.
+const STATUSES: Record<string, unknown> = {
+  'post-3': { status: 'in_progress', isStatusChange: true },
+  'post-2': { status: 'not_started', isStatusChange: false },
+  'post-reason': { status: 'archived', isStatusChange: true },
+  'post-1': { status: 'not_started', isStatusChange: false },
+};
+
+const RESTORE = {
+  type: 'restored',
+  id: 'restore-1',
+  createdAt: '2026-12-03T12:00:00.000Z',
+  createdByProfile: STEWARD,
+};
+
+const statusInput = (input: unknown) => {
+  if (
+    typeof input === 'object' &&
+    input !== null &&
+    'postIds' in input &&
+    Array.isArray(input.postIds)
+  ) {
+    return {
+      postIds: input.postIds.map(String),
+      until: 'until' in input ? input.until : undefined,
+      since: 'since' in input ? input.since : undefined,
+    };
+  }
+  return { postIds: [], until: undefined, since: undefined };
+};
+
+/** The windows each listStatusUpdates call asked for. */
+const windows: Array<{ since: unknown; until: unknown }> = [];
 
 const requests: Record<string, number> = { first: 0, 'page-2': 0 };
 const failures: Record<string, number> = { first: 0, 'page-2': 0 };
@@ -80,7 +143,16 @@ const serverLink: TRPCLink<AppRouter> =
   ({ op }) =>
     observable((observer) => {
       if (op.path === 'projects.listStatusUpdates') {
-        observer.next({ result: { type: 'data', data: { items: STATUSES } } });
+        const { postIds, since, until } = statusInput(op.input);
+        windows.push({ since, until });
+        const items = postIds.map((postId) => ({
+          type: 'post',
+          postId,
+          ...(typeof STATUSES[postId] === 'object' ? STATUSES[postId] : {}),
+        }));
+        // The restore falls between the third update's page and the reason.
+        const data = { items: until ? [RESTORE, ...items] : items };
+        observer.next({ result: { type: 'data', data } });
         observer.complete();
         return;
       }
@@ -157,6 +229,7 @@ describe('the project updates feed', () => {
     server.isEmpty = false;
     server.requests = { first: 0, 'page-2': 0 };
     server.failures = { first: 0, 'page-2': 0 };
+    windows.length = 0;
   });
 
   afterEach(() => {
@@ -168,15 +241,19 @@ describe('the project updates feed', () => {
     renderUpdates(CREATED_AT);
 
     expect(await screen.findByText('Project created')).toBeTruthy();
-    expect(
-      screen.getAllByRole('listitem').map((row) => row.textContent),
-    ).toEqual([
-      expect.stringContaining('Third update'),
-      expect.stringContaining('Second update'),
-      expect.stringContaining('First update'),
-      expect.stringContaining('Project created'),
-    ]);
-    expect(screen.getByText('3 updates loaded')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('listitem').map((row) => row.textContent),
+      ).toEqual([
+        expect.stringContaining('Third update'),
+        expect.stringContaining('Second update'),
+        expect.stringContaining('restored this project'),
+        expect.stringContaining('archived this project'),
+        expect.stringContaining('First update'),
+        expect.stringContaining('Project created'),
+      ]),
+    );
+    expect(screen.getByText('4 updates loaded')).toBeTruthy();
   });
 
   it('says which update moved the project, and the phase each other update was posted in', async () => {
@@ -188,9 +265,27 @@ describe('the project updates feed', () => {
       ).toEqual([
         'Third update moved this to In progress',
         'Second update · Not started',
+        expect.stringContaining('Garden Club restored this project'),
+        expect.stringContaining(
+          'Garden Club archived this projectThe site closed.',
+        ),
         'First update · Not started',
         expect.stringContaining('Project created'),
       ]),
+    );
+  });
+
+  it('asks each page for the archive and restore lines between its oldest post and the page before', async () => {
+    renderUpdates(CREATED_AT);
+
+    await screen.findByText('Project created');
+    await waitFor(() =>
+      expect(windows).toEqual(
+        expect.arrayContaining([
+          { since: '2026-12-04T10:00:00.000Z', until: undefined },
+          { since: undefined, until: '2026-12-04T10:00:00.000Z' },
+        ]),
+      ),
     );
   });
 

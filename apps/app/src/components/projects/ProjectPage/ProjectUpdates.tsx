@@ -33,7 +33,7 @@ export const ProjectUpdates = ({
 }) => (
   <div className="flex flex-col gap-6">
     {canPost ? (
-      <ProjectUpdateComposer
+      <ProjectUpdatesComposerSlot
         projectId={projectId}
         profileId={profileId}
         status={status}
@@ -66,6 +66,31 @@ export const ProjectUpdates = ({
     </QueryErrorResetBoundary>
   </div>
 );
+
+// An archived project takes no updates until a steward restores it.
+const ProjectUpdatesComposerSlot = ({
+  projectId,
+  profileId,
+  status,
+}: {
+  projectId: string;
+  profileId: string;
+  status: ProjectStatus;
+}) => {
+  const t = useTranslations('projects.archive');
+
+  if (status === 'archived') {
+    return <p className="text-muted-foreground">{t('composerOff')}</p>;
+  }
+
+  return (
+    <ProjectUpdateComposer
+      projectId={projectId}
+      profileId={profileId}
+      status={status}
+    />
+  );
+};
 
 const ProjectUpdatesLoadError = ({ onRetry }: { onRetry: () => void }) => {
   const t = useTranslations();

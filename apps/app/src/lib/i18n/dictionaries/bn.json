@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "তৈরি হয়েছে",
       "historyFromScratchDetail": "{date} · কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
       "historyNotFromProcess": "কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
-      "followerViewerBadge": "আপনি"
+      "followerViewerBadge": "আপনি",
+      "phaseArchivedHere": "এখানে আর্কাইভ করা হয়েছে"
     },
     "createWizard": {
       "newProjectTitle": "নতুন প্রকল্প",
@@ -2945,7 +2946,8 @@
       "removedDescription": "<bdi>{name}</bdi> আর Common-এ নেই।",
       "removeError": "প্রকল্পটি সরানো হয়নি।",
       "savingStatus": "সংরক্ষণ হচ্ছে",
-      "removingStatus": "সরানো হচ্ছে"
+      "removingStatus": "সরানো হচ্ছে",
+      "restoreAction": "প্রকল্প পুনরুদ্ধার করুন"
     },
     "stewards": {
       "searchPlaceholder": "সংস্থা খুঁজুন",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "উত্তর দিন",
       "replyError": "উত্তরটি পোস্ট হয়নি। আবার চেষ্টা করুন।",
       "repliesLoadError": "উত্তরগুলো লোড হয়নি।",
-      "emptyTitle": "এখানে এখনও কিছু নেই"
+      "emptyTitle": "এখানে এখনও কিছু নেই",
+      "archivedEvent": "<actor></actor> এই প্রকল্পটি আর্কাইভ করেছে",
+      "restoredEvent": "<actor></actor> এই প্রকল্পটি পুনরুদ্ধার করেছে",
+      "archivedEventNoActor": "এই প্রকল্পটি আর্কাইভ করা হয়েছে",
+      "restoredEventNoActor": "এই প্রকল্পটি পুনরুদ্ধার করা হয়েছে"
+    },
+    "archivedStatus": "আর্কাইভ করা",
+    "archive": {
+      "dialogTitle": "এই প্রকল্পটি আর্কাইভ করবেন?",
+      "dialogDescription": "এটি এর ইতিহাস ও অনুসরণকারীদের নিয়ে Common-এ থাকবে, আর্কাইভ করা হিসেবে চিহ্নিত হবে, এবং আর কোনো আপডেট বাকি থাকবে না। একজন তত্ত্বাবধায়ক এটি পুনরুদ্ধার করতে পারেন।",
+      "noteLabel": "কেন?",
+      "notePlaceholder": "কী ঘটেছে, এবং যাঁরা এটি অনুসরণ করেছেন তাঁদের জন্য এর অর্থ কী",
+      "noteHint": "যাঁরা প্রকল্প পাতাটি দেখতে পান তাঁদের সবার জন্য পাতার উপরে দেখানো হয়, এবং এর রেকর্ডে রাখা হয়।",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "কারণটি লিখুন। অনুসরণকারীরা জানতে চাইবেন।",
+      "archiveAction": "আর্কাইভ করুন",
+      "archivingStatus": "আর্কাইভ করা হচ্ছে",
+      "archivedTitle": "প্রকল্প আর্কাইভ করা হয়েছে",
+      "archivedDescription": "অনুসরণকারীরা পাতার উপরে কারণটি দেখেন। আরও মেনু থেকে এটি পুনরুদ্ধার করুন।",
+      "postError": "প্রকল্পটি আর্কাইভ করা হয়নি। আবার চেষ্টা করুন।",
+      "statusError": "কারণটি পোস্ট হয়েছে, কিন্তু প্রকল্পটি আর্কাইভ করা হয়নি।",
+      "restoredTitle": "প্রকল্প পুনরুদ্ধার করা হয়েছে",
+      "restoredDescription": "এর অবস্থা আগের মতো ফিরে এসেছে, এবং আবার আপডেট দেওয়ার সময় হয়েছে।",
+      "restoreError": "প্রকল্পটি পুনরুদ্ধার করা হয়নি।",
+      "bannerLabel": "আর্কাইভ করা",
+      "bannerArchivedBy": "<actor></actor> {date} তারিখে এই প্রকল্পটি আর্কাইভ করেছে",
+      "bannerArchived": "এই প্রকল্পটি {date} তারিখে আর্কাইভ করা হয়েছে",
+      "composerOff": "আর্কাইভ করা প্রকল্পে আপডেট দেওয়া যায় না। আবার পোস্ট করতে এটি পুনরুদ্ধার করুন।"
     }
   }
 }

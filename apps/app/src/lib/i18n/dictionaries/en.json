@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "Created",
       "historyFromScratchDetail": "{date} · Not from a decision process",
       "historyNotFromProcess": "Not from a decision process",
-      "followerViewerBadge": "You"
+      "followerViewerBadge": "You",
+      "phaseArchivedHere": "Archived here"
     },
     "createWizard": {
       "newProjectTitle": "New project",
@@ -2945,7 +2946,8 @@
       "removedDescription": "<bdi>{name}</bdi> is gone from Common.",
       "removeError": "The project was not removed.",
       "savingStatus": "Saving",
-      "removingStatus": "Removing"
+      "removingStatus": "Removing",
+      "restoreAction": "Restore project"
     },
     "stewards": {
       "searchPlaceholder": "Search organizations",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "Reply",
       "replyError": "The reply was not posted. Try again.",
       "repliesLoadError": "The replies did not load.",
-      "emptyTitle": "Nothing here yet"
+      "emptyTitle": "Nothing here yet",
+      "archivedEvent": "<actor></actor> archived this project",
+      "restoredEvent": "<actor></actor> restored this project",
+      "archivedEventNoActor": "This project was archived",
+      "restoredEventNoActor": "This project was restored"
+    },
+    "archivedStatus": "Archived",
+    "archive": {
+      "dialogTitle": "Archive this project?",
+      "dialogDescription": "It stays on Common with its history and its followers, marked archived, and stops owing updates. A steward can restore it.",
+      "noteLabel": "Why?",
+      "notePlaceholder": "What happened, and what it means for the people who followed this",
+      "noteHint": "Shown at the top of the project page to everyone who can see it, and kept in its record.",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "Say why. Followers will want to know.",
+      "archiveAction": "Archive",
+      "archivingStatus": "Archiving",
+      "archivedTitle": "Project archived",
+      "archivedDescription": "Followers see why at the top of the page. Restore it from the More menu.",
+      "postError": "The project was not archived. Try again.",
+      "statusError": "The reason was posted, but the project was not archived.",
+      "restoredTitle": "Project restored",
+      "restoredDescription": "Its status is back to what it was, and updates are due again.",
+      "restoreError": "The project was not restored.",
+      "bannerLabel": "Archived",
+      "bannerArchivedBy": "<actor></actor> archived this project on {date}",
+      "bannerArchived": "This project was archived on {date}",
+      "composerOff": "Archived projects take no updates. Restore it to post again."
     }
   }
 }

@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "Créé",
       "historyFromScratchDetail": "{date} · Ne vient pas d’un processus de décision",
       "historyNotFromProcess": "Ne vient pas d’un processus de décision",
-      "followerViewerBadge": "Vous"
+      "followerViewerBadge": "Vous",
+      "phaseArchivedHere": "Archivé ici"
     },
     "createWizard": {
       "newProjectTitle": "Nouveau projet",
@@ -2945,7 +2946,8 @@
       "removedDescription": "<bdi>{name}</bdi> n’est plus sur Common.",
       "removeError": "Le projet n’a pas été supprimé.",
       "savingStatus": "Enregistrement",
-      "removingStatus": "Suppression"
+      "removingStatus": "Suppression",
+      "restoreAction": "Restaurer le projet"
     },
     "stewards": {
       "searchPlaceholder": "Rechercher des organisations",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "Répondre",
       "replyError": "La réponse n’a pas été publiée. Réessayez.",
       "repliesLoadError": "Les réponses ne se sont pas chargées.",
-      "emptyTitle": "Rien pour le moment"
+      "emptyTitle": "Rien pour le moment",
+      "archivedEvent": "<actor></actor> a archivé ce projet",
+      "restoredEvent": "<actor></actor> a restauré ce projet",
+      "archivedEventNoActor": "Ce projet a été archivé",
+      "restoredEventNoActor": "Ce projet a été restauré"
+    },
+    "archivedStatus": "Archivé",
+    "archive": {
+      "dialogTitle": "Archiver ce projet ?",
+      "dialogDescription": "Il reste sur Common avec son historique et ses abonnés, marqué comme archivé, et ne doit plus d’actualités. Un porteur peut le restaurer.",
+      "noteLabel": "Pourquoi ?",
+      "notePlaceholder": "Ce qui s’est passé, et ce que cela signifie pour les personnes qui le suivaient",
+      "noteHint": "Affiché en haut de la page du projet pour toutes les personnes qui peuvent la voir, et conservé dans son historique.",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "Dites pourquoi. Les abonnés voudront le savoir.",
+      "archiveAction": "Archiver",
+      "archivingStatus": "Archivage en cours",
+      "archivedTitle": "Projet archivé",
+      "archivedDescription": "Les abonnés voient la raison en haut de la page. Restaurez-le depuis le menu Plus.",
+      "postError": "Le projet n’a pas été archivé. Réessayez.",
+      "statusError": "La raison a été publiée, mais le projet n’a pas été archivé.",
+      "restoredTitle": "Projet restauré",
+      "restoredDescription": "Son statut redevient celui d’avant, et des actualités sont de nouveau attendues.",
+      "restoreError": "Le projet n’a pas été restauré.",
+      "bannerLabel": "Archivé",
+      "bannerArchivedBy": "<actor></actor> a archivé ce projet le {date}",
+      "bannerArchived": "Ce projet a été archivé le {date}",
+      "composerOff": "Un projet archivé ne reçoit pas d’actualités. Restaurez-le pour publier de nouveau."
     }
   }
 }

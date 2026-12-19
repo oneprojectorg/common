@@ -1,3 +1,4 @@
+import type { ProjectWithAccess } from '@op/api/encoders';
 import type { ProjectStatus } from '@op/common/client';
 import { StatusDot } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
@@ -20,30 +21,40 @@ import {
 
 type ProjectPhaseState = 'done' | 'current' | 'stopped' | 'ahead';
 
+/** Why the track stopped on a phase. */
+type ProjectStopReason = 'dropped' | 'archived';
+
 interface ProjectPhase {
   id: (typeof PROJECT_PHASES)[number];
   state: ProjectPhaseState;
+  /** Set on the phase the track stopped on. */
+  stopReason?: ProjectStopReason;
   /** When the project reached the phase. Not shown for a phase ahead. */
   reachedAt?: string;
 }
 
 /**
  * The Status section of the project page: the status, when it was set, and
- * the track of phases. Cadence is not built yet.
+ * the track of phases. An archived project shows Archived, its reason, and a
+ * track that stops on the phase it was in. Cadence is not built yet.
  */
 export const ProjectStatusCard = ({
-  status,
-  previousStatus,
-  statusUpdatedAt,
+  phase,
+  previousPhase,
+  phaseUpdatedAt,
+  archive,
   createdAt,
   nextUpdate,
   canSetCadence,
 }: {
-  status: ProjectStatus;
-  /** The status before the current one. Null when it had none. */
-  previousStatus: ProjectStatus | null;
-  /** When the status was set. Null while the project has the default status. */
-  statusUpdatedAt: string | null;
+  /** The latest status that is not archived. */
+  phase: ProjectStatus;
+  /** The phase before the current one. Null when it had none. */
+  previousPhase: ProjectStatus | null;
+  /** When the phase was set. Null while the project has the default status. */
+  phaseUpdatedAt: string | null;
+  /** Null while the project is not archived. */
+  archive: ProjectWithAccess['archive'];
   /** When the project was created. Omit when it is not known. */
   createdAt?: string;
   /** The next-update line, for example "No set cadence". Omit for none. */
@@ -54,11 +65,13 @@ export const ProjectStatusCard = ({
   const tProjects = useTranslations('projects');
   const { formatRelativeDate } = useProjectDates();
   const showNotBuiltYet = useNotBuiltYet();
-  const setAt = statusUpdatedAt ?? createdAt;
+  const status: ProjectStatus = archive ? 'archived' : phase;
+  const setAt = archive?.archivedAt ?? phaseUpdatedAt ?? createdAt;
   const phases = getProjectPhases({
-    status,
-    previousStatus,
-    statusUpdatedAt,
+    phase,
+    previousPhase,
+    phaseUpdatedAt,
+    isArchived: archive !== null,
     createdAt,
   });
 
@@ -91,12 +104,17 @@ export const ProjectStatusCard = ({
               </span>
             ) : null}
           </div>
+          {archive?.note ? (
+            <p className="text-base text-muted-foreground">
+              <bdi>{archive.note}</bdi>
+            </p>
+          ) : null}
           <ol
             aria-label={t('phasesLabel')}
             className="flex flex-col border-t pt-4"
           >
-            {phases.map((phase) => (
-              <ProjectPhaseStep key={phase.id} phase={phase} />
+            {phases.map((trackPhase) => (
+              <ProjectPhaseStep key={trackPhase.id} phase={trackPhase} />
             ))}
           </ol>
           {nextUpdate ? (
@@ -135,7 +153,7 @@ const ProjectPhaseStep = ({ phase }: { phase: ProjectPhase }) => {
         {isCurrent || isStopped ? (
           <span className="font-normal text-muted-foreground">
             {' · '}
-            {isCurrent ? t('phaseNow') : t('phaseDroppedHere')}
+            {t(getPhaseNoteKey({ isCurrent, stopReason: phase.stopReason }))}
           </span>
         ) : null}
         {phase.state === 'done' ? (
@@ -193,41 +211,65 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
   );
 };
 
+const getPhaseNoteKey = ({
+  isCurrent,
+  stopReason,
+}: {
+  isCurrent: boolean;
+  stopReason?: ProjectStopReason;
+}) => {
+  if (isCurrent) {
+    return 'phaseNow';
+  }
+
+  return stopReason === 'archived' ? 'phaseArchivedHere' : 'phaseDroppedHere';
+};
+
 /**
  * The phases on the track. A dropped project stops on the phase it was in
- * before the drop. The first phase is reached when the project is created.
+ * before the drop; an archived one stops on its phase, or where it was
+ * dropped. The first phase is reached when the project is created.
  */
 const getProjectPhases = ({
-  status,
-  previousStatus,
-  statusUpdatedAt,
+  phase,
+  previousPhase,
+  phaseUpdatedAt,
+  isArchived,
   createdAt,
 }: {
-  status: ProjectStatus;
-  previousStatus: ProjectStatus | null;
-  statusUpdatedAt: string | null;
+  phase: ProjectStatus;
+  previousPhase: ProjectStatus | null;
+  phaseUpdatedAt: string | null;
+  isArchived: boolean;
   createdAt?: string;
 }): ProjectPhase[] => {
-  const isDropped = status === 'dropped';
+  const isDropped = phase === 'dropped';
+  const isStopped = isDropped || isArchived;
   const stopIndex = PROJECT_PHASES.findIndex(
-    (phase) => phase === (isDropped ? previousStatus : status),
+    (trackPhase) => trackPhase === (isDropped ? previousPhase : phase),
   );
   // A project dropped before it had another status stops on the first phase.
   const reachedIndex = Math.max(stopIndex, 0);
+  const stopReason: ProjectStopReason = isArchived ? 'archived' : 'dropped';
 
   return PROJECT_PHASES.map((id, index) => {
     let state: ProjectPhaseState = 'ahead';
     if (index < reachedIndex) {
       state = 'done';
     } else if (index === reachedIndex) {
-      state = isDropped ? 'stopped' : 'current';
+      state = isStopped ? 'stopped' : 'current';
     }
 
     let reachedAt = index === 0 ? createdAt : undefined;
-    if (index === reachedIndex && !isDropped && statusUpdatedAt) {
-      reachedAt = statusUpdatedAt;
+    if (index === reachedIndex && !isDropped && phaseUpdatedAt) {
+      reachedAt = phaseUpdatedAt;
     }
 
-    return { id, state, reachedAt };
+    return {
+      id,
+      state,
+      reachedAt,
+      stopReason: state === 'stopped' ? stopReason : undefined,
+    };
   });
 };

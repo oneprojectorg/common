@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "Criado",
       "historyFromScratchDetail": "{date} · Não veio de um processo de decisão",
       "historyNotFromProcess": "Não veio de um processo de decisão",
-      "followerViewerBadge": "Você"
+      "followerViewerBadge": "Você",
+      "phaseArchivedHere": "Arquivado aqui"
     },
     "createWizard": {
       "newProjectTitle": "Novo projeto",
@@ -2945,7 +2946,8 @@
       "removedDescription": "<bdi>{name}</bdi> não está mais no Common.",
       "removeError": "O projeto não foi removido.",
       "savingStatus": "Salvando",
-      "removingStatus": "Removendo"
+      "removingStatus": "Removendo",
+      "restoreAction": "Restaurar projeto"
     },
     "stewards": {
       "searchPlaceholder": "Buscar organizações",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "Responder",
       "replyError": "A resposta não foi publicada. Tente de novo.",
       "repliesLoadError": "As respostas não carregaram.",
-      "emptyTitle": "Ainda não há nada aqui"
+      "emptyTitle": "Ainda não há nada aqui",
+      "archivedEvent": "<actor></actor> arquivou este projeto",
+      "restoredEvent": "<actor></actor> restaurou este projeto",
+      "archivedEventNoActor": "Este projeto foi arquivado",
+      "restoredEventNoActor": "Este projeto foi restaurado"
+    },
+    "archivedStatus": "Arquivado",
+    "archive": {
+      "dialogTitle": "Arquivar este projeto?",
+      "dialogDescription": "Ele continua no Common com seu histórico e seus seguidores, marcado como arquivado, e deixa de dever novidades. Uma organização gestora pode restaurá-lo.",
+      "noteLabel": "Por quê?",
+      "notePlaceholder": "O que aconteceu e o que isso significa para as pessoas que o seguiam",
+      "noteHint": "Mostrado no topo da página do projeto para todas as pessoas que podem vê-la, e mantido no seu histórico.",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "Diga por quê. Os seguidores vão querer saber.",
+      "archiveAction": "Arquivar",
+      "archivingStatus": "Arquivando",
+      "archivedTitle": "Projeto arquivado",
+      "archivedDescription": "Os seguidores veem o motivo no topo da página. Restaure-o no menu Mais.",
+      "postError": "O projeto não foi arquivado. Tente de novo.",
+      "statusError": "O motivo foi publicado, mas o projeto não foi arquivado.",
+      "restoredTitle": "Projeto restaurado",
+      "restoredDescription": "O status voltou a ser o que era, e as novidades voltam a ser devidas.",
+      "restoreError": "O projeto não foi restaurado.",
+      "bannerLabel": "Arquivado",
+      "bannerArchivedBy": "<actor></actor> arquivou este projeto em {date}",
+      "bannerArchived": "Este projeto foi arquivado em {date}",
+      "composerOff": "Projetos arquivados não recebem novidades. Restaure-o para publicar de novo."
     }
   }
 }

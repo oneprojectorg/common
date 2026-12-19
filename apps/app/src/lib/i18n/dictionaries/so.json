@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "La abuuray",
       "historyFromScratchDetail": "{date} · Kama iman hannaan go'aan",
       "historyNotFromProcess": "Kama iman hannaan go'aan",
-      "followerViewerBadge": "Adiga"
+      "followerViewerBadge": "Adiga",
+      "phaseArchivedHere": "Halkan lagu kaydiyey"
     },
     "createWizard": {
       "newProjectTitle": "Mashruuc cusub",
@@ -2945,7 +2946,8 @@
       "removedDescription": "<bdi>{name}</bdi> kuma jiro Common mar dambe.",
       "removeError": "Mashruuca lama saarin.",
       "savingStatus": "Waa la keydinayaa",
-      "removingStatus": "Waa la saarayaa"
+      "removingStatus": "Waa la saarayaa",
+      "restoreAction": "Soo celi mashruuca"
     },
     "stewards": {
       "searchPlaceholder": "Raadi ururro",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "Ka jawaab",
       "replyError": "Jawaabta lama dhigin. Mar kale isku day.",
       "repliesLoadError": "Jawaabaha ma soo bixin.",
-      "emptyTitle": "Weli wax halkan ma yaallaan"
+      "emptyTitle": "Weli wax halkan ma yaallaan",
+      "archivedEvent": "<actor></actor> ayaa kaydiyey mashruucan",
+      "restoredEvent": "<actor></actor> ayaa soo celiyey mashruucan",
+      "archivedEventNoActor": "Mashruucan waa la kaydiyey",
+      "restoredEventNoActor": "Mashruucan waa la soo celiyey"
+    },
+    "archivedStatus": "La kaydiyey",
+    "archive": {
+      "dialogTitle": "Ma kaydinaysaa mashruucan?",
+      "dialogDescription": "Wuxuu ku sii jirayaa Common isagoo leh taariikhdiisa iyo raacayaashiisa, waxaana lagu calaamadeynayaa inuu kaydsan yahay, mana laha warbixino la sugayo. Maamule ayaa soo celin kara.",
+      "noteLabel": "Maxaa yeelay?",
+      "notePlaceholder": "Waxa dhacay, iyo waxa ay u jeeddo dadkii raacayay",
+      "noteHint": "Waxaa lagu tusaa dusha sare ee bogga mashruuca qof kasta oo arki kara, waxaana lagu hayaa diiwaankiisa.",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "Sheeg sababta. Raacayaashu way rabi doonaan inay ogaadaan.",
+      "archiveAction": "Kaydi",
+      "archivingStatus": "Waa la kaydinayaa",
+      "archivedTitle": "Mashruuca waa la kaydiyey",
+      "archivedDescription": "Raacayaashu waxay sababta ku arkaan dusha sare ee bogga. Ka soo celi liiska Wax badan.",
+      "postError": "Mashruuca lama kaydin. Isku day mar kale.",
+      "statusError": "Sababta waa la dhigay, laakiin mashruuca lama kaydin.",
+      "restoredTitle": "Mashruuca waa la soo celiyey",
+      "restoredDescription": "Xaaladdiisu way ku noqotay sidii ay ahayd, warbixinnona mar kale ayaa la sugayaa.",
+      "restoreError": "Mashruuca lama soo celin.",
+      "bannerLabel": "La kaydiyey",
+      "bannerArchivedBy": "<actor></actor> ayaa kaydiyey mashruucan {date}",
+      "bannerArchived": "Mashruucan waxaa la kaydiyey {date}",
+      "composerOff": "Mashaariicda la kaydiyey ma qaataan warbixino. Soo celi si aad mar kale wax u dhigto."
     }
   }
 }

@@ -2859,7 +2859,8 @@
       "historyCreatedTitle": "تم الإنشاء",
       "historyFromScratchDetail": "{date} · ليس من عملية قرار",
       "historyNotFromProcess": "ليس من عملية قرار",
-      "followerViewerBadge": "أنت"
+      "followerViewerBadge": "أنت",
+      "phaseArchivedHere": "أُرشف هنا"
     },
     "createWizard": {
       "newProjectTitle": "مشروع جديد",
@@ -2945,7 +2946,8 @@
       "removedDescription": "لم يعد <bdi>{name}</bdi> موجودًا على Common.",
       "removeError": "لم تتم إزالة المشروع.",
       "savingStatus": "جارٍ الحفظ",
-      "removingStatus": "جارٍ الإزالة"
+      "removingStatus": "جارٍ الإزالة",
+      "restoreAction": "استعادة المشروع"
     },
     "stewards": {
       "searchPlaceholder": "ابحث عن مؤسسة",
@@ -2986,7 +2988,34 @@
       "replySubmitAction": "رد",
       "replyError": "لم يُنشر الرد. حاول مرة أخرى.",
       "repliesLoadError": "لم يتم تحميل الردود.",
-      "emptyTitle": "لا يوجد شيء هنا بعد"
+      "emptyTitle": "لا يوجد شيء هنا بعد",
+      "archivedEvent": "<actor></actor> أرشف هذا المشروع",
+      "restoredEvent": "<actor></actor> استعاد هذا المشروع",
+      "archivedEventNoActor": "أُرشف هذا المشروع",
+      "restoredEventNoActor": "استُعيد هذا المشروع"
+    },
+    "archivedStatus": "مؤرشف",
+    "archive": {
+      "dialogTitle": "أرشفة هذا المشروع؟",
+      "dialogDescription": "يبقى على Common بسجله ومتابعيه، ويُعلَّم بأنه مؤرشف، ولا يُنتظر منه أي تحديث. يمكن للمشرف استعادته.",
+      "noteLabel": "لماذا؟",
+      "notePlaceholder": "ماذا حدث، وماذا يعني ذلك لمن تابعوا هذا المشروع",
+      "noteHint": "يظهر أعلى صفحة المشروع لكل من يستطيع رؤيتها، ويُحفظ في سجله.",
+      "noteCount": "{count}/{max}",
+      "noteRequired": "اذكر السبب. سيرغب المتابعون في معرفته.",
+      "archiveAction": "أرشفة",
+      "archivingStatus": "جارٍ الأرشفة",
+      "archivedTitle": "أُرشف المشروع",
+      "archivedDescription": "يرى المتابعون السبب أعلى الصفحة. يمكنك استعادته من قائمة المزيد.",
+      "postError": "لم يُؤرشف المشروع. حاول مرة أخرى.",
+      "statusError": "نُشر السبب، لكن المشروع لم يُؤرشف.",
+      "restoredTitle": "استُعيد المشروع",
+      "restoredDescription": "عادت حالته إلى ما كانت عليه، وعادت التحديثات مستحقة.",
+      "restoreError": "لم يُستعد المشروع.",
+      "bannerLabel": "مؤرشف",
+      "bannerArchivedBy": "<actor></actor> أرشف هذا المشروع في {date}",
+      "bannerArchived": "أُرشف هذا المشروع في {date}",
+      "composerOff": "المشاريع المؤرشفة لا تقبل تحديثات. استعده لتنشر مجددًا."
     }
   }
 }

@@ -3,26 +3,34 @@ import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { DropdownMenuItem } from '@op/sense/DropdownMenu';
 import { Suspense } from 'react';
-import { LuArchive, LuTrash } from 'react-icons/lu';
+import { LuArchive, LuArchiveRestore, LuTrash } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useNotBuiltYet } from '../notBuiltYet';
+import { trackProjectArchiveStarted } from './projectAnalytics';
 import { getProjectRemoveItem } from './projectEdit';
+import { useRestoreProject } from './useRestoreProject';
 
 /**
- * The More menu item that removes the project. A project with updates offers
- * Archive instead, which is not built.
+ * The More menu item that removes, archives or restores the project. An
+ * archived project offers Restore. Otherwise a project with updates keeps its
+ * record, so it offers Archive in place of Remove.
  */
 export const ProjectRemoveMenuItem = ({
   project,
   onRemoveSelect,
+  onArchiveSelect,
 }: {
   project: ProjectWithAccess;
   onRemoveSelect: () => void;
+  onArchiveSelect: () => void;
 }) => {
   if (!project.access.delete) {
     return null;
+  }
+
+  if (project.status === 'archived') {
+    return <ProjectRestoreItem project={project} />;
   }
 
   // When the updates read fails, Remove shows disabled: it fails closed.
@@ -36,6 +44,7 @@ export const ProjectRemoveMenuItem = ({
         <ProjectRemoveMenuItemSuspense
           project={project}
           onRemoveSelect={onRemoveSelect}
+          onArchiveSelect={onArchiveSelect}
         />
       </Suspense>
     </APIErrorBoundary>
@@ -45,12 +54,13 @@ export const ProjectRemoveMenuItem = ({
 const ProjectRemoveMenuItemSuspense = ({
   project,
   onRemoveSelect,
+  onArchiveSelect,
 }: {
   project: ProjectWithAccess;
   onRemoveSelect: () => void;
+  onArchiveSelect: () => void;
 }) => {
   const t = useTranslations('projects.edit');
-  const showNotBuiltYet = useNotBuiltYet();
   const [posts] = trpc.posts.listProfilePosts.useSuspenseQuery({
     profileId: project.profileId,
     limit: 1,
@@ -60,7 +70,12 @@ const ProjectRemoveMenuItemSuspense = ({
 
   if (item === 'archive') {
     return (
-      <DropdownMenuItem onClick={() => showNotBuiltYet('page_archive')}>
+      <DropdownMenuItem
+        onClick={() => {
+          trackProjectArchiveStarted({ projectId: project.id });
+          onArchiveSelect();
+        }}
+      >
         <LuArchive aria-hidden />
         {t('archiveAction')}
       </DropdownMenuItem>
@@ -72,6 +87,18 @@ const ProjectRemoveMenuItemSuspense = ({
       disabled={item === 'unavailable'}
       onSelect={onRemoveSelect}
     />
+  );
+};
+
+const ProjectRestoreItem = ({ project }: { project: ProjectWithAccess }) => {
+  const t = useTranslations('projects.edit');
+  const { restore, isPending } = useRestoreProject(project);
+
+  return (
+    <DropdownMenuItem disabled={isPending} onClick={restore}>
+      <LuArchiveRestore aria-hidden />
+      {t('restoreAction')}
+    </DropdownMenuItem>
   );
 };
 

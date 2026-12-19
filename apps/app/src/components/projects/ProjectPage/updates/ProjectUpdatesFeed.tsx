@@ -1,7 +1,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import type { CommonUser, Post } from '@op/api/encoders';
+import type { CommonUser, Post, ProjectTimelineItem } from '@op/api/encoders';
 import type { ProjectStatus } from '@op/common/client';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
@@ -19,6 +19,7 @@ import {
   PROJECT_STATUS_INTENTS,
   PROJECT_STATUS_LABEL_KEYS,
 } from '../../projectStatus';
+import { ProjectStatusTimelineRow } from './ProjectStatusTimelineRow';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
 
@@ -30,15 +31,20 @@ type ProjectUpdateStatus = {
 type ProjectUpdatesPageProps = {
   projectId: string;
   posts: Post[];
+  /** The creation time of the page's oldest post. Omit on the last page. */
+  since?: string;
+  /** The creation time of the previous page's oldest post. Omit on the first page. */
+  until?: string;
   user?: CommonUser;
   onLikeClick: (postId: string) => Promise<unknown>;
   canModerate: boolean;
 };
 
 /**
- * The project timeline, newest first: the posts on the project's profile, then
- * the created row once the last page has loaded. Each update shows the status
- * it moved the project to, or the status the project had when it was posted.
+ * The project timeline, newest first: the posts on the project's profile, the
+ * archive and restore lines in their place, then the created row once the
+ * last page has loaded. Each update shows the status it moved the project to,
+ * or the status the project had when it was posted.
  */
 export const ProjectUpdatesFeedSuspense = ({
   projectId,
@@ -95,11 +101,13 @@ export const ProjectUpdatesFeedSuspense = ({
         </Empty>
       ) : (
         <ul className="flex flex-col">
-          {paginatedPosts.pages.map((page, pageIndex) => (
+          {getPageWindows(paginatedPosts.pages).map((window, pageIndex) => (
             <ProjectUpdatesPage
               key={pageIndex}
               projectId={projectId}
-              posts={page.items}
+              posts={window.posts}
+              since={window.since}
+              until={window.until}
               user={user}
               onLikeClick={handleLikeClick}
               canModerate={canModerate}
@@ -166,53 +174,107 @@ const ProjectUpdatesPage = (props: ProjectUpdatesPageProps) => {
   );
 };
 
+// The server orders the page's posts and its archive and restore lines
+// together, so the page renders its items in the order they come.
 const ProjectUpdatesPageSuspense = (props: ProjectUpdatesPageProps) => {
   const [{ items }] = trpc.projects.listStatusUpdates.useSuspenseQuery({
     projectId: props.projectId,
     postIds: props.posts.map(({ id }) => id),
+    since: props.since,
+    until: props.until,
   });
-  const statuses = new Map(
-    items.map(({ postId, ...status }) => [postId, status]),
-  );
+  const postsById = new Map(props.posts.map((post) => [post.id, post]));
 
-  return <ProjectUpdateItems {...props} statuses={statuses} />;
+  return items.map((item) => (
+    <ProjectTimelineEntry
+      key={item.type === 'post' ? item.postId : item.id}
+      item={item}
+      post={item.type === 'post' ? postsById.get(item.postId) : undefined}
+      {...props}
+    />
+  ));
 };
 
-const ProjectUpdateItems = ({
-  posts,
-  user,
-  onLikeClick,
-  canModerate,
-  statuses,
+const ProjectTimelineEntry = ({
+  item,
+  post,
+  ...props
 }: ProjectUpdatesPageProps & {
-  /** The status of each post, by post id. Omit while it is not known. */
-  statuses?: Map<string, ProjectUpdateStatus>;
+  item: ProjectTimelineItem;
+  /** The post of a post item. Undefined for an archive or a restore. */
+  post?: Post;
 }) => {
-  const tProjects = useTranslations('projects');
-
-  return posts.map((post) => {
-    const updateStatus = statuses?.get(post.id);
-    const statusLabel = updateStatus
-      ? tProjects(PROJECT_STATUS_LABEL_KEYS[updateStatus.status])
-      : undefined;
-
+  if (item.type !== 'post') {
     return (
-      <li key={post.id}>
-        <ProjectUpdatePost
-          post={post}
-          user={user}
-          onLikeClick={onLikeClick}
-          statusChange={
-            updateStatus?.isStatusChange ? (
-              <ProjectStatusChange status={updateStatus.status} />
-            ) : undefined
-          }
-          phase={updateStatus?.isStatusChange ? undefined : statusLabel}
-          canModerate={canModerate}
+      <li>
+        <ProjectStatusTimelineRow
+          kind={item.type}
+          actor={item.createdByProfile}
+          dateTime={item.createdAt}
         />
       </li>
     );
-  });
+  }
+
+  if (!post) {
+    return null;
+  }
+
+  // The archive's reason is a post, shown as the archive line with the
+  // reason under it.
+  if (item.isStatusChange && item.status === 'archived' && post.createdAt) {
+    return (
+      <li>
+        <ProjectStatusTimelineRow
+          kind="archived"
+          actor={post.profile ?? null}
+          note={post.content}
+          dateTime={post.createdAt}
+        />
+      </li>
+    );
+  }
+
+  return <ProjectUpdateItem {...props} post={post} updateStatus={item} />;
+};
+
+const ProjectUpdateItems = ({ posts, ...props }: ProjectUpdatesPageProps) =>
+  posts.map((post) => (
+    <ProjectUpdateItem key={post.id} {...props} posts={posts} post={post} />
+  ));
+
+const ProjectUpdateItem = ({
+  post,
+  user,
+  onLikeClick,
+  canModerate,
+  updateStatus,
+}: ProjectUpdatesPageProps & {
+  post: Post;
+  /** The post's status. Omit while it is not known. */
+  updateStatus?: ProjectUpdateStatus;
+}) => {
+  const tProjects = useTranslations('projects');
+  const statusLabel = updateStatus
+    ? tProjects(PROJECT_STATUS_LABEL_KEYS[updateStatus.status])
+    : undefined;
+
+  return (
+    <li>
+      <ProjectUpdatePost
+        post={post}
+        user={user}
+        onLikeClick={onLikeClick}
+        statusChange={
+          updateStatus?.isStatusChange ? (
+            <ProjectStatusChange status={updateStatus.status} />
+          ) : undefined
+        }
+        phase={updateStatus?.isStatusChange ? undefined : statusLabel}
+        canModerate={canModerate}
+      />
+    </li>
+  );
 };
 
 const ProjectStatusChange = ({ status }: { status: ProjectStatus }) => {
@@ -233,4 +295,25 @@ const ProjectStatusChange = ({ status }: { status: ProjectStatus }) => {
       })}
     </span>
   );
+};
+
+/**
+ * Each page's posts and the dates that bound it, so a page reads the archive
+ * and restore lines that fall between its oldest post and the page before.
+ */
+const getPageWindows = (
+  pages: Array<{ items: Post[]; next: string | null }>,
+) => {
+  let until: string | undefined;
+
+  return pages.map((page) => {
+    const oldest = page.items.at(-1)?.createdAt ?? undefined;
+    const window = {
+      posts: page.items,
+      since: page.next ? oldest : undefined,
+      until,
+    };
+    until = oldest ?? until;
+    return window;
+  });
 };

@@ -27,6 +27,15 @@ const PROJECTS_LIST_INPUTS = {
   all: { limit: PAGE_LIMIT.md },
 } as const satisfies Record<BuiltProjectTab, object>;
 
+/**
+ * Input of `projects.list` that tells whether any project is archived. The
+ * status filter offers Archived only then.
+ */
+export const ARCHIVED_PROJECTS_PROBE_INPUT = {
+  limit: 1,
+  statuses: ['archived'],
+} as const satisfies { limit: number; statuses: ProjectStatus[] };
+
 /** Input of `projects.list` for a tab and a status filter, shared by the server prefetch and the client query. */
 export const getProjectsListInput = ({
   tab,

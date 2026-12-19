@@ -11,7 +11,6 @@ export type NotBuiltYetAction =
   | 'page_set_cadence'
   | 'page_cover_remove'
   | 'page_visibility'
-  | 'page_archive'
   | 'wizard_source_proposal'
   | 'wizard_visibility'
   | 'wizard_cadence';

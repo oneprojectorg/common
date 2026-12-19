@@ -33,6 +33,7 @@ import { ProjectsNoMatchEmptyState } from './ProjectsNoMatchEmptyState';
 import { YourProjectsEmptyState } from './YourProjectsEmptyState';
 import { YourProjectsStewardEmptyState } from './YourProjectsStewardEmptyState';
 import {
+  ARCHIVED_PROJECTS_PROBE_INPUT,
   BUILT_PROJECT_TABS,
   DEFAULT_PROJECT_TAB,
   getProjectsListInput,
@@ -82,9 +83,19 @@ const ProjectsListTabs = () => {
   const getStatusLabel = (value: ProjectStatus) =>
     tProjects(PROJECT_STATUS_LABEL_KEYS[value]);
 
+  const [archivedProbe] = trpc.projects.list.useSuspenseQuery(
+    ARCHIVED_PROJECTS_PROBE_INPUT,
+  );
+  // Archived joins the filter only when a project is archived, or when the
+  // filter already names it.
+  const isArchivedOffered =
+    archivedProbe.items.length > 0 || status === 'archived';
+
   const statuses = [
     { id: ALL_STATUSES, label: t('allStatusesOption') },
-    ...PROJECT_STATUSES.map((projectStatus) => ({
+    ...PROJECT_STATUSES.filter(
+      (projectStatus) => projectStatus !== 'archived' || isArchivedOffered,
+    ).map((projectStatus) => ({
       id: projectStatus,
       label: getStatusLabel(projectStatus),
     })),

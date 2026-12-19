@@ -41,7 +41,11 @@ const {
   fetchNextPage: vi.fn(),
   infiniteScroll: vi.fn(),
   listInput: vi.fn(),
-  listState: { isFetchNextPageError: false, isEmpty: false },
+  listState: {
+    isFetchNextPageError: false,
+    isEmpty: false,
+    hasArchived: false,
+  },
   push: vi.fn(),
   toast: vi.fn(),
   account: {
@@ -77,6 +81,9 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({ projects: { list: { reset: vi.fn() } } }),
     projects: {
       list: {
+        useSuspenseQuery: () => [
+          { items: listState.hasArchived ? [project] : [], next: null },
+        ],
         useSuspenseInfiniteQuery: (input: unknown) => {
           listInput(input);
           return [
@@ -127,6 +134,7 @@ afterEach(() => {
   vi.clearAllMocks();
   listState.isFetchNextPageError = false;
   listState.isEmpty = false;
+  listState.hasArchived = false;
   account.organizationUsers = [];
 });
 
@@ -209,6 +217,28 @@ describe('ProjectsList', () => {
       expect.objectContaining({ statuses: undefined }),
     );
   });
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])(
+    'offers Archived in the status filter when a project is archived: %j',
+    async (hasArchived, isOffered) => {
+      listState.hasArchived = hasArchived;
+      renderProjectsList();
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole('combobox', { name: 'Status' }));
+
+      expect(
+        await screen.findByRole('option', { name: 'Dropped' }),
+      ).toBeTruthy();
+      expect(Boolean(screen.queryByRole('option', { name: 'Archived' }))).toBe(
+        isOffered,
+      );
+    },
+  );
 
   it('stops loading more after a failed page and offers a retry', async () => {
     listState.isFetchNextPageError = true;
