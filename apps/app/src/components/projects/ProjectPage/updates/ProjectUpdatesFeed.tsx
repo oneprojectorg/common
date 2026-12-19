@@ -7,7 +7,6 @@ import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@op/sense/Empty';
-import { StatusDot } from '@op/sense/StatusDot';
 import { Suspense } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
@@ -15,10 +14,8 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PostFeedSkeleton, usePostFeedActions } from '@/components/PostFeed';
 
-import {
-  PROJECT_STATUS_INTENTS,
-  PROJECT_STATUS_LABEL_KEYS,
-} from '../../projectStatus';
+import { ProjectInlineStatus } from '../../ProjectInlineStatus';
+import { PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
 import { ProjectStatusTimelineRow } from './ProjectStatusTimelineRow';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
@@ -285,12 +282,7 @@ const ProjectStatusChange = ({ status }: { status: ProjectStatus }) => {
       {' '}
       {t.rich('updates.statusChangedSuffix', {
         status: () => (
-          <StatusDot
-            intent={PROJECT_STATUS_INTENTS[status]}
-            className="inline-flex align-baseline text-foreground"
-          >
-            {t(PROJECT_STATUS_LABEL_KEYS[status])}
-          </StatusDot>
+          <ProjectInlineStatus status={status} className="text-foreground" />
         ),
       })}
     </span>

@@ -1,11 +1,10 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { EntityType, type ProjectHistoryEvent } from '@op/api/encoders';
-import { type ProjectStatus, nextCursor } from '@op/common/client';
+import { nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
-import { StatusDot } from '@op/sense/StatusDot';
 import { type ReactNode, Suspense } from 'react';
 import {
   LuArchive,
@@ -17,11 +16,8 @@ import {
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { ProjectInlineStatus } from '../ProjectInlineStatus';
 import { useProjectDates } from '../projectDates';
-import {
-  PROJECT_STATUS_INTENTS,
-  PROJECT_STATUS_LABEL_KEYS,
-} from '../projectStatus';
 import {
   ProjectSideRow,
   ProjectSideRowsCard,
@@ -183,7 +179,7 @@ const ProjectHistoryTitle = ({ event }: { event: ProjectHistoryEvent }) => {
       if (!status) {
         return null;
       }
-      const statusLabel = () => <ProjectHistoryStatus status={status} />;
+      const statusLabel = () => <ProjectInlineStatus status={status} />;
       return profile
         ? t.rich('historyStatusChanged', {
             name,
@@ -221,19 +217,6 @@ const ProjectHistoryProfileLink = ({
     <bdi>{children}</bdi>
   </Link>
 );
-
-const ProjectHistoryStatus = ({ status }: { status: ProjectStatus }) => {
-  const t = useTranslations('projects');
-
-  return (
-    <StatusDot
-      intent={PROJECT_STATUS_INTENTS[status]}
-      className="inline-flex align-baseline"
-    >
-      {t(PROJECT_STATUS_LABEL_KEYS[status])}
-    </StatusDot>
-  );
-};
 
 const ProjectHistorySkeleton = () => (
   <ProjectSideRowsCard>
