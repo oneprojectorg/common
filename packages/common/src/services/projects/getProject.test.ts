@@ -25,7 +25,7 @@ describe.concurrent('getProject', () => {
 
     expect(result).toEqual({
       ...project,
-      access: { update: true, delete: true },
+      access: { update: true, delete: true, admin: true },
     });
     expect(result.stewards).toEqual([
       expect.objectContaining({ id: steward.profileId, type: EntityType.ORG }),
@@ -46,7 +46,11 @@ describe.concurrent('getProject', () => {
       const result = await getProject({ slug: project.slug, user });
 
       expect(result.id).toBe(project.id);
-      expect(result.access).toEqual({ update: false, delete: false });
+      expect(result.access).toEqual({
+        update: false,
+        delete: false,
+        admin: false,
+      });
     }
   });
 

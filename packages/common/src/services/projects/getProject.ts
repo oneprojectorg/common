@@ -10,6 +10,7 @@ import { type Project, getProjectRow } from './projectRead';
 type ProjectAccess = {
   update: boolean;
   delete: boolean;
+  admin: boolean;
 };
 
 /**
@@ -39,6 +40,7 @@ export const getProject = async ({
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
+      admin: checkPermission({ profile: permission.ADMIN }, roles),
     },
   };
 };

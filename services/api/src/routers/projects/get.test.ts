@@ -80,9 +80,17 @@ describe.concurrent('projects.get', () => {
       stewards: [
         { id: steward.profileId, type: 'org', bio: null, avatarImage: null },
       ],
-      access: { update: true, delete: true },
+      access: { update: true, delete: true, admin: true },
     });
-    expect(asMember.access).toEqual({ update: false, delete: false });
-    expect(asOutsider.access).toEqual({ update: false, delete: false });
+    expect(asMember.access).toEqual({
+      update: false,
+      delete: false,
+      admin: false,
+    });
+    expect(asOutsider.access).toEqual({
+      update: false,
+      delete: false,
+      admin: false,
+    });
   });
 });

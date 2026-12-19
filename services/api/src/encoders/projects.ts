@@ -38,6 +38,7 @@ export const projectEncoder = z.object({
 const projectAccessEncoder = z.object({
   update: z.boolean(),
   delete: z.boolean(),
+  admin: z.boolean(),
 });
 
 export const projectWithAccessEncoder = projectEncoder.extend({
