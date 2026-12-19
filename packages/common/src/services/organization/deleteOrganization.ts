@@ -1,10 +1,20 @@
 import { invalidate } from '@op/cache';
-import { db, eq } from '@op/db/client';
-import { profiles } from '@op/db/schema';
+import {
+  type TransactionType,
+  and,
+  count,
+  db,
+  eq,
+  isNotNull,
+  ne,
+  notExists,
+} from '@op/db/client';
+import { profileStewards, profiles, projects } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
+import { alias } from 'drizzle-orm/pg-core';
 
-import { NotFoundError } from '../../utils';
+import { ConflictError, NotFoundError } from '../../utils';
 import { getOrgAccessUser, orgUserCacheKey } from '../access';
 import { assertOrgAccess } from '../assert';
 
@@ -33,10 +43,26 @@ export async function deleteOrganization({
 
   // Delete the organization profile
   // The cascade delete will handle removing org data
-  const [deletedOrganization] = await db
-    .delete(profiles)
-    .where(eq(profiles.id, organizationProfileId))
-    .returning();
+  const deletedOrganization = await db.transaction(async (tx) => {
+    const soleStewardProjectCount = await countSoleStewardProjects({
+      tx,
+      stewardProfileId: organizationProfileId,
+    });
+
+    if (soleStewardProjectCount > 0) {
+      throw new ConflictError(
+        'The organization is the only steward of a project',
+        { soleStewardProjectCount },
+      );
+    }
+
+    const [deleted] = await tx
+      .delete(profiles)
+      .where(eq(profiles.id, organizationProfileId))
+      .returning();
+
+    return deleted;
+  });
 
   if (!deletedOrganization) {
     throw new NotFoundError('Organization', organizationProfileId);
@@ -53,3 +79,42 @@ export async function deleteOrganization({
 
   return { deletedId: organizationProfileId };
 }
+
+/**
+ * The projects whose only accepted steward is this organization. A pending
+ * link, or one next to another accepted steward, does not count (ADR 0027).
+ */
+const countSoleStewardProjects = async ({
+  tx,
+  stewardProfileId,
+}: {
+  tx: TransactionType;
+  stewardProfileId: string;
+}) => {
+  const otherLink = alias(profileStewards, 'other_steward_link');
+  const otherSteward = tx
+    .select({ id: otherLink.id })
+    .from(otherLink)
+    .where(
+      and(
+        eq(otherLink.profileId, projects.profileId),
+        ne(otherLink.stewardProfileId, stewardProfileId),
+        isNotNull(otherLink.acceptedAt),
+      ),
+    );
+
+  const [result] = await tx
+    .select({ count: count() })
+    .from(projects)
+    .innerJoin(
+      profileStewards,
+      and(
+        eq(profileStewards.profileId, projects.profileId),
+        eq(profileStewards.stewardProfileId, stewardProfileId),
+        isNotNull(profileStewards.acceptedAt),
+      ),
+    )
+    .where(notExists(otherSteward));
+
+  return result?.count ?? 0;
+};

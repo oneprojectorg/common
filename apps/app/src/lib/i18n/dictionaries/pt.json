@@ -293,6 +293,7 @@
     "accountDeletedTitle": "Conta excluída",
     "accountDeletedBody": "{profileName} foi excluída. Todos os dados associados foram removidos permanentemente.",
     "deleteAccountError": "Falha ao excluir a conta",
+    "deleteAccountSoleStewardError": "{count, plural, one {Esta organização é a única gestora de # projeto. Primeiro, adicione outra gestora a ele ou remova-o.} other {Esta organização é a única gestora de # projetos. Primeiro, adicione outra gestora a eles ou remova-os.}}",
     "directorySubtitle": "Descubra todas as organizações que fazem parte do Common.",
     "allFocusAreasOption": "Todas as áreas de atuação",
     "focusAreaFilterLabel": "Filtrar por área de atuação",

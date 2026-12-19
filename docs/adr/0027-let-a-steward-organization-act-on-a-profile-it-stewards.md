@@ -68,10 +68,11 @@ explicit row, not a fallback.
   `assertProfileAccess` on a project sees direct members only.
 - The resolver reads organization roles with their global bits. It does not
   yet read override rows for the stewarded profile.
-- The last accepted steward of a project cannot be removed. When a steward
-  organization is deleted, the cascade can still leave a profile with no
-  accepted steward. Only a direct member can then act on it. The rule for
-  this case is open.
+- The last accepted steward of a project cannot be removed. For the same
+  reason, an organization that is the only accepted steward of a project
+  cannot be deleted: the delete is refused with a conflict that gives the
+  number of such projects. A pending link, or a link next to another accepted
+  steward, does not block the delete and cascades with it.
 - An organization can be asked to steward without its consent, but the ask
   gives it nothing until a person in it accepts.
 - There are two sources of roles to reason about for one profile.

@@ -4,7 +4,7 @@ import { getPublicUrl } from '@/utils';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { RouterOutput } from '@op/api';
-import { trpc } from '@op/api/client';
+import { isTRPCClientError, trpc } from '@op/api/client';
 import { EntityType } from '@op/api/encoders';
 import { match } from '@op/core';
 import { logger } from '@op/logging/client';
@@ -98,7 +98,14 @@ export const DeleteOrganizationModal = ({
           context: 'DeleteOrganizationModal.handleSubmit',
           organizationProfileId: selectedProfileId,
         });
-        toast.error(t('org.deleteAccountError'));
+        const soleStewardProjectCount = getSoleStewardProjectCount(error);
+        toast.error(
+          soleStewardProjectCount
+            ? t('org.deleteAccountSoleStewardError', {
+                count: soleStewardProjectCount,
+              })
+            : t('org.deleteAccountError'),
+        );
       }
     });
   };
@@ -318,4 +325,23 @@ const SuccessStep = ({
       </DialogFooter>
     </>
   );
+};
+
+/** The number of projects the organization is the only steward of, when the delete was refused for it. */
+const getSoleStewardProjectCount = (error: unknown): number | undefined => {
+  if (
+    !isTRPCClientError(error) ||
+    !error.data ||
+    !('details' in error.data) ||
+    typeof error.data.details !== 'object' ||
+    error.data.details === null ||
+    !('soleStewardProjectCount' in error.data.details)
+  ) {
+    return undefined;
+  }
+  const { soleStewardProjectCount } = error.data.details;
+
+  return typeof soleStewardProjectCount === 'number'
+    ? soleStewardProjectCount
+    : undefined;
 };

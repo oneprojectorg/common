@@ -293,6 +293,7 @@
     "accountDeletedTitle": "Akoonka waa la tirtiray",
     "accountDeletedBody": "{profileName} waa la tirtiray. Dhammaan xogta la xiriirta waa la tirtiray oo dhan.",
     "deleteAccountError": "Ku guuldareystay tirtirka akoonka",
+    "deleteAccountSoleStewardError": "{count, plural, one {Ururkani waa maamulaha keliya ee # mashruuc. Marka hore ku dar maamule kale, ama ka saar.} other {Ururkani waa maamulaha keliya ee # mashaariic. Marka hore ku dar maamule kale, ama ka saar.}}",
     "directorySubtitle": "Ogow dhammaan ururada ka mid ah Common.",
     "allFocusAreasOption": "Dhammaan meelaha diiradda",
     "focusAreaFilterLabel": "Ku shaandhee meesha diiradda",

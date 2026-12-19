@@ -293,6 +293,7 @@
     "accountDeletedTitle": "Account Deleted",
     "accountDeletedBody": "{profileName} has been deleted. All associated data have been permanently removed.",
     "deleteAccountError": "Failed to delete account",
+    "deleteAccountSoleStewardError": "{count, plural, one {This organization is the only steward of # project. Add another steward to it, or remove it, first.} other {This organization is the only steward of # projects. Add another steward to them, or remove them, first.}}",
     "directorySubtitle": "Discover all of the organizations who are part of Common.",
     "allFocusAreasOption": "All focus areas",
     "focusAreaFilterLabel": "Filter by focus area",

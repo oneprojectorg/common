@@ -293,6 +293,7 @@
     "accountDeletedTitle": "A fiókot töröltük",
     "accountDeletedBody": "A(z) {profileName} törölve. Az összes kapcsolódó adatot véglegesen eltávolítottuk.",
     "deleteAccountError": "Nem sikerült törölni a fiókot",
+    "deleteAccountSoleStewardError": "{count, plural, one {Ez a szervezet # projekt egyetlen gondozója. Előbb adj hozzá egy másik gondozót, vagy távolítsd el a projektet.} other {Ez a szervezet # projekt egyetlen gondozója. Előbb adj hozzájuk egy másik gondozót, vagy távolítsd el őket.}}",
     "directorySubtitle": "Fedezd fel a Common összes szervezetét.",
     "allFocusAreasOption": "Minden fókuszterület",
     "focusAreaFilterLabel": "Szűrés fókuszterület szerint",

@@ -1,4 +1,4 @@
-import { CommonError, UnauthorizedError } from '@op/common';
+import { CommonError, ConflictError, UnauthorizedError } from '@op/common';
 import { TRPCError } from '@trpc/server';
 import type { TRPCErrorShape, TRPC_ERROR_CODE_KEY } from '@trpc/server/rpc';
 import {
@@ -43,6 +43,9 @@ export const errorFormatter: ErrorFormatter<TContext, TRPCErrorShape> = ({
         code: getStatusKeyFromCode(cause.statusCode ?? 500),
         httpStatus: cause.statusCode ?? 500,
         timestamp: cause.timestamp,
+        ...(cause instanceof ConflictError && cause.details
+          ? { details: cause.details }
+          : {}),
         // Omit the entire error object before it goes to the client
       },
     };
