@@ -30,7 +30,7 @@ export const ProjectPageSkeleton = () => (
         <Skeleton className="h-48 w-full" />
         <Skeleton className="h-56 w-full" />
         <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-32 w-full" />
       </div>
     </ProjectColumn>
   </div>

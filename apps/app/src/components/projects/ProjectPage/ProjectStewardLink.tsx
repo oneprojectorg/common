@@ -10,7 +10,7 @@ import { Link } from '@/lib/i18n';
 /** An organization that stewards a project, as `projects.get` returns it. */
 export type ProjectSteward = Pick<
   Project['stewards'][number],
-  'id' | 'name' | 'slug' | 'avatarImage'
+  'id' | 'name' | 'slug' | 'bio' | 'avatarImage'
 >;
 
 /** A link to the profile page of a steward organization. */

@@ -19,10 +19,11 @@ vi.mock('posthog-js/react', () => ({
   usePostHog: () => ({ capture: vi.fn() }),
 }));
 
-const steward = (name: string): ProjectSteward => ({
+const steward = (name: string, bio: string | null = null): ProjectSteward => ({
   id: `id-${name}`,
   name,
   slug: name.toLowerCase().replaceAll(' ', '-'),
+  bio,
   avatarImage: null,
 });
 
@@ -51,6 +52,24 @@ describe('ProjectStewardsCard', () => {
     expect(
       screen.getByRole('link', { name: 'Food Bank' }).getAttribute('href'),
     ).toBe('/org/food-bank');
+  });
+
+  it("shows each steward's one-line description on one truncated line", () => {
+    renderWithIntl(
+      <ProjectStewardsCard
+        stewards={[
+          steward('Garden Trust', 'Plants trees.'),
+          steward('Food Bank'),
+        ]}
+        pending={[]}
+        canEdit={false}
+      />,
+    );
+
+    const description = screen.getByText('Plants trees.');
+    expect(description.getAttribute('dir')).toBe('auto');
+    expect(description.className).toContain('truncate');
+    expect(screen.getAllByRole('listitem')[1]?.querySelector('p')).toBeNull();
   });
 
   it('hides the section from a viewer when the project has no steward', () => {

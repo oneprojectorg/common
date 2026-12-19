@@ -18,8 +18,8 @@ import {
 import { isStewardsSectionShown } from './projectPageSections';
 
 /**
- * The Stewards section: each steward organization with a link to its page.
- * Editing the stewards is not built yet.
+ * The Stewards section: each steward organization with a link to its page and
+ * its one-line description. Editing the stewards is not built yet.
  */
 export const ProjectStewardsCard = ({
   stewards,
@@ -64,7 +64,11 @@ export const ProjectStewardsCard = ({
       ) : (
         <ProjectSideRowsCard>
           {stewards.map((steward) => (
-            <ProjectStewardRow key={steward.id} steward={steward} />
+            <ProjectStewardRow
+              key={steward.id}
+              steward={steward}
+              detail={steward.bio ?? undefined}
+            />
           ))}
           {visiblePending.map((steward) => (
             <ProjectStewardRow

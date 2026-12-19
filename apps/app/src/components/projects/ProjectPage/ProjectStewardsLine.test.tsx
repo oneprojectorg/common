@@ -19,6 +19,7 @@ const steward = (name: string): ProjectSteward => ({
   id: `id-${name}`,
   name,
   slug: name.toLowerCase().replaceAll(' ', '-'),
+  bio: null,
   avatarImage: null,
 });
 
