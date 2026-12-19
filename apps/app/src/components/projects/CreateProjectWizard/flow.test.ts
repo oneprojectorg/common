@@ -104,7 +104,7 @@ describe('getCreateProjectValues', () => {
         website: ' https://example.org ',
       }),
     ).toEqual({
-      stewardProfileId: 'organization-1',
+      stewardProfileIds: ['organization-1'],
       name: 'Garden',
       description: undefined,
       website: 'https://example.org',

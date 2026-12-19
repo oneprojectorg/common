@@ -1,7 +1,7 @@
 import { type LocationData, createProjectInputSchema } from '@op/common/client';
 
 export interface CreateProjectValues {
-  stewardProfileId: string;
+  stewardProfileIds: string[];
   name: string;
   description?: string;
   website?: string;
@@ -121,7 +121,7 @@ export function getCreateProjectValues(
   const website = details.website.trim();
 
   return {
-    stewardProfileId: details.stewardProfileId,
+    stewardProfileIds: [details.stewardProfileId],
     name: details.name.trim(),
     description: description || undefined,
     website: website || undefined,

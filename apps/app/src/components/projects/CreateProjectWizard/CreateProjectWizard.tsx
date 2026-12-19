@@ -58,7 +58,14 @@ export function CreateProjectWizard({
     { stewardProfileId: defaultStewardProfileId },
     getInitialState,
   );
-  const { screen, source, details } = state;
+  const { screen, source } = state;
+  // The organizations can change while the wizard is open; a choice that is
+  // gone falls back to the default.
+  const details = stewards.some(
+    (steward) => steward.id === state.details.stewardProfileId,
+  )
+    ? state.details
+    : { ...state.details, stewardProfileId: defaultStewardProfileId };
   const [errors, setErrors] = useState<DetailsErrors>({});
   const step = stepOf(screen);
 

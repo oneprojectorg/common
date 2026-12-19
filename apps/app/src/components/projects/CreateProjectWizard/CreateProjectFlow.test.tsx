@@ -145,7 +145,7 @@ describe('CreateProjectFlow', () => {
       expect(replace).toHaveBeenCalledWith('/en/projects/community-garden'),
     );
     expect(create).toHaveBeenCalledWith({
-      stewardProfileId: 'garden-club-profile',
+      stewardProfileIds: ['garden-club-profile'],
       name: 'Community garden',
       description: undefined,
       website: undefined,
@@ -178,7 +178,9 @@ describe('CreateProjectFlow', () => {
 
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
-        expect.objectContaining({ stewardProfileId: 'tool-library-profile' }),
+        expect.objectContaining({
+          stewardProfileIds: ['tool-library-profile'],
+        }),
       ),
     );
   });
@@ -223,12 +225,56 @@ describe('CreateProjectFlow', () => {
 
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
-        expect.objectContaining({ stewardProfileId: 'tool-library-profile' }),
+        expect.objectContaining({
+          stewardProfileIds: ['tool-library-profile'],
+        }),
       ),
     );
     expect(posthogCapture).toHaveBeenCalledWith(
       'project_create_steward_changed',
       { steward_profile_id: 'tool-library-profile' },
+    );
+  });
+
+  it('falls back to the default organization when the chosen one is gone', async () => {
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+      organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
+    ];
+    create.mockResolvedValue(project);
+    const { rerender } = renderFlow();
+    await userEvent.click(screen.getByRole('radio', { name: /From scratch/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Community garden');
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Change the stewarding organization',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Tool Library' }),
+    );
+
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+    ];
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <CreateProjectFlow />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText('Garden Club')).toBeTruthy();
+    expect(screen.queryByText('Tool Library')).toBeNull();
+    await userEvent.click(createButton());
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stewardProfileIds: ['garden-club-profile'],
+        }),
+      ),
     );
   });
 
