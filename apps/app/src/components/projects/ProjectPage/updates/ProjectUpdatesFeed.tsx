@@ -20,9 +20,12 @@ import { ProjectUpdatePost } from './ProjectUpdatePost';
  */
 export const ProjectUpdatesFeedSuspense = ({
   profileId,
+  canModerate,
   createdAt,
 }: {
   profileId: string;
+  /** Whether the viewer may delete any update or reply. */
+  canModerate: boolean;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
 }) => {
@@ -78,6 +81,7 @@ export const ProjectUpdatesFeedSuspense = ({
                 user={user}
                 onLikeClick={handleLikeClick}
                 phase={phase}
+                canModerate={canModerate}
               />
             </li>
           ))}

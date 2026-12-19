@@ -30,7 +30,13 @@ vi.mock('@/utils/UserProvider', () => ({
       currentProfile: { id: 'viewer-profile', name: 'Ada' },
       isAnonymous: false,
     },
+    getPermissionsForProfile: () => ({ profile: { admin: false } }),
   }),
+}));
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 vi.mock('@/components/OrganizationAvatar', () => ({
@@ -39,17 +45,28 @@ vi.mock('@/components/OrganizationAvatar', () => ({
 
 const POST_ID = '00000000-0000-4000-8000-000000000001';
 
-const makeReply = ({ id, content }: { id: string; content: string }) => ({
+const makeReply = ({
+  id,
+  content,
+  profileId = `${id}-profile`,
+}: {
+  id: string;
+  content: string;
+  profileId?: string;
+}) => ({
   id,
   content,
   createdAt: new Date().toISOString(),
-  profile: { id: `${id}-profile`, name: `Author of ${id}` },
+  parentPostId: POST_ID,
+  profileId,
+  profile: { id: profileId, name: `Author of ${id}` },
 });
 
 const server = {
   replies: [] as Array<ReturnType<typeof makeReply>>,
   replyListRequests: 0,
   createdInputs: [] as unknown[],
+  deletedInputs: [] as unknown[],
   isCreateFailing: false,
 };
 
@@ -77,6 +94,11 @@ const serverLink: TRPCLink<AppRouter> =
           const reply = makeReply({ id: 'reply-new', content: 'Thank you!' });
           server.replies = [reply, ...server.replies];
           answer(reply);
+          return;
+        }
+        if (op.path === 'organization.deletePost') {
+          server.deletedInputs.push(op.input);
+          answer({ success: true });
           return;
         }
         if (op.path === 'posts.listProfilePosts') {
@@ -111,7 +133,7 @@ const makePost = (commentCount: number): Post => ({
   parentPost: null,
 });
 
-const renderReplies = (commentCount: number) => {
+const renderReplies = (commentCount: number, canModerate = false) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
@@ -121,7 +143,10 @@ const renderReplies = (commentCount: number) => {
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-          <ProjectUpdateReplies post={makePost(commentCount)} />
+          <ProjectUpdateReplies
+            post={makePost(commentCount)}
+            canModerate={canModerate}
+          />
         </NextIntlClientProvider>
       </QueryClientProvider>
     </trpc.Provider>,
@@ -137,6 +162,7 @@ describe('ProjectUpdateReplies', () => {
     ];
     server.replyListRequests = 0;
     server.createdInputs = [];
+    server.deletedInputs = [];
     server.isCreateFailing = false;
   });
 
@@ -242,5 +268,58 @@ describe('ProjectUpdateReplies', () => {
       ),
     );
     expect(field).toHaveProperty('value', 'Thank you!');
+  });
+
+  it("offers Delete on another person's reply to a viewer who may moderate, and removes the reply", async () => {
+    renderReplies(2, true);
+
+    await userEvent.click(screen.getByRole('button', { name: '2 replies' }));
+    await screen.findByText('Great news.');
+    const [firstMenu] = screen.getAllByRole('button', { name: 'Post options' });
+    if (!firstMenu) {
+      throw new Error('The reply has no menu');
+    }
+    await userEvent.click(firstMenu);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Delete' }),
+    );
+
+    await vi.waitFor(() =>
+      expect(server.deletedInputs).toEqual([{ id: 'reply-2' }]),
+    );
+    expect(screen.queryByText('Can I help on Saturday?')).toBeNull();
+  });
+
+  it("offers Delete only on the viewer's own reply to a viewer who may not moderate", async () => {
+    server.replies = [
+      makeReply({
+        id: 'reply-2',
+        content: 'Mine.',
+        profileId: 'viewer-profile',
+      }),
+      makeReply({ id: 'reply-1', content: 'Great news.' }),
+    ];
+    renderReplies(2);
+
+    await userEvent.click(screen.getByRole('button', { name: '2 replies' }));
+    await screen.findByText('Great news.');
+    const [ownMenu, otherMenu] = screen.getAllByRole('button', {
+      name: 'Post options',
+    });
+    if (!ownMenu || !otherMenu) {
+      throw new Error('A reply has no menu');
+    }
+
+    await userEvent.click(otherMenu);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Report' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(ownMenu);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Delete' }),
+    ).toBeTruthy();
   });
 });

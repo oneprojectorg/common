@@ -18,6 +18,7 @@ import { LuMessageCircle, LuReply } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { OrganizationAvatar } from '@/components/OrganizationAvatar';
+import { PostMenu } from '@/components/PostFeed';
 
 import { useProjectDates } from '../../projectDates';
 
@@ -25,7 +26,14 @@ import { useProjectDates } from '../../projectDates';
  * The foot of a project update: a toggle that opens the replies in place and a
  * Reply button that opens them with the reply field focused.
  */
-export const ProjectUpdateReplies = ({ post }: { post: Post }) => {
+export const ProjectUpdateReplies = ({
+  post,
+  canModerate,
+}: {
+  post: Post;
+  /** Whether the viewer may delete any reply. */
+  canModerate: boolean;
+}) => {
   const t = useTranslations('projects.updates');
   const { user } = useUser();
   const [isOpen, setIsOpen] = useState(false);
@@ -90,7 +98,10 @@ export const ProjectUpdateReplies = ({ post }: { post: Post }) => {
                   }}
                 >
                   <Suspense fallback={<RepliesSkeleton />}>
-                    <ReplyListSuspense postId={post.id} />
+                    <ReplyListSuspense
+                      postId={post.id}
+                      canModerate={canModerate}
+                    />
                   </Suspense>
                 </APIErrorBoundary>
               )}
@@ -105,11 +116,18 @@ export const ProjectUpdateReplies = ({ post }: { post: Post }) => {
   );
 };
 
-const ReplyListSuspense = ({ postId }: { postId: string }) => {
+const ReplyListSuspense = ({
+  postId,
+  canModerate,
+}: {
+  postId: string;
+  canModerate: boolean;
+}) => {
   const [replies] = trpc.posts.getPosts.useSuspenseQuery(
     createCommentsQueryKey(postId),
   );
   const { formatDate } = useProjectDates();
+  const { user } = useUser();
 
   return replies.items.map((reply) => (
     <div key={reply.id} className="flex gap-3">
@@ -133,6 +151,7 @@ const ReplyListSuspense = ({ postId }: { postId: string }) => {
           {reply.content}
         </p>
       </div>
+      <PostMenu post={reply} user={user} canModerate={canModerate} />
     </div>
   ));
 };

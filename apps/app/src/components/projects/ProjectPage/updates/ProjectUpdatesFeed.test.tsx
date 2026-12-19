@@ -113,6 +113,7 @@ const renderUpdates = (createdAt?: string) => {
           <ProjectUpdates
             profileId="project-profile"
             canPost={false}
+            canModerate={false}
             createdAt={createdAt}
           />
         </NextIntlClientProvider>

@@ -19,7 +19,11 @@ vi.mock('@/components/PostFeed', () => ({ PostFeedSkeleton: () => null }));
 const renderUpdates = (canPost: boolean) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <ProjectUpdates profileId="project-profile" canPost={canPost} />
+      <ProjectUpdates
+        profileId="project-profile"
+        canPost={canPost}
+        canModerate={false}
+      />
     </NextIntlClientProvider>,
   );
 

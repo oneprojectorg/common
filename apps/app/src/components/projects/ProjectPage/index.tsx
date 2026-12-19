@@ -178,6 +178,7 @@ const ProjectOverview = ({
         <ProjectUpdates
           profileId={project.profileId}
           canPost={canUpdate}
+          canModerate={project.access.admin}
           createdAt={createdAt}
         />
       </section>

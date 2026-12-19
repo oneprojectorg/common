@@ -307,14 +307,17 @@ const PostCommentButton = ({
   );
 };
 
-const PostMenu = ({
+export const PostMenu = ({
   organization,
   post,
   user,
+  canModerate = false,
 }: {
   organization?: Organization | null;
   post: Post;
   user?: CommonUser;
+  /** Shows Delete to a viewer who may moderate through a role the profile permissions do not show. Omit to decide from the author and those permissions. */
+  canModerate?: boolean;
 }) => {
   const t = useTranslations();
   const { getPermissionsForProfile } = useUser();
@@ -326,7 +329,8 @@ const PostMenu = ({
   const isProfileAdmin = post.rootProfileId
     ? getPermissionsForProfile(post.rootProfileId).profile.admin
     : false;
-  const canModerate =
+  const isDeleteShown =
+    canModerate ||
     post.profileId === user?.currentProfileId ||
     (organization && organization.profile.id === user?.currentProfileId) ||
     isProfileAdmin;
@@ -351,7 +355,7 @@ const PostMenu = ({
           }
         />
         <DropdownMenuContent side="bottom" align="end" className="min-w-28">
-          {canModerate ? <DeletePostMenuItem post={post} /> : null}
+          {isDeleteShown ? <DeletePostMenuItem post={post} /> : null}
           <DropdownMenuItem onClick={() => setIsReportOpen(true)}>
             {t('posts.reportAction')}
           </DropdownMenuItem>
@@ -461,6 +465,7 @@ export const PostItem = ({
   nameClassName,
   nameLinkClassName,
   linkPreviewVariant,
+  canModerate,
 }: {
   post: Post;
   organization: Organization | null;
@@ -489,6 +494,8 @@ export const PostItem = ({
   nameLinkClassName?: string;
   /** How a link in the post is previewed. Omit for the default preview. */
   linkPreviewVariant?: LinkPreviewVariant;
+  /** Shows Delete to a viewer who may moderate through a role the profile permissions do not show. Omit to decide from the author and those permissions. */
+  canModerate?: boolean;
 }) => {
   const { displayPost, handleLikeClick } = useOptimisticLike(post, onLikeClick);
 
@@ -538,7 +545,12 @@ export const PostItem = ({
               ) : null}
             </div>
           </div>
-          <PostMenu post={post} user={user} organization={organization} />
+          <PostMenu
+            post={post}
+            user={user}
+            organization={organization}
+            canModerate={canModerate}
+          />
         </FeedHeader>
         <FeedContent>
           <PostBody post={post} linkPreviewVariant={linkPreviewVariant} />

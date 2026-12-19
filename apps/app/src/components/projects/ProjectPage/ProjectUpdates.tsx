@@ -14,12 +14,15 @@ import { ProjectUpdatesFeedSuspense } from './updates/ProjectUpdatesFeed';
 export const ProjectUpdates = ({
   profileId,
   canPost,
+  canModerate,
   createdAt,
 }: {
   /** The project's profile, which the updates feed reads. */
   profileId: string;
   /** Whether the viewer can post an update. */
   canPost: boolean;
+  /** Whether the viewer may delete any update or reply. */
+  canModerate: boolean;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
 }) => (
@@ -42,6 +45,7 @@ export const ProjectUpdates = ({
           <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
             <ProjectUpdatesFeedSuspense
               profileId={profileId}
+              canModerate={canModerate}
               createdAt={createdAt}
             />
           </Suspense>

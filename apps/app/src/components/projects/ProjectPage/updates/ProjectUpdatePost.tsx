@@ -13,6 +13,7 @@ export const ProjectUpdatePost = ({
   onLikeClick,
   statusChange,
   phase,
+  canModerate,
 }: {
   post: Post;
   user?: CommonUser;
@@ -21,6 +22,8 @@ export const ProjectUpdatePost = ({
   statusChange?: ReactNode;
   /** The phase the project was in when the update did not change it. Omit for none. */
   phase?: string;
+  /** Whether the viewer may delete any update or reply. */
+  canModerate: boolean;
 }) => (
   <PostItem
     post={post}
@@ -47,6 +50,7 @@ export const ProjectUpdatePost = ({
       ) : undefined
     }
     linkPreviewVariant="card"
-    actions={<ProjectUpdateReplies post={post} />}
+    canModerate={canModerate}
+    actions={<ProjectUpdateReplies post={post} canModerate={canModerate} />}
   />
 );
