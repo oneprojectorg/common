@@ -49,6 +49,11 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
+vi.mock(
+  '@/components/projects/ProposalProjects/useProposalProjectActions',
+  () => ({ useProposalProjectActions: () => () => null }),
+);
+
 vi.mock('./BudgetDisplay', () => ({
   getAllocatedAmount: () => ({ amount: 500, currency: 'USD' }),
 }));

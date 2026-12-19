@@ -1,7 +1,10 @@
 'use client';
 
+import { getPublicUrl } from '@/utils';
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
+import type { Project } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -12,10 +15,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
+import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
 import { useFormatter } from 'next-intl';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, Suspense, useEffect, useRef } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
@@ -30,7 +34,11 @@ import { useNotBuiltYet } from '../notBuiltYet';
 import { PROJECTS_PATH, getProjectPath } from '../paths';
 import { CreateProjectWizard } from './CreateProjectWizard';
 import type { ProjectSteward } from './ProjectStewardsField';
-import type { CreateProjectValues, WizardScreen } from './flow';
+import type {
+  CreateProjectValues,
+  ProposalPrefill,
+  WizardScreen,
+} from './flow';
 import {
   getDefaultStewardOrganization,
   getStewardOrganizations,
@@ -42,9 +50,36 @@ import {
 import { uploadProjectCover } from './uploadProjectCover';
 
 const HTTP_STATUS_FORBIDDEN = 403;
+const HTTP_STATUS_CONFLICT = 409;
 
-export function CreateProjectFlow() {
+/** The selected proposal a project is made from. */
+export interface ProposalSource {
+  processInstanceId: string;
+  proposalId: string;
+}
+
+/** What the create sends; the cover and the asks follow once it exists. */
+type CreateProjectInput = Omit<
+  CreateProjectValues,
+  'coverFile' | 'askedStewardProfileIds'
+>;
+
+export function CreateProjectFlow({
+  proposalSource,
+}: {
+  /** Omit to start from scratch. */
+  proposalSource?: ProposalSource;
+}) {
+  if (proposalSource) {
+    return <CreateProjectFromProposalFlow source={proposalSource} />;
+  }
+
+  return <CreateProjectFromScratchFlow />;
+}
+
+function CreateProjectFromScratchFlow() {
   const { user } = useRequiredUser();
+  const utils = trpc.useUtils();
   const stewards = getStewardOrganizations(user);
   const defaultSteward = getDefaultStewardOrganization({
     stewards,
@@ -59,6 +94,60 @@ export function CreateProjectFlow() {
     <CreateProjectFlowForStewards
       stewards={stewards}
       defaultStewardProfileId={defaultSteward.id}
+      createProject={(input) => utils.client.projects.create.mutate(input)}
+    />
+  );
+}
+
+function CreateProjectFromProposalFlow({ source }: { source: ProposalSource }) {
+  return (
+    <APIErrorBoundary
+      fallbacks={{ default: () => <ProposalSourceUnavailable /> }}
+    >
+      <Suspense fallback={<Skeleton className="h-dvh w-full rounded-none" />}>
+        <CreateProjectFromProposalFlowSuspense source={source} />
+      </Suspense>
+    </APIErrorBoundary>
+  );
+}
+
+function CreateProjectFromProposalFlowSuspense({
+  source,
+}: {
+  source: ProposalSource;
+}) {
+  const t = useTranslations('projects.fromProposal');
+  const utils = trpc.useUtils();
+  const { processInstanceId, proposalId } = source;
+  const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
+    processInstanceId,
+    proposalIds: [proposalId],
+  });
+  const steward: ProjectSteward = {
+    id: prefill.steward.id,
+    name: prefill.steward.name,
+    avatarUrl: getPublicUrl(prefill.steward.avatarImage?.name),
+  };
+
+  return (
+    <CreateProjectFlowForStewards
+      stewards={[steward]}
+      defaultStewardProfileId={steward.id}
+      prefill={{
+        name: prefill.name,
+        description: prefill.description,
+        location: prefill.location ?? null,
+      }}
+      title={prefill.name}
+      processInstanceId={processInstanceId}
+      createdDescription={t('createdDescription')}
+      createProject={({ stewardProfileIds: _, ...input }) =>
+        utils.client.projects.createFromProposals.mutate({
+          ...input,
+          processInstanceId,
+          proposalIds: [proposalId],
+        })
+      }
     />
   );
 }
@@ -66,11 +155,26 @@ export function CreateProjectFlow() {
 function CreateProjectFlowForStewards({
   stewards,
   defaultStewardProfileId,
+  prefill,
+  title,
+  processInstanceId,
+  createdDescription,
+  createProject: createProjectRequest,
 }: {
   stewards: ProjectSteward[];
   defaultStewardProfileId: string;
+  /** The details of the selected proposal. Omit from scratch. */
+  prefill?: ProposalPrefill;
+  /** The top bar's title. Omit for "New project". */
+  title?: string;
+  /** The process of the selected proposal. Omit from scratch. */
+  processInstanceId?: string;
+  /** The toast line after the create. Omit for the from-scratch line. */
+  createdDescription?: string;
+  createProject: (input: CreateProjectInput) => Promise<Project>;
 }) {
   const tWizard = useTranslations('projects.createWizard');
+  const tProposal = useTranslations('projects.fromProposal');
   const format = useFormatter();
   const router = useRouter();
   const showNotBuiltYet = useNotBuiltYet();
@@ -86,8 +190,11 @@ function CreateProjectFlowForStewards({
     }
 
     hasStarted.current = true;
-    trackProjectCreateStarted();
-  }, []);
+    trackProjectCreateStarted({
+      source: prefill ? 'proposal' : 'scratch',
+      processInstanceId,
+    });
+  }, [prefill, processInstanceId]);
 
   const createProject = useMutation({
     mutationFn: async ({
@@ -97,7 +204,7 @@ function CreateProjectFlowForStewards({
     }: CreateProjectValues) => {
       // Creating needs the create bits in each steward, so the other
       // organizations are asked once the project exists.
-      const project = await utils.client.projects.create.mutate(input);
+      const project = await createProjectRequest(input);
       const [asked, isCoverSaved] = await Promise.all([
         askStewards({ projectId: project.id, askedStewardProfileIds }),
         saveCover({ profileId: project.profileId, coverFile }),
@@ -114,6 +221,8 @@ function CreateProjectFlowForStewards({
       let description: ReactNode;
       if (!isCoverSaved) {
         description = tWizard('coverNotSavedDescription');
+      } else if (createdDescription) {
+        description = createdDescription;
       } else if (steward) {
         description = tWizard.rich('createdDescription', {
           steward: steward.name,
@@ -220,13 +329,21 @@ function CreateProjectFlowForStewards({
     createProject.mutate(values, {
       onError: (error) => {
         isSubmitting.current = false;
-        toast.error(
-          getHttpStatus(error) === HTTP_STATUS_FORBIDDEN
-            ? tWizard('createForbiddenError')
-            : tWizard('createError'),
-        );
+        toast.error(getCreateErrorMessage(getHttpStatus(error)));
       },
     });
+  };
+
+  const getCreateErrorMessage = (status: number | undefined) => {
+    if (status === HTTP_STATUS_FORBIDDEN) {
+      return tWizard('createForbiddenError');
+    }
+
+    if (status === HTTP_STATUS_CONFLICT) {
+      return tProposal('alreadyProjectError');
+    }
+
+    return tWizard('createError');
   };
 
   const exit = (screen: WizardScreen) => {
@@ -244,6 +361,8 @@ function CreateProjectFlowForStewards({
     <CreateProjectWizard
       stewards={stewards}
       defaultStewardProfileId={defaultStewardProfileId}
+      prefill={prefill}
+      title={title}
       onSubmit={submit}
       onExit={exit}
       onNotBuilt={showNotBuiltYet}
@@ -272,6 +391,33 @@ function NoStewardOrganization() {
             onClick={() => router.push(takeWizardOrigin() ?? PROJECTS_PATH)}
           >
             {t('noStewardExitAction')}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    </div>
+  );
+}
+
+function ProposalSourceUnavailable() {
+  const t = useTranslations('projects.fromProposal');
+  const router = useRouter();
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-muted px-4">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuFolder aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle render={<h1 />}>{t('unavailableTitle')}</EmptyTitle>
+          <EmptyDescription>{t('unavailableDescription')}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            variant="outline"
+            onClick={() => router.push(takeWizardOrigin() ?? PROJECTS_PATH)}
+          >
+            {t('unavailableExitAction')}
           </Button>
         </EmptyContent>
       </Empty>

@@ -31,5 +31,7 @@ export const editableProject: ProjectWithAccess = {
   previousPhase: null,
   archive: null,
   answerableStewardProfileIds: [],
+  process: null,
+  proposals: [],
   access: { update: true, delete: true, admin: true },
 };

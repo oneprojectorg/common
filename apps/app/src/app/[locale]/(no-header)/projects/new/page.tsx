@@ -4,6 +4,7 @@ import { getTranslations } from '@/lib/i18n';
 
 import { CreateProjectFlow } from '@/components/projects/CreateProjectWizard/CreateProjectFlow';
 import { assertProjectsEnabled } from '@/components/projects/assertProjectsEnabled';
+import { PROPOSAL_SOURCE_PARAMS } from '@/components/projects/paths';
 
 export async function generateMetadata({
   params,
@@ -21,6 +22,24 @@ export async function generateMetadata({
   return { title: t('newProjectTitle') };
 }
 
-const NewProjectPage = () => <CreateProjectFlow />;
+const NewProjectPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) => {
+  const params = await searchParams;
+  const processInstanceId = params[PROPOSAL_SOURCE_PARAMS.processInstanceId];
+  const proposalId = params[PROPOSAL_SOURCE_PARAMS.proposalId];
+
+  return (
+    <CreateProjectFlow
+      proposalSource={
+        typeof processInstanceId === 'string' && typeof proposalId === 'string'
+          ? { processInstanceId, proposalId }
+          : undefined
+      }
+    />
+  );
+};
 
 export default NewProjectPage;

@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "A további előzmények nem töltődtek be.",
       "historyLoadedCount": "{count, plural, one {# esemény látható} other {# esemény látható}}",
       "followerViewerBadge": "Te",
-      "phaseArchivedHere": "Itt archiválva"
+      "phaseArchivedHere": "Itt archiválva",
+      "historyTurnedIntoProjectTitle": "Projektté alakította: <profile>{name}</profile>",
+      "historyTurnedIntoProjectNoActor": "Projektté alakítva",
+      "historyProposalInProcess": "<proposal></proposal> – <process></process>"
     },
     "createWizard": {
       "newProjectTitle": "Új projekt",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "Frissítés közzététele helyettük",
       "changeStewardsAction": "Gondozók módosítása",
       "emptyDescription": "Válasszon javaslatokat a(z) {tab} lapon, és hozzon létre belőlük projekteket. Itt jelennek meg az állapotukkal, az utolsó frissítéssel és a következő esedékes frissítéssel."
+    },
+    "fromProposal": {
+      "createProjectAction": "Projekt létrehozása",
+      "openProjectAction": "Projekt megnyitása",
+      "openProjectLabel": "Projekt megnyitása: {name}",
+      "detailsDescription": "Minden lent a javaslatból származik. Hozd létre így, vagy módosítsd, amit szeretnél.",
+      "locationHint": "A javaslatból, ahol beküldték. Megjelenik a projekt oldalán és a projektek térképén.",
+      "createdDescription": "Megőrzi a javaslat előzményeit.",
+      "alreadyProjectError": "Ez a javaslat már projekt.",
+      "unavailableTitle": "Ebből a javaslatból nem lehet projekt",
+      "unavailableDescription": "Csak egy általad vezetett folyamat kiválasztott javaslatából lehet projekt, és csak egyszer.",
+      "unavailableExitAction": "Vissza"
     }
   }
 }

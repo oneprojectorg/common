@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "More history did not load.",
       "historyLoadedCount": "{count, plural, one {# event shown} other {# events shown}}",
       "followerViewerBadge": "You",
-      "phaseArchivedHere": "Archived here"
+      "phaseArchivedHere": "Archived here",
+      "historyTurnedIntoProjectTitle": "Turned into a project by <profile>{name}</profile>",
+      "historyTurnedIntoProjectNoActor": "Turned into a project",
+      "historyProposalInProcess": "<proposal></proposal> in <process></process>"
     },
     "createWizard": {
       "newProjectTitle": "New project",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "Post an update for them",
       "changeStewardsAction": "Change stewards",
       "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due."
+    },
+    "fromProposal": {
+      "createProjectAction": "Create project",
+      "openProjectAction": "Open project",
+      "openProjectLabel": "Open project: {name}",
+      "detailsDescription": "Everything below comes from the proposal. Create it as it stands, or change what you want.",
+      "locationHint": "From the proposal, where it was submitted. Shown on the project page and the map of projects.",
+      "createdDescription": "It keeps its proposal history.",
+      "alreadyProjectError": "This proposal is already a project.",
+      "unavailableTitle": "This proposal cannot become a project",
+      "unavailableDescription": "Only a selected proposal of a process you run can become a project, and only once.",
+      "unavailableExitAction": "Go back"
     }
   }
 }

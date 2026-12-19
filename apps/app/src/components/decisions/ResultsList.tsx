@@ -16,6 +16,8 @@ import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useProposalProjectActions } from '@/components/projects/ProposalProjects/useProposalProjectActions';
+
 import { getAllocatedAmount } from './BudgetDisplay';
 import { ProposalCardView } from './ProposalCard';
 import { ProposalListSection } from './ProposalListSection';
@@ -52,6 +54,10 @@ export const ResultsList = ({
   ]);
 
   const { items: proposals, total } = instanceResults;
+  const getProjectAction = useProposalProjectActions({
+    instanceId,
+    proposalIds: proposals.map(({ id }) => id),
+  });
 
   if (!proposals || proposals.length === 0) {
     return <NoProposalsFound />;
@@ -112,6 +118,7 @@ export const ResultsList = ({
                 showDescription={display === 'full'}
                 // The badge carries the votes, so the award takes the footer.
                 status={awardedBadge}
+                actions={getProjectAction(proposal.id)}
               />
             );
           }
@@ -129,6 +136,7 @@ export const ResultsList = ({
               showDescription={display === 'full'}
               totalVotes={votes}
               awardedLabel={awardedBadge}
+              actions={getProjectAction(proposal.id)}
             />
           );
         })}

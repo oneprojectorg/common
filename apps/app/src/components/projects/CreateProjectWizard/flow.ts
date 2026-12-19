@@ -51,17 +51,28 @@ export interface DetailsErrors {
   website?: 'websiteInvalid';
 }
 
-/** From scratch is two steps; the proposal path is not built yet. */
-export const TOTAL_STEPS = 2;
+/** The details a project made from a proposal starts with. */
+export type ProposalPrefill = Pick<
+  ProjectDetails,
+  'name' | 'description' | 'location'
+>;
 
+/** From scratch is two steps; from a selected proposal, the details alone. */
+export function getTotalSteps(source: ProjectSource | null): number {
+  return source === 'proposal' ? 1 : 2;
+}
+
+/** With `prefill`, the wizard opens on the details of a selected proposal. */
 export function getInitialState({
   stewardProfileId,
+  prefill,
 }: {
   stewardProfileId: string;
+  prefill?: ProposalPrefill;
 }): WizardState {
   return {
-    screen: 'source',
-    source: null,
+    screen: prefill ? 'details' : 'source',
+    source: prefill ? 'proposal' : null,
     details: {
       stewardProfileIds: [stewardProfileId],
       askedStewards: [],
@@ -70,6 +81,7 @@ export function getInitialState({
       website: '',
       location: null,
       cover: null,
+      ...prefill,
     },
   };
 }
@@ -95,12 +107,16 @@ export function wizardReducer(
   }
 }
 
-export function stepOf(screen: WizardScreen): number {
-  return screen === 'source' ? 1 : 2;
+export function stepOf({ screen, source }: WizardState): number {
+  if (screen === 'details' && source !== 'proposal') {
+    return 2;
+  }
+
+  return 1;
 }
 
-export function progressPercent(screen: WizardScreen): number {
-  return Math.round((stepOf(screen) / TOTAL_STEPS) * 100);
+export function progressPercent(state: WizardState): number {
+  return Math.round((stepOf(state) / getTotalSteps(state.source)) * 100);
 }
 
 /**

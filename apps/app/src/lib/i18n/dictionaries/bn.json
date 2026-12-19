@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "আরও ইতিহাস লোড হয়নি।",
       "historyLoadedCount": "{count, plural, one {#টি ঘটনা দেখানো হচ্ছে} other {#টি ঘটনা দেখানো হচ্ছে}}",
       "followerViewerBadge": "আপনি",
-      "phaseArchivedHere": "এখানে আর্কাইভ করা হয়েছে"
+      "phaseArchivedHere": "এখানে আর্কাইভ করা হয়েছে",
+      "historyTurnedIntoProjectTitle": "<profile>{name}</profile> এটিকে প্রকল্পে পরিণত করেছে",
+      "historyTurnedIntoProjectNoActor": "প্রকল্পে পরিণত হয়েছে",
+      "historyProposalInProcess": "<process></process>-এ <proposal></proposal>"
     },
     "createWizard": {
       "newProjectTitle": "নতুন প্রকল্প",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "তাদের হয়ে একটি হালনাগাদ পোস্ট করুন",
       "changeStewardsAction": "তত্ত্বাবধায়ক পরিবর্তন করুন",
       "emptyDescription": "{tab} ট্যাবে প্রস্তাব বেছে নিন এবং সেগুলো থেকে প্রকল্প তৈরি করুন। সেগুলো এখানে তাদের অবস্থা, সর্বশেষ হালনাগাদ এবং পরবর্তী হালনাগাদের তারিখসহ দেখা যাবে।"
+    },
+    "fromProposal": {
+      "createProjectAction": "প্রকল্প তৈরি করুন",
+      "openProjectAction": "প্রকল্প খুলুন",
+      "openProjectLabel": "প্রকল্প খুলুন: {name}",
+      "detailsDescription": "নিচের সবকিছু প্রস্তাব থেকে এসেছে। যেমন আছে তেমনই তৈরি করুন, অথবা যা চান বদলান।",
+      "locationHint": "প্রস্তাব থেকে, যেখানে এটি জমা দেওয়া হয়েছিল। প্রকল্পের পাতায় ও প্রকল্পের মানচিত্রে দেখানো হয়।",
+      "createdDescription": "এটি প্রস্তাবের ইতিহাস রাখে।",
+      "alreadyProjectError": "এই প্রস্তাবটি ইতিমধ্যে একটি প্রকল্প।",
+      "unavailableTitle": "এই প্রস্তাবটি প্রকল্প হতে পারে না",
+      "unavailableDescription": "আপনার চালানো প্রক্রিয়ার একটি নির্বাচিত প্রস্তাবই কেবল প্রকল্প হতে পারে, এবং কেবল একবার।",
+      "unavailableExitAction": "ফিরে যান"
     }
   }
 }

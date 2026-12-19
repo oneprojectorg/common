@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "لم يتم تحميل المزيد من السجل.",
       "historyLoadedCount": "{count, plural, zero {لا أحداث معروضة} one {حدث واحد معروض} two {حدثان معروضان} few {# أحداث معروضة} many {# حدثًا معروضًا} other {# حدث معروض}}",
       "followerViewerBadge": "أنت",
-      "phaseArchivedHere": "أُرشف هنا"
+      "phaseArchivedHere": "أُرشف هنا",
+      "historyTurnedIntoProjectTitle": "حوّله إلى مشروع <profile>{name}</profile>",
+      "historyTurnedIntoProjectNoActor": "تحوّل إلى مشروع",
+      "historyProposalInProcess": "<proposal></proposal> في <process></process>"
     },
     "createWizard": {
       "newProjectTitle": "مشروع جديد",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "نشر تحديث نيابةً عنهم",
       "changeStewardsAction": "تغيير المشرفين",
       "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق."
+    },
+    "fromProposal": {
+      "createProjectAction": "إنشاء مشروع",
+      "openProjectAction": "فتح المشروع",
+      "openProjectLabel": "فتح المشروع: {name}",
+      "detailsDescription": "كل ما يلي مأخوذ من المقترح. أنشئه كما هو أو غيّر ما تريد.",
+      "locationHint": "من المقترح، حيث قُدِّم. يظهر في صفحة المشروع وعلى خريطة المشاريع.",
+      "createdDescription": "يحتفظ بسجل مقترحه.",
+      "alreadyProjectError": "هذا المقترح مشروع بالفعل.",
+      "unavailableTitle": "لا يمكن أن يصبح هذا المقترح مشروعًا",
+      "unavailableDescription": "لا يصبح مشروعًا إلا مقترح مختار من عملية تديرها، ومرة واحدة فقط.",
+      "unavailableExitAction": "رجوع"
     }
   }
 }

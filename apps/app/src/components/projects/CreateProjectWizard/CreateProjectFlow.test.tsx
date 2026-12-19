@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@/lib/i18n/dictionaries/en.json';
@@ -13,6 +14,8 @@ import { CreateProjectFlow } from './CreateProjectFlow';
 
 const {
   create,
+  createFromProposals,
+  prefill,
   addStewards,
   searchable,
   uploadProjectCover,
@@ -24,6 +27,13 @@ const {
   account,
 } = vi.hoisted(() => ({
   create: vi.fn(),
+  createFromProposals: vi.fn(),
+  prefill: {
+    name: 'Safer crossing',
+    description: 'Paint the crossing by the school.',
+    location: { lat: 1, lng: 2, address: 'School Street' },
+    steward: { id: 'city-profile', name: 'City Office', avatarImage: null },
+  },
   addStewards: vi.fn(),
   searchable: [] as Array<{ id: string; name: string }>,
   uploadProjectCover: vi.fn(),
@@ -54,10 +64,14 @@ vi.mock('@op/api/client', () => ({
       client: {
         projects: {
           create: { mutate: create },
+          createFromProposals: { mutate: createFromProposals },
           addStewards: { mutate: addStewards },
         },
       },
     }),
+    projects: {
+      getProposalPrefill: { useSuspenseQuery: () => [prefill] },
+    },
     profile: {
       search: {
         useQuery: ({ q }: { q: string }) => ({
@@ -128,11 +142,11 @@ const project = {
   stewards: [{ id: 'garden-club-profile', name: 'Garden Club' }],
 };
 
-const renderFlow = () =>
+const renderFlow = (props: ComponentProps<typeof CreateProjectFlow> = {}) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" messages={en}>
-        <CreateProjectFlow />
+        <CreateProjectFlow {...props} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
@@ -212,6 +226,53 @@ describe('CreateProjectFlow', () => {
     expect(screen.getByTestId('description').textContent).toBe(
       'Stewarded by Garden Club. The page says it did not come from a decision process.',
     );
+  });
+
+  it('opens on the prefilled details of a selected proposal and makes the project from it', async () => {
+    createFromProposals.mockResolvedValue(project);
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
+      'Safer crossing',
+    );
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('Description').value,
+    ).toBe('Paint the crossing by the school.');
+    expect(
+      screen.getByText(
+        'Everything below comes from the proposal. Create it as it stands, or change what you want.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('City Office')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(posthogCapture).toHaveBeenCalledWith('project_create_started', {
+      source: 'proposal',
+      process_instance_id: 'instance-1',
+    });
+
+    await userEvent.clear(screen.getByLabelText('Name'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Crossing');
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith({
+        processInstanceId: 'instance-1',
+        proposalIds: ['proposal-1'],
+        name: 'Crossing',
+        description: 'Paint the crossing by the school.',
+        website: undefined,
+        location: { lat: 1, lng: 2, address: 'School Street' },
+      }),
+    );
+    expect(create).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Project created', {
+      description: 'It keeps its proposal history.',
+    });
   });
 
   it('stewards the project with the current profile when it is an organization', async () => {

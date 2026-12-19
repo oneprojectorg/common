@@ -23,12 +23,13 @@ import { SourceStep } from './SourceStep';
 import {
   type CreateProjectValues,
   type DetailsErrors,
-  TOTAL_STEPS,
+  type ProposalPrefill,
   type WizardScreen,
   getAvailableStewardProfileIds,
   getCreateProjectValues,
   getDetailsErrors,
   getInitialState,
+  getTotalSteps,
   isNameMissing,
   progressPercent,
   stepOf,
@@ -38,6 +39,8 @@ import {
 export function CreateProjectWizard({
   stewards,
   defaultStewardProfileId,
+  prefill,
+  title,
   onSubmit,
   onExit,
   onNotBuilt,
@@ -46,6 +49,10 @@ export function CreateProjectWizard({
   /** The organizations the person may create a project in. */
   stewards: ProjectSteward[];
   defaultStewardProfileId: string;
+  /** The details of the selected proposal the project is made from. Omit to start from scratch. */
+  prefill?: ProposalPrefill;
+  /** The top bar's title. Omit for "New project". */
+  title?: string;
   onSubmit: (values: CreateProjectValues) => void;
   onExit: (screen: WizardScreen) => void;
   /** Called by the parts of the flow that have no backend yet. */
@@ -56,7 +63,7 @@ export function CreateProjectWizard({
   const tShared = useTranslations();
   const [state, dispatch] = useReducer(
     wizardReducer,
-    { stewardProfileId: defaultStewardProfileId },
+    { stewardProfileId: defaultStewardProfileId, prefill },
     getInitialState,
   );
   const { screen, source } = state;
@@ -71,7 +78,8 @@ export function CreateProjectWizard({
     }),
   };
   const [errors, setErrors] = useState<DetailsErrors>({});
-  const step = stepOf(screen);
+  const step = stepOf(state);
+  const totalSteps = getTotalSteps(source);
 
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const wasSubmitting = useRef(isSubmitting);
@@ -198,6 +206,7 @@ export function CreateProjectWizard({
     body = (
       <DetailsStep
         details={details}
+        source={source}
         errors={errors}
         stewards={stewards}
         onEdit={(patch) => {
@@ -248,17 +257,17 @@ export function CreateProjectWizard({
   return (
     <div className="flex h-dvh animate-in flex-col bg-muted fade-in slide-in-from-bottom-3 motion-reduce:animate-none">
       <Progress
-        value={progressPercent(screen)}
+        value={progressPercent(state)}
         aria-label={t('newProjectTitle')}
         getAriaValueText={() =>
-          t('stepProgress', { current: step, total: TOTAL_STEPS })
+          t('stepProgress', { current: step, total: totalSteps })
         }
         className="shrink-0 **:data-[slot=progress-indicator]:rounded-none *:data-[slot=progress-track]:h-1 *:data-[slot=progress-track]:rounded-none *:data-[slot=progress-track]:bg-accent-border"
       />
 
       <div className="grid h-15 shrink-0 grid-cols-3 items-center gap-4 border-b bg-background px-4 md:px-8">
         <div>
-          {isLastStep ? (
+          {isLastStep && source !== 'proposal' ? (
             <Button
               variant="link"
               disabled={isSubmitting}
@@ -269,8 +278,11 @@ export function CreateProjectWizard({
             </Button>
           ) : null}
         </div>
-        <span className="truncate text-center font-serif text-label font-normal">
-          {t('newProjectTitle')}
+        <span
+          dir="auto"
+          className="truncate text-center font-serif text-label font-normal"
+        >
+          {title ?? t('newProjectTitle')}
         </span>
         <div className="flex justify-end">
           <Button

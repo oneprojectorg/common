@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "Taariikh dheeraad ah ma soo dhicin.",
       "historyLoadedCount": "{count, plural, one {# dhacdo ayaa la muujiyay} other {# dhacdo ayaa la muujiyay}}",
       "followerViewerBadge": "Adiga",
-      "phaseArchivedHere": "Halkan lagu kaydiyey"
+      "phaseArchivedHere": "Halkan lagu kaydiyey",
+      "historyTurnedIntoProjectTitle": "Waxaa mashruuc u beddelay <profile>{name}</profile>",
+      "historyTurnedIntoProjectNoActor": "Waxaa loo beddelay mashruuc",
+      "historyProposalInProcess": "<proposal></proposal> ee <process></process>"
     },
     "createWizard": {
       "newProjectTitle": "Mashruuc cusub",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "U dhig cusboonaysiin iyaga dartood",
       "changeStewardsAction": "Beddel maamulayaasha",
       "emptyDescription": "Ka dooro soo jeedinno tab-ka {tab} oo ka samee mashaariic. Halkan ayay ka muuqdaan iyagoo wata xaaladdooda, cusboonaysiintii u dambeysay iyo cusboonaysiinta xigta ee la filayo."
+    },
+    "fromProposal": {
+      "createProjectAction": "Samee mashruuc",
+      "openProjectAction": "Fur mashruuca",
+      "openProjectLabel": "Fur mashruuca: {name}",
+      "detailsDescription": "Wax kasta oo hoose waxay ka yimaadeen soo jeedinta. U samee sida uu yahay, ama beddel waxaad rabto.",
+      "locationHint": "Laga soo qaaday soo jeedinta, halka laga soo gudbiyay. Waxaa lagu muujiyaa bogga mashruuca iyo khariidadda mashaariicda.",
+      "createdDescription": "Wuxuu hayaa taariikhda soo jeedintiisa.",
+      "alreadyProjectError": "Soo jeedintan horey ayay mashruuc u noqotay.",
+      "unavailableTitle": "Soo jeedintan mashruuc ma noqon karto",
+      "unavailableDescription": "Kaliya soo jeedin la doortay oo ka tirsan hannaan aad maamusho ayaa mashruuc noqon karta, hal mar oo keliya.",
+      "unavailableExitAction": "Dib u noqo"
     }
   }
 }

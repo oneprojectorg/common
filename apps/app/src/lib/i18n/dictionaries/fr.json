@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "La suite de l’historique ne s’est pas chargée.",
       "historyLoadedCount": "{count, plural, one {# événement affiché} other {# événements affichés}}",
       "followerViewerBadge": "Vous",
-      "phaseArchivedHere": "Archivé ici"
+      "phaseArchivedHere": "Archivé ici",
+      "historyTurnedIntoProjectTitle": "Transformé en projet par <profile>{name}</profile>",
+      "historyTurnedIntoProjectNoActor": "Transformé en projet",
+      "historyProposalInProcess": "<proposal></proposal> dans <process></process>"
     },
     "createWizard": {
       "newProjectTitle": "Nouveau projet",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "Publier une mise à jour pour eux",
       "changeStewardsAction": "Modifier les porteurs",
       "emptyDescription": "Choisissez des propositions dans l’onglet {tab} et créez-en des projets. Ils apparaissent ici avec leur statut, leur dernière mise à jour et la prochaine mise à jour attendue."
+    },
+    "fromProposal": {
+      "createProjectAction": "Créer le projet",
+      "openProjectAction": "Ouvrir le projet",
+      "openProjectLabel": "Ouvrir le projet : {name}",
+      "detailsDescription": "Tout ce qui suit vient de la proposition. Créez-le tel quel ou modifiez ce que vous voulez.",
+      "locationHint": "De la proposition, là où elle a été soumise. Affiché sur la page du projet et sur la carte des projets.",
+      "createdDescription": "Il garde l’historique de sa proposition.",
+      "alreadyProjectError": "Cette proposition est déjà un projet.",
+      "unavailableTitle": "Cette proposition ne peut pas devenir un projet",
+      "unavailableDescription": "Seule une proposition sélectionnée d’un processus que vous gérez peut devenir un projet, et une seule fois.",
+      "unavailableExitAction": "Retour"
     }
   }
 }

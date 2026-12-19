@@ -2877,7 +2877,10 @@
       "historyLoadMoreError": "No se cargó más historial.",
       "historyLoadedCount": "{count, plural, one {# evento mostrado} other {# eventos mostrados}}",
       "followerViewerBadge": "Tú",
-      "phaseArchivedHere": "Archivado aquí"
+      "phaseArchivedHere": "Archivado aquí",
+      "historyTurnedIntoProjectTitle": "Convertido en proyecto por <profile>{name}</profile>",
+      "historyTurnedIntoProjectNoActor": "Convertido en proyecto",
+      "historyProposalInProcess": "<proposal></proposal> en <process></process>"
     },
     "createWizard": {
       "newProjectTitle": "Nuevo proyecto",
@@ -3067,6 +3070,18 @@
       "postUpdateForStewardsAction": "Publicar una actualización por ellos",
       "changeStewardsAction": "Cambiar gestores",
       "emptyDescription": "Elige propuestas en la pestaña {tab} y crea proyectos a partir de ellas. Aparecen aquí con su estado, su última actualización y la próxima actualización prevista."
+    },
+    "fromProposal": {
+      "createProjectAction": "Crear proyecto",
+      "openProjectAction": "Abrir proyecto",
+      "openProjectLabel": "Abrir proyecto: {name}",
+      "detailsDescription": "Todo lo que sigue viene de la propuesta. Créalo tal como está o cambia lo que quieras.",
+      "locationHint": "De la propuesta, donde se presentó. Se muestra en la página del proyecto y en el mapa de proyectos.",
+      "createdDescription": "Conserva el historial de su propuesta.",
+      "alreadyProjectError": "Esta propuesta ya es un proyecto.",
+      "unavailableTitle": "Esta propuesta no puede convertirse en un proyecto",
+      "unavailableDescription": "Solo una propuesta seleccionada de un proceso que diriges puede convertirse en un proyecto, y solo una vez.",
+      "unavailableExitAction": "Volver"
     }
   }
 }

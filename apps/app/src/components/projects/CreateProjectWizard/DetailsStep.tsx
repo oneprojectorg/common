@@ -28,7 +28,7 @@ import {
 } from './ProjectStewardsField';
 import { ProjectUpdateCadenceField } from './ProjectUpdateCadenceField';
 import { ProjectVisibilityField } from './ProjectVisibilityField';
-import type { DetailsErrors, ProjectDetails } from './flow';
+import type { DetailsErrors, ProjectDetails, ProjectSource } from './flow';
 import {
   trackProjectCreateStewardAdded,
   trackProjectCreateStewardRemoved,
@@ -45,6 +45,7 @@ const DEFAULT_CADENCE_MONTHS = 3;
 
 export function DetailsStep({
   details,
+  source,
   errors,
   stewards,
   onEdit,
@@ -52,6 +53,8 @@ export function DetailsStep({
   disabled,
 }: {
   details: ProjectDetails;
+  /** Where the project comes from; a selected proposal fills the details. */
+  source: ProjectSource | null;
   errors: DetailsErrors;
   stewards: ProjectSteward[];
   onEdit: (patch: Partial<ProjectDetails>) => void;
@@ -60,12 +63,18 @@ export function DetailsStep({
   disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
+  const tProposal = useTranslations('projects.fromProposal');
+  const isFromProposal = source === 'proposal';
 
   return (
     <div className="flex flex-col gap-6">
       <StepHeading
         title={t('detailsHeading')}
-        description={t('detailsDescription')}
+        description={
+          isFromProposal
+            ? tProposal('detailsDescription')
+            : t('detailsDescription')
+        }
         align="start"
       />
 
@@ -146,7 +155,9 @@ export function DetailsStep({
             disabled={disabled}
           />
           <FieldDescription id={LOCATION_HINT_ID}>
-            {t('locationHint')}
+            {isFromProposal && details.location
+              ? tProposal('locationHint')
+              : t('locationHint')}
           </FieldDescription>
         </div>
       </DetailsGroup>

@@ -1,6 +1,10 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import { EntityType, type ProjectHistoryEvent } from '@op/api/encoders';
+import {
+  EntityType,
+  type ProjectHistoryEvent,
+  type ProjectWithAccess,
+} from '@op/api/encoders';
 import { nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
@@ -16,6 +20,8 @@ import {
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { decisionProposalHref } from '@/components/decisions/proposalHrefs';
+
 import { ProjectInlineStatus } from '../ProjectInlineStatus';
 import { useProjectDates } from '../projectDates';
 import {
@@ -27,14 +33,23 @@ import { getProjectHistoryInput } from './projectPageSections';
 
 type HistoryProfile = NonNullable<ProjectHistoryEvent['profile']>;
 
+/** The process and the proposals a project was made from. */
+export type ProjectOrigin = {
+  process: NonNullable<ProjectWithAccess['process']>;
+  proposals: ProjectWithAccess['proposals'];
+};
+
 /** The History section: what happened to the project, newest first. */
 export const ProjectHistoryCard = ({
   projectId,
   isFromScratch,
+  origin,
 }: {
   projectId: string;
   /** A project made from scratch says so on its created row. */
   isFromScratch: boolean;
+  /** Links the created row to the proposals. Omit for none. */
+  origin?: ProjectOrigin;
 }) => {
   const t = useTranslations('projects.page');
 
@@ -53,6 +68,7 @@ export const ProjectHistoryCard = ({
           <ProjectHistoryCardSuspense
             projectId={projectId}
             isFromScratch={isFromScratch}
+            origin={origin}
           />
         </Suspense>
       </APIErrorBoundary>
@@ -63,9 +79,11 @@ export const ProjectHistoryCard = ({
 const ProjectHistoryCardSuspense = ({
   projectId,
   isFromScratch,
+  origin,
 }: {
   projectId: string;
   isFromScratch: boolean;
+  origin?: ProjectOrigin;
 }) => {
   const t = useTranslations('projects.page');
   const tRoot = useTranslations();
@@ -94,6 +112,7 @@ const ProjectHistoryCardSuspense = ({
             key={event.id}
             event={event}
             isFromScratch={isFromScratch}
+            origin={origin}
           />
         ))}
       </ProjectSideRowsCard>
@@ -131,9 +150,11 @@ const ProjectHistoryCardSuspense = ({
 const ProjectHistoryRow = ({
   event,
   isFromScratch,
+  origin,
 }: {
   event: ProjectHistoryEvent;
   isFromScratch: boolean;
+  origin?: ProjectOrigin;
 }) => {
   const t = useTranslations('projects.page');
   const { formatDate } = useProjectDates();
@@ -147,8 +168,11 @@ const ProjectHistoryRow = ({
   return (
     <ProjectSideRow className="flex flex-col gap-1">
       <p className="text-base">
-        <ProjectHistoryTitle event={event} />
+        <ProjectHistoryTitle event={event} isFromProposals={Boolean(origin)} />
       </p>
+      {event.type === 'created' && origin ? (
+        <ProjectOriginLinks origin={origin} />
+      ) : null}
       {event.type === 'archived' && event.note ? (
         <p
           dir="auto"
@@ -165,7 +189,13 @@ const ProjectHistoryRow = ({
   );
 };
 
-const ProjectHistoryTitle = ({ event }: { event: ProjectHistoryEvent }) => {
+const ProjectHistoryTitle = ({
+  event,
+  isFromProposals,
+}: {
+  event: ProjectHistoryEvent;
+  isFromProposals: boolean;
+}) => {
   const t = useTranslations('projects.page');
   const { profile, status } = event;
   const profileLink = (chunks: ReactNode) =>
@@ -178,6 +208,15 @@ const ProjectHistoryTitle = ({ event }: { event: ProjectHistoryEvent }) => {
 
   switch (event.type) {
     case 'created':
+      if (isFromProposals) {
+        return profile
+          ? t.rich('historyTurnedIntoProjectTitle', {
+              name,
+              profile: profileLink,
+            })
+          : t('historyTurnedIntoProjectNoActor');
+      }
+
       return profile
         ? t.rich('historyCreatedByTitle', { name, profile: profileLink })
         : t('historyCreatedTitle');
@@ -227,6 +266,49 @@ const ProjectHistoryProfileLink = ({
     <bdi>{children}</bdi>
   </Link>
 );
+
+/** Each proposal the project was made from, in its process. */
+const ProjectOriginLinks = ({ origin }: { origin: ProjectOrigin }) => {
+  const t = useTranslations('projects.page');
+  const { process } = origin;
+  const processName = <bdi>{process.name}</bdi>;
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {origin.proposals.map((proposal) => (
+        <li key={proposal.id} className="text-sm text-muted-foreground">
+          {t.rich('historyProposalInProcess', {
+            proposal: () =>
+              process.slug ? (
+                <Link
+                  href={decisionProposalHref({
+                    decisionSlug: process.slug,
+                    profileId: proposal.profileId,
+                  })}
+                  className="text-current underline"
+                >
+                  <bdi>{proposal.title}</bdi>
+                </Link>
+              ) : (
+                <bdi>{proposal.title}</bdi>
+              ),
+            process: () =>
+              process.slug ? (
+                <Link
+                  href={`/decisions/${process.slug}`}
+                  className="text-current underline"
+                >
+                  {processName}
+                </Link>
+              ) : (
+                processName
+              ),
+          })}
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 const ProjectHistorySkeleton = () => (
   <ProjectSideRowsCard>

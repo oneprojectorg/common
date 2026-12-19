@@ -193,6 +193,11 @@ const ProjectOverview = ({
         <ProjectHistoryCard
           projectId={project.id}
           isFromScratch={isFromScratch(project)}
+          origin={
+            project.process && project.proposals.length > 0
+              ? { process: project.process, proposals: project.proposals }
+              : undefined
+          }
         />
       </aside>
     </div>

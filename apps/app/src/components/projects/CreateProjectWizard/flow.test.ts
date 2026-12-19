@@ -84,8 +84,28 @@ describe('getAvailableStewardProfileIds', () => {
 
 describe('progressPercent', () => {
   it('shows half on step 1 and all on step 2', () => {
-    expect(progressPercent('source')).toBe(50);
-    expect(progressPercent('details')).toBe(100);
+    expect(progressPercent(INITIAL_STATE)).toBe(50);
+    expect(
+      progressPercent({
+        ...INITIAL_STATE,
+        screen: 'details',
+        source: 'scratch',
+      }),
+    ).toBe(100);
+  });
+
+  it('shows all on the one screen of a selected proposal', () => {
+    const fromProposal = getInitialState({
+      stewardProfileId: 'organization-1',
+      prefill: { name: 'Crossing', description: 'Paint it.', location: null },
+    });
+
+    expect(fromProposal).toMatchObject({
+      screen: 'details',
+      source: 'proposal',
+      details: { name: 'Crossing', description: 'Paint it.' },
+    });
+    expect(progressPercent(fromProposal)).toBe(100);
   });
 });
 
