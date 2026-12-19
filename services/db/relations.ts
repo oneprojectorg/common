@@ -402,6 +402,24 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.profiles.id,
       alias: 'project_createdByProfile',
     }),
+    proposalLinks: r.many.projectProposals({
+      from: r.projects.id,
+      to: r.projectProposals.projectId,
+    }),
+  },
+
+  /** Project proposal links: the proposals a project was made from. */
+  projectProposals: {
+    project: r.one.projects({
+      from: r.projectProposals.projectId,
+      to: r.projects.id,
+      optional: false,
+    }),
+    proposal: r.one.proposals({
+      from: r.projectProposals.proposalId,
+      to: r.proposals.id,
+      optional: false,
+    }),
   },
 
   /**
