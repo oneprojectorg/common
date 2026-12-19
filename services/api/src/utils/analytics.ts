@@ -10,6 +10,9 @@ import {
   trackProjectCreated as trackProjectCreatedOriginal,
   trackProjectDeleted as trackProjectDeletedOriginal,
   trackProjectFollowed as trackProjectFollowedOriginal,
+  trackProjectStewardsAdded as trackProjectStewardsAddedOriginal,
+  trackProjectStewardsRemoved as trackProjectStewardsRemovedOriginal,
+  trackProjectStewardshipsAccepted as trackProjectStewardshipsAcceptedOriginal,
   trackProjectUnfollowed as trackProjectUnfollowedOriginal,
   trackProjectUpdatePosted as trackProjectUpdatePostedOriginal,
   trackProjectUpdated as trackProjectUpdatedOriginal,
@@ -239,6 +242,45 @@ export const trackProjectDeleted = ({
   profileId: string;
 }) =>
   trackProjectDeletedOriginal({ userId: ctx.user.id, projectId, profileId });
+
+type ProjectStewardsTrackParams = {
+  ctx: AnalyticsContext;
+  projectId: string;
+  profileId: string;
+  stewardProfileIds: string[];
+};
+
+/**
+ * Track new steward links of a project with automatic context injection
+ */
+export const trackProjectStewardsAdded = ({
+  ctx,
+  pendingCount,
+  ...params
+}: ProjectStewardsTrackParams & { pendingCount: number }) =>
+  trackProjectStewardsAddedOriginal({
+    userId: ctx.user.id,
+    ...params,
+    pendingCount,
+  });
+
+/**
+ * Track removed steward links of a project with automatic context injection
+ */
+export const trackProjectStewardsRemoved = ({
+  ctx,
+  ...params
+}: ProjectStewardsTrackParams) =>
+  trackProjectStewardsRemovedOriginal({ userId: ctx.user.id, ...params });
+
+/**
+ * Track accepted steward links of a project with automatic context injection
+ */
+export const trackProjectStewardshipsAccepted = ({
+  ctx,
+  ...params
+}: ProjectStewardsTrackParams) =>
+  trackProjectStewardshipsAcceptedOriginal({ userId: ctx.user.id, ...params });
 
 /**
  * Track a project follow with automatic context injection

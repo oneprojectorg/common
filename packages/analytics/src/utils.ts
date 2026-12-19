@@ -837,6 +837,66 @@ export async function trackProjectDeleted({
   });
 }
 
+type ProjectStewardsEventParams = {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  /** The profiles of the organizations that the change is about. */
+  stewardProfileIds: string[];
+};
+
+const getProjectStewardsEventProperties = ({
+  projectId,
+  profileId,
+  stewardProfileIds,
+}: ProjectStewardsEventParams) => ({
+  project_id: projectId,
+  profile_id: profileId,
+  steward_profile_ids: stewardProfileIds,
+});
+
+/**
+ * Track when a project Admin asks organizations to steward a project
+ */
+export async function trackProjectStewardsAdded({
+  pendingCount,
+  ...params
+}: ProjectStewardsEventParams & {
+  /** How many of the new links wait for the organization to accept. */
+  pendingCount: number;
+}): Promise<void> {
+  await trackEventWithContext(params.userId, 'project_stewards_added', {
+    ...getProjectStewardsEventProperties(params),
+    pending_count: pendingCount,
+  });
+}
+
+/**
+ * Track when steward links of a project are removed, declined or left
+ */
+export async function trackProjectStewardsRemoved(
+  params: ProjectStewardsEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_stewards_removed',
+    getProjectStewardsEventProperties(params),
+  );
+}
+
+/**
+ * Track when organizations accept to steward a project
+ */
+export async function trackProjectStewardshipsAccepted(
+  params: ProjectStewardsEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_stewardships_accepted',
+    getProjectStewardsEventProperties(params),
+  );
+}
+
 type ProjectFollowEventParams = {
   userId: string;
   projectId: string;

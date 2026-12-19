@@ -1,7 +1,10 @@
+export { acceptProjectStewardships } from './acceptProjectStewardships';
+export { addProjectStewards } from './addProjectStewards';
 export { createProject } from './createProject';
 export { deleteProject } from './deleteProject';
 export { getProject } from './getProject';
 export { listProjects } from './listProjects';
 export { getProjectAccessRoles } from './projectAuth';
 export type { Project } from './projectRead';
+export { removeProjectStewards } from './removeProjectStewards';
 export { updateProject } from './updateProject';

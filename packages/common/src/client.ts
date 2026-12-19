@@ -433,14 +433,17 @@ export {
 export {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
+  PROJECT_STEWARDS_MAX_COUNT,
   PROJECT_WEBSITE_MAX_LENGTH,
   createProjectInputSchema,
   getProjectInputSchema,
   listProjectsInputSchema,
   projectRefInputSchema,
+  projectStewardsInputSchema,
   updateProjectInputSchema,
   type CreateProjectInput,
   type ListProjectsInput,
+  type ProjectStewardsInput,
   type UpdateProjectInput,
 } from './services/projects/schemas';
 

@@ -1,8 +1,11 @@
 import { mergeRouters } from '../../trpcFactory';
+import { acceptProjectStewardshipsRouter } from './acceptStewardships';
+import { addProjectStewardsRouter } from './addStewards';
 import { createProjectRouter } from './create';
 import { deleteProjectRouter } from './delete';
 import { getProjectRouter } from './get';
 import { listProjectsRouter } from './list';
+import { removeProjectStewardsRouter } from './removeStewards';
 import { updateProjectRouter } from './update';
 
 export const projectsRouter = mergeRouters(
@@ -11,4 +14,7 @@ export const projectsRouter = mergeRouters(
   listProjectsRouter,
   updateProjectRouter,
   deleteProjectRouter,
+  addProjectStewardsRouter,
+  acceptProjectStewardshipsRouter,
+  removeProjectStewardsRouter,
 );
