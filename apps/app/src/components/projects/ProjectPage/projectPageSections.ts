@@ -37,6 +37,20 @@ export const isStewardsSectionShown = ({
   canEdit: boolean;
 }): boolean => canEdit || stewardCount > 0;
 
+/**
+ * The stewards that accepted, and the organizations that were asked and did
+ * not accept yet. Each keeps the server's order.
+ */
+export const getProjectStewardGroups = (
+  stewards: ProjectWithAccess['stewards'],
+): {
+  accepted: ProjectWithAccess['stewards'];
+  pending: ProjectWithAccess['stewards'];
+} => ({
+  accepted: stewards.filter(({ acceptedAt }) => acceptedAt !== null),
+  pending: stewards.filter(({ acceptedAt }) => acceptedAt === null),
+});
+
 /** A project made from scratch did not come from a decision process. */
 export const isFromScratch = ({
   processInstanceId,

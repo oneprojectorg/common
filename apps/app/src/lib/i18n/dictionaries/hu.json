@@ -2848,6 +2848,7 @@
       "stewardsHeading": "Gondozók",
       "stewardsEmpty": "Még nincsenek gondozók.",
       "stewardPendingStatus": "Elfogadásra vár",
+      "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> felkérést kapott a közös gondozásra} other {# szervezet felkérést kapott a közös gondozásra}}",
       "historyHeading": "Előzmények",
       "historyCreatedTitle": "Létrehozva",
       "historyFromScratchDetail": "{date} · Nem döntési folyamatból származik",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "Helyszín módosítása",
       "stewardsGroupTitle": "Gondnokok",
       "stewardRoleDescription": "Gondnok. A te szervezeted.",
-      "stewardChangeAction": "A gondnok szervezet módosítása",
       "addOrganizationAction": "Szervezet hozzáadása",
+      "stewardsAddHint": "Minden hozzáadott szervezet veled együtt gondozza a projektet.",
       "visibilityGroupTitle": "Ki láthatja",
       "visibilityPublicLabel": "Nyilvános",
       "visibilityPublicDescription": "Bárki láthatja és követheti.",
@@ -2939,6 +2940,18 @@
       "removeError": "A projekt nem lett eltávolítva.",
       "savingStatus": "Mentés",
       "removingStatus": "Eltávolítás"
+    },
+    "stewards": {
+      "searchPlaceholder": "Szervezetek keresése",
+      "searchLabel": "Szervezetek keresése",
+      "searchEmpty": "Egyik szervezeted sem egyezik.",
+      "removeLabel": "{name} eltávolítása",
+      "addLabel": "Gondozó hozzáadása",
+      "addHint": "Az általad hozzáadott szervezetet felkérjük a közös gondozásra, és el kell fogadnia. Az a szervezet, amelyben projektet hozhatsz létre, azonnal csatlakozik.",
+      "maxReached": "Egy projektnek legfeljebb {count, number} gondozója lehet.",
+      "addedStatus": "{name} most már gondozza ezt a projektet.",
+      "askedStatus": "{name} felkérést kapott a közös gondozásra.",
+      "removedStatus": "{name} már nem gondozza a projektet."
     },
     "updates": {
       "composerPlaceholder": "Tegyél közzé egy hírt",

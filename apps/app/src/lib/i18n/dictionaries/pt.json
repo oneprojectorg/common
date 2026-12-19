@@ -2848,6 +2848,7 @@
       "stewardsHeading": "Gestores",
       "stewardsEmpty": "Ainda não há gestores.",
       "stewardPendingStatus": "Aguardando aceitação",
+      "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> foi convidada a cogerir} other {# organizações foram convidadas a cogerir}}",
       "historyHeading": "Histórico",
       "historyCreatedTitle": "Criado",
       "historyFromScratchDetail": "{date} · Não veio de um processo de decisão",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "Alterar local",
       "stewardsGroupTitle": "Responsáveis",
       "stewardRoleDescription": "Responsável. Sua organização.",
-      "stewardChangeAction": "Mudar a organização responsável",
       "addOrganizationAction": "Adicionar uma organização",
+      "stewardsAddHint": "Cada organização que você adiciona gere o projeto com você.",
       "visibilityGroupTitle": "Quem pode ver",
       "visibilityPublicLabel": "Público",
       "visibilityPublicDescription": "Qualquer pessoa pode ver e seguir.",
@@ -2939,6 +2940,18 @@
       "removeError": "O projeto não foi removido.",
       "savingStatus": "Salvando",
       "removingStatus": "Removendo"
+    },
+    "stewards": {
+      "searchPlaceholder": "Buscar organizações",
+      "searchLabel": "Buscar organizações",
+      "searchEmpty": "Nenhuma das suas organizações corresponde.",
+      "removeLabel": "Remover {name}",
+      "addLabel": "Adicionar um gestor",
+      "addHint": "A organização que você adiciona é convidada a cogerir o projeto e precisa aceitar. Uma organização em que você pode criar projetos entra na hora.",
+      "maxReached": "Um projeto pode ter no máximo {count, number} gestores.",
+      "addedStatus": "{name} agora gere este projeto.",
+      "askedStatus": "{name} foi convidada a cogerir o projeto.",
+      "removedStatus": "{name} não gere mais o projeto."
     },
     "updates": {
       "composerPlaceholder": "Publique uma novidade",

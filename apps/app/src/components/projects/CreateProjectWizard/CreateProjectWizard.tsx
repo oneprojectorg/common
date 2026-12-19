@@ -25,6 +25,7 @@ import {
   type DetailsErrors,
   TOTAL_STEPS,
   type WizardScreen,
+  getAvailableStewardProfileIds,
   getCreateProjectValues,
   getDetailsErrors,
   getInitialState,
@@ -59,13 +60,16 @@ export function CreateProjectWizard({
     getInitialState,
   );
   const { screen, source } = state;
-  // The organizations can change while the wizard is open; a choice that is
-  // gone falls back to the default.
-  const details = stewards.some(
-    (steward) => steward.id === state.details.stewardProfileId,
-  )
-    ? state.details
-    : { ...state.details, stewardProfileId: defaultStewardProfileId };
+  // The organizations can change while the wizard is open. A choice that is
+  // gone drops out, and with none left the default comes back.
+  const details = {
+    ...state.details,
+    stewardProfileIds: getAvailableStewardProfileIds({
+      stewards,
+      stewardProfileIds: state.details.stewardProfileIds,
+      defaultStewardProfileId,
+    }),
+  };
   const [errors, setErrors] = useState<DetailsErrors>({});
   const step = stepOf(screen);
 

@@ -1,19 +1,16 @@
 'use client';
 
 import { Button } from '@op/sense/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@op/sense/DropdownMenu';
+import { FieldDescription } from '@op/sense/Field';
 import { Item, ItemActions } from '@op/sense/Item';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { ProfileItem } from '@op/sense/ProfileItem';
-import { LuChevronDown, LuPlus } from 'react-icons/lu';
+import { useId, useState } from 'react';
+import { LuPlus, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
+
+import { StewardOrganizationPicker } from '../StewardOrganizationPicker';
 
 /** An organization that can steward the new project. `id` is its profile id. */
 export interface ProjectSteward {
@@ -22,27 +19,46 @@ export interface ProjectSteward {
   avatarUrl?: string;
 }
 
+/**
+ * The organizations that will steward the new project, one row each. The
+ * person adds more of the organizations they may create in, and removes any
+ * while one stays.
+ */
 export function ProjectStewardsField({
   stewards,
-  stewardProfileId,
-  onStewardChange,
-  onAddOrganization,
+  stewardProfileIds,
+  onAdd,
+  onRemove,
   disabled,
 }: {
   /** The organizations the person may create a project in. */
   stewards: ProjectSteward[];
-  stewardProfileId: string;
-  onStewardChange: (stewardProfileId: string) => void;
-  onAddOrganization: () => void;
+  stewardProfileIds: string[];
+  onAdd: (stewardProfileId: string) => void;
+  onRemove: (stewardProfileId: string) => void;
   disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
-  const steward = stewards.find((option) => option.id === stewardProfileId);
+  const tStewards = useTranslations('projects.stewards');
+  const inputId = useId();
+  const hintId = useId();
+  const [isAdding, setIsAdding] = useState(false);
+  const chosen = stewardProfileIds.flatMap(
+    (id) => stewards.find((steward) => steward.id === id) ?? [],
+  );
+  const available = stewards.filter(
+    (steward) => !stewardProfileIds.includes(steward.id),
+  );
+  const canRemove = chosen.length > 1;
 
   return (
     <div className="flex flex-col gap-2">
-      {steward ? (
-        <Item variant="outline" className="min-h-22 bg-background shadow-2xs">
+      {chosen.map((steward) => (
+        <Item
+          key={steward.id}
+          variant="outline"
+          className="min-h-22 bg-background shadow-2xs"
+        >
           <ProfileItem
             avatar={
               <ProfileAvatar
@@ -58,89 +74,56 @@ export function ProjectStewardsField({
             descriptionClassName="mt-1.5 text-base whitespace-normal text-foreground"
             className="min-w-0 flex-1"
           />
-          {stewards.length > 1 ? (
+          {canRemove ? (
             <ItemActions>
-              <StewardMenu
-                stewards={stewards}
-                stewardProfileId={stewardProfileId}
-                onStewardChange={onStewardChange}
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 disabled={disabled}
-              />
+                aria-label={tStewards('removeLabel', { name: steward.name })}
+                onClick={() => onRemove(steward.id)}
+              >
+                <LuX aria-hidden />
+              </Button>
             </ItemActions>
           ) : null}
         </Item>
+      ))}
+      {available.length > 0 && isAdding ? (
+        <div className="flex flex-col gap-2">
+          <StewardOrganizationPicker
+            organizations={available}
+            inputId={inputId}
+            hintId={hintId}
+            inputLabel={tStewards('searchLabel')}
+            disabled={disabled}
+            autoFocus
+            onSelect={(organization) => {
+              onAdd(organization.id);
+              if (available.length === 1) {
+                setIsAdding(false);
+              }
+            }}
+          />
+          <FieldDescription id={hintId}>
+            {t('stewardsAddHint')}
+          </FieldDescription>
+        </div>
       ) : null}
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={disabled}
-          onClick={onAddOrganization}
-          className="-ms-3 text-primary"
-        >
-          <LuPlus aria-hidden />
-          {t('addOrganizationAction')}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function StewardMenu({
-  stewards,
-  stewardProfileId,
-  onStewardChange,
-  disabled,
-}: {
-  stewards: ProjectSteward[];
-  stewardProfileId: string;
-  onStewardChange: (stewardProfileId: string) => void;
-  disabled: boolean;
-}) {
-  const t = useTranslations('projects.createWizard');
-  const tShared = useTranslations();
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
+      {available.length > 0 && !isAdding ? (
+        <div>
           <Button
             variant="ghost"
             size="sm"
             disabled={disabled}
-            aria-label={t('stewardChangeAction')}
-          />
-        }
-      >
-        {tShared('Change')}
-        <LuChevronDown aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={stewardProfileId}
-          onValueChange={(value) => {
-            if (typeof value === 'string' && value !== stewardProfileId) {
-              onStewardChange(value);
-            }
-          }}
-        >
-          {stewards.map((option) => (
-            <DropdownMenuRadioItem
-              key={option.id}
-              value={option.id}
-              closeOnClick
-            >
-              <ProfileAvatar
-                name={option.name}
-                src={option.avatarUrl}
-                alt=""
-                size="sm"
-              />
-              <bdi>{option.name}</bdi>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            onClick={() => setIsAdding(true)}
+            className="-ms-3 text-primary"
+          >
+            <LuPlus aria-hidden />
+            {t('addOrganizationAction')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }

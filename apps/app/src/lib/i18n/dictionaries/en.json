@@ -2848,6 +2848,7 @@
       "stewardsHeading": "Stewards",
       "stewardsEmpty": "No stewards yet.",
       "stewardPendingStatus": "Asked to accept",
+      "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> asked to co-steward} other {# organizations asked to co-steward}}",
       "historyHeading": "History",
       "historyCreatedTitle": "Created",
       "historyFromScratchDetail": "{date} · Not from a decision process",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "Change location",
       "stewardsGroupTitle": "Stewards",
       "stewardRoleDescription": "Steward. Your organization.",
-      "stewardChangeAction": "Change the stewarding organization",
       "addOrganizationAction": "Add an organization",
+      "stewardsAddHint": "Each organization you add stewards the project with you.",
       "visibilityGroupTitle": "Who can see it",
       "visibilityPublicLabel": "Public",
       "visibilityPublicDescription": "Anyone can see and follow it.",
@@ -2939,6 +2940,18 @@
       "removeError": "The project was not removed.",
       "savingStatus": "Saving",
       "removingStatus": "Removing"
+    },
+    "stewards": {
+      "searchPlaceholder": "Search organizations",
+      "searchLabel": "Search organizations",
+      "searchEmpty": "None of your organizations matches.",
+      "removeLabel": "Remove {name}",
+      "addLabel": "Add a steward",
+      "addHint": "An organization you add is asked to co-steward and has to accept. An organization in which you can create projects joins at once.",
+      "maxReached": "A project can have up to {count, number} stewards.",
+      "addedStatus": "{name} stewards this project now.",
+      "askedStatus": "{name} was asked to co-steward.",
+      "removedStatus": "{name} is no longer a steward."
     },
     "updates": {
       "composerPlaceholder": "Post an update",

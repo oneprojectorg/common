@@ -2848,6 +2848,7 @@
       "stewardsHeading": "তত্ত্বাবধায়ক",
       "stewardsEmpty": "এখনও কোনো তত্ত্বাবধায়ক নেই।",
       "stewardPendingStatus": "গ্রহণের অপেক্ষায়",
+      "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi>-কে যৌথ তত্ত্বাবধানের অনুরোধ করা হয়েছে} other {#টি সংস্থাকে যৌথ তত্ত্বাবধানের অনুরোধ করা হয়েছে}}",
       "historyHeading": "ইতিহাস",
       "historyCreatedTitle": "তৈরি হয়েছে",
       "historyFromScratchDetail": "{date} · কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "অবস্থান পরিবর্তন করুন",
       "stewardsGroupTitle": "তত্ত্বাবধায়ক",
       "stewardRoleDescription": "তত্ত্বাবধায়ক। আপনার সংস্থা।",
-      "stewardChangeAction": "তত্ত্বাবধায়ক সংস্থা পরিবর্তন করুন",
       "addOrganizationAction": "একটি সংস্থা যোগ করুন",
+      "stewardsAddHint": "আপনি যে প্রতিটি সংস্থা যোগ করেন সেটি আপনার সঙ্গে প্রকল্পটি তত্ত্বাবধান করে।",
       "visibilityGroupTitle": "কে এটি দেখতে পারে",
       "visibilityPublicLabel": "সর্বজনীন",
       "visibilityPublicDescription": "যে কেউ এটি দেখতে এবং অনুসরণ করতে পারে।",
@@ -2939,6 +2940,18 @@
       "removeError": "প্রকল্পটি সরানো হয়নি।",
       "savingStatus": "সংরক্ষণ হচ্ছে",
       "removingStatus": "সরানো হচ্ছে"
+    },
+    "stewards": {
+      "searchPlaceholder": "সংস্থা খুঁজুন",
+      "searchLabel": "সংস্থা খুঁজুন",
+      "searchEmpty": "আপনার কোনো সংস্থা মিলছে না।",
+      "removeLabel": "{name} সরান",
+      "addLabel": "একজন তত্ত্বাবধায়ক যোগ করুন",
+      "addHint": "আপনি যে সংস্থা যোগ করেন তাকে যৌথভাবে তত্ত্বাবধান করতে বলা হয়, এবং তাকে তা গ্রহণ করতে হয়। যে সংস্থায় আপনি প্রকল্প তৈরি করতে পারেন সেটি সঙ্গে সঙ্গে যুক্ত হয়।",
+      "maxReached": "একটি প্রকল্পে সর্বোচ্চ {count, number}টি তত্ত্বাবধায়ক থাকতে পারে।",
+      "addedStatus": "{name} এখন এই প্রকল্পের তত্ত্বাবধায়ক।",
+      "askedStatus": "{name}-কে যৌথভাবে তত্ত্বাবধান করতে বলা হয়েছে।",
+      "removedStatus": "{name} আর তত্ত্বাবধায়ক নয়।"
     },
     "updates": {
       "composerPlaceholder": "একটি আপডেট পোস্ট করুন",

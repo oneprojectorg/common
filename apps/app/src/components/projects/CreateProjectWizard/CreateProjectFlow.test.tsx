@@ -119,6 +119,17 @@ const renderAtDetails = async ({ name = 'Community garden' } = {}) => {
 const createButton = () =>
   screen.getByRole('button', { name: 'Create project' });
 
+const addOrganization = async (name: string) => {
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Add an organization' }),
+  );
+  await userEvent.type(
+    screen.getByRole('combobox', { name: 'Search organizations' }),
+    name.slice(0, 4),
+  );
+  await userEvent.click(await screen.findByRole('option', { name }));
+};
+
 describe('CreateProjectFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -199,13 +210,11 @@ describe('CreateProjectFlow', () => {
     expect(screen.getByText('Garden Club')).toBeTruthy();
     expect(screen.queryByText('Member Only')).toBeNull();
     expect(
-      screen.queryByRole('button', {
-        name: 'Change the stewarding organization',
-      }),
+      screen.queryByRole('button', { name: 'Add an organization' }),
     ).toBeNull();
   });
 
-  it('lets the person choose among the organizations they may create in', async () => {
+  it('lets the person add and remove organizations they may create in', async () => {
     account.organizationUsers = [
       organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
       organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
@@ -213,14 +222,16 @@ describe('CreateProjectFlow', () => {
     create.mockResolvedValue(project);
     await renderAtDetails();
 
+    await addOrganization('Tool Library');
+    expect(
+      screen.queryByRole('button', { name: 'Add an organization' }),
+    ).toBeNull();
     await userEvent.click(
-      screen.getByRole('button', {
-        name: 'Change the stewarding organization',
-      }),
+      screen.getByRole('button', { name: 'Remove Garden Club' }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', { name: 'Tool Library' }),
-    );
+    expect(
+      screen.queryByRole('button', { name: 'Remove Tool Library' }),
+    ).toBeNull();
     await userEvent.click(createButton());
 
     await waitFor(() =>
@@ -231,8 +242,32 @@ describe('CreateProjectFlow', () => {
       ),
     );
     expect(posthogCapture).toHaveBeenCalledWith(
-      'project_create_steward_changed',
+      'project_create_steward_added',
       { steward_profile_id: 'tool-library-profile' },
+    );
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'project_create_steward_removed',
+      { steward_profile_id: 'garden-club-profile' },
+    );
+  });
+
+  it('sends every organization the person added', async () => {
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+      organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
+    ];
+    create.mockResolvedValue(project);
+    await renderAtDetails();
+
+    await addOrganization('Tool Library');
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stewardProfileIds: ['garden-club-profile', 'tool-library-profile'],
+        }),
+      ),
     );
   });
 
@@ -246,13 +281,9 @@ describe('CreateProjectFlow', () => {
     await userEvent.click(screen.getByRole('radio', { name: /From scratch/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await userEvent.type(screen.getByLabelText('Name'), 'Community garden');
+    await addOrganization('Tool Library');
     await userEvent.click(
-      screen.getByRole('button', {
-        name: 'Change the stewarding organization',
-      }),
-    );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', { name: 'Tool Library' }),
+      screen.getByRole('button', { name: 'Remove Garden Club' }),
     );
 
     account.organizationUsers = [

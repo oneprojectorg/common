@@ -1,10 +1,8 @@
-import { LuPencil } from 'react-icons/lu';
+import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useNotBuiltYet } from '../notBuiltYet';
 import {
-  ProjectSideAction,
   ProjectSideCard,
   ProjectSideRow,
   ProjectSideRowsCard,
@@ -19,24 +17,23 @@ import { isStewardsSectionShown } from './projectPageSections';
 
 /**
  * The Stewards section: each steward organization with a link to its page and
- * its one-line description. Editing the stewards is not built yet.
+ * its one-line description, then each organization that was asked and did not
+ * accept yet.
  */
 export const ProjectStewardsCard = ({
   stewards,
   pending,
   canEdit,
-  canStartEditing,
+  action,
 }: {
   stewards: Array<ProjectSteward>;
   /** Organizations asked to steward that did not accept yet. Shown only to an editor. */
   pending: Array<ProjectSteward>;
   canEdit: boolean;
-  /** False while another section is in edit mode, which hides the Edit action. */
-  canStartEditing: boolean;
+  /** Shown at the end of the title row, for example the Edit action. Omit for none. */
+  action?: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
-  const showNotBuiltYet = useNotBuiltYet();
-  const tRoot = useTranslations();
 
   if (!isStewardsSectionShown({ stewardCount: stewards.length, canEdit })) {
     return null;
@@ -46,18 +43,7 @@ export const ProjectStewardsCard = ({
   const isEmpty = stewards.length === 0 && visiblePending.length === 0;
 
   return (
-    <ProjectSideSection
-      title={t('stewardsHeading')}
-      action={
-        canEdit && canStartEditing ? (
-          <ProjectSideAction
-            icon={<LuPencil aria-hidden />}
-            label={tRoot('Edit')}
-            onClick={() => showNotBuiltYet('page_stewards_edit')}
-          />
-        ) : null
-      }
-    >
+    <ProjectSideSection title={t('stewardsHeading')} action={action}>
       {isEmpty ? (
         <ProjectSideCard>
           <p className="text-base text-muted-foreground">
@@ -86,16 +72,20 @@ export const ProjectStewardsCard = ({
   );
 };
 
-const ProjectStewardRow = ({
+/** One steward row: avatar, name link, one line under it, and an optional action. */
+export const ProjectStewardRow = ({
   steward,
   detail,
+  action,
 }: {
   steward: ProjectSteward;
   detail?: string;
+  /** Shown at the end of the row, for example Remove. Omit for none. */
+  action?: ReactNode;
 }) => (
   <ProjectSideRow className="flex items-center gap-3">
     <ProjectStewardAvatar steward={steward} size="lg" />
-    <div className="flex min-w-0 flex-col items-start text-base">
+    <div className="flex min-w-0 flex-1 flex-col items-start text-base">
       <ProjectStewardLink
         steward={steward}
         dir="auto"
@@ -112,5 +102,6 @@ const ProjectStewardRow = ({
         </p>
       ) : null}
     </div>
+    {action}
   </ProjectSideRow>
 );

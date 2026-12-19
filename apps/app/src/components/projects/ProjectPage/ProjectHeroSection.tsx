@@ -22,6 +22,7 @@ import { ProjectRemoveMenuItem } from './ProjectRemoveMenuItem';
 import { ProjectStewardsLine } from './ProjectStewardsLine';
 import { ProjectVisibilityTag } from './ProjectVisibilityTag';
 import { type ProjectEditProps, getRenamedName } from './projectEdit';
+import { getProjectStewardGroups } from './projectPageSections';
 import { useEditActionFocus } from './useEditActionFocus';
 import { useUpdateProject } from './useUpdateProject';
 
@@ -41,6 +42,7 @@ export const ProjectHeroSection = ({
   onFollowersSelect: () => void;
   onRemoved: () => void;
 } & ProjectEditProps) => {
+  const t = useTranslations('projects.page');
   const tRoot = useTranslations();
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
   const moreMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -54,13 +56,27 @@ export const ProjectHeroSection = ({
   const coverUrl = getPublicUrl(project.headerImage?.name);
   const hasCover = Boolean(coverUrl);
 
+  const { accepted, pending } = getProjectStewardGroups(project.stewards);
+  const [firstPending] = pending;
+
   const meta = [
     {
       key: 'stewards',
+      node: <ProjectStewardsLine stewards={accepted} hasCover={hasCover} />,
+      isShown: accepted.length > 0,
+    },
+    {
+      key: 'pendingStewards',
       node: (
-        <ProjectStewardsLine stewards={project.stewards} hasCover={hasCover} />
+        <span>
+          {t.rich('pendingStewardsAsked', {
+            count: pending.length,
+            name: firstPending?.name ?? '',
+            bdi: (chunks) => <bdi>{chunks}</bdi>,
+          })}
+        </span>
       ),
-      isShown: project.stewards.length > 0,
+      isShown: project.access.admin && firstPending !== undefined,
     },
     {
       key: 'followers',

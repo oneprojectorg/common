@@ -10,13 +10,11 @@ export type NotBuiltYetAction =
   | 'list_tab_following'
   | 'list_status_filter'
   | 'page_set_cadence'
-  | 'page_stewards_edit'
   | 'page_cover_remove'
   | 'page_visibility'
   | 'page_archive'
   | 'update_status'
   | 'wizard_source_proposal'
-  | 'wizard_stewards_add'
   | 'wizard_visibility'
   | 'wizard_cadence';
 

@@ -15,10 +15,6 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
 }));
 
-vi.mock('posthog-js/react', () => ({
-  usePostHog: () => ({ capture: vi.fn() }),
-}));
-
 const steward = (name: string, bio: string | null = null): ProjectSteward => ({
   id: `id-${name}`,
   name,
@@ -43,7 +39,6 @@ describe('ProjectStewardsCard', () => {
         stewards={[steward('Garden Trust'), steward('Food Bank')]}
         pending={[]}
         canEdit={false}
-        canStartEditing
       />,
     );
 
@@ -64,7 +59,6 @@ describe('ProjectStewardsCard', () => {
         ]}
         pending={[]}
         canEdit={false}
-        canStartEditing
       />,
     );
 
@@ -74,43 +68,16 @@ describe('ProjectStewardsCard', () => {
     expect(screen.getAllByRole('listitem')[1]?.querySelector('p')).toBeNull();
   });
 
-  it('keeps the stewards and hides Edit while another section is in edit mode', () => {
-    renderWithIntl(
-      <ProjectStewardsCard
-        stewards={[steward('Garden Trust', 'Plants trees.')]}
-        pending={[]}
-        canEdit
-        canStartEditing={false}
-      />,
-    );
-
-    expect(screen.getByRole('link', { name: 'Garden Trust' })).toBeTruthy();
-    expect(screen.getByText('Plants trees.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: en.Edit })).toBeNull();
-  });
-
   it('hides the section from a viewer when the project has no steward', () => {
     const { container } = renderWithIntl(
-      <ProjectStewardsCard
-        stewards={[]}
-        pending={[]}
-        canEdit={false}
-        canStartEditing
-      />,
+      <ProjectStewardsCard stewards={[]} pending={[]} canEdit={false} />,
     );
 
     expect(container.textContent).toBe('');
   });
 
   it('shows the empty state to an editor when the project has no steward', () => {
-    renderWithIntl(
-      <ProjectStewardsCard
-        stewards={[]}
-        pending={[]}
-        canEdit
-        canStartEditing
-      />,
-    );
+    renderWithIntl(<ProjectStewardsCard stewards={[]} pending={[]} canEdit />);
 
     expect(screen.getByText('No stewards yet.')).toBeTruthy();
   });
@@ -122,7 +89,6 @@ describe('ProjectStewardsCard', () => {
         stewards={[steward('Garden Trust')]}
         pending={pending}
         canEdit={false}
-        canStartEditing
       />,
     );
 
@@ -134,7 +100,6 @@ describe('ProjectStewardsCard', () => {
         stewards={[steward('Garden Trust')]}
         pending={pending}
         canEdit
-        canStartEditing
       />,
     );
 

@@ -8,11 +8,20 @@ export const trackProjectCreateStarted = () =>
 export const trackProjectCreateExited = ({ step }: { step: WizardScreen }) =>
   posthog.capture('project_create_exited', { step });
 
-export const trackProjectCreateStewardChanged = ({
+export const trackProjectCreateStewardAdded = ({
   stewardProfileId,
 }: {
   stewardProfileId: string;
 }) =>
-  posthog.capture('project_create_steward_changed', {
+  posthog.capture('project_create_steward_added', {
+    steward_profile_id: stewardProfileId,
+  });
+
+export const trackProjectCreateStewardRemoved = ({
+  stewardProfileId,
+}: {
+  stewardProfileId: string;
+}) =>
+  posthog.capture('project_create_steward_removed', {
     steward_profile_id: stewardProfileId,
   });

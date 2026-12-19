@@ -19,6 +19,7 @@ export const editableProject: ProjectWithAccess = {
       type: 'org',
       bio: 'Grows food with neighbours.',
       avatarImage: null,
+      acceptedAt: '2026-12-01T10:00:00.000Z',
     },
   ],
   createdAt: '2026-12-01T10:00:00.000Z',

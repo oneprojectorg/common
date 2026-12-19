@@ -2848,6 +2848,7 @@
       "stewardsHeading": "Maamulayaal",
       "stewardsEmpty": "Weli maamulayaal ma jiraan.",
       "stewardPendingStatus": "Sugaya aqbalaad",
+      "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> waxaa laga codsaday inuu wada maamulo} other {# urur ayaa laga codsaday inay wada maamulaan}}",
       "historyHeading": "Taariikh",
       "historyCreatedTitle": "La abuuray",
       "historyFromScratchDetail": "{date} · Kama iman hannaan go'aan",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "Beddel goobta",
       "stewardsGroupTitle": "Ilaaliyeyaal",
       "stewardRoleDescription": "Ilaaliye. Ururkaaga.",
-      "stewardChangeAction": "Beddel ururka ilaalinaya",
       "addOrganizationAction": "Ku dar urur",
+      "stewardsAddHint": "Urur kasta oo aad ku darto wuxuu mashruuca kula maamulaa adiga.",
       "visibilityGroupTitle": "Yaa arki kara",
       "visibilityPublicLabel": "Dadweyne",
       "visibilityPublicDescription": "Qof kasta ayaa arki kara oo raaci kara.",
@@ -2939,6 +2940,18 @@
       "removeError": "Mashruuca lama saarin.",
       "savingStatus": "Waa la keydinayaa",
       "removingStatus": "Waa la saarayaa"
+    },
+    "stewards": {
+      "searchPlaceholder": "Raadi ururro",
+      "searchLabel": "Raadi ururro",
+      "searchEmpty": "Midna ururradaada kuma habboona.",
+      "removeLabel": "Ka saar {name}",
+      "addLabel": "Ku dar maamule",
+      "addHint": "Ururka aad ku darto waxaa laga codsadaa inuu wada maamulo, waana inuu aqbalaa. Urur aad mashaariic ku abuuri karto isla markiiba wuu ku biiraa.",
+      "maxReached": "Mashruuc wuxuu yeelan karaa ugu badnaan {count, number} maamule.",
+      "addedStatus": "{name} hadda ayuu maamulaa mashruucan.",
+      "askedStatus": "{name} waxaa laga codsaday inuu wada maamulo.",
+      "removedStatus": "{name} mar dambe ma maamulo mashruuca."
     },
     "updates": {
       "composerPlaceholder": "Dhig warbixin cusub",

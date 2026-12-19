@@ -2848,6 +2848,7 @@
       "stewardsHeading": "Porteurs",
       "stewardsEmpty": "Pas encore de porteurs.",
       "stewardPendingStatus": "Doit accepter",
+      "pendingStewardsAsked": "{count, plural, one {<bdi>{name}</bdi> invitée à co-porter} other {# organisations invitées à co-porter}}",
       "historyHeading": "Historique",
       "historyCreatedTitle": "Créé",
       "historyFromScratchDetail": "{date} · Ne vient pas d’un processus de décision",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "Changer de lieu",
       "stewardsGroupTitle": "Responsables",
       "stewardRoleDescription": "Responsable. Votre organisation.",
-      "stewardChangeAction": "Changer l’organisation responsable",
       "addOrganizationAction": "Ajouter une organisation",
+      "stewardsAddHint": "Chaque organisation que vous ajoutez porte le projet avec vous.",
       "visibilityGroupTitle": "Qui peut le voir",
       "visibilityPublicLabel": "Public",
       "visibilityPublicDescription": "Tout le monde peut le voir et le suivre.",
@@ -2939,6 +2940,18 @@
       "removeError": "Le projet n’a pas été supprimé.",
       "savingStatus": "Enregistrement",
       "removingStatus": "Suppression"
+    },
+    "stewards": {
+      "searchPlaceholder": "Rechercher des organisations",
+      "searchLabel": "Rechercher des organisations",
+      "searchEmpty": "Aucune de vos organisations ne correspond.",
+      "removeLabel": "Retirer {name}",
+      "addLabel": "Ajouter un porteur",
+      "addHint": "Une organisation que vous ajoutez est invitée à co-porter le projet et doit accepter. Une organisation dans laquelle vous pouvez créer des projets le rejoint tout de suite.",
+      "maxReached": "Un projet peut avoir au plus {count, number} porteurs.",
+      "addedStatus": "{name} porte maintenant ce projet.",
+      "askedStatus": "{name} a été invitée à co-porter le projet.",
+      "removedStatus": "{name} ne porte plus le projet."
     },
     "updates": {
       "composerPlaceholder": "Publiez une actualité",

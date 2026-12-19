@@ -20,8 +20,8 @@ export interface ProjectCover {
 }
 
 export interface ProjectDetails {
-  /** The profile id of the organization that will steward the project. */
-  stewardProfileId: string;
+  /** The profile ids of the organizations that will steward the project. */
+  stewardProfileIds: string[];
   name: string;
   description: string;
   website: string;
@@ -57,7 +57,7 @@ export function getInitialState({
     screen: 'source',
     source: null,
     details: {
-      stewardProfileId,
+      stewardProfileIds: [stewardProfileId],
       name: '',
       description: '',
       website: '',
@@ -96,6 +96,25 @@ export function progressPercent(screen: WizardScreen): number {
   return Math.round((stepOf(screen) / TOTAL_STEPS) * 100);
 }
 
+/**
+ * The chosen stewards that the person may still create in, in their order.
+ * With none left, the default steward.
+ */
+export function getAvailableStewardProfileIds({
+  stewards,
+  stewardProfileIds,
+  defaultStewardProfileId,
+}: {
+  stewards: Array<{ id: string }>;
+  stewardProfileIds: string[];
+  defaultStewardProfileId: string;
+}): string[] {
+  const availableIds = new Set(stewards.map(({ id }) => id));
+  const available = stewardProfileIds.filter((id) => availableIds.has(id));
+
+  return available.length > 0 ? available : [defaultStewardProfileId];
+}
+
 export function isNameMissing(details: ProjectDetails): boolean {
   return !createProjectInputSchema.shape.name.safeParse(details.name).success;
 }
@@ -121,7 +140,7 @@ export function getCreateProjectValues(
   const website = details.website.trim();
 
   return {
-    stewardProfileIds: [details.stewardProfileId],
+    stewardProfileIds: details.stewardProfileIds,
     name: details.name.trim(),
     description: description || undefined,
     website: website || undefined,

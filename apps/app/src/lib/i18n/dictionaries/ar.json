@@ -2848,6 +2848,7 @@
       "stewardsHeading": "المشرفون",
       "stewardsEmpty": "لا يوجد مشرفون بعد.",
       "stewardPendingStatus": "بانتظار القبول",
+      "pendingStewardsAsked": "{count, plural, one {طُلب من <bdi>{name}</bdi> المشاركة في الإشراف} other {طُلب من # مؤسسات المشاركة في الإشراف}}",
       "historyHeading": "السجل",
       "historyCreatedTitle": "تم الإنشاء",
       "historyFromScratchDetail": "{date} · ليس من عملية قرار",
@@ -2890,8 +2891,8 @@
       "locationChangeAction": "تغيير الموقع",
       "stewardsGroupTitle": "المشرفون",
       "stewardRoleDescription": "مشرف. مؤسستك.",
-      "stewardChangeAction": "تغيير المؤسسة المشرفة",
       "addOrganizationAction": "إضافة مؤسسة",
+      "stewardsAddHint": "كل مؤسسة تضيفها تتولى الإشراف على المشروع معك.",
       "visibilityGroupTitle": "من يمكنه رؤيته",
       "visibilityPublicLabel": "عام",
       "visibilityPublicDescription": "يمكن لأي شخص رؤيته ومتابعته.",
@@ -2939,6 +2940,18 @@
       "removeError": "لم تتم إزالة المشروع.",
       "savingStatus": "جارٍ الحفظ",
       "removingStatus": "جارٍ الإزالة"
+    },
+    "stewards": {
+      "searchPlaceholder": "ابحث عن مؤسسة",
+      "searchLabel": "ابحث عن مؤسسة",
+      "searchEmpty": "لا توجد مؤسسة من مؤسساتك تطابق البحث.",
+      "removeLabel": "إزالة {name}",
+      "addLabel": "إضافة مشرف",
+      "addHint": "يُطلب من المؤسسة التي تضيفها المشاركة في الإشراف، وعليها أن تقبل. المؤسسة التي يمكنك إنشاء مشاريع فيها تنضم فورًا.",
+      "maxReached": "يمكن أن يكون للمشروع {count, number} مشرفين على الأكثر.",
+      "addedStatus": "تتولى {name} الإشراف على هذا المشروع الآن.",
+      "askedStatus": "طُلب من {name} المشاركة في الإشراف.",
+      "removedStatus": "لم تعد {name} مشرفة على المشروع."
     },
     "updates": {
       "composerPlaceholder": "انشر تحديثًا",

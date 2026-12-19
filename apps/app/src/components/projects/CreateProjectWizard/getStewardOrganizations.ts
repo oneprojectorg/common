@@ -8,21 +8,19 @@ import type { ProjectSteward } from './ProjectStewardsField';
  * The server checks the same bits again; this list only shapes the form.
  */
 export function getStewardOrganizations(user: CommonUser): ProjectSteward[] {
-  return (user.organizationUsers ?? []).flatMap((organizationUser) => {
-    const profile = organizationUser.organization?.profile;
-
-    if (!profile || !organizationUser.permissions?.profile?.create) {
-      return [];
-    }
-
-    return [
-      {
-        id: profile.id,
-        name: profile.name,
-        avatarUrl: getPublicUrl(profile.avatarImage?.name),
-      },
-    ];
+  return getOrganizationsWhere({
+    user,
+    isIncluded: (organizationUser) =>
+      Boolean(organizationUser.permissions?.profile?.create),
   });
+}
+
+/**
+ * Every organization the user belongs to. An organization in which they may
+ * not create a profile must accept before it stewards a project.
+ */
+export function getOrganizationsOfUser(user: CommonUser): ProjectSteward[] {
+  return getOrganizationsWhere({ user, isIncluded: () => true });
 }
 
 /**
@@ -39,4 +37,30 @@ export function getDefaultStewardOrganization({
   return (
     stewards.find((steward) => steward.id === currentProfileId) ?? stewards[0]
   );
+}
+
+type OrganizationUser = NonNullable<CommonUser['organizationUsers']>[number];
+
+function getOrganizationsWhere({
+  user,
+  isIncluded,
+}: {
+  user: CommonUser;
+  isIncluded: (organizationUser: OrganizationUser) => boolean;
+}): ProjectSteward[] {
+  return (user.organizationUsers ?? []).flatMap((organizationUser) => {
+    const profile = organizationUser.organization?.profile;
+
+    if (!profile || !isIncluded(organizationUser)) {
+      return [];
+    }
+
+    return [
+      {
+        id: profile.id,
+        name: profile.name,
+        avatarUrl: getPublicUrl(profile.avatarImage?.name),
+      },
+    ];
+  });
 }

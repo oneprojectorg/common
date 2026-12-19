@@ -21,7 +21,7 @@ import { ProjectHistoryCard } from './ProjectHistoryCard';
 import { ProjectLocationSection } from './ProjectLocationSection';
 import { ProjectPageSkeleton } from './ProjectPageSkeleton';
 import { ProjectStatusCard } from './ProjectStatusCard';
-import { ProjectStewardsCard } from './ProjectStewardsCard';
+import { ProjectStewardsSection } from './ProjectStewardsSection';
 import { ProjectUpdates } from './ProjectUpdates';
 import type { ProjectEditProps, ProjectEditSection } from './projectEdit';
 import {
@@ -119,7 +119,7 @@ const ProjectPageSuspense = ({
               project={project}
               locationEditProps={getEditProps('location')}
               aboutEditProps={getEditProps('about')}
-              canStartEditing={editingSection === null}
+              stewardsEditProps={getEditProps('stewards')}
             />
           </TabsContent>
           <TabsContent value={'followers' satisfies ProjectTab}>
@@ -135,13 +135,12 @@ const ProjectOverview = ({
   project,
   locationEditProps,
   aboutEditProps,
-  canStartEditing,
+  stewardsEditProps,
 }: {
   project: ProjectWithAccess;
   locationEditProps: ProjectEditProps;
   aboutEditProps: ProjectEditProps;
-  /** False while a section is in edit mode. */
-  canStartEditing: boolean;
+  stewardsEditProps: ProjectEditProps;
 }) => {
   const t = useTranslations('projects.page');
   const { formatDate } = useProjectDates();
@@ -196,12 +195,7 @@ const ProjectOverview = ({
         />
         <ProjectLocationSection project={project} {...locationEditProps} />
         <ProjectAboutSection project={project} {...aboutEditProps} />
-        <ProjectStewardsCard
-          stewards={project.stewards}
-          pending={[]}
-          canEdit={canUpdate}
-          canStartEditing={canStartEditing}
-        />
+        <ProjectStewardsSection project={project} {...stewardsEditProps} />
         <ProjectHistoryCard rows={historyRows} />
       </aside>
     </div>

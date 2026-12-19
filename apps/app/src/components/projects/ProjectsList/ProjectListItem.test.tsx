@@ -38,6 +38,7 @@ const steward = (id: string, name: string): Project['stewards'][number] => ({
   type: EntityType.ORG,
   bio: null,
   avatarImage: null,
+  acceptedAt: '2026-12-01T10:00:00.000Z',
 });
 
 const renderWithIntl = (children: ReactNode) =>

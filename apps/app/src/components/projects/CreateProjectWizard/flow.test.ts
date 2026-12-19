@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  getAvailableStewardProfileIds,
   getCreateProjectValues,
   getDetailsErrors,
   getInitialState,
@@ -42,15 +43,42 @@ describe('wizardReducer', () => {
     expect(back.details.name).toBe('Garden');
   });
 
-  it('starts with the given steward and changes it', () => {
-    expect(INITIAL_STATE.details.stewardProfileId).toBe('organization-1');
+  it('starts with the given steward and adds another', () => {
+    expect(INITIAL_STATE.details.stewardProfileIds).toEqual(['organization-1']);
 
     const changed = wizardReducer(INITIAL_STATE, {
       type: 'editDetails',
-      patch: { stewardProfileId: 'organization-2' },
+      patch: { stewardProfileIds: ['organization-1', 'organization-2'] },
     });
 
-    expect(changed.details.stewardProfileId).toBe('organization-2');
+    expect(changed.details.stewardProfileIds).toEqual([
+      'organization-1',
+      'organization-2',
+    ]);
+  });
+});
+
+describe('getAvailableStewardProfileIds', () => {
+  const stewards = [{ id: 'organization-1' }, { id: 'organization-2' }];
+
+  it('keeps the chosen stewards the person may still create in', () => {
+    expect(
+      getAvailableStewardProfileIds({
+        stewards,
+        stewardProfileIds: ['organization-2', 'gone', 'organization-1'],
+        defaultStewardProfileId: 'organization-1',
+      }),
+    ).toEqual(['organization-2', 'organization-1']);
+  });
+
+  it('falls back to the default when no chosen steward is left', () => {
+    expect(
+      getAvailableStewardProfileIds({
+        stewards,
+        stewardProfileIds: ['gone'],
+        defaultStewardProfileId: 'organization-1',
+      }),
+    ).toEqual(['organization-1']);
   });
 });
 

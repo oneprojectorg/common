@@ -5,7 +5,7 @@ import {
 } from '@op/common/client';
 
 /** The side column sections and the cover band that have an edit mode. */
-export type ProjectEditSection = 'hero' | 'location' | 'about';
+export type ProjectEditSection = 'hero' | 'location' | 'about' | 'stewards';
 
 /** What a section needs to enter and leave its edit mode. */
 export interface ProjectEditProps {

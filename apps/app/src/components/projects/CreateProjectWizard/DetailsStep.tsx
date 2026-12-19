@@ -29,7 +29,10 @@ import {
 import { ProjectUpdateCadenceField } from './ProjectUpdateCadenceField';
 import { ProjectVisibilityField } from './ProjectVisibilityField';
 import type { DetailsErrors, ProjectDetails } from './flow';
-import { trackProjectCreateStewardChanged } from './projectAnalytics';
+import {
+  trackProjectCreateStewardAdded,
+  trackProjectCreateStewardRemoved,
+} from './projectAnalytics';
 
 export const NAME_INPUT_ID = 'project-name';
 export const WEBSITE_INPUT_ID = 'project-website';
@@ -151,12 +154,24 @@ export function DetailsStep({
       <DetailsGroup id="project-group-stewards" title={t('stewardsGroupTitle')}>
         <ProjectStewardsField
           stewards={stewards}
-          stewardProfileId={details.stewardProfileId}
-          onStewardChange={(stewardProfileId) => {
-            onEdit({ stewardProfileId });
-            trackProjectCreateStewardChanged({ stewardProfileId });
+          stewardProfileIds={details.stewardProfileIds}
+          onAdd={(stewardProfileId) => {
+            onEdit({
+              stewardProfileIds: [
+                ...details.stewardProfileIds,
+                stewardProfileId,
+              ],
+            });
+            trackProjectCreateStewardAdded({ stewardProfileId });
           }}
-          onAddOrganization={() => onNotBuilt('wizard_stewards_add')}
+          onRemove={(stewardProfileId) => {
+            onEdit({
+              stewardProfileIds: details.stewardProfileIds.filter(
+                (id) => id !== stewardProfileId,
+              ),
+            });
+            trackProjectCreateStewardRemoved({ stewardProfileId });
+          }}
           disabled={disabled}
         />
       </DetailsGroup>
