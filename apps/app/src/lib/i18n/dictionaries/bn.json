@@ -2829,6 +2829,7 @@
       "overviewTab": "সংক্ষিপ্ত বিবরণ",
       "followersTab": "অনুসরণকারী",
       "followersNote": "অনুসরণকারীরা প্রতিটি আপডেট পান।",
+      "followersEmpty": "এখনও কোনো অনুসারী নেই",
       "updatesHeading": "আপডেট",
       "statusHeading": "অবস্থা",
       "setCadenceAction": "সময়সূচি ঠিক করুন",

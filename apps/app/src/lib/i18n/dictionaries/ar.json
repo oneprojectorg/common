@@ -2829,6 +2829,7 @@
       "overviewTab": "نظرة عامة",
       "followersTab": "المتابعون",
       "followersNote": "يحصل المتابعون على كل تحديث.",
+      "followersEmpty": "لا متابعين بعد",
       "updatesHeading": "التحديثات",
       "statusHeading": "الحالة",
       "setCadenceAction": "تحديد الوتيرة",

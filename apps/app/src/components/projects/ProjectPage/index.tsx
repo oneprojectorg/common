@@ -123,7 +123,10 @@ const ProjectPageSuspense = ({
             />
           </TabsContent>
           <TabsContent value={'followers' satisfies ProjectTab}>
-            <ProjectFollowersList profileId={project.profileId} />
+            <ProjectFollowersList
+              projectId={project.id}
+              profileId={project.profileId}
+            />
           </TabsContent>
         </ProjectColumn>
       </Tabs>

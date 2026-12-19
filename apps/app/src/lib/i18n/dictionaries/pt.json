@@ -2829,6 +2829,7 @@
       "overviewTab": "Visão geral",
       "followersTab": "Seguidores",
       "followersNote": "Os seguidores recebem cada atualização.",
+      "followersEmpty": "Ainda não há seguidores",
       "updatesHeading": "Atualizações",
       "statusHeading": "Status",
       "setCadenceAction": "Definir frequência",

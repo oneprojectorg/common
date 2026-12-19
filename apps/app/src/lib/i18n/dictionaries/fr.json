@@ -2829,6 +2829,7 @@
       "overviewTab": "Aperçu",
       "followersTab": "Abonnés",
       "followersNote": "Les abonnés reçoivent chaque mise à jour.",
+      "followersEmpty": "Pas encore d’abonnés",
       "updatesHeading": "Mises à jour",
       "statusHeading": "Statut",
       "setCadenceAction": "Définir la fréquence",

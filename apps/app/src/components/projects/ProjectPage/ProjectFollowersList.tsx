@@ -1,26 +1,28 @@
-import { getPublicUrl } from '@/utils';
+import { useTrackPageView } from '@/hooks/useTrackPageView';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useMaybeUser } from '@/utils/UserProvider';
-import { Badge } from '@op/sense/Badge';
-import { Card } from '@op/sense/Card';
-import { ProfileAvatar } from '@op/sense/ProfileAvatar';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense } from 'react';
+import { LuUsers } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { ProjectFollowerCard } from './ProjectFollowerCard';
 import { useProjectFollowersSuspense } from './ProjectFollowerCount';
 
-interface ProjectFollower {
-  id: string;
-  name: string;
-  type: string;
-  avatarImage: { name: string | null } | null;
-}
-
 /** The Followers tab: a note, then a card for each follower. */
-export const ProjectFollowersList = ({ profileId }: { profileId: string }) => {
+export const ProjectFollowersList = ({
+  projectId,
+  profileId,
+}: {
+  projectId: string;
+  profileId: string;
+}) => {
   const t = useTranslations('projects.page');
+  useTrackPageView('project_followers_viewed', { project_id: projectId }, [
+    projectId,
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -35,12 +37,33 @@ export const ProjectFollowersList = ({ profileId }: { profileId: string }) => {
 };
 
 const ProjectFollowersListSuspense = ({ profileId }: { profileId: string }) => {
+  const t = useTranslations('projects.page');
   const viewerProfileId = useMaybeUser()?.currentProfile?.id;
+  // The viewer comes first, then the others by name. The query returns every
+  // follower, so this sorts the whole list.
   const followers = useProjectFollowersSuspense(profileId)
     .flatMap((relationship) =>
       relationship.sourceProfile ? [relationship.sourceProfile] : [],
     )
-    .sort((first, second) => first.name.localeCompare(second.name));
+    .sort(
+      (first, second) =>
+        Number(second.id === viewerProfileId) -
+          Number(first.id === viewerProfileId) ||
+        first.name.localeCompare(second.name),
+    );
+
+  if (followers.length === 0) {
+    return (
+      <Empty className="px-0 pt-8 pb-2">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuUsers aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle>{t('followersEmpty')}</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
 
   return (
     <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -53,46 +76,6 @@ const ProjectFollowersListSuspense = ({ profileId }: { profileId: string }) => {
         </li>
       ))}
     </ul>
-  );
-};
-
-const ProjectFollowerCard = ({
-  follower,
-  isViewer,
-}: {
-  follower: ProjectFollower;
-  isViewer: boolean;
-}) => {
-  const t = useTranslations('projects.page');
-  const tRoot = useTranslations();
-
-  return (
-    <Card className="min-h-20 flex-row items-center gap-4 px-4">
-      <ProfileAvatar
-        name={follower.name}
-        src={getPublicUrl(follower.avatarImage?.name)}
-        alt={follower.name}
-        size="lg"
-      />
-      <div className="flex min-w-0 flex-col">
-        <p className="flex min-w-0 items-center gap-2 text-base font-strong">
-          <span
-            dir="auto"
-            className="min-w-0 truncate ltr:text-left rtl:text-right"
-          >
-            {follower.name}
-          </span>
-          {isViewer ? (
-            <Badge variant="accent">{t('followerViewerBadge')}</Badge>
-          ) : null}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {follower.type === 'org'
-            ? tRoot('Organization')
-            : tRoot('Individual')}
-        </p>
-      </div>
-    </Card>
   );
 };
 

@@ -2829,6 +2829,7 @@
       "overviewTab": "Áttekintés",
       "followersTab": "Követők",
       "followersNote": "A követők minden frissítést megkapnak.",
+      "followersEmpty": "Még nincsenek követők",
       "updatesHeading": "Frissítések",
       "statusHeading": "Állapot",
       "setCadenceAction": "Gyakoriság beállítása",

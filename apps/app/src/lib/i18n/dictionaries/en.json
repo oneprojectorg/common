@@ -2829,6 +2829,7 @@
       "overviewTab": "Overview",
       "followersTab": "Followers",
       "followersNote": "Followers get each update.",
+      "followersEmpty": "No followers yet",
       "updatesHeading": "Updates",
       "statusHeading": "Status",
       "setCadenceAction": "Set cadence",

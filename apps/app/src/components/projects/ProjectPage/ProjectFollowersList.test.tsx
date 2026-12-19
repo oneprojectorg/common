@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@/lib/i18n/dictionaries/en.json';
@@ -36,17 +37,31 @@ vi.mock('@op/api/client', async () => {
 });
 
 vi.mock('@/utils/UserProvider', () => ({
-  useMaybeUser: () => ({ currentProfile: { id: viewer.profileId } }),
+  useMaybeUser: () => ({
+    currentProfile: { id: viewer.profileId },
+    isNetworkMember: true,
+  }),
+}));
+
+vi.mock('posthog-js/react', () => ({
+  usePostHog: () => ({ capture: vi.fn() }),
+}));
+
+vi.mock('@/lib/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/i18n')>()),
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
 }));
 
 const follower = ({
   id,
   name,
   type,
+  bio = null,
 }: {
   id: string;
   name: string;
   type: string;
+  bio?: string | null;
 }) => ({
   relationshipType: 'following',
   pending: false,
@@ -55,7 +70,7 @@ const follower = ({
     id,
     name,
     slug: id,
-    bio: null,
+    bio,
     avatarImage: null,
     type,
   },
@@ -65,7 +80,10 @@ const renderList = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" messages={en}>
-        <ProjectFollowersList profileId="profile-project" />
+        <ProjectFollowersList
+          projectId="project-1"
+          profileId="profile-project"
+        />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
@@ -76,11 +94,17 @@ afterEach(() => {
 });
 
 describe('ProjectFollowersList', () => {
-  it('shows a card for each follower, by name, and marks the viewer', async () => {
+  it('shows the viewer first, then each follower by name, linked to their page', async () => {
     getRelationships.mockResolvedValue({
       following: [
-        follower({ id: 'profile-b', name: 'Beta Group', type: 'org' }),
-        follower({ id: 'profile-viewer', name: 'Ana', type: 'individual' }),
+        follower({ id: 'profile-c', name: 'Cora', type: 'individual' }),
+        follower({
+          id: 'profile-b',
+          name: 'Beta Group',
+          type: 'org',
+          bio: 'Parks and gardens',
+        }),
+        follower({ id: 'profile-viewer', name: 'Zed', type: 'individual' }),
         {
           ...follower({ id: 'gone', name: 'Gone', type: 'org' }),
           sourceProfile: undefined,
@@ -93,13 +117,32 @@ describe('ProjectFollowersList', () => {
     const items = await screen.findAllByRole('listitem');
     // The avatar's fallback initial comes before each name.
     expect(items.map((item) => item.textContent)).toEqual([
-      `AAna${en.projects.page.followerViewerBadge}${en.Individual}`,
-      `BBeta Group${en.Organization}`,
+      `ZZed${en.projects.page.followerViewerBadge}`,
+      'BBeta GroupParks and gardens',
+      'CCora',
+    ]);
+    expect(
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/profile/profile-viewer',
+      '/org/profile-b',
+      '/profile/profile-c',
     ]);
     expect(getRelationships).toHaveBeenCalledWith({
       targetProfileId: 'profile-project',
       types: ['following'],
     });
     expect(screen.getByText(en.projects.page.followersNote)).toBeTruthy();
+  });
+
+  it('says so when the project has no followers', async () => {
+    getRelationships.mockResolvedValue({ following: [] });
+
+    renderList();
+
+    expect(
+      await screen.findByText(en.projects.page.followersEmpty),
+    ).toBeTruthy();
+    expect(screen.queryByRole('list')).toBeNull();
   });
 });
