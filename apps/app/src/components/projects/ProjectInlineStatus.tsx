@@ -4,7 +4,10 @@ import { cn } from '@op/sense/lib/utils';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { PROJECT_STATUS_INTENTS, PROJECT_STATUS_LABEL_KEYS } from './projectStatus';
+import {
+  PROJECT_STATUS_INTENTS,
+  PROJECT_STATUS_LABEL_KEYS,
+} from './projectStatus';
 
 /** A status with its dot, inside a sentence such as "moved this to …". */
 export const ProjectInlineStatus = ({
