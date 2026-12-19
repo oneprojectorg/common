@@ -1,4 +1,5 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import type { ProjectStatus } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { Suspense } from 'react';
@@ -12,13 +13,17 @@ import { ProjectUpdatesFeedSuspense } from './updates/ProjectUpdatesFeed';
 
 /** The body of the Updates column: the composer and the timeline. */
 export const ProjectUpdates = ({
+  projectId,
   profileId,
+  status,
   canPost,
   canModerate,
   createdAt,
 }: {
+  projectId: string;
   /** The project's profile, which the updates feed reads. */
   profileId: string;
+  status: ProjectStatus;
   /** Whether the viewer can post an update. */
   canPost: boolean;
   /** Whether the viewer may delete any update or reply. */
@@ -27,7 +32,13 @@ export const ProjectUpdates = ({
   createdAt?: string;
 }) => (
   <div className="flex flex-col gap-6">
-    {canPost ? <ProjectUpdateComposer profileId={profileId} /> : null}
+    {canPost ? (
+      <ProjectUpdateComposer
+        projectId={projectId}
+        profileId={profileId}
+        status={status}
+      />
+    ) : null}
     <QueryErrorResetBoundary>
       {({ reset }) => (
         <APIErrorBoundary
@@ -44,6 +55,7 @@ export const ProjectUpdates = ({
         >
           <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
             <ProjectUpdatesFeedSuspense
+              projectId={projectId}
               profileId={profileId}
               canModerate={canModerate}
               createdAt={createdAt}

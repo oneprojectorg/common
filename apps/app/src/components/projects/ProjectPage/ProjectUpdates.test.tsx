@@ -20,7 +20,9 @@ const renderUpdates = (canPost: boolean) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectUpdates
+        projectId="project-1"
         profileId="project-profile"
+        status="not_started"
         canPost={canPost}
         canModerate={false}
       />

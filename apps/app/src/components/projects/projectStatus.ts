@@ -1,18 +1,10 @@
+import type { ProjectStatus } from '@op/common/client';
 import type { StatusDotIntent } from '@op/sense/StatusDot';
 
-export const PROJECT_STATUSES = [
-  'notStarted',
-  'inProgress',
-  'complete',
-  'dropped',
-] as const;
-
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
-
-/** Keys in the `projects` namespace. */
+/** The label key in the `projects` namespace of each stored status. */
 export const PROJECT_STATUS_LABEL_KEYS = {
-  notStarted: 'notStartedStatus',
-  inProgress: 'inProgressStatus',
+  not_started: 'notStartedStatus',
+  in_progress: 'inProgressStatus',
   complete: 'completeStatus',
   dropped: 'droppedStatus',
 } as const satisfies Record<ProjectStatus, string>;
@@ -20,8 +12,15 @@ export const PROJECT_STATUS_LABEL_KEYS = {
 // Sense StatusDot has no hollow dot (not started) and no primary intent (in
 // progress), so these stand in until it does.
 export const PROJECT_STATUS_INTENTS: Record<ProjectStatus, StatusDotIntent> = {
-  notStarted: 'neutral',
-  inProgress: 'warning',
+  not_started: 'neutral',
+  in_progress: 'warning',
   complete: 'success',
   dropped: 'neutral',
 };
+
+/** The phases on the track, in order. A dropped project stops on one of them. */
+export const PROJECT_PHASES = [
+  'not_started',
+  'in_progress',
+  'complete',
+] as const satisfies ReadonlyArray<ProjectStatus>;

@@ -24,5 +24,8 @@ export const editableProject: ProjectWithAccess = {
   ],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
+  status: 'not_started',
+  statusUpdatedAt: null,
+  previousStatus: null,
   access: { update: true, delete: true, admin: true },
 };

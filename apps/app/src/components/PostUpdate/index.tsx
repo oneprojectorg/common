@@ -104,7 +104,8 @@ const PostUpdateWithUser = ({
   parentPostId?: string; // If provided, this becomes a comment
   profileId?: string; // Profile ID to associate the post with (can be any profile type)
   placeholder?: string;
-  onSuccess?: () => void;
+  /** Called after a post is created, with the post when the profile path made it. */
+  onSuccess?: (createdPost?: { id: string }) => void;
   label: ReactNode;
   proposalId?: string; // If provided, this is a proposal comment
   processInstanceId?: string; // Process instance ID for proposal comments
@@ -444,7 +445,7 @@ const PostUpdateWithUser = ({
 
       // Call onSuccess callback if provided
       if (onSuccess) {
-        onSuccess();
+        onSuccess(data);
       }
     },
     onSettled: (_data, error, variables) => {
@@ -812,7 +813,8 @@ export const PostUpdate = ({
   parentPostId?: string;
   profileId?: string;
   placeholder?: string;
-  onSuccess?: () => void;
+  /** Called after a post is created, with the post when the profile path made it. */
+  onSuccess?: (createdPost?: { id: string }) => void;
   label: ReactNode;
   proposalId?: string;
   processInstanceId?: string;

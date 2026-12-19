@@ -23,6 +23,8 @@ const project: Project = {
   stewards: [],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
+  status: 'not_started',
+  statusUpdatedAt: null,
 };
 
 const {
@@ -181,6 +183,31 @@ describe('ProjectsList', () => {
     expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
       action: 'list_tab_following',
     });
+  });
+
+  it('filters by the status in the URL, and clears the filter from the no-match state', async () => {
+    listState.isEmpty = true;
+    renderProjectsList('?status=dropped');
+
+    expect(listInput).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statuses: ['dropped'] }),
+    );
+    expect(
+      screen.getByRole('heading', { name: en.projects.list.noMatchTitle }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Nothing on this tab has the status Dropped.'),
+    ).toBeTruthy();
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: en.projects.list.clearFilterAction,
+      }),
+    );
+
+    expect(listInput).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statuses: undefined }),
+    );
   });
 
   it('stops loading more after a failed page and offers a retry', async () => {

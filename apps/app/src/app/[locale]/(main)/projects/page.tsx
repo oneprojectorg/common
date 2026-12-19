@@ -33,13 +33,15 @@ const ProjectsListingPage = async ({
 }: {
   searchParams: Promise<SearchParams>;
 }) => {
-  const [t, { tab }, { utils, queryClient }] = await Promise.all([
+  const [t, { tab, status }, { utils, queryClient }] = await Promise.all([
     getTranslations('projects'),
     loadProjectsSearchParams(searchParams),
     createServerUtils(),
   ]);
 
-  await utils.projects.list.prefetchInfinite(getProjectsListInput(tab));
+  await utils.projects.list.prefetchInfinite(
+    getProjectsListInput({ tab, status }),
+  );
 
   return (
     <ListPageLayout className="max-w-196 px-6 sm:gap-5 sm:px-6 sm:pt-10">

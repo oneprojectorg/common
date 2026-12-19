@@ -1,48 +1,100 @@
 import { useUser } from '@/utils/UserProvider';
+import { trpc } from '@op/api/client';
+import { type ProjectStatus, isProjectStatus } from '@op/common/client';
+import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
+import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { PostUpdate } from '@/components/PostUpdate';
 
-import { useNotBuiltYet } from '../../notBuiltYet';
-import { PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
+import { PROJECT_PHASES, PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
 import { ProjectUpdateStatusSelect } from './ProjectUpdateStatusSelect';
 
 const PROJECT_UPDATE_CHARACTER_LIMIT = 480;
 
-// No project has a phase yet, so the select always shows the first option.
-const CURRENT_STATUS_OPTION = 'stay';
+/** The select option that keeps the current status. */
+const STAY_OPTION = 'stay';
 
-/** The composer at the top of the Updates column, for the people who manage the project. */
-export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
+/**
+ * The composer at the top of the Updates column, for the people who manage
+ * the project. When the person picks another phase, the update is posted
+ * first, then the status is set with the new post's id.
+ */
+export const ProjectUpdateComposer = ({
+  projectId,
+  profileId,
+  status,
+}: {
+  projectId: string;
+  profileId: string;
+  /** The project's current status. */
+  status: ProjectStatus;
+}) => {
   const t = useTranslations('projects');
-  const showNotBuiltYet = useNotBuiltYet();
+  const tRoot = useTranslations();
   const { user } = useUser();
   const profileName = user?.currentProfile?.name;
+  const [selectedOption, setSelectedOption] = useState(STAY_OPTION);
+  const getStatusLabel = (value: ProjectStatus) =>
+    t(PROJECT_STATUS_LABEL_KEYS[value]);
+
+  const setStatus = trpc.projects.setStatus.useMutation();
+
+  const changeStatus = (change: {
+    status: ProjectStatus;
+    postId?: string;
+  }): void =>
+    setStatus.mutate(
+      { projectId, ...change },
+      {
+        onSuccess: (result) =>
+          toast.success(t('updates.postedTitle'), {
+            description: t('updates.postedMovedDescription', {
+              phase: getStatusLabel(result.status),
+            }),
+          }),
+        onError: (error) => {
+          logger.error('Project status change failed', { error, projectId });
+          toast.error(t('updates.statusError'), {
+            action: {
+              label: tRoot('Try again'),
+              onClick: () => changeStatus(change),
+            },
+          });
+        },
+      },
+    );
 
   const statusOptions = [
     {
-      id: CURRENT_STATUS_OPTION,
-      label: t('updates.statusStayOption', {
-        phase: t(PROJECT_STATUS_LABEL_KEYS.notStarted),
-      }),
+      id: STAY_OPTION,
+      label: t('updates.statusStayOption', { phase: getStatusLabel(status) }),
     },
-    {
-      id: 'in-progress',
-      label: t('updates.statusMoveOption', {
-        phase: t(PROJECT_STATUS_LABEL_KEYS.inProgress),
-      }),
-    },
-    {
-      id: 'complete',
-      label: t('updates.statusMoveOption', {
-        phase: t(PROJECT_STATUS_LABEL_KEYS.complete),
-      }),
-    },
-    { id: 'hold', label: t('updates.statusHoldOption') },
-    { id: 'drop', label: t('updates.statusDropOption') },
+    ...getOtherStatuses(status).map((otherStatus) => ({
+      id: otherStatus,
+      label:
+        otherStatus === 'dropped'
+          ? t('updates.statusDropOption')
+          : t('updates.statusMoveOption', {
+              phase: getStatusLabel(otherStatus),
+            }),
+    })),
   ];
+
+  const handlePostSuccess = (createdPost?: { id: string }) => {
+    setSelectedOption(STAY_OPTION);
+
+    if (!isProjectStatus(selectedOption)) {
+      toast.success(t('updates.postedTitle'), {
+        description: t('updates.postedDescription'),
+      });
+      return;
+    }
+
+    changeStatus({ status: selectedOption, postId: createdPost?.id });
+  };
 
   return (
     <PostUpdate
@@ -67,20 +119,30 @@ export const ProjectUpdateComposer = ({ profileId }: { profileId: string }) => {
       label={t('updates.postAction')}
       emptyPostError={t('updates.emptyPostError')}
       createErrorMessage={t('updates.postError')}
-      onSuccess={() =>
-        toast.success(t('updates.postedTitle'), {
-          description: t('updates.postedDescription'),
-        })
-      }
+      onSuccess={handlePostSuccess}
       toolbarActions={
         <ProjectUpdateStatusSelect
           className="me-auto shrink-0"
           label={t('updates.statusLabel')}
           options={statusOptions}
-          value={CURRENT_STATUS_OPTION}
-          onChange={() => showNotBuiltYet('update_status')}
+          value={selectedOption}
+          onChange={setSelectedOption}
         />
       }
     />
   );
+};
+
+/**
+ * The statuses the composer offers besides the current one: the later phases
+ * in order, then the earlier ones, then dropping the project.
+ */
+const getOtherStatuses = (status: ProjectStatus): ProjectStatus[] => {
+  const index = PROJECT_PHASES.findIndex((phase) => phase === status);
+  const laterPhases = index === -1 ? [] : PROJECT_PHASES.slice(index + 1);
+  const earlierPhases =
+    index === -1 ? PROJECT_PHASES : PROJECT_PHASES.slice(0, index);
+  const drop: ProjectStatus[] = status === 'dropped' ? [] : ['dropped'];
+
+  return [...laterPhases, ...earlierPhases, ...drop];
 };

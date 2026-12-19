@@ -36,7 +36,7 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
           ) : null}
         </div>
         <div className="flex shrink-0 flex-col gap-1 px-4 pt-2 pb-4 text-sm text-muted-foreground sm:items-end sm:py-6 sm:ps-0 sm:pe-6 sm:text-end">
-          <ProjectStatusLabel status="notStarted" />
+          <ProjectStatusLabel status={project.status} />
           {project.processInstanceId === null ? (
             <p>{t('notFromDecisionProcess')}</p>
           ) : null}

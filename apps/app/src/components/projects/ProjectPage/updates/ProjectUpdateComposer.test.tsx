@@ -7,15 +7,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../lib/i18n/dictionaries/en.json';
 import { ProjectUpdateComposer } from './ProjectUpdateComposer';
 
-const { mutate, toast, capture } = vi.hoisted(() => ({
-  mutate: vi.fn(),
-  toast: Object.assign(vi.fn(), {
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-  }),
-  capture: vi.fn(),
-}));
+type MutationOptions = {
+  onSuccess?: (data: unknown, variables: unknown, context: unknown) => void;
+};
+
+const { mutate, setStatus, toast, useCreatePostMutation } = vi.hoisted(() => {
+  const mutate = vi.fn();
+
+  return {
+    mutate,
+    setStatus: vi.fn(),
+    toast: Object.assign(vi.fn(), {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    }),
+    // The post is created at once, as the API would, so the composer goes on.
+    useCreatePostMutation: (options?: MutationOptions) => ({
+      mutate: (variables: unknown) => {
+        mutate(variables);
+        options?.onSuccess?.({ id: 'post-1' }, variables, undefined);
+      },
+      isPending: false,
+    }),
+  };
+});
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -23,15 +39,14 @@ vi.mock('@op/api/client', () => ({
     organization: {
       createPost: { useMutation: () => ({ mutate, isPending: false }) },
     },
-    posts: {
-      createPost: { useMutation: () => ({ mutate, isPending: false }) },
+    posts: { createPost: { useMutation: useCreatePostMutation } },
+    projects: {
+      setStatus: { useMutation: () => ({ mutate: setStatus }) },
     },
   },
 }));
 
 vi.mock('@op/sense/Toast', () => ({ toast }));
-
-vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
 vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({
@@ -68,7 +83,11 @@ vi.mock('next/navigation', async (importOriginal) => ({
 const renderComposer = () =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <ProjectUpdateComposer profileId="project-profile" />
+      <ProjectUpdateComposer
+        projectId="project-1"
+        profileId="project-profile"
+        status="in_progress"
+      />
     </NextIntlClientProvider>,
   );
 
@@ -117,17 +136,72 @@ describe('ProjectUpdateComposer', () => {
     );
   });
 
-  it('says a phase change is not built yet', async () => {
+  it('offers to stay, then the later phases, then the earlier ones, then dropping the project', () => {
+    renderComposer();
+
+    const select = screen.getByRole('combobox', { name: 'Phase' });
+    expect(
+      Array.from(select.querySelectorAll('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      'Stay in In progress',
+      'Move to Complete',
+      'Move to Not started',
+      'Drop the project',
+    ]);
+  });
+
+  it('says the update reaches followers when the phase stays', async () => {
+    renderComposer();
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'Still digging.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+    expect(setStatus).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Update posted', {
+      description: 'Everyone following this project will see it.',
+    });
+  });
+
+  it('sets the chosen phase with the new post, and offers a retry when that fails', async () => {
     renderComposer();
 
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Phase' }),
-      'hold',
+      'complete',
     );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'All done.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(toast).toHaveBeenCalledWith('Not built yet');
-    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
-      action: 'update_status',
+    const change = {
+      projectId: 'project-1',
+      status: 'complete',
+      postId: 'post-1',
+    };
+    expect(setStatus).toHaveBeenCalledWith(change, expect.anything());
+    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+
+    callbacks.onSuccess({ status: 'complete' });
+    expect(toast.success).toHaveBeenCalledWith('Update posted', {
+      description:
+        'Moved to Complete. The Projects tab and the directory show it.',
     });
+
+    callbacks.onError(new Error('Server error'));
+    expect(toast.error).toHaveBeenCalledWith(
+      'The update was posted, but the phase did not change.',
+      { action: { label: 'Try again', onClick: expect.any(Function) } },
+    );
+    const [, { action }] = toast.error.mock.calls[0] ?? [];
+    action.onClick();
+    expect(setStatus).toHaveBeenCalledTimes(2);
+    expect(setStatus).toHaveBeenLastCalledWith(change, expect.anything());
   });
 });

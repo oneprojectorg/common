@@ -2,11 +2,12 @@
 import type { AppRouter } from '@op/api';
 import { trpc } from '@op/api/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../lib/i18n/dictionaries/en.json';
@@ -17,7 +18,21 @@ vi.mock('@/utils/UserProvider', () => ({
 }));
 
 vi.mock('@/components/PostFeed', () => ({
-  PostItem: ({ post }: { post: { content: string } }) => <p>{post.content}</p>,
+  PostItem: ({
+    post,
+    nameSuffix,
+    timestampSuffix,
+  }: {
+    post: { content: string };
+    nameSuffix?: ReactNode;
+    timestampSuffix?: ReactNode;
+  }) => (
+    <p>
+      {post.content}
+      {nameSuffix}
+      {timestampSuffix}
+    </p>
+  ),
   PostFeedSkeleton: () => null,
   usePostFeedActions: () => ({ handleLikeClick: vi.fn() }),
 }));
@@ -34,6 +49,13 @@ const PAGES: Record<string, { items: unknown[]; next: string | null }> = {
   },
   'page-2': { items: [{ id: 'post-1', content: 'First update' }], next: null },
 };
+
+// The third update moved the project; the others were posted before it started.
+const STATUSES = [
+  { postId: 'post-3', status: 'in_progress', isStatusChange: true },
+  { postId: 'post-2', status: 'not_started', isStatusChange: false },
+  { postId: 'post-1', status: 'not_started', isStatusChange: false },
+];
 
 const requests: Record<string, number> = { first: 0, 'page-2': 0 };
 const failures: Record<string, number> = { first: 0, 'page-2': 0 };
@@ -57,6 +79,11 @@ const serverLink: TRPCLink<AppRouter> =
   () =>
   ({ op }) =>
     observable((observer) => {
+      if (op.path === 'projects.listStatusUpdates') {
+        observer.next({ result: { type: 'data', data: { items: STATUSES } } });
+        observer.complete();
+        return;
+      }
       if (op.path !== 'posts.listProfilePosts') {
         observer.error(
           TRPCClientError.from(new Error(`Unexpected call: ${op.path}`)),
@@ -111,7 +138,9 @@ const renderUpdates = (createdAt?: string) => {
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale="en" messages={en}>
           <ProjectUpdates
+            projectId="project-1"
             profileId="project-profile"
+            status="in_progress"
             canPost={false}
             canModerate={false}
             createdAt={createdAt}
@@ -142,12 +171,27 @@ describe('the project updates feed', () => {
     expect(
       screen.getAllByRole('listitem').map((row) => row.textContent),
     ).toEqual([
-      'Third update',
-      'Second update',
-      'First update',
+      expect.stringContaining('Third update'),
+      expect.stringContaining('Second update'),
+      expect.stringContaining('First update'),
       expect.stringContaining('Project created'),
     ]);
     expect(screen.getByText('3 updates loaded')).toBeTruthy();
+  });
+
+  it('says which update moved the project, and the phase each other update was posted in', async () => {
+    renderUpdates(CREATED_AT);
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('listitem').map((row) => row.textContent),
+      ).toEqual([
+        'Third update moved this to In progress',
+        'Second update · Not started',
+        'First update · Not started',
+        expect.stringContaining('Project created'),
+      ]),
+    );
   });
 
   it('stops at a failed page and fetches it again on "Try again"', async () => {

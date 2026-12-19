@@ -3,7 +3,12 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { nextCursor } from '@op/common/client';
+import {
+  PROJECT_STATUSES,
+  type ProjectStatus,
+  isProjectStatus,
+  nextCursor,
+} from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
@@ -19,11 +24,12 @@ import {
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
 import { type NotBuiltYetAction, useNotBuiltYet } from '../notBuiltYet';
-import { PROJECT_STATUSES, PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
+import { PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { useOpenCreateProject } from '../useOpenCreateProject';
 import { ProjectListItem } from './ProjectListItem';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
 import { ProjectsEmptyState } from './ProjectsEmptyState';
+import { ProjectsNoMatchEmptyState } from './ProjectsNoMatchEmptyState';
 import { YourProjectsEmptyState } from './YourProjectsEmptyState';
 import { YourProjectsStewardEmptyState } from './YourProjectsStewardEmptyState';
 import {
@@ -71,15 +77,24 @@ const ProjectsListTabs = () => {
         currentProfileId: user.currentProfileId,
       })
     : undefined;
-  const [{ tab }, setSearchParams] = useQueryStates(projectsSearchParams);
+  const [{ tab, status }, setSearchParams] =
+    useQueryStates(projectsSearchParams);
+  const getStatusLabel = (value: ProjectStatus) =>
+    tProjects(PROJECT_STATUS_LABEL_KEYS[value]);
 
   const statuses = [
     { id: ALL_STATUSES, label: t('allStatusesOption') },
-    ...PROJECT_STATUSES.map((status) => ({
-      id: status,
-      label: tProjects(PROJECT_STATUS_LABEL_KEYS[status]),
+    ...PROJECT_STATUSES.map((projectStatus) => ({
+      id: projectStatus,
+      label: getStatusLabel(projectStatus),
     })),
   ];
+
+  const selectStatus = (statusId: string) => {
+    void setSearchParams({
+      status: isProjectStatus(statusId) ? statusId : null,
+    });
+  };
 
   const selectTab = (selectedTab: string) => {
     const builtTab = BUILT_PROJECT_TABS.find(
@@ -117,8 +132,8 @@ const ProjectsListTabs = () => {
         filter={
           <ProjectStatusFilter
             statuses={statuses}
-            value={ALL_STATUSES}
-            onChange={() => showNotBuiltYet('list_status_filter')}
+            value={status ?? ALL_STATUSES}
+            onChange={selectStatus}
           />
         }
       />
@@ -138,24 +153,16 @@ const ProjectsListTabs = () => {
           >
             <Suspense fallback={<ProjectCardsSkeleton />}>
               <ProjectsTabSuspense
-                input={getProjectsListInput(builtTab)}
+                input={getProjectsListInput({ tab: builtTab, status })}
                 emptyState={
-                  builtTab === 'yours' ? (
-                    <YourProjectsTabEmptyState
-                      organizationName={defaultSteward?.name}
-                      onCreateProject={openCreateProject}
-                      onSeeFollowing={() => selectTab('following')}
-                    />
-                  ) : (
-                    <ProjectsEmptyState
-                      action={
-                        <Button variant="outline" onClick={openCreateProject}>
-                          <LuPlus data-icon="inline-start" />
-                          {t('createProjectAction')}
-                        </Button>
-                      }
-                    />
-                  )
+                  <ProjectsTabEmptyState
+                    tab={builtTab}
+                    statusLabel={status ? getStatusLabel(status) : undefined}
+                    onClearStatus={() => selectStatus(ALL_STATUSES)}
+                    organizationName={defaultSteward?.name}
+                    onCreateProject={openCreateProject}
+                    onSeeFollowing={() => selectTab('following')}
+                  />
                 }
               />
             </Suspense>
@@ -228,6 +235,55 @@ const ProjectsTabSuspense = ({
         </div>
       ) : null}
     </div>
+  );
+};
+
+const ProjectsTabEmptyState = ({
+  tab,
+  statusLabel,
+  onClearStatus,
+  organizationName,
+  onCreateProject,
+  onSeeFollowing,
+}: {
+  tab: (typeof BUILT_PROJECT_TABS)[number];
+  /** The label of the status filter. Omit when no filter is set. */
+  statusLabel?: string;
+  onClearStatus: () => void;
+  organizationName?: string;
+  onCreateProject: () => void;
+  onSeeFollowing: () => void;
+}) => {
+  const t = useTranslations('projects.list');
+
+  if (statusLabel !== undefined) {
+    return (
+      <ProjectsNoMatchEmptyState
+        statusLabel={statusLabel}
+        onClearFilter={onClearStatus}
+      />
+    );
+  }
+
+  if (tab === 'yours') {
+    return (
+      <YourProjectsTabEmptyState
+        organizationName={organizationName}
+        onCreateProject={onCreateProject}
+        onSeeFollowing={onSeeFollowing}
+      />
+    );
+  }
+
+  return (
+    <ProjectsEmptyState
+      action={
+        <Button variant="outline" onClick={onCreateProject}>
+          <LuPlus data-icon="inline-start" />
+          {t('createProjectAction')}
+        </Button>
+      }
+    />
   );
 };
 

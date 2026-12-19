@@ -178,7 +178,9 @@ const ProjectOverview = ({
           {t('updatesHeading')}
         </Header2>
         <ProjectUpdates
+          projectId={project.id}
           profileId={project.profileId}
+          status={project.status}
           canPost={canUpdate}
           canModerate={project.access.admin}
           createdAt={createdAt}
@@ -187,12 +189,10 @@ const ProjectOverview = ({
 
       <aside className="flex flex-col gap-10 lg:w-80 lg:shrink-0 xl:w-104">
         <ProjectStatusCard
-          status="notStarted"
-          phases={[
-            { id: 'notStarted', state: 'current', reachedAt: createdAt },
-            { id: 'inProgress', state: 'ahead' },
-            { id: 'complete', state: 'ahead' },
-          ]}
+          status={project.status}
+          previousStatus={project.previousStatus}
+          statusUpdatedAt={project.statusUpdatedAt}
+          createdAt={createdAt}
           nextUpdate={canUpdate ? t('noSetCadence') : undefined}
           canSetCadence={canUpdate}
         />

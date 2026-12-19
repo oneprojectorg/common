@@ -29,6 +29,8 @@ const project: Project = {
   stewards: [],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
+  status: 'not_started',
+  statusUpdatedAt: null,
 };
 
 const steward = (id: string, name: string): Project['stewards'][number] => ({

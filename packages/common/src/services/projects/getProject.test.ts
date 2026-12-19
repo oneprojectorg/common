@@ -25,6 +25,7 @@ describe.concurrent('getProject', () => {
 
     expect(result).toEqual({
       ...project,
+      previousStatus: null,
       access: { update: true, delete: true, admin: true },
     });
     expect(result.stewards).toEqual([

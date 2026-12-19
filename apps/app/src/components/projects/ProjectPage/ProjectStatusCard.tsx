@@ -1,15 +1,16 @@
+import type { ProjectStatus } from '@op/common/client';
 import { StatusDot } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
-import { LuCheck, LuClock } from 'react-icons/lu';
+import { LuCheck, LuClock, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { useNotBuiltYet } from '../notBuiltYet';
 import { useProjectDates } from '../projectDates';
 import {
+  PROJECT_PHASES,
   PROJECT_STATUS_INTENTS,
   PROJECT_STATUS_LABEL_KEYS,
-  type ProjectStatus,
 } from '../projectStatus';
 import {
   ProjectSideAction,
@@ -17,33 +18,34 @@ import {
   ProjectSideSection,
 } from './ProjectSideSection';
 
-type ProjectPhaseState = 'done' | 'current' | 'ahead';
+type ProjectPhaseState = 'done' | 'current' | 'stopped' | 'ahead';
 
 interface ProjectPhase {
-  id: ProjectStatus;
+  id: (typeof PROJECT_PHASES)[number];
   state: ProjectPhaseState;
   /** When the project reached the phase. Not shown for a phase ahead. */
   reachedAt?: string;
 }
 
 /**
- * The Status section of the project page. Static: no project has a status
- * yet, so the page passes the defaults of a new project.
+ * The Status section of the project page: the status, when it was set, and
+ * the track of phases. Cadence is not built yet.
  */
 export const ProjectStatusCard = ({
   status,
-  setAt,
-  reason,
-  phases,
+  previousStatus,
+  statusUpdatedAt,
+  createdAt,
   nextUpdate,
   canSetCadence,
 }: {
   status: ProjectStatus;
-  /** When the status was set. Omit when it is not known. */
-  setAt?: string;
-  /** Why the status was set. Omit for none. */
-  reason?: string;
-  phases: Array<ProjectPhase>;
+  /** The status before the current one. Null when it had none. */
+  previousStatus: ProjectStatus | null;
+  /** When the status was set. Null while the project has the default status. */
+  statusUpdatedAt: string | null;
+  /** When the project was created. Omit when it is not known. */
+  createdAt?: string;
   /** The next-update line, for example "No set cadence". Omit for none. */
   nextUpdate?: string;
   canSetCadence: boolean;
@@ -52,6 +54,13 @@ export const ProjectStatusCard = ({
   const tProjects = useTranslations('projects');
   const { formatRelativeDate } = useProjectDates();
   const showNotBuiltYet = useNotBuiltYet();
+  const setAt = statusUpdatedAt ?? createdAt;
+  const phases = getProjectPhases({
+    status,
+    previousStatus,
+    statusUpdatedAt,
+    createdAt,
+  });
 
   return (
     <ProjectSideSection
@@ -82,14 +91,6 @@ export const ProjectStatusCard = ({
               </span>
             ) : null}
           </div>
-          {reason ? (
-            <p
-              dir="auto"
-              className="text-sm text-muted-foreground ltr:text-left rtl:text-right"
-            >
-              {reason}
-            </p>
-          ) : null}
           <ol
             aria-label={t('phasesLabel')}
             className="flex flex-col border-t pt-4"
@@ -115,10 +116,11 @@ const ProjectPhaseStep = ({ phase }: { phase: ProjectPhase }) => {
   const tProjects = useTranslations('projects');
   const { formatDate } = useProjectDates();
   const isCurrent = phase.state === 'current';
+  const isStopped = phase.state === 'stopped';
 
   return (
     <li
-      aria-current={isCurrent ? 'step' : undefined}
+      aria-current={isCurrent || isStopped ? 'step' : undefined}
       className="flex min-h-9 items-center gap-3 text-base"
     >
       <ProjectPhaseMark state={phase.state} />
@@ -126,14 +128,14 @@ const ProjectPhaseStep = ({ phase }: { phase: ProjectPhase }) => {
         className={cn(
           'min-w-0 flex-1',
           phase.state === 'ahead' ? 'text-muted-foreground' : 'text-foreground',
-          isCurrent && 'font-strong',
+          (isCurrent || isStopped) && 'font-strong',
         )}
       >
         {tProjects(PROJECT_STATUS_LABEL_KEYS[phase.id])}
-        {isCurrent ? (
+        {isCurrent || isStopped ? (
           <span className="font-normal text-muted-foreground">
             {' · '}
-            {t('phaseNow')}
+            {isCurrent ? t('phaseNow') : t('phaseDroppedHere')}
           </span>
         ) : null}
         {phase.state === 'done' ? (
@@ -161,6 +163,17 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
     );
   }
 
+  if (state === 'stopped') {
+    return (
+      <span
+        aria-hidden
+        className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground text-muted-foreground"
+      >
+        <LuX className="size-3" strokeWidth={3} />
+      </span>
+    );
+  }
+
   if (state === 'current') {
     return (
       <span
@@ -178,4 +191,43 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
       className="size-5 shrink-0 rounded-full border-2 border-input"
     />
   );
+};
+
+/**
+ * The phases on the track. A dropped project stops on the phase it was in
+ * before the drop. The first phase is reached when the project is created.
+ */
+const getProjectPhases = ({
+  status,
+  previousStatus,
+  statusUpdatedAt,
+  createdAt,
+}: {
+  status: ProjectStatus;
+  previousStatus: ProjectStatus | null;
+  statusUpdatedAt: string | null;
+  createdAt?: string;
+}): ProjectPhase[] => {
+  const isDropped = status === 'dropped';
+  const stopIndex = PROJECT_PHASES.findIndex(
+    (phase) => phase === (isDropped ? previousStatus : status),
+  );
+  // A project dropped before it had another status stops on the first phase.
+  const reachedIndex = Math.max(stopIndex, 0);
+
+  return PROJECT_PHASES.map((id, index) => {
+    let state: ProjectPhaseState = 'ahead';
+    if (index < reachedIndex) {
+      state = 'done';
+    } else if (index === reachedIndex) {
+      state = isDropped ? 'stopped' : 'current';
+    }
+
+    let reachedAt = index === 0 ? createdAt : undefined;
+    if (index === reachedIndex && !isDropped && statusUpdatedAt) {
+      reachedAt = statusUpdatedAt;
+    }
+
+    return { id, state, reachedAt };
+  });
 };

@@ -8,12 +8,10 @@ import { useTranslations } from '@/lib/i18n';
 /** A Projects control that has no backend yet. Extend it as parts are added. */
 export type NotBuiltYetAction =
   | 'list_tab_following'
-  | 'list_status_filter'
   | 'page_set_cadence'
   | 'page_cover_remove'
   | 'page_visibility'
   | 'page_archive'
-  | 'update_status'
   | 'wizard_source_proposal'
   | 'wizard_visibility'
   | 'wizard_cadence';
