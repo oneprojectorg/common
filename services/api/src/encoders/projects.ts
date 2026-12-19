@@ -2,6 +2,7 @@ import {
   PROJECT_HISTORY_EVENT_TYPES,
   PROJECT_STATUSES,
   list,
+  locationValueSchema,
   paginated,
 } from '@op/common/client';
 import { z } from 'zod';
@@ -88,6 +89,22 @@ const projectArchiveEncoder = z.object({
   note: z.string().nullable(),
 });
 
+/** The decision process a project came from. */
+const projectProcessEncoder = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** The slug of the process's decision profile. Null for a legacy process. */
+  slug: z.string().nullable(),
+});
+
+/** A proposal a project was made from. */
+const projectProposalEncoder = z.object({
+  id: z.uuid(),
+  /** The proposal's profile, which its page is addressed by. */
+  profileId: z.uuid(),
+  title: z.string(),
+});
+
 export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
   /** The latest status that is not `archived`, which the phase track shows. */
@@ -100,6 +117,10 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   archive: projectArchiveEncoder.nullable(),
   /** The pending stewardships the caller may accept or decline. */
   answerableStewardProfileIds: z.array(z.uuid()),
+  /** Null for a project made from scratch. */
+  process: projectProcessEncoder.nullable(),
+  /** The proposals the project was made from. Empty from scratch. */
+  proposals: z.array(projectProposalEncoder),
 });
 
 export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
@@ -162,3 +183,35 @@ export const projectHistoryEncoder = paginated(
 export type ProjectHistoryEvent = z.infer<
   typeof projectHistoryEncoder
 >['items'][number];
+
+/** The projects that proposals of one process became. */
+export const proposalProjectsEncoder = z.object({
+  items: z.array(
+    z.object({
+      proposalId: z.uuid(),
+      projectId: z.uuid(),
+      slug: z.string(),
+      name: z.string(),
+    }),
+  ),
+  /** Whether the caller may make projects from the process's proposals. */
+  canCreateProjects: z.boolean(),
+});
+
+export type ProposalProjects = z.infer<typeof proposalProjectsEncoder>;
+
+/** The details a project made from proposals starts with. */
+export const projectProposalPrefillEncoder = z.object({
+  name: z.string(),
+  description: z.string(),
+  location: locationValueSchema,
+  steward: baseProfileEncoder.pick({
+    id: true,
+    name: true,
+    avatarImage: true,
+  }),
+});
+
+export type ProjectProposalPrefill = z.infer<
+  typeof projectProposalPrefillEncoder
+>;

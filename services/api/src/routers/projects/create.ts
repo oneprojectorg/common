@@ -15,7 +15,7 @@ export const createProjectRouter = router({
 
       ctx.registerMutationChannels([Channels.projects()]);
 
-      waitUntil(trackProjectCreated({ ctx, project }));
+      waitUntil(trackProjectCreated({ ctx, project, proposalCount: 0 }));
 
       return projectEncoder.parse(project);
     }),

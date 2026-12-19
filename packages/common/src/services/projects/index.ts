@@ -1,10 +1,13 @@
 export { acceptProjectStewardships } from './acceptProjectStewardships';
 export { addProjectStewards } from './addProjectStewards';
 export { createProject } from './createProject';
+export { createProjectFromProposals } from './createProjectFromProposals';
 export { deleteProject } from './deleteProject';
 export { getProject } from './getProject';
+export { getProjectProposalPrefill } from './getProjectProposalPrefill';
 export { listProjectHistory } from './listProjectHistory';
 export { listProjects } from './listProjects';
+export { listProjectsByProposals } from './listProjectsByProposals';
 export { listProjectStatusUpdates } from './listProjectStatusUpdates';
 export { getProjectAccessRoles } from './projectAuth';
 export type { Project } from './projectRead';

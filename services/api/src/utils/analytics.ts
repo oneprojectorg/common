@@ -205,14 +205,18 @@ const getProjectEventParams = (project: Project) => ({
 export const trackProjectCreated = ({
   ctx,
   project,
+  proposalCount,
 }: {
   ctx: AnalyticsContext;
   project: Project;
+  /** How many proposals the project was made from. 0 from scratch. */
+  proposalCount: number;
 }) =>
   trackProjectCreatedOriginal({
     userId: ctx.user.id,
     ...getProjectEventParams(project),
     stewardProfileIds: project.stewards.map(({ id }) => id),
+    proposalCount,
   });
 
 /**

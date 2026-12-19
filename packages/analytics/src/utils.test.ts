@@ -213,6 +213,7 @@ describe('project events', () => {
       hasLocation: true,
       hasWebsite: false,
       stewardProfileIds: ['steward-1', 'steward-2'],
+      proposalCount: 2,
     });
 
     expect(lastEvent()).toEqual({
@@ -225,6 +226,7 @@ describe('project events', () => {
         has_location: true,
         has_website: false,
         steward_profile_ids: ['steward-1', 'steward-2'],
+        proposal_count: 2,
       },
     });
   });

@@ -8,6 +8,10 @@ import {
   getProjectAccessRoles,
 } from './projectAuth';
 import {
+  type ProjectProposal,
+  getProjectProposals,
+} from './projectProposalLinks';
+import {
   type Project,
   type ProjectSteward,
   getProjectRow,
@@ -18,6 +22,14 @@ import {
   getProjectArchive,
 } from './projectStatus';
 import { ARCHIVED_PROJECT_STATUS, type ProjectStatus } from './schemas';
+
+/** The decision process a project came from. */
+type ProjectProcess = {
+  id: string;
+  name: string;
+  /** The slug of the process's decision profile. Null for a legacy process. */
+  slug: string | null;
+};
 
 /** What the caller may do on the project. For the UI only, not a gate. */
 type ProjectAccess = {
@@ -44,6 +56,8 @@ export const getProject = async ({
     previousPhase: ProjectStatus | null;
     archive: ProjectArchive | null;
     answerableStewardProfileIds: string[];
+    process: ProjectProcess | null;
+    proposals: ProjectProposal[];
   }
 > => {
   const project = await getProjectRow({ db, where: { profile: { slug } } });
@@ -57,6 +71,8 @@ export const getProject = async ({
     { phase, phaseSetAt, previousPhase },
     archive,
     answerableStewardProfileIds,
+    process,
+    proposals,
   ] = await Promise.all([
     getProjectAccessRoles({ user, profileId: project.profileId }),
     getLatestProjectPhases({ profileId: project.profileId }),
@@ -64,6 +80,10 @@ export const getProject = async ({
       ? getProjectArchive({ profileId: project.profileId })
       : null,
     getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
+    project.processInstanceId
+      ? getProjectProcess({ processInstanceId: project.processInstanceId })
+      : null,
+    getProjectProposals({ projectId: project.id }),
   ]);
 
   return {
@@ -73,6 +93,8 @@ export const getProject = async ({
     previousPhase,
     archive,
     answerableStewardProfileIds,
+    process,
+    proposals,
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
@@ -112,4 +134,24 @@ const getAnswerableStewardProfileIds = async ({
   return pendingProfileIds.filter((profileId) =>
     answerableProfileIds.has(profileId),
   );
+};
+
+const getProjectProcess = async ({
+  processInstanceId,
+}: {
+  processInstanceId: string;
+}): Promise<ProjectProcess | null> => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: { id: true, name: true },
+    with: { profile: { columns: { slug: true } } },
+  });
+
+  return instance
+    ? {
+        id: instance.id,
+        name: instance.name,
+        slug: instance.profile?.slug ?? null,
+      }
+    : null;
 };

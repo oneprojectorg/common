@@ -102,6 +102,40 @@ export const createProjectInputSchema = z.object({
 
 export type CreateProjectInput = z.infer<typeof createProjectInputSchema>;
 
+/** How many proposals one project can be made from in one call. */
+export const PROJECT_PROPOSALS_MAX_COUNT = 10;
+
+/** Proposals of one decision process, by their proposal ids. */
+export const projectProposalsInputSchema = z.object({
+  processInstanceId: z.uuid(),
+  proposalIds: z.array(z.uuid()).min(1).max(PROJECT_PROPOSALS_MAX_COUNT),
+});
+
+export type ProjectProposalsInput = z.infer<typeof projectProposalsInputSchema>;
+
+/** The organization that runs the process stewards the project. */
+export const createProjectFromProposalsInputSchema =
+  projectProposalsInputSchema.extend({
+    name: projectNameSchema,
+    description: projectDescriptionSchema.optional(),
+    website: projectWebsiteSchema.optional(),
+    location: projectLocationSchema,
+  });
+
+export type CreateProjectFromProposalsInput = z.infer<
+  typeof createProjectFromProposalsInputSchema
+>;
+
+/** The proposals of one page of a process's results. */
+export const listProjectsByProposalsInputSchema = z.object({
+  processInstanceId: z.uuid(),
+  proposalIds: z.array(z.uuid()).max(PAGE_LIMIT.max),
+});
+
+export type ListProjectsByProposalsInput = z.infer<
+  typeof listProjectsByProposalsInputSchema
+>;
+
 /** An absent field keeps its stored value; `null` clears it. */
 export const updateProjectInputSchema = z.object({
   projectId: z.uuid(),
