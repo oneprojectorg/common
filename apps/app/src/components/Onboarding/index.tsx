@@ -67,6 +67,7 @@ const PrefetchDomainOrganizations = () => {
   return null;
 };
 
+
 const processOrgInputs = (data: OrgCreationFormValues) => ({
   ...data,
   website: data.website ?? '',

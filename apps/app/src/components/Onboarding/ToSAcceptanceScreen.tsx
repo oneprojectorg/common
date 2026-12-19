@@ -114,7 +114,7 @@ function PolicyCheckbox({
         onCheckedChange={(value) => onChange(value)}
       />
       <FieldLabel htmlFor={checkboxId} className="text-sm">
-        {t('onboarding.acceptPolicyPrefix')}
+        {t("onboarding.acceptPolicyPrefix")} {label}
       </FieldLabel>
       <Dialog>
         <DialogTrigger
