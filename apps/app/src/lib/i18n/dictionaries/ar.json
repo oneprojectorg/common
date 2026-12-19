@@ -2968,6 +2968,7 @@
       "removedTitle": "تمت إزالة المشروع",
       "removedDescription": "لم يعد <bdi>{name}</bdi> موجودًا على Common.",
       "removeError": "لم تتم إزالة المشروع.",
+      "removeHasUpdatesError": "لهذا المشروع تحديثات، لذا لا يمكن إزالته. أرشفه بدلًا من ذلك.",
       "savingStatus": "جارٍ الحفظ",
       "removingStatus": "جارٍ الإزالة",
       "restoreAction": "استعادة المشروع"

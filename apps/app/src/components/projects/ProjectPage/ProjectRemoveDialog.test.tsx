@@ -9,18 +9,32 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { ProjectRemoveDialog } from './ProjectRemoveDialog';
 import { editableProject } from './projectFixture';
 
-const { deleteProject, push, refresh, toastNeutral, toastError } = vi.hoisted(
-  () => ({
-    deleteProject: vi.fn(),
-    push: vi.fn(),
-    refresh: vi.fn(),
-    toastNeutral: vi.fn(),
-    toastError: vi.fn(),
-  }),
-);
+const {
+  deleteProject,
+  push,
+  refresh,
+  toastNeutral,
+  toastError,
+  invalidatePosts,
+  ConflictResponse,
+} = vi.hoisted(() => ({
+  deleteProject: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+  toastNeutral: vi.fn(),
+  toastError: vi.fn(),
+  invalidatePosts: vi.fn(),
+  ConflictResponse: class extends Error {
+    data = { httpStatus: 409 };
+  },
+}));
 
 vi.mock('@op/api/client', () => ({
+  isTRPCClientError: (error: unknown) => error instanceof ConflictResponse,
   trpc: {
+    useUtils: () => ({
+      posts: { listProfilePosts: { invalidate: invalidatePosts } },
+    }),
     projects: {
       delete: {
         useMutation: (options: {
@@ -116,5 +130,25 @@ describe('ProjectRemoveDialog', () => {
     expect(refresh).not.toHaveBeenCalled();
     expect(onRemoved).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('says to archive when the project got an update, and refreshes the menu', async () => {
+    deleteProject.mockRejectedValue(new ConflictResponse());
+    const { onRemoved } = renderDialog();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove project' }),
+    );
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        'This project has updates, so it can’t be removed. Archive it instead.',
+      ),
+    );
+    expect(invalidatePosts).toHaveBeenCalledWith({
+      profileId: editableProject.profileId,
+    });
+    expect(push).not.toHaveBeenCalled();
+    expect(onRemoved).not.toHaveBeenCalled();
   });
 });

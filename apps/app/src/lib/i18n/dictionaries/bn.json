@@ -2968,6 +2968,7 @@
       "removedTitle": "প্রকল্প সরানো হয়েছে",
       "removedDescription": "<bdi>{name}</bdi> আর Common-এ নেই।",
       "removeError": "প্রকল্পটি সরানো হয়নি।",
+      "removeHasUpdatesError": "এই প্রকল্পে আপডেট আছে, তাই এটি সরানো যাবে না। এর বদলে এটি আর্কাইভ করুন।",
       "savingStatus": "সংরক্ষণ হচ্ছে",
       "removingStatus": "সরানো হচ্ছে",
       "restoreAction": "প্রকল্প পুনরুদ্ধার করুন"

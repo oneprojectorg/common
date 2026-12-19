@@ -16,6 +16,7 @@ import type { RefObject } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { getHttpStatus } from '@/components/decisions/DevelopProposals/getHttpStatus';
 import { PROJECTS_PATH } from '@/components/projects/paths';
 
 import { PendingIcon } from './PendingIcon';
@@ -40,6 +41,7 @@ export const ProjectRemoveDialog = ({
   const t = useTranslations('projects.edit');
   const tRoot = useTranslations();
   const router = useRouter();
+  const utils = trpc.useUtils();
 
   const remove = trpc.projects.delete.useMutation({
     onSuccess: () => {
@@ -56,6 +58,14 @@ export const ProjectRemoveDialog = ({
       onRemoved();
     },
     onError: (error) => {
+      // 409: an update was posted after the menu offered Remove.
+      if (getHttpStatus(error) === 409) {
+        toast.error(t('removeHasUpdatesError'));
+        void utils.posts.listProfilePosts.invalidate({
+          profileId: project.profileId,
+        });
+        return;
+      }
       logger.error('Project remove failed', { error, projectId: project.id });
       toast.error(t('removeError'));
     },

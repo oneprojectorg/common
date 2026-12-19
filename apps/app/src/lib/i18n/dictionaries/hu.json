@@ -2968,6 +2968,7 @@
       "removedTitle": "Projekt eltávolítva",
       "removedDescription": "<bdi>{name}</bdi> már nincs a Commonon.",
       "removeError": "A projekt nem lett eltávolítva.",
+      "removeHasUpdatesError": "Ennek a projektnek vannak frissítései, ezért nem távolítható el. Archiválja helyette.",
       "savingStatus": "Mentés",
       "removingStatus": "Eltávolítás",
       "restoreAction": "Projekt visszaállítása"

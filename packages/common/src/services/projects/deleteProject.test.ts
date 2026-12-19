@@ -1,10 +1,37 @@
 import { TestProjectsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
+import { db, eq } from '@op/db/client';
+import { posts, postsToProfiles } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { NotFoundError, UnauthorizedError } from '../../utils';
+import { ConflictError, NotFoundError, UnauthorizedError } from '../../utils';
 import { deleteProject } from './deleteProject';
+import { setProjectStatus } from './setProjectStatus';
+
+/** Writes a post on the project, as an update or as a reply to `parentPostId`. */
+const insertProjectPost = async ({
+  profileId,
+  parentPostId,
+}: {
+  profileId: string;
+  parentPostId?: string;
+}) => {
+  const [post] = await db
+    .insert(posts)
+    .values({
+      content: 'An update',
+      parentPostId,
+      rootPostId: parentPostId,
+      rootProfileId: profileId,
+    })
+    .returning({ id: posts.id });
+  if (!post) {
+    throw new Error('The post was not written');
+  }
+  await db.insert(postsToProfiles).values({ postId: post.id, profileId });
+
+  return post;
+};
 
 describe.concurrent('deleteProject', () => {
   it('deletes the project with its profile', async ({
@@ -47,6 +74,53 @@ describe.concurrent('deleteProject', () => {
       where: { profileId: project.profileId },
     });
     expect(stewardRows).toEqual([]);
+  });
+
+  it('refuses a project that has an update, and keeps it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject();
+    await insertProjectPost({ profileId: project.profileId });
+
+    await expect(
+      deleteProject({ user: creator, projectId: project.id }),
+    ).rejects.toThrow(ConflictError);
+
+    const projectRow = await db.query.projects.findFirst({
+      where: { id: project.id },
+    });
+    expect(projectRow).toBeDefined();
+  });
+
+  it('deletes a project whose only update was deleted, next to a status change without an update', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const {
+      project,
+      steward: { admin: creator },
+    } = await testData.createProject();
+    const update = await insertProjectPost({ profileId: project.profileId });
+    await insertProjectPost({
+      profileId: project.profileId,
+      parentPostId: update.id,
+    });
+    await db.delete(posts).where(eq(posts.id, update.id));
+    await setProjectStatus({
+      user: creator,
+      projectId: project.id,
+      status: 'in_progress',
+    });
+
+    await expect(
+      deleteProject({ user: creator, projectId: project.id }),
+    ).resolves.toEqual({ id: project.id, profileId: project.profileId });
   });
 
   it('denies a Member of the steward organization, a direct reader and an Admin of another organization', async ({

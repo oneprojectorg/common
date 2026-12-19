@@ -2968,6 +2968,7 @@
       "removedTitle": "Mashruuca waa la saaray",
       "removedDescription": "<bdi>{name}</bdi> kuma jiro Common mar dambe.",
       "removeError": "Mashruuca lama saarin.",
+      "removeHasUpdatesError": "Mashruucan wuxuu leeyahay cusboonaysiin, sidaa darteed lama saari karo. Kaydi beddelkeeda.",
       "savingStatus": "Waa la keydinayaa",
       "removingStatus": "Waa la saarayaa",
       "restoreAction": "Soo celi mashruuca"

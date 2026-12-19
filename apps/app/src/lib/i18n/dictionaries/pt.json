@@ -2968,6 +2968,7 @@
       "removedTitle": "Projeto removido",
       "removedDescription": "<bdi>{name}</bdi> não está mais no Common.",
       "removeError": "O projeto não foi removido.",
+      "removeHasUpdatesError": "Este projeto tem atualizações, por isso não pode ser removido. Arquive-o em vez disso.",
       "savingStatus": "Salvando",
       "removingStatus": "Removendo",
       "restoreAction": "Restaurar projeto"
