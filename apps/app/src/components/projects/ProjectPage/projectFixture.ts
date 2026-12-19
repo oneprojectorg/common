@@ -11,6 +11,16 @@ export const editableProject: ProjectWithAccess = {
   website: 'https://example.org/',
   headerImage: null,
   location: null,
+  stewards: [
+    {
+      id: '00000000-0000-4000-8000-000000000003',
+      name: 'Garden Club',
+      slug: 'garden-club',
+      type: 'org',
+      bio: 'Grows food with neighbours.',
+      avatarImage: null,
+    },
+  ],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
   access: { update: true, delete: true },

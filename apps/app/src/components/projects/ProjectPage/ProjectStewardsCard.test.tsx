@@ -43,6 +43,7 @@ describe('ProjectStewardsCard', () => {
         stewards={[steward('Garden Trust'), steward('Food Bank')]}
         pending={[]}
         canEdit={false}
+        canStartEditing
       />,
     );
 
@@ -63,6 +64,7 @@ describe('ProjectStewardsCard', () => {
         ]}
         pending={[]}
         canEdit={false}
+        canStartEditing
       />,
     );
 
@@ -72,16 +74,43 @@ describe('ProjectStewardsCard', () => {
     expect(screen.getAllByRole('listitem')[1]?.querySelector('p')).toBeNull();
   });
 
+  it('keeps the stewards and hides Edit while another section is in edit mode', () => {
+    renderWithIntl(
+      <ProjectStewardsCard
+        stewards={[steward('Garden Trust', 'Plants trees.')]}
+        pending={[]}
+        canEdit
+        canStartEditing={false}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Garden Trust' })).toBeTruthy();
+    expect(screen.getByText('Plants trees.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: en.Edit })).toBeNull();
+  });
+
   it('hides the section from a viewer when the project has no steward', () => {
     const { container } = renderWithIntl(
-      <ProjectStewardsCard stewards={[]} pending={[]} canEdit={false} />,
+      <ProjectStewardsCard
+        stewards={[]}
+        pending={[]}
+        canEdit={false}
+        canStartEditing
+      />,
     );
 
     expect(container.textContent).toBe('');
   });
 
   it('shows the empty state to an editor when the project has no steward', () => {
-    renderWithIntl(<ProjectStewardsCard stewards={[]} pending={[]} canEdit />);
+    renderWithIntl(
+      <ProjectStewardsCard
+        stewards={[]}
+        pending={[]}
+        canEdit
+        canStartEditing
+      />,
+    );
 
     expect(screen.getByText('No stewards yet.')).toBeTruthy();
   });
@@ -93,6 +122,7 @@ describe('ProjectStewardsCard', () => {
         stewards={[steward('Garden Trust')]}
         pending={pending}
         canEdit={false}
+        canStartEditing
       />,
     );
 
@@ -104,6 +134,7 @@ describe('ProjectStewardsCard', () => {
         stewards={[steward('Garden Trust')]}
         pending={pending}
         canEdit
+        canStartEditing
       />,
     );
 
