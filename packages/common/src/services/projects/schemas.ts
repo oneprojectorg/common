@@ -18,15 +18,22 @@ export const PROJECT_WEBSITE_MAX_LENGTH = 255;
 /** How many steward links one project can have, pending links included. */
 export const PROJECT_STEWARDS_MAX_COUNT = 10;
 
-/** The statuses of a project, in the order a project moves through them. */
+/**
+ * The statuses of a project, in the order a project moves through them.
+ * `archived` is set only by the archive action, and restore leaves it.
+ */
 export const PROJECT_STATUSES = [
   'not_started',
   'in_progress',
   'complete',
   'dropped',
+  'archived',
 ] as const;
 
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/** The status that hides a project's phase until a steward restores it. */
+export const ARCHIVED_PROJECT_STATUS = 'archived' satisfies ProjectStatus;
 
 /** The status of a project that has no status update. */
 export const DEFAULT_PROJECT_STATUS = 'not_started' satisfies ProjectStatus;
@@ -139,16 +146,30 @@ export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;
 export const setProjectStatusInputSchema = z.object({
   projectId: z.uuid(),
   status: statusSchema,
-  /** The update that announces the change. Omit for none. */
+  /** The update that announces the change. Omit for none; `archived` needs one. */
   postId: z.uuid().optional(),
 });
 
 export type SetProjectStatusInput = z.infer<typeof setProjectStatusInputSchema>;
 
-/** The updates in `postIds`, which is one page of the project's feed. */
+/** A `created_at` that a read returned, sent back as a bound. */
+const timestampSchema = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)), {
+    message: 'Must be a date',
+  });
+
+/**
+ * The updates in `postIds`, which is one page of the project's feed, and the
+ * archive and restore events that fall in the page's dates.
+ */
 export const listProjectStatusUpdatesInputSchema = z.object({
   projectId: z.uuid(),
   postIds: z.array(z.uuid()).max(PAGE_LIMIT.max),
+  /** The creation time of the page's oldest post. Omit on the last page. */
+  since: timestampSchema.optional(),
+  /** The creation time of the previous page's oldest post. Omit on the first page. */
+  until: timestampSchema.optional(),
 });
 
 export type ListProjectStatusUpdatesInput = z.infer<

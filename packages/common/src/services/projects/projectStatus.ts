@@ -3,14 +3,17 @@ import {
   type DbClient,
   type SQL,
   db,
+  and,
   desc,
   eq,
+  ne,
   sql,
 } from '@op/db/client';
-import { profileStatusUpdates } from '@op/db/schema';
+import { type Profile, profileStatusUpdates } from '@op/db/schema';
 
 import { CommonError } from '../../utils';
 import {
+  ARCHIVED_PROJECT_STATUS,
   DEFAULT_PROJECT_STATUS,
   type ProjectStatus,
   isProjectStatus,
@@ -67,6 +70,47 @@ export const getLatestProjectStatuses = async ({
   };
 };
 
+/**
+ * The project's phase: the latest status that is not `archived`, when it was
+ * set, and the phase before it. An archive hides the phase; a restore returns
+ * to it.
+ */
+export const getLatestProjectPhases = async ({
+  db: client = db,
+  profileId,
+}: {
+  db?: DbClient;
+  profileId: string;
+}): Promise<{
+  phase: ProjectStatus;
+  phaseSetAt: string | null;
+  previousPhase: ProjectStatus | null;
+}> => {
+  const [phase, previous] = await client
+    .select({
+      status: profileStatusUpdates.status,
+      createdAt: profileStatusUpdates.createdAt,
+    })
+    .from(profileStatusUpdates)
+    .where(
+      and(
+        eq(profileStatusUpdates.profileId, profileId),
+        ne(profileStatusUpdates.status, ARCHIVED_PROJECT_STATUS),
+      ),
+    )
+    .orderBy(
+      desc(profileStatusUpdates.createdAt),
+      desc(profileStatusUpdates.id),
+    )
+    .limit(2);
+
+  return {
+    phase: phase ? toProjectStatus(phase.status) : DEFAULT_PROJECT_STATUS,
+    phaseSetAt: phase?.createdAt ?? null,
+    previousPhase: previous ? toProjectStatus(previous.status) : null,
+  };
+};
+
 /** Narrows a stored status. A value outside the project statuses is a bug. */
 export const toProjectStatus = (value: string): ProjectStatus => {
   if (!isProjectStatus(value)) {
@@ -94,3 +138,50 @@ const latestStatusUpdate = ({
       desc(profileStatusUpdates.id),
     )
     .limit(1);
+
+type ProjectStatusActor = {
+  id: string;
+  name: string;
+  slug: string;
+  type: Profile['type'];
+};
+
+export type ProjectArchive = {
+  archivedAt: string;
+  /** The profile that archived the project. Null when it was deleted. */
+  archivedBy: ProjectStatusActor | null;
+  /** The text of the update that gave the reason. Null when it was deleted. */
+  note: string | null;
+};
+
+/**
+ * The latest status row, read for an archived project: when it was archived,
+ * by whom, and the reason. Null when the project is not archived.
+ */
+export const getProjectArchive = async ({
+  profileId,
+}: {
+  profileId: string;
+}): Promise<ProjectArchive | null> => {
+  const row = await db.query.profileStatusUpdates.findFirst({
+    where: { profileId },
+    orderBy: { createdAt: 'desc', id: 'desc' },
+    columns: { status: true, createdAt: true },
+    with: {
+      post: { columns: { content: true } },
+      createdByProfile: {
+        columns: { id: true, name: true, slug: true, type: true },
+      },
+    },
+  });
+
+  if (!row || row.status !== ARCHIVED_PROJECT_STATUS || !row.createdAt) {
+    return null;
+  }
+
+  return {
+    archivedAt: row.createdAt,
+    archivedBy: row.createdByProfile,
+    note: row.post?.content ?? null,
+  };
+};

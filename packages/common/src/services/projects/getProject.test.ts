@@ -25,7 +25,10 @@ describe.concurrent('getProject', () => {
 
     expect(result).toEqual({
       ...project,
-      previousStatus: null,
+      phase: 'not_started',
+      phaseUpdatedAt: null,
+      previousPhase: null,
+      archive: null,
       access: { update: true, delete: true, admin: true },
     });
     expect(result.stewards).toEqual([

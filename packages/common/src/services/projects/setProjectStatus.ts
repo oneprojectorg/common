@@ -1,14 +1,18 @@
-import { db } from '@op/db/client';
+import { type TransactionType, db } from '@op/db/client';
 import { profileStatusUpdates } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { CommonError, ValidationError } from '../../utils';
+import { CommonError, ConflictError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { lockProject } from './lockProject';
 import { assertProjectAccess } from './projectAuth';
-import { getLatestProjectStatuses } from './projectStatus';
 import {
+  getLatestProjectPhases,
+  getLatestProjectStatuses,
+} from './projectStatus';
+import {
+  ARCHIVED_PROJECT_STATUS,
   type ProjectStatus,
   type SetProjectStatusInput,
   isProjectStatus,
@@ -24,9 +28,14 @@ type ProjectStatusChange = {
   isChanged: boolean;
 };
 
+/** Archiving and restoring take the bit that removing a project takes. */
+const ARCHIVE_PERMISSIONS = { profile: permission.DELETE };
+
 /**
  * Sets a project's status by adding a row to `profile_status_updates`. When
- * the project already has the status, it writes nothing.
+ * the project already has the status, it writes nothing. `archived` needs the
+ * update that gives the reason; an archived project takes no other status
+ * until it is restored.
  */
 export const setProjectStatus = async ({
   user,
@@ -34,10 +43,13 @@ export const setProjectStatus = async ({
   status,
   postId,
 }: SetProjectStatusInput & { user: User }): Promise<ProjectStatusChange> => {
+  const isArchive = status === ARCHIVED_PROJECT_STATUS;
   const { profileId } = await assertProjectAccess({
     user,
     projectId,
-    permissions: { profile: permission.UPDATE },
+    permissions: isArchive
+      ? ARCHIVE_PERMISSIONS
+      : { profile: permission.UPDATE },
   });
 
   if (!isProjectStatus(status)) {
@@ -46,10 +58,85 @@ export const setProjectStatus = async ({
     });
   }
 
+  if (isArchive && !postId) {
+    throw new ValidationError('An archive needs the update that says why', {
+      postId: 'Required to archive a project',
+    });
+  }
+
   if (postId) {
     await assertProjectUpdatePost({ postId, profileId });
   }
 
+  return recordProjectStatus({
+    user,
+    projectId,
+    profileId,
+    postId,
+    resolveStatus: (current) => {
+      if (current === ARCHIVED_PROJECT_STATUS && !isArchive) {
+        throw new ConflictError('Restore the project to change its phase');
+      }
+
+      return status;
+    },
+  });
+};
+
+/**
+ * Restores an archived project: adds a row with the status it had before the
+ * archive, which is the latest row that is not `archived`. A project that is
+ * not archived is left as it is.
+ */
+export const restoreProject = async ({
+  user,
+  projectId,
+}: {
+  user: User;
+  projectId: string;
+}): Promise<ProjectStatusChange> => {
+  const { profileId } = await assertProjectAccess({
+    user,
+    projectId,
+    permissions: ARCHIVE_PERMISSIONS,
+  });
+
+  return recordProjectStatus({
+    user,
+    projectId,
+    profileId,
+    resolveStatus: async (current, tx) => {
+      if (current !== ARCHIVED_PROJECT_STATUS) {
+        return current;
+      }
+
+      const { phase } = await getLatestProjectPhases({ db: tx, profileId });
+      return phase;
+    },
+  });
+};
+
+/**
+ * The only writer of `profile_status_updates`. Under the project's lock it
+ * reads the current status, asks `resolveStatus` for the next one, and adds a
+ * row when the two differ.
+ */
+const recordProjectStatus = async ({
+  user,
+  projectId,
+  profileId,
+  postId,
+  resolveStatus,
+}: {
+  user: User;
+  projectId: string;
+  profileId: string;
+  postId?: string;
+  resolveStatus: (
+    current: ProjectStatus,
+    tx: TransactionType,
+  ) => ProjectStatus | Promise<ProjectStatus>;
+}): Promise<ProjectStatusChange> => {
   const createdByProfileId = await getCurrentProfileId(user.id);
 
   return db.transaction(async (tx) => {
@@ -60,6 +147,7 @@ export const setProjectStatus = async ({
       db: tx,
       profileId,
     });
+    const status = await resolveStatus(current, tx);
 
     if (current === status) {
       return {

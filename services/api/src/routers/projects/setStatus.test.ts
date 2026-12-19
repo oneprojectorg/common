@@ -85,7 +85,9 @@ describe.concurrent('projects.setStatus', () => {
     expect(fetched).toMatchObject({
       status: 'not_started',
       statusUpdatedAt: null,
-      previousStatus: null,
+      phase: 'not_started',
+      previousPhase: null,
+      archive: null,
     });
     expect(items).toEqual([
       expect.objectContaining({ status: 'not_started', statusUpdatedAt: null }),
@@ -243,7 +245,7 @@ describe.concurrent('projects.setStatus', () => {
     expect(await statusRowsOf(project.profileId)).toHaveLength(1);
   });
 
-  it('reads the latest row as the status, and the row before it as the previous status', async ({
+  it('reads the latest row as the status, and the row before it as the previous phase', async ({
     task,
     onTestFinished,
   }) => {
@@ -263,7 +265,8 @@ describe.concurrent('projects.setStatus', () => {
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
       status: 'dropped',
       statusUpdatedAt: dropped.statusUpdatedAt,
-      previousStatus: 'in_progress',
+      phase: 'dropped',
+      previousPhase: 'in_progress',
     });
   });
 

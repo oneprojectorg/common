@@ -3,7 +3,12 @@ import { EntityType } from '@op/db/schema';
 import { logger } from '@op/logging';
 import { type RoleOrGrant, checkPermission, permission } from 'access-zones';
 
-import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import {
   type AccessUser,
   assertInstanceProfileAccess,
@@ -16,6 +21,8 @@ import { getPhases } from '../decision/instancePhases';
 import { decisionPermission } from '../decision/permissions';
 import { areCommentsAllowed } from '../decision/utils/phaseSettings';
 import { getProjectAccessRoles } from '../projects';
+import { getLatestProjectStatuses } from '../projects/projectStatus';
+import { ARCHIVED_PROJECT_STATUS } from '../projects/schemas';
 import { getNetworkMembership } from '../user';
 
 export type PostReadAccess = {
@@ -419,7 +426,7 @@ export const assertPostWriteAccess = async ({
 
 // Every write needs the walled garden, so a writer can read the feed. An update
 // also needs `profile: UPDATE` on the project, directly or through a steward
-// organization.
+// organization, and a project that is not archived. Replies stay open.
 const assertProjectPostWriteAccess = async ({
   user,
   projectProfileId,
@@ -439,6 +446,12 @@ const assertProjectPostWriteAccess = async ({
     });
     if (!checkPermission({ profile: permission.UPDATE }, roles)) {
       throw new UnauthorizedError(WRITE_DENIED);
+    }
+    const { current } = await getLatestProjectStatuses({
+      profileId: projectProfileId,
+    });
+    if (current === ARCHIVED_PROJECT_STATUS) {
+      throw new ConflictError('Archived projects take no updates');
     }
   }
   // A proposal id would send a proposal-comment email for a post that is not

@@ -58,10 +58,33 @@ const projectAccessEncoder = z.object({
   admin: z.boolean(),
 });
 
+/** The profile that made a status change. */
+const projectStatusActorEncoder = baseProfileEncoder.pick({
+  id: true,
+  name: true,
+  slug: true,
+  type: true,
+});
+
+/** Why and when the project was archived. */
+const projectArchiveEncoder = z.object({
+  archivedAt: z.string(),
+  /** Null when the profile was deleted. */
+  archivedBy: projectStatusActorEncoder.nullable(),
+  /** The reason update's text. Null when the update was deleted. */
+  note: z.string().nullable(),
+});
+
 export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
-  /** The status before the current one. Null when it had none. */
-  previousStatus: z.enum(PROJECT_STATUSES).nullable(),
+  /** The latest status that is not `archived`, which the phase track shows. */
+  phase: z.enum(PROJECT_STATUSES),
+  /** When the phase was set. Null while the project has the default status. */
+  phaseUpdatedAt: z.string().nullable(),
+  /** The phase before the current one. Null when it had none. */
+  previousPhase: z.enum(PROJECT_STATUSES).nullable(),
+  /** Null while the project is not archived. */
+  archive: projectArchiveEncoder.nullable(),
 });
 
 export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
@@ -77,12 +100,29 @@ export const projectStatusEncoder = projectEncoder.pick({
   statusUpdatedAt: true,
 });
 
-/** The status of each update in a page of the project's feed. */
+/**
+ * One page of the project's timeline, newest first: the status of each update,
+ * and the archive and restore changes that have no update.
+ */
 export const projectUpdateStatusesEncoder = list(
-  z.object({
-    postId: z.uuid(),
-    /** The status the update moved the project to, or had when it was posted. */
-    status: z.enum(PROJECT_STATUSES),
-    isStatusChange: z.boolean(),
-  }),
+  z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('post'),
+      postId: z.uuid(),
+      /** The status the update moved the project to, or had when it was posted. */
+      status: z.enum(PROJECT_STATUSES),
+      isStatusChange: z.boolean(),
+    }),
+    z.object({
+      type: z.enum(['archived', 'restored']),
+      id: z.uuid(),
+      createdAt: z.string(),
+      /** Null when the profile was deleted. */
+      createdByProfile: projectStatusActorEncoder.nullable(),
+    }),
+  ]),
 );
+
+export type ProjectTimelineItem = z.infer<
+  typeof projectUpdateStatusesEncoder
+>['items'][number];

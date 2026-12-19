@@ -5,8 +5,12 @@ import { NotFoundError } from '../../utils';
 import type { AccessUser } from '../access';
 import { getProjectAccessRoles } from './projectAuth';
 import { type Project, getProjectRow } from './projectRead';
-import { getLatestProjectStatuses } from './projectStatus';
-import type { ProjectStatus } from './schemas';
+import {
+  type ProjectArchive,
+  getLatestProjectPhases,
+  getProjectArchive,
+} from './projectStatus';
+import { ARCHIVED_PROJECT_STATUS, type ProjectStatus } from './schemas';
 
 /** What the caller may do on the project. For the UI only, not a gate. */
 type ProjectAccess = {
@@ -26,7 +30,13 @@ export const getProject = async ({
   slug: string;
   user: AccessUser;
 }): Promise<
-  Project & { access: ProjectAccess; previousStatus: ProjectStatus | null }
+  Project & {
+    access: ProjectAccess;
+    phase: ProjectStatus;
+    phaseUpdatedAt: string | null;
+    previousPhase: ProjectStatus | null;
+    archive: ProjectArchive | null;
+  }
 > => {
   const project = await getProjectRow({ db, where: { profile: { slug } } });
 
@@ -34,14 +44,21 @@ export const getProject = async ({
     throw new NotFoundError('Project', slug);
   }
 
-  const [roles, { previous }] = await Promise.all([
-    getProjectAccessRoles({ user, profileId: project.profileId }),
-    getLatestProjectStatuses({ profileId: project.profileId }),
-  ]);
+  const [roles, { phase, phaseSetAt, previousPhase }, archive] =
+    await Promise.all([
+      getProjectAccessRoles({ user, profileId: project.profileId }),
+      getLatestProjectPhases({ profileId: project.profileId }),
+      project.status === ARCHIVED_PROJECT_STATUS
+        ? getProjectArchive({ profileId: project.profileId })
+        : null,
+    ]);
 
   return {
     ...project,
-    previousStatus: previous,
+    phase,
+    phaseUpdatedAt: phaseSetAt,
+    previousPhase,
+    archive,
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),

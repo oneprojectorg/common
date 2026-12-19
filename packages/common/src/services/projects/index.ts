@@ -8,5 +8,5 @@ export { listProjectStatusUpdates } from './listProjectStatusUpdates';
 export { getProjectAccessRoles } from './projectAuth';
 export type { Project } from './projectRead';
 export { removeProjectStewards } from './removeProjectStewards';
-export { setProjectStatus } from './setProjectStatus';
+export { restoreProject, setProjectStatus } from './setProjectStatus';
 export { updateProject } from './updateProject';

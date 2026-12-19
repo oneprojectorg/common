@@ -93,14 +93,26 @@ describe.concurrent('projects.listStatusUpdates', () => {
       postIds: [before.id, move.id, after.id, reply.id, elsewhere.id],
     });
 
-    expect(items).toHaveLength(3);
-    expect(items).toEqual(
-      expect.arrayContaining([
-        { postId: before.id, status: 'not_started', isStatusChange: false },
-        { postId: move.id, status: 'in_progress', isStatusChange: true },
-        { postId: after.id, status: 'in_progress', isStatusChange: false },
-      ]),
-    );
+    expect(items).toEqual([
+      {
+        type: 'post',
+        postId: after.id,
+        status: 'in_progress',
+        isStatusChange: false,
+      },
+      {
+        type: 'post',
+        postId: move.id,
+        status: 'in_progress',
+        isStatusChange: true,
+      },
+      {
+        type: 'post',
+        postId: before.id,
+        status: 'not_started',
+        isStatusChange: false,
+      },
+    ]);
   });
 
   it('returns no items for no post ids', async ({ task, onTestFinished }) => {
