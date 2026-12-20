@@ -3,10 +3,11 @@ import {
   listOrganizationProfileRecipients,
   listProfileRecipients,
 } from '@op/common';
-import { selectEmailRecipients } from '@op/common/client';
+import { getProjectPath, selectEmailRecipients } from '@op/common/client';
 import { OPURLConfig } from '@op/core';
 import { db } from '@op/db/client';
 import {
+  EntityType,
   organizations,
   posts,
   postsToOrganizations,
@@ -15,11 +16,13 @@ import {
 import { CommentNotificationEmail, OPBatchSend } from '@op/emails';
 import { Events, inngest } from '@op/events';
 import { eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { clipCommentContext } from './commentContext';
 
 const key = 'event.data.authorProfileId + "-" + event.data.parentPostId';
 const { commentPosted } = Events;
+const rootProfiles = alias(profiles, 'root_profiles');
 
 export const sendPostCommentNotification = inngest.createFunction(
   {
@@ -47,12 +50,23 @@ export const sendPostCommentNotification = inngest.createFunction(
             recipientType: profiles.type,
             recipientName: profiles.name,
             recipientSlug: profiles.slug,
+            rootProfileType: rootProfiles.type,
+            rootProfileSlug: rootProfiles.slug,
           })
           .from(posts)
           .leftJoin(profiles, eq(profiles.id, posts.profileId))
+          .leftJoin(rootProfiles, eq(rootProfiles.id, posts.rootProfileId))
           .where(eq(posts.id, parentPostId))
           .limit(1);
-        return row ?? null;
+        if (!row) {
+          return null;
+        }
+        const { rootProfileType, rootProfileSlug, ...parentPost } = row;
+        return {
+          ...parentPost,
+          projectSlug:
+            rootProfileType === EntityType.PROJECT ? rootProfileSlug : null,
+        };
       }),
       step.run('get-commenter', async () => {
         const [row] = await db
@@ -138,7 +152,10 @@ export const sendPostCommentNotification = inngest.createFunction(
       parentOrgLink?.orgProfileName ?? parent.recipientName ?? undefined;
 
     const baseUrl = OPURLConfig('APP').ENV_URL;
-    const contentUrl = `${baseUrl}/profile/${linkedProfileSlug}/posts/${parentPostId}`;
+    // A reply on a project update links to the project page, as its bell row does.
+    const contentUrl = parent.projectSlug
+      ? `${baseUrl}${getProjectPath({ projectSlug: parent.projectSlug })}`
+      : `${baseUrl}/profile/${linkedProfileSlug}/posts/${parentPostId}`;
 
     const result = await step.run('send-email', async () => {
       const { errors } = await OPBatchSend(
