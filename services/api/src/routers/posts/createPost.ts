@@ -45,7 +45,8 @@ export const createPost = router({
       }
 
       const { profileId, parentPostId, attachmentIds = [] } = input;
-      if (profileId && !parentPostId) {
+      const authorProfileId = post.profileId;
+      if (profileId && !parentPostId && authorProfileId) {
         waitUntil(
           (async () => {
             // Only a project profile has a project row; this read stays off
@@ -57,6 +58,7 @@ export const createPost = router({
                 projectId,
                 profileId,
                 postId: post.id,
+                authorProfileId,
                 attachmentCount: attachmentIds.length,
               });
             }

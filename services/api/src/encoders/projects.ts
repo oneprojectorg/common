@@ -117,6 +117,8 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   archive: projectArchiveEncoder.nullable(),
   /** The pending stewardships the caller may accept or decline. */
   answerableStewardProfileIds: z.array(z.uuid()),
+  /** The accepted stewards the caller may post an update as, in the stewards' order. */
+  updateAuthorProfileIds: z.array(z.uuid()),
   /** Null for a project made from scratch. */
   process: projectProcessEncoder.nullable(),
   /** The proposals the project was made from. Empty from scratch. */

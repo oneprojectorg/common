@@ -6,7 +6,7 @@ import { permission } from 'access-zones';
 import { CommonError, ConflictError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { lockProject } from './lockProject';
-import { assertProjectAccess } from './projectAuth';
+import { assertProjectAccess, getUpdateAuthorProfileIds } from './projectAuth';
 import {
   getLatestProjectPhases,
   getLatestProjectStatuses,
@@ -64,15 +64,16 @@ export const setProjectStatus = async ({
     });
   }
 
-  if (postId) {
-    await assertProjectUpdatePost({ postId, profileId });
-  }
+  const updateAuthorProfileId = postId
+    ? await assertProjectUpdatePost({ user, postId, profileId })
+    : undefined;
 
   return recordProjectStatus({
     user,
     projectId,
     profileId,
     postId,
+    createdByProfileId: updateAuthorProfileId,
     resolveStatus: (current) => {
       if (current === ARCHIVED_PROJECT_STATUS && !isArchive) {
         throw new ConflictError('Restore the project to change its phase');
@@ -126,18 +127,22 @@ const recordProjectStatus = async ({
   projectId,
   profileId,
   postId,
+  createdByProfileId: requestedCreatedByProfileId,
   resolveStatus,
 }: {
   user: User;
   projectId: string;
   profileId: string;
   postId?: string;
+  /** The profile the row names as the one that made the change. Omit for the caller's current profile. */
+  createdByProfileId?: string;
   resolveStatus: (
     current: ProjectStatus,
     tx: TransactionType,
   ) => ProjectStatus | Promise<ProjectStatus>;
 }): Promise<ProjectStatusChange> => {
-  const createdByProfileId = await getCurrentProfileId(user.id);
+  const createdByProfileId =
+    requestedCreatedByProfileId ?? (await getCurrentProfileId(user.id));
 
   return db.transaction(async (tx) => {
     // Two changes at once read the current status one after the other.
@@ -180,22 +185,35 @@ const recordProjectStatus = async ({
   });
 };
 
-/** Asserts that the post is a top-level update on the project's profile. */
+/**
+ * Asserts that the post is a top-level update on the project's profile, and
+ * returns its author when the caller may post as that author. The status change
+ * then names the same steward organization as the update.
+ */
 const assertProjectUpdatePost = async ({
+  user,
   postId,
   profileId,
 }: {
+  user: User;
   postId: string;
   profileId: string;
-}): Promise<void> => {
-  const post = await db.query.posts.findFirst({
-    where: { id: postId },
-    columns: { parentPostId: true, rootProfileId: true },
-  });
+}): Promise<string | undefined> => {
+  const [post, updateAuthorProfileIds] = await Promise.all([
+    db.query.posts.findFirst({
+      where: { id: postId },
+      columns: { parentPostId: true, rootProfileId: true, profileId: true },
+    }),
+    getUpdateAuthorProfileIds({ user, profileId }),
+  ]);
 
   if (!post || post.parentPostId !== null || post.rootProfileId !== profileId) {
     throw new ValidationError('The post is not an update on this project', {
       postId: 'Must be an update on this project',
     });
   }
+
+  return post.profileId && updateAuthorProfileIds.has(post.profileId)
+    ? post.profileId
+    : undefined;
 };

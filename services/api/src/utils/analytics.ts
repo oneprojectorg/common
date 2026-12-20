@@ -323,12 +323,14 @@ export const trackProjectUpdatePosted = ({
   projectId,
   profileId,
   postId,
+  authorProfileId,
   attachmentCount,
 }: {
   ctx: AnalyticsContext;
   projectId: string;
   profileId: string;
   postId: string;
+  authorProfileId: string;
   attachmentCount: number;
 }) =>
   trackProjectUpdatePostedOriginal({
@@ -336,6 +338,7 @@ export const trackProjectUpdatePosted = ({
     projectId,
     profileId,
     postId,
+    authorProfileId,
     attachmentCount,
   });
 

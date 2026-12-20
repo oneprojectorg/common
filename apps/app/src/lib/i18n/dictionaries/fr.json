@@ -3013,6 +3013,7 @@
       "loadMoreError": "Les actualités suivantes ne se sont pas chargées.",
       "loadedCount": "{count, plural, one {# actualité chargée} other {# actualités chargées}}",
       "composerAvatarTitle": "Publication en tant que {name}",
+      "authorLabel": "Publier en tant que",
       "repliesToggleLabel": "{count, plural, one {# réponse} other {# réponses}}",
       "replyAction": "Répondre",
       "replyLabel": "Réponse",

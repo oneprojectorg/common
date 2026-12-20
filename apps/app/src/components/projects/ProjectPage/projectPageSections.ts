@@ -63,6 +63,16 @@ export const getVisiblePendingStewards = ({
     ? pending
     : pending.filter(({ id }) => answerableStewardProfileIds.includes(id));
 
+/** The stewards the viewer may post an update as, in the stewards' order. */
+export const getUpdateAuthors = ({
+  stewards,
+  updateAuthorProfileIds,
+}: Pick<
+  ProjectWithAccess,
+  'stewards' | 'updateAuthorProfileIds'
+>): ProjectWithAccess['stewards'] =>
+  stewards.filter(({ id }) => updateAuthorProfileIds.includes(id));
+
 /** A project made from scratch did not come from a decision process. */
 export const isFromScratch = ({
   processInstanceId,

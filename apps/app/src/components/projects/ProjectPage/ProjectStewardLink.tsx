@@ -41,7 +41,7 @@ export const ProjectStewardAvatar = ({
   size,
 }: {
   steward: ProjectSteward;
-  size: 'sm' | 'lg';
+  size: 'sm' | 'default' | 'lg';
 }) => (
   <ProfileAvatar
     name={steward.name}

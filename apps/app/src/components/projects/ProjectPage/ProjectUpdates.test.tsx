@@ -16,6 +16,14 @@ vi.mock('./updates/ProjectUpdatesFeed', () => ({
 
 vi.mock('@/components/PostFeed', () => ({ PostFeedSkeleton: () => null }));
 
+const gardenClub = {
+  id: 'organization-profile-1',
+  name: 'Garden Club',
+  slug: 'garden-club',
+  bio: null,
+  avatarImage: null,
+};
+
 const renderUpdates = (canPost: boolean) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
@@ -23,7 +31,7 @@ const renderUpdates = (canPost: boolean) =>
         projectId="project-1"
         profileId="project-profile"
         status="not_started"
-        canPost={canPost}
+        updateAuthors={canPost ? [gardenClub] : []}
         canModerate={false}
       />
     </NextIntlClientProvider>,

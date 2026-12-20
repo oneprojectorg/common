@@ -6,6 +6,7 @@ import type { AccessUser } from '../access';
 import {
   getActingForStewardProfileIds,
   getProjectAccessRoles,
+  getUpdateAuthorProfileIds,
 } from './projectAuth';
 import {
   type ProjectProposal,
@@ -56,6 +57,8 @@ export const getProject = async ({
     previousPhase: ProjectStatus | null;
     archive: ProjectArchive | null;
     answerableStewardProfileIds: string[];
+    /** The accepted stewards the caller may post an update as, in the stewards' order. */
+    updateAuthorProfileIds: string[];
     process: ProjectProcess | null;
     proposals: ProjectProposal[];
   }
@@ -71,6 +74,7 @@ export const getProject = async ({
     { phase, phaseSetAt, previousPhase },
     archive,
     answerableStewardProfileIds,
+    updateAuthorProfileIds,
     process,
     proposals,
   ] = await Promise.all([
@@ -80,6 +84,7 @@ export const getProject = async ({
       ? getProjectArchive({ profileId: project.profileId })
       : null,
     getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
+    getUpdateAuthorProfileIds({ user, profileId: project.profileId }),
     project.processInstanceId
       ? getProjectProcess({ processInstanceId: project.processInstanceId })
       : null,
@@ -93,6 +98,11 @@ export const getProject = async ({
     previousPhase,
     archive,
     answerableStewardProfileIds,
+    updateAuthorProfileIds: project.stewards
+      .map(({ id }) => id)
+      .filter((stewardProfileId) =>
+        updateAuthorProfileIds.has(stewardProfileId),
+      ),
     process,
     proposals,
     access: {

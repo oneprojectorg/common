@@ -3013,6 +3013,7 @@
       "loadMoreError": "A további hírek nem töltődtek be.",
       "loadedCount": "{count, plural, other {# hír betöltve}}",
       "composerAvatarTitle": "Közzététel mint {name}",
+      "authorLabel": "Közzététel mint",
       "repliesToggleLabel": "{count, plural, other {# válasz}}",
       "replyAction": "Válasz",
       "replyLabel": "Válasz",

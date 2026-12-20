@@ -8,12 +8,16 @@ import { useTranslations } from '@/lib/i18n';
 import { useRefreshProjectStatus } from './useRefreshProjectStatus';
 
 /**
- * Archives the project in two calls: it posts the reason as an update, then
- * sets the status `archived` with that update's id. When the second call
- * fails, a toast offers to retry it with the same update.
+ * Archives the project in two calls: it posts the reason as an update, as the
+ * first steward organization the person may post as, then sets the status
+ * `archived` with that update's id. When the second call fails, a toast offers
+ * to retry it with the same update.
  */
 export const useArchiveProject = (
-  project: Pick<ProjectWithAccess, 'id' | 'profileId'>,
+  project: Pick<
+    ProjectWithAccess,
+    'id' | 'profileId' | 'updateAuthorProfileIds'
+  >,
 ) => {
   const t = useTranslations('projects.archive');
   const tRoot = useTranslations();
@@ -56,7 +60,11 @@ export const useArchiveProject = (
     onPosted: () => void;
   }) =>
     createPost.mutate(
-      { content: note, profileId: project.profileId },
+      {
+        content: note,
+        profileId: project.profileId,
+        authorProfileId: project.updateAuthorProfileIds[0],
+      },
       {
         onSuccess: (post) => {
           onPosted();

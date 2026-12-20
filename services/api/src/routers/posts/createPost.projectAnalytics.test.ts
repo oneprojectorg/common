@@ -21,10 +21,8 @@ describe.concurrent('project update analytics', () => {
     onTestFinished,
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
-    const {
-      project,
-      steward: { admin: creator },
-    } = await testData.createProject();
+    const { project, steward } = await testData.createProject();
+    const creator = steward.admin;
     const caller = await createAuthenticatedCaller(creator.email ?? '');
 
     const update = await caller.posts.createPost({
@@ -39,6 +37,7 @@ describe.concurrent('project update analytics', () => {
           project_id: project.id,
           profile_id: project.profileId,
           post_id: update.id,
+          author_profile_id: steward.profileId,
           attachment_count: 0,
         },
       }),

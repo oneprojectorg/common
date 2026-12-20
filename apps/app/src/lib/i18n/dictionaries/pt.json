@@ -3013,6 +3013,7 @@
       "loadMoreError": "Não carregaram mais novidades.",
       "loadedCount": "{count, plural, one {# novidade carregada} other {# novidades carregadas}}",
       "composerAvatarTitle": "Publicando como {name}",
+      "authorLabel": "Publicar como",
       "repliesToggleLabel": "{count, plural, one {# resposta} other {# respostas}}",
       "replyAction": "Responder",
       "replyLabel": "Resposta",

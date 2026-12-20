@@ -27,6 +27,7 @@ import type { ProjectEditProps, ProjectEditSection } from './projectEdit';
 import {
   PROJECT_TABS,
   type ProjectTab,
+  getUpdateAuthors,
   isFromScratch,
   isProjectTab,
 } from './projectPageSections';
@@ -171,7 +172,7 @@ const ProjectOverview = ({
           projectId={project.id}
           profileId={project.profileId}
           status={project.status}
-          canPost={canUpdate}
+          updateAuthors={getUpdateAuthors(project)}
           canModerate={project.access.admin}
           createdAt={createdAt}
         />

@@ -8,6 +8,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PostFeedSkeleton } from '@/components/PostFeed';
 
+import type { ProjectSteward } from './ProjectStewardLink';
 import { ProjectUpdateComposer } from './updates/ProjectUpdateComposer';
 import { ProjectUpdatesFeedSuspense } from './updates/ProjectUpdatesFeed';
 
@@ -16,7 +17,7 @@ export const ProjectUpdates = ({
   projectId,
   profileId,
   status,
-  canPost,
+  updateAuthors,
   canModerate,
   createdAt,
 }: {
@@ -24,19 +25,20 @@ export const ProjectUpdates = ({
   /** The project's profile, which the updates feed reads. */
   profileId: string;
   status: ProjectStatus;
-  /** Whether the viewer can post an update. */
-  canPost: boolean;
+  /** The steward organizations the viewer may post an update as. Empty for no composer. */
+  updateAuthors: ProjectSteward[];
   /** Whether the viewer may delete any update or reply. */
   canModerate: boolean;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
 }) => (
   <div className="flex flex-col gap-6">
-    {canPost ? (
+    {isNonEmpty(updateAuthors) ? (
       <ProjectUpdatesComposerSlot
         projectId={projectId}
         profileId={profileId}
         status={status}
+        authors={updateAuthors}
       />
     ) : null}
     <QueryErrorResetBoundary>
@@ -72,10 +74,12 @@ const ProjectUpdatesComposerSlot = ({
   projectId,
   profileId,
   status,
+  authors,
 }: {
   projectId: string;
   profileId: string;
   status: ProjectStatus;
+  authors: [ProjectSteward, ...ProjectSteward[]];
 }) => {
   const t = useTranslations('projects.archive');
 
@@ -88,9 +92,12 @@ const ProjectUpdatesComposerSlot = ({
       projectId={projectId}
       profileId={profileId}
       status={status}
+      authors={authors}
     />
   );
 };
+
+const isNonEmpty = <T,>(items: T[]): items is [T, ...T[]] => items.length > 0;
 
 const ProjectUpdatesLoadError = ({ onRetry }: { onRetry: () => void }) => {
   const t = useTranslations();

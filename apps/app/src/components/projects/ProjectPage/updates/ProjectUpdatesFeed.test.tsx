@@ -213,7 +213,7 @@ const renderUpdates = (createdAt?: string) => {
             projectId="project-1"
             profileId="project-profile"
             status="in_progress"
-            canPost={false}
+            updateAuthors={[]}
             canModerate={false}
             createdAt={createdAt}
           />

@@ -295,6 +295,7 @@ describe('project events', () => {
       projectId: 'project-1',
       profileId: 'profile-1',
       postId: 'post-1',
+      authorProfileId: 'organization-profile-1',
       attachmentCount: 2,
     });
 
@@ -305,6 +306,7 @@ describe('project events', () => {
         project_id: 'project-1',
         profile_id: 'profile-1',
         post_id: 'post-1',
+        author_profile_id: 'organization-profile-1',
         attachment_count: 2,
       },
     });

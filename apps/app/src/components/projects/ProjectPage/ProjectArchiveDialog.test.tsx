@@ -126,7 +126,11 @@ describe('ProjectArchiveDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Archive' }));
 
     expect(createPost).toHaveBeenCalledWith(
-      { content: 'The site closed.', profileId: editableProject.profileId },
+      {
+        content: 'The site closed.',
+        profileId: editableProject.profileId,
+        authorProfileId: editableProject.updateAuthorProfileIds[0],
+      },
       expect.anything(),
     );
     const postOptions = getOptions(createPost);

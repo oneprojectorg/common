@@ -43,6 +43,10 @@ interface PostUpdateOptions {
   toolbarActions?: ReactNode;
   /** The tooltip on the author's avatar, for example "Posting as Ada". Omit for none. */
   avatarTitle?: string;
+  /** The author's avatar. Omit for the avatar of the current profile. */
+  avatar?: ReactNode;
+  /** The profile the post is authored as. Omit to let the server choose it. */
+  authorProfileId?: string;
   /** The size of the buttons in the bar. Omit for `md`. */
   buttonSize?: 'sm' | 'md';
   /** The most characters the field accepts. Omit to let the person type past the character limit. */
@@ -95,6 +99,8 @@ const PostUpdateWithUser = ({
   createErrorMessage,
   toolbarActions,
   avatarTitle,
+  avatar,
+  authorProfileId,
   buttonSize = 'md',
   maxLength,
   classNames,
@@ -522,6 +528,9 @@ const PostUpdateWithUser = ({
       if (profileId) {
         mutationData.profileId = profileId;
       }
+      if (authorProfileId) {
+        mutationData.authorProfileId = authorProfileId;
+      }
 
       // Add proposal context for analytics
       if (proposalId) {
@@ -583,6 +592,9 @@ const PostUpdateWithUser = ({
       if (profileId) {
         mutationData.profileId = profileId;
       }
+      if (authorProfileId) {
+        mutationData.authorProfileId = authorProfileId;
+      }
 
       // Add proposal context for analytics
       if (proposalId) {
@@ -633,19 +645,20 @@ const PostUpdateWithUser = ({
           title={avatarTitle}
           className="cursor-default items-start p-0"
         >
-          {organization ? (
-            <OrganizationAvatar
-              profile={organization.profile}
-              className="size-8 bg-white"
-            />
-          ) : user.currentProfile ? (
-            <OrganizationAvatar
-              profile={user.currentProfile}
-              className="size-8 bg-white"
-            />
-          ) : (
-            <div className="size-8 rounded-full bg-secondary" />
-          )}
+          {avatar ??
+            (organization ? (
+              <OrganizationAvatar
+                profile={organization.profile}
+                className="size-8 bg-white"
+              />
+            ) : user.currentProfile ? (
+              <OrganizationAvatar
+                profile={user.currentProfile}
+                className="size-8 bg-white"
+              />
+            ) : (
+              <div className="size-8 rounded-full bg-secondary" />
+            ))}
         </InputGroupAddon>
         <div className="flex min-w-0 flex-1 flex-col">
           <InputGroupTextarea

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { editableProject } from './projectFixture';
 import {
   getSafeWebsiteUrl,
+  getUpdateAuthors,
   isAboutSectionShown,
   isFromScratch,
   isLocationSectionShown,
@@ -127,6 +129,17 @@ describe('getVisiblePendingStewards', () => {
         canEdit: false,
         answerableStewardProfileIds: [],
       }),
+    ).toEqual([]);
+  });
+});
+
+describe('getUpdateAuthors', () => {
+  const [gardenClub] = editableProject.stewards;
+
+  it('returns the stewards the viewer may post as, and none for a participant', () => {
+    expect(getUpdateAuthors(editableProject)).toEqual([gardenClub]);
+    expect(
+      getUpdateAuthors({ ...editableProject, updateAuthorProfileIds: [] }),
     ).toEqual([]);
   });
 });

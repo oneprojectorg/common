@@ -32,7 +32,7 @@ export const sendProjectUpdateEmails = inngest.createFunction(
   { event: projectUpdateNotified.name },
   async ({ event, step, runId }) => {
     const payload = projectUpdateNotified.schema.parse(event.data);
-    const { projectProfileId, authorProfileId } = payload;
+    const { projectProfileId, authorProfileId, posterAuthUserId } = payload;
 
     const context = await step.run('get-context', async () =>
       getProjectUpdateContext(payload),
@@ -47,6 +47,7 @@ export const sendProjectUpdateEmails = inngest.createFunction(
         recipients: await listProjectFollowerRecipients({
           projectProfileId,
           author: context.author,
+          posterAuthUserId,
         }),
         category: 'thingsYouFollow',
         channel: 'email',

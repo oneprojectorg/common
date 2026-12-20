@@ -943,18 +943,22 @@ export async function trackProjectUpdatePosted({
   projectId,
   profileId,
   postId,
+  authorProfileId,
   attachmentCount,
 }: {
   userId: string;
   projectId: string;
   profileId: string;
   postId: string;
+  /** The steward organization the update was posted as. */
+  authorProfileId: string;
   attachmentCount: number;
 }): Promise<void> {
   await trackEventWithContext(userId, 'project_update_posted', {
     project_id: projectId,
     profile_id: profileId,
     post_id: postId,
+    author_profile_id: authorProfileId,
     attachment_count: attachmentCount,
   });
 }

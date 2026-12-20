@@ -178,7 +178,7 @@ describe.concurrent('project-profile post authorization', () => {
     }
   });
 
-  it('lets a direct member with profile UPDATE post an update, and rejects a direct member with read only', async ({
+  it('rejects an update from a direct member, also one with profile UPDATE, because an update speaks for a steward organization', async ({
     task,
     onTestFinished,
   }) => {
@@ -189,21 +189,15 @@ describe.concurrent('project-profile post authorization', () => {
       testData.addDirectMember({ project, role: 'Member' }),
     ]);
 
-    const directAdminCaller = await callerFor(directAdmin);
-    await expect(
-      directAdminCaller.posts.createPost({
-        content: 'Update from a direct Admin.',
-        profileId: project.profileId,
-      }),
-    ).resolves.toMatchObject({ content: 'Update from a direct Admin.' });
-
-    const directMemberCaller = await callerFor(directMember);
-    await expect(
-      directMemberCaller.posts.createPost({
-        content: 'Update from a direct Member.',
-        profileId: project.profileId,
-      }),
-    ).rejects.toMatchObject(UNAUTHORIZED);
+    for (const user of [directAdmin, directMember]) {
+      const caller = await callerFor(user);
+      await expect(
+        caller.posts.createPost({
+          content: 'Update from a direct member.',
+          profileId: project.profileId,
+        }),
+      ).rejects.toMatchObject(UNAUTHORIZED);
+    }
   });
 
   it('lists project updates newest first across cursor pages for a walled-garden non-member', async ({
@@ -593,9 +587,9 @@ describe.concurrent('project-profile post authorization', () => {
   }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
     const { project, steward } = await testData.createProject();
-    const author = await testData.addDirectMember({ project, role: 'Admin' });
+    const otherSteward = await testData.addSteward({ project });
 
-    const authorCaller = await callerFor(author);
+    const authorCaller = await callerFor(otherSteward.admin);
     const update = await authorCaller.posts.createPost({
       content: 'Flagged update.',
       profileId: project.profileId,

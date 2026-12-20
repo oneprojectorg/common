@@ -3013,6 +3013,7 @@
       "loadMoreError": "More updates did not load.",
       "loadedCount": "{count, plural, one {# update loaded} other {# updates loaded}}",
       "composerAvatarTitle": "Posting as {name}",
+      "authorLabel": "Post as",
       "repliesToggleLabel": "{count, plural, one {# reply} other {# replies}}",
       "replyAction": "Reply",
       "replyLabel": "Reply",

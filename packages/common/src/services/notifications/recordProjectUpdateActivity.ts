@@ -27,6 +27,7 @@ interface ProjectUpdatePayload {
   postId: string;
   projectProfileId: string;
   authorProfileId: string;
+  posterAuthUserId?: string;
 }
 
 const projectUpdateContextSchema = z.object({
@@ -84,14 +85,17 @@ export const getProjectUpdateContext = async ({
 /**
  * The accounts that hear about an update on a project: every person who
  * follows it and the Admins of every organization that follows it, inside the
- * walled garden, without the author's own accounts.
+ * walled garden, without the author's own accounts and the account that posted.
  */
 export const listProjectFollowerRecipients = async ({
   projectProfileId,
   author,
+  posterAuthUserId,
 }: {
   projectProfileId: string;
   author: { id: string; type: string };
+  /** The account that posted the update for its author. */
+  posterAuthUserId?: string;
 }): Promise<Array<EmailRecipient>> => {
   const [followers, authorRecipients] = await Promise.all([
     db
@@ -131,6 +135,9 @@ export const listProjectFollowerRecipients = async ({
   const authorIds = new Set(
     authorRecipients.map(({ authUserId }) => authUserId),
   );
+  if (posterAuthUserId) {
+    authorIds.add(posterAuthUserId);
+  }
   const candidates = new Map<string, EmailRecipient>();
   for (const recipient of [
     ...[...personRecipients.values()].flat(),
@@ -168,10 +175,14 @@ export const projectUpdatePostedVerb = defineVerb({
     } satisfies ProjectUpdateSnapshot,
   }),
   isSuppressed: ({ postId }) => hasActiveModerationFlag('post', postId),
-  resolveRecipients: async ({ author }, { projectProfileId }) => {
+  resolveRecipients: async (
+    { author },
+    { projectProfileId, posterAuthUserId },
+  ) => {
     const recipients = await listProjectFollowerRecipients({
       projectProfileId,
       author,
+      posterAuthUserId,
     });
 
     return recipients.map(({ authUserId }) => ({

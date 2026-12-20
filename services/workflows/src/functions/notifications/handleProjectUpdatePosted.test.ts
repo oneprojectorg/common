@@ -111,6 +111,24 @@ describe.concurrent('handleProjectUpdatePosted', () => {
     expect(await notificationsFor(steward.admin.id, event.id)).toEqual([]);
   });
 
+  it('does not notify the person who posted for the organization, also when they are not its Admin', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { follower, postUpdate } = await seedFollowedProject(
+      task,
+      onTestFinished,
+    );
+    const { event } = await postUpdate();
+
+    await run({
+      ...event,
+      data: { ...event.data, posterAuthUserId: follower.id },
+    });
+
+    expect(await notificationsFor(follower.id, event.id)).toEqual([]);
+  });
+
   it('does not notify a person who unfollowed before the fan-out', async ({
     task,
     onTestFinished,
@@ -239,6 +257,10 @@ describe.concurrent('createPost outbox for a project', () => {
     expect(rows.map(({ eventName }) => eventName)).toEqual([
       Events.projectUpdatePosted.name,
     ]);
+    expect(rows[0]?.payload).toMatchObject({
+      authorProfileId: steward.profileId,
+      posterAuthUserId: steward.admin.id,
+    });
   });
 
   it('writes only the reply event for a reply to an update', async ({

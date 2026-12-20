@@ -7,9 +7,10 @@ import { CreatePostInput } from '@op/types';
 import { waitUntil } from '@vercel/functions';
 import { eq } from 'drizzle-orm';
 
-import { CommonError } from '../../utils';
+import { CommonError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { writeOutboxEvent } from '../notifications';
+import { resolveProjectUpdateAuthor } from '../projects/projectAuth';
 import { assertPostWriteAccess } from './access';
 import { resolvePostRoots } from './resolvePostRoots';
 
@@ -24,6 +25,7 @@ export const createPost = async (input: CreatePostServiceInput) => {
     parentPostId,
     profileId: targetProfileId,
     proposalId,
+    authorProfileId: requestedAuthorProfileId,
     authUserId,
   } = input;
 
@@ -83,6 +85,23 @@ export const createPost = async (input: CreatePostServiceInput) => {
     postKind = 'decisionUpdate';
   }
 
+  if (requestedAuthorProfileId && postKind !== 'projectUpdate') {
+    throw new ValidationError('Only a project update takes an author', {
+      authorProfileId: 'Allowed only on an update on a project',
+    });
+  }
+
+  // A project update speaks for a steward organization; any other post for
+  // the person's current profile.
+  const authorProfileId =
+    postKind === 'projectUpdate' && targetProfileId
+      ? await resolveProjectUpdateAuthor({
+          user: { id: authUserId },
+          projectProfileId: targetProfileId,
+          authorProfileId: requestedAuthorProfileId,
+        })
+      : profileId;
+
   const newPost = await db.transaction(async (tx) => {
     if (parentPostId) {
       await assertParentPostExists(tx, parentPostId);
@@ -93,7 +112,7 @@ export const createPost = async (input: CreatePostServiceInput) => {
       .values({
         content,
         parentPostId: parentPostId || null,
-        profileId,
+        profileId: authorProfileId,
         rootProfileId,
         rootPostId,
       })
@@ -145,7 +164,8 @@ export const createPost = async (input: CreatePostServiceInput) => {
         payload: {
           postId: newPost.id,
           projectProfileId: targetProfileId,
-          authorProfileId: profileId,
+          authorProfileId,
+          posterAuthUserId: authUserId,
         },
         db: tx,
       });

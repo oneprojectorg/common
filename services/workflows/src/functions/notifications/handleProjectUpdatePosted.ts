@@ -11,7 +11,8 @@ export const handleProjectUpdatePosted = inngest.createFunction(
   { event: projectUpdatePosted.name },
   async ({ event, step }) => {
     const payload = projectUpdatePosted.schema.parse(event.data);
-    const { postId, projectProfileId, authorProfileId } = payload;
+    const { postId, projectProfileId, authorProfileId, posterAuthUserId } =
+      payload;
 
     const idempotencyKey = event.id;
     if (!idempotencyKey) {
@@ -25,7 +26,7 @@ export const handleProjectUpdatePosted = inngest.createFunction(
     const result = await runVerbPipeline({
       step,
       definition: projectUpdatePostedVerb,
-      payload: { postId, projectProfileId, authorProfileId },
+      payload: { postId, projectProfileId, authorProfileId, posterAuthUserId },
       idempotencyKey,
     });
 
@@ -40,6 +41,7 @@ export const handleProjectUpdatePosted = inngest.createFunction(
         postId,
         projectProfileId,
         authorProfileId,
+        posterAuthUserId,
         ...(traceCarrier ? { _trace: traceCarrier } : {}),
       },
     });

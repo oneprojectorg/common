@@ -11,6 +11,8 @@ export const createPostSchema = z.object({
   // Optional proposal context for analytics
   proposalId: z.uuid().optional(),
   processInstanceId: z.uuid().optional(),
+  /** The steward organization a project update is posted as. Omit to post as the only one the caller may post as. */
+  authorProfileId: z.uuid().optional(),
 });
 
 // Single post fetching schema

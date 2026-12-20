@@ -248,6 +248,8 @@ export const Events = {
       postId: z.string().uuid(),
       projectProfileId: z.string().uuid(),
       authorProfileId: z.string().uuid(),
+      /** The account that posted the update for its author. Absent on events from before it was added. */
+      posterAuthUserId: z.string().uuid().optional(),
     }),
   },
   projectUpdateNotified: {
@@ -256,6 +258,8 @@ export const Events = {
       postId: z.string().uuid(),
       projectProfileId: z.string().uuid(),
       authorProfileId: z.string().uuid(),
+      /** The account that posted the update for its author. Absent on events from before it was added. */
+      posterAuthUserId: z.string().uuid().optional(),
     }),
   },
   // One per organization asked; the asker's accounts never hear about it.

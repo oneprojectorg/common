@@ -6,7 +6,7 @@ import {
   permission,
 } from 'access-zones';
 
-import { NotFoundError, UnauthorizedError } from '../../utils';
+import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import {
   type AccessUser,
   getOrgAccessUser,
@@ -29,15 +29,15 @@ export const getProjectAccessRoles = async ({
   user?: AccessUser;
   profileId: string;
 }): Promise<RoleOrGrant[]> => {
-  const [profileRoles, stewardOrganizationIds] = await Promise.all([
+  const [profileRoles, stewardOrganizations] = await Promise.all([
     getProfileAccessRoles({ user, profileId }),
     // The public sentinel is never an organization member.
-    user ? getStewardOrganizationIds({ profileId }) : [],
+    user ? getAcceptedStewardOrganizations({ profileId }) : [],
   ]);
 
   const stewardOrganizationUsers = await Promise.all(
-    stewardOrganizationIds.map((organizationId) =>
-      getOrgAccessUser({ user, organizationId }),
+    stewardOrganizations.map(({ id }) =>
+      getOrgAccessUser({ user, organizationId: id }),
     ),
   );
 
@@ -125,22 +125,77 @@ export const canActForStewardOrganization = async ({
 };
 
 /** The profile ids of the organizations the caller may act for as a steward. */
-export const getActingForStewardProfileIds = async ({
+export const getActingForStewardProfileIds = ({
   user,
   organizations,
 }: {
   user: AccessUser;
   organizations: StewardOrganization[];
-}): Promise<Set<string>> => {
-  const permitted = await Promise.all(
-    organizations.map(async ({ id, profileId }) =>
-      (await canActForStewardOrganization({ user, organizationId: id }))
-        ? [profileId]
-        : [],
-    ),
-  );
+}): Promise<Set<string>> =>
+  getPermittedOrganizationProfileIds({
+    user,
+    organizations,
+    permissions: STEWARDSHIP_PERMISSIONS,
+  });
 
-  return new Set(permitted.flat());
+/** The bits a person needs in a steward organization to post a project update as it. */
+const UPDATE_AUTHOR_PERMISSIONS = {
+  profile: permission.UPDATE,
+} satisfies AccessZonePermissionInput;
+
+/**
+ * The profile ids of the project's accepted steward organizations that the
+ * caller may post an update as.
+ */
+export const getUpdateAuthorProfileIds = async ({
+  user,
+  profileId,
+}: {
+  user: AccessUser;
+  profileId: string;
+}): Promise<Set<string>> =>
+  getPermittedOrganizationProfileIds({
+    user,
+    organizations: await getAcceptedStewardOrganizations({ profileId }),
+    permissions: UPDATE_AUTHOR_PERMISSIONS,
+  });
+
+/**
+ * The steward organization a project update is posted as: the one the caller
+ * names, or else the only one they may post as. Throws when they may not post
+ * as the one they name, or may post as several and name none.
+ */
+export const resolveProjectUpdateAuthor = async ({
+  user,
+  projectProfileId,
+  authorProfileId,
+}: {
+  user: AccessUser;
+  projectProfileId: string;
+  authorProfileId?: string;
+}): Promise<string> => {
+  const authorProfileIds = await getUpdateAuthorProfileIds({
+    user,
+    profileId: projectProfileId,
+  });
+
+  if (authorProfileId) {
+    if (!authorProfileIds.has(authorProfileId)) {
+      throw new UnauthorizedError('You may not post as this organization');
+    }
+    return authorProfileId;
+  }
+
+  const [onlyAuthorProfileId, ...otherAuthorProfileIds] = authorProfileIds;
+  if (!onlyAuthorProfileId) {
+    throw new UnauthorizedError('You may not post an update on this project');
+  }
+  if (otherAuthorProfileIds.length > 0) {
+    throw new ValidationError('Choose the organization to post as', {
+      authorProfileId: 'Required when you may post as several organizations',
+    });
+  }
+  return onlyAuthorProfileId;
 };
 
 /**
@@ -171,23 +226,48 @@ export const assertStewardOrganizations = async ({
   return organizations;
 };
 
-const getStewardOrganizationIds = async ({
+const getPermittedOrganizationProfileIds = async ({
+  user,
+  organizations,
+  permissions,
+}: {
+  user: AccessUser;
+  organizations: StewardOrganization[];
+  permissions: AccessZonePermissionInput;
+}): Promise<Set<string>> => {
+  const permitted = await Promise.all(
+    organizations.map(async ({ id, profileId }) => {
+      const organizationUser = await getOrgAccessUser({
+        user,
+        organizationId: id,
+      });
+      return organizationUser &&
+        checkPermission(permissions, organizationUser.roles)
+        ? [profileId]
+        : [];
+    }),
+  );
+
+  return new Set(permitted.flat());
+};
+
+const getAcceptedStewardOrganizations = async ({
   profileId,
 }: {
   profileId: string;
-}): Promise<string[]> => {
+}): Promise<StewardOrganization[]> => {
   const stewards = await db.query.profileStewards.findMany({
     where: { profileId, acceptedAt: { isNotNull: true } },
     columns: {},
     with: {
       stewardProfile: {
         columns: {},
-        with: { organization: { columns: { id: true } } },
+        with: { organization: { columns: { id: true, profileId: true } } },
       },
     },
   });
 
-  return stewards.flatMap(
-    ({ stewardProfile }) => stewardProfile.organization?.id ?? [],
+  return stewards.flatMap(({ stewardProfile }) =>
+    stewardProfile.organization ? [stewardProfile.organization] : [],
   );
 };

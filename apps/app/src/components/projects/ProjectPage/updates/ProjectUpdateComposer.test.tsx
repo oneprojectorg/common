@@ -5,7 +5,19 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../lib/i18n/dictionaries/en.json';
+import type { ProjectSteward } from '../ProjectStewardLink';
 import { ProjectUpdateComposer } from './ProjectUpdateComposer';
+
+const toSteward = (id: string, name: string): ProjectSteward => ({
+  id,
+  name,
+  slug: id,
+  bio: null,
+  avatarImage: null,
+});
+
+const gardenClub = toSteward('organization-profile-1', 'Garden Club');
+const seedLibrary = toSteward('organization-profile-2', 'Seed Library');
 
 type MutationOptions = {
   onSuccess?: (data: unknown, variables: unknown, context: unknown) => void;
@@ -86,13 +98,16 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
-const renderComposer = () =>
+const renderComposer = (
+  authors: [ProjectSteward, ...ProjectSteward[]] = [gardenClub],
+) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectUpdateComposer
         projectId="project-1"
         profileId="project-profile"
         status="in_progress"
+        authors={authors}
       />
     </NextIntlClientProvider>,
   );
@@ -104,13 +119,57 @@ describe('ProjectUpdateComposer', () => {
 
   afterEach(cleanup);
 
-  it('names the field, stops it at 480 and says who posts', () => {
+  it('names the field, stops it at 480 and says which organization posts', () => {
     renderComposer();
 
     const field = screen.getByRole('textbox', { name: 'Post an update' });
     expect(field.getAttribute('maxlength')).toBe('480');
     expect(screen.getByText('0/480')).toBeTruthy();
-    expect(screen.getByTitle('Posting as Ada')).toBeTruthy();
+    expect(screen.getByTitle('Posting as Garden Club')).toBeTruthy();
+  });
+
+  it('shows no organization select when the person may post as one organization, and posts as it', async () => {
+    renderComposer();
+
+    expect(screen.queryByRole('combobox', { name: 'Post as' })).toBeNull();
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'The beds are in.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ authorProfileId: 'organization-profile-1' }),
+    );
+  });
+
+  it('offers each organization the person may post as, starts with the first, and posts as the chosen one', async () => {
+    renderComposer([gardenClub, seedLibrary]);
+
+    const select = screen.getByRole('combobox', { name: 'Post as' });
+    expect(
+      Array.from(select.querySelectorAll('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Garden Club', 'Seed Library']);
+    expect(select).toHaveProperty('value', 'organization-profile-1');
+
+    await userEvent.selectOptions(select, 'organization-profile-2');
+    expect(screen.getByTitle('Posting as Seed Library')).toBeTruthy();
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'Seeds are sorted.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: 'Seeds are sorted.',
+        authorProfileId: 'organization-profile-2',
+      }),
+    );
   });
 
   it('shows a toast and focuses the field on an empty submit, and posts nothing', async () => {
