@@ -2822,7 +2822,8 @@
       "loadingMore": "আরও প্রকল্প লোড হচ্ছে",
       "loadedCount": "{count, plural, one {#টি প্রকল্প দেখানো হচ্ছে} other {#টি প্রকল্প দেখানো হচ্ছে}}",
       "loadError": "প্রকল্পগুলো লোড করা যায়নি।",
-      "loadMoreError": "আরও প্রকল্প লোড করা যায়নি।"
+      "loadMoreError": "আরও প্রকল্প লোড করা যায়নি।",
+      "proposalCount": "{count, plural, one {#টি প্রস্তাব} other {#টি প্রস্তাব}}"
     },
     "page": {
       "kindLabel": "প্রকল্প",

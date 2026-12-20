@@ -2822,7 +2822,8 @@
       "loadingMore": "Mashaariic kale ayaa la soo rarayaa",
       "loadedCount": "{count, plural, one {# mashruuc ayaa la muujiyay} other {# mashruuc ayaa la muujiyay}}",
       "loadError": "Mashaariicda lama soo rari karin.",
-      "loadMoreError": "Mashaariic kale lama soo rari karin."
+      "loadMoreError": "Mashaariic kale lama soo rari karin.",
+      "proposalCount": "{count, plural, one {# soo jeedin} other {# soo jeedin}}"
     },
     "page": {
       "kindLabel": "Mashruuc",

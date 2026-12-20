@@ -42,6 +42,8 @@ const {
     projectNames: ['First project'],
     /** The projects that have a place, so a pin on the map. */
     locatedNames: [] as string[],
+    /** The projects made from two proposals. */
+    combinedNames: [] as string[],
     total: 1,
   },
   /** The projects `projects.get` serves, by slug; the steward mutations write them like the server. */
@@ -324,6 +326,7 @@ const makeProject = (name: string, index: number): ListedProject => ({
   createdAt: null,
   updatedAt: null,
   lastUpdatedAt: null,
+  proposalCount: probe.combinedNames.includes(name) ? 2 : 1,
 });
 
 const renderPanel = ({
@@ -355,6 +358,7 @@ afterEach(() => {
   vi.clearAllMocks();
   probe.projectNames = ['First project'];
   probe.locatedNames = [];
+  probe.combinedNames = [];
   probe.total = 1;
   projectStore.projects.clear();
   projectStore.creatableProfileIds.clear();
@@ -372,6 +376,17 @@ describe('ProcessProjectsPanel', () => {
         .map((button) => button.textContent),
     ).toEqual(['0 Plan', '3 Build', '1 Archived']);
     expect(rollup.textContent).toContain('1 on hold');
+  });
+
+  it('shows how many proposals a combined project was made from under its name, and no line for one proposal', () => {
+    probe.projectNames = ['First project', 'Second project'];
+    probe.combinedNames = ['Second project'];
+    probe.total = 2;
+    renderPanel();
+
+    const [, firstRow, secondRow] = screen.getAllByRole('row');
+    expect(firstRow?.textContent).not.toContain('proposal');
+    expect(secondRow?.textContent).toContain('2 proposals');
   });
 
   it('filters the list by the status of a pressed count', async () => {

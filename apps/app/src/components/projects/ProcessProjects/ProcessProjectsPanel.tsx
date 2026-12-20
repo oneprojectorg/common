@@ -707,6 +707,11 @@ const ProcessProjectRow = ({
         >
           {project.name}
         </Link>
+        {project.proposalCount > 1 ? (
+          <span className="block truncate text-sm text-muted-foreground">
+            {t('proposalCount', { count: project.proposalCount })}
+          </span>
+        ) : null}
       </TableCell>
       <TableCell className="max-w-0 max-sm:hidden sm:w-3/10">
         <ProcessProjectStewards stewards={project.stewards} />

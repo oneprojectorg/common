@@ -2822,7 +2822,8 @@
       "loadingMore": "Chargement d’autres projets",
       "loadedCount": "{count, plural, one {# projet affiché} other {# projets affichés}}",
       "loadError": "Les projets n’ont pas pu être chargés.",
-      "loadMoreError": "D’autres projets n’ont pas pu être chargés."
+      "loadMoreError": "D’autres projets n’ont pas pu être chargés.",
+      "proposalCount": "{count, plural, one {# proposition} other {# propositions}}"
     },
     "page": {
       "kindLabel": "Projet",

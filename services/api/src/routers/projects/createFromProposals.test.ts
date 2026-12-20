@@ -291,6 +291,16 @@ describe('projects.createFromProposals events', () => {
       [third.id, first.id].sort(),
     );
 
+    const listed = await caller.projects.list({
+      processInstanceIds: [instanceId],
+    });
+    expect(
+      items.map(
+        (project) =>
+          listed.items.find(({ id }) => id === project.id)?.proposalCount,
+      ),
+    ).toEqual([1, 1, 2]);
+
     await vi.waitFor(() =>
       expect(
         mockCapture.mock.calls.filter(

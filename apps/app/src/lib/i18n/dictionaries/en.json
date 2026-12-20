@@ -2822,7 +2822,8 @@
       "loadingMore": "Loading more projects",
       "loadedCount": "{count, plural, one {# project shown} other {# projects shown}}",
       "loadError": "The projects could not load.",
-      "loadMoreError": "More projects could not load."
+      "loadMoreError": "More projects could not load.",
+      "proposalCount": "{count, plural, one {# proposal} other {# proposals}}"
     },
     "page": {
       "kindLabel": "Project",

@@ -2822,7 +2822,8 @@
       "loadingMore": "További projektek betöltése",
       "loadedCount": "{count, plural, one {# projekt látható} other {# projekt látható}}",
       "loadError": "A projekteket nem sikerült betölteni.",
-      "loadMoreError": "További projekteket nem sikerült betölteni."
+      "loadMoreError": "További projekteket nem sikerült betölteni.",
+      "proposalCount": "{count, plural, one {# javaslat} other {# javaslat}}"
     },
     "page": {
       "kindLabel": "Projekt",

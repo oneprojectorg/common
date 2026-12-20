@@ -23,6 +23,7 @@ import {
   profileRelationships,
   profiles,
   profileStewards,
+  projectProposals,
   projects,
 } from '@op/db/schema';
 import { permission } from 'access-zones';
@@ -51,6 +52,8 @@ import { isLiveStewardLink } from './stewardLinks';
 type ListedProject = Project & {
   /** When the newest update was posted. Null when the project has none. */
   lastUpdatedAt: string | null;
+  /** How many proposals the project was made from. 0 from scratch. */
+  proposalCount: number;
 };
 
 const projectCursorSchema = z.object({
@@ -98,6 +101,8 @@ export const listProjects = async ({
         ...projectReadShape.extras,
         lastUpdatedAt: (table) =>
           projectLastUpdatedAt(table.profileId).as('last_updated_at'),
+        proposalCount: (table) =>
+          projectProposalCount(table.id).as('proposal_count'),
         orderValue: (table) =>
           sql<
             string | null
@@ -142,6 +147,7 @@ export const listProjects = async ({
     items: items.map((row) => ({
       ...toProject(row),
       lastUpdatedAt: row.lastUpdatedAt,
+      proposalCount: row.proposalCount,
     })),
     next,
     total: countRow?.total ?? 0,
@@ -400,3 +406,10 @@ const projectLastUpdatedAt = (profileId: AnyColumn): SQL<string | null> =>
     )
     .orderBy(desc(posts.createdAt))
     .limit(1)})`;
+
+/** How many proposals the project links, in SQL. */
+const projectProposalCount = (projectId: AnyColumn): SQL<number> =>
+  sql<number>`(${db
+    .select({ total: count() })
+    .from(projectProposals)
+    .where(eq(projectProposals.projectId, projectId))})::int`;

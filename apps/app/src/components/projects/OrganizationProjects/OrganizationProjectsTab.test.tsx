@@ -36,6 +36,7 @@ const project: ListedProject = {
   onHold: false,
   statusUpdatedAt: null,
   lastUpdatedAt: null,
+  proposalCount: 0,
 };
 
 const { capture, push, flag, listInput, listState, account } = vi.hoisted(

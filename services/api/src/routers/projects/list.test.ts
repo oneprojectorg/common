@@ -81,6 +81,7 @@ describe('projects.list', () => {
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
         lastUpdatedAt: null,
+        proposalCount: 0,
       },
     ]);
     expect(firstPage.next).toEqual(expect.any(String));
@@ -110,7 +111,7 @@ describe('projects.list', () => {
       outsiderCaller.projects.list({ stewardedByCallerOrganizations: true }),
     ]);
 
-    const listedProject = { ...project, lastUpdatedAt: null };
+    const listedProject = { ...project, lastUpdatedAt: null, proposalCount: 0 };
     expect(bySteward.items).toEqual([listedProject]);
     expect(byCallerOrganizations.items).toEqual([listedProject]);
     expect(byCallerOrganizations.items[0]?.stewards).toEqual([

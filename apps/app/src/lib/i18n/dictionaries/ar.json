@@ -2822,7 +2822,8 @@
       "loadingMore": "جارٍ تحميل مزيد من المشاريع",
       "loadedCount": "{count, plural, zero {لا توجد مشاريع معروضة} one {مشروع واحد معروض} two {مشروعان معروضان} few {# مشاريع معروضة} many {# مشروعًا معروضًا} other {# مشروع معروض}}",
       "loadError": "تعذّر تحميل المشاريع.",
-      "loadMoreError": "تعذّر تحميل مزيد من المشاريع."
+      "loadMoreError": "تعذّر تحميل مزيد من المشاريع.",
+      "proposalCount": "{count, plural, zero {لا مقترحات} one {مقترح واحد} two {مقترحان} few {# مقترحات} many {# مقترحًا} other {# مقترح}}"
     },
     "page": {
       "kindLabel": "مشروع",

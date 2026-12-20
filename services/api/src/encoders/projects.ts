@@ -61,6 +61,8 @@ export type Project = z.infer<typeof projectEncoder>;
 export const listedProjectEncoder = projectEncoder.extend({
   /** When the newest update was posted. Null when the project has none. */
   lastUpdatedAt: z.string().nullable(),
+  /** How many proposals the project was made from. 0 from scratch. */
+  proposalCount: z.number().int(),
 });
 
 export type ListedProject = z.infer<typeof listedProjectEncoder>;
