@@ -2902,7 +2902,8 @@
       "historyPutOnHold": "<profile>{name}</profile> put this project on hold",
       "historyPutOnHoldNoActor": "Project put on hold",
       "historyResumed": "<profile>{name}</profile> resumed this project",
-      "historyResumedNoActor": "Project resumed"
+      "historyResumedNoActor": "Project resumed",
+      "seeOnProcessMapLink": "See it on the <bdi>{process}</bdi> map"
     },
     "createWizard": {
       "newProjectTitle": "New project",
@@ -3107,7 +3108,11 @@
       "changeStewardsAction": "Change stewards",
       "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due.",
       "noMatchDescription": "Clear a filter to see the rest.",
-      "onHoldCount": "<strong>{count}</strong> on hold"
+      "onHoldCount": "<strong>{count}</strong> on hold",
+      "mapLabel": "Map of the projects in {process}",
+      "noLocationSet": "No location set",
+      "openFullPageAction": "Open full page",
+      "panelLoadError": "This project could not be loaded."
     },
     "fromProposal": {
       "createProjectAction": "Create project",

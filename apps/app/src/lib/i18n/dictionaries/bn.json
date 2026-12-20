@@ -2902,7 +2902,8 @@
       "historyPutOnHold": "<profile>{name}</profile> এই প্রকল্পটি স্থগিত করেছে",
       "historyPutOnHoldNoActor": "প্রকল্প স্থগিত",
       "historyResumed": "<profile>{name}</profile> এই প্রকল্পটি আবার শুরু করেছে",
-      "historyResumedNoActor": "প্রকল্প আবার শুরু হয়েছে"
+      "historyResumedNoActor": "প্রকল্প আবার শুরু হয়েছে",
+      "seeOnProcessMapLink": "<bdi>{process}</bdi> মানচিত্রে দেখুন"
     },
     "createWizard": {
       "newProjectTitle": "নতুন প্রকল্প",
@@ -3107,7 +3108,11 @@
       "changeStewardsAction": "তত্ত্বাবধায়ক পরিবর্তন করুন",
       "emptyDescription": "{tab} ট্যাবে প্রস্তাব বেছে নিন এবং সেগুলো থেকে প্রকল্প তৈরি করুন। সেগুলো এখানে তাদের অবস্থা, সর্বশেষ হালনাগাদ এবং পরবর্তী হালনাগাদের তারিখসহ দেখা যাবে।",
       "noMatchDescription": "বাকিগুলো দেখতে একটি ফিল্টার সরান।",
-      "onHoldCount": "<strong>{count}</strong>টি স্থগিত"
+      "onHoldCount": "<strong>{count}</strong>টি স্থগিত",
+      "mapLabel": "{process}-এর প্রকল্পগুলোর মানচিত্র",
+      "noLocationSet": "কোনো অবস্থান দেওয়া নেই",
+      "openFullPageAction": "পুরো পৃষ্ঠা খুলুন",
+      "panelLoadError": "এই প্রকল্পটি লোড করা যায়নি।"
     },
     "fromProposal": {
       "createProjectAction": "প্রকল্প তৈরি করুন",

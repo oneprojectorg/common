@@ -2902,7 +2902,8 @@
       "historyPutOnHold": "<profile>{name}</profile> ayaa hakiyay mashruucan",
       "historyPutOnHoldNoActor": "Mashruuca waa la hakiyay",
       "historyResumed": "<profile>{name}</profile> ayaa dib u bilaabay mashruucan",
-      "historyResumedNoActor": "Mashruuca dib ayaa loo bilaabay"
+      "historyResumedNoActor": "Mashruuca dib ayaa loo bilaabay",
+      "seeOnProcessMapLink": "Ka eeg khariidadda <bdi>{process}</bdi>"
     },
     "createWizard": {
       "newProjectTitle": "Mashruuc cusub",
@@ -3107,7 +3108,11 @@
       "changeStewardsAction": "Beddel maamulayaasha",
       "emptyDescription": "Ka dooro soo jeedinno tab-ka {tab} oo ka samee mashaariic. Halkan ayay ka muuqdaan iyagoo wata xaaladdooda, cusboonaysiintii u dambeysay iyo cusboonaysiinta xigta ee la filayo.",
       "noMatchDescription": "Ka saar shaandhe si aad u aragto inta kale.",
-      "onHoldCount": "<strong>{count}</strong> la hakiyay"
+      "onHoldCount": "<strong>{count}</strong> la hakiyay",
+      "mapLabel": "Khariidadda mashaariicda {process}",
+      "noLocationSet": "Goob lama dhigin",
+      "openFullPageAction": "Fur bogga oo dhan",
+      "panelLoadError": "Mashruucan lama soo shubi karo."
     },
     "fromProposal": {
       "createProjectAction": "Samee mashruuc",

@@ -20,9 +20,30 @@ import {
 import { cn } from '../../lib/utils';
 import type { LngLat } from './Map';
 
+/**
+ * The fill of a pin. `brand` is the BlueGreen gradient; the others are flat
+ * semantic colours, for pins that say a state (for example a project's phase).
+ * `outline` is a white pin with a muted stroke.
+ */
+export type MapMarkerTone =
+  | 'brand'
+  | 'primary'
+  | 'success'
+  | 'warning'
+  | 'muted'
+  | 'outline';
+
 export interface MapMarkerProps {
   longitude: number;
   latitude: number;
+  /** The pin's fill. Defaults to `brand`. */
+  tone?: MapMarkerTone;
+  /**
+   * The accessible name of a clickable pin. With `onClick`, the pin renders as
+   * a button with this name, so a keyboard can reach it. Omit for a pin that
+   * only decorates.
+   */
+  label?: string;
   /** Allow the user to drag the pin; fires `onDragEnd` on release. */
   draggable?: boolean;
   onDragEnd?: (lngLat: LngLat) => void;
@@ -72,6 +93,8 @@ const HOVERCARD_DISMISS_DELAY_MS = 120;
 export function MapMarker({
   longitude,
   latitude,
+  tone = 'brand',
+  label,
   draggable = false,
   onDragEnd,
   isActive = false,
@@ -125,18 +148,38 @@ export function MapMarker({
             : undefined
         }
       >
-        <span
-          className="block"
-          onMouseEnter={hovercard.onPinEnter}
-          onMouseLeave={hovercard.onPinLeave}
-        >
-          <MapPinSvg
-            gradientId={gradientId}
-            isActive={isActive}
-            clickable={Boolean(onClick)}
-            draggable={draggable}
-          />
-        </span>
+        {label && onClick ? (
+          <button
+            type="button"
+            aria-label={label}
+            title={label}
+            className="block rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            onMouseEnter={onMouseEnter}
+            onMouseLeave={onMouseLeave}
+          >
+            <MapPinSvg
+              gradientId={gradientId}
+              tone={tone}
+              isActive={isActive}
+              clickable
+              draggable={draggable}
+            />
+          </button>
+        ) : (
+          <span
+            className="block"
+            onMouseEnter={hovercard.onPinEnter}
+            onMouseLeave={hovercard.onPinLeave}
+          >
+            <MapPinSvg
+              gradientId={gradientId}
+              tone={tone}
+              isActive={isActive}
+              clickable={Boolean(onClick)}
+              draggable={draggable}
+            />
+          </span>
+        )}
       </Marker>
       <MapPinHovercard
         open={Boolean(hoverContent) && hovercard.isOpen}
@@ -152,8 +195,18 @@ export function MapMarker({
   );
 }
 
+/** Flat fills; `brand` uses the gradient instead. */
+const PIN_TONE_FILLS: Record<Exclude<MapMarkerTone, 'brand'>, string> = {
+  primary: 'var(--primary)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  muted: 'var(--muted-foreground)',
+  outline: 'var(--background)',
+};
+
 interface MapPinSvgProps {
   gradientId: string;
+  tone: MapMarkerTone;
   isActive: boolean;
   clickable: boolean;
   draggable: boolean;
@@ -161,10 +214,14 @@ interface MapPinSvgProps {
 
 function MapPinSvg({
   gradientId,
+  tone,
   isActive,
   clickable,
   draggable,
 }: MapPinSvgProps) {
+  const outlineStroke =
+    tone === 'outline' ? 'var(--muted-foreground)' : undefined;
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -194,9 +251,18 @@ function MapPinSvg({
       {/* Lucide map-pin geometry, inlined to match the design exactly. */}
       <path
         d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
-        fill={`url(#${gradientId})`}
+        fill={tone === 'brand' ? `url(#${gradientId})` : PIN_TONE_FILLS[tone]}
+        stroke={outlineStroke}
+        strokeWidth={outlineStroke ? 1.5 : undefined}
       />
-      <circle cx="12" cy="10" r="3" fill="white" />
+      <circle
+        cx="12"
+        cy="10"
+        r="3"
+        fill="white"
+        stroke={outlineStroke}
+        strokeWidth={outlineStroke ? 1.5 : undefined}
+      />
     </svg>
   );
 }

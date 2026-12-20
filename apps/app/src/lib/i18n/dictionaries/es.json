@@ -2902,7 +2902,8 @@
       "historyPutOnHold": "<profile>{name}</profile> puso este proyecto en pausa",
       "historyPutOnHoldNoActor": "Proyecto en pausa",
       "historyResumed": "<profile>{name}</profile> reanudó este proyecto",
-      "historyResumedNoActor": "Proyecto reanudado"
+      "historyResumedNoActor": "Proyecto reanudado",
+      "seeOnProcessMapLink": "Verlo en el mapa de <bdi>{process}</bdi>"
     },
     "createWizard": {
       "newProjectTitle": "Nuevo proyecto",
@@ -3107,7 +3108,11 @@
       "changeStewardsAction": "Cambiar gestores",
       "emptyDescription": "Elige propuestas en la pestaña {tab} y crea proyectos a partir de ellas. Aparecen aquí con su estado, su última actualización y la próxima actualización prevista.",
       "noMatchDescription": "Quita un filtro para ver el resto.",
-      "onHoldCount": "<strong>{count}</strong> en pausa"
+      "onHoldCount": "<strong>{count}</strong> en pausa",
+      "mapLabel": "Mapa de los proyectos de {process}",
+      "noLocationSet": "Sin ubicación",
+      "openFullPageAction": "Abrir página completa",
+      "panelLoadError": "No se pudo cargar este proyecto."
     },
     "fromProposal": {
       "createProjectAction": "Crear proyecto",

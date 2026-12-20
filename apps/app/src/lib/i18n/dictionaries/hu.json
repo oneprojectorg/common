@@ -2902,7 +2902,8 @@
       "historyPutOnHold": "<profile>{name}</profile> szüneteltette ezt a projektet",
       "historyPutOnHoldNoActor": "A projekt szünetel",
       "historyResumed": "<profile>{name}</profile> folytatta ezt a projektet",
-      "historyResumedNoActor": "A projekt folytatódik"
+      "historyResumedNoActor": "A projekt folytatódik",
+      "seeOnProcessMapLink": "Megtekintés a(z) <bdi>{process}</bdi> térképén"
     },
     "createWizard": {
       "newProjectTitle": "Új projekt",
@@ -3107,7 +3108,11 @@
       "changeStewardsAction": "Gondozók módosítása",
       "emptyDescription": "Válasszon javaslatokat a(z) {tab} lapon, és hozzon létre belőlük projekteket. Itt jelennek meg az állapotukkal, az utolsó frissítéssel és a következő esedékes frissítéssel.",
       "noMatchDescription": "Törölj egy szűrőt a többi megjelenítéséhez.",
-      "onHoldCount": "<strong>{count}</strong> szünetel"
+      "onHoldCount": "<strong>{count}</strong> szünetel",
+      "mapLabel": "{process} projektjeinek térképe",
+      "noLocationSet": "Nincs megadott helyszín",
+      "openFullPageAction": "Teljes oldal megnyitása",
+      "panelLoadError": "Ezt a projektet nem sikerült betölteni."
     },
     "fromProposal": {
       "createProjectAction": "Projekt létrehozása",

@@ -9,6 +9,10 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import {
+  type UrlUpdateEvent,
+  withNuqsTestingAdapter,
+} from 'nuqs/adapters/testing';
 import type * as React from 'react';
 import { Suspense, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +40,8 @@ const {
   countsInput: vi.fn(),
   probe: {
     projectNames: ['First project'],
+    /** The projects that have a place, so a pin on the map. */
+    locatedNames: [] as string[],
     total: 1,
   },
   /** The projects `projects.get` serves, by slug; the steward mutations write them like the server. */
@@ -115,6 +121,26 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+}));
+
+vi.mock('./dynamicProjectsMap', () => ({
+  ProjectsMapCanvas: ({
+    pins,
+    onPinClick,
+    ariaLabel,
+  }: {
+    pins: Array<{ id: string; label: string }>;
+    onPinClick: (id: string) => void;
+    ariaLabel: string;
+  }) => (
+    <div role="group" aria-label={ariaLabel}>
+      {pins.map((pin) => (
+        <button key={pin.id} type="button" onClick={() => onPinClick(pin.id)}>
+          {pin.label}
+        </button>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock('@op/hooks', () => ({
@@ -283,7 +309,14 @@ const makeProject = (name: string, index: number): ListedProject => ({
   description: null,
   website: null,
   headerImage: null,
-  location: null,
+  location: probe.locatedNames.includes(name)
+    ? {
+        placeId: `place-${index}`,
+        address: `${index} Main Street`,
+        lat: 10,
+        lng: 20,
+      }
+    : null,
   stewards: [],
   status: { id: 'build', label: 'Build', kind: 'in_progress' },
   onHold: false,
@@ -293,7 +326,15 @@ const makeProject = (name: string, index: number): ListedProject => ({
   lastUpdatedAt: null,
 });
 
-const renderPanel = ({ isAdmin = false }: { isAdmin?: boolean } = {}) =>
+const renderPanel = ({
+  isAdmin = false,
+  searchParams = '',
+  onUrlUpdate,
+}: {
+  isAdmin?: boolean;
+  searchParams?: string;
+  onUrlUpdate?: (event: UrlUpdateEvent) => void;
+} = {}) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <Suspense>
@@ -304,6 +345,7 @@ const renderPanel = ({ isAdmin = false }: { isAdmin?: boolean } = {}) =>
         />
       </Suspense>
     </NextIntlClientProvider>,
+    { wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }) },
   );
 
 const t = en.projects.processTab;
@@ -312,6 +354,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   probe.projectNames = ['First project'];
+  probe.locatedNames = [];
   probe.total = 1;
   projectStore.projects.clear();
   projectStore.creatableProfileIds.clear();
@@ -391,6 +434,108 @@ describe('ProcessProjectsPanel', () => {
     expect(capture).toHaveBeenCalledWith('process_projects_sorted', {
       process_instance_id: INSTANCE_ID,
       order_by: 'name',
+    });
+  });
+
+  describe('Map view', () => {
+    // jsdom does not lay out, so it has no scrollIntoView.
+    Element.prototype.scrollIntoView = vi.fn();
+
+    it('switches to the map, hides the sort, puts the view in the URL, and records the change', async () => {
+      const onUrlUpdate = vi.fn();
+      probe.projectNames = ['First project', 'Second project'];
+      probe.locatedNames = ['First project'];
+      probe.total = 2;
+      renderPanel({ onUrlUpdate });
+      const user = userEvent.setup();
+
+      expect(screen.getByRole('combobox', { name: t.sortLabel })).toBeTruthy();
+      await user.click(
+        await screen.findByRole('button', { name: t.mapViewOption }),
+      );
+
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ queryString: '?projectsView=map' }),
+      );
+      expect(capture).toHaveBeenCalledWith('process_projects_view_changed', {
+        process_instance_id: INSTANCE_ID,
+        view: 'map',
+      });
+      expect(screen.queryByRole('combobox', { name: t.sortLabel })).toBe(null);
+      const map = screen.getByRole('group', {
+        name: 'Map of the projects in A process',
+      });
+      // A pin for the located project only; both keep a card.
+      expect(
+        within(map)
+          .getAllByRole('button')
+          .map((pin) => pin.textContent),
+      ).toEqual(['First project']);
+      expect(screen.getByText('0 Main Street')).toBeTruthy();
+      expect(screen.getByText(t.noLocationSet)).toBeTruthy();
+      expect(screen.queryByRole('table')).toBe(null);
+    });
+
+    it('opens on the map with the project a link focuses', async () => {
+      probe.locatedNames = ['First project'];
+      renderPanel({ searchParams: '?projectsView=map&project=project-0' });
+
+      const map = await screen.findByRole('group', {
+        name: 'Map of the projects in A process',
+      });
+      const card = screen
+        .getAllByRole('button', { name: 'First project' })
+        .find((button) => !map.contains(button));
+
+      expect(card?.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('selects a card from its pin, and opens a card in the side panel', async () => {
+      probe.locatedNames = ['First project'];
+      projectStore.projects.set('project-0', {
+        ...editableProject,
+        slug: 'project-0',
+        name: 'First project',
+      });
+      const onUrlUpdate = vi.fn();
+      renderPanel({ searchParams: '?projectsView=map', onUrlUpdate });
+      const user = userEvent.setup();
+      const map = await screen.findByRole('group', {
+        name: 'Map of the projects in A process',
+      });
+      const card = screen
+        .getAllByRole('button', { name: 'First project' })
+        .find((button) => !map.contains(button));
+      if (!card) {
+        throw new Error('No card');
+      }
+
+      await user.click(
+        within(map).getByRole('button', { name: 'First project' }),
+      );
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '?projectsView=map&project=project-0',
+        }),
+      );
+      expect(card.getAttribute('aria-current')).toBe('true');
+
+      await user.click(card);
+      const panel = await screen.findByRole('dialog', {
+        name: 'First project',
+      });
+      expect(
+        within(panel)
+          .getByRole('link', { name: t.openFullPageAction })
+          .getAttribute('href'),
+      ).toBe('/projects/project-0');
+      expect(capture).toHaveBeenCalledWith('process_project_panel_opened', {
+        process_instance_id: INSTANCE_ID,
+        project_id: '00000000-0000-4000-8000-000000000100',
+      });
+
+      await user.click(within(panel).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
     });
   });
 

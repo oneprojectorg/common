@@ -15,7 +15,6 @@ export type NotBuiltYetAction =
   | 'wizard_visibility'
   | 'wizard_cadence'
   | 'wizard_steward_invite_email'
-  | 'process_projects_map_view'
   | 'process_projects_post_update'
   | 'process_projects_steward_invite_email';
 

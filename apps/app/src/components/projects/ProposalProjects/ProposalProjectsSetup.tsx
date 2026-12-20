@@ -57,7 +57,7 @@ import {
   getDefaultStewardOrganization,
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
-import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/ProcessProjectsTab';
+import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/processProjectsView';
 import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';

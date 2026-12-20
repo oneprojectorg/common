@@ -9,6 +9,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { LocationSearchField } from '@/components/decisions/location/LocationSearchField';
 
+import { getProcessProjectsMapPath } from '../ProcessProjects/processProjectsView';
 import { PendingIcon } from './PendingIcon';
 import {
   ProjectLocationAddress,
@@ -67,6 +68,17 @@ export const ProjectLocationSection = ({
       location={project.location}
       canEdit={canEdit}
       action={action}
+      processMap={
+        project.process?.slug
+          ? {
+              href: getProcessProjectsMapPath({
+                processSlug: project.process.slug,
+                projectSlug: project.slug,
+              }),
+              processName: project.process.name,
+            }
+          : undefined
+      }
     />
   );
 };

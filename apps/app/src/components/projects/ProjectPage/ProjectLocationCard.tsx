@@ -2,9 +2,9 @@ import type { ProjectWithAccess } from '@op/api/encoders';
 import { Card } from '@op/sense/Card';
 import { cn } from '@op/sense/lib/utils';
 import type { ReactNode } from 'react';
-import { LuMapPin } from 'react-icons/lu';
+import { LuMap, LuMapPin } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { Link, useTranslations } from '@/lib/i18n';
 
 import { MapCanvas } from '@/components/decisions/location/dynamicMap';
 import { useMapStyleUrl } from '@/components/decisions/location/mapConfig';
@@ -17,9 +17,12 @@ export const ProjectLocationCard = ({
   location,
   canEdit,
   action,
+  processMap,
 }: {
   location: ProjectWithAccess['location'];
   canEdit: boolean;
+  /** The map of the process's projects, with this project in focus. Omit for no link. */
+  processMap?: { href: string; processName: string };
   /** Shown at the end of the title row, for example the Edit link. Omit for none. */
   action?: ReactNode;
 }) => {
@@ -35,6 +38,20 @@ export const ProjectLocationCard = ({
         <ProjectLocationMapCard location={location}>
           {location.address ? (
             <ProjectLocationAddress address={location.address} />
+          ) : null}
+          {processMap ? (
+            <Link
+              href={processMap.href}
+              className="flex items-center gap-2 text-primary"
+            >
+              <LuMap aria-hidden className="size-4 shrink-0" />
+              <span>
+                {t.rich('seeOnProcessMapLink', {
+                  process: processMap.processName,
+                  bdi: (chunks) => <bdi>{chunks}</bdi>,
+                })}
+              </span>
+            </Link>
           ) : null}
         </ProjectLocationMapCard>
       ) : (

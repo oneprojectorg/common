@@ -15,14 +15,13 @@ import {
 } from '@/components/decisions/DecisionResultsTabs';
 
 import { PROJECTS_FEATURE_FLAG } from '../featureFlag';
+import { PROCESS_PROJECTS_TAB } from './processProjectsView';
 
 interface ProcessProjectsTabProps {
   instanceId: string;
   /** A process admin sees the tab before the process has a project. */
   isAdmin: boolean;
 }
-
-export const PROCESS_PROJECTS_TAB = 'projects';
 
 const ProcessProjectsPanel = lazy(() =>
   import('./ProcessProjectsPanel').then((module) => ({

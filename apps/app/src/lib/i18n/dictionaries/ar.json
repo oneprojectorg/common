@@ -2902,7 +2902,8 @@
       "historyPutOnHold": "علّقت <profile>{name}</profile> هذا المشروع",
       "historyPutOnHoldNoActor": "تم تعليق المشروع",
       "historyResumed": "استأنفت <profile>{name}</profile> هذا المشروع",
-      "historyResumedNoActor": "تم استئناف المشروع"
+      "historyResumedNoActor": "تم استئناف المشروع",
+      "seeOnProcessMapLink": "شاهده على خريطة <bdi>{process}</bdi>"
     },
     "createWizard": {
       "newProjectTitle": "مشروع جديد",
@@ -3107,7 +3108,11 @@
       "changeStewardsAction": "تغيير المشرفين",
       "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق.",
       "noMatchDescription": "أزل عامل تصفية لترى البقية.",
-      "onHoldCount": "<strong>{count}</strong> معلّق"
+      "onHoldCount": "<strong>{count}</strong> معلّق",
+      "mapLabel": "خريطة مشاريع {process}",
+      "noLocationSet": "لم يُحدَّد موقع",
+      "openFullPageAction": "فتح الصفحة كاملة",
+      "panelLoadError": "تعذّر تحميل هذا المشروع."
     },
     "fromProposal": {
       "createProjectAction": "إنشاء مشروع",

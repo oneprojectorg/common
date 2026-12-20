@@ -1,6 +1,5 @@
 'use client';
 
-import { getPublicUrl } from '@/utils';
 import { trpc } from '@op/api/client';
 import type { ListedProject } from '@op/api/encoders';
 import {
@@ -26,9 +25,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
-import { FacePile } from '@op/sense/FacePile';
 import { Header2 } from '@op/sense/Header';
-import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import {
   Select,
   SelectContent,
@@ -46,8 +43,13 @@ import {
   TableRow,
 } from '@op/sense/Table';
 import { ToggleGroup, ToggleGroupItem } from '@op/sense/ToggleGroup';
-import { useLocale } from 'next-intl';
-import { type MouseEvent, useRef, useState, useTransition } from 'react';
+import {
+  type MouseEvent,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import {
   LuBuilding2,
   LuEllipsis,
@@ -69,12 +71,20 @@ import {
   PROJECT_STATUS_INTENTS,
   useProjectStatusLabel,
 } from '../projectStatus';
+import { ProcessProjectStewards } from './ProcessProjectStewards';
 import { ProcessProjectStewardsDialog } from './ProcessProjectStewardsDialog';
+import { ProcessProjectsMap } from './ProcessProjectsMap';
 import {
   trackProcessProjectStewardsOpened,
   trackProcessProjectsFiltered,
   trackProcessProjectsSorted,
+  trackProcessProjectsViewChanged,
 } from './processProjectsAnalytics';
+import {
+  PROCESS_PROJECTS_VIEWS,
+  type ProcessProjectsView,
+  useProcessProjectsView,
+} from './processProjectsView';
 
 interface ProcessProjectsPanelProps {
   instanceId: string;
@@ -189,6 +199,7 @@ export const ProcessProjectsPanel = ({
       />
       <ProcessProjectsResults
         instanceId={instanceId}
+        processName={processName}
         isAdmin={isAdmin}
         statuses={statuses}
         filters={filters}
@@ -199,10 +210,12 @@ export const ProcessProjectsPanel = ({
 
 const ProcessProjectsResults = ({
   instanceId,
+  processName,
   isAdmin,
   statuses,
   filters,
 }: ProcessProjectsPanelProps & {
+  processName: string;
   statuses: ProjectStatus[];
   filters: ProcessProjectsFilters;
 }) => {
@@ -210,6 +223,8 @@ const ProcessProjectsResults = ({
   const tList = useTranslations('projects.list');
   const tCommon = useTranslations();
   const { status, stewardProfileId, orderBy } = filters;
+  const { view, setView, focusedProjectSlug, setFocusedProjectSlug } =
+    useProcessProjectsView();
   const [
     { pages },
     { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError },
@@ -235,7 +250,8 @@ const ProcessProjectsResults = ({
     proposalIds: [],
   });
 
-  const projects = pages.flatMap((page) => page.items);
+  // Stable between renders, so the map fits its pins only when they change.
+  const projects = useMemo(() => pages.flatMap((page) => page.items), [pages]);
   const projectCount = processProjects?.processProjectCount;
   const isFiltered = status !== null || stewardProfileId !== null;
   const shownCount = pages[0]?.total ?? projects.length;
@@ -261,16 +277,24 @@ const ProcessProjectsResults = ({
         }
         statuses={statuses}
         filters={filters}
+        view={view}
+        onViewChange={(nextView) => {
+          trackProcessProjectsViewChanged({
+            processInstanceId: instanceId,
+            view: nextView,
+          });
+          setView(nextView);
+        }}
       />
-      {projects.length === 0 ? (
-        <ProcessProjectsNoMatchEmptyState />
-      ) : (
-        <ProcessProjectsTable
-          instanceId={instanceId}
-          projects={projects}
-          isAdmin={isAdmin}
-        />
-      )}
+      <ProcessProjectsResultsView
+        instanceId={instanceId}
+        processName={processName}
+        projects={projects}
+        isAdmin={isAdmin}
+        view={view}
+        focusedProjectSlug={focusedProjectSlug}
+        onFocusedProjectChange={setFocusedProjectSlug}
+      />
       <div aria-live="polite">
         {isFetchNextPageError ? (
           <div className="flex items-center justify-center gap-3 py-4">
@@ -289,6 +313,48 @@ const ProcessProjectsResults = ({
       </div>
       {shouldShowTrigger ? <div ref={ref} /> : null}
     </div>
+  );
+};
+
+const ProcessProjectsResultsView = ({
+  instanceId,
+  processName,
+  projects,
+  isAdmin,
+  view,
+  focusedProjectSlug,
+  onFocusedProjectChange,
+}: {
+  instanceId: string;
+  processName: string;
+  projects: ListedProject[];
+  isAdmin: boolean;
+  view: ProcessProjectsView;
+  focusedProjectSlug: string | null;
+  onFocusedProjectChange: (slug: string | null) => void;
+}) => {
+  if (projects.length === 0) {
+    return <ProcessProjectsNoMatchEmptyState />;
+  }
+
+  if (view === 'map') {
+    return (
+      <ProcessProjectsMap
+        instanceId={instanceId}
+        processName={processName}
+        projects={projects}
+        focusedProjectSlug={focusedProjectSlug}
+        onFocusedProjectChange={onFocusedProjectChange}
+      />
+    );
+  }
+
+  return (
+    <ProcessProjectsTable
+      instanceId={instanceId}
+      projects={projects}
+      isAdmin={isAdmin}
+    />
   );
 };
 
@@ -401,6 +467,8 @@ const ProcessProjectsToolbar = ({
   shownCount,
   statuses,
   filters,
+  view,
+  onViewChange,
 }: {
   instanceId: string;
   title: string;
@@ -408,11 +476,12 @@ const ProcessProjectsToolbar = ({
   shownCount: number | null;
   statuses: ProjectStatus[];
   filters: ProcessProjectsFilters;
+  view: ProcessProjectsView;
+  onViewChange: (view: ProcessProjectsView) => void;
 }) => {
   const t = useTranslations('projects.processTab');
   const tList = useTranslations('projects.list');
   const getStatusLabel = useProjectStatusLabel();
-  const showNotBuiltYet = useNotBuiltYet();
   const { status, onStatusChange, orderBy, onOrderChange } = filters;
   const sortItems = PROCESS_PROJECTS_ORDERS.map((order) => ({
     value: order,
@@ -446,34 +515,39 @@ const ProcessProjectsToolbar = ({
           value={filters.stewardProfileId}
           onChange={filters.onStewardChange}
         />
-        <Select
-          items={sortItems}
-          value={orderBy}
-          onValueChange={(value) => {
-            const order = PROCESS_PROJECTS_ORDERS.find(
-              (option) => option === value,
-            );
-            if (order) {
-              onOrderChange(order);
-            }
-          }}
-        >
-          <SelectTrigger aria-label={t('sortLabel')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="end">
-            {sortItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {view === 'list' ? (
+          <Select
+            items={sortItems}
+            value={orderBy}
+            onValueChange={(value) => {
+              const order = PROCESS_PROJECTS_ORDERS.find(
+                (option) => option === value,
+              );
+              if (order) {
+                onOrderChange(order);
+              }
+            }}
+          >
+            <SelectTrigger aria-label={t('sortLabel')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {sortItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         <ToggleGroup
-          value={['list']}
+          value={[view]}
           onValueChange={(groupValue) => {
-            if (groupValue.includes('map')) {
-              showNotBuiltYet('process_projects_map_view');
+            const nextView = PROCESS_PROJECTS_VIEWS.find(
+              (option) => option !== view && groupValue.includes(option),
+            );
+            if (nextView) {
+              onViewChange(nextView);
             }
           }}
           variant="outline"
@@ -660,47 +734,6 @@ const ProcessProjectRow = ({
         </TableCell>
       ) : null}
     </TableRow>
-  );
-};
-
-/** The avatars of the first two stewards and every steward's name, truncated to the cell. */
-const ProcessProjectStewards = ({
-  stewards,
-}: {
-  stewards: ListedProject['stewards'];
-}) => {
-  const locale = useLocale();
-
-  if (stewards.length === 0) {
-    return null;
-  }
-
-  const names = new Intl.ListFormat(locale, {
-    style: 'long',
-    type: 'conjunction',
-  }).format(stewards.map((steward) => steward.name));
-
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <FacePile
-        className="shrink-0"
-        items={stewards.slice(0, 2).map((steward) => (
-          <ProfileAvatar
-            key={steward.id}
-            name={steward.name}
-            src={getPublicUrl(steward.avatarImage?.name)}
-            alt=""
-            size="sm"
-          />
-        ))}
-      />
-      <span
-        dir="auto"
-        className="min-w-0 truncate ltr:text-left rtl:text-right"
-      >
-        {names}
-      </span>
-    </div>
   );
 };
 
