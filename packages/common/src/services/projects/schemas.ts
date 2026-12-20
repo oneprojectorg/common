@@ -364,6 +364,8 @@ export type ListProjectStatusUpdatesInput = z.infer<
 
 /** What can happen to a project, as its History shows it. */
 export const PROJECT_HISTORY_EVENT_TYPES = [
+  'proposal_submitted',
+  'proposal_selected',
   'created',
   'steward_added',
   'steward_joined',

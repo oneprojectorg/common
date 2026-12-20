@@ -3,10 +3,14 @@ import { profiles, proposals } from '@op/db/schema';
 import { permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
-import type { AccessUser } from '../access';
+import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { assertOrgAccess, assertProfileAccess } from '../assert';
 import { getSelectedProposalIds } from '../decision/getSelectedProposalIds';
 import { notSuperseded } from '../decision/proposalSupersession';
+import {
+  type ProposalReadContext,
+  getProposalReadContext,
+} from '../decision/proposalVisibility';
 import {
   STEWARDSHIP_PERMISSIONS,
   assertStewardOrganizations,
@@ -143,6 +147,44 @@ export const assertProposalProjectStewardProfileIds = async ({
   );
 
   return uniqueStewardProfileIds;
+};
+
+/**
+ * How the caller reads the proposals of a project's process, as its Results
+ * page admits them. Null when the caller cannot read the process.
+ */
+export const getProjectProposalReadContext = async ({
+  user,
+  processInstanceId,
+}: {
+  user: AccessUser;
+  processInstanceId: string;
+}): Promise<ProposalReadContext | null> => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: { profileId: true, ownerProfileId: true },
+  });
+
+  if (!instance) {
+    return null;
+  }
+
+  try {
+    const decisionRoles = await assertInstanceProfileAccess({
+      user,
+      instance,
+      profilePermissions: { decisions: permission.READ },
+      orgFallbackPermissions: { decisions: permission.READ },
+    });
+
+    return getProposalReadContext({ user, decisionRoles });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return null;
+    }
+
+    throw error;
+  }
 };
 
 /** Whether the caller passes {@link assertCanCreateProjectsFromProposals}. */

@@ -1,7 +1,28 @@
-import { type TransactionType, db } from '@op/db/client';
-import { projectProposals } from '@op/db/schema';
+import {
+  type TransactionType,
+  and,
+  count,
+  db,
+  eq,
+  isNotNull,
+  isNull,
+  min,
+  sql,
+} from '@op/db/client';
+import {
+  decisionProcessResultSelections,
+  decisionProcessResults,
+  decisionsVoteProposals,
+  decisionsVoteSubmissions,
+  projectProposals,
+  proposals,
+} from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 
+import {
+  type ProposalReadContext,
+  isProposalReadable,
+} from '../decision/proposalVisibility';
 import { type Project, projectReadShape } from './projectRead';
 import { parseProjectStatus } from './projectStatus';
 
@@ -123,4 +144,103 @@ export const getProjectProposals = async ({
     profileId: proposal.profileId,
     title: proposal.profile.name,
   }));
+};
+
+/**
+ * The live proposal links of a project, as a subquery for its History: when
+ * each proposal was submitted and by whom, when a successful results run
+ * first selected it, and its vote count. The submitter is null where
+ * `readContext` cannot read the proposal, or is null itself.
+ */
+export const getProjectProposalOriginsQuery = ({
+  projectId,
+  readContext,
+}: {
+  projectId: string;
+  /** Null when the caller cannot read the process. */
+  readContext: ProposalReadContext | null;
+}) => {
+  const selectedAt = db
+    .select({ executedAt: min(decisionProcessResults.executedAt) })
+    .from(decisionProcessResults)
+    .innerJoin(
+      decisionProcessResultSelections,
+      eq(
+        decisionProcessResultSelections.processResultId,
+        decisionProcessResults.id,
+      ),
+    )
+    .where(
+      and(
+        eq(
+          decisionProcessResults.processInstanceId,
+          projectProposals.processInstanceId,
+        ),
+        eq(decisionProcessResults.success, true),
+        eq(
+          decisionProcessResultSelections.proposalId,
+          projectProposals.proposalId,
+        ),
+      ),
+    );
+
+  const voteCount = db
+    .select({ count: count() })
+    .from(decisionsVoteProposals)
+    .innerJoin(
+      decisionsVoteSubmissions,
+      eq(decisionsVoteSubmissions.id, decisionsVoteProposals.voteSubmissionId),
+    )
+    .where(
+      and(
+        eq(decisionsVoteProposals.proposalId, projectProposals.proposalId),
+        eq(
+          decisionsVoteSubmissions.processInstanceId,
+          projectProposals.processInstanceId,
+        ),
+      ),
+    );
+
+  const linkCount = db
+    .select({ count: count() })
+    .from(projectProposals)
+    .where(
+      and(
+        eq(projectProposals.projectId, projectId),
+        isNull(projectProposals.deletedAt),
+      ),
+    );
+
+  const submitterProfileId = readContext
+    ? sql<
+        string | null
+      >`case when ${isProposalReadable(proposals, readContext)} then ${proposals.submittedByProfileId} end`
+    : sql<string | null>`null::uuid`;
+
+  return db
+    .select({
+      linkId: sql<string>`${projectProposals.id}`.as('link_id'),
+      proposalId: sql<string>`${proposals.id}`.as('proposal_id'),
+      submittedAt: sql<string>`${proposals.createdAt}`.as('submitted_at'),
+      submitterProfileId: submitterProfileId.as('submitter_profile_id'),
+      selectedAt: sql<string | null>`(${selectedAt})`.as('selected_at'),
+      voteCount: sql<number>`(${voteCount})::int`.as('vote_count'),
+      linkCount: sql<number>`(${linkCount})::int`.as('link_count'),
+    })
+    .from(projectProposals)
+    .innerJoin(
+      proposals,
+      and(
+        eq(proposals.id, projectProposals.proposalId),
+        eq(proposals.processInstanceId, projectProposals.processInstanceId),
+      ),
+    )
+    .where(
+      and(
+        eq(projectProposals.projectId, projectId),
+        isNull(projectProposals.deletedAt),
+        isNotNull(proposals.createdAt),
+      ),
+    )
+    .as('project_proposal_origins');
 };

@@ -23,10 +23,14 @@ import { alias, unionAll } from 'drizzle-orm/pg-core';
 
 import { type Paginated, decodeCursor, encodeCursor } from '../../utils';
 import { type AccessUser, getCurrentProfileId } from '../access';
+import { isAnonymousAuthor } from '../decision/proposalAuthor';
+import { type ProposalReadContext } from '../decision/proposalVisibility';
 import { postModerationFilter } from '../posts/listPosts';
 import { getProjectPhases } from './getProjectPhases';
 import { getProjectAccess } from './projectAuth';
 import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
+import { getProjectProposalReadContext } from './projectProposalAccess';
+import { getProjectProposalOriginsQuery } from './projectProposalLinks';
 import { type ProjectSteward } from './projectRead';
 import {
   ARCHIVED_PROJECT_STATUS,
@@ -39,15 +43,19 @@ import {
 type ProjectHistoryProfile = Pick<
   ProjectSteward,
   'id' | 'name' | 'slug' | 'type' | 'avatarImage'
->;
+> & {
+  /** An anonymous account is shown by name, with no link to its profile. */
+  isAnonymous: boolean;
+};
 
 type ProjectHistoryEvent = {
   id: string;
   type: ProjectHistoryEventType;
   occurredAt: string;
   /**
-   * The profile that created the project or set a status, or the steward
-   * organization of a steward event. Null when it is not known or is gone.
+   * The profile that created the project or set a status, the steward
+   * organization of a steward event, or the submitter of a proposal. Null
+   * when it is not known, is gone, or the caller cannot read the proposal.
    */
   profile: ProjectHistoryProfile | null;
   /**
@@ -59,12 +67,21 @@ type ProjectHistoryEvent = {
   status: ProjectStatus | null;
   /** The reason of an `archived` event. Null when its update is gone or hidden. */
   note: string | null;
+  /** The proposal of a `proposal_submitted` or `proposal_selected` event. */
+  proposalId: string | null;
+  /**
+   * The votes of a `proposal_selected` event, and of a `proposal_submitted`
+   * event of a selected proposal in a project made from several proposals.
+   */
+  voteCount: number | null;
 };
 
 type ProjectHistoryCursor = { value: string; id: string };
 
 /**
- * What happened to the project, newest first: its creation, each steward ask
+ * What happened to the project, newest first: for a project made from
+ * proposals, when each one was submitted and selected (one row for each
+ * proposal of a combined project); its creation, each steward ask
  * and acceptance after it, each removal of an accepted steward, and each
  * status change. Every caller that the procedure tier admits may read it, as
  * `getProject`; an ask that is not accepted shows only to project Admins, who
@@ -82,9 +99,15 @@ export const listProjectHistory = async ({
     getProjectAccess({ user, projectId }),
     getCurrentProfileId(user.id),
   ]);
-  const phases = await getProjectPhases({
-    processInstanceId: project.processInstanceId,
-  });
+  const [phases, proposalReadContext] = await Promise.all([
+    getProjectPhases({ processInstanceId: project.processInstanceId }),
+    project.processInstanceId
+      ? getProjectProposalReadContext({
+          user,
+          processInstanceId: project.processInstanceId,
+        })
+      : null,
+  ]);
   const isProjectAdmin = checkPermission({ profile: permission.ADMIN }, roles);
 
   const events = getProjectHistoryEvents({
@@ -93,6 +116,7 @@ export const listProjectHistory = async ({
     isProjectAdmin,
     actorProfileId,
     firstPhaseId: getFirstProjectPhaseId(phases),
+    proposalReadContext,
   });
   const decodedCursor = cursor
     ? decodeCursor<ProjectHistoryCursor>(cursor)
@@ -125,11 +149,18 @@ export const listProjectHistory = async ({
           columns: { id: true, name: true, slug: true, type: true },
           with: {
             avatarImage: { columns: { id: true, name: true, metadata: true } },
+            profileUsers: {
+              columns: {},
+              with: { authUser: { columns: { isAnonymous: true } } },
+            },
           },
         })
       : [];
   const profilesById = new Map(
-    profiles.map((profile) => [profile.id, profile]),
+    profiles.map(({ profileUsers, ...profile }) => [
+      profile.id,
+      { ...profile, isAnonymous: isAnonymousAuthor(profileUsers) },
+    ]),
   );
 
   const lastRow = page.at(-1);
@@ -156,6 +187,8 @@ export const listProjectHistory = async ({
           ? resolveProjectStatus({ phases, statusId: row.status })
           : null,
       note: row.type === 'archived' ? row.note : null,
+      proposalId: row.proposalId,
+      voteCount: row.voteCount,
     })),
     next,
   };
@@ -172,6 +205,7 @@ const getProjectHistoryEvents = ({
   isProjectAdmin,
   actorProfileId,
   firstPhaseId,
+  proposalReadContext,
 }: {
   projectId: string;
   profileId: string;
@@ -179,7 +213,43 @@ const getProjectHistoryEvents = ({
   actorProfileId: string;
   /** The phase of a project with no phase row. */
   firstPhaseId: string;
+  /** Null when the caller cannot read the process, or there is none. */
+  proposalReadContext: ProposalReadContext | null;
 }) => {
+  const origins = getProjectProposalOriginsQuery({
+    projectId,
+    readContext: proposalReadContext,
+  });
+
+  // A project made from several proposals tells of each selection on the
+  // proposal's submitted row.
+  const proposalSubmitted = db
+    .select(
+      eventColumns({
+        key: sql`'proposal_submitted:' || ${origins.linkId}`,
+        type: sql`'proposal_submitted'::text`,
+        occurredAt: sql`${origins.submittedAt}`,
+        profileId: sql`${origins.submitterProfileId}`,
+        proposalId: sql`${origins.proposalId}`,
+        voteCount: sql`case when ${origins.linkCount} > 1 and ${origins.selectedAt} is not null then ${origins.voteCount} end`,
+      }),
+    )
+    .from(origins);
+
+  const proposalSelected = db
+    .select(
+      eventColumns({
+        key: sql`'proposal_selected:' || ${origins.linkId}`,
+        type: sql`'proposal_selected'::text`,
+        occurredAt: sql`${origins.selectedAt}`,
+        profileId: sql`null`,
+        proposalId: sql`${origins.proposalId}`,
+        voteCount: sql`${origins.voteCount}`,
+      }),
+    )
+    .from(origins)
+    .where(and(isNotNull(origins.selectedAt), eq(origins.linkCount, 1)));
+
   // A steward link made and accepted in the project's own creation
   // transaction, where now() is one time.
   const isCreationStewardLink = sql`(${profileStewards.createdAt}, ${profileStewards.acceptedAt}) is not distinct from (${projects.createdAt}, ${projects.createdAt})`;
@@ -343,6 +413,8 @@ const getProjectHistoryEvents = ({
     );
 
   return unionAll(
+    proposalSubmitted,
+    proposalSelected,
     created,
     stewardAsked,
     stewardJoined,
@@ -356,17 +428,21 @@ const eventColumns = ({
   type,
   occurredAt,
   profileId,
-  stewardProfileIds,
-  status,
-  note,
+  stewardProfileIds = sql`null`,
+  status = sql`null`,
+  note = sql`null`,
+  proposalId = sql`null`,
+  voteCount = sql`null`,
 }: {
   key: SQL;
   type: SQL;
   occurredAt: SQL;
   profileId: SQL;
-  stewardProfileIds: SQL;
-  status: SQL;
-  note: SQL;
+  stewardProfileIds?: SQL;
+  status?: SQL;
+  note?: SQL;
+  proposalId?: SQL;
+  voteCount?: SQL;
 }) => ({
   eventKey: sql<string>`(${key})::text`.as('event_key'),
   type: sql<ProjectHistoryEventType>`(${type})::text`.as('type'),
@@ -377,4 +453,6 @@ const eventColumns = ({
   ),
   status: sql<string | null>`(${status})::text`.as('status'),
   note: sql<string | null>`(${note})::text`.as('note'),
+  proposalId: sql<string | null>`(${proposalId})::uuid`.as('proposal_id'),
+  voteCount: sql<number | null>`(${voteCount})::int`.as('vote_count'),
 });

@@ -58,6 +58,7 @@ const organization = {
   slug: 'tree-builders',
   type: 'org',
   avatarImage: null,
+  isAnonymous: false,
 };
 
 const coOrganization = {
@@ -66,6 +67,7 @@ const coOrganization = {
   slug: 'river-keepers',
   type: 'org',
   avatarImage: null,
+  isAnonymous: false,
 };
 
 const origin: ProjectOrigin = {
@@ -78,12 +80,25 @@ const origin: ProjectOrigin = {
   proposals: [],
 };
 
+const proposalA = {
+  id: '00000000-0000-4000-8000-00000000000a',
+  profileId: '00000000-0000-4000-8000-0000000000aa',
+  title: 'Fix the bridge',
+};
+
+const proposalB = {
+  id: '00000000-0000-4000-8000-00000000000b',
+  profileId: '00000000-0000-4000-8000-0000000000bb',
+  title: 'Clean the river',
+};
+
 const person = {
   id: 'profile-person',
   name: 'Sam Rivera',
   slug: 'sam-rivera',
   type: 'individual',
   avatarImage: null,
+  isAnonymous: false,
 };
 
 const event = (
@@ -95,6 +110,8 @@ const event = (
   stewards: [],
   status: null,
   note: null,
+  proposalId: null,
+  voteCount: null,
   ...overrides,
 });
 
@@ -343,5 +360,140 @@ describe('ProjectHistoryCard', () => {
         .getByRole('link', { name: 'Sam Rivera' })
         .getAttribute('href'),
     ).toBe('/profile/sam-rivera');
+  });
+  it('says a combined project was combined from its proposals, and by whom', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: person, stewards: [organization] }),
+        event({ type: 'created', profile: person }),
+        event({ type: 'created' }),
+      ],
+      isFromScratch: false,
+      projectOrigin: { ...origin, proposals: [proposalA, proposalB] },
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Combined from 2 proposals by Tree Builders, which ran the process',
+      'Combined from 2 proposals by Sam Rivera',
+      'Combined from 2 proposals',
+    ]);
+  });
+
+  it('does not say who combined the proposals ran the process when a person runs it', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: person, stewards: [organization] }),
+      ],
+      isFromScratch: false,
+      projectOrigin: {
+        proposals: [proposalA, proposalB],
+        process: { ...origin.process, isRunByOrganization: false },
+      },
+    });
+
+    expect(rowAt(rows, 0).querySelector('p')?.textContent).toBe(
+      'Combined from 2 proposals by Tree Builders',
+    );
+  });
+
+  it('shows who submitted the proposal, linked to it in its process, and its votes', async () => {
+    const rows = await renderCard({
+      events: [
+        event({
+          type: 'proposal_selected',
+          proposalId: proposalA.id,
+          voteCount: 42,
+        }),
+        event({
+          type: 'proposal_selected',
+          proposalId: proposalA.id,
+          voteCount: 1,
+        }),
+        event({
+          type: 'proposal_selected',
+          proposalId: proposalA.id,
+          voteCount: 0,
+        }),
+        event({
+          type: 'proposal_submitted',
+          proposalId: proposalA.id,
+          profile: person,
+        }),
+        event({ type: 'proposal_submitted', proposalId: proposalA.id }),
+      ],
+      isFromScratch: false,
+      projectOrigin: { ...origin, proposals: [proposalA] },
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Selected with 42 votes',
+      'Selected with 1 vote',
+      'Selected',
+      'Submitted as an idea by Sam Rivera',
+      'Submitted as an idea',
+    ]);
+    const submitted = within(rowAt(rows, 3));
+    expect(
+      submitted.getByRole('link', { name: 'Sam Rivera' }).getAttribute('href'),
+    ).toBe('/profile/sam-rivera');
+    expect(
+      submitted
+        .getByRole('link', { name: 'Fix the bridge' })
+        .getAttribute('href'),
+    ).toContain('community-budget');
+    expect(
+      submitted
+        .getByRole('link', { name: 'Community Budget' })
+        .getAttribute('href'),
+    ).toBe('/decisions/community-budget');
+  });
+
+  it('tells each proposal of a combined project on one row, with its votes', async () => {
+    const rows = await renderCard({
+      events: [
+        event({
+          type: 'proposal_submitted',
+          proposalId: proposalB.id,
+          profile: person,
+          voteCount: 7,
+        }),
+        event({
+          type: 'proposal_submitted',
+          proposalId: proposalA.id,
+          voteCount: 1,
+        }),
+      ],
+      isFromScratch: false,
+      projectOrigin: { ...origin, proposals: [proposalA, proposalB] },
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Submitted as an idea by Sam Rivera, selected with 7 votes',
+      'Submitted as an idea, selected with 1 vote',
+    ]);
+    expect(
+      within(rowAt(rows, 0)).getByRole('link', { name: 'Clean the river' }),
+    ).toBeTruthy();
+  });
+
+  it('names an anonymous submitter without a link to the profile', async () => {
+    const rows = await renderCard({
+      events: [
+        event({
+          type: 'proposal_submitted',
+          proposalId: proposalA.id,
+          profile: { ...person, isAnonymous: true },
+        }),
+      ],
+      isFromScratch: false,
+      projectOrigin: { ...origin, proposals: [proposalA] },
+    });
+
+    expect(rowAt(rows, 0).querySelector('p')?.textContent).toBe(
+      'Submitted as an idea by Sam Rivera',
+    );
+    expect(
+      within(rowAt(rows, 0)).queryByRole('link', { name: 'Sam Rivera' }),
+    ).toBeNull();
   });
 });

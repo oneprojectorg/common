@@ -16,8 +16,10 @@ import {
   LuBuilding2,
   LuCirclePause,
   LuCirclePlay,
+  LuFileText,
   LuFlag,
   LuFolder,
+  LuVote,
 } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
@@ -168,14 +170,16 @@ const ProjectHistoryRow = ({
     return null;
   }
 
+  const proposal =
+    event.type === 'proposal_submitted' && origin
+      ? origin.proposals.find(({ id }) => id === event.proposalId)
+      : undefined;
+
   return (
     <ProjectSideRow className="flex flex-col gap-1">
       <p className="text-base">
         <ProjectHistoryTitle event={event} origin={origin} />
       </p>
-      {event.type === 'created' && origin ? (
-        <ProjectOriginLinks origin={origin} />
-      ) : null}
       {event.type === 'archived' && event.note ? (
         <p
           dir="auto"
@@ -186,7 +190,15 @@ const ProjectHistoryRow = ({
       ) : null}
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         {content.icon}
-        {content.isFromScratch ? t('historyFromScratchDetail', { date }) : date}
+        {proposal && origin ? (
+          <span>
+            <ProposalInProcess proposal={proposal} process={origin.process} />
+          </span>
+        ) : null}
+        {!proposal && content.isFromScratch
+          ? t('historyFromScratchDetail', { date })
+          : null}
+        {!proposal && !content.isFromScratch ? date : null}
       </p>
     </ProjectSideRow>
   );
@@ -199,7 +211,6 @@ const ProjectHistoryTitle = ({
   event: ProjectHistoryEvent;
   origin?: ProjectOrigin;
 }) => {
-  const isFromProposals = Boolean(origin);
   const t = useTranslations('projects.page');
   const { profile, status } = event;
   const profileLink = (chunks: ReactNode) =>
@@ -211,33 +222,30 @@ const ProjectHistoryTitle = ({
   const name = profile?.name ?? '';
 
   switch (event.type) {
-    case 'created':
-      if (event.stewards.length > 0) {
-        const { stewards } = event;
-        const names = () => <ProjectStewardNames stewards={stewards} />;
-
-        if (!origin) {
-          return t.rich('historyCreatedByStewards', { names });
-        }
-
-        // When a person runs the process, the stewards did not run it.
-        return origin.process.isRunByOrganization
-          ? t.rich('historyTurnedIntoProjectByStewards', { names })
-          : t.rich('historyTurnedIntoProjectByChosenStewards', { names });
-      }
-
-      if (isFromProposals) {
+    case 'proposal_submitted':
+      if (event.voteCount !== null) {
         return profile
-          ? t.rich('historyTurnedIntoProjectTitle', {
+          ? t.rich('historyProposalSubmittedAndSelected', {
               name,
               profile: profileLink,
+              count: event.voteCount,
             })
-          : t('historyTurnedIntoProjectNoActor');
+          : t('historyProposalSubmittedAndSelectedNoActor', {
+              count: event.voteCount,
+            });
       }
 
       return profile
-        ? t.rich('historyCreatedByTitle', { name, profile: profileLink })
-        : t('historyCreatedTitle');
+        ? t.rich('historyProposalSubmitted', { name, profile: profileLink })
+        : t('historyProposalSubmittedNoActor');
+    case 'proposal_selected':
+      return t('historyProposalSelected', { count: event.voteCount ?? 0 });
+    case 'created':
+      return origin ? (
+        <ProjectFromProposalsTitle event={event} origin={origin} />
+      ) : (
+        <ProjectFromScratchTitle event={event} />
+      );
     case 'steward_added':
       return t.rich('historyStewardAsked', { name, profile: profileLink });
     case 'steward_joined':
@@ -276,66 +284,142 @@ const ProjectHistoryTitle = ({
   }
 };
 
+/** The created row of a project made from scratch. */
+const ProjectFromScratchTitle = ({ event }: { event: ProjectHistoryEvent }) => {
+  const t = useTranslations('projects.page');
+  const { profile, stewards } = event;
+
+  if (stewards.length > 0) {
+    return t.rich('historyCreatedByStewards', {
+      names: () => <ProjectStewardNames stewards={stewards} />,
+    });
+  }
+
+  return profile
+    ? t.rich('historyCreatedByTitle', {
+        name: profile.name,
+        profile: (chunks) => (
+          <ProjectHistoryProfileLink profile={profile}>
+            {chunks}
+          </ProjectHistoryProfileLink>
+        ),
+      })
+    : t('historyCreatedTitle');
+};
+
+/**
+ * The created row of a project made from proposals. Only an organization that
+ * runs the process is said to have run it.
+ */
+const ProjectFromProposalsTitle = ({
+  event,
+  origin,
+}: {
+  event: ProjectHistoryEvent;
+  origin: ProjectOrigin;
+}) => {
+  const t = useTranslations('projects.page');
+  const { profile, stewards } = event;
+  const count = origin.proposals.length;
+  const isCombined = count > 1;
+  const names = () => <ProjectStewardNames stewards={stewards} />;
+  const profileLink = (chunks: ReactNode) =>
+    profile ? (
+      <ProjectHistoryProfileLink profile={profile}>
+        {chunks}
+      </ProjectHistoryProfileLink>
+    ) : null;
+
+  if (stewards.length > 0) {
+    if (isCombined) {
+      return origin.process.isRunByOrganization
+        ? t.rich('historyCombinedByStewards', { names, count })
+        : t.rich('historyCombinedByChosenStewards', { names, count });
+    }
+
+    return origin.process.isRunByOrganization
+      ? t.rich('historyTurnedIntoProjectByStewards', { names })
+      : t.rich('historyTurnedIntoProjectByChosenStewards', { names });
+  }
+
+  if (!profile) {
+    return isCombined
+      ? t('historyCombinedNoActor', { count })
+      : t('historyTurnedIntoProjectNoActor');
+  }
+
+  return isCombined
+    ? t.rich('historyCombinedTitle', {
+        name: profile.name,
+        profile: profileLink,
+        count,
+      })
+    : t.rich('historyTurnedIntoProjectTitle', {
+        name: profile.name,
+        profile: profileLink,
+      });
+};
+
 const ProjectHistoryProfileLink = ({
   profile,
   children,
 }: {
   profile: HistoryProfile;
   children: ReactNode;
-}) => (
-  <Link
-    href={
-      profile.type === EntityType.INDIVIDUAL
-        ? `/profile/${profile.slug}`
-        : `/org/${profile.slug}`
-    }
-    className="text-current hover:underline"
-  >
+}) =>
+  profile.isAnonymous ? (
     <bdi>{children}</bdi>
-  </Link>
-);
+  ) : (
+    <Link
+      href={
+        profile.type === EntityType.INDIVIDUAL
+          ? `/profile/${profile.slug}`
+          : `/org/${profile.slug}`
+      }
+      className="text-current hover:underline"
+    >
+      <bdi>{children}</bdi>
+    </Link>
+  );
 
-/** Each proposal the project was made from, in its process. */
-const ProjectOriginLinks = ({ origin }: { origin: ProjectOrigin }) => {
+/** A proposal the project was made from, in its process. */
+const ProposalInProcess = ({
+  proposal,
+  process,
+}: {
+  proposal: ProjectOrigin['proposals'][number];
+  process: ProjectOrigin['process'];
+}) => {
   const t = useTranslations('projects.page');
-  const { process } = origin;
   const processName = <bdi>{process.name}</bdi>;
 
-  return (
-    <ul className="flex flex-col gap-1">
-      {origin.proposals.map((proposal) => (
-        <li key={proposal.id} className="text-sm text-muted-foreground">
-          {t.rich('historyProposalInProcess', {
-            proposal: () =>
-              process.slug ? (
-                <Link
-                  href={decisionProposalHref({
-                    decisionSlug: process.slug,
-                    profileId: proposal.profileId,
-                  })}
-                  className="text-current underline"
-                >
-                  <bdi>{proposal.title}</bdi>
-                </Link>
-              ) : (
-                <bdi>{proposal.title}</bdi>
-              ),
-            process: () =>
-              process.slug ? (
-                <Link
-                  href={`/decisions/${process.slug}`}
-                  className="text-current underline"
-                >
-                  {processName}
-                </Link>
-              ) : (
-                processName
-              ),
+  return t.rich('historyProposalInProcess', {
+    proposal: () =>
+      process.slug ? (
+        <Link
+          href={decisionProposalHref({
+            decisionSlug: process.slug,
+            profileId: proposal.profileId,
           })}
-        </li>
-      ))}
-    </ul>
-  );
+          className="text-current underline"
+        >
+          <bdi>{proposal.title}</bdi>
+        </Link>
+      ) : (
+        <bdi>{proposal.title}</bdi>
+      ),
+    process: () =>
+      process.slug ? (
+        <Link
+          href={`/decisions/${process.slug}`}
+          className="text-current underline"
+        >
+          {processName}
+        </Link>
+      ) : (
+        processName
+      ),
+  });
 };
 
 const ProjectHistorySkeleton = () => (
@@ -363,6 +447,16 @@ const getProjectHistoryRowContent = ({
   const iconClassName = 'size-4 shrink-0';
 
   switch (event.type) {
+    case 'proposal_submitted':
+      return {
+        icon: <LuFileText aria-hidden className={iconClassName} />,
+        isFromScratch: false,
+      };
+    case 'proposal_selected':
+      return {
+        icon: <LuVote aria-hidden className={iconClassName} />,
+        isFromScratch: false,
+      };
     case 'created':
       return {
         icon: <LuFolder aria-hidden className={iconClassName} />,

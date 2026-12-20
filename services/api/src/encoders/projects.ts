@@ -188,13 +188,15 @@ export type ProjectTimelineItem = z.infer<
   typeof projectUpdateStatusesEncoder
 >['items'][number];
 
-const projectHistoryProfileEncoder = baseProfileEncoder.pick({
-  id: true,
-  name: true,
-  slug: true,
-  type: true,
-  avatarImage: true,
-});
+const projectHistoryProfileEncoder = baseProfileEncoder
+  .pick({
+    id: true,
+    name: true,
+    slug: true,
+    type: true,
+    avatarImage: true,
+  })
+  .extend({ isAnonymous: z.boolean() });
 
 /** One page of a project's history, newest first. */
 export const projectHistoryEncoder = paginated(
@@ -202,7 +204,7 @@ export const projectHistoryEncoder = paginated(
     id: z.string(),
     type: z.enum(PROJECT_HISTORY_EVENT_TYPES),
     occurredAt: z.string(),
-    /** Who created the project or set the status, or the steward organization. Null when unknown. */
+    /** Who created the project or set the status, the steward organization, or the proposal's submitter. Null when unknown or not readable. */
     profile: projectHistoryProfileEncoder.nullable(),
     /** The steward organizations linked and accepted at creation, on a `created` event. Empty for other events. */
     stewards: z.array(projectHistoryProfileEncoder),
@@ -210,6 +212,10 @@ export const projectHistoryEncoder = paginated(
     status: projectStatusSchema.nullable(),
     /** The reason of an `archived` event. Null when its update is gone or hidden. */
     note: z.string().nullable(),
+    /** The proposal of a `proposal_submitted` or `proposal_selected` event. */
+    proposalId: z.string().nullable(),
+    /** The votes of a selected proposal. Null on a single proposal's submitted row. */
+    voteCount: z.number().int().nullable(),
   }),
 );
 
