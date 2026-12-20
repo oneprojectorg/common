@@ -9,8 +9,11 @@ import {
 /** What stops a save before it reaches the server. */
 export type ProjectPhasesProblem = 'emptyName' | 'onlyDroppedPhases';
 
+/** A phase as the editor shows it: every label is text in the reader's language. */
+export type ProjectPhaseDraft = Omit<ProjectPhase, 'label'> & { label: string };
+
 /** A new phase: an in-progress phase with a short generated id. */
-export const createProjectPhase = (): ProjectPhase => ({
+export const createProjectPhase = (): ProjectPhaseDraft => ({
   id: crypto.randomUUID().slice(0, 8),
   label: '',
   kind: 'in_progress',
@@ -24,9 +27,9 @@ export const addProjectPhase = ({
   phases,
   phase,
 }: {
-  phases: ProjectPhase[];
-  phase: ProjectPhase;
-}): ProjectPhase[] => {
+  phases: ProjectPhaseDraft[];
+  phase: ProjectPhaseDraft;
+}): ProjectPhaseDraft[] => {
   let index = phases.length;
   while (index > 0 && isEndingKind(phases[index - 1]?.kind)) {
     index -= 1;
@@ -35,16 +38,16 @@ export const addProjectPhase = ({
   return [...phases.slice(0, index), phase, ...phases.slice(index)];
 };
 
-export const canAddProjectPhase = (phases: ProjectPhase[]) =>
+export const canAddProjectPhase = (phases: ProjectPhaseDraft[]) =>
   phases.length < PROJECT_PHASES_MAX_COUNT;
 
-export const canRemoveProjectPhase = (phases: ProjectPhase[]) =>
+export const canRemoveProjectPhase = (phases: ProjectPhaseDraft[]) =>
   phases.length > PROJECT_PHASES_MIN_COUNT;
 
-/** The default list, with its labels translated, to save as text. */
+/** The default list, with its labels translated for the editor. */
 export const getDefaultProjectPhases = (
   getKindLabel: (kind: ProjectPhaseKind) => string,
-): ProjectPhase[] =>
+): ProjectPhaseDraft[] =>
   PROJECT_PHASE_KINDS.map((kind) => ({
     id: kind,
     label: getKindLabel(kind),
@@ -52,8 +55,8 @@ export const getDefaultProjectPhases = (
   }));
 
 export const isSameProjectPhases = (
-  phases: ProjectPhase[],
-  others: ProjectPhase[],
+  phases: ProjectPhaseDraft[],
+  others: ProjectPhaseDraft[],
 ) =>
   phases.length === others.length &&
   phases.every((phase, index) => {
@@ -68,7 +71,7 @@ export const isSameProjectPhases = (
 
 /** The first problem of the list, and the phase it is on, or null. */
 export const getProjectPhasesProblem = (
-  phases: ProjectPhase[],
+  phases: ProjectPhaseDraft[],
 ): { problem: ProjectPhasesProblem; phaseId?: string } | null => {
   const unnamed = phases.find(({ label }) => label.trim() === '');
   if (unnamed) {
@@ -81,6 +84,31 @@ export const getProjectPhasesProblem = (
 
   return null;
 };
+
+/**
+ * The list to save. A default phase that still shows its translated label is
+ * saved with no label, so every reader sees it in their own language.
+ */
+export const toSavedProjectPhases = ({
+  phases,
+  getKindLabel,
+}: {
+  phases: ProjectPhaseDraft[];
+  getKindLabel: (kind: ProjectPhaseKind) => string;
+}): ProjectPhase[] =>
+  phases.map(({ id, label, kind }) => {
+    const defaultKind = PROJECT_PHASE_KINDS.find(
+      (phaseKind) => phaseKind === id,
+    );
+    const trimmed = label.trim();
+
+    return {
+      id,
+      label:
+        defaultKind && trimmed === getKindLabel(defaultKind) ? null : trimmed,
+      kind,
+    };
+  });
 
 const isEndingKind = (kind?: ProjectPhaseKind) =>
   kind === 'complete' || kind === 'dropped';

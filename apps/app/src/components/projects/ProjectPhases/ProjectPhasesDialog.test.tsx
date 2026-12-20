@@ -125,10 +125,10 @@ describe('ProjectPhasesDialog', () => {
     expect(getSavedInput()).toEqual({
       processInstanceId: 'process-1',
       phases: [
-        { id: 'not_started', label: 'Not started', kind: 'not_started' },
+        { id: 'not_started', label: null, kind: 'not_started' },
         { id: 'in_progress', label: 'Construction', kind: 'in_progress' },
-        { id: 'complete', label: 'Complete', kind: 'complete' },
-        { id: 'dropped', label: 'Dropped', kind: 'dropped' },
+        { id: 'complete', label: null, kind: 'complete' },
+        { id: 'dropped', label: null, kind: 'dropped' },
       ],
     });
 
@@ -194,8 +194,37 @@ describe('ProjectPhasesDialog', () => {
 
     expect(getSavedInput()).toMatchObject({
       phases: expect.arrayContaining([
-        { id: 'in_progress', label: 'In progress', kind: 'complete' },
+        { id: 'in_progress', label: null, kind: 'complete' },
       ]),
+    });
+  });
+
+  it('keeps the stored text of a phase that does not match the translated default', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProjectPhasesDialog
+          processInstanceId="process-1"
+          processName="Neighbourhood budget"
+          phases={[
+            { id: 'not_started', label: 'Nicht begonnen', kind: 'not_started' },
+            { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+          ]}
+          isOpen
+          onOpenChange={onOpenChange}
+        />
+      </NextIntlClientProvider>,
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(getSavedInput()).toEqual({
+      processInstanceId: 'process-1',
+      phases: [
+        { id: 'not_started', label: 'Nicht begonnen', kind: 'not_started' },
+        { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+      ],
     });
   });
 

@@ -150,6 +150,21 @@ describe('projectPhasesSchema', () => {
       projectPhasesSchema.safeParse([phase('Design'), phase('b')]).success,
     ).toBe(false);
   });
+
+  it('takes a null label for a default phase and refuses it for any other phase', () => {
+    expect(
+      projectPhasesSchema.safeParse([
+        { ...phase('not_started', 'not_started'), label: null },
+        { ...phase('complete', 'complete'), label: null },
+      ]).success,
+    ).toBe(true);
+    expect(
+      projectPhasesSchema.safeParse([
+        { ...phase('a1b2c3d4'), label: null },
+        phase('b'),
+      ]).success,
+    ).toBe(false);
+  });
 });
 
 describe('resolveProjectState', () => {

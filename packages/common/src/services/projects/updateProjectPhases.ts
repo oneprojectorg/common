@@ -120,7 +120,7 @@ export const updateProjectPhases = async ({
       removedCount: removedIds.length,
       renamedCount: phases.filter(({ id, label }) => {
         const before = previous.find((phase) => phase.id === id);
-        return before?.label != null && before.label !== label;
+        return before !== undefined && before.label !== label;
       }).length,
     };
   });

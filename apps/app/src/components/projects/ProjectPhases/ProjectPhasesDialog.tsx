@@ -4,7 +4,6 @@ import { isTRPCClientError, trpc } from '@op/api/client';
 import {
   PROJECT_PHASE_KINDS,
   PROJECT_PHASE_LABEL_MAX_LENGTH,
-  type ProjectPhase,
   type ProjectPhaseKind,
   type ProjectPhaseStatus,
 } from '@op/common/client';
@@ -42,6 +41,7 @@ import {
   useProjectStatusLabel,
 } from '../projectStatus';
 import {
+  type ProjectPhaseDraft,
   type ProjectPhasesProblem,
   addProjectPhase,
   canAddProjectPhase,
@@ -50,6 +50,7 @@ import {
   getDefaultProjectPhases,
   getProjectPhasesProblem,
   isSameProjectPhases,
+  toSavedProjectPhases,
 } from './projectPhasesEditor';
 
 interface ProjectPhasesDialogProps {
@@ -125,7 +126,7 @@ const ProjectPhasesForm = ({
   const getStatusLabel = useProjectStatusLabel();
   const getKindLabel = (kind: ProjectPhaseKind) =>
     tProjects(PROJECT_STATUS_LABEL_KEYS[kind]);
-  const [phases, setPhases] = useState<ProjectPhase[]>(() =>
+  const [phases, setPhases] = useState<ProjectPhaseDraft[]>(() =>
     savedPhases.map((phase) => ({
       id: phase.id,
       label: getStatusLabel(phase),
@@ -172,12 +173,12 @@ const ProjectPhasesForm = ({
     onDragCancel: ({ active }) => t('cancelled', { name: nameOf(active.id) }),
   };
 
-  const changePhases = (nextPhases: ProjectPhase[]) => {
+  const changePhases = (nextPhases: ProjectPhaseDraft[]) => {
     setPhases(nextPhases);
     setError(null);
   };
 
-  const updatePhase = (id: string, change: Partial<ProjectPhase>) =>
+  const updatePhase = (id: string, change: Partial<ProjectPhaseDraft>) =>
     changePhases(
       phases.map((phase) =>
         phase.id === id ? { ...phase, ...change } : phase,
@@ -225,10 +226,7 @@ const ProjectPhasesForm = ({
     updatePhases.mutate(
       {
         processInstanceId,
-        phases: phases.map((phase) => ({
-          ...phase,
-          label: phase.label.trim(),
-        })),
+        phases: toSavedProjectPhases({ phases, getKindLabel }),
       },
       {
         onSuccess: () => {

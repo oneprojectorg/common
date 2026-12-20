@@ -82,11 +82,26 @@ const projectPhaseIdSchema = z
     message: 'Archived and on hold are not phases',
   });
 
-export const projectPhaseSchema = z.object({
-  id: projectPhaseIdSchema,
-  label: z.string().trim().min(1).max(PROJECT_PHASE_LABEL_MAX_LENGTH),
-  kind: z.enum(PROJECT_PHASE_KINDS),
-});
+/**
+ * `label` is null for a default phase whose label nobody changed, so each
+ * reader sees it translated. A phase with any other id needs a label.
+ */
+export const projectPhaseSchema = z
+  .object({
+    id: projectPhaseIdSchema,
+    label: z
+      .string()
+      .trim()
+      .min(1)
+      .max(PROJECT_PHASE_LABEL_MAX_LENGTH)
+      .nullable(),
+    kind: z.enum(PROJECT_PHASE_KINDS),
+  })
+  .refine(
+    ({ id, label }) =>
+      label !== null || PROJECT_PHASE_KINDS.some((kind) => kind === id),
+    { message: 'A phase that is not a default phase needs a label' },
+  );
 
 /** A phase as a process stores it in `config.projectPhases`. */
 export type ProjectPhase = z.infer<typeof projectPhaseSchema>;

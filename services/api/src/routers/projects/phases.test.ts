@@ -175,6 +175,33 @@ describe.concurrent('project phases of a process', () => {
     ).rejects.toMatchObject({ cause: { statusCode: 400 } });
   });
 
+  it('keeps a default phase saved with no label untranslated, and refuses no label for a custom phase', async (context) => {
+    const { instanceId, processAdmin } = await createProcessProject(context);
+    const phases = [
+      { id: 'not_started', label: null, kind: 'not_started' },
+      { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+      { id: 'complete', label: null, kind: 'complete' },
+    ] as const;
+
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...phases],
+    });
+
+    expect(
+      await processAdmin.projects.getPhases({ processInstanceId: instanceId }),
+    ).toEqual({ phases });
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: [
+          { id: 'not_started', label: null, kind: 'not_started' },
+          { id: 'a1b2c3d4', label: null, kind: 'in_progress' },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('refuses on hold and archived as phase ids', async (context) => {
     const { instanceId, processAdmin } = await createProcessProject(context);
 
@@ -367,7 +394,8 @@ describe('project phases analytics', () => {
             phase_count: 5,
             added_count: 2,
             removed_count: 1,
-            renamed_count: 0,
+            // Each default phase that now has its own label.
+            renamed_count: 3,
           },
         }),
       ),
