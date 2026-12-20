@@ -6,6 +6,7 @@ import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
+import { resolveActionNotifications } from '../notifications/resolveActionNotifications';
 import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { lockProject } from './lockProject';
 import { getActingForStewardProfileIds, getProjectAccess } from './projectAuth';
@@ -99,6 +100,19 @@ export const removeProjectStewards = async ({
           isLiveStewardLink(profileStewards),
         ),
       );
+
+    // A declined or withdrawn ask needs no more action from its recipients.
+    await resolveActionNotifications({
+      db: tx,
+      verb: Events.projectStewardAsked.name,
+      targetId: project.profileId,
+      objectIds: links
+        .filter(
+          ({ stewardProfileId, acceptedAt }) =>
+            acceptedAt === null && removedProfileIds.has(stewardProfileId),
+        )
+        .map(({ stewardProfileId }) => stewardProfileId),
+    });
 
     // A pending link removed by its own organization is a decline. Its
     // withdrawal by the asking side, and the removal of an accepted steward,

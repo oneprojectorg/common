@@ -6,6 +6,7 @@ import type { User } from '@op/supabase/lib';
 import { NotFoundError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { assertOrgAccess } from '../assert';
+import { resolveActionNotifications } from '../notifications/resolveActionNotifications';
 import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import {
   STEWARDSHIP_PERMISSIONS,
@@ -97,6 +98,13 @@ export const acceptProjectStewardships = async ({
         id: profileStewards.id,
         stewardProfileId: profileStewards.stewardProfileId,
       });
+
+    await resolveActionNotifications({
+      db: tx,
+      verb: Events.projectStewardAsked.name,
+      targetId: project.profileId,
+      objectIds: accepted.map(({ stewardProfileId }) => stewardProfileId),
+    });
 
     for (const { id, stewardProfileId } of accepted) {
       await writeOutboxEvent({

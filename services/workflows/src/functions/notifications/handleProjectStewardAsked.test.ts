@@ -1,8 +1,12 @@
 import { InngestTestEngine } from '@inngest/test';
-import { acceptProjectStewardships, addProjectStewards } from '@op/common';
+import {
+  acceptProjectStewardships,
+  addProjectStewards,
+  removeProjectStewards,
+} from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { activities, eventOutbox } from '@op/db/schema';
+import { activities, eventOutbox, notifications } from '@op/db/schema';
 import { Events } from '@op/events';
 import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -209,6 +213,122 @@ describe.concurrent('handleProjectStewardAsked', () => {
     ).toEqual([]);
   });
 });
+
+describe.concurrent('resolving the steward ask notification', () => {
+  it('resolves the ask for its recipients when the organization accepts', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { project, asked, event } = await seedAskedProject(
+      task,
+      onTestFinished,
+    );
+    await run(event);
+
+    await acceptProjectStewardships({
+      user: asked.admin,
+      projectId: project.id,
+      stewardProfileIds: [asked.profileId],
+    });
+
+    expect(await resolvedAtFor(asked.admin.id, event.id)).toEqual([
+      expect.any(String),
+    ]);
+  });
+
+  it('resolves the ask when the organization declines', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { project, asked, event } = await seedAskedProject(
+      task,
+      onTestFinished,
+    );
+    await run(event);
+
+    await removeProjectStewards({
+      user: asked.admin,
+      projectId: project.id,
+      stewardProfileIds: [asked.profileId],
+    });
+
+    expect(await resolvedAtFor(asked.admin.id, event.id)).toEqual([
+      expect.any(String),
+    ]);
+  });
+
+  it('resolves the ask when the asking side withdraws it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { project, steward, asked, event } = await seedAskedProject(
+      task,
+      onTestFinished,
+    );
+    await run(event);
+
+    await removeProjectStewards({
+      user: steward.admin,
+      projectId: project.id,
+      stewardProfileIds: [asked.profileId],
+    });
+
+    expect(await resolvedAtFor(asked.admin.id, event.id)).toEqual([
+      expect.any(String),
+    ]);
+  });
+
+  it('leaves the ask to another organization open', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, project, steward, asked, event } = await seedAskedProject(
+      task,
+      onTestFinished,
+    );
+    const other = await testData.createStewardOrganization();
+    await addProjectStewards({
+      user: steward.admin,
+      projectId: project.id,
+      stewardProfileIds: [other.profileId],
+    });
+    const otherEvent = (
+      await listAskedEvents({
+        projectProfileId: project.profileId,
+        onTestFinished,
+      })
+    ).find(({ data }) => data.stewardProfileId === other.profileId);
+    if (!otherEvent) {
+      throw new Error('Seed failed: no outbox row for the second ask');
+    }
+    await run(event);
+    await run(otherEvent);
+
+    await acceptProjectStewardships({
+      user: asked.admin,
+      projectId: project.id,
+      stewardProfileIds: [asked.profileId],
+    });
+
+    expect(await resolvedAtFor(other.admin.id, otherEvent.id)).toEqual([null]);
+  });
+});
+
+/** The `resolved_at` of each notification of one outbox event for a user. */
+const resolvedAtFor = async (authUserId: string, idempotencyKey: string) => {
+  const rows = await db
+    .select({ resolvedAt: notifications.resolvedAt })
+    .from(notifications)
+    .innerJoin(activities, eq(notifications.activityId, activities.id))
+    .where(
+      and(
+        eq(notifications.authUserId, authUserId),
+        eq(activities.idempotencyKey, idempotencyKey),
+      ),
+    );
+
+  return rows.map(({ resolvedAt }) => resolvedAt);
+};
 
 /** The steward-ask outbox rows of a project, deleted with their activities after the test. */
 const listAskedEvents = async ({
