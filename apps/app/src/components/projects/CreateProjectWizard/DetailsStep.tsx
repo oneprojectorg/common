@@ -1,5 +1,6 @@
 'use client';
 
+import { isolateBidi } from '@/utils/isolateBidi';
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -217,7 +218,9 @@ export function DetailsStep({
           onInvite={() => onNotBuilt('wizard_steward_invite_email')}
           stewardDescription={
             processName
-              ? tProposal('stewardRunsDescription', { process: processName })
+              ? tProposal('stewardRunsDescription', {
+                  process: isolateBidi(processName),
+                })
               : undefined
           }
           stewardsHint={processName ? tProposal('stewardsHint') : undefined}

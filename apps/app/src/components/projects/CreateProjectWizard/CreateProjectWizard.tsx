@@ -304,8 +304,9 @@ export function CreateProjectWizard({
         className="shrink-0 **:data-[slot=progress-indicator]:rounded-none *:data-[slot=progress-track]:h-1 *:data-[slot=progress-track]:rounded-none *:data-[slot=progress-track]:bg-accent-border"
       />
 
-      <div className="grid h-15 shrink-0 grid-cols-3 items-center gap-4 border-b bg-background px-4 md:px-8">
-        <div>
+      {/* The sides share what the title leaves, so the title gets its width. */}
+      <div className="flex h-15 shrink-0 items-center gap-4 border-b bg-background px-4 md:px-8">
+        <div className="flex flex-1 basis-0">
           {isLastStep && source !== 'proposal' ? (
             <Button
               variant="link"
@@ -330,7 +331,7 @@ export function CreateProjectWizard({
             </span>
           ) : null}
         </div>
-        <div className="flex justify-end">
+        <div className="flex flex-1 basis-0 justify-end">
           <Button
             variant="outline"
             disabled={isSubmitting}

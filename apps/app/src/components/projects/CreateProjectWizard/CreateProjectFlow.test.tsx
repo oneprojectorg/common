@@ -267,7 +267,9 @@ describe('CreateProjectFlow', () => {
     expect(screen.getByText('Paint the crossing by the school.')).toBeTruthy();
     expect(screen.queryByLabelText('Name')).toBeNull();
     expect(screen.getByText('City Office')).toBeTruthy();
-    expect(screen.getByText('Steward. Runs Neighborhood Budget.')).toBeTruthy();
+    expect(
+      screen.getByText('Steward. Runs \u2068Neighborhood Budget\u2069.'),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(posthogCapture).toHaveBeenCalledWith('project_create_started', {
       source: 'proposal',
