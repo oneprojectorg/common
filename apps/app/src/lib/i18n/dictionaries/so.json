@@ -3201,6 +3201,14 @@
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Soo jeedin la doortay u beddel mashruuc, ama mid eber ka bilow.",
       "visitorEmptyDescription": "<bdi>{organization}</bdi> weli ma maamusho mashruuc."
+    },
+    "home": {
+      "needsActionHeading": "Waxay u baahan tahay talaabadaada",
+      "unconvertedProposals": "{count, plural, one {# soo jeedin la doortay weli mashruuc ma leh} other {# soo jeedin oo la doortay weli mashruuc ma leh}}",
+      "setUpProjects": "Samee mashaariicda",
+      "stewardshipAskDescription": "Wuxuu ka codsaday <name>{organizationName}</name> inay si wadajir ah u maamusho <name>{projectName}</name>",
+      "stewardshipAccepted": "<name>{organizationName}</name> hadda waxay si wadajir ah u maamushaa <name>{projectName}</name>.",
+      "stewardshipDeclined": "Waa la diiday. <name>{organizationName}</name> ma maamuli doonto <name>{projectName}</name>."
     }
   }
 }

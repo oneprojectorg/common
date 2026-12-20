@@ -310,3 +310,44 @@ export const projectProposalPrefillEncoder = z.object({
 export type ProjectProposalPrefill = z.infer<
   typeof projectProposalPrefillEncoder
 >;
+
+const stewardshipAskProfileEncoder = baseProfileEncoder.pick({
+  id: true,
+  name: true,
+  slug: true,
+  type: true,
+  avatarImage: true,
+});
+
+/** One page of the pending stewardship asks that the caller may answer. */
+export const stewardshipAsksEncoder = paginated(
+  z.object({
+    id: z.uuid(),
+    project: z.object({ id: z.uuid(), name: z.string(), slug: z.string() }),
+    /** The organization that is asked to steward the project. */
+    stewardProfile: stewardshipAskProfileEncoder,
+    /** The profile the asker acted as. Null when that profile is gone. */
+    askedByProfile: stewardshipAskProfileEncoder.nullable(),
+    askedAt: z.string().nullable(),
+  }),
+);
+
+export type StewardshipAsk = z.infer<
+  typeof stewardshipAsksEncoder
+>['items'][number];
+
+/** One page of the processes with selected proposals that are not a project yet. */
+export const processesWithUnconvertedProposalsEncoder = paginated(
+  z.object({
+    processInstanceId: z.uuid(),
+    name: z.string(),
+    slug: z.string(),
+    heroImage: z.string().nullable(),
+    unconvertedProposalCount: z.number().int(),
+    selectedAt: z.string().nullable(),
+  }),
+);
+
+export type ProcessWithUnconvertedProposals = z.infer<
+  typeof processesWithUnconvertedProposalsEncoder
+>['items'][number];

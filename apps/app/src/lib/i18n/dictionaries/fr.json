@@ -3201,6 +3201,14 @@
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Transformez une proposition retenue en projet, ou partez de zéro.",
       "visitorEmptyDescription": "<bdi>{organization}</bdi> ne gère encore aucun projet."
+    },
+    "home": {
+      "needsActionHeading": "Action requise",
+      "unconvertedProposals": "{count, plural, one {# proposition sélectionnée n’a pas encore de projet} other {# propositions sélectionnées n’ont pas encore de projet}}",
+      "setUpProjects": "Configurer les projets",
+      "stewardshipAskDescription": "A demandé à <name>{organizationName}</name> de co-piloter <name>{projectName}</name>",
+      "stewardshipAccepted": "<name>{organizationName}</name> co-pilote désormais <name>{projectName}</name>.",
+      "stewardshipDeclined": "Refusé. <name>{organizationName}</name> ne pilotera pas <name>{projectName}</name>."
     }
   }
 }

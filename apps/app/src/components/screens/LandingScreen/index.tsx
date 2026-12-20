@@ -12,6 +12,7 @@ import { PendingDecisionInvites } from '@/components/PendingDecisionInvites';
 import { PendingRelationships } from '@/components/PendingRelationships';
 import { RevisionRequestNotifications } from '@/components/RevisionRequestNotifications';
 import { ListPageLayout } from '@/components/layout/ListPageLayout';
+import { HomeNeedsAction } from '@/components/projects/HomeNeedsAction/HomeNeedsAction';
 
 import { ActiveProcesses } from './ActiveProcesses';
 import { SetUpProfilePrompt } from './SetUpProfilePrompt';
@@ -26,6 +27,7 @@ export const LandingScreen = () => {
       <Suspense fallback={null}>
         <UserContent />
       </Suspense>
+      <HomeNeedsAction />
       <ActiveProcesses />
       <NewlyJoinedModal />
     </HomeColumn>

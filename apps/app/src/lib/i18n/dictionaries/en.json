@@ -3201,6 +3201,14 @@
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Turn a selected proposal into a project, or start one from scratch.",
       "visitorEmptyDescription": "<bdi>{organization}</bdi> does not steward a project yet."
+    },
+    "home": {
+      "needsActionHeading": "Needs your action",
+      "unconvertedProposals": "{count, plural, one {# selected proposal has no project yet} other {# selected proposals have no project yet}}",
+      "setUpProjects": "Set up projects",
+      "stewardshipAskDescription": "Asked <name>{organizationName}</name> to co-steward <name>{projectName}</name>",
+      "stewardshipAccepted": "<name>{organizationName}</name> now co-stewards <name>{projectName}</name>.",
+      "stewardshipDeclined": "Declined. <name>{organizationName}</name> will not steward <name>{projectName}</name>."
     }
   }
 }

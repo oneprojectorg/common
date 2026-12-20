@@ -3201,6 +3201,14 @@
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "حوِّل مقترحًا مختارًا إلى مشروع، أو ابدأ مشروعًا من الصفر.",
       "visitorEmptyDescription": "لا تتولى <bdi>{organization}</bdi> الإشراف على أي مشروع بعد."
+    },
+    "home": {
+      "needsActionHeading": "بحاجة إلى إجراء منك",
+      "unconvertedProposals": "{count, plural, zero {لا يوجد مقترح مختار بلا مشروع} one {مقترح مختار واحد ليس له مشروع بعد} two {مقترحان مختاران ليس لهما مشروع بعد} few {# مقترحات مختارة ليس لها مشروع بعد} many {# مقترحًا مختارًا ليس له مشروع بعد} other {# مقترح مختار ليس له مشروع بعد}}",
+      "setUpProjects": "إعداد المشاريع",
+      "stewardshipAskDescription": "طلب من <name>{organizationName}</name> المشاركة في الإشراف على <name>{projectName}</name>",
+      "stewardshipAccepted": "تشارك <name>{organizationName}</name> الآن في الإشراف على <name>{projectName}</name>.",
+      "stewardshipDeclined": "تم الرفض. لن تشرف <name>{organizationName}</name> على <name>{projectName}</name>."
     }
   }
 }

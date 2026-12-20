@@ -3201,6 +3201,14 @@
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "একটি নির্বাচিত প্রস্তাবকে প্রকল্পে পরিণত করুন, অথবা শুরু থেকে একটি শুরু করুন।",
       "visitorEmptyDescription": "<bdi>{organization}</bdi> এখনো কোনো প্রকল্প পরিচালনা করে না।"
+    },
+    "home": {
+      "needsActionHeading": "আপনার পদক্ষেপ প্রয়োজন",
+      "unconvertedProposals": "{count, plural, one {# টি নির্বাচিত প্রস্তাবের এখনো কোনো প্রকল্প নেই} other {# টি নির্বাচিত প্রস্তাবের এখনো কোনো প্রকল্প নেই}}",
+      "setUpProjects": "প্রকল্প সেট আপ করুন",
+      "stewardshipAskDescription": "<name>{organizationName}</name>-কে <name>{projectName}</name>-এর সহ-তত্ত্বাবধায়ক হতে অনুরোধ করেছে",
+      "stewardshipAccepted": "<name>{organizationName}</name> এখন <name>{projectName}</name>-এর সহ-তত্ত্বাবধায়ক।",
+      "stewardshipDeclined": "প্রত্যাখ্যাত। <name>{organizationName}</name> <name>{projectName}</name>-এর তত্ত্বাবধান করবে না।"
     }
   }
 }

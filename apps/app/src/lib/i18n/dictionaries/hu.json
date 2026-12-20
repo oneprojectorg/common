@@ -3201,6 +3201,14 @@
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Alakíts projektté egy kiválasztott javaslatot, vagy kezdj egyet a semmiből.",
       "visitorEmptyDescription": "<bdi>{organization}</bdi> még nem gondoz projektet."
+    },
+    "home": {
+      "needsActionHeading": "Teendőd van",
+      "unconvertedProposals": "{count, plural, one {# kiválasztott javaslatnak még nincs projektje} other {# kiválasztott javaslatnak még nincs projektje}}",
+      "setUpProjects": "Projektek létrehozása",
+      "stewardshipAskDescription": "Felkérte a(z) <name>{organizationName}</name> szervezetet a(z) <name>{projectName}</name> közös gondozására",
+      "stewardshipAccepted": "A(z) <name>{organizationName}</name> mostantól közösen gondozza a(z) <name>{projectName}</name> projektet.",
+      "stewardshipDeclined": "Elutasítva. A(z) <name>{organizationName}</name> nem gondozza a(z) <name>{projectName}</name> projektet."
     }
   }
 }

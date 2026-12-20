@@ -334,6 +334,25 @@ export const listProjectsInputSchema = paginationInput('md')
 
 export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;
 
+/** The pending stewardship asks the caller may answer, newest first. */
+export const listStewardshipAsksInputSchema = paginationInput('sm');
+
+export type ListStewardshipAsksInput = z.infer<
+  typeof listStewardshipAsksInputSchema
+>;
+
+/**
+ * The processes in which the caller may make projects from proposals and
+ * whose current selection has proposals that are not a project yet, newest
+ * results first.
+ */
+export const listProcessesWithUnconvertedProposalsInputSchema =
+  paginationInput('sm');
+
+export type ListProcessesWithUnconvertedProposalsInput = z.infer<
+  typeof listProcessesWithUnconvertedProposalsInputSchema
+>;
+
 /** The steward profiles of the projects that match the filters, A to Z. */
 export const listProjectStewardsInputSchema = paginationInput('lg').extend(
   projectFiltersSchema.shape,

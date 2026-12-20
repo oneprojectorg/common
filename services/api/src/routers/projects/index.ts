@@ -12,8 +12,10 @@ import { listProjectsRouter } from './list';
 import { listProjectsByProposalsRouter } from './listByProposals';
 import { listProjectFollowersRouter } from './listFollowers';
 import { listProjectHistoryRouter } from './listHistory';
+import { listProcessesWithUnconvertedProposalsRouter } from './listProcessesWithUnconvertedProposals';
 import { listProjectStatusUpdatesRouter } from './listStatusUpdates';
 import { listProjectStewardsRouter } from './listStewards';
+import { listStewardshipAsksRouter } from './listStewardshipAsks';
 import { removeProjectStewardsRouter } from './removeStewards';
 import { restoreProjectRouter } from './restore';
 import { setProjectStatusRouter } from './setStatus';
@@ -28,6 +30,8 @@ export const projectsRouter = mergeRouters(
   listProjectsRouter,
   listProjectsByProposalsRouter,
   listProjectStewardsRouter,
+  listStewardshipAsksRouter,
+  listProcessesWithUnconvertedProposalsRouter,
   getProjectStatusCountsRouter,
   updateProjectRouter,
   deleteProjectRouter,

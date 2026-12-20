@@ -209,7 +209,7 @@ export const canCreateProjectsFromProposals = async ({
 };
 
 /** The profile ids of the caller's organizations that they may make a project in. */
-const getCreatableOrganizationProfileIds = async ({
+export const getCreatableOrganizationProfileIds = async ({
   user,
 }: {
   user: AccessUser;
