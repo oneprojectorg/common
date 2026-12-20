@@ -120,7 +120,8 @@
     "projectStewardAcceptedSummary": "<name>{organizationName}</name> joined <title>{projectName}</title> as a steward",
     "projectStewardDeclinedSummary": "<name>{organizationName}</name> declined to co-steward <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} unread"
+    "unreadCountLabel": "{count} unread",
+    "projectArchivedSummary": "<title>{projectName}</title> was archived"
   },
   "onboarding": {
     "personalDetailsTitle": "Add your personal details",

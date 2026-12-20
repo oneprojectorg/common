@@ -33,6 +33,8 @@ export const NotificationRowContent = ({
           snapshot={notification.snapshot}
         />
       );
+    case 'project/archived':
+      return <ProjectArchivedRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -156,6 +158,29 @@ const ProjectStewardAnswerRow = ({
         title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
       })}
     </span>
+  );
+};
+
+const ProjectArchivedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'project/archived' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('projectArchivedSummary', {
+          projectName: snapshot.projectName,
+          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <Excerpt text={snapshot.noteExcerpt} />
+    </>
   );
 };
 

@@ -259,6 +259,38 @@ describe('NotificationsMenu', () => {
     },
   );
 
+  it('renders a project archived row with the reason that links to the project', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            category: 'thingsYouFollow',
+            verb: 'project/archived',
+            href: '/projects/shade-trees',
+            snapshot: {
+              projectName: 'Shade trees',
+              projectSlug: 'shade-trees',
+              noteExcerpt: 'The site closed for good.',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Shade trees was archived/,
+    });
+    expect(link.getAttribute('href')).toBe('/projects/shade-trees');
+    expect(link.textContent).toContain('The site closed for good.');
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },

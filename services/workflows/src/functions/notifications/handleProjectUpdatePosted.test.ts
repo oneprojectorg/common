@@ -205,7 +205,8 @@ describe.concurrent('handleProjectUpdatePosted', () => {
     const { result } = await run(event);
 
     expect(result).toEqual({
-      message: 'Moderation hides the update; no notification',
+      message:
+        'Moderation hides the update, or it is the reason of an archive; no notification',
     });
     expect(await notificationsFor(follower.id, event.id)).toEqual([]);
   });

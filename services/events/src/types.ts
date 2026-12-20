@@ -304,6 +304,15 @@ export const Events = {
       actorAuthUserId: z.string().uuid(),
     }),
   },
+  // Read by the status row: a project restored before the fan-out notifies nobody.
+  projectArchived: {
+    name: 'project/archived' as const,
+    schema: z.object({
+      statusUpdateId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
   // Keyed on the edge, not the proposal pair: the edge soft-deletes on unmerge,
   // so the notification can re-check the merge before announcing it.
   proposalMerged: {

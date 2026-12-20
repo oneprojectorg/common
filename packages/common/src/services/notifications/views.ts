@@ -9,6 +9,7 @@ export const PROJECT_UPDATE_POSTED = 'projectUpdate/posted';
 export const PROJECT_STEWARD_ASKED = 'projectSteward/asked';
 export const PROJECT_STEWARD_ACCEPTED = 'projectSteward/accepted';
 export const PROJECT_STEWARD_DECLINED = 'projectSteward/declined';
+export const PROJECT_ARCHIVED = 'project/archived';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -93,6 +94,17 @@ export type ProjectStewardAnswerSnapshot = z.infer<
   typeof projectStewardAnswerSnapshotSchema
 >;
 
+export const projectArchivedSnapshotSchema = z.object({
+  projectName: z.string(),
+  projectSlug: z.string(),
+  /** The reason the archive gave. */
+  noteExcerpt: z.string(),
+});
+
+export type ProjectArchivedSnapshot = z.infer<
+  typeof projectArchivedSnapshotSchema
+>;
+
 export interface NotificationView {
   read: (
     snapshot: unknown,
@@ -147,6 +159,10 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [PROJECT_STEWARD_DECLINED]: defineView(
     projectStewardAnswerSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_ARCHIVED]: defineView(
+    projectArchivedSnapshotSchema,
     ({ projectSlug }) => getProjectPath({ projectSlug }),
   ),
 };

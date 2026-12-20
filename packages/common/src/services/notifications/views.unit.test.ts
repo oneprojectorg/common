@@ -9,6 +9,7 @@ import {
   PROJECT_STEWARD_ACCEPTED,
   PROJECT_STEWARD_ASKED,
   PROJECT_STEWARD_DECLINED,
+  PROJECT_ARCHIVED,
   PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
@@ -203,4 +204,17 @@ describe('project update notification view', () => {
       });
     },
   );
+
+  it('reads a project/archived snapshot and links to the project page', () => {
+    const archivedSnapshot = {
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+      noteExcerpt: 'The site closed.',
+    };
+
+    expect(PROJECT_ARCHIVED).toBe(Events.projectArchived.name);
+    expect(
+      getNotificationView(PROJECT_ARCHIVED)?.read(archivedSnapshot),
+    ).toEqual({ snapshot: archivedSnapshot, href: '/projects/shade-trees' });
+  });
 });

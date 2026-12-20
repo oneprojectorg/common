@@ -87,6 +87,19 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a project/archived row', () => {
+    const id = randomUUID();
+    const payload = {
+      statusUpdateId: randomUUID(),
+      projectProfileId: randomUUID(),
+      actorAuthUserId: randomUUID(),
+    };
+
+    expect(
+      buildOutboxEvent({ id, eventName: Events.projectArchived.name, payload }),
+    ).toEqual({ id, name: Events.projectArchived.name, data: payload });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

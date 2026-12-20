@@ -15,6 +15,7 @@ export * from './sendContentFlaggedNotification';
 export * from './sendPostCommentNotification';
 export * from './handleCommentPosted';
 export * from './handleProposalCommentPosted';
+export * from './handleProjectArchived';
 export * from './handleProjectStewardAnswered';
 export * from './handleProjectStewardAsked';
 export * from './handleProjectUpdatePosted';

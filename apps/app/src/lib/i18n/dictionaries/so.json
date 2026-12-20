@@ -120,7 +120,8 @@
     "projectStewardAcceptedSummary": "<name>{organizationName}</name> waxay ku biirtay <title>{projectName}</title> maamule ahaan",
     "projectStewardDeclinedSummary": "<name>{organizationName}</name> way diiday inay wada-maamusho <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} aan la akhrin"
+    "unreadCountLabel": "{count} aan la akhrin",
+    "projectArchivedSummary": "<title>{projectName}</title> waa la kaydiyay"
   },
   "onboarding": {
     "personalDetailsTitle": "Ku dar xogta shakhsigaaga",

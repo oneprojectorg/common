@@ -120,7 +120,8 @@
     "projectStewardAcceptedSummary": "<name>{organizationName}</name> gondozóként csatlakozott ehhez: <title>{projectName}</title>",
     "projectStewardDeclinedSummary": "<name>{organizationName}</name> nem vállalta, hogy társgondnoka legyen ennek: <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
-    "unreadCountLabel": "{count} olvasatlan"
+    "unreadCountLabel": "{count} olvasatlan",
+    "projectArchivedSummary": "<title>{projectName}</title> archiválva lett"
   },
   "onboarding": {
     "personalDetailsTitle": "Adja meg személyes adatait",

@@ -1,10 +1,12 @@
 import { db } from '@op/db/client';
 import { profileStatusUpdates } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { CommonError, ConflictError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { lockProjectPhases } from './getProjectPhases';
 import { lockProject } from './lockProject';
 import {
@@ -220,10 +222,25 @@ const recordProjectStatus = async ({
     const [row] = await tx
       .insert(profileStatusUpdates)
       .values({ profileId, status, postId, createdByProfileId })
-      .returning({ createdAt: profileStatusUpdates.createdAt });
+      .returning({
+        id: profileStatusUpdates.id,
+        createdAt: profileStatusUpdates.createdAt,
+      });
 
     if (!row) {
       throw new CommonError('Failed to set the project status');
+    }
+
+    if (status === ARCHIVED_PROJECT_STATUS) {
+      await writeOutboxEvent({
+        eventName: Events.projectArchived.name,
+        payload: {
+          statusUpdateId: row.id,
+          projectProfileId: profileId,
+          actorAuthUserId: user.id,
+        },
+        db: tx,
+      });
     }
 
     const isPhase =

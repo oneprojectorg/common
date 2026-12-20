@@ -17,6 +17,7 @@ import {
   listProfileRecipients,
 } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { ARCHIVED_PROJECT_STATUS } from '../projects/schemas';
 import { getNetworkMembership } from '../user';
 import { defineVerb } from './verbs/types';
 import type { ProjectUpdateSnapshot } from './views';
@@ -174,7 +175,10 @@ export const projectUpdatePostedVerb = defineVerb({
       updateExcerpt: context.updateContent.slice(0, EXCERPT_LENGTH),
     } satisfies ProjectUpdateSnapshot,
   }),
-  isSuppressed: ({ postId }) => hasActiveModerationFlag('post', postId),
+  // An archive's reason reaches the followers as the archive notification.
+  isSuppressed: async ({ postId }) =>
+    (await hasActiveModerationFlag('post', postId)) ||
+    (await isArchiveReason(postId)),
   resolveRecipients: async (
     { author },
     { projectProfileId, posterAuthUserId },
@@ -193,7 +197,17 @@ export const projectUpdatePostedVerb = defineVerb({
   },
   messages: {
     gone: 'Project update is gone; nothing recorded',
-    suppressed: 'Moderation hides the update; no notification',
+    suppressed:
+      'Moderation hides the update, or it is the reason of an archive; no notification',
     noRecipients: 'No followers to notify',
   },
 });
+
+const isArchiveReason = async (postId: string): Promise<boolean> => {
+  const row = await db.query.profileStatusUpdates.findFirst({
+    where: { postId, status: ARCHIVED_PROJECT_STATUS },
+    columns: { id: true },
+  });
+
+  return row !== undefined;
+};
