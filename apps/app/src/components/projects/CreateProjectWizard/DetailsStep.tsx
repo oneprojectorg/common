@@ -1,6 +1,5 @@
 'use client';
 
-import { isolateBidi } from '@/utils/isolateBidi';
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -48,7 +47,9 @@ const DEFAULT_CADENCE_MONTHS = 3;
 export function DetailsStep({
   details,
   source,
-  processName,
+  stewardDescription,
+  stewardsHint,
+  followersDescription,
   phasesGroup,
   areDetailsOpen,
   onOpenDetails,
@@ -61,8 +62,12 @@ export function DetailsStep({
   details: ProjectDetails;
   /** Where the project comes from; a selected proposal fills the details. */
   source: ProjectSource | null;
-  /** The process of the selected proposal. Omit from scratch. */
-  processName?: string;
+  /** The line under each steward. Omit for "Steward. Your organization." */
+  stewardDescription?: string;
+  /** Help under the stewards. Omit for none. */
+  stewardsHint?: string;
+  /** The sentence on who will follow the project. Omit for none. */
+  followersDescription?: string;
   /** The Phases group, last. Omit for none. */
   phasesGroup?: ReactNode;
   /** False shows the details as a closed card with "Edit details". */
@@ -87,7 +92,9 @@ export function DetailsStep({
         }
         description={
           isFromProposal
-            ? tProposal('detailsDescription')
+            ? [tProposal('detailsDescription'), followersDescription]
+                .filter(Boolean)
+                .join(' ')
             : t('detailsDescription')
         }
         align="start"
@@ -219,14 +226,8 @@ export function DetailsStep({
             trackProjectCreateStewardRemoved({ stewardProfileId });
           }}
           onInvite={() => onNotBuilt('wizard_steward_invite_email')}
-          stewardDescription={
-            processName
-              ? tProposal('stewardRunsDescription', {
-                  process: isolateBidi(processName),
-                })
-              : undefined
-          }
-          stewardsHint={processName ? tProposal('stewardsHint') : undefined}
+          stewardDescription={stewardDescription}
+          stewardsHint={stewardsHint}
           disabled={disabled}
         />
       </DetailsGroup>

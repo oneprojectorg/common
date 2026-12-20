@@ -2883,6 +2883,7 @@
       "historyTurnedIntoProjectNoActor": "প্রকল্পে পরিণত হয়েছে",
       "historyCreatedByStewards": "<names></names> তৈরি করেছে",
       "historyTurnedIntoProjectByStewards": "প্রক্রিয়াটি পরিচালনাকারী <names></names> এটিকে প্রকল্পে পরিণত করেছে",
+      "historyTurnedIntoProjectByChosenStewards": "<names></names> এটিকে প্রকল্পে পরিণত করেছে",
       "historyProposalInProcess": "<process></process>-এ <proposal></proposal>"
     },
     "createWizard": {
@@ -3081,6 +3082,7 @@
       "openProjectAction": "প্রকল্প খুলুন",
       "openProjectLabel": "প্রকল্প খুলুন: {name}",
       "detailsDescription": "নিচের সবকিছু প্রস্তাব থেকে এসেছে। যেমন আছে তেমনই তৈরি করুন, অথবা যা চান বদলান।",
+      "followersDescription": "{count, plural, one {প্রস্তাবটি অনুসরণকারী # জন প্রকল্পটি অনুসরণ করবেন।} other {প্রস্তাবটি অনুসরণকারী # জন প্রকল্পটি অনুসরণ করবেন।}}",
       "locationHint": "প্রস্তাব থেকে, যেখানে এটি জমা দেওয়া হয়েছিল। প্রকল্পের পাতায় ও প্রকল্পের মানচিত্রে দেখানো হয়।",
       "createdDescription": "এটি প্রস্তাবের ইতিহাস রাখে।",
       "unavailableTitle": "এই প্রস্তাবটি প্রকল্প হতে পারে না",
@@ -3115,6 +3117,7 @@
       "combineDescription": "টুকরো টুকরো করে প্রস্তাবিত কাজের জন্য একটি পাতা ও এক সেট হালনাগাদ। প্রতিটি প্রস্তাব প্রক্রিয়ায় তার রেকর্ড রাখে, এবং প্রকল্পটি সবগুলোর সাথে যুক্ত থাকে।",
       "combinedNamePlaceholder": "কাজটির নাম, একটি জিনিস হিসেবে",
       "combinedDescriptionHint": "ঐচ্ছিক। প্রতিটি প্রস্তাব তার নিজের বিবরণ রাখে।",
+      "combinedFollowersHint": "যাঁরা কোনো একটি প্রস্তাব অনুসরণ করেছেন, তাঁরা সবাই প্রকল্পটি অনুসরণ করেন।",
       "createdTitle": "{count, plural, one {প্রকল্প তৈরি হয়েছে} other {#টি প্রকল্প তৈরি হয়েছে}}",
       "createdDescription": "{count, plural, one {এটি তার প্রস্তাবের ইতিহাস রাখে।} other {প্রতিটি তার প্রস্তাবের ইতিহাস রাখে।}}",
       "combinedDescription": "{count, plural, one {এটি প্রস্তাবটির সাথে যুক্ত।} other {এটি #টি প্রস্তাবের প্রতিটির সাথে যুক্ত।}}",

@@ -53,8 +53,13 @@ const {
       name: 'Safer crossing',
       description: 'Paint the crossing by the school.',
       location: { lat: 1, lng: 2, address: 'School Street' },
-      steward: { id: 'city-profile', name: 'City Office', avatarImage: null },
+      steward: orNull({
+        id: 'city-profile',
+        name: 'City Office',
+        avatarImage: null,
+      }),
       process: { name: 'Neighborhood Budget' },
+      followerCount: 12,
       proposal: {
         budget: { amount: 55000, currency: 'USD' },
         categories: ['Education'],
@@ -232,6 +237,12 @@ describe('CreateProjectFlow', () => {
     URL.createObjectURL = vi.fn(() => 'blob:cover');
     URL.revokeObjectURL = vi.fn();
     account.currentProfileId = 'person-profile';
+    prefill.steward = {
+      id: 'city-profile',
+      name: 'City Office',
+      avatarImage: null,
+    };
+    prefill.followerCount = 12;
     account.organizationUsers = [
       organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
     ];
@@ -288,7 +299,7 @@ describe('CreateProjectFlow', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Everything below comes from the proposal. Create it as it stands, or change what you want.',
+        'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 people who followed the proposal will follow the project.',
       ),
     ).toBeTruthy();
     expect(
@@ -345,6 +356,83 @@ describe('CreateProjectFlow', () => {
     expect(toast.success).toHaveBeenCalledWith('Project created', {
       description: 'It keeps its proposal history.',
     });
+  });
+
+  it('leaves the followers sentence out when nobody followed the proposal, and says person for one', () => {
+    prefill.followerCount = 0;
+    const { unmount } = renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    expect(
+      screen.getByText(
+        'Everything below comes from the proposal. Create it as it stands, or change what you want.',
+      ),
+    ).toBeTruthy();
+
+    unmount();
+    prefill.followerCount = 1;
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    expect(
+      screen.getByText(/The 1 person who followed the proposal will follow/),
+    ).toBeTruthy();
+  });
+
+  it('lets the person pick the stewards when a person runs the process', async () => {
+    prefill.steward = null;
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+      organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
+    ];
+    createFromProposals.mockResolvedValue({ items: [project] });
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    expect(screen.queryByText(/Runs/)).toBeNull();
+    expect(screen.getByText('Garden Club')).toBeTruthy();
+    expect(screen.getByText('Steward. Your organization.')).toBeTruthy();
+
+    await addOrganization('Tool Library');
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith(
+        expect.objectContaining({
+          processInstanceId: 'instance-1',
+          stewardProfileIds: ['garden-club-profile', 'tool-library-profile'],
+        }),
+      ),
+    );
+  });
+
+  it('sends no stewards when an organization runs the process', async () => {
+    createFromProposals.mockResolvedValue({ items: [project] });
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    await userEvent.click(createButton());
+
+    await waitFor(() => expect(createFromProposals).toHaveBeenCalled());
+    expect(createFromProposals.mock.lastCall?.[0]?.stewardProfileIds).toBe(
+      undefined,
+    );
   });
 
   it('creates from the closed card as it stands', async () => {

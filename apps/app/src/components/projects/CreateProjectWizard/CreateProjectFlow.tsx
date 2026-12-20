@@ -3,6 +3,7 @@
 import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useRequiredUser } from '@/utils/UserProvider';
+import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import type { Project, ProjectProposalPrefill } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
@@ -120,6 +121,7 @@ function CreateProjectFromProposalFlowSuspense({
 }) {
   const t = useTranslations('projects.fromProposal');
   const utils = trpc.useUtils();
+  const { user } = useRequiredUser();
   const { processInstanceId, proposalId } = source;
   const [[prefill, proposalProjects]] = trpc.useSuspenseQueries((t) => [
     t.projects.getProposalPrefill({
@@ -137,16 +139,31 @@ function CreateProjectFromProposalFlowSuspense({
     return <ProposalSourceUnavailable />;
   }
 
-  const steward: ProjectSteward = {
-    id: prefill.steward.id,
-    name: prefill.steward.name,
-    avatarUrl: getPublicUrl(prefill.steward.avatarImage?.name),
-  };
+  // A process a person runs has no organization to steward its projects, so
+  // the person picks among the organizations they may create in.
+  const processSteward = prefill.steward;
+  const stewards: ProjectSteward[] = processSteward
+    ? [
+        {
+          id: processSteward.id,
+          name: processSteward.name,
+          avatarUrl: getPublicUrl(processSteward.avatarImage?.name),
+        },
+      ]
+    : getStewardOrganizations(user);
+  const defaultSteward = getDefaultStewardOrganization({
+    stewards,
+    currentProfileId: user.currentProfileId,
+  });
+
+  if (!defaultSteward) {
+    return <NoStewardOrganization />;
+  }
 
   return (
     <CreateProjectFlowForStewards
-      stewards={[steward]}
-      defaultStewardProfileId={steward.id}
+      stewards={stewards}
+      defaultStewardProfileId={defaultSteward.id}
       prefill={{
         name: prefill.name,
         description: prefill.description,
@@ -155,12 +172,26 @@ function CreateProjectFromProposalFlowSuspense({
       title={prefill.name}
       detail={<ProposalDetailLine proposal={prefill.proposal} />}
       processName={prefill.process.name}
+      stewardDescription={
+        processSteward
+          ? t('stewardRunsDescription', {
+              process: isolateBidi(prefill.process.name),
+            })
+          : undefined
+      }
+      stewardsHint={processSteward ? t('stewardsHint') : undefined}
+      followersDescription={
+        prefill.followerCount > 0
+          ? t('followersDescription', { count: prefill.followerCount })
+          : undefined
+      }
       processInstanceId={processInstanceId}
       createdDescription={t('createdDescription')}
-      createProject={async ({ stewardProfileIds: _, ...input }) => {
+      createProject={async ({ stewardProfileIds, ...input }) => {
         const { items } =
           await utils.client.projects.createFromProposals.mutate({
             processInstanceId,
+            stewardProfileIds: processSteward ? undefined : stewardProfileIds,
             projects: [{ ...input, proposalIds: [proposalId] }],
           });
         const [project] = items;
@@ -182,6 +213,9 @@ function CreateProjectFlowForStewards({
   title,
   detail,
   processName,
+  stewardDescription,
+  stewardsHint,
+  followersDescription,
   processInstanceId,
   createdDescription,
   createProject: createProjectRequest,
@@ -196,6 +230,12 @@ function CreateProjectFlowForStewards({
   detail?: ReactNode;
   /** The process of the selected proposal. Omit from scratch. */
   processName?: string;
+  /** The line under each steward. Omit for "Steward. Your organization." */
+  stewardDescription?: string;
+  /** Help under the stewards. Omit for none. */
+  stewardsHint?: string;
+  /** The sentence on who will follow the project. Omit for none. */
+  followersDescription?: string;
   /** The process of the selected proposal. Omit from scratch. */
   processInstanceId?: string;
   /** The toast line after the create. Omit for the from-scratch line. */
@@ -388,7 +428,6 @@ function CreateProjectFlowForStewards({
       prefill={prefill}
       title={title}
       detail={detail}
-      processName={processName}
       phasesGroup={
         processInstanceId && processName ? (
           <ProjectPhasesGroup
@@ -397,6 +436,9 @@ function CreateProjectFlowForStewards({
           />
         ) : undefined
       }
+      stewardDescription={stewardDescription}
+      stewardsHint={stewardsHint}
+      followersDescription={followersDescription}
       onSubmit={submit}
       onExit={exit}
       onOpenDetails={() =>

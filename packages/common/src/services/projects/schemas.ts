@@ -202,6 +202,11 @@ const projectFromProposalsSchema = z.object({
  */
 export const createProjectsFromProposalsInputSchema = z.object({
   processInstanceId: z.uuid(),
+  /**
+   * The organizations that steward each project, when a person runs the
+   * process. Leave out when an organization runs it.
+   */
+  stewardProfileIds: stewardProfileIdsSchema.optional(),
   projects: z
     .array(projectFromProposalsSchema)
     .min(1)

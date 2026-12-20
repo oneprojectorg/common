@@ -2883,6 +2883,7 @@
       "historyTurnedIntoProjectNoActor": "Waxaa loo beddelay mashruuc",
       "historyCreatedByStewards": "Waxaa sameeyay <names></names>",
       "historyTurnedIntoProjectByStewards": "Waxaa mashruuc u beddelay <names></names>, oo maamulay habka",
+      "historyTurnedIntoProjectByChosenStewards": "Waxaa mashruuc u beddelay <names></names>",
       "historyProposalInProcess": "<proposal></proposal> ee <process></process>"
     },
     "createWizard": {
@@ -3081,6 +3082,7 @@
       "openProjectAction": "Fur mashruuca",
       "openProjectLabel": "Fur mashruuca: {name}",
       "detailsDescription": "Wax kasta oo hoose waxay ka yimaadeen soo jeedinta. U samee sida uu yahay, ama beddel waxaad rabto.",
+      "followersDescription": "{count, plural, one {# qofka raacay soo jeedinta wuxuu raaci doonaa mashruuca.} other {# qof oo raacay soo jeedinta waxay raaci doonaan mashruuca.}}",
       "locationHint": "Laga soo qaaday soo jeedinta, halka laga soo gudbiyay. Waxaa lagu muujiyaa bogga mashruuca iyo khariidadda mashaariicda.",
       "createdDescription": "Wuxuu hayaa taariikhda soo jeedintiisa.",
       "unavailableTitle": "Soo jeedintan mashruuc ma noqon karto",
@@ -3115,6 +3117,7 @@
       "combineDescription": "Hal bog iyo hal koox warar ah oo loogu talagalay shaqo qaybo loo soo jeediyay. Soo jeedin kastaa waxay ku haysaa diiwaankeeda hannaanka, mashruucuna dhammaan wuu ku xiran yahay.",
       "combinedNamePlaceholder": "Magaca shaqada, sidii hal shay",
       "combinedDescriptionHint": "Ikhtiyaari. Soo jeedin kastaa waxay haysaa sharaxaaddeeda.",
+      "combinedFollowersHint": "Qof kasta oo raacay mid ka mid ah soo jeedimaha wuxuu raacayaa mashruuca.",
       "createdTitle": "{count, plural, one {Mashruuc waa la sameeyay} other {# mashruuc ayaa la sameeyay}}",
       "createdDescription": "{count, plural, one {Wuxuu hayaa taariikhda soo jeedintiisa.} other {Mid kastaa wuxuu hayaa taariikhda soo jeedintiisa.}}",
       "combinedDescription": "{count, plural, one {Wuxuu ku xiran yahay soo jeedinta.} other {Wuxuu ku xiran yahay mid kasta oo ka mid ah # soo jeedin.}}",

@@ -97,6 +97,8 @@ const projectProcessEncoder = z.object({
   name: z.string(),
   /** The slug of the process's decision profile. Null for a legacy process. */
   slug: z.string().nullable(),
+  /** False when a person runs the process. */
+  isRunByOrganization: z.boolean(),
 });
 
 /** A proposal a project was made from. */
@@ -232,12 +234,17 @@ export const projectProposalPrefillEncoder = z.object({
   name: z.string(),
   description: z.string(),
   location: locationValueSchema,
-  steward: baseProfileEncoder.pick({
-    id: true,
-    name: true,
-    avatarImage: true,
-  }),
+  /** Null when a person runs the process: the caller picks the stewards. */
+  steward: baseProfileEncoder
+    .pick({
+      id: true,
+      name: true,
+      avatarImage: true,
+    })
+    .nullable(),
   process: z.object({ name: z.string() }),
+  /** How many profiles follow at least one of the proposals, each once. */
+  followerCount: z.number().int(),
   proposal: z.object({
     budget: moneyAmountSchema.nullable(),
     categories: z.array(z.string()),

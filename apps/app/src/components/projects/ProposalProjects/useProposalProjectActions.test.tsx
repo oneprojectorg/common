@@ -28,30 +28,56 @@ const {
   invalidate,
   capture,
   toast,
-} = vi.hoisted(() => ({
-  flag: { isEnabled: true },
-  answer: {
-    data: undefined as
-      | {
-          items: Array<{
-            proposalId: string;
-            projectId: string;
-            slug: string;
-            name: string;
-            status: ProjectStatus;
-          }>;
-          canCreateProjects: boolean;
-          processProjectCount?: number;
-        }
-      | undefined,
-  },
-  queryOptions: vi.fn(),
-  push: vi.fn(),
-  createFromProposals: vi.fn(),
-  invalidate: vi.fn(),
-  capture: vi.fn(),
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
-}));
+  prefill,
+  account,
+} = vi.hoisted(() => {
+  const orNull = <T,>(value: T): T | null => value;
+
+  return {
+    flag: { isEnabled: true },
+    prefill: {
+      steward: orNull({ id: 'office', name: 'City Office', avatarImage: null }),
+      process: { name: 'Neighborhood Budget' },
+      followerCount: 3,
+    },
+    account: {
+      currentProfileId: 'person-profile',
+      organizationUsers: [
+        {
+          organization: {
+            profile: {
+              id: 'garden-club',
+              name: 'Garden Club',
+              avatarImage: null,
+            },
+          },
+          permissions: { profile: { create: true } },
+        },
+      ],
+    },
+    answer: {
+      data: undefined as
+        | {
+            items: Array<{
+              proposalId: string;
+              projectId: string;
+              slug: string;
+              name: string;
+              status: ProjectStatus;
+            }>;
+            canCreateProjects: boolean;
+            processProjectCount?: number;
+          }
+        | undefined,
+    },
+    queryOptions: vi.fn(),
+    push: vi.fn(),
+    createFromProposals: vi.fn(),
+    invalidate: vi.fn(),
+    capture: vi.fn(),
+    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+  };
+});
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => flag.isEnabled,
@@ -66,6 +92,10 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+}));
+
+vi.mock('@/utils/UserProvider', () => ({
+  useRequiredUser: () => ({ user: account }),
 }));
 
 vi.mock('posthog-js', () => ({ default: { capture } }));
@@ -88,12 +118,7 @@ vi.mock('@op/api/client', () => ({
         },
       },
       getProposalPrefill: {
-        useSuspenseQuery: () => [
-          {
-            steward: { id: 'office', name: 'City Office', avatarImage: null },
-            process: { name: 'Neighborhood Budget' },
-          },
-        ],
+        useSuspenseQuery: () => [prefill],
       },
     },
   },
@@ -165,6 +190,8 @@ describe('useProposalProjectActions', () => {
     sessionStorage.clear();
     flag.isEnabled = true;
     answer.data = { items: [converted], canCreateProjects: true };
+    prefill.steward = { id: 'office', name: 'City Office', avatarImage: null };
+    prefill.followerCount = 3;
   });
 
   afterEach(cleanup);
@@ -357,6 +384,12 @@ describe('useProposalProjectActions', () => {
     });
     expect(submit.hasAttribute('disabled')).toBe(true);
 
+    expect(
+      within(setup).getByText(
+        'Everyone who followed one of the proposals follows the project.',
+      ),
+    ).toBeTruthy();
+
     await userEvent.type(within(setup).getByLabelText('Name'), 'Green street');
     await userEvent.click(submit);
 
@@ -371,6 +404,43 @@ describe('useProposalProjectActions', () => {
           },
         ],
       }),
+    );
+  });
+
+  it('lets the person pick the stewards when a person runs the process', async () => {
+    prefill.steward = null;
+    prefill.followerCount = 0;
+    createFromProposals.mockResolvedValue({
+      items: [{ slug: 'a' }, { slug: 'b' }],
+    });
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Combine into one project' }),
+    );
+
+    const setup = await screen.findByRole('dialog', {
+      name: 'Combine 2 proposals into one project',
+    });
+    expect(within(setup).queryByText(/Runs/)).toBeNull();
+    expect(within(setup).queryByText(/Everyone who followed/)).toBeNull();
+    expect(within(setup).getByText('Garden Club')).toBeTruthy();
+    expect(
+      within(setup).getByRole('button', { name: 'Add an organization' }),
+    ).toBeTruthy();
+
+    await userEvent.type(within(setup).getByLabelText('Name'), 'Green street');
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Create project' }),
+    );
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith(
+        expect.objectContaining({ stewardProfileIds: ['garden-club'] }),
+      ),
     );
   });
 

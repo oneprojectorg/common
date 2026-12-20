@@ -2883,6 +2883,7 @@
       "historyTurnedIntoProjectNoActor": "Transformé en projet",
       "historyCreatedByStewards": "Créé par <names></names>",
       "historyTurnedIntoProjectByStewards": "Transformé en projet par <names></names>, qui a mené le processus",
+      "historyTurnedIntoProjectByChosenStewards": "Transformé en projet par <names></names>",
       "historyProposalInProcess": "<proposal></proposal> dans <process></process>"
     },
     "createWizard": {
@@ -3081,6 +3082,7 @@
       "openProjectAction": "Ouvrir le projet",
       "openProjectLabel": "Ouvrir le projet : {name}",
       "detailsDescription": "Tout ce qui suit vient de la proposition. Créez-le tel quel ou modifiez ce que vous voulez.",
+      "followersDescription": "{count, plural, one {La # personne qui suivait la proposition suivra le projet.} other {Les # personnes qui suivaient la proposition suivront le projet.}}",
       "locationHint": "De la proposition, là où elle a été soumise. Affiché sur la page du projet et sur la carte des projets.",
       "createdDescription": "Il garde l’historique de sa proposition.",
       "unavailableTitle": "Cette proposition ne peut pas devenir un projet",
@@ -3115,6 +3117,7 @@
       "combineDescription": "Une page et un fil de nouvelles pour un travail proposé en plusieurs morceaux. Chaque proposition garde sa trace dans le processus, et le projet renvoie à toutes.",
       "combinedNamePlaceholder": "Le nom du travail, comme un tout",
       "combinedDescriptionHint": "Facultatif. Chaque proposition garde sa propre description.",
+      "combinedFollowersHint": "Toute personne qui suivait l’une des propositions suit le projet.",
       "createdTitle": "{count, plural, one {Projet créé} other {# projets créés}}",
       "createdDescription": "{count, plural, one {Il garde l’historique de sa proposition.} other {Chacun garde l’historique de sa proposition.}}",
       "combinedDescription": "{count, plural, one {Il renvoie à la proposition.} other {Il renvoie à chacune des # propositions.}}",

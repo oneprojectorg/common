@@ -73,6 +73,7 @@ const origin: ProjectOrigin = {
     id: '00000000-0000-4000-8000-000000000001',
     name: 'Community Budget',
     slug: 'community-budget',
+    isRunByOrganization: true,
   },
   proposals: [],
 };
@@ -306,6 +307,23 @@ describe('ProjectHistoryCard', () => {
         .getByRole('link', { name: 'Tree Builders' })
         .getAttribute('href'),
     ).toBe('/org/tree-builders');
+  });
+
+  it('does not say the steward ran the process when a person runs it', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: person, stewards: [organization] }),
+      ],
+      isFromScratch: false,
+      projectOrigin: {
+        ...origin,
+        process: { ...origin.process, isRunByOrganization: false },
+      },
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Turned into a project by Tree Builders',
+    ]);
   });
 
   it('names the person who created the project when no creating organization is left, and says only Created when that is not known', async () => {

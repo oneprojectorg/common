@@ -7,7 +7,11 @@ import type { AccessUser } from '../access';
 import { assertOrgAccess, assertProfileAccess } from '../assert';
 import { getSelectedProposalIds } from '../decision/getSelectedProposalIds';
 import { notSuperseded } from '../decision/proposalSupersession';
-import { STEWARDSHIP_PERMISSIONS } from './projectAuth';
+import {
+  STEWARDSHIP_PERMISSIONS,
+  assertStewardOrganizations,
+  getActingForStewardProfileIds,
+} from './projectAuth';
 
 export type ConvertibleProposal = {
   id: string;
@@ -19,10 +23,19 @@ export type ConvertibleProposal = {
 };
 
 /**
+ * Who stewards the projects made from a process's proposals: the organization
+ * that runs the process, or, when a person runs it, the organizations the
+ * caller picks among those they may create in.
+ */
+export type ProposalProjectStewardship =
+  | { runBy: 'organization'; stewardProfileId: string }
+  | { runBy: 'individual' };
+
+/**
  * Asserts the caller may make projects from the proposals of a process: they
  * administer its decisions, and they may make a project in the organization
- * that runs it, which stewards the new project. Returns that organization's
- * profile id.
+ * that runs it. When a person runs the process, they need an organization
+ * they may make a project in.
  */
 export const assertCanCreateProjectsFromProposals = async ({
   user,
@@ -30,7 +43,7 @@ export const assertCanCreateProjectsFromProposals = async ({
 }: {
   user: AccessUser;
   processInstanceId: string;
-}): Promise<{ stewardProfileId: string }> => {
+}): Promise<ProposalProjectStewardship> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
     columns: { profileId: true, ownerProfileId: true, stewardProfileId: true },
@@ -50,15 +63,22 @@ export const assertCanCreateProjectsFromProposals = async ({
     permissions: { decisions: permission.ADMIN },
   });
 
-  const stewardProfileId = instance.stewardProfileId ?? instance.ownerProfileId;
+  const runnerProfileId = instance.stewardProfileId ?? instance.ownerProfileId;
   const organization = await db.query.organizations.findFirst({
-    where: { profileId: stewardProfileId },
+    where: { profileId: runnerProfileId },
     columns: { id: true },
   });
 
-  // Only an organization stewards a project.
   if (!organization) {
-    throw new UnauthorizedError('Not authorized');
+    const creatableProfileIds = await getCreatableOrganizationProfileIds({
+      user,
+    });
+
+    if (creatableProfileIds.size === 0) {
+      throw new UnauthorizedError('Not authorized');
+    }
+
+    return { runBy: 'individual' };
   }
 
   await assertOrgAccess({
@@ -67,7 +87,62 @@ export const assertCanCreateProjectsFromProposals = async ({
     permissions: STEWARDSHIP_PERMISSIONS,
   });
 
-  return { stewardProfileId };
+  return { runBy: 'organization', stewardProfileId: runnerProfileId };
+};
+
+/**
+ * Asserts the stewards the caller chose for projects made from proposals, and
+ * returns the steward profile ids. A process an organization runs takes no
+ * choice: that organization stewards. A process a person runs needs at least
+ * one organization, each one the caller may make a project in.
+ */
+export const assertProposalProjectStewardProfileIds = async ({
+  user,
+  stewardship,
+  stewardProfileIds,
+}: {
+  user: AccessUser;
+  stewardship: ProposalProjectStewardship;
+  stewardProfileIds?: string[];
+}): Promise<string[]> => {
+  if (stewardship.runBy === 'organization') {
+    if (stewardProfileIds) {
+      throw new ValidationError(
+        'The organization that runs the process stewards its projects',
+        {
+          stewardProfileIds: 'Leave out when an organization runs the process',
+        },
+      );
+    }
+
+    return [stewardship.stewardProfileId];
+  }
+
+  if (!stewardProfileIds) {
+    throw new ValidationError(
+      'Choose the organizations that steward the projects',
+      {
+        stewardProfileIds: 'Required when a person runs the process',
+      },
+    );
+  }
+
+  const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
+  const organizations = await assertStewardOrganizations({
+    stewardProfileIds: uniqueStewardProfileIds,
+  });
+
+  await Promise.all(
+    organizations.map((organization) =>
+      assertOrgAccess({
+        user,
+        organizationId: organization.id,
+        permissions: STEWARDSHIP_PERMISSIONS,
+      }),
+    ),
+  );
+
+  return uniqueStewardProfileIds;
 };
 
 /** Whether the caller passes {@link assertCanCreateProjectsFromProposals}. */
@@ -89,6 +164,24 @@ export const canCreateProjectsFromProposals = async ({
 
     throw error;
   }
+};
+
+/** The profile ids of the caller's organizations that they may make a project in. */
+const getCreatableOrganizationProfileIds = async ({
+  user,
+}: {
+  user: AccessUser;
+}): Promise<Set<string>> => {
+  const organizationUsers = await db.query.organizationUsers.findMany({
+    where: { authUserId: user.id },
+    columns: {},
+    with: { organization: { columns: { id: true, profileId: true } } },
+  });
+
+  return getActingForStewardProfileIds({
+    user,
+    organizations: organizationUsers.map(({ organization }) => organization),
+  });
 };
 
 /**

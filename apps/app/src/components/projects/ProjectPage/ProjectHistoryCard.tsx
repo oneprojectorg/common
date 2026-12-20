@@ -169,7 +169,7 @@ const ProjectHistoryRow = ({
   return (
     <ProjectSideRow className="flex flex-col gap-1">
       <p className="text-base">
-        <ProjectHistoryTitle event={event} isFromProposals={Boolean(origin)} />
+        <ProjectHistoryTitle event={event} origin={origin} />
       </p>
       {event.type === 'created' && origin ? (
         <ProjectOriginLinks origin={origin} />
@@ -192,11 +192,12 @@ const ProjectHistoryRow = ({
 
 const ProjectHistoryTitle = ({
   event,
-  isFromProposals,
+  origin,
 }: {
   event: ProjectHistoryEvent;
-  isFromProposals: boolean;
+  origin?: ProjectOrigin;
 }) => {
+  const isFromProposals = Boolean(origin);
   const t = useTranslations('projects.page');
   const { profile, status } = event;
   const profileLink = (chunks: ReactNode) =>
@@ -213,9 +214,14 @@ const ProjectHistoryTitle = ({
         const { stewards } = event;
         const names = () => <ProjectStewardNames stewards={stewards} />;
 
-        return isFromProposals
+        if (!origin) {
+          return t.rich('historyCreatedByStewards', { names });
+        }
+
+        // When a person runs the process, the stewards did not run it.
+        return origin.process.isRunByOrganization
           ? t.rich('historyTurnedIntoProjectByStewards', { names })
-          : t.rich('historyCreatedByStewards', { names });
+          : t.rich('historyTurnedIntoProjectByChosenStewards', { names });
       }
 
       if (isFromProposals) {

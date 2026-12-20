@@ -34,6 +34,7 @@ import {
   assertCanCreateProjectsFromProposals,
   assertProposalsConvertible,
 } from './projectProposalAccess';
+import { getProposalFollowerCount } from './proposalFollowers';
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -51,13 +52,18 @@ export type ProjectProposalDefaults = {
 };
 
 type ProjectProposalPrefill = ProjectProposalDefaults & {
-  /** The organization that runs the process, which will steward the project. */
+  /**
+   * The organization that runs the process, which will steward the project.
+   * Null when a person runs the process: the caller picks the stewards.
+   */
   steward: {
     id: string;
     name: string;
     avatarImage: { id: string; name: string | null; metadata: unknown } | null;
-  };
+  } | null;
   process: { name: string };
+  /** How many profiles follow at least one of the proposals, each once. */
+  followerCount: number;
   /** What the proposal card shows about the proposal. */
   proposal: {
     /** Null when the proposal asks for no amount. */
@@ -71,7 +77,8 @@ type ProjectProposalPrefill = ProjectProposalDefaults & {
 
 /**
  * The details a project made from these proposals starts with, read from the
- * first one. The caller needs the same access as to make the project.
+ * first one, and the followers of all of them. The caller needs the same
+ * access as to make the project.
  */
 export const getProjectProposalPrefill = async ({
   data,
@@ -82,12 +89,12 @@ export const getProjectProposalPrefill = async ({
 }): Promise<ProjectProposalPrefill> => {
   const { processInstanceId } = data;
 
-  const { stewardProfileId } = await assertCanCreateProjectsFromProposals({
+  const stewardship = await assertCanCreateProjectsFromProposals({
     user,
     processInstanceId,
   });
 
-  const [[proposal], instance, steward, resultsStats] = await Promise.all([
+  const [proposals, instance, steward, resultsStats] = await Promise.all([
     assertProposalsConvertible({
       processInstanceId,
       proposalIds: data.proposalIds,
@@ -96,25 +103,28 @@ export const getProjectProposalPrefill = async ({
       where: { id: processInstanceId },
       columns: { name: true, instanceData: true, processId: true },
     }),
-    db.query.profiles.findFirst({
-      where: { id: stewardProfileId },
-      columns: { id: true, name: true },
-      with: {
-        avatarImage: { columns: { id: true, name: true, metadata: true } },
-      },
-    }),
+    stewardship.runBy === 'organization'
+      ? db.query.profiles.findFirst({
+          where: { id: stewardship.stewardProfileId },
+          columns: { id: true, name: true },
+          with: {
+            avatarImage: { columns: { id: true, name: true, metadata: true } },
+          },
+        })
+      : null,
     getResultsStats({ instanceId: processInstanceId, user }),
   ]);
+  const [proposal] = proposals;
 
   if (!proposal || !instance) {
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  if (!steward) {
-    throw new NotFoundError('Organization', stewardProfileId);
+  if (stewardship.runBy === 'organization' && !steward) {
+    throw new NotFoundError('Organization', stewardship.stewardProfileId);
   }
 
-  const [[content], submitter, voteCount] = await Promise.all([
+  const [[content], submitter, voteCount, followerCount] = await Promise.all([
     getProposalContents({ instance, proposals: [proposal] }),
     db.query.proposals.findFirst({
       where: { id: proposal.id },
@@ -124,6 +134,9 @@ export const getProjectProposalPrefill = async ({
     resultsStats?.membersVoted
       ? getProposalVoteCount({ processInstanceId, proposalId: proposal.id })
       : null,
+    getProposalFollowerCount({
+      proposalProfileIds: proposals.map(({ profileId }) => profileId),
+    }),
   ]);
 
   if (!content) {
@@ -141,8 +154,9 @@ export const getProjectProposalPrefill = async ({
 
   return {
     ...getProjectDefaults(content),
-    steward,
+    steward: steward ?? null,
     process: { name: instance.name },
+    followerCount,
     proposal: {
       budget: systemFieldOverrides.budget ?? proposalData.budget ?? null,
       categories: normalizeProposalCategories(proposalData.category),

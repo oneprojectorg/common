@@ -7,11 +7,13 @@ import {
 import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import {
+  ProfileRelationshipType,
   ProposalRelationshipType,
   ProposalStatus,
   decisionProcessResultSelections,
   decisionProcessResults,
   processInstances,
+  profileRelationships,
   proposalRelationships,
   proposals,
 } from '@op/db/schema';
@@ -26,12 +28,16 @@ type TestContext = {
 };
 
 /**
- * A process run by the setup user's organization, with `selectedCount`
- * proposals in its latest successful result and one proposal outside it.
+ * A process run by the setup user's organization, or by the setup user as a
+ * person, with `selectedCount` proposals in its latest successful result and
+ * one proposal outside it. The setup user is an Admin of the organization.
  */
 const createProcessWithSelection = async (
   { task, onTestFinished }: TestContext,
-  { selectedCount = 1 }: { selectedCount?: number } = {},
+  {
+    selectedCount = 1,
+    runBy = 'organization',
+  }: { selectedCount?: number; runBy?: 'organization' | 'individual' } = {},
 ) => {
   const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
   const projects = new TestProjectsDataManager(task.id, onTestFinished);
@@ -40,10 +46,22 @@ const createProcessWithSelection = async (
     grantAccess: true,
   });
   const { instance } = setup;
+  const person = await db.query.users.findFirst({
+    where: { authUserId: setup.user.id },
+    columns: { profileId: true },
+  });
+
+  if (!person?.profileId) {
+    throw new Error('The setup user has no profile');
+  }
 
   await db
     .update(processInstances)
-    .set({ stewardProfileId: setup.organization.profileId })
+    .set(
+      runBy === 'organization'
+        ? { stewardProfileId: setup.organization.profileId }
+        : { stewardProfileId: null, ownerProfileId: person.profileId },
+    )
     .where(eq(processInstances.id, instance.instance.id));
 
   const createProposal = (title: string) =>
@@ -97,6 +115,7 @@ const createProcessWithSelection = async (
     selected,
     notSelected,
     caller,
+    personProfileId: person.profileId,
   };
 };
 
@@ -621,5 +640,243 @@ describe.concurrent('projects.listByProposals', () => {
       canCreateProjects: false,
       processProjectCount: 2,
     });
+  });
+});
+
+describe.concurrent('projects.createFromProposals for a process a person runs', () => {
+  it('makes the project with the organizations the caller picks', async (context) => {
+    const { projects, setup, instanceId, selected, caller } =
+      await createProcessWithSelection(context, { runBy: 'individual' });
+
+    const { items } = await caller.projects.createFromProposals({
+      processInstanceId: instanceId,
+      stewardProfileIds: [setup.organization.profileId],
+      projects: [{ proposalIds: [selectedProposal(selected).id] }],
+    });
+    items.forEach((project) => projects.trackProject(project));
+
+    expect(items).toEqual([
+      expect.objectContaining({
+        stewards: [
+          expect.objectContaining({
+            id: setup.organization.profileId,
+            acceptedAt: expect.any(String),
+          }),
+        ],
+      }),
+    ]);
+
+    const [project] = items;
+    const read = await caller.projects.get({ slug: project?.slug ?? '' });
+    expect(read.process).toMatchObject({ isRunByOrganization: false });
+  });
+
+  it('answers 400 when the caller picks no organization', async (context) => {
+    const { instanceId, selected, caller } = await createProcessWithSelection(
+      context,
+      { runBy: 'individual' },
+    );
+
+    await expect(
+      caller.projects.createFromProposals({
+        processInstanceId: instanceId,
+        projects: [{ proposalIds: [selectedProposal(selected).id] }],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+  });
+
+  it('answers 403 to an organization the caller may not create in', async (context) => {
+    const { projects, instanceId, selected, caller } =
+      await createProcessWithSelection(context, { runBy: 'individual' });
+    const other = await projects.createStewardOrganization();
+
+    await expect(
+      caller.projects.createFromProposals({
+        processInstanceId: instanceId,
+        stewardProfileIds: [other.profileId],
+        projects: [{ proposalIds: [selectedProposal(selected).id] }],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+  });
+
+  it('offers the create and leaves the steward of the prefill empty', async (context) => {
+    const { instanceId, selected, caller } = await createProcessWithSelection(
+      context,
+      { runBy: 'individual' },
+    );
+    const proposalIds = [selectedProposal(selected).id];
+
+    await expect(
+      caller.projects.listByProposals({
+        processInstanceId: instanceId,
+        proposalIds,
+      }),
+    ).resolves.toMatchObject({ canCreateProjects: true });
+    await expect(
+      caller.projects.getProposalPrefill({
+        processInstanceId: instanceId,
+        proposalIds,
+      }),
+    ).resolves.toMatchObject({ steward: null });
+  });
+
+  it('does not offer the create to a decision admin with no organization to create in', async (context) => {
+    const { decisions, projects, instanceId, instanceProfileId, selected } =
+      await createProcessWithSelection(context, { runBy: 'individual' });
+    const admin = await projects.createUser();
+    await decisions.grantProfileAccess(
+      instanceProfileId,
+      admin.id,
+      admin.email ?? '',
+    );
+    const caller = await createAuthenticatedCaller(admin.email ?? '');
+
+    await expect(
+      caller.projects.listByProposals({
+        processInstanceId: instanceId,
+        proposalIds: [selectedProposal(selected).id],
+      }),
+    ).resolves.toMatchObject({ canCreateProjects: false });
+  });
+});
+
+describe.concurrent('projects.createFromProposals for a process an organization runs', () => {
+  it('answers 400 to a steward choice and reads the process as run by an organization', async (context) => {
+    const { projects, setup, instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+    const proposalIds = [selectedProposal(selected).id];
+
+    await expect(
+      caller.projects.createFromProposals({
+        processInstanceId: instanceId,
+        stewardProfileIds: [setup.organization.profileId],
+        projects: [{ proposalIds }],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+
+    const project = await createOneProject(caller, {
+      processInstanceId: instanceId,
+      proposalIds,
+    });
+    projects.trackProject(project);
+
+    const read = await caller.projects.get({ slug: project.slug });
+    expect(read.process).toMatchObject({ isRunByOrganization: true });
+  });
+});
+
+describe.concurrent('projects.createFromProposals followers', () => {
+  /** Makes each profile follow each proposal. */
+  const follow = async ({
+    followerProfileIds,
+    proposalProfileIds,
+  }: {
+    followerProfileIds: string[];
+    proposalProfileIds: string[];
+  }) => {
+    await db.insert(profileRelationships).values(
+      followerProfileIds.flatMap((sourceProfileId) =>
+        proposalProfileIds.map((targetProfileId) => ({
+          sourceProfileId,
+          targetProfileId,
+          relationshipType: ProfileRelationshipType.FOLLOWING,
+          pending: false,
+        })),
+      ),
+    );
+  };
+
+  const getFollowerProfileIds = async (projectProfileId: string) => {
+    const rows = await db.query.profileRelationships.findMany({
+      where: {
+        targetProfileId: projectProfileId,
+        relationshipType: ProfileRelationshipType.FOLLOWING,
+      },
+      columns: { sourceProfileId: true },
+    });
+
+    return rows.map(({ sourceProfileId }) => sourceProfileId).sort();
+  };
+
+  it('makes the followers of the proposal follow the project, the creator once', async (context) => {
+    const { projects, instanceId, selected, caller, personProfileId } =
+      await createProcessWithSelection(context);
+    const proposal = selectedProposal(selected);
+    const follower = await projects.createStewardOrganization();
+    await follow({
+      followerProfileIds: [follower.profileId, personProfileId],
+      proposalProfileIds: [proposal.profileId],
+    });
+
+    const prefill = await caller.projects.getProposalPrefill({
+      processInstanceId: instanceId,
+      proposalIds: [proposal.id],
+    });
+    expect(prefill.followerCount).toBe(2);
+
+    const project = await createOneProject(caller, {
+      processInstanceId: instanceId,
+      proposalIds: [proposal.id],
+    });
+    projects.trackProject(project);
+
+    expect(await getFollowerProfileIds(project.profileId)).toEqual(
+      [follower.profileId, personProfileId].sort(),
+    );
+    expect(mockCapture).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'project_followed',
+        properties: expect.objectContaining({ project_id: project.id }),
+      }),
+    );
+  });
+
+  it('makes the followers of every proposal follow a combined project, once each', async (context) => {
+    const { projects, instanceId, selected, caller } =
+      await createProcessWithSelection(context, { selectedCount: 2 });
+    const [first, second] = selected;
+
+    if (!first || !second) {
+      throw new Error('Two selected proposals expected');
+    }
+
+    const [ofFirst, ofSecond, ofBoth] = await Promise.all([
+      projects.createStewardOrganization(),
+      projects.createStewardOrganization(),
+      projects.createStewardOrganization(),
+    ]);
+    await follow({
+      followerProfileIds: [ofFirst.profileId],
+      proposalProfileIds: [first.profileId],
+    });
+    await follow({
+      followerProfileIds: [ofSecond.profileId],
+      proposalProfileIds: [second.profileId],
+    });
+    await follow({
+      followerProfileIds: [ofBoth.profileId],
+      proposalProfileIds: [first.profileId, second.profileId],
+    });
+    const proposalIds = [second.id, first.id];
+
+    const prefill = await caller.projects.getProposalPrefill({
+      processInstanceId: instanceId,
+      proposalIds,
+    });
+    expect(prefill.followerCount).toBe(3);
+
+    const project = await createOneProject(caller, {
+      processInstanceId: instanceId,
+      proposalIds,
+      name: 'Combined',
+    });
+    projects.trackProject(project);
+
+    expect(await getFollowerProfileIds(project.profileId)).toEqual(
+      [ofFirst.profileId, ofSecond.profileId, ofBoth.profileId].sort(),
+    );
+
+    const read = await caller.projects.get({ slug: project.slug });
+    expect(read.proposals.map(({ id }) => id)).toEqual(proposalIds);
   });
 });

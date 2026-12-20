@@ -2,6 +2,7 @@
 
 import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { useRequiredUser } from '@/utils/UserProvider';
 import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import type { Project } from '@op/api/encoders';
@@ -45,8 +46,16 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { getHttpStatus } from '@/components/decisions/DevelopProposals/getHttpStatus';
 
+import {
+  type ProjectSteward,
+  ProjectStewardsField,
+} from '../CreateProjectWizard/ProjectStewardsField';
 import { ProjectUpdateCadenceField } from '../CreateProjectWizard/ProjectUpdateCadenceField';
 import { ProjectVisibilityField } from '../CreateProjectWizard/ProjectVisibilityField';
+import {
+  getDefaultStewardOrganization,
+  getStewardOrganizations,
+} from '../CreateProjectWizard/getStewardOrganizations';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
 import type { ProposalProjectsMode } from './proposalProjectsAnalytics';
@@ -142,16 +151,35 @@ function SetupContent({
   const isCombined = mode === 'combined';
   const isNameEmpty = name.trim() === '';
 
-  // The steward and the process are the same for every picked proposal.
+  // The steward and the process are the same for every picked proposal. The
+  // combined project reads them all, to count their followers once each.
   const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
     processInstanceId: instanceId,
-    proposalIds: proposals.slice(0, 1).map(({ id }) => id),
+    proposalIds: (isCombined ? proposals : proposals.slice(0, 1)).map(
+      ({ id }) => id,
+    ),
   });
+  const { user } = useRequiredUser();
+  // A process a person runs has no organization to steward its projects, so
+  // the person picks among the organizations they may create in.
+  const creatableStewards = getStewardOrganizations(user);
+  const defaultSteward = getDefaultStewardOrganization({
+    stewards: creatableStewards,
+    currentProfileId: user.currentProfileId,
+  });
+  const [chosenStewardProfileIds, setChosenStewardProfileIds] = useState<
+    string[]
+  >(defaultSteward ? [defaultSteward.id] : []);
+  const [askedStewards, setAskedStewards] = useState<ProjectSteward[]>([]);
+  const isStewardChosen = prefill.steward === null;
 
   const createProjects = useMutation({
     mutationFn: async () => {
       const { items } = await utils.client.projects.createFromProposals.mutate({
         processInstanceId: instanceId,
+        stewardProfileIds: isStewardChosen
+          ? chosenStewardProfileIds
+          : undefined,
         projects: isCombined
           ? [
               {
@@ -162,6 +190,8 @@ function SetupContent({
             ]
           : proposals.map(({ id }) => ({ proposalIds: [id] })),
       });
+
+      await askStewards(items);
 
       return items;
     },
@@ -181,6 +211,30 @@ function SetupContent({
     },
     onSettled: () => onSubmittingChange(false),
   });
+
+  // Creating needs the create bits in each steward, so the other
+  // organizations are asked once the projects exist. A failed ask must not
+  // fail the create.
+  const askStewards = async (projects: Project[]) => {
+    if (askedStewards.length === 0) {
+      return;
+    }
+
+    try {
+      await Promise.all(
+        projects.map((project) =>
+          utils.client.projects.addStewards.mutate({
+            projectId: project.id,
+            stewardProfileIds: askedStewards.map(({ id }) => id),
+          }),
+        ),
+      );
+    } catch (error) {
+      logger.error('Failed to ask organizations to steward new projects', {
+        error,
+      });
+    }
+  };
 
   const showCreatedToast = (projects: Project[]) => {
     const [project] = projects;
@@ -216,7 +270,32 @@ function SetupContent({
     createProjects.mutate();
   };
 
-  const steward = (
+  const stewardField = (
+    <ProjectStewardsField
+      stewards={creatableStewards}
+      stewardProfileIds={chosenStewardProfileIds}
+      askedStewards={askedStewards}
+      onAdd={(organization) => {
+        if (creatableStewards.some(({ id }) => id === organization.id)) {
+          setChosenStewardProfileIds((ids) => [...ids, organization.id]);
+        } else {
+          setAskedStewards((asked) => [...asked, organization]);
+        }
+      }}
+      onRemove={(stewardProfileId) => {
+        setChosenStewardProfileIds((ids) =>
+          ids.filter((id) => id !== stewardProfileId),
+        );
+        setAskedStewards((asked) =>
+          asked.filter(({ id }) => id !== stewardProfileId),
+        );
+      }}
+      onInvite={() => showNotBuiltYet('wizard_steward_invite_email')}
+      disabled={isSubmitting}
+    />
+  );
+
+  const processSteward = prefill.steward ? (
     <Item variant="outline" className="min-h-22 bg-background shadow-2xs">
       <ProfileItem
         avatar={
@@ -236,7 +315,7 @@ function SetupContent({
         className="min-w-0 flex-1"
       />
     </Item>
-  );
+  ) : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -323,19 +402,28 @@ function SetupContent({
           title={t('proposalsTitle')}
         >
           <ProposalTable rows={rows} />
-          {isCombined ? null : (
+          {!isCombined && prefill.steward ? (
             <FieldDescription>
               {t.rich('stewardEachHint', {
                 steward: prefill.steward.name,
                 bdi: (chunks) => <bdi>{chunks}</bdi>,
               })}
             </FieldDescription>
-          )}
+          ) : null}
+          {isCombined && prefill.followerCount > 0 ? (
+            <FieldDescription>{t('combinedFollowersHint')}</FieldDescription>
+          ) : null}
         </SetupGroup>
 
-        {isCombined ? (
+        {isStewardChosen ? (
           <SetupGroup id="proposal-projects-steward" title={t('stewardTitle')}>
-            {steward}
+            {stewardField}
+          </SetupGroup>
+        ) : null}
+
+        {isCombined && processSteward ? (
+          <SetupGroup id="proposal-projects-steward" title={t('stewardTitle')}>
+            {processSteward}
             <FieldDescription>{tProposal('stewardsHint')}</FieldDescription>
           </SetupGroup>
         ) : null}

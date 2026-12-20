@@ -36,6 +36,8 @@ type ProjectProcess = {
   name: string;
   /** The slug of the process's decision profile. Null for a legacy process. */
   slug: string | null;
+  /** False when a person runs the process. */
+  isRunByOrganization: boolean;
 };
 
 /** What the caller may do on the project. For the UI only, not a gate. */
@@ -169,15 +171,30 @@ const getProjectProcess = async ({
 }): Promise<ProjectProcess | null> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
-    columns: { id: true, name: true },
+    columns: {
+      id: true,
+      name: true,
+      ownerProfileId: true,
+      stewardProfileId: true,
+    },
     with: { profile: { columns: { slug: true } } },
   });
 
-  return instance
-    ? {
-        id: instance.id,
-        name: instance.name,
-        slug: instance.profile?.slug ?? null,
-      }
-    : null;
+  if (!instance) {
+    return null;
+  }
+
+  const runnerOrganization = await db.query.organizations.findFirst({
+    where: {
+      profileId: instance.stewardProfileId ?? instance.ownerProfileId,
+    },
+    columns: { id: true },
+  });
+
+  return {
+    id: instance.id,
+    name: instance.name,
+    slug: instance.profile?.slug ?? null,
+    isRunByOrganization: Boolean(runnerOrganization),
+  };
 };

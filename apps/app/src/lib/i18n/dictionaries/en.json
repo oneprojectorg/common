@@ -2883,6 +2883,7 @@
       "historyTurnedIntoProjectNoActor": "Turned into a project",
       "historyCreatedByStewards": "Created by <names></names>",
       "historyTurnedIntoProjectByStewards": "Turned into a project by <names></names>, which ran the process",
+      "historyTurnedIntoProjectByChosenStewards": "Turned into a project by <names></names>",
       "historyProposalInProcess": "<proposal></proposal> in <process></process>"
     },
     "createWizard": {
@@ -3081,6 +3082,7 @@
       "openProjectAction": "Open project",
       "openProjectLabel": "Open project: {name}",
       "detailsDescription": "Everything below comes from the proposal. Create it as it stands, or change what you want.",
+      "followersDescription": "{count, plural, one {The # person who followed the proposal will follow the project.} other {The # people who followed the proposal will follow the project.}}",
       "locationHint": "From the proposal, where it was submitted. Shown on the project page and the map of projects.",
       "createdDescription": "It keeps its proposal history.",
       "unavailableTitle": "This proposal cannot become a project",
@@ -3115,6 +3117,7 @@
       "combineDescription": "One page and one set of updates for work that was proposed in pieces. Each proposal keeps its record in the process, and the project links back to all of them.",
       "combinedNamePlaceholder": "What the work is called, as one thing",
       "combinedDescriptionHint": "Optional. Each proposal keeps its own description.",
+      "combinedFollowersHint": "Everyone who followed one of the proposals follows the project.",
       "createdTitle": "{count, plural, one {Project created} other {# projects created}}",
       "createdDescription": "{count, plural, one {It keeps its proposal history.} other {Each one keeps its proposal history.}}",
       "combinedDescription": "{count, plural, one {It links back to the proposal.} other {It links back to each of the # proposals.}}",

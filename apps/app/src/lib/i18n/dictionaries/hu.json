@@ -2883,6 +2883,7 @@
       "historyTurnedIntoProjectNoActor": "Projektté alakítva",
       "historyCreatedByStewards": "Létrehozta: <names></names>",
       "historyTurnedIntoProjectByStewards": "Projektté alakította: <names></names>, amely a folyamatot vezette",
+      "historyTurnedIntoProjectByChosenStewards": "Projektté alakította: <names></names>",
       "historyProposalInProcess": "<proposal></proposal> – <process></process>"
     },
     "createWizard": {
@@ -3081,6 +3082,7 @@
       "openProjectAction": "Projekt megnyitása",
       "openProjectLabel": "Projekt megnyitása: {name}",
       "detailsDescription": "Minden lent a javaslatból származik. Hozd létre így, vagy módosítsd, amit szeretnél.",
+      "followersDescription": "{count, plural, one {A javaslatot követő # személy követni fogja a projektet.} other {A javaslatot követő # személy követni fogja a projektet.}}",
       "locationHint": "A javaslatból, ahol beküldték. Megjelenik a projekt oldalán és a projektek térképén.",
       "createdDescription": "Megőrzi a javaslat előzményeit.",
       "unavailableTitle": "Ebből a javaslatból nem lehet projekt",
@@ -3115,6 +3117,7 @@
       "combineDescription": "Egy oldal és egy hírfolyam olyan munkához, amelyet részletekben javasoltak. Minden javaslat megőrzi a nyomát a folyamatban, és a projekt mindegyikre visszautal.",
       "combinedNamePlaceholder": "Hogyan hívják a munkát egészként",
       "combinedDescriptionHint": "Nem kötelező. Minden javaslat megőrzi a saját leírását.",
+      "combinedFollowersHint": "Aki követte valamelyik javaslatot, a projektet is követi.",
       "createdTitle": "{count, plural, one {Projekt létrehozva} other {# projekt létrehozva}}",
       "createdDescription": "{count, plural, one {Megőrzi a javaslata előzményeit.} other {Mindegyik megőrzi a javaslata előzményeit.}}",
       "combinedDescription": "{count, plural, one {Visszautal a javaslatra.} other {Visszautal mind a(z) # javaslatra.}}",

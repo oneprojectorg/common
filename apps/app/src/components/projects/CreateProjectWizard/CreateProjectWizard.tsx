@@ -43,7 +43,9 @@ export function CreateProjectWizard({
   prefill,
   title,
   detail,
-  processName,
+  stewardDescription,
+  stewardsHint,
+  followersDescription,
   phasesGroup,
   onSubmit,
   onExit,
@@ -60,8 +62,12 @@ export function CreateProjectWizard({
   title?: string;
   /** The muted line under the top bar's title. Omit for none. */
   detail?: ReactNode;
-  /** The process of the selected proposal. Omit from scratch. */
-  processName?: string;
+  /** The line under each steward. Omit for "Steward. Your organization." */
+  stewardDescription?: string;
+  /** Help under the stewards. Omit for none. */
+  stewardsHint?: string;
+  /** The sentence on who will follow the project. Omit for none. */
+  followersDescription?: string;
   /** The Phases group, last on the details screen. Omit for none. */
   phasesGroup?: ReactNode;
   onSubmit: (values: CreateProjectValues) => void;
@@ -246,7 +252,9 @@ export function CreateProjectWizard({
       <DetailsStep
         details={details}
         source={source}
-        processName={processName}
+        stewardDescription={stewardDescription}
+        stewardsHint={stewardsHint}
+        followersDescription={followersDescription}
         phasesGroup={phasesGroup}
         areDetailsOpen={areDetailsOpen}
         onOpenDetails={openDetails}

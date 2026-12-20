@@ -7,17 +7,21 @@ import { getProjectProposalDefaults } from './getProjectProposalPrefill';
 import { insertProject } from './insertProject';
 import {
   assertCanCreateProjectsFromProposals,
+  assertProposalProjectStewardProfileIds,
   assertProposalsConvertible,
 } from './projectProposalAccess';
 import { insertProjectProposalLinks } from './projectProposalLinks';
 import type { Project } from './projectRead';
+import { insertProjectFollowersFromProposals } from './proposalFollowers';
 import type { CreateProjectsFromProposalsInput } from './schemas';
 
 /**
  * Makes projects from selected proposals of one decision process, in one
  * transaction: when one fails, none is made. The organization that runs the
- * process stewards each, accepted at once. A detail the caller leaves out
- * starts from the project's first proposal.
+ * process stewards each, or the organizations the caller picks when a person
+ * runs it, accepted at once. Each project gets the followers of its
+ * proposals. A detail the caller leaves out starts from the project's first
+ * proposal.
  */
 export const createProjectsFromProposals = async ({
   data,
@@ -28,9 +32,14 @@ export const createProjectsFromProposals = async ({
 }): Promise<Project[]> => {
   const { processInstanceId } = data;
 
-  const { stewardProfileId } = await assertCanCreateProjectsFromProposals({
+  const stewardship = await assertCanCreateProjectsFromProposals({
     user,
     processInstanceId,
+  });
+  const stewardProfileIds = await assertProposalProjectStewardProfileIds({
+    user,
+    stewardship,
+    stewardProfileIds: data.stewardProfileIds,
   });
 
   const [instance, createdByProfileId, proposalsByProject] = await Promise.all([
@@ -69,7 +78,7 @@ export const createProjectsFromProposals = async ({
 
       const project = await insertProject({
         tx,
-        stewardProfileIds: [stewardProfileId],
+        stewardProfileIds,
         name: input.name ?? projectDefaults.name,
         description: input.description ?? projectDefaults.description,
         website: input.website,
@@ -87,6 +96,12 @@ export const createProjectsFromProposals = async ({
         processInstanceId,
         proposalIds: proposals.map(({ id }) => id),
         createdByProfileId,
+      });
+
+      await insertProjectFollowersFromProposals({
+        tx,
+        projectProfileId: project.profileId,
+        proposalProfileIds: proposals.map(({ profileId }) => profileId),
       });
 
       projects.push(project);
