@@ -65,6 +65,30 @@ export const listedProjectEncoder = projectEncoder.extend({
 
 export type ListedProject = z.infer<typeof listedProjectEncoder>;
 
+/** A profile that stewards at least one project of a list. */
+export const projectStewardProfileEncoder = projectStewardEncoder.pick({
+  id: true,
+  name: true,
+  slug: true,
+  type: true,
+  avatarImage: true,
+});
+
+export type ProjectStewardProfile = z.infer<
+  typeof projectStewardProfileEncoder
+>;
+
+/** How many projects of a list have each status. A status none has is left out. */
+export const projectStatusCountsEncoder = list(
+  z.object({
+    /** The phase id, or `archived`. */
+    status: z.string(),
+    projectCount: z.number().int(),
+    /** How many of those projects are on hold in that phase. */
+    onHoldProjectCount: z.number().int(),
+  }),
+);
+
 /** The project's steward links after a change to them, accepted first. */
 export const projectStewardsEncoder = projectEncoder.pick({
   id: true,
@@ -255,8 +279,6 @@ export const proposalProjectsEncoder = z.object({
   canCreateProjects: z.boolean(),
   /** How many projects the process has. */
   processProjectCount: z.number().int(),
-  /** How many projects of the process are on hold. */
-  processOnHoldProjectCount: z.number().int(),
 });
 
 export type ProposalProjects = z.infer<typeof proposalProjectsEncoder>;

@@ -614,7 +614,6 @@ describe.concurrent('projects.listByProposals', () => {
       ],
       canCreateProjects: true,
       processProjectCount: 2,
-      processOnHoldProjectCount: 0,
     });
 
     const reader: User = await projects.createUser();
@@ -646,7 +645,6 @@ describe.concurrent('projects.listByProposals', () => {
       items: [],
       canCreateProjects: false,
       processProjectCount: 2,
-      processOnHoldProjectCount: 0,
     });
   });
 });

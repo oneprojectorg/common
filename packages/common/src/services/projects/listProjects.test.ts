@@ -2,13 +2,13 @@ import {
   TestDecisionsDataManager,
   TestProjectsDataManager,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
-import { processInstances, projects } from '@op/db/schema';
+import { db, eq, sql } from '@op/db/client';
+import { processInstances, profiles, projects } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import { NotFoundError, UnauthorizedError } from '../../utils';
+import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import { listProjects } from './listProjects';
 import { setProjectStatus } from './setProjectStatus';
 
@@ -26,6 +26,54 @@ const setProcessInstance = (projectId: string, processInstanceId: string) =>
     .update(projects)
     .set({ processInstanceId })
     .where(eq(projects.id, projectId));
+
+const setName = (profileId: string, name: string) =>
+  db.update(profiles).set({ name }).where(eq(profiles.id, profileId));
+
+const setProcessPhases = (processInstanceId: string, phases: unknown) =>
+  db
+    .update(processInstances)
+    .set({
+      instanceData: sql`coalesce(${processInstances.instanceData}, '{}'::jsonb) || jsonb_build_object('config', coalesce(${processInstances.instanceData} -> 'config', '{}'::jsonb) || jsonb_build_object('projectPhases', ${JSON.stringify(phases)}::jsonb))`,
+    })
+    .where(eq(processInstances.id, processInstanceId));
+
+/** Every page of the list, as ids, one array per page. */
+const listPages = async (
+  input: Omit<Parameters<typeof listProjects>[0], 'cursor'>,
+): Promise<string[][]> => {
+  const pages: string[][] = [];
+  let cursor: string | null = null;
+
+  do {
+    const page = await listProjects({ ...input, cursor });
+    pages.push(page.items.map(({ id }) => id));
+    cursor = page.next;
+  } while (cursor);
+
+  return pages;
+};
+
+const byId = (ids: string[]) => [...ids].sort();
+
+// One after another: projects of one name made at once can race for a slug.
+const createProjects = async ({
+  testData,
+  steward,
+  count,
+}: {
+  testData: TestProjectsDataManager;
+  steward: Awaited<
+    ReturnType<TestProjectsDataManager['createProject']>
+  >['steward'];
+  count: number;
+}) => {
+  const created = [];
+  for (let i = 0; i < count; i++) {
+    created.push(await testData.createProject({ steward }));
+  }
+  return created;
+};
 
 describe('listProjects', () => {
   it('lists projects newest first and pages through them with a cursor', async ({
@@ -285,5 +333,118 @@ describe('listProjects', () => {
     await decisions.makeDecisionPublic(instance.profileId);
     const { items } = await listProjects({ ...input, user: outsider });
     expect(items.map(({ id }) => id)).toEqual([project.id]);
+  });
+
+  it('orders by phase in the order of the process, ties by id, across pages', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { user, instances } = await decisions.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const processInstanceId = instances[0]?.instance.id;
+    if (!processInstanceId) {
+      throw new Error('Expected a process instance');
+    }
+    // The second phase is of an earlier kind than the first: the process's
+    // order wins over the kind.
+    await setProcessPhases(processInstanceId, [
+      { id: 'build', label: 'Build', kind: 'in_progress' },
+      { id: 'plan', label: 'Plan', kind: 'not_started' },
+      { id: 'done', label: 'Done', kind: 'complete' },
+    ]);
+
+    const { project: inBuildFirst, steward } = await testData.createProject();
+    const created = await createProjects({ testData, steward, count: 4 });
+    const [inBuildSecond, inPlan, doneFirst, doneSecond] = created.map(
+      ({ project }) => project,
+    );
+    if (!inBuildSecond || !inPlan || !doneFirst || !doneSecond) {
+      throw new Error('Expected four more projects');
+    }
+    const all = [inBuildFirst, inBuildSecond, inPlan, doneFirst, doneSecond];
+    await Promise.all(
+      all.map((project) => setProcessInstance(project.id, processInstanceId)),
+    );
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: inPlan.id,
+      status: 'plan',
+    });
+    await Promise.all(
+      [doneFirst, doneSecond].map((project) =>
+        setProjectStatus({
+          user: steward.admin,
+          projectId: project.id,
+          status: 'done',
+        }),
+      ),
+    );
+
+    const [firstDone, secondDone] = byId([doneFirst.id, doneSecond.id]);
+    expect(
+      await listPages({
+        user,
+        limit: 2,
+        orderBy: 'status',
+        processInstanceIds: [processInstanceId],
+      }),
+    ).toEqual([
+      byId([inBuildFirst.id, inBuildSecond.id]),
+      [inPlan.id, firstDone],
+      [secondDone],
+    ]);
+  });
+
+  it('orders A to Z whatever the case, ties by id, across pages', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project: alpha, steward } = await testData.createProject();
+    const created = await createProjects({ testData, steward, count: 4 });
+    const [betaUpper, betaLower, delta, gamma] = created.map(
+      ({ project }) => project,
+    );
+    if (!betaUpper || !betaLower || !delta || !gamma) {
+      throw new Error('Expected four more projects');
+    }
+    await Promise.all([
+      setName(alpha.profileId, 'alpha'),
+      setName(betaUpper.profileId, 'Beta'),
+      setName(betaLower.profileId, 'beta'),
+      setName(delta.profileId, 'Delta'),
+      setName(gamma.profileId, 'gamma'),
+    ]);
+
+    const [firstBeta, secondBeta] = byId([betaUpper.id, betaLower.id]);
+    expect(
+      await listPages({
+        user: steward.admin,
+        limit: 2,
+        orderBy: 'name',
+        stewardProfileId: steward.profileId,
+      }),
+    ).toEqual([[alpha.id, firstBeta], [secondBeta, delta.id], [gamma.id]]);
+
+    // A cursor of one order is not a position in another.
+    const firstPage = await listProjects({
+      user: steward.admin,
+      cursor: null,
+      limit: 2,
+      orderBy: 'name',
+      stewardProfileId: steward.profileId,
+    });
+    await expect(
+      listProjects({
+        user: steward.admin,
+        cursor: firstPage.next,
+        limit: 2,
+        orderBy: 'status',
+        stewardProfileId: steward.profileId,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });

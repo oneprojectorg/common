@@ -4,7 +4,9 @@ import { getPublicUrl } from '@/utils';
 import { trpc } from '@op/api/client';
 import type { ListedProject } from '@op/api/encoders';
 import {
+  ARCHIVED_PROJECT_STATUS,
   PAGE_LIMIT,
+  type ProjectListOrder,
   type ProjectPhaseStatus,
   type ProjectStatus,
   nextCursor,
@@ -60,7 +62,6 @@ import { Link, useRouter, useTranslations } from '@/lib/i18n';
 import { ProjectPhasesDialog } from '../ProjectPhases/ProjectPhasesDialog';
 import { ProjectStatusFilter } from '../ProjectsList/ProjectStatusFilter';
 import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
-import { ProjectsNoMatchEmptyState } from '../ProjectsList/ProjectsNoMatchEmptyState';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
 import { useProjectDates } from '../projectDates';
@@ -68,13 +69,52 @@ import {
   PROJECT_STATUS_INTENTS,
   useProjectStatusLabel,
 } from '../projectStatus';
+import {
+  trackProcessProjectsFiltered,
+  trackProcessProjectsSorted,
+} from './processProjectsAnalytics';
 
 interface ProcessProjectsPanelProps {
   instanceId: string;
   isAdmin: boolean;
 }
 
-const ALL_STATUSES = 'all';
+/** The orders the tab offers, first the default. */
+const PROCESS_PROJECTS_ORDERS = [
+  'lastUpdated',
+  'status',
+  'name',
+] as const satisfies ProjectListOrder[];
+
+type ProcessProjectsOrder = (typeof PROCESS_PROJECTS_ORDERS)[number];
+
+const SORT_LABEL_KEYS = {
+  lastUpdated: 'sortLastUpdatedOption',
+  status: 'sortStatusOption',
+  name: 'sortNameOption',
+} as const satisfies Record<ProcessProjectsOrder, string>;
+
+const ALL = 'all';
+
+type ProcessProjectsFilters = {
+  status: ProjectStatus | null;
+  stewardProfileId: string | null;
+  orderBy: ProcessProjectsOrder;
+  onStatusChange: (statusId: string | null) => void;
+  onStewardChange: (stewardProfileId: string | null) => void;
+  onOrderChange: (orderBy: ProcessProjectsOrder) => void;
+};
+
+type ProjectStatusCount = {
+  projectCount: number;
+  onHoldProjectCount: number;
+};
+
+const ARCHIVED_STATUS: ProjectStatus = {
+  id: ARCHIVED_PROJECT_STATUS,
+  label: null,
+  kind: ARCHIVED_PROJECT_STATUS,
+};
 
 /**
  * The projects of one decision process: a status rollup, a toolbar and a
@@ -89,12 +129,49 @@ export const ProcessProjectsPanel = ({
     processInstanceId: instanceId,
   });
   const [statusId, setStatusId] = useState<string | null>(null);
+  const [stewardProfileId, setStewardProfileId] = useState<string | null>(null);
+  const [orderBy, setOrderBy] = useState<ProcessProjectsOrder>(
+    PROCESS_PROJECTS_ORDERS[0],
+  );
   const [, startTransition] = useTransition();
-  // A transition keeps the current rows on screen while the next ones load.
-  const selectStatus = (nextStatusId: string | null) =>
-    startTransition(() => setStatusId(nextStatusId));
+  // The counts follow the steward filter, not the status filter, so each
+  // phase keeps its number while another phase is selected.
+  const [{ items: statusCounts }] =
+    trpc.projects.getStatusCounts.useSuspenseQuery({
+      processInstanceIds: [instanceId],
+      stewardProfileId: stewardProfileId ?? undefined,
+    });
+  const countsByStatus = new Map(
+    statusCounts.map((statusCount) => [statusCount.status, statusCount]),
+  );
+  const statuses: ProjectStatus[] = countsByStatus.has(ARCHIVED_STATUS.id)
+    ? [...phases, ARCHIVED_STATUS]
+    : phases;
   // A phase the editor removed is no longer a filter.
-  const status = phases.find(({ id }) => id === statusId) ?? null;
+  const status = statuses.find(({ id }) => id === statusId) ?? null;
+
+  // A transition keeps the current rows on screen while the next ones load.
+  const filters: ProcessProjectsFilters = {
+    status,
+    stewardProfileId,
+    orderBy,
+    onStatusChange: (nextStatusId) =>
+      startTransition(() => setStatusId(nextStatusId)),
+    onStewardChange: (nextStewardProfileId) => {
+      trackProcessProjectsFiltered({
+        processInstanceId: instanceId,
+        stewardProfileId: nextStewardProfileId,
+      });
+      startTransition(() => setStewardProfileId(nextStewardProfileId));
+    },
+    onOrderChange: (nextOrderBy) => {
+      trackProcessProjectsSorted({
+        processInstanceId: instanceId,
+        orderBy: nextOrderBy,
+      });
+      startTransition(() => setOrderBy(nextOrderBy));
+    },
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-page flex-col gap-4">
@@ -102,16 +179,17 @@ export const ProcessProjectsPanel = ({
         instanceId={instanceId}
         processName={processName}
         phases={phases}
+        statuses={statuses}
+        countsByStatus={countsByStatus}
         status={status}
-        onStatusChange={selectStatus}
+        onStatusChange={filters.onStatusChange}
         isAdmin={isAdmin}
       />
       <ProcessProjectsResults
         instanceId={instanceId}
         isAdmin={isAdmin}
-        phases={phases}
-        status={status}
-        onStatusChange={selectStatus}
+        statuses={statuses}
+        filters={filters}
       />
     </div>
   );
@@ -120,18 +198,16 @@ export const ProcessProjectsPanel = ({
 const ProcessProjectsResults = ({
   instanceId,
   isAdmin,
-  phases,
-  status,
-  onStatusChange,
+  statuses,
+  filters,
 }: ProcessProjectsPanelProps & {
-  phases: ProjectPhaseStatus[];
-  status: ProjectPhaseStatus | null;
-  onStatusChange: (statusId: string | null) => void;
+  statuses: ProjectStatus[];
+  filters: ProcessProjectsFilters;
 }) => {
   const t = useTranslations('projects.processTab');
   const tList = useTranslations('projects.list');
-  const getStatusLabel = useProjectStatusLabel();
   const tCommon = useTranslations();
+  const { status, stewardProfileId, orderBy } = filters;
   const [
     { pages },
     { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError },
@@ -140,6 +216,8 @@ const ProcessProjectsResults = ({
       limit: PAGE_LIMIT.md,
       processInstanceIds: [instanceId],
       statuses: status ? [status.id] : undefined,
+      stewardProfileId: stewardProfileId ?? undefined,
+      orderBy,
     },
     { getNextPageParam: nextCursor },
   );
@@ -157,6 +235,8 @@ const ProcessProjectsResults = ({
 
   const projects = pages.flatMap((page) => page.items);
   const projectCount = processProjects?.processProjectCount;
+  const isFiltered = status !== null || stewardProfileId !== null;
+  const shownCount = pages[0]?.total ?? projects.length;
   let title = t('count', { count: projects.length });
 
   if (projectCount != null) {
@@ -165,26 +245,26 @@ const ProcessProjectsResults = ({
     title = t('countAtLeast', { count: projects.length });
   }
 
-  if (projects.length === 0) {
-    return status ? (
-      <ProjectsNoMatchEmptyState
-        statusLabel={getStatusLabel(status)}
-        onClearFilter={() => onStatusChange(null)}
-      />
-    ) : (
-      <ProcessProjectsEmptyState />
-    );
+  if (projects.length === 0 && !isFiltered) {
+    return <ProcessProjectsEmptyState />;
   }
 
   return (
     <div className="flex flex-col gap-4">
       <ProcessProjectsToolbar
+        instanceId={instanceId}
         title={title}
-        phases={phases}
-        status={status}
-        onStatusChange={onStatusChange}
+        shownCount={
+          isFiltered && shownCount !== projectCount ? shownCount : null
+        }
+        statuses={statuses}
+        filters={filters}
       />
-      <ProcessProjectsTable projects={projects} isAdmin={isAdmin} />
+      {projects.length === 0 ? (
+        <ProcessProjectsNoMatchEmptyState />
+      ) : (
+        <ProcessProjectsTable projects={projects} isAdmin={isAdmin} />
+      )}
       <div aria-live="polite">
         {isFetchNextPageError ? (
           <div className="flex items-center justify-center gap-3 py-4">
@@ -207,14 +287,16 @@ const ProcessProjectsResults = ({
 };
 
 /**
- * One filter per phase of the process, how many projects are on hold, and,
- * for an admin, the phases editor. The counts per phase and the overdue total
- * are not built yet.
+ * One filter per status of the process with how many projects have it, how
+ * many are on hold, and, for an admin, the phases editor. The overdue total
+ * is not built yet.
  */
 const ProcessProjectsRollup = ({
   instanceId,
   processName,
   phases,
+  statuses,
+  countsByStatus,
   status,
   onStatusChange,
   isAdmin,
@@ -222,7 +304,9 @@ const ProcessProjectsRollup = ({
   instanceId: string;
   processName: string;
   phases: ProjectPhaseStatus[];
-  status: ProjectPhaseStatus | null;
+  statuses: ProjectStatus[];
+  countsByStatus: Map<string, ProjectStatusCount>;
+  status: ProjectStatus | null;
   onStatusChange: (statusId: string | null) => void;
   isAdmin: boolean;
 }) => {
@@ -230,11 +314,10 @@ const ProcessProjectsRollup = ({
   const getStatusLabel = useProjectStatusLabel();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
-  const { data: processProjects } = trpc.projects.listByProposals.useQuery({
-    processInstanceId: instanceId,
-    proposalIds: [],
-  });
-  const onHoldCount = processProjects?.processOnHoldProjectCount ?? 0;
+  const onHoldCount = [...countsByStatus.values()].reduce(
+    (total, { onHoldProjectCount }) => total + onHoldProjectCount,
+    0,
+  );
 
   return (
     <div
@@ -242,19 +325,28 @@ const ProcessProjectsRollup = ({
       aria-label={t('rollupLabel')}
       className="flex flex-wrap items-center gap-x-3 gap-y-2"
     >
-      {phases.map((phase) => (
+      {statuses.map((rollupStatus) => (
         <Button
-          key={phase.id}
+          key={rollupStatus.id}
           variant="ghost"
           size="sm"
-          aria-pressed={status?.id === phase.id}
+          aria-pressed={status?.id === rollupStatus.id}
           className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
           onClick={() =>
-            onStatusChange(status?.id === phase.id ? null : phase.id)
+            onStatusChange(
+              status?.id === rollupStatus.id ? null : rollupStatus.id,
+            )
           }
         >
-          <StatusDot intent={PROJECT_STATUS_INTENTS[phase.kind]}>
-            <bdi>{getStatusLabel(phase)}</bdi>
+          <StatusDot intent={PROJECT_STATUS_INTENTS[rollupStatus.kind]}>
+            {t.rich('statusCount', {
+              count: countsByStatus.get(rollupStatus.id)?.projectCount ?? 0,
+              label: getStatusLabel(rollupStatus),
+              strong: (chunks) => (
+                <span className="font-strong text-foreground">{chunks}</span>
+              ),
+              status: (chunks) => <bdi>{chunks}</bdi>,
+            })}
           </StatusDot>
         </Button>
       ))}
@@ -298,48 +390,79 @@ const ProcessProjectsRollup = ({
 };
 
 const ProcessProjectsToolbar = ({
+  instanceId,
   title,
-  phases,
-  status,
-  onStatusChange,
+  shownCount,
+  statuses,
+  filters,
 }: {
+  instanceId: string;
   title: string;
-  phases: ProjectPhaseStatus[];
-  status: ProjectPhaseStatus | null;
-  onStatusChange: (statusId: string | null) => void;
+  /** How many projects the filters show. Null when they hide none. */
+  shownCount: number | null;
+  statuses: ProjectStatus[];
+  filters: ProcessProjectsFilters;
 }) => {
   const t = useTranslations('projects.processTab');
   const tList = useTranslations('projects.list');
   const getStatusLabel = useProjectStatusLabel();
   const showNotBuiltYet = useNotBuiltYet();
+  const { status, onStatusChange, orderBy, onOrderChange } = filters;
+  const sortItems = PROCESS_PROJECTS_ORDERS.map((order) => ({
+    value: order,
+    label: t(SORT_LABEL_KEYS[order]),
+  }));
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <Header2 className="text-title font-normal">{title}</Header2>
+      <div className="flex items-baseline gap-2">
+        <Header2 className="text-title font-normal">{title}</Header2>
+        <span aria-live="polite" className="text-muted-foreground">
+          {shownCount !== null ? t('shownCount', { count: shownCount }) : null}
+        </span>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <ProjectStatusFilter
           statuses={[
-            { id: ALL_STATUSES, label: tList('allStatusesOption') },
-            ...phases.map((phase) => ({
-              id: phase.id,
-              label: getStatusLabel(phase),
+            { id: ALL, label: tList('allStatusesOption') },
+            ...statuses.map((option) => ({
+              id: option.id,
+              label: getStatusLabel(option),
             })),
           ]}
-          value={status?.id ?? ALL_STATUSES}
+          value={status?.id ?? ALL}
           onChange={(statusId) =>
-            onStatusChange(statusId === ALL_STATUSES ? null : statusId)
+            onStatusChange(statusId === ALL ? null : statusId)
           }
         />
-        <NotBuiltYetSelect
-          label={t('stewardFilterLabel')}
-          valueLabel={t('allStewardsOption')}
-          onOpen={() => showNotBuiltYet('process_projects_steward_filter')}
+        <ProcessProjectsStewardFilter
+          instanceId={instanceId}
+          value={filters.stewardProfileId}
+          onChange={filters.onStewardChange}
         />
-        <NotBuiltYetSelect
-          label={t('sortLabel')}
-          valueLabel={t('sortNextUpdateOption')}
-          onOpen={() => showNotBuiltYet('process_projects_sort')}
-        />
+        <Select
+          items={sortItems}
+          value={orderBy}
+          onValueChange={(value) => {
+            const order = PROCESS_PROJECTS_ORDERS.find(
+              (option) => option === value,
+            );
+            if (order) {
+              onOrderChange(order);
+            }
+          }}
+        >
+          <SelectTrigger aria-label={t('sortLabel')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {sortItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <ToggleGroup
           value={['list']}
           onValueChange={(groupValue) => {
@@ -364,34 +487,63 @@ const ProcessProjectsToolbar = ({
   );
 };
 
-/** A filter whose options need data that is not built yet: opening it shows the toast. */
-const NotBuiltYetSelect = ({
-  label,
-  valueLabel,
-  onOpen,
+/**
+ * The organizations that steward a project of the process, A to Z. Scrolling
+ * to the end of the options loads the next page.
+ */
+const ProcessProjectsStewardFilter = ({
+  instanceId,
+  value,
+  onChange,
 }: {
-  label: string;
-  valueLabel: string;
-  onOpen: () => void;
-}) => (
-  <Select
-    items={[{ value: ALL_STATUSES, label: valueLabel }]}
-    value={ALL_STATUSES}
-    open={false}
-    onOpenChange={(open) => {
-      if (open) {
-        onOpen();
-      }
-    }}
-  >
-    <SelectTrigger aria-label={label}>
-      <SelectValue />
-    </SelectTrigger>
-    <SelectContent align="end">
-      <SelectItem value={ALL_STATUSES}>{valueLabel}</SelectItem>
-    </SelectContent>
-  </Select>
-);
+  instanceId: string;
+  value: string | null;
+  onChange: (stewardProfileId: string | null) => void;
+}) => {
+  const t = useTranslations('projects.processTab');
+  const [
+    { pages },
+    { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError },
+  ] = trpc.projects.listStewards.useSuspenseInfiniteQuery(
+    { limit: PAGE_LIMIT.lg, processInstanceIds: [instanceId] },
+    { getNextPageParam: nextCursor },
+  );
+  const { ref, shouldShowTrigger } = useInfiniteScroll(fetchNextPage, {
+    hasNextPage,
+    isFetchingNextPage,
+    enabled: !isFetchNextPageError,
+  });
+  const items = [
+    { value: ALL, label: t('allStewardsOption') },
+    ...pages
+      .flatMap((page) => page.items)
+      .map((steward) => ({ value: steward.id, label: steward.name })),
+  ];
+
+  return (
+    <Select
+      items={items}
+      value={value ?? ALL}
+      onValueChange={(stewardProfileId) => {
+        if (stewardProfileId) {
+          onChange(stewardProfileId === ALL ? null : stewardProfileId);
+        }
+      }}
+    >
+      <SelectTrigger aria-label={t('stewardFilterLabel')}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="end">
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            <bdi>{item.label}</bdi>
+          </SelectItem>
+        ))}
+        {shouldShowTrigger ? <div ref={ref} /> : null}
+      </SelectContent>
+    </Select>
+  );
+};
 
 const ProcessProjectsTable = ({
   projects,
@@ -626,6 +778,24 @@ const ProcessProjectsEmptyState = () => {
             tab: tDecisions('review.selectedProposalsHeading'),
           })}
         </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+};
+
+/** The filters hide every project of the process. */
+const ProcessProjectsNoMatchEmptyState = () => {
+  const t = useTranslations('projects.processTab');
+  const tList = useTranslations('projects.list');
+
+  return (
+    <Empty className="pt-8">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <LuFolder aria-hidden />
+        </EmptyMedia>
+        <EmptyTitle render={<h2 />}>{tList('noMatchTitle')}</EmptyTitle>
+        <EmptyDescription>{t('noMatchDescription')}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );

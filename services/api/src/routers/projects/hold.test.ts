@@ -268,7 +268,7 @@ describe.concurrent('put a project on hold and resume it', () => {
     ]);
   });
 
-  it('counts the projects of a process, and those on hold', async (context) => {
+  it('counts the projects of a process on hold', async (context) => {
     const { project, caller } = await createStartedProject(context);
     const decisions = new TestDecisionsDataManager(
       context.task.id,
@@ -288,11 +288,14 @@ describe.concurrent('put a project on hold and resume it', () => {
     await postWithStatus({ caller, project, status: 'on_hold' });
 
     expect(
-      await processAdmin.projects.listByProposals({
-        processInstanceId,
-        proposalIds: [],
+      await processAdmin.projects.getStatusCounts({
+        processInstanceIds: [processInstanceId],
       }),
-    ).toMatchObject({ processProjectCount: 1, processOnHoldProjectCount: 1 });
+    ).toEqual({
+      items: [
+        expect.objectContaining({ projectCount: 1, onHoldProjectCount: 1 }),
+      ],
+    });
   });
 });
 

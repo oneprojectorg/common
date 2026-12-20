@@ -431,6 +431,7 @@ export {
 } from './utils/storage';
 
 export {
+  ARCHIVED_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_HISTORY_EVENT_TYPES,
@@ -448,10 +449,12 @@ export {
   createProjectInputSchema,
   getProjectInputSchema,
   getProjectPhasesInputSchema,
+  getProjectStatusCountsInputSchema,
   isProjectStatusKind,
   listProjectFollowersInputSchema,
   listProjectHistoryInputSchema,
   listProjectStatusUpdatesInputSchema,
+  listProjectStewardsInputSchema,
   listProjectsByProposalsInputSchema,
   listProjectsInputSchema,
   projectPhaseStatusSchema,
@@ -467,6 +470,7 @@ export {
   type CreateProjectInput,
   type ListProjectsInput,
   type ProjectHistoryEventType,
+  type ProjectListOrder,
   type ProjectPhase,
   type ProjectPhaseKind,
   type ProjectPhaseStatus,

@@ -19,6 +19,8 @@ import {
   ARCHIVED_PROJECT_STATUS,
   DEFAULT_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
+  PROJECT_PHASES_MAX_COUNT,
+  PROJECT_PHASE_KINDS,
   type ProjectStatus,
   projectStatusSchema,
 } from './schemas';
@@ -64,6 +66,30 @@ export const currentProjectStatus = ({
       limit 1
     ) phase on true
   )`;
+
+/**
+ * The place of the project's status in its process's phase list, from 1, in
+ * SQL. A process without its own list has the default one. Archived, and an
+ * id outside the list, come after every phase.
+ */
+export const projectPhasePosition = ({
+  profileId,
+  processInstanceId,
+}: {
+  profileId: AnyColumn;
+  processInstanceId: AnyColumn;
+}): SQL<number> =>
+  sql<number>`coalesce((
+    select phase.position::int
+    from jsonb_array_elements(
+      coalesce(
+        nullif(${storedProjectPhases(processInstanceId)}, '[]'::jsonb),
+        ${JSON.stringify(PROJECT_PHASE_KINDS.map((id) => ({ id })))}::jsonb
+      )
+    ) with ordinality as phase(value, position)
+    where phase.value ->> 'id' = ${currentProjectStatus({ profileId, processInstanceId })} ->> 'id'
+    limit 1
+  ), ${PROJECT_PHASES_MAX_COUNT + 1})`;
 
 /** Parses the JSON that {@link currentProjectStatus} returns. */
 export const parseProjectStatus = (value: unknown): ProjectStatus =>

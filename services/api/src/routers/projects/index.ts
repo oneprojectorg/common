@@ -7,11 +7,13 @@ import { deleteProjectRouter } from './delete';
 import { getProjectRouter } from './get';
 import { getProjectPhasesRouter } from './getPhases';
 import { getProjectProposalPrefillRouter } from './getProposalPrefill';
+import { getProjectStatusCountsRouter } from './getStatusCounts';
 import { listProjectsRouter } from './list';
 import { listProjectsByProposalsRouter } from './listByProposals';
 import { listProjectFollowersRouter } from './listFollowers';
 import { listProjectHistoryRouter } from './listHistory';
 import { listProjectStatusUpdatesRouter } from './listStatusUpdates';
+import { listProjectStewardsRouter } from './listStewards';
 import { removeProjectStewardsRouter } from './removeStewards';
 import { restoreProjectRouter } from './restore';
 import { setProjectStatusRouter } from './setStatus';
@@ -25,6 +27,8 @@ export const projectsRouter = mergeRouters(
   getProjectProposalPrefillRouter,
   listProjectsRouter,
   listProjectsByProposalsRouter,
+  listProjectStewardsRouter,
+  getProjectStatusCountsRouter,
   updateProjectRouter,
   deleteProjectRouter,
   addProjectStewardsRouter,

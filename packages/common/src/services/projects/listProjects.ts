@@ -2,6 +2,7 @@ import {
   type AnyColumn,
   type SQL,
   and,
+  asc,
   count,
   db,
   desc,
@@ -20,6 +21,7 @@ import {
   posts,
   postsToProfiles,
   profileRelationships,
+  profiles,
   profileStewards,
   projects,
 } from '@op/db/schema';
@@ -37,10 +39,11 @@ import { type AccessUser, getCurrentProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
 import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 import { type Project, projectReadShape, toProject } from './projectRead';
-import { currentProjectStatus } from './projectStatus';
+import { currentProjectStatus, projectPhasePosition } from './projectStatus';
 import {
   type ListProjectsInput,
   PROJECT_LIST_ORDERS,
+  type ProjectFilters,
   type ProjectListOrder,
 } from './schemas';
 import { isLiveStewardLink } from './stewardLinks';
@@ -59,11 +62,11 @@ const projectCursorSchema = z.object({
 type ProjectCursor = z.infer<typeof projectCursorSchema>;
 
 /**
- * Projects newest first, by creation or by the newest update, optionally only
- * those of one or more stewards, those the caller follows, those with one of
- * some statuses or status kinds, or those of some decision processes the
- * caller may read. Each project lists its accepted stewards only, and the
- * filters count accepted links only. `total` counts every match, not the page.
+ * Projects in one of the list orders, optionally only those of one or more
+ * stewards, those the caller follows, those with one of some statuses or
+ * status kinds, or those of some decision processes the caller may read. Each
+ * project lists its accepted stewards only, and the filters count accepted
+ * links only. `total` counts every match, not the page.
  */
 export const listProjects = async ({
   user,
@@ -74,22 +77,12 @@ export const listProjects = async ({
 }: ListProjectsInput & { user: AccessUser }): Promise<
   Paginated<ListedProject> & { total: number }
 > => {
-  if (filters.processInstanceIds) {
-    await assertProcessInstancesReadAccess({
-      user,
-      processInstanceIds: filters.processInstanceIds,
-    });
-  }
-
+  const matchesFilters = await resolveProjectFilter({ user, filters });
   const decodedCursor = cursor
     ? decodeProjectCursor({ cursor, orderBy })
     : null;
-  // The profile the Follow button writes the relationship from.
-  const followerProfileId = filters.followedByCaller
-    ? await getCurrentProfileId(user.id)
-    : undefined;
-  const matchesFilters = (project: typeof projects) =>
-    projectFilterCondition({ project, user, followerProfileId, ...filters });
+  const { direction, type } = PROJECT_ORDERS[orderBy];
+  const sortDirection = direction === 'asc' ? asc : desc;
 
   const [rows, [countRow]] = await Promise.all([
     db.query.projects.findMany({
@@ -105,20 +98,26 @@ export const listProjects = async ({
         ...projectReadShape.extras,
         lastUpdatedAt: (table) =>
           projectLastUpdatedAt(table.profileId).as('last_updated_at'),
+        orderValue: (table) =>
+          sql<
+            string | null
+          >`(${projectOrderValue({ project: table, orderBy })})::text`.as(
+            'order_value',
+          ),
       },
       where: {
         // `table` is the aliased base table of the relational query.
         RAW: (table) =>
           and(
             decodedCursor
-              ? sql`(${projectOrderValue({ project: table, orderBy })}, ${table.id}) < (${decodedCursor.value}::timestamptz, ${decodedCursor.id}::uuid)`
+              ? sql`(${projectOrderValue({ project: table, orderBy })}, ${table.id}) ${sql.raw(direction === 'asc' ? '>' : '<')} (${decodedCursor.value}::${type}, ${decodedCursor.id}::uuid)`
               : undefined,
             matchesFilters(table),
           ) ?? sql`true`,
       },
       orderBy: (table) => [
-        desc(projectOrderValue({ project: table, orderBy })),
-        desc(table.id),
+        sortDirection(projectOrderValue({ project: table, orderBy })),
+        sortDirection(table.id),
       ],
       limit: limit + 1,
     }),
@@ -130,12 +129,11 @@ export const listProjects = async ({
 
   const items = rows.slice(0, limit);
   const lastItem = items.at(-1);
-  const lastValue = getProjectOrderValue({ row: lastItem, orderBy });
   const next =
-    rows.length > limit && lastItem && lastValue != null
+    rows.length > limit && lastItem && lastItem.orderValue != null
       ? encodeCursor<ProjectCursor>({
           orderBy,
-          value: lastValue,
+          value: lastItem.orderValue,
           id: lastItem.id,
         })
       : null;
@@ -148,6 +146,34 @@ export const listProjects = async ({
     next,
     total: countRow?.total ?? 0,
   };
+};
+
+/**
+ * Asserts the caller may read each decision process the filters name, and
+ * returns the condition of every filter, for the list, its total, its
+ * stewards and its status counts.
+ */
+export const resolveProjectFilter = async ({
+  user,
+  filters,
+}: {
+  user: AccessUser;
+  filters: ProjectFilters;
+}): Promise<(project: typeof projects) => SQL | undefined> => {
+  if (filters.processInstanceIds) {
+    await assertProcessInstancesReadAccess({
+      user,
+      processInstanceIds: filters.processInstanceIds,
+    });
+  }
+
+  // The profile the Follow button writes the relationship from.
+  const followerProfileId = filters.followedByCaller
+    ? await getCurrentProfileId(user.id)
+    : undefined;
+
+  return (project) =>
+    projectFilterCondition({ project, user, followerProfileId, ...filters });
 };
 
 /**
@@ -213,7 +239,7 @@ const projectFilterCondition = ({
   statuses,
   statusKinds,
   processInstanceIds,
-}: Omit<ListProjectsInput, 'cursor' | 'limit' | 'orderBy'> & {
+}: ProjectFilters & {
   project: typeof projects;
   user: AccessUser;
   followerProfileId?: string;
@@ -243,32 +269,38 @@ const projectFilterCondition = ({
       : undefined,
   );
 
-/** The value the list orders by, in SQL. */
+/** How each order sorts, and the SQL type of its cursor value. */
+const PROJECT_ORDERS: Record<
+  ProjectListOrder,
+  { direction: 'asc' | 'desc'; type: SQL }
+> = {
+  created: { direction: 'desc', type: sql.raw('timestamptz') },
+  lastUpdated: { direction: 'desc', type: sql.raw('timestamptz') },
+  status: { direction: 'asc', type: sql.raw('int') },
+  name: { direction: 'asc', type: sql.raw('text') },
+};
+
+/** The value the list orders by, in SQL. The id breaks a tie. */
 const projectOrderValue = ({
   project,
   orderBy,
 }: {
   project: typeof projects;
   orderBy: ProjectListOrder;
-}): SQL | AnyColumn =>
-  orderBy === 'lastUpdated'
-    ? sql`coalesce(${projectLastUpdatedAt(project.profileId)}, ${project.createdAt})`
-    : project.createdAt;
-
-/** The same value as `projectOrderValue`, read from a listed row. */
-const getProjectOrderValue = ({
-  row,
-  orderBy,
-}: {
-  row?: { createdAt: string | null; lastUpdatedAt: string | null };
-  orderBy: ProjectListOrder;
-}): string | null => {
-  if (!row) {
-    return null;
+}): SQL | AnyColumn => {
+  switch (orderBy) {
+    case 'lastUpdated':
+      return sql`coalesce(${projectLastUpdatedAt(project.profileId)}, ${project.createdAt})`;
+    case 'status':
+      return projectPhasePosition({
+        profileId: project.profileId,
+        processInstanceId: project.processInstanceId,
+      });
+    case 'name':
+      return sql`lower((select ${profiles.name} from ${profiles} where ${profiles.id} = ${project.profileId}))`;
+    case 'created':
+      return project.createdAt;
   }
-  return orderBy === 'lastUpdated'
-    ? (row.lastUpdatedAt ?? row.createdAt)
-    : row.createdAt;
 };
 
 const isStewardedBy = ({

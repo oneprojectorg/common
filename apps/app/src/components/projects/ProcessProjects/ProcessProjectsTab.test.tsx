@@ -55,6 +55,20 @@ vi.mock('@op/api/client', () => ({
           },
         ],
       },
+      getStatusCounts: {
+        useSuspenseQuery: () => [{ items: [] }],
+      },
+      listStewards: {
+        useSuspenseInfiniteQuery: () => [
+          { pages: [{ items: [], next: null }] },
+          {
+            fetchNextPage: vi.fn(),
+            hasNextPage: false,
+            isFetchingNextPage: false,
+            isFetchNextPageError: false,
+          },
+        ],
+      },
       listByProposals: {
         useQuery: (input: object, options?: { enabled: boolean }) => {
           countInput(input);

@@ -1,4 +1,4 @@
-import { count, db, eq, sql } from '@op/db/client';
+import { count, db, eq } from '@op/db/client';
 import { projects } from '@op/db/schema';
 import { permission } from 'access-zones';
 
@@ -9,7 +9,6 @@ import {
   type ProposalProject,
   getProposalProjects,
 } from './projectProposalLinks';
-import { projectIsOnHold } from './projectStatus';
 import type { ListProjectsByProposalsInput } from './schemas';
 
 /**
@@ -28,7 +27,6 @@ export const listProjectsByProposals = async ({
   items: ProposalProject[];
   canCreateProjects: boolean;
   processProjectCount: number;
-  processOnHoldProjectCount: number;
 }> => {
   const { processInstanceId, proposalIds } = data;
 
@@ -48,33 +46,24 @@ export const listProjectsByProposals = async ({
     orgFallbackPermissions: { decisions: permission.READ },
   });
 
-  const [items, canCreateProjects, projectCounts] = await Promise.all([
+  const [items, canCreateProjects, processProjectCount] = await Promise.all([
     getProposalProjects({ processInstanceId, proposalIds }),
     canCreateProjectsFromProposals({ user, processInstanceId }),
-    getProcessProjectCounts({ processInstanceId }),
+    getProcessProjectCount({ processInstanceId }),
   ]);
 
-  return { items, canCreateProjects, ...projectCounts };
+  return { items, canCreateProjects, processProjectCount };
 };
 
-const getProcessProjectCounts = async ({
+const getProcessProjectCount = async ({
   processInstanceId,
 }: {
   processInstanceId: string;
-}): Promise<{
-  processProjectCount: number;
-  processOnHoldProjectCount: number;
-}> => {
+}): Promise<number> => {
   const [row] = await db
-    .select({
-      processProjectCount: count(),
-      processOnHoldProjectCount: sql<number>`(count(*) filter (where ${projectIsOnHold(projects.profileId)}))::int`,
-    })
+    .select({ processProjectCount: count() })
     .from(projects)
     .where(eq(projects.processInstanceId, processInstanceId));
 
-  return {
-    processProjectCount: row?.processProjectCount ?? 0,
-    processOnHoldProjectCount: row?.processOnHoldProjectCount ?? 0,
-  };
+  return row?.processProjectCount ?? 0;
 };

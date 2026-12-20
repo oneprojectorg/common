@@ -266,18 +266,22 @@ export const projectStewardsInputSchema = z.object({
 
 export type ProjectStewardsInput = z.infer<typeof projectStewardsInputSchema>;
 
-/** Filters (process, organization, status) are added as optional fields. */
 /**
- * Orders of the Projects list, newest first: by creation, or by the newest
- * update (creation for a project with none).
+ * Orders of the Projects list: newest first by creation, or by the newest
+ * update (creation for a project with none); by phase in the order of the
+ * project's process, archived last; or by name, A to Z.
  */
-export const PROJECT_LIST_ORDERS = ['created', 'lastUpdated'] as const;
+export const PROJECT_LIST_ORDERS = [
+  'created',
+  'lastUpdated',
+  'status',
+  'name',
+] as const;
 
 export type ProjectListOrder = (typeof PROJECT_LIST_ORDERS)[number];
 
-export const listProjectsInputSchema = paginationInput('md').extend({
-  /** The order of the list. Omit for `created`. A cursor holds its order. */
-  orderBy: z.enum(PROJECT_LIST_ORDERS).optional(),
+/** The filters of the Projects list, which its stewards and status counts take too. */
+const projectFiltersSchema = z.object({
   /** Only projects that this profile stewards. Omit for every steward. */
   stewardProfileId: z.uuid().optional(),
   /** Only projects that an organization of the caller stewards. */
@@ -304,7 +308,28 @@ export const listProjectsInputSchema = paginationInput('md').extend({
     .optional(),
 });
 
+export type ProjectFilters = z.infer<typeof projectFiltersSchema>;
+
+export const listProjectsInputSchema = paginationInput('md')
+  .extend({
+    /** The order of the list. Omit for `created`. A cursor holds its order. */
+    orderBy: z.enum(PROJECT_LIST_ORDERS).optional(),
+  })
+  .extend(projectFiltersSchema.shape);
+
 export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;
+
+/** The steward profiles of the projects that match the filters, A to Z. */
+export const listProjectStewardsInputSchema = paginationInput('lg').extend(
+  projectFiltersSchema.shape,
+);
+
+export type ListProjectStewardsInput = z.infer<
+  typeof listProjectStewardsInputSchema
+>;
+
+/** How many projects that match the filters have each status. */
+export const getProjectStatusCountsInputSchema = projectFiltersSchema;
 
 export const setProjectStatusInputSchema = z.object({
   projectId: z.uuid(),
