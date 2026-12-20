@@ -19,6 +19,7 @@ import type { CreateProjectInput } from '../../src/services/projects/schemas';
 import { projectFallbackPlaceId } from '../../src/services/projects/utils';
 import { TestOrganizationDataManager } from './TestOrganizationDataManager';
 import { TestProfileUserDataManager } from './TestProfileUserDataManager';
+import { deleteOutboxRowsForProfiles } from './outboxCleanup';
 
 /** An organization that can steward projects, with one Admin and one Member. */
 export type StewardOrganization = {
@@ -298,6 +299,7 @@ export class TestProjectsDataManager {
         await db
           .delete(profiles)
           .where(inArray(profiles.id, this.projectProfileIds));
+        await deleteOutboxRowsForProfiles(this.projectProfileIds);
       }
     }
   }
