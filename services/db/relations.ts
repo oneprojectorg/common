@@ -393,9 +393,11 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.projects.processInstanceId,
       to: r.processInstances.id,
     }),
+    // A removed link stays as history only, so it is not a steward.
     stewards: r.many.profileStewards({
       from: r.projects.profileId,
       to: r.profileStewards.profileId,
+      where: { deletedAt: { isNull: true } },
     }),
     createdByProfile: r.one.profiles({
       from: r.projects.createdByProfileId,

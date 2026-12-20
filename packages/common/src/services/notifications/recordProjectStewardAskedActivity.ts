@@ -4,6 +4,7 @@ import { Events } from '@op/events';
 import { z } from 'zod';
 
 import { listOrganizationProfileRecipients } from '../email/recipients';
+import { liveStewardLinkFilter } from '../projects/stewardLinks';
 import { defineVerb } from './verbs/types';
 import type { ProjectStewardAskedSnapshot } from './views';
 
@@ -33,7 +34,11 @@ export const getProjectStewardAskedContext = async ({
 }: ProjectStewardAskedPayload): Promise<ProjectStewardAskedContext | null> => {
   const [link, asker] = await Promise.all([
     db.query.profileStewards.findFirst({
-      where: { profileId: projectProfileId, stewardProfileId },
+      where: {
+        profileId: projectProfileId,
+        stewardProfileId,
+        ...liveStewardLinkFilter,
+      },
       columns: { acceptedAt: true },
       with: {
         profile: { columns: { type: true, name: true, slug: true } },

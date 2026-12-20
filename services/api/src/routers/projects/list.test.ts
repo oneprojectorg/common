@@ -136,6 +136,38 @@ describe('projects.list', () => {
     ]);
   });
 
+  it('ignores a removed steward in the steward filters and the listed stewards', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const removed = await testData.addSteward({ project });
+    const stewardCaller = await createAuthenticatedCaller(
+      steward.admin.email ?? '',
+    );
+    await stewardCaller.projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [removed.profileId],
+    });
+    const removedCaller = await createAuthenticatedCaller(
+      removed.member.email ?? '',
+    );
+
+    const [byRemoved, byRemovedCallerOrganizations, bySteward] =
+      await Promise.all([
+        removedCaller.projects.list({ stewardProfileId: removed.profileId }),
+        removedCaller.projects.list({ stewardedByCallerOrganizations: true }),
+        stewardCaller.projects.list({ stewardProfileId: steward.profileId }),
+      ]);
+
+    expect(byRemoved).toEqual({ items: [], next: null });
+    expect(byRemovedCallerOrganizations).toEqual({ items: [], next: null });
+    expect(
+      bySteward.items.map(({ stewards }) => stewards.map(({ id }) => id)),
+    ).toEqual([[steward.profileId]]);
+  });
+
   it('filters by one or several statuses, counts a project with no status row as not started, and pages under the filter', async ({
     task,
     onTestFinished,

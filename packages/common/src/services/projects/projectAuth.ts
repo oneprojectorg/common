@@ -12,6 +12,7 @@ import {
   getOrgAccessUser,
   getProfileAccessRoles,
 } from '../access';
+import { liveStewardLinkFilter } from './stewardLinks';
 
 type ProjectIds = {
   id: string;
@@ -261,7 +262,11 @@ const getAcceptedStewardOrganizations = async ({
   profileId: string;
 }): Promise<StewardOrganization[]> => {
   const stewards = await db.query.profileStewards.findMany({
-    where: { profileId, acceptedAt: { isNotNull: true } },
+    where: {
+      profileId,
+      acceptedAt: { isNotNull: true },
+      ...liveStewardLinkFilter,
+    },
     columns: {},
     with: {
       stewardProfile: {

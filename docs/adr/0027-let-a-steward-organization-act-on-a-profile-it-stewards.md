@@ -34,6 +34,12 @@ the members of another. The table has no role column.
 - A project Admin removes any link. A person with `profile: CREATE` in the
   steward organization removes that organization's link: this declines a
   pending link or leaves. A project keeps at least one accepted steward.
+- A removal sets `deleted_at` and `deleted_by_profile_id` and keeps the row,
+  so the project's History still shows who asked, joined and left. A removed
+  link grants nothing, and only the History reads it. At most one live link
+  joins a profile to a steward (a unique index where `deleted_at` is null), so
+  an organization can be asked again after a removal: the new ask is a new
+  row. Deleting the project or the organization still deletes its rows.
 - Today the steward is always an organization's profile, and only projects
   have steward rows.
 - A caller's effective roles on a stewarded profile are the union of:
@@ -48,10 +54,11 @@ the members of another. The table has no role column.
   per-profile override row (0021).
 - The creator of a project gets no `profile_users` row. Creating a project
   needs `profile: CREATE` in the steward organization.
-- `projects.created_by_profile_id`, `profile_stewards.created_by_profile_id`
-  and `profile_stewards.accepted_by_profile_id` record the acting profile of
-  the person who created the project, added or asked the link, and accepted
-  it. They are facts for the record: they grant nothing, and no access check
+- `projects.created_by_profile_id`, `profile_stewards.created_by_profile_id`,
+  `profile_stewards.accepted_by_profile_id` and
+  `profile_stewards.deleted_by_profile_id` record the acting profile of the
+  person who created the project, added or asked the link, accepted it, and
+  removed it. They are facts for the record: they grant nothing, and no access check
   reads them.
 
 Relation to 0021: the decision fallback through `owner_profile_id` is the

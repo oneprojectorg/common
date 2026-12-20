@@ -2,7 +2,8 @@ import {
   TestOrganizationDataManager,
   TestProjectsDataManager,
 } from '@op/common/testing';
-import { db } from '@op/db/client';
+import { and, db, eq } from '@op/db/client';
+import { profileStewards } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { describe, expect, it } from 'vitest';
 
@@ -53,6 +54,39 @@ describe.concurrent('organization.deleteOrganization', () => {
       cause: { statusCode: 409, details: { soleStewardProjectCount: 2 } },
     });
     expect(await profileExists(steward.profileId)).toBe(true);
+  });
+
+  it('counts a removed co-steward as no steward, and deletes an organization whose only link is a removed one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const removed = await testData.addSteward({ project });
+    await db
+      .update(profileStewards)
+      .set({ deletedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(profileStewards.profileId, project.profileId),
+          eq(profileStewards.stewardProfileId, removed.profileId),
+        ),
+      );
+
+    await expect(
+      (await callerFor(steward.admin)).deleteOrganization({
+        organizationProfileId: steward.profileId,
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 409, details: { soleStewardProjectCount: 1 } },
+    });
+
+    await (
+      await callerFor(removed.admin)
+    ).deleteOrganization({
+      organizationProfileId: removed.profileId,
+    });
+    expect(await profileExists(removed.profileId)).toBe(false);
   });
 
   it('deletes a steward when each of its projects has another accepted steward', async ({

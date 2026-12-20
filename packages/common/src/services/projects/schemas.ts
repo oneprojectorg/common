@@ -331,6 +331,7 @@ export const PROJECT_HISTORY_EVENT_TYPES = [
   'created',
   'steward_added',
   'steward_joined',
+  'steward_removed',
   'status_changed',
   'archived',
   'restored',

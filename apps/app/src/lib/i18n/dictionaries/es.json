@@ -2867,6 +2867,7 @@
       "historyFromScratchDetail": "{date} · No viene de un proceso de decisión",
       "historyStewardAsked": "Se pidió a <profile>{name}</profile> que gestione este proyecto",
       "historyStewardJoined": "<profile>{name}</profile> se unió como gestora",
+      "historyStewardRemoved": "<profile>{name}</profile> ya no es gestora",
       "historyStatusChanged": "<profile>{name}</profile> pasó esto a <status></status>",
       "historyStatusChangedNoActor": "Pasó a <status></status>",
       "historyArchived": "<profile>{name}</profile> archivó este proyecto",

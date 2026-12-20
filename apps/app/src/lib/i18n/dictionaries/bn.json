@@ -2867,6 +2867,7 @@
       "historyFromScratchDetail": "{date} · কোনো সিদ্ধান্ত প্রক্রিয়া থেকে নয়",
       "historyStewardAsked": "<profile>{name}</profile>-কে এই প্রকল্পের তত্ত্বাবধান করতে বলা হয়েছে",
       "historyStewardJoined": "<profile>{name}</profile> তত্ত্বাবধায়ক হিসেবে যোগ দিয়েছে",
+      "historyStewardRemoved": "<profile>{name}</profile> আর তত্ত্বাবধায়ক নয়",
       "historyStatusChanged": "<profile>{name}</profile> এটিকে <status></status>-এ নিয়েছে",
       "historyStatusChangedNoActor": "<status></status>-এ নেওয়া হয়েছে",
       "historyArchived": "<profile>{name}</profile> এই প্রকল্পটি আর্কাইভ করেছে",

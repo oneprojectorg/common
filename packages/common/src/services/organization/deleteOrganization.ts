@@ -17,6 +17,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { ConflictError, NotFoundError } from '../../utils';
 import { getOrgAccessUser, orgUserCacheKey } from '../access';
 import { assertOrgAccess } from '../assert';
+import { isLiveStewardLink } from '../projects/stewardLinks';
 
 export async function deleteOrganization({
   organizationProfileId,
@@ -100,6 +101,7 @@ const countSoleStewardProjects = async ({
         eq(otherLink.profileId, projects.profileId),
         ne(otherLink.stewardProfileId, stewardProfileId),
         isNotNull(otherLink.acceptedAt),
+        isLiveStewardLink(otherLink),
       ),
     );
 
@@ -112,6 +114,7 @@ const countSoleStewardProjects = async ({
         eq(profileStewards.profileId, projects.profileId),
         eq(profileStewards.stewardProfileId, stewardProfileId),
         isNotNull(profileStewards.acceptedAt),
+        isLiveStewardLink(profileStewards),
       ),
     )
     .where(notExists(otherSteward));

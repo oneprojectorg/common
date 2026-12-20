@@ -63,9 +63,10 @@ type ProjectHistoryCursor = { value: string; id: string };
 
 /**
  * What happened to the project, newest first: its creation, each steward ask
- * and acceptance after it, and each status change. Every caller that the procedure
- * tier admits may read it, as `getProject`; an ask that is not accepted yet
- * shows only to project Admins, who are the ones that see pending stewards.
+ * and acceptance after it, each removal of an accepted steward, and each
+ * status change. Every caller that the procedure tier admits may read it, as
+ * `getProject`; an ask that is not accepted shows only to project Admins, who
+ * are the ones that see pending stewards. A removed link keeps its rows.
  */
 export const listProjectHistory = async ({
   user,
@@ -246,6 +247,28 @@ const getProjectHistoryEvents = ({
       ),
     );
 
+  // A declined or withdrawn ask was never a steward, so it has no row.
+  const stewardRemoved = db
+    .select(
+      eventColumns({
+        key: sql`'steward_removed:' || ${profileStewards.id}`,
+        type: sql`'steward_removed'::text`,
+        occurredAt: sql`${profileStewards.deletedAt}`,
+        profileId: sql`${profileStewards.stewardProfileId}`,
+        stewardProfileIds: sql`null`,
+        status: sql`null::text`,
+        note: sql`null::text`,
+      }),
+    )
+    .from(profileStewards)
+    .where(
+      and(
+        eq(profileStewards.profileId, profileId),
+        isNotNull(profileStewards.acceptedAt),
+        isNotNull(profileStewards.deletedAt),
+      ),
+    );
+
   const statusRow = profileStatusUpdates;
   const earlierRow = alias(profileStatusUpdates, 'earlier_status_row');
   const previousStatus = db
@@ -291,9 +314,13 @@ const getProjectHistoryEvents = ({
       and(eq(statusRow.profileId, profileId), isNotNull(statusRow.createdAt)),
     );
 
-  return unionAll(created, stewardAsked, stewardJoined, statusChanges).as(
-    'project_history',
-  );
+  return unionAll(
+    created,
+    stewardAsked,
+    stewardJoined,
+    stewardRemoved,
+    statusChanges,
+  ).as('project_history');
 };
 
 const eventColumns = ({

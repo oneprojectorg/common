@@ -1,13 +1,15 @@
-import { and, db, eq, inArray } from '@op/db/client';
+import { and, db, eq, inArray, sql } from '@op/db/client';
 import { profileStewards } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
+import { getCurrentProfileId } from '../access';
 import { lockProject } from './lockProject';
 import { canActForStewardOrganization, getProjectAccess } from './projectAuth';
 import { type ProjectSteward, getProjectStewards } from './projectRead';
 import type { ProjectStewardsInput } from './schemas';
+import { isLiveStewardLink, liveStewardLinkFilter } from './stewardLinks';
 
 type RemovedProjectStewards = {
   id: string;
@@ -20,7 +22,8 @@ type RemovedProjectStewards = {
  * Removes steward links, accepted or pending. A project Admin removes any
  * link. A person who may act for an organization removes its link, which
  * declines the ask or leaves the project. If one link is refused, nothing is
- * removed. A project keeps at least one accepted steward.
+ * removed. A project keeps at least one accepted steward. A removed link
+ * stays as history and grants nothing (ADR 0027).
  */
 export const removeProjectStewards = async ({
   user,
@@ -29,7 +32,10 @@ export const removeProjectStewards = async ({
 }: ProjectStewardsInput & { user: User }): Promise<RemovedProjectStewards> => {
   const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
 
-  const { project, roles } = await getProjectAccess({ user, projectId });
+  const [{ project, roles }, actorProfileId] = await Promise.all([
+    getProjectAccess({ user, projectId }),
+    getCurrentProfileId(user.id),
+  ]);
 
   if (!checkPermission({ profile: permission.ADMIN }, roles)) {
     await assertActsForEachOrganization({
@@ -42,7 +48,7 @@ export const removeProjectStewards = async ({
     await lockProject({ tx, projectId });
 
     const links = await tx.query.profileStewards.findMany({
-      where: { profileId: project.profileId },
+      where: { profileId: project.profileId, ...liveStewardLinkFilter },
       columns: { stewardProfileId: true, acceptedAt: true },
     });
     const linkedProfileIds = new Set(
@@ -69,11 +75,13 @@ export const removeProjectStewards = async ({
     }
 
     await tx
-      .delete(profileStewards)
+      .update(profileStewards)
+      .set({ deletedAt: sql`now()`, deletedByProfileId: actorProfileId })
       .where(
         and(
           eq(profileStewards.profileId, project.profileId),
           inArray(profileStewards.stewardProfileId, uniqueStewardProfileIds),
+          isLiveStewardLink(profileStewards),
         ),
       );
 

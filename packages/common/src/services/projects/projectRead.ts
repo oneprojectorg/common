@@ -7,6 +7,7 @@ import {
   projectStatusUpdatedAt,
 } from './projectStatus';
 import type { ProjectStatus } from './schemas';
+import { liveStewardLinkFilter } from './stewardLinks';
 
 type ProjectLocation = {
   placeId: string;
@@ -163,7 +164,7 @@ export const toProject = (row: ProjectRow): Project => {
   };
 };
 
-/** Reads every steward link of a project, accepted first, then pending. */
+/** Reads every live steward link of a project, accepted first, then pending. */
 export const getProjectStewards = async ({
   db,
   profileId,
@@ -173,7 +174,7 @@ export const getProjectStewards = async ({
 }): Promise<ProjectSteward[]> => {
   const rows = await db.query.profileStewards.findMany({
     ...projectStewardShape,
-    where: { profileId },
+    where: { profileId, ...liveStewardLinkFilter },
   });
 
   return rows.map(toProjectSteward);

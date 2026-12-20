@@ -234,6 +234,8 @@ const ProjectHistoryTitle = ({
       return t.rich('historyStewardAsked', { name, profile: profileLink });
     case 'steward_joined':
       return t.rich('historyStewardJoined', { name, profile: profileLink });
+    case 'steward_removed':
+      return t.rich('historyStewardRemoved', { name, profile: profileLink });
     case 'status_changed': {
       if (!status) {
         return null;
@@ -352,6 +354,7 @@ const getProjectHistoryRowContent = ({
       };
     case 'steward_added':
     case 'steward_joined':
+    case 'steward_removed':
       return event.profile
         ? {
             icon: <LuBuilding2 aria-hidden className={iconClassName} />,

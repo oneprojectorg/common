@@ -2867,6 +2867,7 @@
       "historyFromScratchDetail": "{date} · Nem döntési folyamatból származik",
       "historyStewardAsked": "<profile>{name}</profile> felkérést kapott a projekt gondozására",
       "historyStewardJoined": "<profile>{name}</profile> gondozóként csatlakozott",
+      "historyStewardRemoved": "<profile>{name}</profile> már nem gondozó",
       "historyStatusChanged": "<profile>{name}</profile> áthelyezte ide: <status></status>",
       "historyStatusChangedNoActor": "Áthelyezve ide: <status></status>",
       "historyArchived": "<profile>{name}</profile> archiválta a projektet",

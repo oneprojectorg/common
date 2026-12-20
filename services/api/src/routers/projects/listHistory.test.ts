@@ -302,6 +302,65 @@ describe.concurrent('projects.listHistory', () => {
     ).toEqual([stillPending.profileId, acceptedLater.profileId].sort());
   });
 
+  it('keeps the ask and join of a removed steward and adds its removal, but adds none for a declined ask', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const [removed, declined] = await Promise.all([
+      testData.createStewardOrganization(),
+      testData.createStewardOrganization(),
+    ]);
+    const stewardCaller = await callerFor(steward.admin);
+    await stewardCaller.projects.addStewards({
+      projectId: project.id,
+      stewardProfileIds: [removed.profileId, declined.profileId],
+    });
+    await (
+      await callerFor(removed.admin)
+    ).projects.acceptStewardships({
+      projectId: project.id,
+      stewardProfileIds: [removed.profileId],
+    });
+    await (
+      await callerFor(declined.admin)
+    ).projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [declined.profileId],
+    });
+    await stewardCaller.projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [removed.profileId],
+    });
+
+    const eventsFor = async (user: User) => {
+      const caller = await callerFor(user);
+      const { items } = await caller.projects.listHistory({
+        projectId: project.id,
+        limit: 100,
+      });
+      return items.map(({ type, profile }) => ({
+        type,
+        profileId: profile?.id,
+      }));
+    };
+
+    expect(await eventsFor(steward.admin)).toEqual([
+      { type: 'steward_removed', profileId: removed.profileId },
+      { type: 'steward_joined', profileId: removed.profileId },
+      expect.objectContaining({ type: 'steward_added' }),
+      expect.objectContaining({ type: 'steward_added' }),
+      expect.objectContaining({ type: 'created' }),
+    ]);
+    expect(await eventsFor(await testData.createUser())).toEqual([
+      { type: 'steward_removed', profileId: removed.profileId },
+      { type: 'steward_joined', profileId: removed.profileId },
+      { type: 'steward_added', profileId: removed.profileId },
+      expect.objectContaining({ type: 'created' }),
+    ]);
+  });
+
   it('shows an ask that is not accepted yet to project Admins only', async ({
     task,
     onTestFinished,
@@ -400,7 +459,7 @@ describe.concurrent('projects.listHistory', () => {
     expect(await createdBy()).toBeNull();
   });
 
-  it('names the stewards linked and accepted at creation on the created event, until they are removed', async ({
+  it('names the stewards linked and accepted at creation on the created event, removed ones too, until their rows are gone', async ({
     task,
     onTestFinished,
   }) => {
@@ -435,7 +494,8 @@ describe.concurrent('projects.listHistory', () => {
       });
       return items.find(({ type }) => type === 'created');
     };
-    const removeLink = (stewardProfileId: string) =>
+    // A deleted organization takes its links with it.
+    const deleteLink = (stewardProfileId: string) =>
       db
         .delete(profileStewards)
         .where(
@@ -455,12 +515,25 @@ describe.concurrent('projects.listHistory', () => {
       type: 'org',
     });
 
-    await removeLink(steward.profileId);
+    await db
+      .update(profileStewards)
+      .set({ deletedAt: minutesAfter(start, 2) })
+      .where(
+        and(
+          eq(profileStewards.profileId, project.profileId),
+          eq(profileStewards.stewardProfileId, coCreator.profileId),
+        ),
+      );
+    expect((await createdEvent())?.stewards.map(({ id }) => id).sort()).toEqual(
+      [steward.profileId, coCreator.profileId].sort(),
+    );
+
+    await deleteLink(steward.profileId);
     expect((await createdEvent())?.stewards.map(({ id }) => id)).toEqual([
       coCreator.profileId,
     ]);
 
-    await removeLink(coCreator.profileId);
+    await deleteLink(coCreator.profileId);
     const withoutStewards = await createdEvent();
     expect(withoutStewards?.stewards).toEqual([]);
     expect(withoutStewards?.profile?.id).toBe(

@@ -2867,6 +2867,7 @@
       "historyFromScratchDetail": "{date} · Kama iman hannaan go'aan",
       "historyStewardAsked": "<profile>{name}</profile> waxaa la weydiiyay inay maamusho mashruucan",
       "historyStewardJoined": "<profile>{name}</profile> waxay ku biirtay maamule ahaan",
+      "historyStewardRemoved": "<profile>{name}</profile> mar dambe maaha maamule",
       "historyStatusChanged": "<profile>{name}</profile> u wareejiyay <status></status>",
       "historyStatusChangedNoActor": "Loo wareejiyay <status></status>",
       "historyArchived": "<profile>{name}</profile> kaydisay mashruucan",

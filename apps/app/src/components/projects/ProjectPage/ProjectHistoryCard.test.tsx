@@ -182,6 +182,25 @@ describe('ProjectHistoryCard', () => {
     ).toBe('/org/tree-builders');
   });
 
+  it('says a removed steward is no longer one, with its name isolated in a link', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'steward_removed', profile: organization }),
+        event({ type: 'steward_removed' }),
+      ],
+    });
+
+    expect(rows).toHaveLength(1);
+    const row = rowAt(rows, 0);
+    expect(row.querySelector('p')?.textContent).toBe(
+      'Tree Builders is no longer a steward',
+    );
+    const link = within(row).getByRole('link', { name: 'Tree Builders' });
+    expect(link.getAttribute('href')).toBe('/org/tree-builders');
+    expect(link.querySelector('bdi')?.textContent).toBe('Tree Builders');
+    expect(row.textContent).toContain('Mar 4');
+  });
+
   it('words a status event whose profile is gone without an actor', async () => {
     const rows = await renderCard({
       events: [

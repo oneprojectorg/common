@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   index,
   pgTable,
@@ -12,6 +13,7 @@ import { profiles } from './profiles.sql';
 /**
  * A steward link: once accepted, the members of `stewardProfileId` act on
  * `profileId` with the roles they hold there. A pending link grants nothing.
+ * A removed link (`deletedAt` set) grants nothing and stays as history.
  */
 export const profileStewards = pgTable(
   'profile_stewards',
@@ -50,14 +52,25 @@ export const profileStewards = pgTable(
       () => profiles.id,
       { onDelete: 'set null' },
     ),
+    /**
+     * The acting profile of the person who removed the link. A record only.
+     * Null while the link is live, or when that profile is gone.
+     */
+    deletedByProfileId: uuid('deleted_by_profile_id').references(
+      () => profiles.id,
+      { onDelete: 'set null' },
+    ),
     ...timestamps,
   },
   (table) => [
     ...serviceRolePolicies,
-    uniqueIndex().on(table.profileId, table.stewardProfileId),
+    uniqueIndex('profile_stewards_live_unique')
+      .on(table.profileId, table.stewardProfileId)
+      .where(sql`${table.deletedAt} IS NULL`),
     index().on(table.stewardProfileId),
     index().on(table.createdByProfileId),
     index().on(table.acceptedByProfileId),
+    index().on(table.deletedByProfileId),
   ],
 );
 

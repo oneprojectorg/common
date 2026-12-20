@@ -11,6 +11,7 @@ import {
 } from './projectAuth';
 import { type ProjectSteward, getProjectStewards } from './projectRead';
 import type { ProjectStewardsInput } from './schemas';
+import { isLiveStewardLink, liveStewardLinkFilter } from './stewardLinks';
 
 type AcceptedProjectStewardships = {
   id: string;
@@ -64,6 +65,7 @@ export const acceptProjectStewardships = async ({
       where: {
         profileId: project.profileId,
         stewardProfileId: { in: uniqueStewardProfileIds },
+        ...liveStewardLinkFilter,
       },
       columns: { stewardProfileId: true },
     });
@@ -86,6 +88,7 @@ export const acceptProjectStewardships = async ({
           eq(profileStewards.profileId, project.profileId),
           inArray(profileStewards.stewardProfileId, uniqueStewardProfileIds),
           isNull(profileStewards.acceptedAt),
+          isLiveStewardLink(profileStewards),
         ),
       )
       .returning({ stewardProfileId: profileStewards.stewardProfileId });

@@ -151,6 +151,112 @@ describe.concurrent('projects.removeStewards', () => {
     expect(result.stewards.map(({ id }) => id)).toEqual([steward.profileId]);
   });
 
+  it('keeps a removed link as a record that grants nothing, and lets the organization be asked again', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const accepted = await testData.addSteward({ project });
+    const caller = await callerFor(steward.admin);
+
+    await caller.projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [accepted.profileId],
+    });
+
+    const removedCaller = await callerFor(accepted.admin);
+    await expect(
+      removedCaller.projects.update({ projectId: project.id, name: 'x' }),
+    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    const [removedLink] = await db.query.profileStewards.findMany({
+      where: {
+        profileId: project.profileId,
+        stewardProfileId: accepted.profileId,
+      },
+      columns: { deletedAt: true, deletedByProfileId: true },
+    });
+    expect(removedLink?.deletedAt).not.toBeNull();
+    expect(removedLink?.deletedByProfileId).toEqual(expect.any(String));
+
+    const added = await caller.projects.addStewards({
+      projectId: project.id,
+      stewardProfileIds: [accepted.profileId],
+    });
+
+    expect(
+      added.stewards.map(({ id, acceptedAt }) => [id, acceptedAt]),
+    ).toEqual([
+      [steward.profileId, expect.any(String)],
+      [accepted.profileId, null],
+    ]);
+    expect(
+      await db.query.profileStewards.findMany({
+        where: {
+          profileId: project.profileId,
+          stewardProfileId: accepted.profileId,
+        },
+        columns: { deletedAt: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ).toEqual([{ deletedAt: expect.any(String) }, { deletedAt: null }]);
+    await expect(
+      testData.addPendingSteward({ project, steward: accepted }),
+    ).rejects.toThrow();
+  });
+
+  it('keeps a declined ask as a removed record, which neither counts nor blocks a new ask', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const pending = await testData.addPendingSteward({ project });
+
+    const pendingCaller = await callerFor(pending.admin);
+    const result = await pendingCaller.projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [pending.profileId],
+    });
+
+    expect(result.stewards.map(({ id }) => id)).toEqual([steward.profileId]);
+    await expect(
+      pendingCaller.projects.acceptStewardships({
+        projectId: project.id,
+        stewardProfileIds: [pending.profileId],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
+    await expect(
+      pendingCaller.projects.removeStewards({
+        projectId: project.id,
+        stewardProfileIds: [pending.profileId],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
+    expect(await getStewardProfileIds(project.profileId)).toHaveLength(2);
+  });
+
+  it('counts live links only when it keeps the last accepted steward', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const accepted = await testData.addSteward({ project });
+    const caller = await callerFor(steward.admin);
+
+    await caller.projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [accepted.profileId],
+    });
+
+    await expect(
+      caller.projects.removeStewards({
+        projectId: project.id,
+        stewardProfileIds: [steward.profileId],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+  });
+
   it('refuses all when one organization is not the caller’s to remove', async ({
     task,
     onTestFinished,

@@ -37,6 +37,7 @@ import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 import { type Project, projectReadShape, toProject } from './projectRead';
 import { currentProjectStatus } from './projectStatus';
 import type { ListProjectsInput } from './schemas';
+import { isLiveStewardLink } from './stewardLinks';
 
 type ProjectCursor = { value: string; id: string };
 
@@ -201,6 +202,7 @@ const isStewardedBy = ({
           eq(profileStewards.profileId, project.profileId),
           eq(profileStewards.stewardProfileId, stewardProfileId),
           isNotNull(profileStewards.acceptedAt),
+          isLiveStewardLink(profileStewards),
         ),
       ),
   );
@@ -228,6 +230,7 @@ const isStewardedByOrganizationOf = ({
         and(
           eq(profileStewards.profileId, project.profileId),
           isNotNull(profileStewards.acceptedAt),
+          isLiveStewardLink(profileStewards),
           eq(organizationUsers.authUserId, user.id),
         ),
       ),

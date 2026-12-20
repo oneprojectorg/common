@@ -135,6 +135,43 @@ describe.concurrent('project update author', () => {
     expect(updateAuthorProfileIds).toEqual([steward.profileId]);
   });
 
+  it('refuses a removed steward as an author and leaves it out of the authors the person may choose', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const removedSteward = await testData.addSteward({ project });
+    await testData.addOrganizationMember({
+      user: steward.admin,
+      organizationId: removedSteward.organizationId,
+      role: 'Admin',
+    });
+    const caller = await callerFor(steward.admin);
+    await caller.projects.removeStewards({
+      projectId: project.id,
+      stewardProfileIds: [removedSteward.profileId],
+    });
+
+    const { updateAuthorProfileIds } = await caller.projects.get({
+      slug: project.slug,
+    });
+    expect(updateAuthorProfileIds).toEqual([steward.profileId]);
+
+    await expect(
+      caller.posts.createPost({
+        content: 'Update as a removed steward.',
+        profileId: project.profileId,
+        authorProfileId: removedSteward.profileId,
+      }),
+    ).rejects.toMatchObject(UNAUTHORIZED);
+    const update = await caller.posts.createPost({
+      content: 'Update with one author left.',
+      profileId: project.profileId,
+    });
+    expect(update.profileId).toBe(steward.profileId);
+  });
+
   it('refuses an update from an Admin of a pending steward only', async ({
     task,
     onTestFinished,

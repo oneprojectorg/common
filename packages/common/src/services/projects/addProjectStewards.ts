@@ -18,6 +18,7 @@ import {
   PROJECT_STEWARDS_MAX_COUNT,
   type ProjectStewardsInput,
 } from './schemas';
+import { liveStewardLinkFilter } from './stewardLinks';
 
 type AddedProjectStewards = {
   id: string;
@@ -32,7 +33,8 @@ type AddedProjectStewards = {
 /**
  * Asks organizations to steward a project. The caller needs `profile: ADMIN`
  * on the project. A new link is accepted at once when the caller may act for
- * the organization, else it is pending. A link that exists stays as it is.
+ * the organization, else it is pending. A live link stays as it is; an
+ * organization whose link was removed gets a new one.
  */
 export const addProjectStewards = async ({
   user,
@@ -60,7 +62,7 @@ export const addProjectStewards = async ({
     await lockProject({ tx, projectId });
 
     const links = await tx.query.profileStewards.findMany({
-      where: { profileId: project.profileId },
+      where: { profileId: project.profileId, ...liveStewardLinkFilter },
       columns: { stewardProfileId: true },
     });
     const linkedProfileIds = new Set(

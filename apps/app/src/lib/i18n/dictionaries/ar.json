@@ -2867,6 +2867,7 @@
       "historyFromScratchDetail": "{date} · ليس من عملية قرار",
       "historyStewardAsked": "طُلب من <profile>{name}</profile> الإشراف على هذا المشروع",
       "historyStewardJoined": "انضمت <profile>{name}</profile> كمشرف",
+      "historyStewardRemoved": "لم تعد <profile>{name}</profile> مشرفًا",
       "historyStatusChanged": "نقلت <profile>{name}</profile> هذا إلى <status></status>",
       "historyStatusChangedNoActor": "نُقل إلى <status></status>",
       "historyArchived": "أرشفت <profile>{name}</profile> هذا المشروع",
