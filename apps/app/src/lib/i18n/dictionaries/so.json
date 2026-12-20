@@ -2880,6 +2880,8 @@
       "phaseArchivedHere": "Halkan lagu kaydiyey",
       "historyTurnedIntoProjectTitle": "Waxaa mashruuc u beddelay <profile>{name}</profile>",
       "historyTurnedIntoProjectNoActor": "Waxaa loo beddelay mashruuc",
+      "historyCreatedByStewards": "Waxaa sameeyay <names></names>",
+      "historyTurnedIntoProjectByStewards": "Waxaa mashruuc u beddelay <names></names>, oo maamulay habka",
       "historyProposalInProcess": "<proposal></proposal> ee <process></process>"
     },
     "createWizard": {

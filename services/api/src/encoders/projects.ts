@@ -163,6 +163,14 @@ export type ProjectTimelineItem = z.infer<
   typeof projectUpdateStatusesEncoder
 >['items'][number];
 
+const projectHistoryProfileEncoder = baseProfileEncoder.pick({
+  id: true,
+  name: true,
+  slug: true,
+  type: true,
+  avatarImage: true,
+});
+
 /** One page of a project's history, newest first. */
 export const projectHistoryEncoder = paginated(
   z.object({
@@ -170,9 +178,9 @@ export const projectHistoryEncoder = paginated(
     type: z.enum(PROJECT_HISTORY_EVENT_TYPES),
     occurredAt: z.string(),
     /** Who created the project or set the status, or the steward organization. Null when unknown. */
-    profile: baseProfileEncoder
-      .pick({ id: true, name: true, slug: true, type: true, avatarImage: true })
-      .nullable(),
+    profile: projectHistoryProfileEncoder.nullable(),
+    /** The steward organizations linked and accepted at creation, on a `created` event. Empty for other events. */
+    stewards: z.array(projectHistoryProfileEncoder),
     /** The status a `status_changed` event moved the project to. */
     status: z.enum(PROJECT_STATUSES).nullable(),
     /** The reason of an `archived` event. Null when its update is gone or hidden. */

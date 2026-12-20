@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@/lib/i18n/dictionaries/en.json';
 
-import { ProjectHistoryCard } from './ProjectHistoryCard';
+import { ProjectHistoryCard, type ProjectOrigin } from './ProjectHistoryCard';
 
 const { listHistory } = vi.hoisted(() => ({ listHistory: vi.fn() }));
 
@@ -59,6 +59,23 @@ const organization = {
   avatarImage: null,
 };
 
+const coOrganization = {
+  id: 'profile-co-organization',
+  name: 'River Keepers',
+  slug: 'river-keepers',
+  type: 'org',
+  avatarImage: null,
+};
+
+const origin: ProjectOrigin = {
+  process: {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Community Budget',
+    slug: 'community-budget',
+  },
+  proposals: [],
+};
+
 const person = {
   id: 'profile-person',
   name: 'Sam Rivera',
@@ -73,6 +90,7 @@ const event = (
   id: `${overrides.type}-${Math.random()}`,
   occurredAt: '2026-03-04T10:00:00.000Z',
   profile: null,
+  stewards: [],
   status: null,
   note: null,
   ...overrides,
@@ -81,9 +99,11 @@ const event = (
 const renderCard = async ({
   events,
   isFromScratch = true,
+  projectOrigin,
 }: {
   events: ProjectHistoryEvent[];
   isFromScratch?: boolean;
+  projectOrigin?: ProjectOrigin;
 }) => {
   listHistory.mockResolvedValue({ items: events, next: null });
   render(
@@ -97,6 +117,7 @@ const renderCard = async ({
         <ProjectHistoryCard
           projectId="project-1"
           isFromScratch={isFromScratch}
+          origin={projectOrigin}
         />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -217,22 +238,68 @@ describe('ProjectHistoryCard', () => {
     expect(rowAt(rows, 1).querySelectorAll('p')).toHaveLength(2);
   });
 
-  it('names who created the project, and says only Created when that is not known', async () => {
+  it('names the organizations that created the project, each as a link', async () => {
     const rows = await renderCard({
       events: [
-        event({ type: 'created', profile: organization }),
-        event({ type: 'created' }),
+        event({ type: 'created', profile: person, stewards: [organization] }),
+        event({
+          type: 'created',
+          profile: person,
+          stewards: [organization, coOrganization],
+        }),
       ],
     });
 
     expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
       'Created by Tree Builders',
-      'Created',
+      'Created by Tree Builders and River Keepers',
+    ]);
+    expect(
+      within(rowAt(rows, 1))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/org/tree-builders', '/org/river-keepers']);
+  });
+
+  it('names the organization that ran the process on a project from a proposal, and the person when it is gone', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: person, stewards: [organization] }),
+        event({ type: 'created', profile: person }),
+        event({ type: 'created' }),
+      ],
+      isFromScratch: false,
+      projectOrigin: origin,
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Turned into a project by Tree Builders, which ran the process',
+      'Turned into a project by Sam Rivera',
+      'Turned into a project',
     ]);
     expect(
       within(rowAt(rows, 0))
         .getByRole('link', { name: 'Tree Builders' })
         .getAttribute('href'),
     ).toBe('/org/tree-builders');
+  });
+
+  it('names the person who created the project when no creating organization is left, and says only Created when that is not known', async () => {
+    const rows = await renderCard({
+      events: [
+        event({ type: 'created', profile: person }),
+        event({ type: 'created' }),
+      ],
+    });
+
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Created by Sam Rivera',
+      'Created',
+    ]);
+    expect(
+      within(rowAt(rows, 0))
+        .getByRole('link', { name: 'Sam Rivera' })
+        .getAttribute('href'),
+    ).toBe('/profile/sam-rivera');
   });
 });

@@ -1,6 +1,6 @@
 import { getCurrentProfileId } from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { and, db, eq } from '@op/db/client';
 import {
   ModerationFlagStatus,
   ModerationSource,
@@ -176,6 +176,15 @@ describe.concurrent('projects.listHistory', () => {
         profileId: await getCurrentProfileId(steward.admin.id),
         status: null,
       },
+    ]);
+    expect(items.map(({ stewards }) => stewards.map(({ id }) => id))).toEqual([
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [steward.profileId],
     ]);
     expect(items[0]?.profile).toMatchObject({
       id: steward.profileId,
@@ -386,6 +395,74 @@ describe.concurrent('projects.listHistory', () => {
       .where(eq(projects.id, project.id));
 
     expect(await createdBy()).toBeNull();
+  });
+
+  it('names the stewards linked and accepted at creation on the created event, until they are removed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const [coCreator, acceptedLater] = await Promise.all([
+      testData.createStewardOrganization(),
+      testData.createStewardOrganization(),
+    ]);
+    const start = project.createdAt ?? '';
+
+    await db.insert(profileStewards).values([
+      {
+        profileId: project.profileId,
+        stewardProfileId: coCreator.profileId,
+        createdAt: start,
+        acceptedAt: start,
+      },
+      {
+        profileId: project.profileId,
+        stewardProfileId: acceptedLater.profileId,
+        createdAt: start,
+        acceptedAt: minutesAfter(start, 1),
+      },
+    ]);
+
+    const reader = await callerFor(await testData.createUser());
+    const createdEvent = async () => {
+      const { items } = await reader.projects.listHistory({
+        projectId: project.id,
+        limit: 100,
+      });
+      return items.find(({ type }) => type === 'created');
+    };
+    const removeLink = (stewardProfileId: string) =>
+      db
+        .delete(profileStewards)
+        .where(
+          and(
+            eq(profileStewards.profileId, project.profileId),
+            eq(profileStewards.stewardProfileId, stewardProfileId),
+          ),
+        );
+
+    const created = await createdEvent();
+    expect(created?.stewards.map(({ id }) => id).sort()).toEqual(
+      [steward.profileId, coCreator.profileId].sort(),
+    );
+    expect(created?.stewards[0]).toMatchObject({
+      name: expect.any(String),
+      slug: expect.any(String),
+      type: 'org',
+    });
+
+    await removeLink(steward.profileId);
+    expect((await createdEvent())?.stewards.map(({ id }) => id)).toEqual([
+      coCreator.profileId,
+    ]);
+
+    await removeLink(coCreator.profileId);
+    const withoutStewards = await createdEvent();
+    expect(withoutStewards?.stewards).toEqual([]);
+    expect(withoutStewards?.profile?.id).toBe(
+      await getCurrentProfileId(steward.admin.id),
+    );
   });
 
   it('lets any network caller read it, and returns 404 for an unknown project', async ({

@@ -2880,6 +2880,8 @@
       "phaseArchivedHere": "Itt archiválva",
       "historyTurnedIntoProjectTitle": "Projektté alakította: <profile>{name}</profile>",
       "historyTurnedIntoProjectNoActor": "Projektté alakítva",
+      "historyCreatedByStewards": "Létrehozta: <names></names>",
+      "historyTurnedIntoProjectByStewards": "Projektté alakította: <names></names>, amely a folyamatot vezette",
       "historyProposalInProcess": "<proposal></proposal> – <process></process>"
     },
     "createWizard": {

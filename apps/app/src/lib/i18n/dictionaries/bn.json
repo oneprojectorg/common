@@ -2880,6 +2880,8 @@
       "phaseArchivedHere": "এখানে আর্কাইভ করা হয়েছে",
       "historyTurnedIntoProjectTitle": "<profile>{name}</profile> এটিকে প্রকল্পে পরিণত করেছে",
       "historyTurnedIntoProjectNoActor": "প্রকল্পে পরিণত হয়েছে",
+      "historyCreatedByStewards": "<names></names> তৈরি করেছে",
+      "historyTurnedIntoProjectByStewards": "প্রক্রিয়াটি পরিচালনাকারী <names></names> এটিকে প্রকল্পে পরিণত করেছে",
       "historyProposalInProcess": "<process></process>-এ <proposal></proposal>"
     },
     "createWizard": {

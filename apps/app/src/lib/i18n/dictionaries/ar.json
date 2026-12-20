@@ -2880,6 +2880,8 @@
       "phaseArchivedHere": "أُرشف هنا",
       "historyTurnedIntoProjectTitle": "حوّله إلى مشروع <profile>{name}</profile>",
       "historyTurnedIntoProjectNoActor": "تحوّل إلى مشروع",
+      "historyCreatedByStewards": "أنشأته <names></names>",
+      "historyTurnedIntoProjectByStewards": "حوّله إلى مشروع <names></names>، الجهة التي أدارت العملية",
       "historyProposalInProcess": "<proposal></proposal> في <process></process>"
     },
     "createWizard": {

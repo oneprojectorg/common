@@ -20,7 +20,7 @@ export const ProjectStewardLink = ({
   dir,
   children,
 }: {
-  steward: ProjectSteward;
+  steward: Pick<ProjectSteward, 'slug'>;
   className?: string;
   /** Set `auto` when the link itself holds and truncates the name. */
   dir?: 'auto';

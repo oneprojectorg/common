@@ -1,15 +1,14 @@
 import { Avatar, AvatarFallback } from '@op/sense/Avatar';
 import { FacePile } from '@op/sense/FacePile';
 import { cn } from '@op/sense/lib/utils';
-import { useLocale } from 'next-intl';
 
 import { useTranslations } from '@/lib/i18n';
 
 import {
   type ProjectSteward,
   ProjectStewardAvatar,
-  ProjectStewardLink,
 } from './ProjectStewardLink';
+import { ProjectStewardNames } from './ProjectStewardNames';
 
 const MAX_FACES = 3;
 
@@ -26,18 +25,11 @@ export const ProjectStewardsLine = ({
   hasCover: boolean;
 }) => {
   const t = useTranslations('projects.page');
-  const locale = useLocale();
 
   if (stewards.length === 0) {
     return null;
   }
 
-  const nameParts = new Intl.ListFormat(locale, {
-    style: 'long',
-    type: 'conjunction',
-  }).formatToParts(stewards.map((steward) => steward.name));
-  // `formatToParts` keeps the input order, so the nth name part is the nth steward.
-  const unnamedStewards = [...stewards];
   const overflowCount = stewards.length - MAX_FACES;
 
   return (
@@ -67,30 +59,15 @@ export const ProjectStewardsLine = ({
       />
       <span>
         {t.rich('stewardedBy', {
-          names: () =>
-            nameParts.map((part) => {
-              const steward =
-                part.type === 'element' ? unnamedStewards.shift() : undefined;
-
-              if (!steward) {
-                return part.value;
-              }
-
-              return (
-                <ProjectStewardLink
-                  key={steward.id}
-                  steward={steward}
-                  className={cn(
-                    'underline underline-offset-3',
-                    hasCover
-                      ? 'decoration-hero-foreground/60'
-                      : 'decoration-input',
-                  )}
-                >
-                  <bdi>{part.value}</bdi>
-                </ProjectStewardLink>
-              );
-            }),
+          names: () => (
+            <ProjectStewardNames
+              stewards={stewards}
+              linkClassName={cn(
+                'underline underline-offset-3',
+                hasCover ? 'decoration-hero-foreground/60' : 'decoration-input',
+              )}
+            />
+          ),
         })}
       </span>
     </span>

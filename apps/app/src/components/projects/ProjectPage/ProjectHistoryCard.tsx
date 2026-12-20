@@ -29,6 +29,7 @@ import {
   ProjectSideRowsCard,
   ProjectSideSection,
 } from './ProjectSideSection';
+import { ProjectStewardNames } from './ProjectStewardNames';
 import { getProjectHistoryInput } from './projectPageSections';
 
 type HistoryProfile = NonNullable<ProjectHistoryEvent['profile']>;
@@ -208,6 +209,15 @@ const ProjectHistoryTitle = ({
 
   switch (event.type) {
     case 'created':
+      if (event.stewards.length > 0) {
+        const { stewards } = event;
+        const names = () => <ProjectStewardNames stewards={stewards} />;
+
+        return isFromProposals
+          ? t.rich('historyTurnedIntoProjectByStewards', { names })
+          : t.rich('historyCreatedByStewards', { names });
+      }
+
       if (isFromProposals) {
         return profile
           ? t.rich('historyTurnedIntoProjectTitle', {

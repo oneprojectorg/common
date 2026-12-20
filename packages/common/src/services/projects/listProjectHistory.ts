@@ -7,6 +7,7 @@ import {
   gt,
   isNotNull,
   isNull,
+  not,
   or,
   sql,
 } from '@op/db/client';
@@ -46,6 +47,11 @@ type ProjectHistoryEvent = {
    * organization of a steward event. Null when it is not known or is gone.
    */
   profile: ProjectHistoryProfile | null;
+  /**
+   * The steward organizations linked and accepted when the project was
+   * created, on a `created` event. Empty for other events.
+   */
+  stewards: ProjectHistoryProfile[];
   /** The status a `status_changed` event moved the project to. */
   status: ProjectStatus | null;
   /** The reason of an `archived` event. Null when its update is gone or hidden. */
@@ -97,7 +103,12 @@ export const listProjectHistory = async ({
 
   const page = rows.slice(0, limit);
   const profileIds = [
-    ...new Set(page.flatMap(({ profileId }) => profileId ?? [])),
+    ...new Set(
+      page.flatMap(({ profileId, stewardProfileIds }) => [
+        ...(profileId ? [profileId] : []),
+        ...(stewardProfileIds ?? []),
+      ]),
+    ),
   ];
   const profiles =
     profileIds.length > 0
@@ -128,6 +139,9 @@ export const listProjectHistory = async ({
       type: row.type,
       occurredAt: row.occurredAt,
       profile: (row.profileId && profilesById.get(row.profileId)) || null,
+      stewards: (row.stewardProfileIds ?? []).flatMap(
+        (stewardProfileId) => profilesById.get(stewardProfileId) ?? [],
+      ),
       status:
         row.type === 'status_changed' && row.status !== null
           ? toProjectStatus(row.status)
@@ -154,6 +168,10 @@ const getProjectHistoryEvents = ({
   isProjectAdmin: boolean;
   actorProfileId: string;
 }) => {
+  // A steward link made and accepted in the project's own creation
+  // transaction, where now() is one time.
+  const isCreationStewardLink = sql`(${profileStewards.createdAt}, ${profileStewards.acceptedAt}) is not distinct from (${projects.createdAt}, ${projects.createdAt})`;
+
   const created = db
     .select(
       eventColumns({
@@ -161,6 +179,13 @@ const getProjectHistoryEvents = ({
         type: sql`'created'::text`,
         occurredAt: sql`${projects.createdAt}`,
         profileId: sql`${projects.createdByProfileId}`,
+        stewardProfileIds: sql`array(
+          select ${profileStewards.stewardProfileId}
+          from ${profileStewards}
+          where ${profileStewards.profileId} = ${projects.profileId}
+            and ${isCreationStewardLink}
+          order by ${profileStewards.id}
+        )`,
         status: sql`null::text`,
         note: sql`null::text`,
       }),
@@ -176,6 +201,7 @@ const getProjectHistoryEvents = ({
         type: sql`'steward_added'::text`,
         occurredAt: sql`${profileStewards.createdAt}`,
         profileId: sql`${profileStewards.stewardProfileId}`,
+        stewardProfileIds: sql`null`,
         status: sql`null::text`,
         note: sql`null::text`,
       }),
@@ -193,8 +219,7 @@ const getProjectHistoryEvents = ({
       ),
     );
 
-  // A link made and accepted in the project's own creation transaction, where
-  // now() is one time, is told by the created event.
+  // The created event tells of the links made with the project.
   const stewardJoined = db
     .select(
       eventColumns({
@@ -202,6 +227,7 @@ const getProjectHistoryEvents = ({
         type: sql`'steward_joined'::text`,
         occurredAt: sql`${profileStewards.acceptedAt}`,
         profileId: sql`${profileStewards.stewardProfileId}`,
+        stewardProfileIds: sql`null`,
         status: sql`null::text`,
         note: sql`null::text`,
       }),
@@ -212,7 +238,7 @@ const getProjectHistoryEvents = ({
       and(
         eq(profileStewards.profileId, profileId),
         isNotNull(profileStewards.acceptedAt),
-        sql`(${profileStewards.createdAt}, ${profileStewards.acceptedAt}) is distinct from (${projects.createdAt}, ${projects.createdAt})`,
+        not(isCreationStewardLink),
       ),
     );
 
@@ -242,6 +268,7 @@ const getProjectHistoryEvents = ({
         end`,
         occurredAt: sql`${statusRow.createdAt}`,
         profileId: sql`${statusRow.createdByProfileId}`,
+        stewardProfileIds: sql`null`,
         status: sql`${statusRow.status}`,
         note: sql`${posts.content}`,
       }),
@@ -270,6 +297,7 @@ const eventColumns = ({
   type,
   occurredAt,
   profileId,
+  stewardProfileIds,
   status,
   note,
 }: {
@@ -277,6 +305,7 @@ const eventColumns = ({
   type: SQL;
   occurredAt: SQL;
   profileId: SQL;
+  stewardProfileIds: SQL;
   status: SQL;
   note: SQL;
 }) => ({
@@ -284,6 +313,9 @@ const eventColumns = ({
   type: sql<ProjectHistoryEventType>`(${type})::text`.as('type'),
   occurredAt: sql<string>`(${occurredAt})::timestamptz`.as('occurred_at'),
   profileId: sql<string | null>`(${profileId})::uuid`.as('profile_id'),
+  stewardProfileIds: sql<string[] | null>`(${stewardProfileIds})::uuid[]`.as(
+    'steward_profile_ids',
+  ),
   status: sql<string | null>`(${status})::text`.as('status'),
   note: sql<string | null>`(${note})::text`.as('note'),
 });

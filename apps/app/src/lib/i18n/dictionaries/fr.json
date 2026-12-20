@@ -2880,6 +2880,8 @@
       "phaseArchivedHere": "Archivé ici",
       "historyTurnedIntoProjectTitle": "Transformé en projet par <profile>{name}</profile>",
       "historyTurnedIntoProjectNoActor": "Transformé en projet",
+      "historyCreatedByStewards": "Créé par <names></names>",
+      "historyTurnedIntoProjectByStewards": "Transformé en projet par <names></names>, qui a mené le processus",
       "historyProposalInProcess": "<proposal></proposal> dans <process></process>"
     },
     "createWizard": {
