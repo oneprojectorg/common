@@ -1,3 +1,4 @@
+import type { ProjectStatus } from '@op/common/client';
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -37,7 +38,7 @@ const {
             projectId: string;
             slug: string;
             name: string;
-            status: 'in_progress' | 'archived';
+            status: ProjectStatus;
           }>;
           canCreateProjects: boolean;
           processProjectCount?: number;
@@ -142,12 +143,18 @@ const renderHarness = () =>
     </QueryClientProvider>,
   );
 
-const converted = {
+const converted: {
+  proposalId: string;
+  projectId: string;
+  slug: string;
+  name: string;
+  status: ProjectStatus;
+} = {
   proposalId: 'converted',
   projectId: 'project-1',
   slug: 'safer-crossing',
   name: 'Safer crossing',
-  status: 'in_progress' as const,
+  status: { id: 'in_progress', label: null, kind: 'in_progress' },
 };
 
 const bar = () => screen.getByRole('region', { name: 'Create projects' });
@@ -190,7 +197,12 @@ describe('useProposalProjectActions', () => {
 
   it('shows Archived on a proposal whose project is archived', () => {
     answer.data = {
-      items: [{ ...converted, status: 'archived' }],
+      items: [
+        {
+          ...converted,
+          status: { id: 'archived', label: null, kind: 'archived' },
+        },
+      ],
       canCreateProjects: false,
     };
     renderHarness();

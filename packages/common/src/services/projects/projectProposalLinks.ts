@@ -2,7 +2,7 @@ import { type TransactionType, db } from '@op/db/client';
 import { projectProposals } from '@op/db/schema';
 
 import { type Project, projectReadShape } from './projectRead';
-import { toProjectStatus } from './projectStatus';
+import { parseProjectStatus } from './projectStatus';
 
 /** A proposal that a project was made from, as the project page links it. */
 export type ProjectProposal = {
@@ -85,7 +85,7 @@ export const getProposalProjects = async ({
     projectId,
     slug: project.profile.slug,
     name: project.profile.name,
-    status: toProjectStatus(project.status),
+    status: parseProjectStatus(project.status),
   }));
 };
 

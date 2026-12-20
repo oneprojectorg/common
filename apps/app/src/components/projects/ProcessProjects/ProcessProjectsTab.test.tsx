@@ -55,16 +55,17 @@ vi.mock('@op/api/client', () => ({
         ],
       },
       listByProposals: {
-        useQuery: (input: object, options: { enabled: boolean }) => {
+        useQuery: (input: object, options?: { enabled: boolean }) => {
           countInput(input);
           return {
-            data: options.enabled
-              ? {
-                  items: [],
-                  canCreateProjects: false,
-                  processProjectCount: probe.projectCount,
-                }
-              : undefined,
+            data:
+              (options?.enabled ?? true)
+                ? {
+                    items: [],
+                    canCreateProjects: false,
+                    processProjectCount: probe.projectCount,
+                  }
+                : undefined,
           };
         },
       },

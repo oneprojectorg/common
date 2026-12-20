@@ -24,6 +24,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
+import { FacePile } from '@op/sense/FacePile';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import {
@@ -148,7 +149,21 @@ const ProcessProjectsResults = ({
     enabled: !isFetchNextPageError,
   });
 
+  // The same read as the tab's number, so the title counts every project.
+  const { data: processProjects } = trpc.projects.listByProposals.useQuery({
+    processInstanceId: instanceId,
+    proposalIds: [],
+  });
+
   const projects = pages.flatMap((page) => page.items);
+  const projectCount = processProjects?.processProjectCount;
+  let title = t('count', { count: projects.length });
+
+  if (projectCount != null) {
+    title = t('count', { count: projectCount });
+  } else if (hasNextPage) {
+    title = t('countAtLeast', { count: projects.length });
+  }
 
   if (projects.length === 0) {
     return status ? (
@@ -164,11 +179,7 @@ const ProcessProjectsResults = ({
   return (
     <div className="flex flex-col gap-4">
       <ProcessProjectsToolbar
-        title={
-          hasNextPage
-            ? t('countAtLeast', { count: projects.length })
-            : t('count', { count: projects.length })
-        }
+        title={title}
         phases={phases}
         status={status}
         onStatusChange={onStatusChange}
@@ -464,16 +475,15 @@ const ProcessProjectRow = ({
   );
 };
 
-/** The first steward's avatar and every steward's name, truncated to the cell. */
+/** The avatars of the first two stewards and every steward's name, truncated to the cell. */
 const ProcessProjectStewards = ({
   stewards,
 }: {
   stewards: ListedProject['stewards'];
 }) => {
   const locale = useLocale();
-  const [firstSteward] = stewards;
 
-  if (!firstSteward) {
+  if (stewards.length === 0) {
     return null;
   }
 
@@ -484,11 +494,17 @@ const ProcessProjectStewards = ({
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <ProfileAvatar
-        name={firstSteward.name}
-        src={getPublicUrl(firstSteward.avatarImage?.name)}
-        alt=""
-        size="sm"
+      <FacePile
+        className="shrink-0"
+        items={stewards.slice(0, 2).map((steward) => (
+          <ProfileAvatar
+            key={steward.id}
+            name={steward.name}
+            src={getPublicUrl(steward.avatarImage?.name)}
+            alt=""
+            size="sm"
+          />
+        ))}
       />
       <span
         dir="auto"
@@ -506,14 +522,21 @@ const ProcessProjectStewards = ({
  */
 const ProcessProjectNextUpdate = ({ status }: { status: ProjectStatus }) => {
   const tPage = useTranslations('projects.page');
+  const tCommon = useTranslations();
   const getStatusLabel = useProjectStatusLabel();
   const owesUpdates =
     status.kind === 'not_started' || status.kind === 'in_progress';
 
+  if (owesUpdates) {
+    return (
+      <span className="text-muted-foreground">{tPage('noSetCadence')}</span>
+    );
+  }
+
   return (
     <span className="text-muted-foreground">
-      {owesUpdates ? (
-        tPage('noSetCadence')
+      {status.kind === 'complete' ? (
+        tCommon('Done')
       ) : (
         <bdi>{getStatusLabel(status)}</bdi>
       )}
