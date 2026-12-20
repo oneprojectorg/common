@@ -12,6 +12,7 @@ import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 
+import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
 import { PROJECTS_FEATURE_FLAG } from '../featureFlag';
 import { getNewProjectFromProposalPath, getProjectPath } from '../paths';
 import { ProposalProjectsBar } from './ProposalProjectsBar';
@@ -21,7 +22,7 @@ type ProposalProject = ProposalProjects['items'][number];
 
 /** What the results page shows of the projects of its proposals. */
 interface ProposalProjectActions {
-  /** The card's action: Open project, or Create project for a creator. */
+  /** The card's action: the project's status and Open project, or Create project for a creator. */
   getAction: (proposalId: string) => ReactNode;
   /** The card's select control, on a proposal that can become a project. */
   getSelectControl: (proposal: ProjectSourceProposal) => ReactNode;
@@ -150,15 +151,16 @@ const OpenProposalProjectAction = ({
   const t = useTranslations('projects.fromProposal');
 
   return (
-    <ButtonLink
-      href={getProjectPath(project.slug)}
-      variant="outline"
-      size="sm"
-      className="w-full"
-      aria-label={t('openProjectLabel', { name: project.name })}
-    >
-      {t('openProjectAction')}
-    </ButtonLink>
+    <div className="flex min-w-0 items-center justify-between gap-3">
+      <ProjectStatusLabel status={project.status} />
+      <ButtonLink
+        href={getProjectPath(project.slug)}
+        variant="outline"
+        aria-label={t('openProjectLabel', { name: project.name })}
+      >
+        {t('openProjectAction')}
+      </ButtonLink>
+    </div>
   );
 };
 
@@ -176,7 +178,6 @@ const CreateProjectFromProposalAction = ({
   return (
     <Button
       variant="outline"
-      size="sm"
       className="w-full"
       onClick={() => {
         saveWizardOrigin(pathname);

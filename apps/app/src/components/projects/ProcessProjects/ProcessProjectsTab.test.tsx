@@ -14,9 +14,10 @@ import {
 
 const INSTANCE_ID = '00000000-0000-4000-8000-000000000010';
 
-const { flag, probe, probeOptions, listInput } = vi.hoisted(() => ({
+const { flag, probe, probeOptions, listInput, countInput } = vi.hoisted(() => ({
   flag: { isEnabled: true },
-  probe: { itemCount: 0 },
+  probe: { itemCount: 0, projectCount: 0 },
+  countInput: vi.fn(),
   probeOptions: vi.fn(),
   listInput: vi.fn(),
 }));
@@ -52,6 +53,20 @@ vi.mock('@op/api/client', () => ({
             ),
           },
         ],
+      },
+      listByProposals: {
+        useQuery: (input: object, options: { enabled: boolean }) => {
+          countInput(input);
+          return {
+            data: options.enabled
+              ? {
+                  items: [],
+                  canCreateProjects: false,
+                  processProjectCount: probe.projectCount,
+                }
+              : undefined,
+          };
+        },
       },
       list: {
         useQuery: (_input: object, options: { enabled: boolean }) => {
@@ -126,6 +141,7 @@ afterEach(() => {
   vi.clearAllMocks();
   flag.isEnabled = true;
   probe.itemCount = 0;
+  probe.projectCount = 0;
 });
 
 describe('ProcessProjectsTab', () => {
@@ -191,5 +207,21 @@ describe('ProcessProjectsTab', () => {
     renderTabs({ isAdmin: false });
 
     expect(projectsTab()).toBeTruthy();
+  });
+
+  it("shows the number of the process's projects after the tab label", () => {
+    probe.itemCount = 1;
+    probe.projectCount = 2;
+    renderTabs({ isAdmin: false });
+
+    expect(
+      screen.getByRole('tab', {
+        name: `${en.projects.processTab.tabLabel} 2`,
+      }),
+    ).toBeTruthy();
+    expect(countInput).toHaveBeenCalledWith({
+      processInstanceId: INSTANCE_ID,
+      proposalIds: [],
+    });
   });
 });

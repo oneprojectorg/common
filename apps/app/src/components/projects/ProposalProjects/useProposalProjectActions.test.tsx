@@ -37,8 +37,10 @@ const {
             projectId: string;
             slug: string;
             name: string;
+            status: 'in_progress' | 'archived';
           }>;
           canCreateProjects: boolean;
+          processProjectCount?: number;
         }
       | undefined,
   },
@@ -145,6 +147,7 @@ const converted = {
   projectId: 'project-1',
   slug: 'safer-crossing',
   name: 'Safer crossing',
+  status: 'in_progress' as const,
 };
 
 const bar = () => screen.getByRole('region', { name: 'Create projects' });
@@ -162,6 +165,13 @@ describe('useProposalProjectActions', () => {
   it('offers Open project on a proposal that is a project, and Create project on the others to a caller who may create', async () => {
     renderHarness();
 
+    expect(screen.getByTestId('converted').textContent).toContain(
+      en.projects.inProgressStatus,
+    );
+    expect(screen.getByTestId('open').textContent).not.toContain(
+      en.projects.inProgressStatus,
+    );
+
     const openLink = screen.getByRole('link', {
       name: 'Open project: Safer crossing',
     });
@@ -175,6 +185,18 @@ describe('useProposalProjectActions', () => {
     );
     expect(push).toHaveBeenCalledWith(
       `/en/projects/new?processInstanceId=${INSTANCE_ID}&proposalId=open`,
+    );
+  });
+
+  it('shows Archived on a proposal whose project is archived', () => {
+    answer.data = {
+      items: [{ ...converted, status: 'archived' }],
+      canCreateProjects: false,
+    };
+    renderHarness();
+
+    expect(screen.getByTestId('converted').textContent).toContain(
+      en.projects.archivedStatus,
     );
   });
 

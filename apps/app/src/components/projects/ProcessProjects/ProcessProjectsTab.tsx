@@ -5,12 +5,14 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
-import { TabsTrigger } from '@op/sense/Tabs';
 import { Suspense, lazy } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { DecisionResultsTabPanel } from '@/components/decisions/DecisionResultsTabs';
+import {
+  DecisionResultsTabPanel,
+  DecisionResultsTabTrigger,
+} from '@/components/decisions/DecisionResultsTabs';
 
 import { PROJECTS_FEATURE_FLAG } from '../featureFlag';
 
@@ -28,20 +30,34 @@ const ProcessProjectsPanel = lazy(() =>
   })),
 );
 
-/** The Projects tab of a decision process. Renders nothing while it is hidden. */
+/**
+ * The Projects tab of a decision process, with the number of its projects.
+ * Renders nothing while it is hidden.
+ */
 export const ProcessProjectsTabTrigger = ({
   instanceId,
   isAdmin,
 }: ProcessProjectsTabProps) => {
   const t = useTranslations('projects.processTab');
+  const isEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
   const isShown = useIsProcessProjectsTabShown({ instanceId, isAdmin });
+  // Optional: a failed read leaves the tab without a number.
+  const { data } = trpc.projects.listByProposals.useQuery(
+    { processInstanceId: instanceId, proposalIds: [] },
+    { enabled: isEnabled },
+  );
 
   if (!isShown) {
     return null;
   }
 
   return (
-    <TabsTrigger value={PROCESS_PROJECTS_TAB}>{t('tabLabel')}</TabsTrigger>
+    <DecisionResultsTabTrigger
+      value={PROCESS_PROJECTS_TAB}
+      count={data?.processProjectCount}
+    >
+      {t('tabLabel')}
+    </DecisionResultsTabTrigger>
   );
 };
 

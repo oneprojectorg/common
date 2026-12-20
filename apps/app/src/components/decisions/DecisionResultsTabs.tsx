@@ -1,5 +1,6 @@
 'use client';
 
+import { BadgeNumber } from '@op/sense/Badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { cn } from '@op/sense/lib/utils';
 import { ReactNode } from 'react';
@@ -15,7 +16,7 @@ export const DecisionResultsTabs = ({
 }: {
   children: ReactNode;
   className?: string;
-  /** Tab triggers after the built-in ones. Their panels go in `children`. */
+  /** `DecisionResultsTabTrigger`s after the built-in ones. Their panels go in `children`. */
   additionalTabs?: ReactNode;
   /** Whether to surface the "My ballot" tab — only when a voting phase took place. */
   showBallotTab?: boolean;
@@ -55,6 +56,30 @@ export const DecisionResultsTabs = ({
       </div>
       {children}
     </Tabs>
+  );
+};
+
+/** A tab trigger for `additionalTabs`. */
+export const DecisionResultsTabTrigger = ({
+  value,
+  count,
+  children,
+}: {
+  value: string;
+  /** A number after the label. Omit it, or pass 0, for no number. */
+  count?: number;
+  children: ReactNode;
+}) => {
+  return (
+    <TabsTrigger value={value}>
+      {children}
+      {count ? (
+        <>
+          {/* Keeps the label and the number apart in the tab's name. */}{' '}
+          <BadgeNumber variant="secondary">{count}</BadgeNumber>
+        </>
+      ) : null}
+    </TabsTrigger>
   );
 };
 
