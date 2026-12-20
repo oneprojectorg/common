@@ -58,6 +58,7 @@ import {
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
 import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/ProcessProjectsTab';
+import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
 import type { ProposalProjectsMode } from './proposalProjectsAnalytics';
@@ -463,6 +464,11 @@ function SetupContent({
             disabled={isSubmitting}
           />
         </SetupGroup>
+
+        <ProjectPhasesGroup
+          processInstanceId={instanceId}
+          processName={prefill.process.name}
+        />
 
         <SetupGroup
           id="proposal-projects-location"
