@@ -1,4 +1,5 @@
 import { mockCollab } from '@op/collab/testing';
+import { PROJECTS_FROM_PROPOSALS_MAX_COUNT } from '@op/common/client';
 import {
   TestDecisionsDataManager,
   TestProjectsDataManager,
@@ -99,6 +100,29 @@ const createProcessWithSelection = async (
   };
 };
 
+type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
+
+/** Makes one project through the list input. */
+const createOneProject = async (
+  caller: Caller,
+  {
+    processInstanceId,
+    ...project
+  }: { processInstanceId: string; proposalIds: string[]; name?: string },
+) => {
+  const { items } = await caller.projects.createFromProposals({
+    processInstanceId,
+    projects: [project],
+  });
+  const [created] = items;
+
+  if (!created) {
+    throw new Error('No project made');
+  }
+
+  return created;
+};
+
 const selectedProposal = <T>(selected: T[]): T => {
   const [first] = selected;
 
@@ -115,7 +139,7 @@ describe.concurrent('projects.createFromProposals', () => {
       await createProcessWithSelection(context);
     const proposal = selectedProposal(selected);
 
-    const project = await caller.projects.createFromProposals({
+    const project = await createOneProject(caller, {
       processInstanceId: instanceId,
       proposalIds: [proposal.id],
       name: 'From the proposal',
@@ -158,7 +182,7 @@ describe.concurrent('projects.createFromProposals', () => {
     const { projects, instanceId, selected, caller } =
       await createProcessWithSelection(context, { selectedCount: 2 });
 
-    const project = await caller.projects.createFromProposals({
+    const project = await createOneProject(caller, {
       processInstanceId: instanceId,
       proposalIds: selected.map(({ id }) => id),
       name: 'Combined',
@@ -185,8 +209,9 @@ describe.concurrent('projects.createFromProposals', () => {
     await expect(
       caller.projects.createFromProposals({
         processInstanceId: instanceId,
-        proposalIds: [selectedProposal(selected).id],
-        name: 'Refused',
+        projects: [
+          { proposalIds: [selectedProposal(selected).id], name: 'Refused' },
+        ],
       }),
     ).rejects.toMatchObject({ cause: { statusCode: 403 } });
   });
@@ -207,8 +232,9 @@ describe.concurrent('projects.createFromProposals', () => {
     await expect(
       caller.projects.createFromProposals({
         processInstanceId: instanceId,
-        proposalIds: [selectedProposal(selected).id],
-        name: 'Refused',
+        projects: [
+          { proposalIds: [selectedProposal(selected).id], name: 'Refused' },
+        ],
       }),
     ).rejects.toMatchObject({ cause: { statusCode: 403 } });
   });
@@ -243,40 +269,118 @@ describe.concurrent('projects.createFromProposals', () => {
       await expect(
         caller.projects.createFromProposals({
           processInstanceId: instanceId,
-          proposalIds: [proposalId],
-          name: 'Refused',
+          projects: [{ proposalIds: [proposalId], name: 'Refused' }],
         }),
       ).rejects.toMatchObject({ cause: { statusCode: 400 } });
     }
   });
 
-  it('answers 409 to a second project from the same proposal, and frees the proposal once the project is deleted', async (context) => {
+  it('makes two projects from the same proposal, and keeps the other link once one project is deleted', async (context) => {
     const { projects, instanceId, selected, caller } =
       await createProcessWithSelection(context);
     const proposal = selectedProposal(selected);
     const input = {
       processInstanceId: instanceId,
       proposalIds: [proposal.id],
-      name: 'Once',
+      name: 'Twice',
     };
 
-    const first = await caller.projects.createFromProposals(input);
+    const first = await createOneProject(caller, input);
     projects.trackProject(first);
+    const second = await createOneProject(caller, input);
+    projects.trackProject(second);
 
-    await expect(
-      caller.projects.createFromProposals(input),
-    ).rejects.toMatchObject({ cause: { statusCode: 409 } });
+    expect(second.id).not.toBe(first.id);
 
     await caller.projects.delete({ projectId: first.id });
 
     const links = await db.query.projectProposals.findMany({
       where: { proposalId: proposal.id },
+      columns: { projectId: true },
+    });
+    expect(links).toEqual([{ projectId: second.id }]);
+  });
+
+  it('makes one project per entry in one call, each starting from its first proposal', async (context) => {
+    const { projects, instanceId, selected, caller } =
+      await createProcessWithSelection(context, { selectedCount: 3 });
+    const [first, second, third] = selected;
+
+    if (!first || !second || !third) {
+      throw new Error('Three selected proposals expected');
+    }
+
+    const { items } = await caller.projects.createFromProposals({
+      processInstanceId: instanceId,
+      projects: [
+        { proposalIds: [first.id] },
+        { proposalIds: [second.id], name: 'Renamed', location: null },
+        { proposalIds: [third.id, first.id] },
+      ],
+    });
+    items.forEach((project) => projects.trackProject(project));
+
+    expect(items.map(({ name }) => name)).toEqual([
+      `Selected 0 ${context.task.id}`,
+      'Renamed',
+      `Selected 2 ${context.task.id}`,
+    ]);
+
+    const [read, renamed, combined] = await Promise.all(
+      items.map(({ slug }) => caller.projects.get({ slug })),
+    );
+    expect(read?.location).toMatchObject({ address: 'Main Street' });
+    expect(renamed?.location).toBeNull();
+    expect(combined?.proposals.map(({ id }) => id)).toEqual([
+      third.id,
+      first.id,
+    ]);
+
+    await vi.waitFor(() =>
+      expect(
+        mockCapture.mock.calls.filter(
+          ([event]) =>
+            event.event === 'project_created' &&
+            event.properties?.process_instance_id === instanceId,
+        ),
+      ).toHaveLength(3),
+    );
+  });
+
+  it('makes no project when one entry has a proposal outside the selection', async (context) => {
+    const { instanceId, selected, notSelected, caller } =
+      await createProcessWithSelection(context);
+
+    await expect(
+      caller.projects.createFromProposals({
+        processInstanceId: instanceId,
+        projects: [
+          { proposalIds: [selectedProposal(selected).id], name: 'Rolled back' },
+          { proposalIds: [notSelected.id], name: 'Refused' },
+        ],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+
+    const links = await db.query.projectProposals.findMany({
+      where: { processInstanceId: instanceId },
     });
     expect(links).toEqual([]);
+  });
 
-    const again = await caller.projects.createFromProposals(input);
-    projects.trackProject(again);
-    expect(again.id).not.toBe(first.id);
+  it(`answers 400 to more than ${PROJECTS_FROM_PROPOSALS_MAX_COUNT} projects`, async (context) => {
+    const { instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+    const proposalIds = [selectedProposal(selected).id];
+
+    await expect(
+      caller.projects.createFromProposals({
+        processInstanceId: instanceId,
+        projects: Array.from(
+          { length: PROJECTS_FROM_PROPOSALS_MAX_COUNT + 1 },
+          () => ({ proposalIds }),
+        ),
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });
 
@@ -398,22 +502,19 @@ describe.concurrent('projects.getProposalPrefill', () => {
     expect(prefill.proposal.voteCount).toBeNull();
   });
 
-  it('answers 409 to a proposal that is already a project', async (context) => {
+  it('starts the details of a proposal that is already in a project', async (context) => {
     const { projects, instanceId, selected, caller } =
       await createProcessWithSelection(context);
     const input = {
       processInstanceId: instanceId,
       proposalIds: [selectedProposal(selected).id],
     };
-    const project = await caller.projects.createFromProposals({
-      ...input,
-      name: 'Once',
-    });
+    const project = await createOneProject(caller, { ...input, name: 'Once' });
     projects.trackProject(project);
 
     await expect(
       caller.projects.getProposalPrefill(input),
-    ).rejects.toMatchObject({ cause: { statusCode: 409 } });
+    ).resolves.toMatchObject({ name: `Selected 0 ${context.task.id}` });
   });
 
   it('answers 403 to a caller who may not make the project', async (context) => {
@@ -432,7 +533,7 @@ describe.concurrent('projects.getProposalPrefill', () => {
 });
 
 describe.concurrent('projects.listByProposals', () => {
-  it('lists the project each proposal became, and tells who may create one', async (context) => {
+  it('lists the projects of each proposal, newest first, and tells who may create one', async (context) => {
     const {
       decisions,
       projects,
@@ -447,12 +548,18 @@ describe.concurrent('projects.listByProposals', () => {
       throw new Error('Two selected proposals expected');
     }
 
-    const project = await caller.projects.createFromProposals({
+    const project = await createOneProject(caller, {
       processInstanceId: instanceId,
       proposalIds: [converted.id],
       name: 'Listed',
     });
     projects.trackProject(project);
+    const newer = await createOneProject(caller, {
+      processInstanceId: instanceId,
+      proposalIds: [converted.id],
+      name: 'Listed again',
+    });
+    projects.trackProject(newer);
 
     const proposalIds = [converted.id, open.id];
     const asAdmin = await caller.projects.listByProposals({
@@ -462,6 +569,12 @@ describe.concurrent('projects.listByProposals', () => {
 
     expect(asAdmin).toEqual({
       items: [
+        {
+          proposalId: converted.id,
+          projectId: newer.id,
+          slug: newer.slug,
+          name: 'Listed again',
+        },
         {
           proposalId: converted.id,
           projectId: project.id,
@@ -486,7 +599,7 @@ describe.concurrent('projects.listByProposals', () => {
     });
 
     expect(asReader).toMatchObject({
-      items: [{ proposalId: converted.id }],
+      items: [{ proposalId: converted.id }, { proposalId: converted.id }],
       canCreateProjects: false,
     });
   });

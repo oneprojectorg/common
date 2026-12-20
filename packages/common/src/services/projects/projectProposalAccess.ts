@@ -9,7 +9,7 @@ import { getSelectedProposalIds } from '../decision/getSelectedProposalIds';
 import { notSuperseded } from '../decision/proposalSupersession';
 import { STEWARDSHIP_PERMISSIONS } from './projectAuth';
 
-type ConvertibleProposal = {
+export type ConvertibleProposal = {
   id: string;
   profileId: string;
   /** The proposal's title, which is its profile's name. */

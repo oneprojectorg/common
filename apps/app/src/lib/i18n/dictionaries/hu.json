@@ -3082,7 +3082,6 @@
       "detailsDescription": "Minden lent a javaslatból származik. Hozd létre így, vagy módosítsd, amit szeretnél.",
       "locationHint": "A javaslatból, ahol beküldték. Megjelenik a projekt oldalán és a projektek térképén.",
       "createdDescription": "Megőrzi a javaslat előzményeit.",
-      "alreadyProjectError": "Ez a javaslat már projekt.",
       "unavailableTitle": "Ebből a javaslatból nem lehet projekt",
       "unavailableDescription": "Csak egy általad vezetett folyamat kiválasztott javaslatából lehet projekt, és csak egyszer.",
       "unavailableExitAction": "Vissza",

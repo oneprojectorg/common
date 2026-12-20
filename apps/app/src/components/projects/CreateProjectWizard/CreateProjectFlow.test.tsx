@@ -15,6 +15,7 @@ import { CreateProjectFlow } from './CreateProjectFlow';
 const {
   create,
   createFromProposals,
+  proposalProjects,
   prefill,
   addStewards,
   searchable,
@@ -31,6 +32,15 @@ const {
   return {
     create: vi.fn(),
     createFromProposals: vi.fn(),
+    proposalProjects: {
+      items: [] as Array<{
+        proposalId: string;
+        projectId: string;
+        slug: string;
+        name: string;
+      }>,
+      canCreateProjects: true,
+    },
     prefill: {
       name: 'Safer crossing',
       description: 'Paint the crossing by the school.',
@@ -80,9 +90,7 @@ vi.mock('@op/api/client', () => ({
         },
       },
     }),
-    projects: {
-      getProposalPrefill: { useSuspenseQuery: () => [prefill] },
-    },
+    useSuspenseQueries: () => [[prefill, proposalProjects]],
     profile: {
       search: {
         useQuery: ({ q }: { q: string }) => ({
@@ -240,7 +248,7 @@ describe('CreateProjectFlow', () => {
   });
 
   it('opens on the prefilled details of a selected proposal and makes the project from it', async () => {
-    createFromProposals.mockResolvedValue(project);
+    createFromProposals.mockResolvedValue({ items: [project] });
     renderFlow({
       proposalSource: {
         processInstanceId: 'instance-1',
@@ -295,11 +303,15 @@ describe('CreateProjectFlow', () => {
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: 'instance-1',
-        proposalIds: ['proposal-1'],
-        name: 'Crossing',
-        description: 'Paint the crossing by the school.',
-        website: undefined,
-        location: { lat: 1, lng: 2, address: 'School Street' },
+        projects: [
+          {
+            proposalIds: ['proposal-1'],
+            name: 'Crossing',
+            description: 'Paint the crossing by the school.',
+            website: undefined,
+            location: { lat: 1, lng: 2, address: 'School Street' },
+          },
+        ],
       }),
     );
     expect(create).not.toHaveBeenCalled();
@@ -309,7 +321,7 @@ describe('CreateProjectFlow', () => {
   });
 
   it('creates from the closed card as it stands', async () => {
-    createFromProposals.mockResolvedValue(project);
+    createFromProposals.mockResolvedValue({ items: [project] });
     renderFlow({
       proposalSource: {
         processInstanceId: 'instance-1',
@@ -321,9 +333,36 @@ describe('CreateProjectFlow', () => {
 
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Safer crossing' }),
+        expect.objectContaining({
+          projects: [expect.objectContaining({ name: 'Safer crossing' })],
+        }),
       ),
     );
+  });
+
+  it('shows that a proposal already in a project cannot become one', () => {
+    proposalProjects.items = [
+      {
+        proposalId: 'proposal-1',
+        projectId: 'project-1',
+        slug: 'crossing',
+        name: 'Crossing',
+      },
+    ];
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+    proposalProjects.items = [];
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'This proposal cannot become a project',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull();
   });
 
   it('leaves a part of the detail line out when the proposal has no data for it', () => {

@@ -3082,7 +3082,6 @@
       "detailsDescription": "Everything below comes from the proposal. Create it as it stands, or change what you want.",
       "locationHint": "From the proposal, where it was submitted. Shown on the project page and the map of projects.",
       "createdDescription": "It keeps its proposal history.",
-      "alreadyProjectError": "This proposal is already a project.",
       "unavailableTitle": "This proposal cannot become a project",
       "unavailableDescription": "Only a selected proposal of a process you run can become a project, and only once.",
       "unavailableExitAction": "Go back",

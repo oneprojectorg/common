@@ -1,7 +1,7 @@
 export { acceptProjectStewardships } from './acceptProjectStewardships';
 export { addProjectStewards } from './addProjectStewards';
 export { createProject } from './createProject';
-export { createProjectFromProposals } from './createProjectFromProposals';
+export { createProjectsFromProposals } from './createProjectsFromProposals';
 export { deleteProject } from './deleteProject';
 export { getProject } from './getProject';
 export { getProjectProposalPrefill } from './getProjectProposalPrefill';

@@ -3082,7 +3082,6 @@
       "detailsDescription": "كل ما يلي مأخوذ من المقترح. أنشئه كما هو أو غيّر ما تريد.",
       "locationHint": "من المقترح، حيث قُدِّم. يظهر في صفحة المشروع وعلى خريطة المشاريع.",
       "createdDescription": "يحتفظ بسجل مقترحه.",
-      "alreadyProjectError": "هذا المقترح مشروع بالفعل.",
       "unavailableTitle": "لا يمكن أن يصبح هذا المقترح مشروعًا",
       "unavailableDescription": "لا يصبح مشروعًا إلا مقترح مختار من عملية تديرها، ومرة واحدة فقط.",
       "unavailableExitAction": "رجوع",

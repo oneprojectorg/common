@@ -1,7 +1,5 @@
-import { type TransactionType, db, sql } from '@op/db/client';
+import { type TransactionType, db } from '@op/db/client';
 import { projectProposals } from '@op/db/schema';
-
-import { ConflictError } from '../../utils';
 
 /** A proposal that a project was made from, as the project page links it. */
 export type ProjectProposal = {
@@ -11,7 +9,7 @@ export type ProjectProposal = {
   title: string;
 };
 
-/** The project a proposal became. */
+/** A project that a proposal is in. */
 export type ProposalProject = {
   proposalId: string;
   projectId: string;
@@ -21,9 +19,7 @@ export type ProposalProject = {
 
 /**
  * Links a new project to the proposals it was made from, inside the caller's
- * transaction. A proposal has at most one live link: when one of them already
- * has one, nothing is linked and the call throws, so the caller's
- * transaction rolls back.
+ * transaction.
  */
 export const insertProjectProposalLinks = async ({
   tx,
@@ -38,30 +34,20 @@ export const insertProjectProposalLinks = async ({
   proposalIds: string[];
   createdByProfileId?: string;
 }): Promise<void> => {
-  const linked = await tx
-    .insert(projectProposals)
-    .values(
-      proposalIds.map((proposalId) => ({
-        projectId,
-        processInstanceId,
-        proposalId,
-        createdByProfileId,
-      })),
-    )
-    // The partial unique index on live links; a concurrent create of the
-    // same proposal waits for this one and then inserts nothing.
-    .onConflictDoNothing({
-      target: projectProposals.proposalId,
-      where: sql`deleted_at IS NULL`,
-    })
-    .returning({ proposalId: projectProposals.proposalId });
-
-  if (linked.length < proposalIds.length) {
-    throw new ConflictError('A proposal is already a project');
-  }
+  await tx.insert(projectProposals).values(
+    proposalIds.map((proposalId) => ({
+      projectId,
+      processInstanceId,
+      proposalId,
+      createdByProfileId,
+    })),
+  );
 };
 
-/** The live projects of these proposals of one process, by proposal id. */
+/**
+ * The live projects of these proposals of one process, by proposal id and
+ * then newest project first. A proposal can be in several projects.
+ */
 export const getProposalProjects = async ({
   processInstanceId,
   proposalIds,
@@ -86,7 +72,7 @@ export const getProposalProjects = async ({
         with: { profile: { columns: { slug: true, name: true } } },
       },
     },
-    orderBy: { proposalId: 'asc' },
+    orderBy: { proposalId: 'asc', createdAt: 'desc', id: 'asc' },
   });
 
   return links.map(({ proposalId, projectId, project }) => ({

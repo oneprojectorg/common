@@ -8,7 +8,7 @@ import type { User } from '@op/supabase/lib';
 import { count as countFn } from 'drizzle-orm';
 
 import type { MoneyAmount } from '../../money';
-import { ConflictError, NotFoundError } from '../../utils';
+import { NotFoundError } from '../../utils';
 import {
   type ProposalDocumentContent,
   getProposalDocumentsContent,
@@ -23,27 +23,34 @@ import {
   buildProposalListPreview,
   collectProposalBodyDoc,
 } from '../decision/proposalListPreview';
-import { resolveProposalFormSchema } from '../decision/resolveProposalFormSchema';
+import {
+  type LegacyFormSchemaSource,
+  resolveProposalFormSchemas,
+} from '../decision/resolveProposalFormSchema';
 import { tiptapDocToPlainText } from '../decision/tiptapDocToPlainText';
 import type { FormJsonSchema } from '../decision/types';
 import {
+  type ConvertibleProposal,
   assertCanCreateProjectsFromProposals,
   assertProposalsConvertible,
 } from './projectProposalAccess';
-import { getProposalProjects } from './projectProposalLinks';
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
   type ProjectProposalsInput,
-  createProjectFromProposalsInputSchema,
+  projectLocationSchema,
 } from './schemas';
 
-type ProjectProposalPrefill = {
+/** The details a project made from a proposal starts with. */
+export type ProjectProposalDefaults = {
   name: string;
   /** Plain text of the proposal's body, cut to the project description limit. */
   description: string;
   /** Null when the proposal has none, or only a place that was not geocoded. */
   location: LocationData | null;
+};
+
+type ProjectProposalPrefill = ProjectProposalDefaults & {
   /** The organization that runs the process, which will steward the project. */
   steward: {
     id: string;
@@ -64,8 +71,7 @@ type ProjectProposalPrefill = {
 
 /**
  * The details a project made from these proposals starts with, read from the
- * first one. The caller needs the same access as to make the project, and a
- * proposal that is already a project has none.
+ * first one. The caller needs the same access as to make the project.
  */
 export const getProjectProposalPrefill = async ({
   data,
@@ -81,26 +87,24 @@ export const getProjectProposalPrefill = async ({
     processInstanceId,
   });
 
-  const [[proposal], proposalProjects, instance, steward, resultsStats] =
-    await Promise.all([
-      assertProposalsConvertible({
-        processInstanceId,
-        proposalIds: data.proposalIds,
-      }),
-      getProposalProjects({ processInstanceId, proposalIds: data.proposalIds }),
-      db.query.processInstances.findFirst({
-        where: { id: processInstanceId },
-        columns: { name: true, instanceData: true, processId: true },
-      }),
-      db.query.profiles.findFirst({
-        where: { id: stewardProfileId },
-        columns: { id: true, name: true },
-        with: {
-          avatarImage: { columns: { id: true, name: true, metadata: true } },
-        },
-      }),
-      getResultsStats({ instanceId: processInstanceId, user }),
-    ]);
+  const [[proposal], instance, steward, resultsStats] = await Promise.all([
+    assertProposalsConvertible({
+      processInstanceId,
+      proposalIds: data.proposalIds,
+    }),
+    db.query.processInstances.findFirst({
+      where: { id: processInstanceId },
+      columns: { name: true, instanceData: true, processId: true },
+    }),
+    db.query.profiles.findFirst({
+      where: { id: stewardProfileId },
+      columns: { id: true, name: true },
+      with: {
+        avatarImage: { columns: { id: true, name: true, metadata: true } },
+      },
+    }),
+    getResultsStats({ instanceId: processInstanceId, user }),
+  ]);
 
   if (!proposal || !instance) {
     throw new NotFoundError('Process instance', processInstanceId);
@@ -110,31 +114,8 @@ export const getProjectProposalPrefill = async ({
     throw new NotFoundError('Organization', stewardProfileId);
   }
 
-  if (proposalProjects.length > 0) {
-    throw new ConflictError('A proposal is already a project');
-  }
-
-  const proposalData = parseProposalData(proposal.proposalData);
-  const parsedLocation =
-    createProjectFromProposalsInputSchema.shape.location.safeParse(
-      proposalData.location ?? null,
-    );
-
-  const formSchema = await resolveProposalFormSchema(
-    instance.instanceData,
-    instance.processId,
-    proposal.formSchemaId,
-  );
-
-  const [documents, submitter, voteCount] = await Promise.all([
-    getProposalDocumentsContent([
-      {
-        id: proposal.id,
-        proposalData: proposal.proposalData,
-        formSchema,
-        collaborationDocVersionId: proposalData.collaborationDocVersionId,
-      },
-    ]),
+  const [[content], submitter, voteCount] = await Promise.all([
+    getProposalContents({ instance, proposals: [proposal] }),
     db.query.proposals.findFirst({
       where: { id: proposal.id },
       columns: { id: true },
@@ -144,22 +125,22 @@ export const getProjectProposalPrefill = async ({
       ? getProposalVoteCount({ processInstanceId, proposalId: proposal.id })
       : null,
   ]);
-  const documentContent = documents.get(proposal.id);
+
+  if (!content) {
+    throw new NotFoundError('Proposal', proposal.id);
+  }
+
+  const proposalData = parseProposalData(proposal.proposalData);
   const { systemFieldOverrides } = buildProposalListPreview({
-    documentContent,
-    formSchema,
+    documentContent: content.documentContent,
+    formSchema: content.formSchema,
     existingBudget: proposalData.budget,
   });
   const submitterName =
     submitter?.submittedBy.name || submitter?.submittedBy.slug;
 
   return {
-    name: proposal.title.slice(0, PROJECT_NAME_MAX_LENGTH),
-    description: getProposalBodyText({ documentContent, formSchema }).slice(
-      0,
-      PROJECT_DESCRIPTION_MAX_LENGTH,
-    ),
-    location: parsedLocation.success ? (parsedLocation.data ?? null) : null,
+    ...getProjectDefaults(content),
     steward,
     process: { name: instance.name },
     proposal: {
@@ -168,6 +149,75 @@ export const getProjectProposalPrefill = async ({
       voteCount,
       submittedBy: submitterName ? { name: submitterName } : null,
     },
+  };
+};
+
+/**
+ * The details each project starts with, read from its first proposal, in the
+ * order of `proposals`. Reads all their documents in one batch.
+ */
+export const getProjectProposalDefaults = async ({
+  instance,
+  proposals,
+}: {
+  instance: LegacyFormSchemaSource;
+  proposals: ConvertibleProposal[];
+}): Promise<ProjectProposalDefaults[]> => {
+  const contents = await getProposalContents({ instance, proposals });
+
+  return contents.map(getProjectDefaults);
+};
+
+type ProposalContent = {
+  proposal: ConvertibleProposal;
+  formSchema: FormJsonSchema | null;
+  documentContent: ProposalDocumentContent | undefined;
+};
+
+const getProposalContents = async ({
+  instance,
+  proposals,
+}: {
+  instance: LegacyFormSchemaSource;
+  proposals: ConvertibleProposal[];
+}): Promise<ProposalContent[]> => {
+  const getFormSchema = await resolveProposalFormSchemas({
+    proposals,
+    instance,
+  });
+  const documents = await getProposalDocumentsContent(
+    proposals.map((proposal) => ({
+      id: proposal.id,
+      proposalData: proposal.proposalData,
+      formSchema: getFormSchema(proposal.id),
+      collaborationDocVersionId: parseProposalData(proposal.proposalData)
+        .collaborationDocVersionId,
+    })),
+  );
+
+  return proposals.map((proposal) => ({
+    proposal,
+    formSchema: getFormSchema(proposal.id),
+    documentContent: documents.get(proposal.id),
+  }));
+};
+
+const getProjectDefaults = ({
+  proposal,
+  formSchema,
+  documentContent,
+}: ProposalContent): ProjectProposalDefaults => {
+  const parsedLocation = projectLocationSchema.safeParse(
+    parseProposalData(proposal.proposalData).location ?? null,
+  );
+
+  return {
+    name: proposal.title.slice(0, PROJECT_NAME_MAX_LENGTH),
+    description: getProposalBodyText({ documentContent, formSchema }).slice(
+      0,
+      PROJECT_DESCRIPTION_MAX_LENGTH,
+    ),
+    location: parsedLocation.success ? (parsedLocation.data ?? null) : null,
   };
 };
 

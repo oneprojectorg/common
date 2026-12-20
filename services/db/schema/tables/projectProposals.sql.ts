@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import {
   foreignKey,
   index,
@@ -14,7 +13,7 @@ import { proposals } from './proposals.sql';
 
 /**
  * A link from a project to a proposal of a decision process that it was made
- * from. A proposal has at most one live link, so it becomes one project.
+ * from. A project links a proposal once; a proposal can be in several projects.
  */
 export const projectProposals = pgTable(
   'project_proposals',
@@ -47,9 +46,11 @@ export const projectProposals = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    uniqueIndex('project_proposals_proposal_live_unique')
-      .on(table.proposalId)
-      .where(sql`${table.deletedAt} IS NULL`),
+    uniqueIndex('project_proposals_project_proposal_unique').on(
+      table.projectId,
+      table.proposalId,
+    ),
+    index().on(table.proposalId),
     index().on(table.projectId),
     index().on(table.processInstanceId),
   ],

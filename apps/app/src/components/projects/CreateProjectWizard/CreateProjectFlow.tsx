@@ -52,7 +52,6 @@ import {
 import { uploadProjectCover } from './uploadProjectCover';
 
 const HTTP_STATUS_FORBIDDEN = 403;
-const HTTP_STATUS_CONFLICT = 409;
 
 /** The selected proposal a project is made from. */
 export interface ProposalSource {
@@ -121,10 +120,22 @@ function CreateProjectFromProposalFlowSuspense({
   const t = useTranslations('projects.fromProposal');
   const utils = trpc.useUtils();
   const { processInstanceId, proposalId } = source;
-  const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
-    processInstanceId,
-    proposalIds: [proposalId],
-  });
+  const [[prefill, proposalProjects]] = trpc.useSuspenseQueries((t) => [
+    t.projects.getProposalPrefill({
+      processInstanceId,
+      proposalIds: [proposalId],
+    }),
+    t.projects.listByProposals({
+      processInstanceId,
+      proposalIds: [proposalId],
+    }),
+  ]);
+
+  // The server lets a proposal be in several projects; this flow offers one.
+  if (proposalProjects.items.length > 0) {
+    return <ProposalSourceUnavailable />;
+  }
+
   const steward: ProjectSteward = {
     id: prefill.steward.id,
     name: prefill.steward.name,
@@ -145,13 +156,20 @@ function CreateProjectFromProposalFlowSuspense({
       processName={prefill.process.name}
       processInstanceId={processInstanceId}
       createdDescription={t('createdDescription')}
-      createProject={({ stewardProfileIds: _, ...input }) =>
-        utils.client.projects.createFromProposals.mutate({
-          ...input,
-          processInstanceId,
-          proposalIds: [proposalId],
-        })
-      }
+      createProject={async ({ stewardProfileIds: _, ...input }) => {
+        const { items } =
+          await utils.client.projects.createFromProposals.mutate({
+            processInstanceId,
+            projects: [{ ...input, proposalIds: [proposalId] }],
+          });
+        const [project] = items;
+
+        if (!project) {
+          throw new Error('The create returned no project');
+        }
+
+        return project;
+      }}
     />
   );
 }
@@ -184,7 +202,6 @@ function CreateProjectFlowForStewards({
   createProject: (input: CreateProjectInput) => Promise<Project>;
 }) {
   const tWizard = useTranslations('projects.createWizard');
-  const tProposal = useTranslations('projects.fromProposal');
   const format = useFormatter();
   const router = useRouter();
   const showNotBuiltYet = useNotBuiltYet();
@@ -347,10 +364,6 @@ function CreateProjectFlowForStewards({
   const getCreateErrorMessage = (status: number | undefined) => {
     if (status === HTTP_STATUS_FORBIDDEN) {
       return tWizard('createForbiddenError');
-    }
-
-    if (status === HTTP_STATUS_CONFLICT) {
-      return tProposal('alreadyProjectError');
     }
 
     return tWizard('createError');

@@ -3082,7 +3082,6 @@
       "detailsDescription": "Todo lo que sigue viene de la propuesta. Créalo tal como está o cambia lo que quieras.",
       "locationHint": "De la propuesta, donde se presentó. Se muestra en la página del proyecto y en el mapa de proyectos.",
       "createdDescription": "Conserva el historial de su propuesta.",
-      "alreadyProjectError": "Esta propuesta ya es un proyecto.",
       "unavailableTitle": "Esta propuesta no puede convertirse en un proyecto",
       "unavailableDescription": "Solo una propuesta seleccionada de un proceso que diriges puede convertirse en un proyecto, y solo una vez.",
       "unavailableExitAction": "Volver",

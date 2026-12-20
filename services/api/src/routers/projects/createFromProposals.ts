@@ -1,17 +1,17 @@
-import { Channels, createProjectFromProposals } from '@op/common';
-import { createProjectFromProposalsInputSchema } from '@op/common/client';
+import { Channels, createProjectsFromProposals } from '@op/common';
+import { createProjectsFromProposalsInputSchema } from '@op/common/client';
 import { waitUntil } from '@vercel/functions';
 
-import { projectEncoder } from '../../encoders/projects';
+import { createdProjectsEncoder } from '../../encoders/projects';
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
 import { trackProjectCreated } from '../../utils/analytics';
 
 export const createProjectFromProposalsRouter = router({
   createFromProposals: networkAuthenticatedProcedure()
-    .input(createProjectFromProposalsInputSchema)
-    .output(projectEncoder)
+    .input(createProjectsFromProposalsInputSchema)
+    .output(createdProjectsEncoder)
     .mutation(async ({ ctx, input }) => {
-      const project = await createProjectFromProposals({
+      const projects = await createProjectsFromProposals({
         data: input,
         user: ctx.user,
       });
@@ -22,13 +22,17 @@ export const createProjectFromProposalsRouter = router({
       ]);
 
       waitUntil(
-        trackProjectCreated({
-          ctx,
-          project,
-          proposalCount: new Set(input.proposalIds).size,
-        }),
+        Promise.all(
+          projects.map((project, index) =>
+            trackProjectCreated({
+              ctx,
+              project,
+              proposalCount: new Set(input.projects[index]?.proposalIds).size,
+            }),
+          ),
+        ),
       );
 
-      return projectEncoder.parse(project);
+      return createdProjectsEncoder.parse({ items: projects });
     }),
 });

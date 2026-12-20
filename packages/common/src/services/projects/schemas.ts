@@ -64,7 +64,7 @@ const FALLBACK_PLACE_ID_PREFIXES = [
   PROPOSAL_FALLBACK_PLACE_ID_PREFIX,
 ];
 
-const projectLocationSchema = locationValueSchema
+export const projectLocationSchema = locationValueSchema
   .refine(
     (location) =>
       location?.placeId == null ||
@@ -113,17 +113,35 @@ export const projectProposalsInputSchema = z.object({
 
 export type ProjectProposalsInput = z.infer<typeof projectProposalsInputSchema>;
 
-/** The organization that runs the process stewards the project. */
-export const createProjectFromProposalsInputSchema =
-  projectProposalsInputSchema.extend({
-    name: projectNameSchema,
-    description: projectDescriptionSchema.optional(),
-    website: projectWebsiteSchema.optional(),
-    location: projectLocationSchema,
-  });
+/** How many projects one `projects.createFromProposals` call can make. */
+export const PROJECTS_FROM_PROPOSALS_MAX_COUNT = 50;
 
-export type CreateProjectFromProposalsInput = z.infer<
-  typeof createProjectFromProposalsInputSchema
+/**
+ * One project made from proposals. An absent detail starts from the first
+ * proposal; a `null` location makes the project without one.
+ */
+const projectFromProposalsSchema = z.object({
+  proposalIds: z.array(z.uuid()).min(1).max(PROJECT_PROPOSALS_MAX_COUNT),
+  name: projectNameSchema.optional(),
+  description: projectDescriptionSchema.optional(),
+  website: projectWebsiteSchema.optional(),
+  location: projectLocationSchema,
+});
+
+/**
+ * Projects made from proposals of one process, all or none. The organization
+ * that runs the process stewards each.
+ */
+export const createProjectsFromProposalsInputSchema = z.object({
+  processInstanceId: z.uuid(),
+  projects: z
+    .array(projectFromProposalsSchema)
+    .min(1)
+    .max(PROJECTS_FROM_PROPOSALS_MAX_COUNT),
+});
+
+export type CreateProjectsFromProposalsInput = z.infer<
+  typeof createProjectsFromProposalsInputSchema
 >;
 
 /** The proposals of one page of a process's results. */

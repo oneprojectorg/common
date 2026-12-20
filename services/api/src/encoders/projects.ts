@@ -128,6 +128,11 @@ export const projectWithAccessEncoder = projectEncoder.extend({
 
 export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;
 
+/** The projects one `createFromProposals` call made, in the order asked. */
+export const createdProjectsEncoder = z.object({
+  items: z.array(projectEncoder),
+});
+
 export const deletedProjectEncoder = z.object({
   id: z.uuid(),
 });
@@ -195,7 +200,7 @@ export type ProjectHistoryEvent = z.infer<
   typeof projectHistoryEncoder
 >['items'][number];
 
-/** The projects that proposals of one process became. */
+/** The projects that proposals of one process are in, several per proposal, newest first. */
 export const proposalProjectsEncoder = z.object({
   items: z.array(
     z.object({

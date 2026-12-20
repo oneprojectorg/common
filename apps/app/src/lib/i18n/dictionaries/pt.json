@@ -3082,7 +3082,6 @@
       "detailsDescription": "Tudo abaixo vem da proposta. Crie-o como está ou mude o que quiser.",
       "locationHint": "Da proposta, onde foi enviada. Aparece na página do projeto e no mapa de projetos.",
       "createdDescription": "Ele mantém o histórico da proposta.",
-      "alreadyProjectError": "Esta proposta já é um projeto.",
       "unavailableTitle": "Esta proposta não pode virar um projeto",
       "unavailableDescription": "Só uma proposta selecionada de um processo que você conduz pode virar um projeto, e só uma vez.",
       "unavailableExitAction": "Voltar",
