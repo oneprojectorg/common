@@ -6,10 +6,12 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import {
+  type ListProjectsInput,
   PAGE_LIMIT,
   PROJECT_STATUS_KINDS,
   type ProjectStatusKind,
   isProjectStatusKind,
+  nextCursor,
 } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
@@ -129,8 +131,7 @@ const OrganizationProjectsSuspense = ({
       )
     : false;
 
-  // Counts every project of the organization, whatever the filter, and tells
-  // whether there is anything to filter.
+  // Tells whether the organization has any project to filter.
   const [summary] = trpc.projects.list.useSuspenseQuery(
     getOrganizationProjectsSummaryInput(profileId),
   );
@@ -158,6 +159,12 @@ const OrganizationProjectsSuspense = ({
     );
   }
 
+  const listInput = {
+    limit: PAGE_LIMIT.md,
+    stewardProfileId: profileId,
+    orderBy: 'lastUpdated' as const,
+    statusKinds: status ? [status] : undefined,
+  };
   const statuses = [
     { id: ALL_STATUSES, label: t('allStatusesOption') },
     ...PROJECT_STATUS_KINDS.filter(
@@ -171,9 +178,11 @@ const OrganizationProjectsSuspense = ({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Header2 className="text-title font-normal">
-          {tOrganization('projectCount', { count: summary.total })}
-        </Header2>
+        <div aria-live="polite">
+          <Suspense fallback={<Skeleton className="h-7 w-28" />}>
+            <FilteredProjectCount input={listInput} />
+          </Suspense>
+        </div>
         <ProjectStatusFilter
           statuses={statuses}
           value={status ?? ALL_STATUSES}
@@ -184,12 +193,7 @@ const OrganizationProjectsSuspense = ({
       </div>
       <Suspense fallback={<ProjectCardsSkeleton />}>
         <ProjectsTabSuspense
-          input={{
-            limit: PAGE_LIMIT.md,
-            stewardProfileId: profileId,
-            orderBy: 'lastUpdated',
-            statusKinds: status ? [status] : undefined,
-          }}
+          input={listInput}
           emptyState={
             status ? (
               <ProjectsNoMatchEmptyState
@@ -201,6 +205,24 @@ const OrganizationProjectsSuspense = ({
         />
       </Suspense>
     </div>
+  );
+};
+
+/** The number of projects that match the status filter, from the list's own read. */
+const FilteredProjectCount = ({
+  input,
+}: {
+  input: Omit<ListProjectsInput, 'cursor'>;
+}) => {
+  const tOrganization = useTranslations('projects.organization');
+  const [{ pages }] = trpc.projects.list.useSuspenseInfiniteQuery(input, {
+    getNextPageParam: nextCursor,
+  });
+
+  return (
+    <Header2 className="text-title font-normal">
+      {tOrganization('projectCount', { count: pages[0]?.total ?? 0 })}
+    </Header2>
   );
 };
 

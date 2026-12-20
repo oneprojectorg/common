@@ -84,7 +84,7 @@ const getPage = (input: { statusKinds?: string[] }) => {
   return {
     items: isEmpty ? [] : [project],
     next: null,
-    total: listState.isEmpty ? 0 : 12,
+    total: isEmpty ? 0 : 12,
   };
 };
 
@@ -189,7 +189,7 @@ describe('OrganizationProjectsTab', () => {
     });
   });
 
-  it('filters by status, and clears the filter from the no-match state', async () => {
+  it('filters by status, counts only the matching projects, and clears the filter from the no-match state', async () => {
     const user = userEvent.setup();
     renderTab();
 
@@ -203,6 +203,7 @@ describe('OrganizationProjectsTab', () => {
     expect(
       screen.getByText('Nothing on this tab has the status Dropped.'),
     ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '0 projects' })).toBeTruthy();
 
     await user.click(
       screen.getByRole('button', { name: en.projects.list.clearFilterAction }),
@@ -211,6 +212,7 @@ describe('OrganizationProjectsTab', () => {
     expect(listInput).toHaveBeenLastCalledWith(
       expect.objectContaining({ statusKinds: undefined }),
     );
+    expect(screen.getByRole('heading', { name: '12 projects' })).toBeTruthy();
   });
 
   it('tells a visitor that the organization stewards no project', () => {
