@@ -110,7 +110,7 @@ export const listProjects = async ({
         RAW: (table) =>
           and(
             decodedCursor
-              ? sql`(${projectOrderValue({ project: table, orderBy })}, ${table.id}) ${sql.raw(direction === 'asc' ? '>' : '<')} (${decodedCursor.value}::${type}, ${decodedCursor.id}::uuid)`
+              ? sql`(${projectOrderValue({ project: table, orderBy })}, ${table.id}) ${sql.raw(direction === 'asc' ? '>' : '<')} (${decodedCursor.value}::${sql.raw(type)}, ${decodedCursor.id}::uuid)`
               : undefined,
             matchesFilters(table),
           ) ?? sql`true`,
@@ -272,12 +272,12 @@ const projectFilterCondition = ({
 /** How each order sorts, and the SQL type of its cursor value. */
 const PROJECT_ORDERS: Record<
   ProjectListOrder,
-  { direction: 'asc' | 'desc'; type: SQL }
+  { direction: 'asc' | 'desc'; type: 'timestamptz' | 'int' | 'text' }
 > = {
-  created: { direction: 'desc', type: sql.raw('timestamptz') },
-  lastUpdated: { direction: 'desc', type: sql.raw('timestamptz') },
-  status: { direction: 'asc', type: sql.raw('int') },
-  name: { direction: 'asc', type: sql.raw('text') },
+  created: { direction: 'desc', type: 'timestamptz' },
+  lastUpdated: { direction: 'desc', type: 'timestamptz' },
+  status: { direction: 'asc', type: 'int' },
+  name: { direction: 'asc', type: 'text' },
 };
 
 /** The value the list orders by, in SQL. The id breaks a tie. */
