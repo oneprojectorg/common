@@ -1,12 +1,14 @@
 import {
   TestProfileUserDataManager,
   TestProjectsDataManager,
+  defaultProjectStatus,
 } from '@op/common/testing';
 import { EntityType } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { NotFoundError } from '../../utils';
 import { getProject } from './getProject';
+import { resolveProjectPhases } from './projectPhases';
 
 describe.concurrent('getProject', () => {
   it('returns the project with its stewards and tells a steward Admin they may manage it', async ({
@@ -25,7 +27,8 @@ describe.concurrent('getProject', () => {
 
     expect(result).toEqual({
       ...project,
-      phase: 'not_started',
+      phases: resolveProjectPhases(null),
+      phase: defaultProjectStatus('not_started'),
       phaseUpdatedAt: null,
       previousPhase: null,
       archive: null,

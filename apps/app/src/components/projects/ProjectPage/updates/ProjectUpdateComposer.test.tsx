@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../lib/i18n/dictionaries/en.json';
 import type { ProjectSteward } from '../ProjectStewardLink';
+import { defaultPhasesFixture, statusFixture } from '../projectFixture';
 import { ProjectUpdateComposer } from './ProjectUpdateComposer';
 
 const toSteward = (id: string, name: string): ProjectSteward => ({
@@ -106,7 +107,8 @@ const renderComposer = (
       <ProjectUpdateComposer
         projectId="project-1"
         profileId="project-profile"
-        status="in_progress"
+        status={statusFixture('in_progress')}
+        phases={defaultPhasesFixture}
         authors={authors}
       />
     </NextIntlClientProvider>,
@@ -253,7 +255,7 @@ describe('ProjectUpdateComposer', () => {
     expect(setStatus).toHaveBeenCalledWith(change, expect.anything());
     const [, callbacks] = setStatus.mock.calls[0] ?? [];
 
-    callbacks.onSuccess({ status: 'complete' });
+    callbacks.onSuccess({ status: statusFixture('complete') });
     expect(toast.success).toHaveBeenCalledWith('Update posted', {
       description:
         'Moved to Complete. The Projects tab and the directory show it.',

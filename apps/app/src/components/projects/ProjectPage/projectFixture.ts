@@ -1,4 +1,21 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
+import {
+  PROJECT_PHASE_KINDS,
+  type ProjectPhaseStatus,
+  type ProjectStatus,
+  type ProjectStatusKind,
+} from '@op/common/client';
+
+/** A status of the default phase list, or archived, as the API returns it. */
+export const statusFixture = (id: ProjectStatusKind): ProjectStatus => ({
+  id,
+  label: null,
+  kind: id,
+});
+
+/** The default phase list, as the API returns it. */
+export const defaultPhasesFixture: ProjectPhaseStatus[] =
+  PROJECT_PHASE_KINDS.map((kind) => ({ id: kind, label: null, kind }));
 
 /** A project from scratch that the viewer can update and delete. */
 export const editableProject: ProjectWithAccess = {
@@ -24,9 +41,10 @@ export const editableProject: ProjectWithAccess = {
   ],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
-  status: 'not_started',
+  status: statusFixture('not_started'),
   statusUpdatedAt: null,
-  phase: 'not_started',
+  phases: defaultPhasesFixture,
+  phase: statusFixture('not_started'),
   phaseUpdatedAt: null,
   previousPhase: null,
   archive: null,

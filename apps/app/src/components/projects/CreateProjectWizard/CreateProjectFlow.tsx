@@ -31,6 +31,7 @@ import {
 } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 import { getHttpStatus } from '@/components/decisions/DevelopProposals/getHttpStatus';
 
+import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { PROJECTS_PATH, getProjectPath } from '../paths';
 import { CreateProjectWizard } from './CreateProjectWizard';
@@ -388,6 +389,14 @@ function CreateProjectFlowForStewards({
       title={title}
       detail={detail}
       processName={processName}
+      phasesGroup={
+        processInstanceId && processName ? (
+          <ProjectPhasesGroup
+            processInstanceId={processInstanceId}
+            processName={processName}
+          />
+        ) : undefined
+      }
       onSubmit={submit}
       onExit={exit}
       onOpenDetails={() =>

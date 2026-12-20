@@ -5,17 +5,19 @@ import { permission } from 'access-zones';
 
 import { CommonError, ConflictError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
+import { lockProjectPhases } from './getProjectPhases';
 import { lockProject } from './lockProject';
 import { assertProjectAccess, getUpdateAuthorProfileIds } from './projectAuth';
+import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
 import {
   getLatestProjectPhases,
   getLatestProjectStatuses,
 } from './projectStatus';
 import {
   ARCHIVED_PROJECT_STATUS,
+  type ProjectPhaseStatus,
   type ProjectStatus,
   type SetProjectStatusInput,
-  isProjectStatus,
 } from './schemas';
 
 type ProjectStatusChange = {
@@ -44,19 +46,13 @@ export const setProjectStatus = async ({
   postId,
 }: SetProjectStatusInput & { user: User }): Promise<ProjectStatusChange> => {
   const isArchive = status === ARCHIVED_PROJECT_STATUS;
-  const { profileId } = await assertProjectAccess({
+  const { profileId, processInstanceId } = await assertProjectAccess({
     user,
     projectId,
     permissions: isArchive
       ? ARCHIVE_PERMISSIONS
       : { profile: permission.UPDATE },
   });
-
-  if (!isProjectStatus(status)) {
-    throw new ValidationError(`Unknown project status: ${status}`, {
-      status: 'Must be a project status',
-    });
-  }
 
   if (isArchive && !postId) {
     throw new ValidationError('An archive needs the update that says why', {
@@ -72,9 +68,16 @@ export const setProjectStatus = async ({
     user,
     projectId,
     profileId,
+    processInstanceId,
     postId,
     createdByProfileId: updateAuthorProfileId,
-    resolveStatus: (current) => {
+    resolveStatus: ({ current, phases }) => {
+      if (!isArchive && !phases.some(({ id }) => id === status)) {
+        throw new ValidationError(`Unknown project phase: ${status}`, {
+          status: "Must be a phase of the project's list",
+        });
+      }
+
       if (current === ARCHIVED_PROJECT_STATUS && !isArchive) {
         throw new ConflictError('Restore the project to change its phase');
       }
@@ -96,7 +99,7 @@ export const restoreProject = async ({
   user: User;
   projectId: string;
 }): Promise<ProjectStatusChange> => {
-  const { profileId } = await assertProjectAccess({
+  const { profileId, processInstanceId } = await assertProjectAccess({
     user,
     projectId,
     permissions: ARCHIVE_PERMISSIONS,
@@ -106,26 +109,28 @@ export const restoreProject = async ({
     user,
     projectId,
     profileId,
-    resolveStatus: async (current, tx) => {
+    processInstanceId,
+    resolveStatus: async ({ current, phases, tx }) => {
       if (current !== ARCHIVED_PROJECT_STATUS) {
         return current;
       }
 
       const { phase } = await getLatestProjectPhases({ db: tx, profileId });
-      return phase;
+      return phase ?? getFirstProjectPhaseId(phases);
     },
   });
 };
 
 /**
- * The only writer of `profile_status_updates`. Under the project's lock it
- * reads the current status, asks `resolveStatus` for the next one, and adds a
- * row when the two differ.
+ * The only writer of `profile_status_updates`. Under the project's lock, and a
+ * share lock on its process's phase list, it reads the current status, asks
+ * `resolveStatus` for the next one, and adds a row when the two differ.
  */
 const recordProjectStatus = async ({
   user,
   projectId,
   profileId,
+  processInstanceId,
   postId,
   createdByProfileId: requestedCreatedByProfileId,
   resolveStatus,
@@ -133,13 +138,15 @@ const recordProjectStatus = async ({
   user: User;
   projectId: string;
   profileId: string;
+  processInstanceId: string | null;
   postId?: string;
   /** The profile the row names as the one that made the change. Omit for the caller's current profile. */
   createdByProfileId?: string;
-  resolveStatus: (
-    current: ProjectStatus,
-    tx: TransactionType,
-  ) => ProjectStatus | Promise<ProjectStatus>;
+  resolveStatus: (state: {
+    current: string;
+    phases: ProjectPhaseStatus[];
+    tx: TransactionType;
+  }) => string | Promise<string>;
 }): Promise<ProjectStatusChange> => {
   const createdByProfileId =
     requestedCreatedByProfileId ?? (await getCurrentProfileId(user.id));
@@ -147,20 +154,21 @@ const recordProjectStatus = async ({
   return db.transaction(async (tx) => {
     // Two changes at once read the current status one after the other.
     await lockProject({ tx, projectId });
+    // A phase cannot be deleted while a change to it is being written.
+    const phases = await lockProjectPhases({ tx, processInstanceId });
 
-    const { current, currentSetAt } = await getLatestProjectStatuses({
-      db: tx,
-      profileId,
-    });
-    const status = await resolveStatus(current, tx);
+    const latest = await getLatestProjectStatuses({ db: tx, profileId });
+    const current = latest.current ?? getFirstProjectPhaseId(phases);
+    const status = await resolveStatus({ current, phases, tx });
+    const previousStatus = resolveProjectStatus({ phases, statusId: current });
 
     if (current === status) {
       return {
         id: projectId,
         profileId,
-        status,
-        statusUpdatedAt: currentSetAt,
-        previousStatus: current,
+        status: previousStatus,
+        statusUpdatedAt: latest.currentSetAt,
+        previousStatus,
         isChanged: false,
       };
     }
@@ -177,9 +185,9 @@ const recordProjectStatus = async ({
     return {
       id: projectId,
       profileId,
-      status,
+      status: resolveProjectStatus({ phases, statusId: status }),
       statusUpdatedAt: row.createdAt,
-      previousStatus: current,
+      previousStatus,
       isChanged: true,
     };
   });

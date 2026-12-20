@@ -1,4 +1,7 @@
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestProjectsDataManager,
+  defaultProjectStatus,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { posts, profileStatusUpdates, users } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
@@ -103,13 +106,13 @@ describe.concurrent('archive and restore a project', () => {
 
     expect(result).toEqual({
       id: project.id,
-      status: 'archived',
+      status: defaultProjectStatus('archived'),
       statusUpdatedAt: expect.any(String),
     });
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: 'archived',
+      status: defaultProjectStatus('archived'),
       statusUpdatedAt: result.statusUpdatedAt,
-      phase: 'in_progress',
+      phase: defaultProjectStatus('in_progress'),
       phaseUpdatedAt: started.statusUpdatedAt,
       previousPhase: null,
       archive: {
@@ -223,10 +226,13 @@ describe.concurrent('archive and restore a project', () => {
 
     const restored = await caller.projects.restore({ projectId: project.id });
 
-    expect(restored).toMatchObject({ id: project.id, status: 'complete' });
+    expect(restored).toMatchObject({
+      id: project.id,
+      status: defaultProjectStatus('complete'),
+    });
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: 'complete',
-      phase: 'complete',
+      status: defaultProjectStatus('complete'),
+      phase: defaultProjectStatus('complete'),
       archive: null,
     });
     expect((await statusesOf(project.profileId)).at(-1)).toEqual({
@@ -252,7 +258,7 @@ describe.concurrent('archive and restore a project', () => {
 
     expect(
       await caller.projects.restore({ projectId: project.id }),
-    ).toMatchObject({ status: 'not_started' });
+    ).toMatchObject({ status: defaultProjectStatus('not_started') });
     expect(await statusesOf(project.profileId)).toEqual([
       { status: 'archived', postId: expect.any(String) },
       { status: 'not_started', postId: null },
@@ -285,7 +291,7 @@ describe.concurrent('archive and restore a project', () => {
 
     expect(notArchived).toEqual({
       id: project.id,
-      status: 'not_started',
+      status: defaultProjectStatus('not_started'),
       statusUpdatedAt: null,
     });
     expect(second).toEqual(first);
@@ -308,7 +314,7 @@ describe.concurrent('archive and restore a project', () => {
       undefined,
     );
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: 'archived',
+      status: defaultProjectStatus('archived'),
       archive: {
         archivedAt: result.statusUpdatedAt,
         archivedBy: expect.objectContaining({ id: reason.profileId }),
@@ -346,10 +352,18 @@ describe.concurrent('archive and restore a project', () => {
     });
 
     expect(firstPage.items).toEqual([
-      expect.objectContaining({ id: newest.id, status: 'archived' }),
+      expect.objectContaining({
+        id: newest.id,
+        status: defaultProjectStatus('archived'),
+      }),
     ]);
     expect(secondPage).toEqual({
-      items: [expect.objectContaining({ id: oldest.id, status: 'archived' })],
+      items: [
+        expect.objectContaining({
+          id: oldest.id,
+          status: defaultProjectStatus('archived'),
+        }),
+      ],
       next: null,
     });
     expect(notStarted.items.map(({ id }) => id)).toEqual([middle.id]);
@@ -407,7 +421,7 @@ describe.concurrent('archive and restore a project', () => {
       {
         type: 'post',
         postId: reason.id,
-        status: 'archived',
+        status: defaultProjectStatus('archived'),
         isStatusChange: true,
       },
       expect.objectContaining({ type: 'post', postId: first.id }),

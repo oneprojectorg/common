@@ -1,18 +1,27 @@
-import type { ProjectStatus } from '@op/common/client';
+import {
+  type ProjectStatus,
+  type ProjectStatusKind,
+  isProjectStatusKind,
+} from '@op/common/client';
 import type { StatusDotIntent } from '@op/sense/StatusDot';
 
-/** The label key in the `projects` namespace of each stored status. */
+import { useTranslations } from '@/lib/i18n';
+
+/** The label key in the `projects` namespace of each status kind. */
 export const PROJECT_STATUS_LABEL_KEYS = {
   not_started: 'notStartedStatus',
   in_progress: 'inProgressStatus',
   complete: 'completeStatus',
   dropped: 'droppedStatus',
   archived: 'archivedStatus',
-} as const satisfies Record<ProjectStatus, string>;
+} as const satisfies Record<ProjectStatusKind, string>;
 
 // Sense StatusDot has no hollow dot (not started, archived) and no primary
 // intent (in progress), so these stand in until it does.
-export const PROJECT_STATUS_INTENTS: Record<ProjectStatus, StatusDotIntent> = {
+export const PROJECT_STATUS_INTENTS: Record<
+  ProjectStatusKind,
+  StatusDotIntent
+> = {
   not_started: 'neutral',
   in_progress: 'warning',
   complete: 'success',
@@ -20,9 +29,18 @@ export const PROJECT_STATUS_INTENTS: Record<ProjectStatus, StatusDotIntent> = {
   archived: 'neutral',
 };
 
-/** The phases on the track, in order. A dropped project stops on one of them. */
-export const PROJECT_PHASES = [
-  'not_started',
-  'in_progress',
-  'complete',
-] as const satisfies ReadonlyArray<ProjectStatus>;
+/**
+ * The label of a status: the label its process gave it, or, for a phase of
+ * the default list and for archived, the translated label of its id.
+ */
+export const useProjectStatusLabel = () => {
+  const t = useTranslations('projects');
+
+  return ({ id, label }: Pick<ProjectStatus, 'id' | 'label'>): string => {
+    if (label !== null) {
+      return label;
+    }
+
+    return isProjectStatusKind(id) ? t(PROJECT_STATUS_LABEL_KEYS[id]) : id;
+  };
+};

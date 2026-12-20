@@ -1,4 +1,7 @@
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestProjectsDataManager,
+  defaultProjectStatus,
+} from '@op/common/testing';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -97,19 +100,19 @@ describe.concurrent('projects.listStatusUpdates', () => {
       {
         type: 'post',
         postId: after.id,
-        status: 'in_progress',
+        status: defaultProjectStatus('in_progress'),
         isStatusChange: false,
       },
       {
         type: 'post',
         postId: move.id,
-        status: 'in_progress',
+        status: defaultProjectStatus('in_progress'),
         isStatusChange: true,
       },
       {
         type: 'post',
         postId: before.id,
-        status: 'not_started',
+        status: defaultProjectStatus('not_started'),
         isStatusChange: false,
       },
     ]);

@@ -24,8 +24,8 @@ export const restoreProjectRouter = router({
             ctx,
             projectId: result.id,
             profileId: result.profileId,
-            status: result.status,
-            previousStatus: result.previousStatus,
+            status: result.status.id,
+            previousStatus: result.previousStatus.id,
             hasPost: false,
           }),
         );

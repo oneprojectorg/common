@@ -27,7 +27,6 @@ import { permission } from 'access-zones';
 import {
   NotFoundError,
   type Paginated,
-  ValidationError,
   decodeCursor,
   encodeCursor,
   getCursorCondition,
@@ -37,7 +36,7 @@ import { assertProfileAccess } from '../assert';
 import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 import { type Project, projectReadShape, toProject } from './projectRead';
 import { currentProjectStatus } from './projectStatus';
-import { type ListProjectsInput, isProjectStatus } from './schemas';
+import type { ListProjectsInput } from './schemas';
 
 type ProjectCursor = { value: string; id: string };
 
@@ -48,7 +47,7 @@ type ListedProject = Project & {
 
 /**
  * Projects newest first, optionally only those of one or more stewards, those
- * the caller follows, those with one of some statuses, or those of some
+ * the caller follows, those with one of some statuses or status kinds, or those of some
  * decision processes the caller may read. Each project lists
  * its accepted stewards only, and the filters count accepted links only.
  */
@@ -60,18 +59,11 @@ export const listProjects = async ({
   stewardedByCallerOrganizations,
   followedByCaller,
   statuses,
+  statusKinds,
   processInstanceIds,
 }: ListProjectsInput & { user: AccessUser }): Promise<
   Paginated<ListedProject>
 > => {
-  const invalidStatus = statuses?.find((status) => !isProjectStatus(status));
-
-  if (invalidStatus !== undefined) {
-    throw new ValidationError(`Unknown project status: ${invalidStatus}`, {
-      statuses: 'Must be project statuses',
-    });
-  }
-
   if (processInstanceIds) {
     await assertProcessInstancesReadAccess({ user, processInstanceIds });
   }
@@ -118,7 +110,16 @@ export const listProjects = async ({
             ? isFollowedBy({ project: table, followerProfileId })
             : undefined,
           statuses
-            ? inArray(currentProjectStatus(table.profileId), statuses)
+            ? inArray(
+                sql`${currentProjectStatus({ profileId: table.profileId, processInstanceId: table.processInstanceId })} ->> 'id'`,
+                statuses,
+              )
+            : undefined,
+          statusKinds
+            ? inArray(
+                sql`${currentProjectStatus({ profileId: table.profileId, processInstanceId: table.processInstanceId })} ->> 'kind'`,
+                statusKinds,
+              )
             : undefined,
           processInstanceIds
             ? inArray(table.processInstanceId, processInstanceIds)
@@ -153,7 +154,7 @@ export const listProjects = async ({
  * read: `decisions: READ` on the process's own profile, the public grant
  * included. No organization fallback.
  */
-const assertProcessInstancesReadAccess = async ({
+export const assertProcessInstancesReadAccess = async ({
   user,
   processInstanceIds,
 }: {

@@ -44,6 +44,7 @@ export function CreateProjectWizard({
   title,
   detail,
   processName,
+  phasesGroup,
   onSubmit,
   onExit,
   onOpenDetails,
@@ -61,6 +62,8 @@ export function CreateProjectWizard({
   detail?: ReactNode;
   /** The process of the selected proposal. Omit from scratch. */
   processName?: string;
+  /** The Phases group, last on the details screen. Omit for none. */
+  phasesGroup?: ReactNode;
   onSubmit: (values: CreateProjectValues) => void;
   onExit: (screen: WizardScreen) => void;
   /** Called when the person opens the prefilled details to change them. */
@@ -244,6 +247,7 @@ export function CreateProjectWizard({
         details={details}
         source={source}
         processName={processName}
+        phasesGroup={phasesGroup}
         areDetailsOpen={areDetailsOpen}
         onOpenDetails={openDetails}
         errors={errors}

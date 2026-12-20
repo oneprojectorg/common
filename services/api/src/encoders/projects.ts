@@ -1,10 +1,11 @@
 import {
   PROJECT_HISTORY_EVENT_TYPES,
-  PROJECT_STATUSES,
   list,
   locationValueSchema,
   moneyAmountSchema,
   paginated,
+  projectPhaseStatusSchema,
+  projectStatusSchema,
 } from '@op/common/client';
 import { z } from 'zod';
 
@@ -43,7 +44,7 @@ export const projectEncoder = z.object({
   headerImage: storageItemEncoder.nullable(),
   location: projectLocationEncoder.nullable(),
   stewards: z.array(projectStewardEncoder),
-  status: z.enum(PROJECT_STATUSES),
+  status: projectStatusSchema,
   /** When the status was set. Null while the project has the default status. */
   statusUpdatedAt: z.string().nullable(),
   createdAt: z.string().nullable(),
@@ -108,12 +109,14 @@ const projectProposalEncoder = z.object({
 
 export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
+  /** The phases the project moves through, in order. */
+  phases: z.array(projectPhaseStatusSchema),
   /** The latest status that is not `archived`, which the phase track shows. */
-  phase: z.enum(PROJECT_STATUSES),
+  phase: projectStatusSchema,
   /** When the phase was set. Null while the project has the default status. */
   phaseUpdatedAt: z.string().nullable(),
   /** The phase before the current one. Null when it had none. */
-  previousPhase: z.enum(PROJECT_STATUSES).nullable(),
+  previousPhase: projectStatusSchema.nullable(),
   /** Null while the project is not archived. */
   archive: projectArchiveEncoder.nullable(),
   /** The pending stewardships the caller may accept or decline. */
@@ -144,6 +147,11 @@ export const projectStatusEncoder = projectEncoder.pick({
   statusUpdatedAt: true,
 });
 
+/** The phases every project of a process moves through, in order. */
+export const projectPhasesEncoder = z.object({
+  phases: z.array(projectPhaseStatusSchema),
+});
+
 /**
  * One page of the project's timeline, newest first: the status of each update,
  * and the archive and restore changes that have no update.
@@ -154,7 +162,7 @@ export const projectUpdateStatusesEncoder = list(
       type: z.literal('post'),
       postId: z.uuid(),
       /** The status the update moved the project to, or had when it was posted. */
-      status: z.enum(PROJECT_STATUSES),
+      status: projectStatusSchema,
       isStatusChange: z.boolean(),
     }),
     z.object({
@@ -190,7 +198,7 @@ export const projectHistoryEncoder = paginated(
     /** The steward organizations linked and accepted at creation, on a `created` event. Empty for other events. */
     stewards: z.array(projectHistoryProfileEncoder),
     /** The status a `status_changed` event moved the project to. */
-    status: z.enum(PROJECT_STATUSES).nullable(),
+    status: projectStatusSchema.nullable(),
     /** The reason of an `archived` event. Null when its update is gone or hidden. */
     note: z.string().nullable(),
   }),

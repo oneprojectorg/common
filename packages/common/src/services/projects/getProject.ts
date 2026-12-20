@@ -3,11 +3,13 @@ import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
 import type { AccessUser } from '../access';
+import { getProjectPhases } from './getProjectPhases';
 import {
   getActingForStewardProfileIds,
   getProjectAccessRoles,
   getUpdateAuthorProfileIds,
 } from './projectAuth';
+import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
 import {
   type ProjectProposal,
   getProjectProposals,
@@ -22,7 +24,11 @@ import {
   getLatestProjectPhases,
   getProjectArchive,
 } from './projectStatus';
-import { ARCHIVED_PROJECT_STATUS, type ProjectStatus } from './schemas';
+import {
+  ARCHIVED_PROJECT_STATUS,
+  type ProjectPhaseStatus,
+  type ProjectStatus,
+} from './schemas';
 
 /** The decision process a project came from. */
 type ProjectProcess = {
@@ -52,6 +58,8 @@ export const getProject = async ({
 }): Promise<
   Project & {
     access: ProjectAccess;
+    /** The phases the project moves through, in order. */
+    phases: ProjectPhaseStatus[];
     phase: ProjectStatus;
     phaseUpdatedAt: string | null;
     previousPhase: ProjectStatus | null;
@@ -71,6 +79,7 @@ export const getProject = async ({
 
   const [
     roles,
+    phases,
     { phase, phaseSetAt, previousPhase },
     archive,
     answerableStewardProfileIds,
@@ -79,8 +88,9 @@ export const getProject = async ({
     proposals,
   ] = await Promise.all([
     getProjectAccessRoles({ user, profileId: project.profileId }),
+    getProjectPhases({ processInstanceId: project.processInstanceId }),
     getLatestProjectPhases({ profileId: project.profileId }),
-    project.status === ARCHIVED_PROJECT_STATUS
+    project.status.id === ARCHIVED_PROJECT_STATUS
       ? getProjectArchive({ profileId: project.profileId })
       : null,
     getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
@@ -93,9 +103,15 @@ export const getProject = async ({
 
   return {
     ...project,
-    phase,
+    phases,
+    phase: resolveProjectStatus({
+      phases,
+      statusId: phase ?? getFirstProjectPhaseId(phases),
+    }),
     phaseUpdatedAt: phaseSetAt,
-    previousPhase,
+    previousPhase: previousPhase
+      ? resolveProjectStatus({ phases, statusId: previousPhase })
+      : null,
     archive,
     answerableStewardProfileIds,
     updateAuthorProfileIds: project.stewards

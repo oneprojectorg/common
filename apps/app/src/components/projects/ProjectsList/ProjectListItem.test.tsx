@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../lib/i18n/dictionaries/en.json';
+import { statusFixture } from '../ProjectPage/projectFixture';
 import { ProjectLastUpdated } from './ProjectLastUpdated';
 import { ProjectListItem } from './ProjectListItem';
 import { ProjectStewardsLine } from './ProjectStewardsLine';
@@ -29,7 +30,7 @@ const project: ListedProject = {
   stewards: [],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
-  status: 'not_started',
+  status: statusFixture('not_started'),
   statusUpdatedAt: null,
   lastUpdatedAt: null,
 };

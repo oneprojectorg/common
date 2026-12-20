@@ -75,5 +75,5 @@ export const deleteProject = async ({
     ),
   ]);
 
-  return project;
+  return { id: project.id, profileId: project.profileId };
 };

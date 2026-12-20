@@ -1,5 +1,5 @@
 import { trpc } from '@op/api/client';
-import { type ProjectStatus, isProjectStatus } from '@op/common/client';
+import type { ProjectPhaseStatus, ProjectStatus } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
 import { toast } from '@op/sense/Toast';
@@ -9,7 +9,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PostUpdate } from '@/components/PostUpdate';
 
-import { PROJECT_PHASES, PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
+import { useProjectStatusLabel } from '../../projectStatus';
 import {
   type ProjectSteward,
   ProjectStewardAvatar,
@@ -32,12 +32,15 @@ export const ProjectUpdateComposer = ({
   projectId,
   profileId,
   status,
+  phases,
   authors,
 }: {
   projectId: string;
   profileId: string;
   /** The project's current status. */
   status: ProjectStatus;
+  /** The phases the project moves through, in order. */
+  phases: ProjectPhaseStatus[];
   /** The steward organizations the person may post as. The first is chosen at the start. */
   authors: [ProjectSteward, ...ProjectSteward[]];
 }) => {
@@ -47,16 +50,12 @@ export const ProjectUpdateComposer = ({
   const [selectedAuthorId, setSelectedAuthorId] = useState(authors[0].id);
   const author =
     authors.find(({ id }) => id === selectedAuthorId) ?? authors[0];
-  const getStatusLabel = (value: ProjectStatus) =>
-    t(PROJECT_STATUS_LABEL_KEYS[value]);
+  const getStatusLabel = useProjectStatusLabel();
 
   const utils = trpc.useUtils();
   const setStatus = trpc.projects.setStatus.useMutation();
 
-  const changeStatus = (change: {
-    status: ProjectStatus;
-    postId?: string;
-  }): void =>
+  const changeStatus = (change: { status: string; postId?: string }): void =>
     setStatus.mutate(
       { projectId, ...change },
       {
@@ -87,21 +86,18 @@ export const ProjectUpdateComposer = ({
       id: STAY_OPTION,
       label: t('updates.statusStayOption', { phase: getStatusLabel(status) }),
     },
-    ...getOtherStatuses(status).map((otherStatus) => ({
-      id: otherStatus,
-      label:
-        otherStatus === 'dropped'
-          ? t('updates.statusDropOption')
-          : t('updates.statusMoveOption', {
-              phase: getStatusLabel(otherStatus),
-            }),
+    ...getOtherPhases({ status, phases }).map(({ phase, isDrop }) => ({
+      id: phase.id,
+      label: isDrop
+        ? t('updates.statusDropOption')
+        : t('updates.statusMoveOption', { phase: getStatusLabel(phase) }),
     })),
   ];
 
   const handlePostSuccess = (createdPost?: { id: string }) => {
     setSelectedOption(STAY_OPTION);
 
-    if (!isProjectStatus(selectedOption)) {
+    if (!phases.some(({ id }) => id === selectedOption)) {
       toast.success(t('updates.postedTitle'), {
         description: t('updates.postedDescription'),
       });
@@ -185,15 +181,32 @@ const ProjectUpdateAuthorSelect = ({
 );
 
 /**
- * The statuses the composer offers besides the current one: the later phases
- * in order, then the earlier ones, then dropping the project.
+ * The phases the composer offers besides the current one: the later phases
+ * in order, then the earlier ones, then dropping the project, which moves it
+ * to the first dropped phase. Other dropped phases come before the drop.
  */
-const getOtherStatuses = (status: ProjectStatus): ProjectStatus[] => {
-  const index = PROJECT_PHASES.findIndex((phase) => phase === status);
-  const laterPhases = index === -1 ? [] : PROJECT_PHASES.slice(index + 1);
+const getOtherPhases = ({
+  status,
+  phases,
+}: {
+  status: ProjectStatus;
+  phases: ProjectPhaseStatus[];
+}): Array<{ phase: ProjectPhaseStatus; isDrop: boolean }> => {
+  const trackPhases = phases.filter(({ kind }) => kind !== 'dropped');
+  const index = trackPhases.findIndex(({ id }) => id === status.id);
+  const laterPhases = index === -1 ? [] : trackPhases.slice(index + 1);
   const earlierPhases =
-    index === -1 ? PROJECT_PHASES : PROJECT_PHASES.slice(0, index);
-  const drop: ProjectStatus[] = status === 'dropped' ? [] : ['dropped'];
+    index === -1 ? trackPhases : trackPhases.slice(0, index);
+  const [dropPhase, ...otherDroppedPhases] = phases.filter(
+    ({ kind, id }) => kind === 'dropped' && id !== status.id,
+  );
 
-  return [...laterPhases, ...earlierPhases, ...drop];
+  return [
+    ...[...laterPhases, ...earlierPhases, ...otherDroppedPhases].map(
+      (phase) => ({ phase, isDrop: false }),
+    ),
+    ...(dropPhase && status.kind !== 'dropped'
+      ? [{ phase: dropPhase, isDrop: true }]
+      : []),
+  ];
 };

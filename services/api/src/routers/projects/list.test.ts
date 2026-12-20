@@ -1,4 +1,7 @@
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestProjectsDataManager,
+  defaultProjectStatus,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { ProfileRelationshipType, posts, projects } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -180,13 +183,16 @@ describe('projects.list', () => {
     expect(firstPage.items.map(({ id }) => id)).toEqual([newest.id]);
     expect(secondPage).toEqual({
       items: [
-        expect.objectContaining({ id: oldest.id, status: 'in_progress' }),
+        expect.objectContaining({
+          id: oldest.id,
+          status: defaultProjectStatus('in_progress'),
+        }),
       ],
       next: null,
     });
   });
 
-  it('refuses a status that is not a project status', async ({
+  it('matches no project for a phase id that no list has', async ({
     task,
     onTestFinished,
   }) => {
@@ -195,8 +201,11 @@ describe('projects.list', () => {
     const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
 
     await expect(
-      caller.projects.list({ statuses: ['not_started', 'on_hold'] }),
-    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+      caller.projects.list({
+        stewardProfileId: steward.profileId,
+        statuses: ['on_hold'],
+      }),
+    ).resolves.toEqual({ items: [], next: null });
   });
 
   it('filters by the projects the caller follows, ignores pending follows and the follows of others, and combines with statuses across pages', async ({

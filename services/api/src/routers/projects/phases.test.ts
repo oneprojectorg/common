@@ -1,0 +1,360 @@
+import {
+  TestDecisionsDataManager,
+  TestProjectsDataManager,
+  defaultProjectStatus,
+} from '@op/common/testing';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
+import { db, eq } from '@op/db/client';
+import { projects } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  accessTierGatingCell,
+  describeAccessTierGating,
+  expectFailsAccessTierGate,
+  expectPassesAccessTierGate,
+} from '../../test/helpers/gating';
+import { createAuthenticatedCaller } from '../../test/supabase-utils';
+
+type TestContext = {
+  task: { id: string };
+  onTestFinished: (fn: () => Promise<void> | void) => void;
+};
+
+const customPhases = [
+  { id: 'not_started', label: 'Planning', kind: 'not_started' },
+  { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+  { id: 'e5f6a7b8', label: 'Construction', kind: 'in_progress' },
+  { id: 'complete', label: 'Open', kind: 'complete' },
+  { id: 'dropped', label: 'Dropped', kind: 'dropped' },
+] as const;
+
+const updateInput = () => ({
+  processInstanceId: randomUUID(),
+  phases: [...customPhases],
+});
+
+describeAccessTierGating('projects.updatePhases', {
+  noJwt: accessTierGatingCell(
+    'rejects no-JWT caller at the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.noJwt();
+      await expectFailsAccessTierGate(
+        caller.projects.updatePhases(updateInput()),
+        'none',
+      );
+    },
+  ),
+  anonJwt: accessTierGatingCell(
+    'rejects anon-JWT caller at the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.anonJwt();
+      await expectFailsAccessTierGate(
+        caller.projects.updatePhases(updateInput()),
+        'anon',
+      );
+    },
+  ),
+  userJwt: accessTierGatingCell(
+    'rejects user-JWT caller at the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.userJwt();
+      await expectFailsAccessTierGate(
+        caller.projects.updatePhases(updateInput()),
+        'user',
+      );
+    },
+  ),
+  networkJwt: accessTierGatingCell(
+    'admits network-JWT caller past the access-tier gate',
+    async ({ callers }) => {
+      const caller = await callers.networkJwt();
+      await expectPassesAccessTierGate(
+        caller.projects.updatePhases(updateInput()),
+      );
+    },
+  ),
+});
+
+/** A process whose admin is the setup user, and a project of it. */
+const createProcessProject = async ({ task, onTestFinished }: TestContext) => {
+  const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+  const testData = new TestProjectsDataManager(task.id, onTestFinished);
+  const setup = await decisions.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instanceId = setup.instance.instance.id;
+  const { project, steward } = await testData.createProject();
+  await attachToProcess({ projectId: project.id, instanceId });
+  const [processAdmin, stewardAdmin] = await Promise.all([
+    createAuthenticatedCaller(setup.userEmail),
+    createAuthenticatedCaller(steward.admin.email ?? ''),
+  ]);
+
+  return { testData, instanceId, project, steward, processAdmin, stewardAdmin };
+};
+
+const attachToProcess = ({
+  projectId,
+  instanceId,
+}: {
+  projectId: string;
+  instanceId: string;
+}) =>
+  db
+    .update(projects)
+    .set({ processInstanceId: instanceId })
+    .where(eq(projects.id, projectId));
+
+describe.concurrent('project phases of a process', () => {
+  it('gives the default list until the process saves its own, then the saved list', async (context) => {
+    const { instanceId, processAdmin, stewardAdmin } =
+      await createProcessProject(context);
+
+    expect(
+      await processAdmin.projects.getPhases({ processInstanceId: instanceId }),
+    ).toEqual({
+      phases: [
+        defaultProjectStatus('not_started'),
+        defaultProjectStatus('in_progress'),
+        defaultProjectStatus('complete'),
+        defaultProjectStatus('dropped'),
+      ],
+    });
+
+    const saved = await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...customPhases],
+    });
+
+    expect(saved).toEqual({ phases: customPhases });
+    expect(
+      await processAdmin.projects.getPhases({ processInstanceId: instanceId }),
+    ).toEqual({ phases: customPhases });
+    await expect(
+      stewardAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: [...customPhases],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+  });
+
+  it('moves a project through custom phases, and refuses an id outside its list', async (context) => {
+    const { instanceId, project, processAdmin, stewardAdmin } =
+      await createProcessProject(context);
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...customPhases],
+    });
+
+    const moved = await stewardAdmin.projects.setStatus({
+      projectId: project.id,
+      status: 'a1b2c3d4',
+    });
+
+    expect(moved.status).toEqual({
+      id: 'a1b2c3d4',
+      label: 'Design',
+      kind: 'in_progress',
+    });
+    expect(
+      await stewardAdmin.projects.get({ slug: project.slug }),
+    ).toMatchObject({
+      phases: customPhases,
+      status: { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+      phase: { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+    });
+    // `in_progress` is a default id that this list does not have.
+    await expect(
+      stewardAdmin.projects.setStatus({
+        projectId: project.id,
+        status: 'in_progress',
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+  });
+
+  it('refuses to remove a phase a project has or had, with the count, and allows a rename and a reorder', async (context) => {
+    const { instanceId, project, processAdmin, stewardAdmin } =
+      await createProcessProject(context);
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...customPhases],
+    });
+    await stewardAdmin.projects.setStatus({
+      projectId: project.id,
+      status: 'a1b2c3d4',
+    });
+    await stewardAdmin.projects.setStatus({
+      projectId: project.id,
+      status: 'e5f6a7b8',
+    });
+
+    // Design is a phase the project had.
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: customPhases.filter(({ id }) => id !== 'a1b2c3d4'),
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 409, details: { projectCount: 1 } },
+    });
+
+    const renamed = customPhases.map((phase) =>
+      phase.id === 'e5f6a7b8' ? { ...phase, label: 'Building' } : phase,
+    );
+    const [first, ...rest] = renamed;
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      // Reordered, renamed, and without the unused `complete` phase.
+      phases: [...rest.filter(({ id }) => id !== 'complete'), first].filter(
+        (phase) => phase !== undefined,
+      ),
+    });
+
+    expect(
+      (await stewardAdmin.projects.get({ slug: project.slug })).status,
+    ).toEqual({ id: 'e5f6a7b8', label: 'Building', kind: 'in_progress' });
+  });
+
+  it('refuses to remove the first phase while a project with no status update is in it', async (context) => {
+    const { instanceId, processAdmin } = await createProcessProject(context);
+
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: customPhases.filter(({ id }) => id !== 'not_started'),
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 409, details: { projectCount: 1 } },
+    });
+  });
+
+  it('filters by kind across two processes with different lists, and by phase id inside one', async (context) => {
+    const first = await createProcessProject(context);
+    const decisions = new TestDecisionsDataManager(
+      context.task.id,
+      context.onTestFinished,
+    );
+    const secondSetup = await decisions.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const secondInstanceId = secondSetup.instance.instance.id;
+    const { project: secondProject } = await first.testData.createProject({
+      steward: first.steward,
+    });
+    await attachToProcess({
+      projectId: secondProject.id,
+      instanceId: secondInstanceId,
+    });
+    const { project: scratchProject } = await first.testData.createProject({
+      steward: first.steward,
+    });
+
+    await first.processAdmin.projects.updatePhases({
+      processInstanceId: first.instanceId,
+      phases: [...customPhases],
+    });
+    await Promise.all([
+      first.stewardAdmin.projects.setStatus({
+        projectId: first.project.id,
+        status: 'e5f6a7b8',
+      }),
+      // The second process keeps the default list.
+      first.stewardAdmin.projects.setStatus({
+        projectId: secondProject.id,
+        status: 'in_progress',
+      }),
+    ]);
+
+    const listIds = async (
+      input: Omit<
+        Parameters<typeof first.stewardAdmin.projects.list>[0],
+        'stewardProfileId'
+      >,
+    ) => {
+      const { items } = await first.stewardAdmin.projects.list({
+        stewardProfileId: first.steward.profileId,
+        ...input,
+      });
+      return items.map(({ id }) => id);
+    };
+
+    expect(await listIds({ statusKinds: ['in_progress'] })).toEqual([
+      secondProject.id,
+      first.project.id,
+    ]);
+    expect(await listIds({ statusKinds: ['not_started'] })).toEqual([
+      scratchProject.id,
+    ]);
+    expect(
+      await listIds({
+        statusKinds: ['in_progress', 'not_started'],
+        limit: 1,
+      }),
+    ).toEqual([scratchProject.id]);
+    expect(await listIds({ statuses: ['e5f6a7b8'] })).toEqual([
+      first.project.id,
+    ]);
+    expect(
+      await first.processAdmin.projects.list({
+        processInstanceIds: [first.instanceId],
+        statuses: ['a1b2c3d4'],
+      }),
+    ).toEqual({ items: [], next: null });
+  });
+
+  it('restores an archived project to its custom phase', async (context) => {
+    const { instanceId, project, processAdmin, stewardAdmin } =
+      await createProcessProject(context);
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...customPhases],
+    });
+    await stewardAdmin.projects.setStatus({
+      projectId: project.id,
+      status: 'e5f6a7b8',
+    });
+    const reason = await stewardAdmin.posts.createPost({
+      content: 'Paused for good.',
+      profileId: project.profileId,
+    });
+    await stewardAdmin.projects.setStatus({
+      projectId: project.id,
+      status: 'archived',
+      postId: reason.id,
+    });
+
+    expect(
+      (await stewardAdmin.projects.restore({ projectId: project.id })).status,
+    ).toEqual({ id: 'e5f6a7b8', label: 'Construction', kind: 'in_progress' });
+  });
+});
+
+// Not concurrent: each test's `beforeEach` clears the PostHog mock.
+describe('project phases analytics', () => {
+  it('sends project_phases_changed with ids and counts only', async (context) => {
+    const { instanceId, processAdmin } = await createProcessProject(context);
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...customPhases],
+    });
+
+    await vi.waitFor(() =>
+      expect(mockCapture).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'project_phases_changed',
+          properties: {
+            process_instance_id: instanceId,
+            phase_count: 5,
+            added_count: 2,
+            removed_count: 1,
+            renamed_count: 0,
+          },
+        }),
+      ),
+    );
+  });
+});

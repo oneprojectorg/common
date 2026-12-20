@@ -3119,6 +3119,35 @@
       "combinedDescription": "{count, plural, one {Liga de volta à proposta.} other {Liga de volta a cada uma das # propostas.}}",
       "unavailableTitle": "Estas propostas não podem virar projetos",
       "unavailableDescription": "Só propostas selecionadas de um processo que você gere podem virar projetos."
+    },
+    "phases": {
+      "addAction": "Adicionar uma fase",
+      "cancelled": "Movimento cancelado. {name} fica onde estava.",
+      "changeAction": "Mudar",
+      "dialogDescription": "As fases por que passa um projeto de <bdi>{process}</bdi>, em ordem. A lista, cada página de projeto e o editor de novidades as usam.",
+      "dialogTitle": "Fases",
+      "droppedAt": "{name} ficou na posição {position} de {total}.",
+      "help": "As etapas por que um projeto passa, da primeira à última. Dê nomes conforme o trabalho avança, como Projeto, Compras ou Obra. Para mover uma fase, arraste a alça dela, ou coloque o foco na alça e use o teclado. O ponto ao lado de uma fase define o que ela significa: não iniciado, em andamento, concluído ou abandonado.",
+      "kindLabel": "O que {name} significa: {kind}",
+      "listLabel": "Fases, em ordem",
+      "moveLabel": "Mover {name}",
+      "movedOver": "{name} foi para a posição {position} de {total}.",
+      "nameLabel": "Nome da fase",
+      "namePlaceholder": "Fase",
+      "nameRequired": "Dê um nome a cada fase.",
+      "onlyDroppedPhasesError": "Mantenha pelo menos uma fase que não seja de abandono.",
+      "phaseColumn": "Fase",
+      "phaseInUseError": "{count, plural, one {# projeto está numa fase que você removeu, ou esteve nela antes.} other {# projetos estão numa fase que você removeu, ou estiveram nela antes.}} Mantenha essa fase. Você pode renomeá-la.",
+      "pickedUp": "Você pegou {name}. Está na posição {position} de {total}.",
+      "removeLabel": "Remover {name}",
+      "reorderInstructions": "Para pegar uma fase, pressione Espaço ou Enter. Use as setas para movê-la e pressione Espaço ou Enter para soltá-la, ou Esc para cancelar.",
+      "resetAction": "Voltar ao padrão",
+      "saveError": "Não foi possível salvar as fases. Tente de novo.",
+      "savedDescription": "A lista, as páginas de projeto e o editor de novidades as usam.",
+      "savedTitle": "Fases salvas",
+      "unnamedPhase": "Fase sem nome",
+      "wizardDescription": "As fases por que cada projeto passa, em ordem. Todos os projetos de <bdi>{process}</bdi> usam as mesmas. Mude-as agora ou depois na aba Projetos.",
+      "wizardHeading": "Fases"
     }
   }
 }

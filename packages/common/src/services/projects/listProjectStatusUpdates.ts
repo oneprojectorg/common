@@ -22,11 +22,12 @@ import { alias, unionAll } from 'drizzle-orm/pg-core';
 import { NotFoundError } from '../../utils';
 import type { AccessUser } from '../access';
 import { assertPostReadAccess } from '../posts/access';
-import { toProjectStatus } from './projectStatus';
+import { getProjectPhases } from './getProjectPhases';
+import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
 import {
   ARCHIVED_PROJECT_STATUS,
-  DEFAULT_PROJECT_STATUS,
   type ListProjectStatusUpdatesInput,
+  type ProjectPhaseStatus,
   type ProjectStatus,
 } from './schemas';
 
@@ -76,7 +77,7 @@ export const listProjectStatusUpdates = async ({
 }> => {
   const project = await db.query.projects.findFirst({
     where: { id: projectId },
-    columns: { profileId: true },
+    columns: { profileId: true, processInstanceId: true },
   });
 
   if (!project) {
@@ -85,6 +86,9 @@ export const listProjectStatusUpdates = async ({
 
   const { profileId } = project;
   await assertPostReadAccess({ user, profileId });
+  const phases = await getProjectPhases({
+    processInstanceId: project.processInstanceId,
+  });
 
   const updates = db
     .select({
@@ -176,19 +180,25 @@ export const listProjectStatusUpdates = async ({
     .leftJoin(profiles, eq(profiles.id, entries.createdByProfileId))
     .orderBy(desc(entries.createdAt), desc(entries.entryId));
 
-  return { items: rows.map(toTimelineItem) };
+  return { items: rows.map((row) => toTimelineItem({ row, phases })) };
 };
 
-const toTimelineItem = (row: {
-  entryType: string;
-  entryId: string;
-  createdAt: string;
-  changedTo: string | null;
-  statusWhenPosted: string | null;
-  createdByProfileId: string | null;
-  createdByName: string | null;
-  createdBySlug: string | null;
-  createdByType: Profile['type'] | null;
+const toTimelineItem = ({
+  row,
+  phases,
+}: {
+  phases: ProjectPhaseStatus[];
+  row: {
+    entryType: string;
+    entryId: string;
+    createdAt: string;
+    changedTo: string | null;
+    statusWhenPosted: string | null;
+    createdByProfileId: string | null;
+    createdByName: string | null;
+    createdBySlug: string | null;
+    createdByType: Profile['type'] | null;
+  };
 }): ProjectUpdateStatus | ProjectStatusEvent => {
   if (row.entryType === ARCHIVED_ENTRY || row.entryType === RESTORED_ENTRY) {
     return {
@@ -213,9 +223,11 @@ const toTimelineItem = (row: {
   return {
     type: POST_ENTRY,
     postId: row.entryId,
-    status: toProjectStatus(
-      row.changedTo ?? row.statusWhenPosted ?? DEFAULT_PROJECT_STATUS,
-    ),
+    status: resolveProjectStatus({
+      phases,
+      statusId:
+        row.changedTo ?? row.statusWhenPosted ?? getFirstProjectPhaseId(phases),
+    }),
     isStatusChange: row.changedTo !== null,
   };
 };

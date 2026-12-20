@@ -44,6 +44,15 @@ vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({ projects: { list: { reset: vi.fn() } } }),
     projects: {
+      getPhases: {
+        useSuspenseQuery: () => [
+          {
+            phases: ['not_started', 'in_progress', 'complete', 'dropped'].map(
+              (kind) => ({ id: kind, label: null, kind }),
+            ),
+          },
+        ],
+      },
       list: {
         useQuery: (_input: object, options: { enabled: boolean }) => {
           probeOptions(options);
@@ -95,7 +104,11 @@ const renderTabs = ({
         }
       >
         {withProjectsTab ? (
-          <ProcessProjectsTabPanel instanceId={INSTANCE_ID} isAdmin={isAdmin} />
+          <ProcessProjectsTabPanel
+            instanceId={INSTANCE_ID}
+            processName="Neighbourhood budget"
+            isAdmin={isAdmin}
+          />
         ) : null}
       </DecisionResultsTabs>
     </NextIntlClientProvider>,

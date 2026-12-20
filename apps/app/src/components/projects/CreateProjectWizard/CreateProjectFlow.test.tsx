@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
@@ -26,10 +32,12 @@ const {
   capture,
   posthogCapture,
   account,
+  processProjects,
 } = vi.hoisted(() => {
   const orNull = <T,>(value: T): T | null => value;
 
   return {
+    processProjects: { count: 0 },
     create: vi.fn(),
     createFromProposals: vi.fn(),
     proposalProjects: {
@@ -81,6 +89,26 @@ const {
 vi.mock('@op/api/client', () => ({
   isTRPCClientError: () => true,
   trpc: {
+    // Each query the component builds answers with this test's data for it.
+    useSuspenseQueries: (
+      build: (queries: { projects: Record<string, () => unknown> }) => unknown,
+    ) => [
+      build({
+        projects: {
+          getProposalPrefill: () => prefill,
+          listByProposals: () => proposalProjects,
+          getPhases: () => ({
+            phases: ['not_started', 'in_progress', 'complete', 'dropped'].map(
+              (kind) => ({ id: kind, label: null, kind }),
+            ),
+          }),
+          list: () => ({
+            items: Array.from({ length: processProjects.count }),
+            next: null,
+          }),
+        },
+      }),
+    ],
     useUtils: () => ({
       client: {
         projects: {
@@ -90,7 +118,6 @@ vi.mock('@op/api/client', () => ({
         },
       },
     }),
-    useSuspenseQueries: () => [[prefill, proposalProjects]],
     profile: {
       search: {
         useQuery: ({ q }: { q: string }) => ({
@@ -364,6 +391,36 @@ describe('CreateProjectFlow', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull();
   });
+
+  it.each([
+    [0, true],
+    [1, false],
+  ])(
+    'shows the Phases group with Change while the process has %i projects: %j',
+    (count, isShown) => {
+      processProjects.count = count;
+      renderFlow({
+        proposalSource: {
+          processInstanceId: 'instance-1',
+          proposalId: 'proposal-1',
+        },
+      });
+
+      const group = screen.queryByRole('region', { name: 'Phases' });
+      expect(Boolean(group)).toBe(isShown);
+      if (group) {
+        expect(
+          within(group)
+            .getAllByRole('listitem')
+            .map((item) => item.textContent),
+        ).toEqual(['Not started', 'In progress', 'Complete', 'Dropped']);
+        expect(
+          within(group).getByRole('button', { name: 'Change' }),
+        ).toBeTruthy();
+      }
+      processProjects.count = 0;
+    },
+  );
 
   it('leaves a part of the detail line out when the proposal has no data for it', () => {
     const { submittedBy } = prefill.proposal;

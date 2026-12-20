@@ -49,6 +49,7 @@ export function DetailsStep({
   details,
   source,
   processName,
+  phasesGroup,
   areDetailsOpen,
   onOpenDetails,
   errors,
@@ -62,6 +63,8 @@ export function DetailsStep({
   source: ProjectSource | null;
   /** The process of the selected proposal. Omit from scratch. */
   processName?: string;
+  /** The Phases group, last. Omit for none. */
+  phasesGroup?: ReactNode;
   /** False shows the details as a closed card with "Edit details". */
   areDetailsOpen: boolean;
   onOpenDetails: () => void;
@@ -246,6 +249,8 @@ export function DetailsStep({
           disabled={disabled}
         />
       </DetailsGroup>
+
+      {phasesGroup}
     </div>
   );
 }

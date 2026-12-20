@@ -3119,6 +3119,35 @@
       "combinedDescription": "{count, plural, one {Wuxuu ku xiran yahay soo jeedinta.} other {Wuxuu ku xiran yahay mid kasta oo ka mid ah # soo jeedin.}}",
       "unavailableTitle": "Soo jeedinnadan mashaariic ma noqon karaan",
       "unavailableDescription": "Kaliya soo jeedinnada la doortay ee hannaan aad maamusho ayaa mashaariic noqon kara."
+    },
+    "phases": {
+      "addAction": "Ku dar marxalad",
+      "cancelled": "Dhaqaajinta waa la joojiyay. {name} meesheedii ayay ku jirtaa.",
+      "changeAction": "Beddel",
+      "dialogDescription": "Marxaladaha uu mashruuc ku jira <bdi>{process}</bdi> u maro, siday isugu xigaan. Liiska, bog kasta oo mashruuc iyo qoraaga warbixinnadu way isticmaalaan.",
+      "dialogTitle": "Marxaladaha",
+      "droppedAt": "{name} waxaa la dhigay booska {position} ee {total}.",
+      "help": "Tallaabooyinka uu mashruucu maro, tan ugu horreysa ilaa tan ugu dambeysa. U magacaw sida shaqadu u socoto, tusaale ahaan Naqshad, Iibsasho ama Dhisme. Si aad marxalad u dhaqaajiso, jiid gacan-qabadkeeda, ama diiradda saar gacan-qabadka oo isticmaal kiiboodhka. Dhibicda ku xigta marxaladdu waxay sheegtaa macnaheeda: aan bilaabmin, socda, dhammaaday ama la joojiyay.",
+      "kindLabel": "Waxa {name} macnaheedu yahay: {kind}",
+      "listLabel": "Marxaladaha, siday isugu xigaan",
+      "moveLabel": "Dhaqaaji {name}",
+      "movedOver": "{name} waxay u guurtay booska {position} ee {total}.",
+      "nameLabel": "Magaca marxaladda",
+      "namePlaceholder": "Marxalad",
+      "nameRequired": "Marxalad kasta magac sii.",
+      "onlyDroppedPhasesError": "Hay ugu yaraan hal marxalad oo aan ahayn marxalad la joojiyay.",
+      "phaseColumn": "Marxalad",
+      "phaseInUseError": "{count, plural, one {# mashruuc ayaa ku jira marxalad aad ka saartay, ama hore ugu jiray.} other {# mashruuc ayaa ku jira marxalad aad ka saartay, ama hore ugu jiray.}} Hay marxaladdaas. Waad u bixin kartaa magac kale.",
+      "pickedUp": "Waxaad qaadatay {name}. Waxay ku jirtaa booska {position} ee {total}.",
+      "removeLabel": "Ka saar {name}",
+      "reorderInstructions": "Si aad marxalad u qaadato, riix Space ama Enter. Ku dhaqaaji furayaasha fallaarta, kadib riix Space ama Enter si aad u dhigto, ama Escape si aad u joojiso.",
+      "resetAction": "Ku celi kuwii caadiga ahaa",
+      "saveError": "Marxaladaha lama kaydin karin. Isku day mar kale.",
+      "savedDescription": "Liiska, bogagga mashruuca iyo qoraaga warbixinnadu way isticmaalaan.",
+      "savedTitle": "Marxaladaha waa la kaydiyay",
+      "unnamedPhase": "Marxalad aan magac lahayn",
+      "wizardDescription": "Marxaladaha uu mashruuc kastaa u maro, siday isugu xigaan. Mashaariicda <bdi>{process}</bdi> oo dhan waxay isticmaalaan kuwo isku mid ah. Hadda beddel ama goor dambe tabka Mashaariicda.",
+      "wizardHeading": "Marxaladaha"
     }
   }
 }

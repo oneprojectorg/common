@@ -1,4 +1,7 @@
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestProjectsDataManager,
+  defaultProjectStatus,
+} from '@op/common/testing';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import { posts, profileStatusUpdates } from '@op/db/schema';
@@ -83,14 +86,17 @@ describe.concurrent('projects.setStatus', () => {
     ]);
 
     expect(fetched).toMatchObject({
-      status: 'not_started',
+      status: defaultProjectStatus('not_started'),
       statusUpdatedAt: null,
-      phase: 'not_started',
+      phase: defaultProjectStatus('not_started'),
       previousPhase: null,
       archive: null,
     });
     expect(items).toEqual([
-      expect.objectContaining({ status: 'not_started', statusUpdatedAt: null }),
+      expect.objectContaining({
+        status: defaultProjectStatus('not_started'),
+        statusUpdatedAt: null,
+      }),
     ]);
   });
 
@@ -114,7 +120,7 @@ describe.concurrent('projects.setStatus', () => {
 
     expect(result).toEqual({
       id: project.id,
-      status: 'in_progress',
+      status: defaultProjectStatus('in_progress'),
       statusUpdatedAt: expect.any(String),
     });
     expect(await statusRowsOf(project.profileId)).toEqual([
@@ -125,7 +131,7 @@ describe.concurrent('projects.setStatus', () => {
       },
     ]);
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: 'in_progress',
+      status: defaultProjectStatus('in_progress'),
       statusUpdatedAt: result.statusUpdatedAt,
     });
   });
@@ -238,7 +244,7 @@ describe.concurrent('projects.setStatus', () => {
 
     expect(unchanged).toEqual({
       id: project.id,
-      status: 'not_started',
+      status: defaultProjectStatus('not_started'),
       statusUpdatedAt: null,
     });
     expect(second).toEqual(first);
@@ -263,10 +269,10 @@ describe.concurrent('projects.setStatus', () => {
     });
 
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: 'dropped',
+      status: defaultProjectStatus('dropped'),
       statusUpdatedAt: dropped.statusUpdatedAt,
-      phase: 'dropped',
-      previousPhase: 'in_progress',
+      phase: defaultProjectStatus('dropped'),
+      previousPhase: defaultProjectStatus('in_progress'),
     });
   });
 
@@ -293,7 +299,7 @@ describe.concurrent('projects.setStatus', () => {
       expect.objectContaining({ status: 'complete', postId: null }),
     ]);
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: 'complete',
+      status: defaultProjectStatus('complete'),
     });
   });
 });

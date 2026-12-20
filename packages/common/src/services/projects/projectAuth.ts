@@ -13,7 +13,11 @@ import {
   getProfileAccessRoles,
 } from '../access';
 
-type ProjectIds = { id: string; profileId: string };
+type ProjectIds = {
+  id: string;
+  profileId: string;
+  processInstanceId: string | null;
+};
 
 type StewardOrganization = { id: string; profileId: string };
 
@@ -84,7 +88,7 @@ export const getProjectAccess = async ({
 }): Promise<{ project: ProjectIds; roles: RoleOrGrant[] }> => {
   const project = await db.query.projects.findFirst({
     where: { id: projectId },
-    columns: { id: true, profileId: true },
+    columns: { id: true, profileId: true, processInstanceId: true },
   });
 
   if (!project) {

@@ -16,6 +16,10 @@ export const getProjectRouter = router({
       ctx.registerQueryChannels([
         Channels.project(project.id),
         Channels.profileMembers(project.profileId),
+        // A change to the process's project phases broadcasts here.
+        ...(project.processInstanceId
+          ? [Channels.decisionInstance(project.processInstanceId)]
+          : []),
       ]);
 
       return projectWithAccessEncoder.parse(project);

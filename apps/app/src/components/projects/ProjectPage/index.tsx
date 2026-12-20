@@ -172,6 +172,7 @@ const ProjectOverview = ({
           projectId={project.id}
           profileId={project.profileId}
           status={project.status}
+          phases={project.phases}
           updateAuthors={getUpdateAuthors(project)}
           canModerate={project.access.admin}
           createdAt={createdAt}
@@ -180,6 +181,7 @@ const ProjectOverview = ({
 
       <aside className="flex flex-col gap-10 lg:w-80 lg:shrink-0 xl:w-104">
         <ProjectStatusCard
+          phases={project.phases}
           phase={project.phase}
           previousPhase={project.previousPhase}
           phaseUpdatedAt={project.phaseUpdatedAt}

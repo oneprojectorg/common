@@ -1,7 +1,7 @@
 import {
   PAGE_LIMIT,
-  PROJECT_STATUSES,
-  type ProjectStatus,
+  PROJECT_STATUS_KINDS,
+  type ProjectStatusKind,
 } from '@op/common/client';
 import { createLoader, parseAsStringLiteral } from 'nuqs/server';
 
@@ -14,8 +14,8 @@ export const DEFAULT_PROJECT_TAB = 'yours' satisfies ProjectTab;
 
 export const projectsSearchParams = {
   tab: parseAsStringLiteral(PROJECT_TABS).withDefault(DEFAULT_PROJECT_TAB),
-  /** The status filter. Absent for every status. */
-  status: parseAsStringLiteral(PROJECT_STATUSES),
+  /** The status filter, by kind, since each process names its own phases. Absent for every status. */
+  status: parseAsStringLiteral(PROJECT_STATUS_KINDS),
 };
 
 export const loadProjectsSearchParams = createLoader(projectsSearchParams);
@@ -32,8 +32,8 @@ const PROJECTS_LIST_INPUTS = {
  */
 export const ARCHIVED_PROJECTS_PROBE_INPUT = {
   limit: 1,
-  statuses: ['archived'],
-} as const satisfies { limit: number; statuses: ProjectStatus[] };
+  statusKinds: ['archived'],
+} as const satisfies { limit: number; statusKinds: ProjectStatusKind[] };
 
 /** Input of `projects.list` for a tab and a status filter, shared by the server prefetch and the client query. */
 export const getProjectsListInput = ({
@@ -41,8 +41,8 @@ export const getProjectsListInput = ({
   status,
 }: {
   tab: ProjectTab;
-  status: ProjectStatus | null;
+  status: ProjectStatusKind | null;
 }) => ({
   ...PROJECTS_LIST_INPUTS[tab],
-  statuses: status ? [status] : undefined,
+  statusKinds: status ? [status] : undefined,
 });

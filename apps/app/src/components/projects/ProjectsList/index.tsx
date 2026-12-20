@@ -4,9 +4,9 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import {
-  PROJECT_STATUSES,
-  type ProjectStatus,
-  isProjectStatus,
+  PROJECT_STATUS_KINDS,
+  type ProjectStatusKind,
+  isProjectStatusKind,
   nextCursor,
 } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
@@ -69,7 +69,7 @@ const ProjectsListTabs = () => {
     : undefined;
   const [{ tab, status }, setSearchParams] =
     useQueryStates(projectsSearchParams);
-  const getStatusLabel = (value: ProjectStatus) =>
+  const getStatusLabel = (value: ProjectStatusKind) =>
     tProjects(PROJECT_STATUS_LABEL_KEYS[value]);
 
   const [archivedProbe] = trpc.projects.list.useSuspenseQuery(
@@ -82,7 +82,7 @@ const ProjectsListTabs = () => {
 
   const statuses = [
     { id: ALL_STATUSES, label: t('allStatusesOption') },
-    ...PROJECT_STATUSES.filter(
+    ...PROJECT_STATUS_KINDS.filter(
       (projectStatus) => projectStatus !== 'archived' || isArchivedOffered,
     ).map((projectStatus) => ({
       id: projectStatus,
@@ -92,7 +92,7 @@ const ProjectsListTabs = () => {
 
   const selectStatus = (statusId: string) => {
     void setSearchParams({
-      status: isProjectStatus(statusId) ? statusId : null,
+      status: isProjectStatusKind(statusId) ? statusId : null,
     });
   };
 

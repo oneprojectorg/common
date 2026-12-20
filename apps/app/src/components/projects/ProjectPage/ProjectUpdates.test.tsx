@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProjectUpdates } from './ProjectUpdates';
+import { defaultPhasesFixture, statusFixture } from './projectFixture';
 
 vi.mock('./updates/ProjectUpdateComposer', () => ({
   ProjectUpdateComposer: () => <form aria-label="Composer" />,
@@ -30,7 +31,8 @@ const renderUpdates = (canPost: boolean) =>
       <ProjectUpdates
         projectId="project-1"
         profileId="project-profile"
-        status="not_started"
+        status={statusFixture('not_started')}
+        phases={defaultPhasesFixture}
         updateAuthors={canPost ? [gardenClub] : []}
         canModerate={false}
       />

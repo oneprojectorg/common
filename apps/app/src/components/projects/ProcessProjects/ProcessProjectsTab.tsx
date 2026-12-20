@@ -48,8 +48,12 @@ export const ProcessProjectsTabTrigger = ({
 /** The panel of the Projects tab. Renders nothing while the tab is hidden. */
 export const ProcessProjectsTabPanel = ({
   instanceId,
+  processName,
   isAdmin,
-}: ProcessProjectsTabProps) => {
+}: ProcessProjectsTabProps & {
+  /** The process's name, which the phases editor names. */
+  processName: string;
+}) => {
   const utils = trpc.useUtils();
   const isShown = useIsProcessProjectsTabShown({ instanceId, isAdmin });
 
@@ -65,6 +69,7 @@ export const ProcessProjectsTabPanel = ({
             <ProcessProjectsLoadError
               onRetry={() => {
                 void utils.projects.list.reset();
+                void utils.projects.getPhases.reset();
                 resetErrorBoundary();
               }}
             />
@@ -72,7 +77,11 @@ export const ProcessProjectsTabPanel = ({
         }}
       >
         <Suspense fallback={<ProcessProjectsSkeleton />}>
-          <ProcessProjectsPanel instanceId={instanceId} isAdmin={isAdmin} />
+          <ProcessProjectsPanel
+            instanceId={instanceId}
+            processName={processName}
+            isAdmin={isAdmin}
+          />
         </Suspense>
       </APIErrorBoundary>
     </DecisionResultsTabPanel>

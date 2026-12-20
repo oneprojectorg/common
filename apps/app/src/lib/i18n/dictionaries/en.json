@@ -3119,6 +3119,35 @@
       "combinedDescription": "{count, plural, one {It links back to the proposal.} other {It links back to each of the # proposals.}}",
       "unavailableTitle": "These proposals cannot become projects",
       "unavailableDescription": "Only selected proposals of a process you run can become projects."
+    },
+    "phases": {
+      "addAction": "Add a phase",
+      "cancelled": "Move cancelled. {name} stays where it was.",
+      "changeAction": "Change",
+      "dialogDescription": "The phases a project in <bdi>{process}</bdi> moves through, in order. The list, each project page and the composer use them.",
+      "dialogTitle": "Phases",
+      "droppedAt": "{name} dropped in position {position} of {total}.",
+      "help": "The steps a project moves through, first to last. Name them the way the work goes, like Design, Procurement or Construction. To move a phase, drag its handle, or focus the handle and use the keyboard. The dot beside a phase sets what it means: not started, in progress, complete or dropped.",
+      "kindLabel": "What {name} means: {kind}",
+      "listLabel": "Phases, in order",
+      "moveLabel": "Move {name}",
+      "movedOver": "{name} moved to position {position} of {total}.",
+      "nameLabel": "Phase name",
+      "namePlaceholder": "Phase",
+      "nameRequired": "Give each phase a name.",
+      "onlyDroppedPhasesError": "Keep at least one phase that is not a dropped phase.",
+      "phaseColumn": "Phase",
+      "phaseInUseError": "{count, plural, one {# project is in a phase you removed, or was in it before.} other {# projects are in a phase you removed, or were in it before.}} Keep that phase. You can rename it.",
+      "pickedUp": "Picked up {name}. It is in position {position} of {total}.",
+      "removeLabel": "Remove {name}",
+      "reorderInstructions": "To pick up a phase, press Space or Enter. Use the arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.",
+      "resetAction": "Reset to default",
+      "saveError": "The phases could not be saved. Try again.",
+      "savedDescription": "The list, the project pages and the composer use them.",
+      "savedTitle": "Phases saved",
+      "unnamedPhase": "Unnamed phase",
+      "wizardDescription": "The phases each project moves through, in order. Every project in <bdi>{process}</bdi> uses the same ones. Change them now or later on the Projects tab.",
+      "wizardHeading": "Phases"
     }
   }
 }

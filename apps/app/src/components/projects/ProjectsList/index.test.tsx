@@ -8,6 +8,7 @@ import type * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
+import { statusFixture } from '../ProjectPage/projectFixture';
 import { ProjectsList } from './index';
 
 const project: ListedProject = {
@@ -23,7 +24,7 @@ const project: ListedProject = {
   stewards: [],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
-  status: 'not_started',
+  status: statusFixture('not_started'),
   statusUpdatedAt: null,
   lastUpdatedAt: null,
 };
@@ -242,7 +243,7 @@ describe('ProjectsList', () => {
     renderProjectsList('?status=dropped');
 
     expect(listInput).toHaveBeenLastCalledWith(
-      expect.objectContaining({ statuses: ['dropped'] }),
+      expect.objectContaining({ statusKinds: ['dropped'] }),
     );
     expect(
       screen.getByRole('heading', { name: en.projects.list.noMatchTitle }),
@@ -258,7 +259,7 @@ describe('ProjectsList', () => {
     );
 
     expect(listInput).toHaveBeenLastCalledWith(
-      expect.objectContaining({ statuses: undefined }),
+      expect.objectContaining({ statusKinds: undefined }),
     );
   });
 

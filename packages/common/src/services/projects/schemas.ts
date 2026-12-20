@@ -21,29 +21,97 @@ export const PROJECT_STEWARDS_MAX_COUNT = 10;
 const PROJECT_PROCESS_FILTER_MAX_COUNT = 10;
 
 /**
- * The statuses of a project, in the order a project moves through them.
- * `archived` is set only by the archive action, and restore leaves it.
+ * What a phase means, whatever its label. Dots, the phase track and the list
+ * filter across processes read the kind, not the phase id.
  */
-export const PROJECT_STATUSES = [
+export const PROJECT_PHASE_KINDS = [
   'not_started',
   'in_progress',
   'complete',
   'dropped',
+] as const;
+
+export type ProjectPhaseKind = (typeof PROJECT_PHASE_KINDS)[number];
+
+/** The kind of a status: the kind of its phase, or `archived`. */
+export const PROJECT_STATUS_KINDS = [
+  ...PROJECT_PHASE_KINDS,
   'archived',
 ] as const;
 
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+export type ProjectStatusKind = (typeof PROJECT_STATUS_KINDS)[number];
+
+export const isProjectStatusKind = (
+  value: string,
+): value is ProjectStatusKind =>
+  PROJECT_STATUS_KINDS.some((kind) => kind === value);
 
 /** The status that hides a project's phase until a steward restores it. */
-export const ARCHIVED_PROJECT_STATUS = 'archived' satisfies ProjectStatus;
+export const ARCHIVED_PROJECT_STATUS = 'archived' satisfies ProjectStatusKind;
 
-/** The status of a project that has no status update. */
-export const DEFAULT_PROJECT_STATUS = 'not_started' satisfies ProjectStatus;
+/**
+ * The phase of a project with no status update when its list is empty. A
+ * project with no update is in the first phase of its list.
+ */
+export const DEFAULT_PROJECT_STATUS = 'not_started' satisfies ProjectStatusKind;
 
-export const isProjectStatus = (value: string): value is ProjectStatus =>
-  PROJECT_STATUSES.some((status) => status === value);
+export const PROJECT_PHASES_MIN_COUNT = 2;
+export const PROJECT_PHASES_MAX_COUNT = 10;
+export const PROJECT_PHASE_LABEL_MAX_LENGTH = 60;
 
-/** A status is text, so the service checks it against the project statuses. */
+/**
+ * A phase id: a default phase's id is its kind, a new phase gets a short
+ * generated id. Never derived from the label, so a rename keeps it.
+ */
+const projectPhaseIdSchema = z
+  .string()
+  .regex(/^[a-z0-9_]{1,32}$/)
+  .refine((id) => id !== ARCHIVED_PROJECT_STATUS, {
+    message: 'Archived is not a phase',
+  });
+
+export const projectPhaseSchema = z.object({
+  id: projectPhaseIdSchema,
+  label: z.string().trim().min(1).max(PROJECT_PHASE_LABEL_MAX_LENGTH),
+  kind: z.enum(PROJECT_PHASE_KINDS),
+});
+
+/** A phase as a process stores it in `config.projectPhases`. */
+export type ProjectPhase = z.infer<typeof projectPhaseSchema>;
+
+/** The ordered phases of a process's projects. */
+export const projectPhasesSchema = z
+  .array(projectPhaseSchema)
+  .min(PROJECT_PHASES_MIN_COUNT)
+  .max(PROJECT_PHASES_MAX_COUNT)
+  .refine(
+    (phases) => new Set(phases.map(({ id }) => id)).size === phases.length,
+    { message: 'Each phase needs its own id' },
+  )
+  .refine((phases) => phases.some(({ kind }) => kind !== 'dropped'), {
+    message: 'At least one phase must not be a dropped phase',
+  });
+
+/**
+ * A status as the API returns it. `label` is null for a phase of the default
+ * list and for `archived`: the client translates those by their id.
+ */
+export const projectStatusSchema = z.object({
+  id: z.string(),
+  label: z.string().nullable(),
+  kind: z.enum(PROJECT_STATUS_KINDS),
+});
+
+export type ProjectStatus = z.infer<typeof projectStatusSchema>;
+
+/** One phase of a project's list, as the API returns it. */
+export const projectPhaseStatusSchema = projectStatusSchema.extend({
+  kind: z.enum(PROJECT_PHASE_KINDS),
+});
+
+export type ProjectPhaseStatus = z.infer<typeof projectPhaseStatusSchema>;
+
+/** A status is text, so the service checks it against the project's phases. */
 const statusSchema = z.string().min(1).max(64);
 
 const projectNameSchema = z.string().trim().min(1).max(PROJECT_NAME_MAX_LENGTH);
@@ -189,11 +257,17 @@ export const listProjectsInputSchema = paginationInput('md').extend({
   stewardedByCallerOrganizations: z.boolean().optional(),
   /** Only projects that the caller's current profile follows. */
   followedByCaller: z.boolean().optional(),
-  /** Only projects with one of these statuses. Omit for every status. */
+  /** Only projects with one of these statuses (phase ids). Omit for every status. */
   statuses: z
     .array(statusSchema)
     .min(1)
-    .max(PROJECT_STATUSES.length)
+    .max(PROJECT_PHASES_MAX_COUNT + 1)
+    .optional(),
+  /** Only projects whose status is of one of these kinds. Omit for every kind. */
+  statusKinds: z
+    .array(z.enum(PROJECT_STATUS_KINDS))
+    .min(1)
+    .max(PROJECT_STATUS_KINDS.length)
     .optional(),
   /** Only projects of these decision processes. Omit for every project. */
   processInstanceIds: z
@@ -213,6 +287,20 @@ export const setProjectStatusInputSchema = z.object({
 });
 
 export type SetProjectStatusInput = z.infer<typeof setProjectStatusInputSchema>;
+
+export const getProjectPhasesInputSchema = z.object({
+  processInstanceId: z.uuid(),
+});
+
+/** The full ordered list: a phase left out is deleted. */
+export const updateProjectPhasesInputSchema = z.object({
+  processInstanceId: z.uuid(),
+  phases: projectPhasesSchema,
+});
+
+export type UpdateProjectPhasesInput = z.infer<
+  typeof updateProjectPhasesInputSchema
+>;
 
 /** A `created_at` that a read returned, sent back as a bound. */
 const timestampSchema = z

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../lib/i18n/dictionaries/en.json';
 import { ProjectUpdates } from '../ProjectUpdates';
+import { defaultPhasesFixture, statusFixture } from '../projectFixture';
 
 vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({ user: undefined }),
@@ -88,10 +89,10 @@ const PAGES: Record<string, { items: unknown[]; next: string | null }> = {
 // The third update moved the project; the others were posted before it
 // started. The reason archived it, and a restore followed on page two.
 const STATUSES: Record<string, unknown> = {
-  'post-3': { status: 'in_progress', isStatusChange: true },
-  'post-2': { status: 'not_started', isStatusChange: false },
-  'post-reason': { status: 'archived', isStatusChange: true },
-  'post-1': { status: 'not_started', isStatusChange: false },
+  'post-3': { status: statusFixture('in_progress'), isStatusChange: true },
+  'post-2': { status: statusFixture('not_started'), isStatusChange: false },
+  'post-reason': { status: statusFixture('archived'), isStatusChange: true },
+  'post-1': { status: statusFixture('not_started'), isStatusChange: false },
 };
 
 const RESTORE = {
@@ -212,7 +213,8 @@ const renderUpdates = (createdAt?: string) => {
           <ProjectUpdates
             projectId="project-1"
             profileId="project-profile"
-            status="in_progress"
+            status={statusFixture('in_progress')}
+            phases={defaultPhasesFixture}
             updateAuthors={[]}
             canModerate={false}
             createdAt={createdAt}

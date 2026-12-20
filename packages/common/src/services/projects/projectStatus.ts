@@ -9,22 +9,68 @@ import {
   ne,
   sql,
 } from '@op/db/client';
-import { type Profile, profileStatusUpdates } from '@op/db/schema';
+import {
+  type Profile,
+  processInstances,
+  profileStatusUpdates,
+} from '@op/db/schema';
 
-import { CommonError } from '../../utils';
 import {
   ARCHIVED_PROJECT_STATUS,
   DEFAULT_PROJECT_STATUS,
   type ProjectStatus,
-  isProjectStatus,
+  projectStatusSchema,
 } from './schemas';
 
 /**
- * The project's status in SQL: the status of the latest row of
- * `profile_status_updates`, or the default when it has none.
+ * The project's status in SQL, as a JSON `{ id, label, kind }`: the status of
+ * the latest row of `profile_status_updates`, or the first phase of the
+ * project's list when it has none. `label` and `kind` come from the process's
+ * `config.projectPhases`; a default id outside that list is its own kind and
+ * has no label.
  */
-export const currentProjectStatus = (profileId: AnyColumn): SQL<string> =>
-  sql<string>`coalesce((${latestStatusUpdate({ profileId, column: profileStatusUpdates.status })}), ${DEFAULT_PROJECT_STATUS})`;
+export const currentProjectStatus = ({
+  profileId,
+  processInstanceId,
+}: {
+  profileId: AnyColumn;
+  processInstanceId: AnyColumn;
+}): SQL<unknown> =>
+  sql`(
+    select jsonb_build_object(
+      'id', current_status.id,
+      'label', phase.value ->> 'label',
+      'kind', coalesce(phase.value ->> 'kind', current_status.id)
+    )
+    from (select ${storedProjectPhases(processInstanceId)} as phases) process_phases
+    cross join lateral (
+      select coalesce(
+        (${latestStatusUpdate({ profileId, column: profileStatusUpdates.status })}),
+        process_phases.phases -> 0 ->> 'id',
+        ${DEFAULT_PROJECT_STATUS}
+      ) as id
+    ) current_status
+    left join lateral (
+      select value from jsonb_array_elements(process_phases.phases)
+      where value ->> 'id' = current_status.id
+      limit 1
+    ) phase on true
+  )`;
+
+/** Parses the JSON that {@link currentProjectStatus} returns. */
+export const parseProjectStatus = (value: unknown): ProjectStatus =>
+  projectStatusSchema.parse(
+    typeof value === 'string' ? JSON.parse(value) : value,
+  );
+
+/** The process's stored phase list in SQL, or an empty array. */
+const storedProjectPhases = (processInstanceId: AnyColumn): SQL =>
+  sql`coalesce((
+    select ${processInstances.instanceData} #> '{config,projectPhases}'
+    from ${processInstances}
+    where ${processInstances.id} = ${processInstanceId}
+      and jsonb_typeof(${processInstances.instanceData} #> '{config,projectPhases}') = 'array'
+  ), '[]'::jsonb)`;
 
 /** When the project's status was set, in SQL. Null when it has no row. */
 export const projectStatusUpdatedAt = (
@@ -35,9 +81,9 @@ export const projectStatusUpdatedAt = (
   >`(${latestStatusUpdate({ profileId, column: profileStatusUpdates.createdAt })})`;
 
 /**
- * The project's current status, when it was set, and the status before it.
- * `currentSetAt` is null for the default status; `previous` is null when the
- * project has fewer than two rows.
+ * The status id of the project's latest row, when it was set, and the status
+ * id before it. `current` is null when the project has no row; `previous` is
+ * null when it has fewer than two.
  */
 export const getLatestProjectStatuses = async ({
   db: client = db,
@@ -46,9 +92,9 @@ export const getLatestProjectStatuses = async ({
   db?: DbClient;
   profileId: string;
 }): Promise<{
-  current: ProjectStatus;
+  current: string | null;
   currentSetAt: string | null;
-  previous: ProjectStatus | null;
+  previous: string | null;
 }> => {
   const [current, previous] = await client
     .select({
@@ -64,16 +110,16 @@ export const getLatestProjectStatuses = async ({
     .limit(2);
 
   return {
-    current: current ? toProjectStatus(current.status) : DEFAULT_PROJECT_STATUS,
+    current: current?.status ?? null,
     currentSetAt: current?.createdAt ?? null,
-    previous: previous ? toProjectStatus(previous.status) : null,
+    previous: previous?.status ?? null,
   };
 };
 
 /**
- * The project's phase: the latest status that is not `archived`, when it was
- * set, and the phase before it. An archive hides the phase; a restore returns
- * to it.
+ * The project's phase: the id of the latest status that is not `archived`,
+ * when it was set, and the phase before it. `phase` is null when the project
+ * has no such row. An archive hides the phase; a restore returns to it.
  */
 export const getLatestProjectPhases = async ({
   db: client = db,
@@ -82,9 +128,9 @@ export const getLatestProjectPhases = async ({
   db?: DbClient;
   profileId: string;
 }): Promise<{
-  phase: ProjectStatus;
+  phase: string | null;
   phaseSetAt: string | null;
-  previousPhase: ProjectStatus | null;
+  previousPhase: string | null;
 }> => {
   const [phase, previous] = await client
     .select({
@@ -105,19 +151,10 @@ export const getLatestProjectPhases = async ({
     .limit(2);
 
   return {
-    phase: phase ? toProjectStatus(phase.status) : DEFAULT_PROJECT_STATUS,
+    phase: phase?.status ?? null,
     phaseSetAt: phase?.createdAt ?? null,
-    previousPhase: previous ? toProjectStatus(previous.status) : null,
+    previousPhase: previous?.status ?? null,
   };
-};
-
-/** Narrows a stored status. A value outside the project statuses is a bug. */
-export const toProjectStatus = (value: string): ProjectStatus => {
-  if (!isProjectStatus(value)) {
-    throw new CommonError(`Unknown project status: ${value}`);
-  }
-
-  return value;
 };
 
 const latestStatusUpdate = ({

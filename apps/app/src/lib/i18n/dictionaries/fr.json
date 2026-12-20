@@ -3119,6 +3119,35 @@
       "combinedDescription": "{count, plural, one {Il renvoie à la proposition.} other {Il renvoie à chacune des # propositions.}}",
       "unavailableTitle": "Ces propositions ne peuvent pas devenir des projets",
       "unavailableDescription": "Seules les propositions sélectionnées d’un processus que vous gérez peuvent devenir des projets."
+    },
+    "phases": {
+      "addAction": "Ajouter une phase",
+      "cancelled": "Déplacement annulé. {name} reste à sa place.",
+      "changeAction": "Modifier",
+      "dialogDescription": "Les phases que traverse un projet de <bdi>{process}</bdi>, dans l’ordre. La liste, chaque page de projet et l’éditeur de nouvelles les utilisent.",
+      "dialogTitle": "Phases",
+      "droppedAt": "{name} est posé en position {position} sur {total}.",
+      "help": "Les étapes que traverse un projet, de la première à la dernière. Nommez-les comme le travail avance, par exemple Conception, Achats ou Travaux. Pour déplacer une phase, faites glisser sa poignée, ou placez le focus sur la poignée et utilisez le clavier. Le point à côté d’une phase indique ce qu’elle signifie : pas commencé, en cours, terminé ou abandonné.",
+      "kindLabel": "Ce que signifie {name} : {kind}",
+      "listLabel": "Phases, dans l’ordre",
+      "moveLabel": "Déplacer {name}",
+      "movedOver": "{name} passe en position {position} sur {total}.",
+      "nameLabel": "Nom de la phase",
+      "namePlaceholder": "Phase",
+      "nameRequired": "Donnez un nom à chaque phase.",
+      "onlyDroppedPhasesError": "Gardez au moins une phase qui n’est pas une phase d’abandon.",
+      "phaseColumn": "Phase",
+      "phaseInUseError": "{count, plural, one {# projet est dans une phase que vous avez retirée, ou y a été.} other {# projets sont dans une phase que vous avez retirée, ou y ont été.}} Gardez cette phase. Vous pouvez la renommer.",
+      "pickedUp": "{name} est pris. Position {position} sur {total}.",
+      "removeLabel": "Retirer {name}",
+      "reorderInstructions": "Pour prendre une phase, appuyez sur Espace ou Entrée. Déplacez-la avec les flèches, puis appuyez sur Espace ou Entrée pour la poser, ou sur Échap pour annuler.",
+      "resetAction": "Revenir aux phases par défaut",
+      "saveError": "Les phases n’ont pas pu être enregistrées. Réessayez.",
+      "savedDescription": "La liste, les pages de projet et l’éditeur de nouvelles les utilisent.",
+      "savedTitle": "Phases enregistrées",
+      "unnamedPhase": "Phase sans nom",
+      "wizardDescription": "Les phases que traverse chaque projet, dans l’ordre. Tous les projets de <bdi>{process}</bdi> utilisent les mêmes. Modifiez-les maintenant ou plus tard dans l’onglet Projets.",
+      "wizardHeading": "Phases"
     }
   }
 }

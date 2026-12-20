@@ -1,5 +1,8 @@
 import { getCurrentProfileId } from '@op/common';
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestProjectsDataManager,
+  defaultProjectStatus,
+} from '@op/common/testing';
 import { and, db, eq } from '@op/db/client';
 import {
   ModerationFlagStatus,
@@ -159,7 +162,7 @@ describe.concurrent('projects.listHistory', () => {
       {
         type: 'status_changed',
         profileId: steward.profileId,
-        status: 'complete',
+        status: defaultProjectStatus('complete'),
       },
       { type: 'restored', profileId: steward.profileId, status: null },
       { type: 'archived', profileId: coSteward.profileId, status: null },
@@ -167,7 +170,7 @@ describe.concurrent('projects.listHistory', () => {
       {
         type: 'status_changed',
         profileId: steward.profileId,
-        status: 'in_progress',
+        status: defaultProjectStatus('in_progress'),
       },
       { type: 'steward_added', profileId: coSteward.profileId, status: null },
       // The created event tells of the steward set at creation.

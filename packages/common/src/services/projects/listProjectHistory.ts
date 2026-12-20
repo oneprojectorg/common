@@ -23,9 +23,10 @@ import { alias, unionAll } from 'drizzle-orm/pg-core';
 import { type Paginated, decodeCursor, encodeCursor } from '../../utils';
 import { type AccessUser, getCurrentProfileId } from '../access';
 import { postModerationFilter } from '../posts/listPosts';
+import { getProjectPhases } from './getProjectPhases';
 import { getProjectAccess } from './projectAuth';
+import { resolveProjectStatus } from './projectPhases';
 import { type ProjectSteward } from './projectRead';
-import { toProjectStatus } from './projectStatus';
 import {
   ARCHIVED_PROJECT_STATUS,
   type ListProjectHistoryInput,
@@ -78,6 +79,9 @@ export const listProjectHistory = async ({
     getProjectAccess({ user, projectId }),
     getCurrentProfileId(user.id),
   ]);
+  const phases = await getProjectPhases({
+    processInstanceId: project.processInstanceId,
+  });
   const isProjectAdmin = checkPermission({ profile: permission.ADMIN }, roles);
 
   const events = getProjectHistoryEvents({
@@ -144,7 +148,7 @@ export const listProjectHistory = async ({
       ),
       status:
         row.type === 'status_changed' && row.status !== null
-          ? toProjectStatus(row.status)
+          ? resolveProjectStatus({ phases, statusId: row.status })
           : null,
       note: row.type === 'archived' ? row.note : null,
     })),

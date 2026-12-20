@@ -964,6 +964,33 @@ export async function trackProjectUpdatePosted({
 }
 
 /**
+ * Track when a process admin changes the phases of the process's projects
+ */
+export async function trackProjectPhasesChanged({
+  userId,
+  processInstanceId,
+  phaseCount,
+  addedCount,
+  removedCount,
+  renamedCount,
+}: {
+  userId: string;
+  processInstanceId: string;
+  phaseCount: number;
+  addedCount: number;
+  removedCount: number;
+  renamedCount: number;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_phases_changed', {
+    process_instance_id: processInstanceId,
+    phase_count: phaseCount,
+    added_count: addedCount,
+    removed_count: removedCount,
+    renamed_count: renamedCount,
+  });
+}
+
+/**
  * Track when a user changes the status of a project
  */
 export async function trackProjectStatusChanged({

@@ -15,7 +15,7 @@ import { useTranslations } from '@/lib/i18n';
 import { PostFeedSkeleton, usePostFeedActions } from '@/components/PostFeed';
 
 import { ProjectInlineStatus } from '../../ProjectInlineStatus';
-import { PROJECT_STATUS_LABEL_KEYS } from '../../projectStatus';
+import { useProjectStatusLabel } from '../../projectStatus';
 import { ProjectStatusTimelineRow } from './ProjectStatusTimelineRow';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
@@ -219,7 +219,11 @@ const ProjectTimelineEntry = ({
 
   // The archive's reason is a post, shown as the archive line with the
   // reason under it.
-  if (item.isStatusChange && item.status === 'archived' && post.createdAt) {
+  if (
+    item.isStatusChange &&
+    item.status.kind === 'archived' &&
+    post.createdAt
+  ) {
     return (
       <li>
         <ProjectStatusTimelineRow
@@ -251,9 +255,9 @@ const ProjectUpdateItem = ({
   /** The post's status. Omit while it is not known. */
   updateStatus?: ProjectUpdateStatus;
 }) => {
-  const tProjects = useTranslations('projects');
+  const getStatusLabel = useProjectStatusLabel();
   const statusLabel = updateStatus
-    ? tProjects(PROJECT_STATUS_LABEL_KEYS[updateStatus.status])
+    ? getStatusLabel(updateStatus.status)
     : undefined;
 
   return (

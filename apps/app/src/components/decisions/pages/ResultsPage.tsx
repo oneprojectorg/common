@@ -357,6 +357,7 @@ function ResultsPageContent({
             {isLegacy ? null : (
               <ProcessProjectsTabPanel
                 instanceId={instanceId}
+                processName={instance.name}
                 isAdmin={instance.access?.admin ?? false}
               />
             )}

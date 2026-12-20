@@ -3,8 +3,8 @@ import type { Profile } from '@op/db/schema';
 
 import {
   currentProjectStatus,
+  parseProjectStatus,
   projectStatusUpdatedAt,
-  toProjectStatus,
 } from './projectStatus';
 import type { ProjectStatus } from './schemas';
 
@@ -105,8 +105,11 @@ export const projectReadShape = {
     stewards: projectStewardShape,
   },
   extras: {
-    status: (table: { profileId: AnyColumn }) =>
-      currentProjectStatus(table.profileId).as('status'),
+    status: (table: { profileId: AnyColumn; processInstanceId: AnyColumn }) =>
+      currentProjectStatus({
+        profileId: table.profileId,
+        processInstanceId: table.processInstanceId,
+      }).as('status'),
     statusUpdatedAt: (table: { profileId: AnyColumn }) =>
       projectStatusUpdatedAt(table.profileId).as('status_updated_at'),
   },
@@ -153,7 +156,7 @@ export const toProject = (row: ProjectRow): Project => {
         }
       : null,
     stewards: row.stewards.map(toProjectSteward),
-    status: toProjectStatus(row.status),
+    status: parseProjectStatus(row.status),
     statusUpdatedAt: row.statusUpdatedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

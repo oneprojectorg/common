@@ -120,6 +120,7 @@ describe.concurrent('assertProjectAccess', () => {
     await expect(assertProjectAccess(input)).resolves.toEqual({
       id: project.id,
       profileId: project.profileId,
+      processInstanceId: null,
     });
 
     await testData.removeFromOrganization({

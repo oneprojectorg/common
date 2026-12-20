@@ -10,6 +10,7 @@ import {
   trackProjectCreated as trackProjectCreatedOriginal,
   trackProjectDeleted as trackProjectDeletedOriginal,
   trackProjectFollowed as trackProjectFollowedOriginal,
+  trackProjectPhasesChanged as trackProjectPhasesChangedOriginal,
   trackProjectStatusChanged as trackProjectStatusChangedOriginal,
   trackProjectStewardsAdded as trackProjectStewardsAddedOriginal,
   trackProjectStewardsRemoved as trackProjectStewardsRemovedOriginal,
@@ -341,6 +342,21 @@ export const trackProjectUpdatePosted = ({
     authorProfileId,
     attachmentCount,
   });
+
+/**
+ * Track a change to a process's project phases with automatic context injection
+ */
+export const trackProjectPhasesChanged = ({
+  ctx,
+  ...params
+}: {
+  ctx: AnalyticsContext;
+  processInstanceId: string;
+  phaseCount: number;
+  addedCount: number;
+  removedCount: number;
+  renamedCount: number;
+}) => trackProjectPhasesChangedOriginal({ userId: ctx.user.id, ...params });
 
 /**
  * Track a project status change with automatic context injection

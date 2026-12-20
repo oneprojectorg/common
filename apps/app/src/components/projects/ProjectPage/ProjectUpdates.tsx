@@ -1,5 +1,5 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
-import type { ProjectStatus } from '@op/common/client';
+import type { ProjectPhaseStatus, ProjectStatus } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { Suspense } from 'react';
@@ -17,6 +17,7 @@ export const ProjectUpdates = ({
   projectId,
   profileId,
   status,
+  phases,
   updateAuthors,
   canModerate,
   createdAt,
@@ -25,6 +26,8 @@ export const ProjectUpdates = ({
   /** The project's profile, which the updates feed reads. */
   profileId: string;
   status: ProjectStatus;
+  /** The phases the project moves through, in order. */
+  phases: ProjectPhaseStatus[];
   /** The steward organizations the viewer may post an update as. Empty for no composer. */
   updateAuthors: ProjectSteward[];
   /** Whether the viewer may delete any update or reply. */
@@ -38,6 +41,7 @@ export const ProjectUpdates = ({
         projectId={projectId}
         profileId={profileId}
         status={status}
+        phases={phases}
         authors={updateAuthors}
       />
     ) : null}
@@ -74,16 +78,18 @@ const ProjectUpdatesComposerSlot = ({
   projectId,
   profileId,
   status,
+  phases,
   authors,
 }: {
   projectId: string;
   profileId: string;
   status: ProjectStatus;
+  phases: ProjectPhaseStatus[];
   authors: [ProjectSteward, ...ProjectSteward[]];
 }) => {
   const t = useTranslations('projects.archive');
 
-  if (status === 'archived') {
+  if (status.kind === 'archived') {
     return <p className="text-muted-foreground">{t('composerOff')}</p>;
   }
 
@@ -92,6 +98,7 @@ const ProjectUpdatesComposerSlot = ({
       projectId={projectId}
       profileId={profileId}
       status={status}
+      phases={phases}
       authors={authors}
     />
   );

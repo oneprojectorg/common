@@ -24,8 +24,8 @@ export const setProjectStatusRouter = router({
             ctx,
             projectId: result.id,
             profileId: result.profileId,
-            status: result.status,
-            previousStatus: result.previousStatus,
+            status: result.status.id,
+            previousStatus: result.previousStatus.id,
             hasPost: input.postId !== undefined,
           }),
         );

@@ -1,22 +1,18 @@
 import type { ProjectStatus } from '@op/common/client';
 import { StatusDot } from '@op/sense/StatusDot';
 
-import { useTranslations } from '@/lib/i18n';
-
 import {
   PROJECT_STATUS_INTENTS,
-  PROJECT_STATUS_LABEL_KEYS,
+  useProjectStatusLabel,
 } from '../projectStatus';
 
 /** The phase a project is in. */
 export const ProjectStatusLabel = ({ status }: { status: ProjectStatus }) => {
-  const t = useTranslations('projects');
+  const getStatusLabel = useProjectStatusLabel();
 
   return (
-    <StatusDot intent={PROJECT_STATUS_INTENTS[status]}>
-      <span className="text-base text-foreground">
-        {t(PROJECT_STATUS_LABEL_KEYS[status])}
-      </span>
+    <StatusDot intent={PROJECT_STATUS_INTENTS[status.kind]}>
+      <bdi className="text-base text-foreground">{getStatusLabel(status)}</bdi>
     </StatusDot>
   );
 };

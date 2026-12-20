@@ -29,7 +29,7 @@ export const ProjectRemoveMenuItem = ({
     return null;
   }
 
-  if (project.status === 'archived') {
+  if (project.status.kind === 'archived') {
     return <ProjectRestoreItem project={project} />;
   }
 

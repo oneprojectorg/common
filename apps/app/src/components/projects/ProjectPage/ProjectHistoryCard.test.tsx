@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProjectHistoryCard, type ProjectOrigin } from './ProjectHistoryCard';
+import { statusFixture } from './projectFixture';
 
 const { listHistory } = vi.hoisted(() => ({ listHistory: vi.fn() }));
 
@@ -150,7 +151,11 @@ describe('ProjectHistoryCard', () => {
       events: [
         event({ type: 'restored', profile: person }),
         event({ type: 'archived', profile: organization }),
-        event({ type: 'status_changed', profile: person, status: 'complete' }),
+        event({
+          type: 'status_changed',
+          profile: person,
+          status: statusFixture('complete'),
+        }),
         event({ type: 'steward_joined', profile: organization }),
         event({ type: 'steward_added', profile: organization }),
         event({ type: 'created' }),
@@ -182,7 +187,7 @@ describe('ProjectHistoryCard', () => {
       events: [
         event({ type: 'restored' }),
         event({ type: 'archived' }),
-        event({ type: 'status_changed', status: 'in_progress' }),
+        event({ type: 'status_changed', status: statusFixture('in_progress') }),
       ],
     });
 

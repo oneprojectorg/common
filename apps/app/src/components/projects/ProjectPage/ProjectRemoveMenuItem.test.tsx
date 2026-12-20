@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProjectRemoveMenuItem } from './ProjectRemoveMenuItem';
-import { editableProject } from './projectFixture';
+import { editableProject, statusFixture } from './projectFixture';
 
 const { listProfilePosts, restore } = vi.hoisted(() => ({
   listProfilePosts: vi.fn(),
@@ -93,7 +93,7 @@ describe('ProjectRemoveMenuItem', () => {
   });
 
   it('offers only Restore on an archived project, and restores at once', async () => {
-    renderItem({ ...editableProject, status: 'archived' });
+    renderItem({ ...editableProject, status: statusFixture('archived') });
 
     expect(
       screen.queryByRole('menuitem', { name: 'Archive project' }),
@@ -112,7 +112,7 @@ describe('ProjectRemoveMenuItem', () => {
   it('offers nothing to a viewer who cannot delete', () => {
     renderItem({
       ...editableProject,
-      status: 'archived',
+      status: statusFixture('archived'),
       access: { update: true, delete: false, admin: false },
     });
 

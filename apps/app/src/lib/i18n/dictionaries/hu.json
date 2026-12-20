@@ -3119,6 +3119,35 @@
       "combinedDescription": "{count, plural, one {Visszautal a javaslatra.} other {Visszautal mind a(z) # javaslatra.}}",
       "unavailableTitle": "Ezekből a javaslatokból nem lehet projekt",
       "unavailableDescription": "Csak az általad vezetett folyamat kiválasztott javaslataiból lehet projekt."
+    },
+    "phases": {
+      "addAction": "Szakasz hozzáadása",
+      "cancelled": "Az áthelyezés megszakítva. {name} a helyén marad.",
+      "changeAction": "Módosítás",
+      "dialogDescription": "A szakaszok, amelyeken egy <bdi>{process}</bdi>-projekt sorban végigmegy. A lista, minden projektoldal és a hírszerkesztő ezeket használja.",
+      "dialogTitle": "Szakaszok",
+      "droppedAt": "{name} a(z) {position}. helyen maradt a(z) {total} közül.",
+      "help": "A lépések, amelyeken egy projekt az elsőtől az utolsóig végigmegy. Nevezze el őket a munka menete szerint, például Tervezés, Beszerzés vagy Építés. Egy szakasz áthelyezéséhez húzza a fogantyúját, vagy vigye a fókuszt a fogantyúra, és használja a billentyűzetet. A szakasz melletti pont adja meg, mit jelent: nem kezdődött el, folyamatban, kész vagy elvetve.",
+      "kindLabel": "Mit jelent: {name}: {kind}",
+      "listLabel": "Szakaszok, sorrendben",
+      "moveLabel": "{name} áthelyezése",
+      "movedOver": "{name} a(z) {position}. helyre került a(z) {total} közül.",
+      "nameLabel": "A szakasz neve",
+      "namePlaceholder": "Szakasz",
+      "nameRequired": "Adjon nevet minden szakasznak.",
+      "onlyDroppedPhasesError": "Hagyjon meg legalább egy szakaszt, amely nem elvetett szakasz.",
+      "phaseColumn": "Szakasz",
+      "phaseInUseError": "{count, plural, one {# projekt egy eltávolított szakaszban van, vagy korábban benne volt.} other {# projekt egy eltávolított szakaszban van, vagy korábban benne volt.}} Tartsa meg azt a szakaszt. Átnevezheti.",
+      "pickedUp": "Felvette: {name}. A(z) {position}. helyen van a(z) {total} közül.",
+      "removeLabel": "{name} eltávolítása",
+      "reorderInstructions": "Egy szakasz felvételéhez nyomja meg a Szóköz vagy az Enter billentyűt. A nyilakkal mozgassa, majd a Szóközzel vagy az Enterrel tegye le, vagy az Escape-pel vonja vissza.",
+      "resetAction": "Visszaállítás alapértelmezettre",
+      "saveError": "A szakaszokat nem sikerült menteni. Próbálja újra.",
+      "savedDescription": "A lista, a projektoldalak és a hírszerkesztő ezeket használja.",
+      "savedTitle": "Szakaszok mentve",
+      "unnamedPhase": "Névtelen szakasz",
+      "wizardDescription": "A szakaszok, amelyeken minden projekt sorban végigmegy. A(z) <bdi>{process}</bdi> minden projektje ugyanezeket használja. Módosítsa most, vagy később a Projektek lapon.",
+      "wizardHeading": "Szakaszok"
     }
   }
 }

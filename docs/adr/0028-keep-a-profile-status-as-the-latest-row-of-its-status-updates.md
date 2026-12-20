@@ -58,3 +58,34 @@ page of projects.
   did not move the project. The client shows the error and offers a retry.
 - Another profile type adds its own values and default in code, and reuses
   the table.
+
+## Addendum: a decision process defines the phases of its projects
+
+Date: 2026-12-20. Provisional; we will review it in January 2027.
+
+A process stores the ordered phases of its projects in its config JSON, as
+`instanceData.config.projectPhases`: a list of `{ id, label, kind }`, 2 to 10
+phases, labels of 1 to 60 characters, unique ids, and at least one phase that
+is not of kind `dropped`. `kind` is `not_started`, `in_progress`, `complete`
+or `dropped`.
+
+- `status` stores the phase id. The default list in code has the ids
+  `not_started`, `in_progress`, `complete` and `dropped`, each its own kind,
+  so the rows written before this change stay valid. A new phase gets a short
+  generated id, never one from its label, so a rename keeps the id.
+- A project of a process uses the process's list; a project from scratch, or
+  of a process with no list, uses the default list. One resolver gives the
+  list, and every read and write of a status uses it. `archived` stays outside
+  every list. A project with no row is in the first phase of its list.
+- Everything that depends on meaning reads `kind`: the dot, the phase track,
+  the filter across processes. The API returns each status as
+  `{ id, label, kind }`; `label` is null for a phase of the default list and
+  for `archived`, and the client translates those by id.
+- The list filter takes phase ids (one process) or kinds (across processes),
+  and resolves the kind in SQL from the process's JSON list.
+- A phase that a project of the process has or had cannot be removed: the
+  save fails with a conflict that carries the count. Status writers take a
+  share lock on the process row, and the phase save takes an update lock, so
+  a project cannot move into a phase while a save removes it.
+- Reordering the list changes the first phase, so a project with no row
+  moves with it.
