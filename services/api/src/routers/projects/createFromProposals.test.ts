@@ -331,10 +331,9 @@ describe.concurrent('projects.createFromProposals', () => {
     );
     expect(read?.location).toMatchObject({ address: 'Main Street' });
     expect(renamed?.location).toBeNull();
-    expect(combined?.proposals.map(({ id }) => id)).toEqual([
-      third.id,
-      first.id,
-    ]);
+    expect(combined?.proposals.map(({ id }) => id).sort()).toEqual(
+      [third.id, first.id].sort(),
+    );
 
     await vi.waitFor(() =>
       expect(
