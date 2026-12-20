@@ -267,7 +267,17 @@ export const projectStewardsInputSchema = z.object({
 export type ProjectStewardsInput = z.infer<typeof projectStewardsInputSchema>;
 
 /** Filters (process, organization, status) are added as optional fields. */
+/**
+ * Orders of the Projects list, newest first: by creation, or by the newest
+ * update (creation for a project with none).
+ */
+export const PROJECT_LIST_ORDERS = ['created', 'lastUpdated'] as const;
+
+export type ProjectListOrder = (typeof PROJECT_LIST_ORDERS)[number];
+
 export const listProjectsInputSchema = paginationInput('md').extend({
+  /** The order of the list. Omit for `created`. A cursor holds its order. */
+  orderBy: z.enum(PROJECT_LIST_ORDERS).optional(),
   /** Only projects that this profile stewards. Omit for every steward. */
   stewardProfileId: z.uuid().optional(),
   /** Only projects that an organization of the caller stewards. */

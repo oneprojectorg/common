@@ -12,6 +12,7 @@ import {
   isProjectStatusKind,
 } from '@op/common/client';
 import { Button } from '@op/sense/Button';
+import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { TabsContent, TabsTrigger } from '@op/sense/Tabs';
 import { cn } from '@op/sense/lib/utils';
@@ -32,6 +33,7 @@ import { ProjectsNoMatchEmptyState } from '../ProjectsList/ProjectsNoMatchEmptyS
 import { PROJECTS_FEATURE_FLAG } from '../featureFlag';
 import { PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { useOpenCreateProject } from '../useOpenCreateProject';
+import { getOrganizationProjectsSummaryInput } from './organizationProjectsInput';
 
 interface OrganizationProjectsProps {
   /** The organization's profile. */
@@ -118,21 +120,22 @@ const OrganizationProjectsSuspense = ({
     tProjects(PROJECT_STATUS_LABEL_KEYS[kind]);
   const [status, setStatus] = useState<ProjectStatusKind | null>(null);
   const user = useMaybeUser();
-  const openCreateProject = useOpenCreateProject();
+  const openCreateProject = useOpenCreateProject({
+    stewardProfileId: profileId,
+  });
   const canCreateProject = user
     ? getStewardOrganizations(user).some(
         (organization) => organization.id === profileId,
       )
     : false;
 
-  // Tells whether the organization stewards any project, so the filter shows
-  // only when there is something to filter.
-  const [anyProject] = trpc.projects.list.useSuspenseQuery({
-    limit: 1,
-    stewardProfileId: profileId,
-  });
+  // Counts every project of the organization, whatever the filter, and tells
+  // whether there is anything to filter.
+  const [summary] = trpc.projects.list.useSuspenseQuery(
+    getOrganizationProjectsSummaryInput(profileId),
+  );
 
-  if (anyProject.items.length === 0) {
+  if (summary.total === 0) {
     return (
       <ProjectsEmptyState
         description={
@@ -167,7 +170,10 @@ const OrganizationProjectsSuspense = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Header2 className="text-title font-normal">
+          {tOrganization('projectCount', { count: summary.total })}
+        </Header2>
         <ProjectStatusFilter
           statuses={statuses}
           value={status ?? ALL_STATUSES}
@@ -181,6 +187,7 @@ const OrganizationProjectsSuspense = ({
           input={{
             limit: PAGE_LIMIT.md,
             stewardProfileId: profileId,
+            orderBy: 'lastUpdated',
             statusKinds: status ? [status] : undefined,
           }}
           emptyState={
@@ -199,7 +206,8 @@ const OrganizationProjectsSuspense = ({
 
 const OrganizationProjectsSkeleton = () => (
   <div className="flex flex-col gap-4">
-    <div className="flex justify-end">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <Skeleton className="h-7 w-28" />
       <Skeleton className="h-11 w-32 rounded-lg" />
     </div>
     <ProjectCardsSkeleton />

@@ -3170,6 +3170,7 @@
     "onHoldStatus": "স্থগিত",
     "organization": {
       "tabLabel": "প্রকল্প",
+      "projectCount": "{count, plural, one {#টি প্রকল্প} other {#টি প্রকল্প}}",
       "cardTitle": "প্রকল্প",
       "cardEmpty": "এখনো কোনো প্রকল্প নেই।",
       "seeAllAction": "সব প্রকল্প দেখুন",

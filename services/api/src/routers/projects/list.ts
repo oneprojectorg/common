@@ -1,10 +1,10 @@
 import { Channels, listProjects } from '@op/common';
-import { listProjectsInputSchema, paginated } from '@op/common/client';
+import { listProjectsInputSchema, paginated, total } from '@op/common/client';
 
 import { listedProjectEncoder } from '../../encoders/projects';
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
 
-const projectListEncoder = paginated(listedProjectEncoder);
+const projectListEncoder = paginated(listedProjectEncoder).extend({ total });
 
 export const listProjectsRouter = router({
   list: networkAuthenticatedProcedure()

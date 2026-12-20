@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { statusFixture } from '../ProjectPage/projectFixture';
 import { OrganizationProjectsCard } from './OrganizationProjectsCard';
+import { OrganizationProjectsHeroLink } from './OrganizationProjectsHeroLink';
 import {
   ORGANIZATION_PROJECTS_TAB,
   OrganizationProjectsTabPanel,
@@ -37,21 +38,24 @@ const project: ListedProject = {
   lastUpdatedAt: null,
 };
 
-const { capture, flag, listInput, listState, account } = vi.hoisted(() => ({
-  capture: vi.fn(),
-  flag: { isEnabled: true },
-  listInput: vi.fn(),
-  listState: { isEmpty: false },
-  account: {
-    currentProfileId: null,
-    organizationUsers: [] as Array<{
-      organization: {
-        profile: { id: string; name: string; avatarImage: null };
-      };
-      permissions: { profile: { create: boolean } };
-    }>,
-  },
-}));
+const { capture, push, flag, listInput, listState, account } = vi.hoisted(
+  () => ({
+    capture: vi.fn(),
+    push: vi.fn(),
+    flag: { isEnabled: true },
+    listInput: vi.fn(),
+    listState: { isEmpty: false },
+    account: {
+      currentProfileId: null,
+      organizationUsers: [] as Array<{
+        organization: {
+          profile: { id: string; name: string; avatarImage: null };
+        };
+        permissions: { profile: { create: boolean } };
+      }>,
+    },
+  }),
+);
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => flag.isEnabled,
@@ -63,7 +67,7 @@ vi.mock('@op/sense/Toast', () => ({ toast: vi.fn() }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/en/org/an-organization',
 }));
 
@@ -77,7 +81,11 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 const getPage = (input: { statusKinds?: string[] }) => {
   listInput(input);
   const isEmpty = listState.isEmpty || input.statusKinds !== undefined;
-  return { items: isEmpty ? [] : [project], next: null };
+  return {
+    items: isEmpty ? [] : [project],
+    next: null,
+    total: listState.isEmpty ? 0 : 12,
+  };
 };
 
 vi.mock('@op/api/client', () => ({
@@ -132,6 +140,14 @@ const renderCard = () =>
     />,
   );
 
+const renderHeroLink = () =>
+  renderWithIntl(
+    <OrganizationProjectsHeroLink
+      profileId={ORGANIZATION_PROFILE_ID}
+      slug="an-organization"
+    />,
+  );
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -141,10 +157,11 @@ afterEach(() => {
 });
 
 describe('OrganizationProjectsTab', () => {
-  it('adds no tab and no card while the projects flag is off', () => {
+  it('adds no tab, no card and no hero link while the projects flag is off', () => {
     flag.isEnabled = false;
     renderTab();
     renderCard();
+    renderHeroLink();
 
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByRole('tabpanel')).toBeNull();
@@ -152,15 +169,20 @@ describe('OrganizationProjectsTab', () => {
     expect(listInput).not.toHaveBeenCalled();
   });
 
-  it('lists the projects the organization stewards, and records the view', () => {
+  it('lists the projects the organization stewards, last updated first, under their count, and records the view', () => {
     renderTab();
 
     expect(
       screen.getByRole('tab', { name: en.projects.organization.tabLabel }),
     ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '12 projects' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Community garden/ })).toBeTruthy();
     expect(listInput).toHaveBeenCalledWith(
-      expect.objectContaining({ stewardProfileId: ORGANIZATION_PROFILE_ID }),
+      expect.objectContaining({
+        stewardProfileId: ORGANIZATION_PROFILE_ID,
+        orderBy: 'lastUpdated',
+        limit: expect.any(Number),
+      }),
     );
     expect(capture).toHaveBeenCalledWith('organization_projects_viewed', {
       organization_profile_id: ORGANIZATION_PROFILE_ID,
@@ -211,7 +233,8 @@ describe('OrganizationProjectsTab', () => {
     ).toBeNull();
   });
 
-  it('offers a member who may create in the organization to create a project', () => {
+  it('offers a member who may create in the organization to create a project in it', async () => {
+    const user = userEvent.setup();
     listState.isEmpty = true;
     account.organizationUsers = [
       {
@@ -230,21 +253,36 @@ describe('OrganizationProjectsTab', () => {
     expect(
       screen.getByText(en.projects.organization.stewardEmptyDescription),
     ).toBeTruthy();
-    expect(
+    await user.click(
       screen.getByRole('button', {
         name: en.projects.list.createProjectAction,
       }),
-    ).toBeTruthy();
+    );
+
+    expect(push).toHaveBeenCalledWith(
+      `/en/projects/new?steward=${ORGANIZATION_PROFILE_ID}`,
+    );
+  });
+});
+
+describe('OrganizationProjectsHeroLink', () => {
+  it('counts the projects of the organization and links to its Projects tab', () => {
+    renderHeroLink();
+
+    expect(
+      screen.getByRole('link', { name: '12 projects' }).getAttribute('href'),
+    ).toBe('/org/an-organization?tab=projects');
   });
 });
 
 describe('OrganizationProjectsCard', () => {
-  it('shows the newest three projects and links to the tab', () => {
+  it('shows the three last updated projects and links to the tab', () => {
     renderCard();
 
     expect(listInput).toHaveBeenCalledWith({
       limit: 3,
       stewardProfileId: ORGANIZATION_PROFILE_ID,
+      orderBy: 'lastUpdated',
     });
     expect(
       screen.getByRole('link', { name: project.name }).getAttribute('href'),

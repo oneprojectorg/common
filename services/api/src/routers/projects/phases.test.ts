@@ -319,7 +319,7 @@ describe.concurrent('project phases of a process', () => {
         processInstanceIds: [first.instanceId],
         statuses: ['a1b2c3d4'],
       }),
-    ).toEqual({ items: [], next: null });
+    ).toEqual({ items: [], next: null, total: 0 });
   });
 
   it('restores an archived project to its custom phase', async (context) => {

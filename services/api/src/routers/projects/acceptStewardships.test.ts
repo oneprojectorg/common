@@ -96,10 +96,10 @@ describe.concurrent('projects.acceptStewardships', () => {
     });
     expect(
       await caller.projects.list({ stewardProfileId: pending.profileId }),
-    ).toEqual({ items: [], next: null });
+    ).toEqual({ items: [], next: null, total: 0 });
     expect(
       await caller.projects.list({ stewardedByCallerOrganizations: true }),
-    ).toEqual({ items: [], next: null });
+    ).toEqual({ items: [], next: null, total: 0 });
 
     const result = await caller.projects.acceptStewardships({
       projectId: project.id,

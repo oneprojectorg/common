@@ -367,6 +367,7 @@ describe.concurrent('archive and restore a project', () => {
         }),
       ],
       next: null,
+      total: 2,
     });
     expect(notStarted.items.map(({ id }) => id)).toEqual([middle.id]);
   });

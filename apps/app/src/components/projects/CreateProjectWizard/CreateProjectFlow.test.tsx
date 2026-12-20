@@ -202,8 +202,11 @@ const renderFlow = (props: ComponentProps<typeof CreateProjectFlow> = {}) =>
     </QueryClientProvider>,
   );
 
-const renderAtDetails = async ({ name = 'Community garden' } = {}) => {
-  renderFlow();
+const renderAtDetails = async ({
+  name = 'Community garden',
+  stewardProfileId,
+}: { name?: string; stewardProfileId?: string } = {}) => {
+  renderFlow({ stewardProfileId });
 
   await userEvent.click(screen.getByRole('radio', { name: /From scratch/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -553,6 +556,30 @@ describe('CreateProjectFlow', () => {
         }),
       ),
     );
+  });
+
+  it('stewards the project with the organization it was opened for, unless the person may not create in it', async () => {
+    account.organizationUsers = [
+      organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
+      organizationUser({ id: 'tool-library-profile', name: 'Tool Library' }),
+      organizationUser({
+        id: 'member-only-profile',
+        name: 'Member Only',
+        canCreate: false,
+      }),
+    ];
+    account.currentProfileId = 'garden-club-profile';
+    create.mockResolvedValue(project);
+    await renderAtDetails({ stewardProfileId: 'tool-library-profile' });
+
+    expect(screen.getByText('Tool Library')).toBeTruthy();
+    expect(screen.queryByText('Garden Club')).toBeNull();
+
+    cleanup();
+    await renderAtDetails({ stewardProfileId: 'member-only-profile' });
+
+    expect(screen.getByText('Garden Club')).toBeTruthy();
+    expect(screen.queryByText('Member Only')).toBeNull();
   });
 
   it('stewards the project with the first organization the person may create in', async () => {

@@ -3170,6 +3170,7 @@
     "onHoldStatus": "Szünetel",
     "organization": {
       "tabLabel": "Projektek",
+      "projectCount": "{count, plural, one {# projekt} other {# projekt}}",
       "cardTitle": "Projektek",
       "cardEmpty": "Még nincs projekt.",
       "seeAllAction": "Az összes projekt",

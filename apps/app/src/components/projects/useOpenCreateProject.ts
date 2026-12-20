@@ -8,14 +8,19 @@ import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 
 import { getStewardOrganizations } from './CreateProjectWizard/getStewardOrganizations';
-import { NEW_PROJECT_PATH } from './paths';
+import { NEW_PROJECT_PATH, getNewProjectForStewardPath } from './paths';
 
 /**
  * Returns a function that opens the create-a-project wizard. A person who may
  * create in no organization gets a toast and stays on the page, because an
  * organization stewards each project.
  */
-export const useOpenCreateProject = () => {
+export const useOpenCreateProject = ({
+  stewardProfileId,
+}: {
+  /** The organization the wizard starts with. Omit for the current profile. */
+  stewardProfileId?: string;
+} = {}) => {
   const user = useMaybeUser();
   const t = useTranslations('projects.createWizard');
   const router = useRouter();
@@ -28,6 +33,10 @@ export const useOpenCreateProject = () => {
     }
 
     saveWizardOrigin(pathname);
-    router.push(NEW_PROJECT_PATH);
+    router.push(
+      stewardProfileId
+        ? getNewProjectForStewardPath(stewardProfileId)
+        : NEW_PROJECT_PATH,
+    );
   };
 };

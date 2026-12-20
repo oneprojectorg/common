@@ -4,7 +4,10 @@ import { getTranslations } from '@/lib/i18n';
 
 import { CreateProjectFlow } from '@/components/projects/CreateProjectWizard/CreateProjectFlow';
 import { assertProjectsEnabled } from '@/components/projects/assertProjectsEnabled';
-import { PROPOSAL_SOURCE_PARAMS } from '@/components/projects/paths';
+import {
+  NEW_PROJECT_STEWARD_PARAM,
+  PROPOSAL_SOURCE_PARAMS,
+} from '@/components/projects/paths';
 
 export async function generateMetadata({
   params,
@@ -30,6 +33,7 @@ const NewProjectPage = async ({
   const params = await searchParams;
   const processInstanceId = params[PROPOSAL_SOURCE_PARAMS.processInstanceId];
   const proposalId = params[PROPOSAL_SOURCE_PARAMS.proposalId];
+  const stewardProfileId = params[NEW_PROJECT_STEWARD_PARAM];
 
   return (
     <CreateProjectFlow
@@ -37,6 +41,9 @@ const NewProjectPage = async ({
         typeof processInstanceId === 'string' && typeof proposalId === 'string'
           ? { processInstanceId, proposalId }
           : undefined
+      }
+      stewardProfileId={
+        typeof stewardProfileId === 'string' ? stewardProfileId : undefined
       }
     />
   );

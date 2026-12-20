@@ -69,24 +69,34 @@ type CreateProjectInput = Omit<
 
 export function CreateProjectFlow({
   proposalSource,
+  stewardProfileId,
 }: {
   /** Omit to start from scratch. */
   proposalSource?: ProposalSource;
+  /** The organization a project from scratch starts with. Omit for the current profile. */
+  stewardProfileId?: string;
 }) {
   if (proposalSource) {
     return <CreateProjectFromProposalFlow source={proposalSource} />;
   }
 
-  return <CreateProjectFromScratchFlow />;
+  return <CreateProjectFromScratchFlow stewardProfileId={stewardProfileId} />;
 }
 
-function CreateProjectFromScratchFlow() {
+function CreateProjectFromScratchFlow({
+  stewardProfileId,
+}: {
+  stewardProfileId?: string;
+}) {
   const { user } = useRequiredUser();
   const utils = trpc.useUtils();
   const stewards = getStewardOrganizations(user);
+  // An organization the person may not create in falls back to the current profile.
   const defaultSteward = getDefaultStewardOrganization({
     stewards,
-    currentProfileId: user.currentProfileId,
+    currentProfileId: stewards.some(({ id }) => id === stewardProfileId)
+      ? stewardProfileId
+      : user.currentProfileId,
   });
 
   if (!defaultSteward) {

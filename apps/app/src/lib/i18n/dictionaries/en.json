@@ -3170,6 +3170,7 @@
     "onHoldStatus": "On hold",
     "organization": {
       "tabLabel": "Projects",
+      "projectCount": "{count, plural, one {# project} other {# projects}}",
       "cardTitle": "Projects",
       "cardEmpty": "No projects yet.",
       "seeAllAction": "See all projects",

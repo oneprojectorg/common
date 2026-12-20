@@ -3170,6 +3170,7 @@
     "onHoldStatus": "La hakiyay",
     "organization": {
       "tabLabel": "Mashruucyada",
+      "projectCount": "{count, plural, one {# mashruuc} other {# mashaariic}}",
       "cardTitle": "Mashruucyada",
       "cardEmpty": "Weli mashruuc ma jiro.",
       "seeAllAction": "Arag dhammaan mashruucyada",

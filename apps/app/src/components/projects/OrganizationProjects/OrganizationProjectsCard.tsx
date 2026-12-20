@@ -19,8 +19,7 @@ import { getProjectPath } from '../paths';
 import { useProjectDates } from '../projectDates';
 import { useProjectStatusLabel } from '../projectStatus';
 import { ORGANIZATION_PROJECTS_TAB } from './OrganizationProjectsTab';
-
-const CARD_PROJECT_COUNT = 3;
+import { getOrganizationProjectsSummaryInput } from './organizationProjectsInput';
 
 /** A project in one of these kinds no longer posts updates, so its row tells when it got there. */
 const FINISHED_STATUS_KINDS = new Set<ProjectStatusKind>([
@@ -30,7 +29,7 @@ const FINISHED_STATUS_KINDS = new Set<ProjectStatusKind>([
 ]);
 
 /**
- * The newest projects an organization stewards, on the Home tab of its
+ * The last updated projects an organization stewards, on the Home tab of its
  * profile. Renders nothing while the projects flag is off.
  */
 export const OrganizationProjectsCard = ({
@@ -68,10 +67,9 @@ const OrganizationProjectsCardSuspense = ({
   slug: string;
 }) => {
   const t = useTranslations('projects.organization');
-  const [{ items: projects }] = trpc.projects.list.useSuspenseQuery({
-    limit: CARD_PROJECT_COUNT,
-    stewardProfileId: profileId,
-  });
+  const [{ items: projects }] = trpc.projects.list.useSuspenseQuery(
+    getOrganizationProjectsSummaryInput(profileId),
+  );
 
   if (projects.length === 0) {
     return (

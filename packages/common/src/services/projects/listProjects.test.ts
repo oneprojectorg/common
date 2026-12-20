@@ -151,7 +151,7 @@ describe('listProjects', () => {
     const outsider = await testData.createUser();
     await expect(
       listProjects({ ...input, user: outsider, cursor: null }),
-    ).resolves.toEqual({ items: [], next: null });
+    ).resolves.toEqual({ items: [], next: null, total: 0 });
   });
 
   it('lists only the projects of one or several processes, combined with statuses, across pages', async ({

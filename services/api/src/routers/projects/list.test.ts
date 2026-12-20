@@ -1,8 +1,9 @@
 import {
+  TestDecisionsDataManager,
   TestProjectsDataManager,
   defaultProjectStatus,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, inArray } from '@op/db/client';
 import { ProfileRelationshipType, posts, projects } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -115,7 +116,7 @@ describe('projects.list', () => {
     expect(byCallerOrganizations.items[0]?.stewards).toEqual([
       expect.objectContaining({ id: steward.profileId }),
     ]);
-    expect(forOutsider).toEqual({ items: [], next: null });
+    expect(forOutsider).toEqual({ items: [], next: null, total: 0 });
   });
 
   it('returns the accepted stewards of each project only', async ({
@@ -161,8 +162,12 @@ describe('projects.list', () => {
         stewardCaller.projects.list({ stewardProfileId: steward.profileId }),
       ]);
 
-    expect(byRemoved).toEqual({ items: [], next: null });
-    expect(byRemovedCallerOrganizations).toEqual({ items: [], next: null });
+    expect(byRemoved).toEqual({ items: [], next: null, total: 0 });
+    expect(byRemovedCallerOrganizations).toEqual({
+      items: [],
+      next: null,
+      total: 0,
+    });
     expect(
       bySteward.items.map(({ stewards }) => stewards.map(({ id }) => id)),
     ).toEqual([[steward.profileId]]);
@@ -221,6 +226,7 @@ describe('projects.list', () => {
         }),
       ],
       next: null,
+      total: 2,
     });
   });
 
@@ -237,7 +243,7 @@ describe('projects.list', () => {
         stewardProfileId: steward.profileId,
         statuses: ['on_hold'],
       }),
-    ).resolves.toEqual({ items: [], next: null });
+    ).resolves.toEqual({ items: [], next: null, total: 0 });
   });
 
   it('filters by the projects the caller follows, ignores pending follows and the follows of others, and combines with statuses across pages', async ({
@@ -307,6 +313,7 @@ describe('projects.list', () => {
     expect(secondPage).toEqual({
       items: [expect.objectContaining({ id: older.id })],
       next: null,
+      total: 2,
     });
   });
 
@@ -356,5 +363,217 @@ describe('projects.list', () => {
     );
     expect(lastUpdatedById.get(deletedOnly.id)).toBeNull();
     expect(lastUpdatedById.get(none.id)).toBeNull();
+  });
+
+  it('counts every project that matches each filter, whatever the page', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { project: first, steward } = await testData.createProject();
+    const { project: second } = await testData.createProject({ steward });
+    const { project: third } = await testData.createProject({ steward });
+    const { project: otherSteward } = await testData.createProject();
+    const [follower, setup] = await Promise.all([
+      testData.createUser(),
+      decisions.createDecisionSetup({ instanceCount: 1, grantAccess: true }),
+    ]);
+    const instanceId = setup.instance.instance.id;
+    const [stewardCaller, followerCaller, processAdmin] = await Promise.all([
+      createAuthenticatedCaller(steward.admin.email ?? ''),
+      createAuthenticatedCaller(follower.email ?? ''),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+    await Promise.all([
+      stewardCaller.projects.setStatus({
+        projectId: first.id,
+        status: 'in_progress',
+      }),
+      stewardCaller.projects.setStatus({
+        projectId: second.id,
+        status: 'complete',
+      }),
+      followerCaller.profile.addRelationship({
+        targetProfileId: first.profileId,
+        relationshipType: ProfileRelationshipType.FOLLOWING,
+        pending: false,
+      }),
+      followerCaller.profile.addRelationship({
+        targetProfileId: otherSteward.profileId,
+        relationshipType: ProfileRelationshipType.FOLLOWING,
+        pending: false,
+      }),
+      db
+        .update(projects)
+        .set({ processInstanceId: instanceId })
+        .where(inArray(projects.id, [second.id, third.id])),
+    ]);
+    const byStewardPage = (
+      input: Omit<
+        Parameters<typeof stewardCaller.projects.list>[0],
+        'stewardProfileId' | 'limit'
+      >,
+    ) =>
+      stewardCaller.projects.list({
+        stewardProfileId: steward.profileId,
+        limit: 1,
+        ...input,
+      });
+
+    const [
+      bySteward,
+      byCallerOrganizations,
+      byFollowing,
+      byStatus,
+      byStatusKind,
+      byProcess,
+      byNoMatch,
+    ] = await Promise.all([
+      byStewardPage({}),
+      stewardCaller.projects.list({
+        stewardedByCallerOrganizations: true,
+        limit: 1,
+      }),
+      followerCaller.projects.list({ followedByCaller: true, limit: 1 }),
+      byStewardPage({ statuses: ['in_progress', 'not_started'] }),
+      byStewardPage({ statusKinds: ['complete'] }),
+      processAdmin.projects.list({
+        processInstanceIds: [instanceId],
+        limit: 1,
+      }),
+      byStewardPage({ statuses: ['dropped'] }),
+    ]);
+    const secondPage = await byStewardPage({ cursor: bySteward.next });
+
+    expect(bySteward.total).toBe(3);
+    expect(secondPage.total).toBe(3);
+    expect(byCallerOrganizations.total).toBe(3);
+    expect(byFollowing.total).toBe(2);
+    expect(byStatus.total).toBe(2);
+    expect(byStatusKind.total).toBe(1);
+    expect(byProcess.total).toBe(2);
+    expect(byNoMatch).toEqual({ items: [], next: null, total: 0 });
+  });
+
+  it('pages through three pages in each order, ties broken by the id, and orders a project with no update by its creation', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project: newestUpdate, steward } = await testData.createProject();
+    const { project: tiedUpdate } = await testData.createProject({ steward });
+    const { project: otherTiedUpdate } = await testData.createProject({
+      steward,
+    });
+    const { project: tiedCreation } = await testData.createProject({
+      steward,
+    });
+    const { project: oldest } = await testData.createProject({ steward });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    const [newestPost, tiedPost, otherTiedPost] = await Promise.all(
+      [newestUpdate, tiedUpdate, otherTiedUpdate].map(({ profileId }) =>
+        caller.posts.createPost({ content: 'An update.', profileId }),
+      ),
+    );
+    const setPostCreatedAt = (postId: string, createdAt: string) =>
+      db.update(posts).set({ createdAt }).where(eq(posts.id, postId));
+    const setProjectCreatedAt = (projectIds: string[], createdAt: string) =>
+      db
+        .update(projects)
+        .set({ createdAt })
+        .where(inArray(projects.id, projectIds));
+    // Microseconds apart, so a value that went through a JS Date would break.
+    const OLD = '2001-01-01 00:00:00.000001+00';
+    const OLDER = '2001-01-01 00:00:00.000000+00';
+    const TIED = '2001-01-01 00:00:00.000002+00';
+    const NEWEST = '2001-01-01 00:00:00.000003+00';
+    await Promise.all([
+      setProjectCreatedAt(
+        [newestUpdate.id, tiedUpdate.id, otherTiedUpdate.id],
+        OLD,
+      ),
+      setProjectCreatedAt([tiedCreation.id], TIED),
+      setProjectCreatedAt([oldest.id], OLDER),
+      setPostCreatedAt(newestPost?.id ?? '', NEWEST),
+      setPostCreatedAt(tiedPost?.id ?? '', TIED),
+      setPostCreatedAt(otherTiedPost?.id ?? '', TIED),
+    ]);
+    const byIdDescending = (ids: string[]) => [...ids].sort().reverse();
+    const listAllPages = async (orderBy: 'created' | 'lastUpdated') => {
+      const pages = [];
+      let cursor: string | null = null;
+      do {
+        const page = await caller.projects.list({
+          stewardProfileId: steward.profileId,
+          orderBy,
+          limit: 2,
+          cursor,
+        });
+        pages.push(page.items.map(({ id }) => id));
+        cursor = page.next;
+      } while (cursor && pages.length < 5);
+      return pages;
+    };
+
+    const [byCreation, byLastUpdate] = await Promise.all([
+      listAllPages('created'),
+      listAllPages('lastUpdated'),
+    ]);
+
+    expect(byCreation).toHaveLength(3);
+    expect(byCreation.flat()).toEqual([
+      tiedCreation.id,
+      ...byIdDescending([newestUpdate.id, tiedUpdate.id, otherTiedUpdate.id]),
+      oldest.id,
+    ]);
+    expect(byLastUpdate).toHaveLength(3);
+    expect(byLastUpdate.flat()).toEqual([
+      newestUpdate.id,
+      ...byIdDescending([tiedUpdate.id, otherTiedUpdate.id, tiedCreation.id]),
+      oldest.id,
+    ]);
+
+    const { items } = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+      orderBy: 'lastUpdated',
+    });
+    const lastUpdatedById = new Map(
+      items.map(({ id, lastUpdatedAt }) => [id, lastUpdatedAt]),
+    );
+    expect(lastUpdatedById.get(tiedCreation.id)).toBeNull();
+    expect(lastUpdatedById.get(oldest.id)).toBeNull();
+  });
+
+  it('refuses a cursor made for the other order', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { steward } = await testData.createProject();
+    await testData.createProject({ steward });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    const [byCreation, byLastUpdate] = await Promise.all([
+      caller.projects.list({ stewardProfileId: steward.profileId, limit: 1 }),
+      caller.projects.list({
+        stewardProfileId: steward.profileId,
+        orderBy: 'lastUpdated',
+        limit: 1,
+      }),
+    ]);
+
+    await expect(
+      caller.projects.list({
+        stewardProfileId: steward.profileId,
+        orderBy: 'lastUpdated',
+        cursor: byCreation.next,
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+    await expect(
+      caller.projects.list({
+        stewardProfileId: steward.profileId,
+        cursor: byLastUpdate.next,
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
   });
 });

@@ -3170,6 +3170,7 @@
     "onHoldStatus": "Em pausa",
     "organization": {
       "tabLabel": "Projetos",
+      "projectCount": "{count, plural, one {# projeto} other {# projetos}}",
       "cardTitle": "Projetos",
       "cardEmpty": "Ainda não há projetos.",
       "seeAllAction": "Ver todos os projetos",

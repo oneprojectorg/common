@@ -3170,6 +3170,7 @@
     "onHoldStatus": "معلّق",
     "organization": {
       "tabLabel": "المشاريع",
+      "projectCount": "{count, plural, zero {لا مشاريع} one {مشروع واحد} two {مشروعان} few {# مشاريع} many {# مشروعًا} other {# مشروع}}",
       "cardTitle": "المشاريع",
       "cardEmpty": "لا توجد مشاريع بعد.",
       "seeAllAction": "عرض كل المشاريع",
