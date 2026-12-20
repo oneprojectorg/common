@@ -9,15 +9,12 @@ import { useRefreshProjectStatus } from './useRefreshProjectStatus';
 
 /**
  * Archives the project in two calls: it posts the reason as an update, as the
- * first steward organization the person may post as, then sets the status
+ * steward organization the person chose, then sets the status
  * `archived` with that update's id. When the second call fails, a toast offers
  * to retry it with the same update.
  */
 export const useArchiveProject = (
-  project: Pick<
-    ProjectWithAccess,
-    'id' | 'profileId' | 'updateAuthorProfileIds'
-  >,
+  project: Pick<ProjectWithAccess, 'id' | 'profileId'>,
 ) => {
   const t = useTranslations('projects.archive');
   const tRoot = useTranslations();
@@ -54,16 +51,19 @@ export const useArchiveProject = (
   /** Posts the reason. `onPosted` runs once the reason is on the project. */
   const archive = ({
     note,
+    authorProfileId,
     onPosted,
   }: {
     note: string;
+    /** The steward organization the reason is posted as. */
+    authorProfileId?: string;
     onPosted: () => void;
   }) =>
     createPost.mutate(
       {
         content: note,
         profileId: project.profileId,
-        authorProfileId: project.updateAuthorProfileIds[0],
+        authorProfileId,
       },
       {
         onSuccess: (post) => {

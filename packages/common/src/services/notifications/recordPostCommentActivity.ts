@@ -26,6 +26,8 @@ export interface PostCommentPayload {
   postId: string;
   parentPostId: string;
   authorProfileId: string;
+  /** The account that posted the reply for its author. */
+  posterAuthUserId?: string;
 }
 
 const profileRefSchema = z.object({ id: z.string(), type: z.string() });
@@ -170,11 +172,10 @@ export const postCommentPostedVerb = defineVerb({
       ? 'Commenter wrote the parent post; no notification'
       : null,
   isSuppressed: ({ postId }) => hasActiveModerationFlag('post', postId),
-  resolveRecipients: async ({
-    commenter,
-    parentAuthor,
-    parentOrganization,
-  }) => {
+  resolveRecipients: async (
+    { commenter, parentAuthor, parentOrganization },
+    { posterAuthUserId },
+  ) => {
     const [candidates, commenterRecipients] = await Promise.all([
       parentAuthor
         ? listProfileRecipients(parentAuthor)
@@ -186,6 +187,9 @@ export const postCommentPostedVerb = defineVerb({
     const commenterIds = new Set(
       commenterRecipients.map(({ authUserId }) => authUserId),
     );
+    if (posterAuthUserId) {
+      commenterIds.add(posterAuthUserId);
+    }
 
     return candidates
       .filter(({ authUserId }) => !commenterIds.has(authUserId))

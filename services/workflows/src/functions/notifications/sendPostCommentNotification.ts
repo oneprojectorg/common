@@ -32,7 +32,7 @@ export const sendPostCommentNotification = inngest.createFunction(
   },
   { event: commentPosted.name },
   async ({ event, step }) => {
-    const { postId, parentPostId, authorProfileId } =
+    const { postId, parentPostId, authorProfileId, posterAuthUserId } =
       commentPosted.schema.parse(event.data);
 
     // Resolve parent post + recipient (author of the parent) and the
@@ -114,7 +114,10 @@ export const sendPostCommentNotification = inngest.createFunction(
                 )
               : [];
         return filterByNotificationPreference({
-          recipients: candidates,
+          // A person who replies as an organization hears nothing of it.
+          recipients: candidates.filter(
+            ({ authUserId }) => authUserId !== posterAuthUserId,
+          ),
           category: 'proposalsAndComments',
           channel: 'email',
         });

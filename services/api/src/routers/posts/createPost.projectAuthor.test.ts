@@ -25,7 +25,7 @@ const getCurrentProfileId = async (user: User) => {
 };
 
 describe.concurrent('project update author', () => {
-  it('posts an update as the only steward organization the person may post as, and keeps a reply as the person', async ({
+  it('posts an update and a reply as the only steward organization the person may post as', async ({
     task,
     onTestFinished,
   }) => {
@@ -45,10 +45,35 @@ describe.concurrent('project update author', () => {
     expect(update.profileId).toBe(steward.profileId);
 
     const reply = await caller.posts.createPost({
-      content: 'A reply from the person.',
+      content: 'A reply from the steward.',
       parentPostId: update.id,
     });
-    expect(reply.profileId).toBe(await getCurrentProfileId(steward.admin));
+    expect(reply.profileId).toBe(steward.profileId);
+  });
+
+  it('keeps a reply as the person for a Member of a steward and for a follower', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const follower = await testData.createUser();
+    const update = await (
+      await callerFor(steward.admin)
+    ).posts.createPost({
+      content: 'Update to reply to.',
+      profileId: project.profileId,
+    });
+
+    for (const user of [steward.member, follower]) {
+      const reply = await (
+        await callerFor(user)
+      ).posts.createPost({
+        content: 'A reply from a person.',
+        parentPostId: update.id,
+      });
+      expect(reply.profileId).toBe(await getCurrentProfileId(user));
+    }
   });
 
   it('asks a person who may post as several stewards to choose one, and posts as the chosen one', async ({
@@ -189,22 +214,71 @@ describe.concurrent('project update author', () => {
     ).rejects.toMatchObject(UNAUTHORIZED);
   });
 
-  it('refuses an author on a reply', async ({ task, onTestFinished }) => {
+  it('replies as the chosen steward when the person may post as several, and asks them to choose', async ({
+    task,
+    onTestFinished,
+  }) => {
     const testData = new TestProjectsDataManager(task.id, onTestFinished);
     const { project, steward } = await testData.createProject();
+    const secondSteward = await testData.addSteward({ project });
+    await testData.addOrganizationMember({
+      user: steward.admin,
+      organizationId: secondSteward.organizationId,
+      role: 'Admin',
+    });
     const caller = await callerFor(steward.admin);
     const update = await caller.posts.createPost({
       content: 'Update to reply to.',
       profileId: project.profileId,
+      authorProfileId: steward.profileId,
     });
 
     await expect(
       caller.posts.createPost({
-        content: 'A reply as the steward.',
+        content: 'A reply with no author.',
+        parentPostId: update.id,
+      }),
+    ).rejects.toMatchObject(VALIDATION);
+
+    const reply = await caller.posts.createPost({
+      content: 'A reply as the second steward.',
+      parentPostId: update.id,
+      authorProfileId: secondSteward.profileId,
+    });
+    expect(reply.profileId).toBe(secondSteward.profileId);
+  });
+
+  it('refuses a reply author the person may not post as', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const otherOrganization = await testData.createStewardOrganization();
+    const update = await (
+      await callerFor(steward.admin)
+    ).posts.createPost({
+      content: 'Update to reply to.',
+      profileId: project.profileId,
+    });
+
+    const memberCaller = await callerFor(steward.member);
+    await expect(
+      memberCaller.posts.createPost({
+        content: 'A reply as a steward I only belong to.',
         parentPostId: update.id,
         authorProfileId: steward.profileId,
       }),
-    ).rejects.toMatchObject(VALIDATION);
+    ).rejects.toMatchObject(UNAUTHORIZED);
+
+    const otherCaller = await callerFor(otherOrganization.admin);
+    await expect(
+      otherCaller.posts.createPost({
+        content: 'A reply as an organization that is no steward.',
+        parentPostId: update.id,
+        authorProfileId: otherOrganization.profileId,
+      }),
+    ).rejects.toMatchObject(UNAUTHORIZED);
   });
 
   it('records the status change of an update as the organization that posted it', async ({
@@ -263,5 +337,165 @@ describe.concurrent('project update author', () => {
         .from(posts)
         .where(eq(posts.id, update.id)),
     ).toEqual([]);
+  });
+});
+
+describe.concurrent('project status rows without an update', () => {
+  const createdByOf = async ({
+    profileId,
+    status,
+  }: {
+    profileId: string;
+    status: string;
+  }) =>
+    (
+      await db
+        .select({
+          status: profileStatusUpdates.status,
+          createdByProfileId: profileStatusUpdates.createdByProfileId,
+        })
+        .from(profileStatusUpdates)
+        .where(eq(profileStatusUpdates.profileId, profileId))
+    )
+      .filter((row) => row.status === status)
+      .map(({ createdByProfileId }) => createdByProfileId);
+
+  it('names the steward organization on a phase change and a restore, as on the archive', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const caller = await callerFor(steward.admin);
+
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+    });
+    const reason = await caller.posts.createPost({
+      content: 'The site closed.',
+      profileId: project.profileId,
+    });
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'archived',
+      postId: reason.id,
+    });
+    await caller.projects.restore({ projectId: project.id });
+
+    expect(
+      await createdByOf({ profileId: project.profileId, status: 'archived' }),
+    ).toEqual([steward.profileId]);
+    expect(
+      await createdByOf({
+        profileId: project.profileId,
+        status: 'in_progress',
+      }),
+    ).toEqual([steward.profileId, steward.profileId]);
+  });
+
+  it('names the chosen steward, asks a person with several to choose, and refuses one they may not act as', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const [secondSteward, memberSteward] = await Promise.all([
+      testData.addSteward({ project }),
+      testData.addSteward({ project }),
+    ]);
+    await Promise.all([
+      testData.addOrganizationMember({
+        user: steward.admin,
+        organizationId: secondSteward.organizationId,
+        role: 'Admin',
+      }),
+      testData.addOrganizationMember({
+        user: steward.admin,
+        organizationId: memberSteward.organizationId,
+        role: 'Member',
+      }),
+    ]);
+    const caller = await callerFor(steward.admin);
+
+    await expect(
+      caller.projects.setStatus({
+        projectId: project.id,
+        status: 'in_progress',
+      }),
+    ).rejects.toMatchObject(VALIDATION);
+    await expect(
+      caller.projects.setStatus({
+        projectId: project.id,
+        status: 'in_progress',
+        authorProfileId: memberSteward.profileId,
+      }),
+    ).rejects.toMatchObject(UNAUTHORIZED);
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+      authorProfileId: secondSteward.profileId,
+    });
+
+    const reason = await caller.posts.createPost({
+      content: 'The site closed.',
+      profileId: project.profileId,
+      authorProfileId: steward.profileId,
+    });
+    await expect(
+      caller.projects.setStatus({
+        projectId: project.id,
+        status: 'archived',
+        postId: reason.id,
+        authorProfileId: secondSteward.profileId,
+      }),
+    ).rejects.toMatchObject(VALIDATION);
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'archived',
+      postId: reason.id,
+    });
+    await expect(
+      caller.projects.restore({
+        projectId: project.id,
+        authorProfileId: memberSteward.profileId,
+      }),
+    ).rejects.toMatchObject(UNAUTHORIZED);
+    await caller.projects.restore({
+      projectId: project.id,
+      authorProfileId: secondSteward.profileId,
+    });
+
+    expect(
+      await createdByOf({
+        profileId: project.profileId,
+        status: 'in_progress',
+      }),
+    ).toEqual([secondSteward.profileId, secondSteward.profileId]);
+  });
+
+  it('names the person when they act through the project itself and may post as no steward', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project } = await testData.createProject();
+    const directAdmin = await testData.addDirectMember({
+      project,
+      role: 'Admin',
+    });
+    const caller = await callerFor(directAdmin);
+
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+    });
+
+    expect(
+      await createdByOf({
+        profileId: project.profileId,
+        status: 'in_progress',
+      }),
+    ).toEqual([await getCurrentProfileId(directAdmin)]);
   });
 });

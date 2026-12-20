@@ -3095,7 +3095,7 @@
       "openProjectAction": "Abrir proyecto",
       "openProjectLabel": "Abrir proyecto: {name}",
       "detailsDescription": "Todo lo que sigue viene de la propuesta. Créalo tal como está o cambia lo que quieras.",
-      "followersDescription": "{count, plural, one {La # persona que siguió la propuesta seguirá el proyecto.} other {Las # personas que siguieron la propuesta seguirán el proyecto.}}",
+      "followersDescription": "{count, plural, one {El único seguidor de la propuesta seguirá el proyecto.} other {Los # seguidores de la propuesta seguirán el proyecto.}}",
       "locationHint": "De la propuesta, donde se presentó. Se muestra en la página del proyecto y en el mapa de proyectos.",
       "createdDescription": "Conserva el historial de su propuesta.",
       "unavailableTitle": "Esta propuesta no puede convertirse en un proyecto",
@@ -3133,6 +3133,7 @@
       "combinedFollowersHint": "Todas las personas que siguieron alguna de las propuestas siguen el proyecto.",
       "createdTitle": "{count, plural, one {Proyecto creado} other {# proyectos creados}}",
       "createdDescription": "{count, plural, one {Conserva el historial de su propuesta.} other {Cada uno conserva el historial de su propuesta.}}",
+      "viewProjectsAction": "Ver proyectos",
       "combinedDescription": "{count, plural, one {Enlaza con la propuesta.} other {Enlaza con cada una de las # propuestas.}}",
       "unavailableTitle": "Estas propuestas no pueden convertirse en proyectos",
       "unavailableDescription": "Solo las propuestas seleccionadas de un proceso que gestionas pueden convertirse en proyectos."

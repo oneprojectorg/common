@@ -21,18 +21,26 @@ import { OrganizationAvatar } from '@/components/OrganizationAvatar';
 import { PostMenu } from '@/components/PostFeed';
 
 import { useProjectDates } from '../../projectDates';
+import {
+  type ProjectSteward,
+  ProjectStewardAvatar,
+} from '../ProjectStewardLink';
 
 /**
  * The foot of a project update: a toggle that opens the replies in place and a
- * Reply button that opens them with the reply field focused.
+ * Reply button that opens them with the reply field focused. A steward
+ * replies as its organization, everyone else as themselves.
  */
 export const ProjectUpdateReplies = ({
   post,
   canModerate,
+  replyAuthor,
 }: {
   post: Post;
   /** Whether the viewer may delete any reply. */
   canModerate: boolean;
+  /** The steward organization the viewer replies as. Omit to reply as themselves. */
+  replyAuthor?: ProjectSteward;
 }) => {
   const t = useTranslations('projects.updates');
   const { user } = useUser();
@@ -108,7 +116,11 @@ export const ProjectUpdateReplies = ({
             </QueryErrorResetBoundary>
           </div>
           {canReply ? (
-            <ReplyForm postId={post.id} fieldRef={replyFieldRef} />
+            <ReplyForm
+              postId={post.id}
+              fieldRef={replyFieldRef}
+              author={replyAuthor}
+            />
           ) : null}
         </div>
       ) : null}
@@ -159,9 +171,11 @@ const ReplyListSuspense = ({
 const ReplyForm = ({
   postId,
   fieldRef,
+  author,
 }: {
   postId: string;
   fieldRef: RefObject<HTMLInputElement | null>;
+  author?: ProjectSteward;
 }) => {
   const t = useTranslations('projects.updates');
   const { user } = useUser();
@@ -186,12 +200,23 @@ const ReplyForm = ({
       fieldRef.current?.focus();
       return;
     }
-    createReply.mutate({ content: trimmedContent, parentPostId: postId });
+    createReply.mutate({
+      content: trimmedContent,
+      parentPostId: postId,
+      authorProfileId: author?.id,
+    });
   };
 
   return (
     <form onSubmit={handleReplySubmit} className="flex items-center gap-3">
-      {user?.currentProfile ? (
+      {author ? (
+        <span
+          title={t('composerAvatarTitle', { name: author.name })}
+          className="shrink-0"
+        >
+          <ProjectStewardAvatar steward={author} size="default" />
+        </span>
+      ) : user?.currentProfile ? (
         <OrganizationAvatar
           profile={user.currentProfile}
           withLink={false}

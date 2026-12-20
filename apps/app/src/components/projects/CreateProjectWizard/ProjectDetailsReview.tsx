@@ -49,8 +49,11 @@ export function ProjectDetailsReview({
             <bdi>{details.name}</bdi>
           </ItemTitle>
           {details.description ? (
-            <ItemDescription className="line-clamp-none whitespace-pre-line">
-              <bdi>{details.description}</bdi>
+            <ItemDescription
+              dir="auto"
+              className="line-clamp-3 whitespace-pre-line ltr:text-left rtl:text-right"
+            >
+              {details.description}
             </ItemDescription>
           ) : null}
           {website ? (

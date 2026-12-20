@@ -3095,7 +3095,7 @@
       "openProjectAction": "Fur mashruuca",
       "openProjectLabel": "Fur mashruuca: {name}",
       "detailsDescription": "Wax kasta oo hoose waxay ka yimaadeen soo jeedinta. U samee sida uu yahay, ama beddel waxaad rabto.",
-      "followersDescription": "{count, plural, one {# qofka raacay soo jeedinta wuxuu raaci doonaa mashruuca.} other {# qof oo raacay soo jeedinta waxay raaci doonaan mashruuca.}}",
+      "followersDescription": "{count, plural, one {Raacaha kaliya ee soo jeedinta wuxuu raaci doonaa mashruuca.} other {# raacayaasha soo jeedinta waxay raaci doonaan mashruuca.}}",
       "locationHint": "Laga soo qaaday soo jeedinta, halka laga soo gudbiyay. Waxaa lagu muujiyaa bogga mashruuca iyo khariidadda mashaariicda.",
       "createdDescription": "Wuxuu hayaa taariikhda soo jeedintiisa.",
       "unavailableTitle": "Soo jeedintan mashruuc ma noqon karto",
@@ -3133,6 +3133,7 @@
       "combinedFollowersHint": "Qof kasta oo raacay mid ka mid ah soo jeedimaha wuxuu raacayaa mashruuca.",
       "createdTitle": "{count, plural, one {Mashruuc waa la sameeyay} other {# mashruuc ayaa la sameeyay}}",
       "createdDescription": "{count, plural, one {Wuxuu hayaa taariikhda soo jeedintiisa.} other {Mid kastaa wuxuu hayaa taariikhda soo jeedintiisa.}}",
+      "viewProjectsAction": "Eeg mashaariicda",
       "combinedDescription": "{count, plural, one {Wuxuu ku xiran yahay soo jeedinta.} other {Wuxuu ku xiran yahay mid kasta oo ka mid ah # soo jeedin.}}",
       "unavailableTitle": "Soo jeedinnadan mashaariic ma noqon karaan",
       "unavailableDescription": "Kaliya soo jeedinnada la doortay ee hannaan aad maamusho ayaa mashaariic noqon kara."

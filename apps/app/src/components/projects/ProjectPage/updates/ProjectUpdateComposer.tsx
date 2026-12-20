@@ -5,7 +5,6 @@ import {
   type ProjectStatus,
 } from '@op/common/client';
 import { logger } from '@op/logging/client';
-import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
 import { toast } from '@op/sense/Toast';
 import { useState } from 'react';
 
@@ -18,6 +17,8 @@ import {
   type ProjectSteward,
   ProjectStewardAvatar,
 } from '../ProjectStewardLink';
+import { ProjectUpdateAuthorSelect } from '../ProjectUpdateAuthorSelect';
+import { useProjectUpdateAuthor } from '../useProjectUpdateAuthor';
 import { ProjectUpdateStatusSelect } from './ProjectUpdateStatusSelect';
 
 const PROJECT_UPDATE_CHARACTER_LIMIT = 480;
@@ -51,15 +52,16 @@ export const ProjectUpdateComposer = ({
   onHold: boolean;
   /** The phases the project moves through, in order. */
   phases: ProjectPhaseStatus[];
-  /** The steward organizations the person may post as. The first is chosen at the start. */
+  /** The steward organizations the person may post as. The last one chosen, or the first, is chosen at the start. */
   authors: [ProjectSteward, ...ProjectSteward[]];
 }) => {
   const t = useTranslations('projects');
   const tRoot = useTranslations();
   const [selectedOption, setSelectedOption] = useState(STAY_OPTION);
-  const [selectedAuthorId, setSelectedAuthorId] = useState(authors[0].id);
-  const author =
-    authors.find(({ id }) => id === selectedAuthorId) ?? authors[0];
+  const { author = authors[0], setAuthorProfileId } = useProjectUpdateAuthor({
+    projectId,
+    authors,
+  });
   const getStatusLabel = useProjectStatusLabel();
 
   const utils = trpc.useUtils();
@@ -183,7 +185,7 @@ export const ProjectUpdateComposer = ({
               label={t('updates.authorLabel')}
               authors={authors}
               value={author.id}
-              onChange={setSelectedAuthorId}
+              onChange={setAuthorProfileId}
             />
           ) : null}
           <ProjectUpdateStatusSelect
@@ -198,34 +200,6 @@ export const ProjectUpdateComposer = ({
     />
   );
 };
-
-/** The select of the steward organizations the person may post as. */
-const ProjectUpdateAuthorSelect = ({
-  label,
-  authors,
-  value,
-  onChange,
-}: {
-  label: string;
-  authors: ProjectSteward[];
-  /** The profile id of the chosen organization. */
-  value: string;
-  onChange: (authorProfileId: string) => void;
-}) => (
-  <NativeSelect
-    size="sm"
-    aria-label={label}
-    value={value}
-    onChange={(event) => onChange(event.target.value)}
-    className="shrink-0"
-  >
-    {authors.map(({ id, name }) => (
-      <NativeSelectOption key={id} value={id} dir="auto">
-        {name}
-      </NativeSelectOption>
-    ))}
-  </NativeSelect>
-);
 
 /**
  * The phases the composer offers besides the current one: the later phases

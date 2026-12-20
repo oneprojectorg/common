@@ -135,7 +135,19 @@ const makePost = (commentCount: number): Post => ({
 
 let lastQueryClient: QueryClient | undefined;
 
-const renderReplies = (commentCount: number, canModerate = false) => {
+const STEWARD = {
+  id: '00000000-0000-4000-8000-000000000009',
+  name: 'Garden Club',
+  slug: 'garden-club',
+  bio: null,
+  avatarImage: null,
+};
+
+const renderReplies = (
+  commentCount: number,
+  canModerate = false,
+  replyAuthor?: typeof STEWARD,
+) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
@@ -149,6 +161,7 @@ const renderReplies = (commentCount: number, canModerate = false) => {
           <ProjectUpdateReplies
             post={makePost(commentCount)}
             canModerate={canModerate}
+            replyAuthor={replyAuthor}
           />
         </NextIntlClientProvider>
       </QueryClientProvider>
@@ -233,11 +246,40 @@ describe('ProjectUpdateReplies', () => {
 
     expect(await screen.findByText('Thank you!')).toBeTruthy();
     expect(server.createdInputs).toEqual([
-      expect.objectContaining({ content: 'Thank you!', parentPostId: POST_ID }),
+      expect.objectContaining({
+        content: 'Thank you!',
+        parentPostId: POST_ID,
+        authorProfileId: undefined,
+      }),
     ]);
     expect(screen.getByRole('textbox', { name: 'Reply' })).toHaveProperty(
       'value',
       '',
+    );
+  });
+
+  it('replies as the steward organization it is given, and says so on the avatar', async () => {
+    renderReplies(0, false, STEWARD);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    const field = screen.getByRole('textbox', { name: 'Reply' });
+    const form = field.closest('form');
+    if (!form) {
+      throw new Error('The reply field is not in a form');
+    }
+    expect(within(form).getByTitle('Posting as Garden Club')).toBeTruthy();
+
+    await userEvent.type(field, 'We can help.');
+    await userEvent.click(within(form).getByRole('button', { name: 'Reply' }));
+
+    await vi.waitFor(() =>
+      expect(server.createdInputs).toEqual([
+        expect.objectContaining({
+          content: 'We can help.',
+          parentPostId: POST_ID,
+          authorProfileId: STEWARD.id,
+        }),
+      ]),
     );
   });
 

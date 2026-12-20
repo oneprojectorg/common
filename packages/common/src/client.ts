@@ -457,6 +457,7 @@ export {
   projectPhasesSchema,
   projectProposalsInputSchema,
   projectRefInputSchema,
+  restoreProjectInputSchema,
   projectStatusSchema,
   projectStewardsInputSchema,
   setProjectStatusInputSchema,

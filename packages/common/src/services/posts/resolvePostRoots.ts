@@ -16,6 +16,8 @@ export type ResolvedPostRoots = {
   rootPostId: string | null;
   /** The type of `targetProfileId` on a top-level post. Null on a reply. */
   targetProfileType: Profile['type'] | null;
+  /** The type of `rootProfileId`. Null when it is null. */
+  rootProfileType: Profile['type'] | null;
   /**
    * The root decision's instance, when the walk went through a proposal and
    * read it anyway. Null on every other path; a wrapper rather than a bare
@@ -50,8 +52,10 @@ export const resolvePostRoots = async ({
         id: posts.id,
         rootProfileId: posts.rootProfileId,
         rootPostId: posts.rootPostId,
+        rootProfileType: profiles.type,
       })
       .from(posts)
+      .leftJoin(profiles, eq(profiles.id, posts.rootProfileId))
       .where(eq(posts.id, parentPostId))
       .limit(1);
 
@@ -65,6 +69,7 @@ export const resolvePostRoots = async ({
       // Otherwise propagate the parent's root so deep replies all share one.
       rootPostId: parent.rootPostId ?? parent.id,
       targetProfileType: null,
+      rootProfileType: parent.rootProfileType,
       resolvedInstance: null,
     };
   }
@@ -105,6 +110,7 @@ export const resolvePostRoots = async ({
         rootProfileId: parent.decisionProfileId,
         rootPostId: null,
         targetProfileType: profile.type,
+        rootProfileType: EntityType.DECISION,
         resolvedInstance: {
           id: parent.instanceId,
           instanceData: parent.instanceData,
@@ -117,6 +123,7 @@ export const resolvePostRoots = async ({
       rootProfileId: profile.id,
       rootPostId: null,
       targetProfileType: profile.type,
+      rootProfileType: profile.type,
       resolvedInstance: null,
     };
   }
@@ -125,6 +132,7 @@ export const resolvePostRoots = async ({
     rootProfileId: null,
     rootPostId: null,
     targetProfileType: null,
+    rootProfileType: null,
     resolvedInstance: null,
   };
 };

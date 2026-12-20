@@ -23,8 +23,11 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PendingIcon } from './PendingIcon';
 import { PendingStatus } from './PendingStatus';
+import { ProjectUpdateAuthorSelect } from './ProjectUpdateAuthorSelect';
 import { trackProjectArchiveDismissed } from './projectAnalytics';
+import { getUpdateAuthors } from './projectPageSections';
 import { useArchiveProject } from './useArchiveProject';
+import { useProjectUpdateAuthor } from './useProjectUpdateAuthor';
 
 /** The longest reason the dialog takes. */
 const ARCHIVE_NOTE_MAX_LENGTH = 240;
@@ -50,10 +53,16 @@ export const ProjectArchiveDialog = ({
   const noteId = useId();
   const hintId = useId();
   const errorId = useId();
+  const authorId = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState('');
   const [isNoteMissing, setIsNoteMissing] = useState(false);
   const { archive, isPending } = useArchiveProject(project);
+  const authors = getUpdateAuthors(project);
+  const { author, setAuthorProfileId } = useProjectUpdateAuthor({
+    projectId: project.id,
+    authors,
+  });
 
   const close = () => {
     setNote('');
@@ -88,7 +97,11 @@ export const ProjectArchiveDialog = ({
       return;
     }
 
-    archive({ note: trimmedNote, onPosted: close });
+    archive({
+      note: trimmedNote,
+      authorProfileId: author?.id,
+      onPosted: close,
+    });
   };
 
   return (
@@ -119,6 +132,19 @@ export const ProjectArchiveDialog = ({
           >
             <LuX aria-hidden />
           </DialogClose>
+          {author && authors.length > 1 ? (
+            <Field className="px-6 pt-8">
+              <FieldLabel htmlFor={authorId}>
+                {tRoot('projects.updates.authorLabel')}
+              </FieldLabel>
+              <ProjectUpdateAuthorSelect
+                id={authorId}
+                authors={authors}
+                value={author.id}
+                onChange={setAuthorProfileId}
+              />
+            </Field>
+          ) : null}
           <Field className="px-6 pt-8 pb-10">
             <FieldLabel htmlFor={noteId}>{t('noteLabel')}</FieldLabel>
             <Textarea

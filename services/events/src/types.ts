@@ -224,6 +224,8 @@ export const Events = {
       postId: z.string().uuid(),
       parentPostId: z.string().uuid(),
       authorProfileId: z.string().uuid(),
+      /** The account that posted the reply for its author. */
+      posterAuthUserId: z.string().uuid().optional(),
     }),
   },
   proposalCommentPosted: {

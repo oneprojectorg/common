@@ -14,11 +14,14 @@ type OnTestFinished = (fn: () => void | Promise<void>) => void;
 export const replyTo = async ({
   parentPostId,
   authUserId,
+  authorProfileId,
   content,
   onTestFinished,
 }: {
   parentPostId: string;
   authUserId: string;
+  /** The steward organization a reply on a project is posted as. */
+  authorProfileId?: string;
   content: string;
   onTestFinished: OnTestFinished;
 }) => {
@@ -27,6 +30,7 @@ export const replyTo = async ({
     attachmentIds: [],
     parentPostId,
     authUserId,
+    authorProfileId,
   });
   const [outboxRow] = await db
     .select()

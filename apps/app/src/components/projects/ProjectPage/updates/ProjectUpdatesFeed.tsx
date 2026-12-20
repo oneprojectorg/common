@@ -16,6 +16,7 @@ import { PostFeedSkeleton, usePostFeedActions } from '@/components/PostFeed';
 
 import { ProjectInlineStatus } from '../../ProjectInlineStatus';
 import { useProjectStatusLabel } from '../../projectStatus';
+import type { ProjectSteward } from '../ProjectStewardLink';
 import { ProjectStatusTimelineRow } from './ProjectStatusTimelineRow';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
@@ -36,6 +37,8 @@ type ProjectUpdatesPageProps = {
   user?: CommonUser;
   onLikeClick: (postId: string) => Promise<unknown>;
   canModerate: boolean;
+  /** The steward organization the viewer replies as. Omit to reply as themselves. */
+  replyAuthor?: ProjectSteward;
 };
 
 /**
@@ -49,11 +52,14 @@ export const ProjectUpdatesFeedSuspense = ({
   profileId,
   canModerate,
   createdAt,
+  replyAuthor,
 }: {
   projectId: string;
   profileId: string;
   /** Whether the viewer may delete any update or reply. */
   canModerate: boolean;
+  /** The steward organization the viewer replies as. Omit to reply as themselves. */
+  replyAuthor?: ProjectSteward;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
 }) => {
@@ -109,6 +115,7 @@ export const ProjectUpdatesFeedSuspense = ({
               user={user}
               onLikeClick={handleLikeClick}
               canModerate={canModerate}
+              replyAuthor={replyAuthor}
             />
           ))}
           {isCreatedRowShown && createdAt ? (
@@ -250,6 +257,7 @@ const ProjectUpdateItem = ({
   user,
   onLikeClick,
   canModerate,
+  replyAuthor,
   updateStatus,
 }: ProjectUpdatesPageProps & {
   post: Post;
@@ -278,6 +286,7 @@ const ProjectUpdateItem = ({
         phase={updateStatus?.isStatusChange ? undefined : statusLabel}
         isOnHold={updateStatus?.hold === 'on_hold'}
         canModerate={canModerate}
+        replyAuthor={replyAuthor}
       />
     </li>
   );

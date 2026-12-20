@@ -42,8 +42,9 @@ import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, Suspense, useState } from 'react';
 import { LuArrowRight, LuFolder, LuMapPin } from 'react-icons/lu';
 
-import { useRouter, useTranslations } from '@/lib/i18n';
+import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
+import { RESULTS_TAB_PARAM } from '@/components/decisions/DecisionResultsTabs';
 import { getHttpStatus } from '@/components/decisions/DevelopProposals/getHttpStatus';
 
 import {
@@ -56,6 +57,7 @@ import {
   getDefaultStewardOrganization,
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
+import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/ProcessProjectsTab';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
 import type { ProposalProjectsMode } from './proposalProjectsAnalytics';
@@ -137,6 +139,7 @@ function SetupContent({
   const tProposal = useTranslations('projects.fromProposal');
   const tShared = useTranslations();
   const router = useRouter();
+  const pathname = usePathname();
   const utils = trpc.useUtils();
   const showNotBuiltYet = useNotBuiltYet();
   const [name, setName] = useState('');
@@ -236,21 +239,29 @@ function SetupContent({
     }
   };
 
+  // One project opens itself; several open the Projects tab of the process.
   const showCreatedToast = (projects: Project[]) => {
     const [project] = projects;
-    const openAction =
+    const viewProjectsAction = {
+      label: t('viewProjectsAction'),
+      onClick: () =>
+        router.push(
+          `${pathname}?${new URLSearchParams({ [RESULTS_TAB_PARAM]: PROCESS_PROJECTS_TAB })}`,
+        ),
+    };
+    const action =
       project && projects.length === 1
         ? {
             label: tProposal('openProjectAction'),
             onClick: () => router.push(getProjectPath(project.slug)),
           }
-        : undefined;
+        : viewProjectsAction;
 
     toast.success(t('createdTitle', { count: projects.length }), {
       description: isCombined
         ? t('combinedDescription', { count })
         : t('createdDescription', { count: projects.length }),
-      action: openAction,
+      action,
     });
   };
 
@@ -487,6 +498,7 @@ function SetupContent({
 function ProposalTable({ rows }: { rows: ProposalRow[] }) {
   const t = useTranslations('projects.bulkCreate');
   const tShared = useTranslations();
+  const hasAmount = rows.some(({ amount }) => amount !== null);
 
   return (
     <div className="max-h-96 overflow-y-auto rounded-lg border bg-background shadow-2xs">
@@ -494,7 +506,11 @@ function ProposalTable({ rows }: { rows: ProposalRow[] }) {
         <TableHeader className="sticky top-0 bg-background">
           <TableRow>
             <TableHead>{t('proposalColumn')}</TableHead>
-            <TableHead className="w-24 text-end">{tShared('Amount')}</TableHead>
+            {hasAmount ? (
+              <TableHead className="w-24 text-end">
+                {tShared('Amount')}
+              </TableHead>
+            ) : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -517,9 +533,11 @@ function ProposalTable({ rows }: { rows: ProposalRow[] }) {
                   </div>
                 ) : null}
               </TableCell>
-              <TableCell className="w-24 text-end tabular-nums">
-                {row.amount}
-              </TableCell>
+              {hasAmount ? (
+                <TableCell className="w-24 text-end tabular-nums">
+                  {row.amount}
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>

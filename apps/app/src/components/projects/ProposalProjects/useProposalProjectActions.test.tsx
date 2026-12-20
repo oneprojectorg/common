@@ -345,6 +345,10 @@ describe('useProposalProjectActions', () => {
     });
     expect(within(setup).getByText('Shade trees')).toBeTruthy();
     expect(within(setup).getByText('Bike racks')).toBeTruthy();
+    // No picked proposal asks for an amount.
+    expect(
+      within(setup).queryByRole('columnheader', { name: 'Amount' }),
+    ).toBeNull();
 
     await userEvent.click(
       within(setup).getByRole('button', { name: 'Create 2 projects' }),
@@ -359,8 +363,12 @@ describe('useProposalProjectActions', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith('2 projects created', {
         description: 'Each one keeps its proposal history.',
-        action: undefined,
+        action: { label: 'View projects', onClick: expect.any(Function) },
       }),
+    );
+    toast.success.mock.calls[0]?.[1]?.action?.onClick();
+    expect(push).toHaveBeenCalledWith(
+      expect.stringMatching(/\/decisions\/a-decision\?tab=projects$/),
     );
     expect(invalidate).toHaveBeenCalled();
   });

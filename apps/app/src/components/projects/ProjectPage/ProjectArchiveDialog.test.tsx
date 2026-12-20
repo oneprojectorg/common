@@ -53,13 +53,31 @@ vi.mock('@op/logging/client', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-const renderDialog = () => {
+const [gardenClub] = editableProject.stewards;
+if (!gardenClub) {
+  throw new Error('The project fixture has no steward');
+}
+const neighbours = {
+  ...gardenClub,
+  id: '00000000-0000-4000-8000-000000000004',
+  name: 'Neighbours United',
+  slug: 'neighbours-united',
+};
+/** A project the viewer may post on as either of its two stewards. */
+const twoAuthorProject = {
+  ...editableProject,
+  id: '00000000-0000-4000-8000-000000000005',
+  stewards: [gardenClub, neighbours],
+  updateAuthorProfileIds: [gardenClub.id, neighbours.id],
+};
+
+const renderDialog = (project = editableProject) => {
   const onOpenChange = vi.fn();
 
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectArchiveDialog
-        project={editableProject}
+        project={project}
         isOpen
         onOpenChange={onOpenChange}
       />
@@ -154,6 +172,28 @@ describe('ProjectArchiveDialog', () => {
     });
     expect(capture).not.toHaveBeenCalledWith(
       'project_archive_dismissed',
+      expect.anything(),
+    );
+  });
+
+  it('shows no Post as field with one organization', () => {
+    renderDialog();
+
+    expect(screen.queryByRole('combobox', { name: 'Post as' })).toBeNull();
+  });
+
+  it('posts the reason as the organization chosen in Post as', async () => {
+    renderDialog(twoAuthorProject);
+    const user = userEvent.setup();
+
+    const select = screen.getByRole('combobox', { name: 'Post as' });
+    expect(select).toHaveProperty('value', gardenClub.id);
+    await user.selectOptions(select, neighbours.id);
+    await user.type(getNote(), 'The site closed.');
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+
+    expect(createPost).toHaveBeenCalledWith(
+      expect.objectContaining({ authorProfileId: neighbours.id }),
       expect.anything(),
     );
   });

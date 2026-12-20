@@ -11,6 +11,7 @@ import { PostFeedSkeleton } from '@/components/PostFeed';
 import type { ProjectSteward } from './ProjectStewardLink';
 import { ProjectUpdateComposer } from './updates/ProjectUpdateComposer';
 import { ProjectUpdatesFeedSuspense } from './updates/ProjectUpdatesFeed';
+import { useProjectUpdateAuthor } from './useProjectUpdateAuthor';
 
 /** The body of the Updates column: the composer and the timeline. */
 export const ProjectUpdates = ({
@@ -37,45 +38,54 @@ export const ProjectUpdates = ({
   canModerate: boolean;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
-}) => (
-  <div className="flex flex-col gap-6">
-    {isNonEmpty(updateAuthors) ? (
-      <ProjectUpdatesComposerSlot
-        projectId={projectId}
-        profileId={profileId}
-        status={status}
-        onHold={onHold}
-        phases={phases}
-        authors={updateAuthors}
-      />
-    ) : null}
-    <QueryErrorResetBoundary>
-      {({ reset }) => (
-        <APIErrorBoundary
-          fallbacks={{
-            default: ({ resetErrorBoundary }) => (
-              <ProjectUpdatesLoadError
-                onRetry={() => {
-                  reset();
-                  resetErrorBoundary();
-                }}
+}) => {
+  // A steward replies as the organization it last chose in "Post as" (D25).
+  const { author: replyAuthor } = useProjectUpdateAuthor({
+    projectId,
+    authors: updateAuthors,
+  });
+
+  return (
+    <div className="flex flex-col gap-6">
+      {isNonEmpty(updateAuthors) ? (
+        <ProjectUpdatesComposerSlot
+          projectId={projectId}
+          profileId={profileId}
+          status={status}
+          onHold={onHold}
+          phases={phases}
+          authors={updateAuthors}
+        />
+      ) : null}
+      <QueryErrorResetBoundary>
+        {({ reset }) => (
+          <APIErrorBoundary
+            fallbacks={{
+              default: ({ resetErrorBoundary }) => (
+                <ProjectUpdatesLoadError
+                  onRetry={() => {
+                    reset();
+                    resetErrorBoundary();
+                  }}
+                />
+              ),
+            }}
+          >
+            <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
+              <ProjectUpdatesFeedSuspense
+                projectId={projectId}
+                profileId={profileId}
+                canModerate={canModerate}
+                createdAt={createdAt}
+                replyAuthor={replyAuthor}
               />
-            ),
-          }}
-        >
-          <Suspense fallback={<PostFeedSkeleton numPosts={2} />}>
-            <ProjectUpdatesFeedSuspense
-              projectId={projectId}
-              profileId={profileId}
-              canModerate={canModerate}
-              createdAt={createdAt}
-            />
-          </Suspense>
-        </APIErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
-  </div>
-);
+            </Suspense>
+          </APIErrorBoundary>
+        )}
+      </QueryErrorResetBoundary>
+    </div>
+  );
+};
 
 // An archived project takes no updates until a steward restores it.
 const ProjectUpdatesComposerSlot = ({

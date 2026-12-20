@@ -301,9 +301,18 @@ export const setProjectStatusInputSchema = z.object({
   status: statusSchema,
   /** The update that announces the change. Omit for none; `archived` and `on_hold` need one. */
   postId: z.uuid().optional(),
+  /** The steward organization a change without an update is made as. Omit with `postId`, or for the only one the caller may act as. */
+  authorProfileId: z.uuid().optional(),
 });
 
 export type SetProjectStatusInput = z.infer<typeof setProjectStatusInputSchema>;
+
+export const restoreProjectInputSchema = projectRefInputSchema.extend({
+  /** The steward organization the restore is made as. Omit for the only one the caller may act as. */
+  authorProfileId: z.uuid().optional(),
+});
+
+export type RestoreProjectInput = z.infer<typeof restoreProjectInputSchema>;
 
 export const getProjectPhasesInputSchema = z.object({
   processInstanceId: z.uuid(),

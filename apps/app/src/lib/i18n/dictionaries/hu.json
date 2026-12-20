@@ -3095,7 +3095,7 @@
       "openProjectAction": "Projekt megnyitása",
       "openProjectLabel": "Projekt megnyitása: {name}",
       "detailsDescription": "Minden lent a javaslatból származik. Hozd létre így, vagy módosítsd, amit szeretnél.",
-      "followersDescription": "{count, plural, one {A javaslatot követő # személy követni fogja a projektet.} other {A javaslatot követő # személy követni fogja a projektet.}}",
+      "followersDescription": "{count, plural, one {A javaslat egyetlen követője követni fogja a projektet.} other {A javaslat # követője követni fogja a projektet.}}",
       "locationHint": "A javaslatból, ahol beküldték. Megjelenik a projekt oldalán és a projektek térképén.",
       "createdDescription": "Megőrzi a javaslat előzményeit.",
       "unavailableTitle": "Ebből a javaslatból nem lehet projekt",
@@ -3133,6 +3133,7 @@
       "combinedFollowersHint": "Aki követte valamelyik javaslatot, a projektet is követi.",
       "createdTitle": "{count, plural, one {Projekt létrehozva} other {# projekt létrehozva}}",
       "createdDescription": "{count, plural, one {Megőrzi a javaslata előzményeit.} other {Mindegyik megőrzi a javaslata előzményeit.}}",
+      "viewProjectsAction": "Projektek megtekintése",
       "combinedDescription": "{count, plural, one {Visszautal a javaslatra.} other {Visszautal mind a(z) # javaslatra.}}",
       "unavailableTitle": "Ezekből a javaslatokból nem lehet projekt",
       "unavailableDescription": "Csak az általad vezetett folyamat kiválasztott javaslataiból lehet projekt."

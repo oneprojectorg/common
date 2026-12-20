@@ -112,6 +112,7 @@ describe('createPost outbox write', () => {
       postId: reply.id,
       parentPostId: parent.id,
       authorProfileId: reply.profileId,
+      posterAuthUserId: setup.user.id,
     });
   });
 

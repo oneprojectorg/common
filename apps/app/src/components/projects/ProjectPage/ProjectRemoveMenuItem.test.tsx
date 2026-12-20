@@ -105,7 +105,10 @@ describe('ProjectRemoveMenuItem', () => {
       .setup()
       .click(screen.getByRole('menuitem', { name: 'Restore project' }));
 
-    expect(restore).toHaveBeenCalledWith({ projectId: editableProject.id });
+    expect(restore).toHaveBeenCalledWith({
+      projectId: editableProject.id,
+      authorProfileId: editableProject.updateAuthorProfileIds[0],
+    });
     expect(listProfilePosts).not.toHaveBeenCalled();
   });
 

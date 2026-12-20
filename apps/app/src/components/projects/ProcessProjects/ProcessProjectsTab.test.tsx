@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type * as React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -128,6 +129,7 @@ const renderTabs = ({
         ) : null}
       </DecisionResultsTabs>
     </NextIntlClientProvider>,
+    { wrapper: withNuqsTestingAdapter() },
   );
 
 // Base UI numbers its ids per render, so two renders differ only in them.

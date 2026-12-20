@@ -10,7 +10,10 @@ import { eq } from 'drizzle-orm';
 import { CommonError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { writeOutboxEvent } from '../notifications';
-import { resolveProjectUpdateAuthor } from '../projects/projectAuth';
+import {
+  resolveProjectStewardAuthor,
+  resolveProjectUpdateAuthor,
+} from '../projects/projectAuth';
 import { assertPostWriteAccess } from './access';
 import { resolvePostRoots } from './resolvePostRoots';
 
@@ -36,7 +39,13 @@ export const createPost = async (input: CreatePostServiceInput) => {
   // a proposal profile (which carries no permissions of its own).
   const [
     profileId,
-    { rootProfileId, rootPostId, targetProfileType, resolvedInstance },
+    {
+      rootProfileId,
+      rootPostId,
+      targetProfileType,
+      rootProfileType,
+      resolvedInstance,
+    },
   ] = await Promise.all([
     getCurrentProfileId(authUserId),
     resolvePostRoots({
@@ -85,22 +94,37 @@ export const createPost = async (input: CreatePostServiceInput) => {
     postKind = 'decisionUpdate';
   }
 
-  if (requestedAuthorProfileId && postKind !== 'projectUpdate') {
-    throw new ValidationError('Only a project update takes an author', {
-      authorProfileId: 'Allowed only on an update on a project',
+  const isProjectReply =
+    postKind === 'comment' && rootProfileType === EntityType.PROJECT;
+
+  if (
+    requestedAuthorProfileId &&
+    postKind !== 'projectUpdate' &&
+    !isProjectReply
+  ) {
+    throw new ValidationError('Only a post on a project takes an author', {
+      authorProfileId: 'Allowed only on an update or a reply on a project',
     });
   }
 
-  // A project update speaks for a steward organization; any other post for
-  // the person's current profile.
-  const authorProfileId =
-    postKind === 'projectUpdate' && targetProfileId
-      ? await resolveProjectUpdateAuthor({
-          user: { id: authUserId },
-          projectProfileId: targetProfileId,
-          authorProfileId: requestedAuthorProfileId,
-        })
-      : profileId;
+  // A project update speaks for a steward organization, and so does a reply
+  // by a person who may post updates (D25); any other post for the person's
+  // current profile.
+  let authorProfileId = profileId;
+  if (postKind === 'projectUpdate' && targetProfileId) {
+    authorProfileId = await resolveProjectUpdateAuthor({
+      user: { id: authUserId },
+      projectProfileId: targetProfileId,
+      authorProfileId: requestedAuthorProfileId,
+    });
+  } else if (isProjectReply && rootProfileId) {
+    authorProfileId =
+      (await resolveProjectStewardAuthor({
+        user: { id: authUserId },
+        projectProfileId: rootProfileId,
+        authorProfileId: requestedAuthorProfileId,
+      })) ?? profileId;
+  }
 
   const newPost = await db.transaction(async (tx) => {
     if (parentPostId) {
@@ -140,7 +164,8 @@ export const createPost = async (input: CreatePostServiceInput) => {
         payload: {
           postId: newPost.id,
           parentPostId,
-          authorProfileId: profileId,
+          authorProfileId,
+          posterAuthUserId: authUserId,
         },
         db: tx,
       });

@@ -22,7 +22,7 @@ interface ProcessProjectsTabProps {
   isAdmin: boolean;
 }
 
-const PROCESS_PROJECTS_TAB = 'projects';
+export const PROCESS_PROJECTS_TAB = 'projects';
 
 const ProcessProjectsPanel = lazy(() =>
   import('./ProcessProjectsPanel').then((module) => ({

@@ -184,23 +184,33 @@ export const resolveProjectUpdateAuthor = async ({
     profileId: projectProfileId,
   });
 
-  if (authorProfileId) {
-    if (!authorProfileIds.has(authorProfileId)) {
-      throw new UnauthorizedError('You may not post as this organization');
-    }
-    return authorProfileId;
+  return pickStewardAuthor({ authorProfileIds, authorProfileId });
+};
+
+/**
+ * The steward organization a reply or a status change on a project speaks
+ * for, by the rule for updates. Undefined when the caller may post as no
+ * steward organization and names none: they act as themselves.
+ */
+export const resolveProjectStewardAuthor = async ({
+  user,
+  projectProfileId,
+  authorProfileId,
+}: {
+  user: AccessUser;
+  projectProfileId: string;
+  authorProfileId?: string;
+}): Promise<string | undefined> => {
+  const authorProfileIds = await getUpdateAuthorProfileIds({
+    user,
+    profileId: projectProfileId,
+  });
+
+  if (!authorProfileId && authorProfileIds.size === 0) {
+    return undefined;
   }
 
-  const [onlyAuthorProfileId, ...otherAuthorProfileIds] = authorProfileIds;
-  if (!onlyAuthorProfileId) {
-    throw new UnauthorizedError('You may not post an update on this project');
-  }
-  if (otherAuthorProfileIds.length > 0) {
-    throw new ValidationError('Choose the organization to post as', {
-      authorProfileId: 'Required when you may post as several organizations',
-    });
-  }
-  return onlyAuthorProfileId;
+  return pickStewardAuthor({ authorProfileIds, authorProfileId });
 };
 
 /**
@@ -279,4 +289,30 @@ const getAcceptedStewardOrganizations = async ({
   return stewards.flatMap(({ stewardProfile }) =>
     stewardProfile.organization ? [stewardProfile.organization] : [],
   );
+};
+
+const pickStewardAuthor = ({
+  authorProfileIds,
+  authorProfileId,
+}: {
+  authorProfileIds: Set<string>;
+  authorProfileId?: string;
+}): string => {
+  if (authorProfileId) {
+    if (!authorProfileIds.has(authorProfileId)) {
+      throw new UnauthorizedError('You may not post as this organization');
+    }
+    return authorProfileId;
+  }
+
+  const [onlyAuthorProfileId, ...otherAuthorProfileIds] = authorProfileIds;
+  if (!onlyAuthorProfileId) {
+    throw new UnauthorizedError('You may not post an update on this project');
+  }
+  if (otherAuthorProfileIds.length > 0) {
+    throw new ValidationError('Choose the organization to post as', {
+      authorProfileId: 'Required when you may post as several organizations',
+    });
+  }
+  return onlyAuthorProfileId;
 };

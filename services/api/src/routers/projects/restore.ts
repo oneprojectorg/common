@@ -1,5 +1,5 @@
 import { Channels, restoreProject } from '@op/common';
-import { projectRefInputSchema } from '@op/common/client';
+import { restoreProjectInputSchema } from '@op/common/client';
 import { waitUntil } from '@vercel/functions';
 
 import { projectStatusEncoder } from '../../encoders/projects';
@@ -8,7 +8,7 @@ import { trackProjectStatusChanged } from '../../utils/analytics';
 
 export const restoreProjectRouter = router({
   restore: networkAuthenticatedProcedure()
-    .input(projectRefInputSchema)
+    .input(restoreProjectInputSchema)
     .output(projectStatusEncoder)
     .mutation(async ({ ctx, input }) => {
       const result = await restoreProject({ ...input, user: ctx.user });

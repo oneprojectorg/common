@@ -5,6 +5,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PostItem } from '@/components/PostFeed';
 
+import type { ProjectSteward } from '../ProjectStewardLink';
 import { ProjectUpdateReplies } from './ProjectUpdateReplies';
 import { ProjectUpdateTime } from './ProjectUpdateTime';
 
@@ -17,6 +18,7 @@ export const ProjectUpdatePost = ({
   phase,
   isOnHold = false,
   canModerate,
+  replyAuthor,
 }: {
   post: Post;
   user?: CommonUser;
@@ -29,6 +31,8 @@ export const ProjectUpdatePost = ({
   isOnHold?: boolean;
   /** Whether the viewer may delete any update or reply. */
   canModerate: boolean;
+  /** The steward organization the viewer replies as. Omit to reply as themselves. */
+  replyAuthor?: ProjectSteward;
 }) => {
   const t = useTranslations('projects.updates');
 
@@ -60,7 +64,13 @@ export const ProjectUpdatePost = ({
       }
       linkPreviewVariant="card"
       canModerate={canModerate}
-      actions={<ProjectUpdateReplies post={post} canModerate={canModerate} />}
+      actions={
+        <ProjectUpdateReplies
+          post={post}
+          canModerate={canModerate}
+          replyAuthor={replyAuthor}
+        />
+      }
     />
   );
 };

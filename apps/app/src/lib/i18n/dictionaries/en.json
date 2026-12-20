@@ -3095,7 +3095,7 @@
       "openProjectAction": "Open project",
       "openProjectLabel": "Open project: {name}",
       "detailsDescription": "Everything below comes from the proposal. Create it as it stands, or change what you want.",
-      "followersDescription": "{count, plural, one {The # person who followed the proposal will follow the project.} other {The # people who followed the proposal will follow the project.}}",
+      "followersDescription": "{count, plural, one {The one follower of the proposal will follow the project.} other {The # followers of the proposal will follow the project.}}",
       "locationHint": "From the proposal, where it was submitted. Shown on the project page and the map of projects.",
       "createdDescription": "It keeps its proposal history.",
       "unavailableTitle": "This proposal cannot become a project",
@@ -3133,6 +3133,7 @@
       "combinedFollowersHint": "Everyone who followed one of the proposals follows the project.",
       "createdTitle": "{count, plural, one {Project created} other {# projects created}}",
       "createdDescription": "{count, plural, one {It keeps its proposal history.} other {Each one keeps its proposal history.}}",
+      "viewProjectsAction": "View projects",
       "combinedDescription": "{count, plural, one {It links back to the proposal.} other {It links back to each of the # proposals.}}",
       "unavailableTitle": "These proposals cannot become projects",
       "unavailableDescription": "Only selected proposals of a process you run can become projects."

@@ -3,7 +3,7 @@ import {
   defaultProjectStatus,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { posts, profileStatusUpdates, users } from '@op/db/schema';
+import { posts, profileStatusUpdates } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -405,11 +405,8 @@ describe.concurrent('archive and restore a project', () => {
       until: last.createdAt ?? undefined,
     });
 
-    // A restore has no update, so it names the person's current profile.
-    const [restorer] = await db
-      .select({ profileId: users.currentProfileId })
-      .from(users)
-      .where(eq(users.authUserId, steward.admin.id));
+    // A restore has no update, so it names the steward organization the
+    // person acts as, like the archive does.
     expect(pageOne.items).toEqual([
       expect.objectContaining({ type: 'post', postId: last.id }),
     ]);
@@ -418,7 +415,7 @@ describe.concurrent('archive and restore a project', () => {
         type: 'restored',
         id: restoreId,
         createdAt: expect.any(String),
-        createdByProfile: expect.objectContaining({ id: restorer?.profileId }),
+        createdByProfile: expect.objectContaining({ id: steward.profileId }),
       },
       {
         type: 'post',

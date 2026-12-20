@@ -3,9 +3,13 @@
 import { BadgeNumber } from '@op/sense/Badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { cn } from '@op/sense/lib/utils';
+import { parseAsString, useQueryState } from 'nuqs';
 import { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
+
+/** The query parameter that holds the open tab of the results page. */
+export const RESULTS_TAB_PARAM = 'tab';
 
 export const DecisionResultsTabs = ({
   children,
@@ -24,9 +28,22 @@ export const DecisionResultsTabs = ({
   showMyProposalsTab?: boolean;
 }) => {
   const t = useTranslations('decisions');
+  // In the URL, so a link can open a tab, for example the Projects tab.
+  const [tab, setTab] = useQueryState(
+    RESULTS_TAB_PARAM,
+    parseAsString.withDefault('funded'),
+  );
 
   return (
-    <Tabs className={cn('gap-6', className)} defaultValue="funded">
+    <Tabs
+      className={cn('gap-6', className)}
+      value={tab}
+      onValueChange={(value) => {
+        if (typeof value === 'string') {
+          void setTab(value);
+        }
+      }}
+    >
       {/* The rail lives on a wrapper, not the list — sense's `line` variant
           draws the active indicator only. Mirrors ReviewPage's tab row. */}
       <div className="w-full overflow-x-auto border-b">

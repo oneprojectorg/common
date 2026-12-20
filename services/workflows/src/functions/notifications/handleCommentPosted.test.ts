@@ -1,7 +1,7 @@
 import { InngestTestEngine } from '@inngest/test';
 import { createAutomatedFlag, getNotificationChannels } from '@op/common';
 import { db } from '@op/db/client';
-import { moderationFlags } from '@op/db/schema';
+import { activities, moderationFlags, profiles } from '@op/db/schema';
 import { realtime } from '@op/realtime/server';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import {
   seedDecisionUpdate,
   seedOrganizationPost,
 } from '../../../testing/postComment';
+import { seedFollowedProject } from '../../../testing/projectUpdate';
 import { notificationsFor } from '../../../testing/proposalComment';
 import { handleCommentPosted } from './handleCommentPosted';
 
@@ -189,5 +190,91 @@ describe('handleCommentPosted realtime', () => {
       getNotificationChannels({ authUserIds: [author.id] }),
       { mutationId: expect.any(String) },
     );
+  });
+});
+
+describe.concurrent('handleCommentPosted on a project', () => {
+  it('records no notification when a steward replies to its own update as the organization', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { steward, postUpdate } = await seedFollowedProject(
+      task,
+      onTestFinished,
+    );
+    const { postId } = await postUpdate();
+    const { event } = await replyTo({
+      parentPostId: postId,
+      authUserId: steward.admin.id,
+      content: 'Thanks for asking',
+      onTestFinished,
+    });
+
+    const { result } = await run(event);
+
+    expect(event.data).toMatchObject({
+      authorProfileId: steward.profileId,
+      posterAuthUserId: steward.admin.id,
+    });
+    expect(result).toEqual({
+      message: 'Commenter wrote the parent post; no notification',
+    });
+    expect(await notificationsFor(steward.admin.id, event.id)).toEqual([]);
+  });
+
+  it('names the co-steward that replies and notifies the Admins of the organization that posted the update', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, project, steward, postUpdate } =
+      await seedFollowedProject(task, onTestFinished);
+    const coSteward = await testData.addSteward({ project });
+    const { postId } = await postUpdate();
+    const { event } = await replyTo({
+      parentPostId: postId,
+      authUserId: coSteward.admin.id,
+      content: 'We can help on Saturday',
+      onTestFinished,
+    });
+
+    await run(event);
+
+    const [coStewardProfile] = await db
+      .select({ name: profiles.name })
+      .from(profiles)
+      .where(eq(profiles.id, coSteward.profileId));
+    const [activity] = await db
+      .select()
+      .from(activities)
+      .where(eq(activities.idempotencyKey, event.id));
+    expect(activity).toMatchObject({
+      actorId: coSteward.profileId,
+      snapshot: { commenterName: coStewardProfile?.name },
+    });
+    expect(await notificationsFor(steward.admin.id, event.id)).toHaveLength(1);
+    expect(await notificationsFor(coSteward.admin.id, event.id)).toEqual([]);
+  });
+
+  it('does not notify the person who replied for the organization', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, project, steward, postUpdate } =
+      await seedFollowedProject(task, onTestFinished);
+    const coSteward = await testData.addSteward({ project });
+    const { postId } = await postUpdate();
+    const { event } = await replyTo({
+      parentPostId: postId,
+      authUserId: coSteward.admin.id,
+      content: 'We can help on Saturday',
+      onTestFinished,
+    });
+
+    await run({
+      ...event,
+      data: { ...event.data, posterAuthUserId: steward.admin.id },
+    });
+
+    expect(await notificationsFor(steward.admin.id, event.id)).toEqual([]);
   });
 });

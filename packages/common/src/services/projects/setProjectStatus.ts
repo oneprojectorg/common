@@ -7,7 +7,11 @@ import { CommonError, ConflictError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { lockProjectPhases } from './getProjectPhases';
 import { lockProject } from './lockProject';
-import { assertProjectAccess, getUpdateAuthorProfileIds } from './projectAuth';
+import {
+  assertProjectAccess,
+  getUpdateAuthorProfileIds,
+  resolveProjectStewardAuthor,
+} from './projectAuth';
 import { getFirstProjectPhaseId, resolveProjectState } from './projectPhases';
 import {
   getLatestProjectPhases,
@@ -18,6 +22,7 @@ import {
   ON_HOLD_PROJECT_STATUS,
   type ProjectPhaseStatus,
   type ProjectStatus,
+  type RestoreProjectInput,
   type SetProjectStatusInput,
 } from './schemas';
 
@@ -51,6 +56,7 @@ export const setProjectStatus = async ({
   projectId,
   status,
   postId,
+  authorProfileId,
 }: SetProjectStatusInput & { user: User }): Promise<ProjectStatusChange> => {
   const isArchive = status === ARCHIVED_PROJECT_STATUS;
   const isHold = status === ON_HOLD_PROJECT_STATUS;
@@ -74,9 +80,21 @@ export const setProjectStatus = async ({
     });
   }
 
-  const updateAuthorProfileId = postId
+  if (postId && authorProfileId) {
+    throw new ValidationError('The update names who made the change', {
+      authorProfileId: 'Omit it when you pass the update',
+    });
+  }
+
+  // A change with an update names the update's author; one without names
+  // the steward organization the caller acts as, like the update would.
+  const createdByProfileId = postId
     ? await assertProjectUpdatePost({ user, postId, profileId })
-    : undefined;
+    : await resolveProjectStewardAuthor({
+        user,
+        projectProfileId: profileId,
+        authorProfileId,
+      });
 
   return recordProjectStatus({
     user,
@@ -84,7 +102,7 @@ export const setProjectStatus = async ({
     profileId,
     processInstanceId,
     postId,
-    createdByProfileId: updateAuthorProfileId,
+    createdByProfileId,
     resolveStatus: ({ current, phases }) => {
       if (!isArchive && !isHold && !phases.some(({ id }) => id === status)) {
         throw new ValidationError(`Unknown project phase: ${status}`, {
@@ -109,15 +127,13 @@ export const setProjectStatus = async ({
  * Restores an archived project: adds a row with the status it had before the
  * archive, which is the row before the `archived` row. A project on hold when
  * it was archived is on hold again. A project that is not archived is left as
- * it is.
+ * it is. The row names the steward organization the caller acts as.
  */
 export const restoreProject = async ({
   user,
   projectId,
-}: {
-  user: User;
-  projectId: string;
-}): Promise<ProjectStatusChange> => {
+  authorProfileId,
+}: RestoreProjectInput & { user: User }): Promise<ProjectStatusChange> => {
   const { profileId, processInstanceId } = await assertProjectAccess({
     user,
     projectId,
@@ -129,6 +145,11 @@ export const restoreProject = async ({
     projectId,
     profileId,
     processInstanceId,
+    createdByProfileId: await resolveProjectStewardAuthor({
+      user,
+      projectProfileId: profileId,
+      authorProfileId,
+    }),
     resolveStatus: ({ current, previous, phaseId }) =>
       current === ARCHIVED_PROJECT_STATUS ? (previous ?? phaseId) : current,
   });

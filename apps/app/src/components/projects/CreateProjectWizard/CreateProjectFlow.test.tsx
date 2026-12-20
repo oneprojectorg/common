@@ -299,7 +299,7 @@ describe('CreateProjectFlow', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 people who followed the proposal will follow the project.',
+        'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 followers of the proposal will follow the project.',
       ),
     ).toBeTruthy();
     expect(
@@ -358,7 +358,7 @@ describe('CreateProjectFlow', () => {
     });
   });
 
-  it('leaves the followers sentence out when nobody followed the proposal, and says person for one', () => {
+  it('leaves the followers sentence out when nobody followed the proposal, and reads naturally for one', () => {
     prefill.followerCount = 0;
     const { unmount } = renderFlow({
       proposalSource: {
@@ -383,7 +383,9 @@ describe('CreateProjectFlow', () => {
     });
 
     expect(
-      screen.getByText(/The 1 person who followed the proposal will follow/),
+      screen.getByText(
+        /The one follower of the proposal will follow the project/,
+      ),
     ).toBeTruthy();
   });
 
