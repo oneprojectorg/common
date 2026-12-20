@@ -3091,6 +3091,34 @@
       "stewardsHint": "Társgondnokokat itt vagy később a projekt oldalán adhatsz hozzá.",
       "voteCount": "{count, plural, one {# szavazat} other {# szavazat}}",
       "submittedBy": "Beküldte: <bdi>{name}</bdi>"
+    },
+    "bulkCreate": {
+      "barLabel": "Projektek létrehozása",
+      "selectedCount": "{count, plural, one {# javaslatból projekt lesz} other {# javaslatból projekt lesz}}",
+      "selectAllAction": "Mind a(z) {count} kijelölése",
+      "combineAction": "Összevonás egy projektbe",
+      "createAction": "{count, plural, =0 {Projekt létrehozása} one {Projekt létrehozása} other {# projekt létrehozása}}",
+      "selectProposalLabel": "{title} hozzáadása a létrehozandó projektekhez",
+      "title": "{count, plural, one {# projekt létrehozása} other {# projekt létrehozása}}",
+      "description": "Minden projekt megőrzi a javaslata előzményeit, és minden lenti adat később módosítható a projekt oldalán.",
+      "selectedProposalCount": "{count, plural, one {# kiválasztott javaslat} other {# kiválasztott javaslat}}",
+      "proposalsTitle": "Javaslatok",
+      "proposalColumn": "Javaslat",
+      "stewardEachHint": "Mindegyiket <bdi>{steward}</bdi> gondozza. Társgondozó hozzáadásához nyisd meg a projektet a létrehozás után, vagy hozd létre őket egyenként.",
+      "stewardTitle": "Gondozó",
+      "visibilityTitle": "{count, plural, one {Ki láthatja} other {Ki láthatja őket}}",
+      "visibilityPublicDescription": "{count, plural, one {Bárki láthatja és követheti.} other {Bárki láthatja és követheti őket.}}",
+      "locationDescription": "{count, plural, one {Ott kezdődik, ahol a javaslatot benyújtották, az oldalán és a projektek térképén. Később módosíthatod az oldalon.} other {Minden projekt ott kezdődik, ahol a javaslatát benyújtották, az oldalán és a projektek térképén. Később módosíthatod az oldalon.}}",
+      "combinedLocationDescription": "Ott kezdődik, ahol az első javaslatot benyújtották, az oldalán és a projektek térképén. Később módosíthatod az oldalon.",
+      "combineTitle": "{count, plural, one {# javaslat összevonása egy projektbe} other {# javaslat összevonása egy projektbe}}",
+      "combineDescription": "Egy oldal és egy hírfolyam olyan munkához, amelyet részletekben javasoltak. Minden javaslat megőrzi a nyomát a folyamatban, és a projekt mindegyikre visszautal.",
+      "combinedNamePlaceholder": "Hogyan hívják a munkát egészként",
+      "combinedDescriptionHint": "Nem kötelező. Minden javaslat megőrzi a saját leírását.",
+      "createdTitle": "{count, plural, one {Projekt létrehozva} other {# projekt létrehozva}}",
+      "createdDescription": "{count, plural, one {Megőrzi a javaslata előzményeit.} other {Mindegyik megőrzi a javaslata előzményeit.}}",
+      "combinedDescription": "{count, plural, one {Visszautal a javaslatra.} other {Visszautal mind a(z) # javaslatra.}}",
+      "unavailableTitle": "Ezekből a javaslatokból nem lehet projekt",
+      "unavailableDescription": "Csak az általad vezetett folyamat kiválasztott javaslataiból lehet projekt."
     }
   }
 }

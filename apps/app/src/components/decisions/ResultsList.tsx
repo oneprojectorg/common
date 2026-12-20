@@ -54,9 +54,9 @@ export const ResultsList = ({
   ]);
 
   const { items: proposals, total } = instanceResults;
-  const getProjectAction = useProposalProjectActions({
+  const projectActions = useProposalProjectActions({
     instanceId,
-    proposalIds: proposals.map(({ id }) => id),
+    proposals,
   });
 
   if (!proposals || proposals.length === 0) {
@@ -118,7 +118,9 @@ export const ResultsList = ({
                 showDescription={display === 'full'}
                 // The badge carries the votes, so the award takes the footer.
                 status={awardedBadge}
-                actions={getProjectAction(proposal.id)}
+                aside={projectActions.getSelectControl(proposal)}
+                selected={projectActions.isSelected(proposal.id)}
+                actions={projectActions.getAction(proposal.id)}
               />
             );
           }
@@ -136,11 +138,14 @@ export const ResultsList = ({
               showDescription={display === 'full'}
               totalVotes={votes}
               awardedLabel={awardedBadge}
-              actions={getProjectAction(proposal.id)}
+              aside={projectActions.getSelectControl(proposal)}
+              selected={projectActions.isSelected(proposal.id)}
+              actions={projectActions.getAction(proposal.id)}
             />
           );
         })}
       </ProposalMasonry>
+      {projectActions.bar}
     </ProposalListSection>
   );
 };

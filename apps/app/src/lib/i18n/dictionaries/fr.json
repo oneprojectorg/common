@@ -3091,6 +3091,34 @@
       "stewardsHint": "Vous pouvez ajouter des coresponsables ici ou plus tard sur la page du projet.",
       "voteCount": "{count, plural, one {# vote} other {# votes}}",
       "submittedBy": "Soumise par <bdi>{name}</bdi>"
+    },
+    "bulkCreate": {
+      "barLabel": "Créer des projets",
+      "selectedCount": "{count, plural, one {# proposition deviendra un projet} other {# propositions deviendront des projets}}",
+      "selectAllAction": "Tout sélectionner ({count})",
+      "combineAction": "Regrouper en un seul projet",
+      "createAction": "{count, plural, =0 {Créer le projet} one {Créer le projet} other {Créer # projets}}",
+      "selectProposalLabel": "Ajouter {title} aux projets à créer",
+      "title": "{count, plural, one {Créer # projet} other {Créer # projets}}",
+      "description": "Chaque projet garde l’historique de sa proposition, et tout ce qui suit pourra changer plus tard sur sa page.",
+      "selectedProposalCount": "{count, plural, one {# proposition sélectionnée} other {# propositions sélectionnées}}",
+      "proposalsTitle": "Propositions",
+      "proposalColumn": "Proposition",
+      "stewardEachHint": "<bdi>{steward}</bdi> pilote chacun. Pour ajouter un co-pilote, ouvrez un projet une fois créé, ou créez-les un par un.",
+      "stewardTitle": "Pilote",
+      "visibilityTitle": "{count, plural, one {Qui peut le voir} other {Qui peut les voir}}",
+      "visibilityPublicDescription": "{count, plural, one {Tout le monde peut le voir et le suivre.} other {Tout le monde peut les voir et les suivre.}}",
+      "locationDescription": "{count, plural, one {Il commence là où la proposition a été déposée, sur sa page et sur la carte des projets. Modifiez-le plus tard sur la page.} other {Chaque projet commence là où sa proposition a été déposée, sur sa page et sur la carte des projets. Modifiez-le plus tard sur la page.}}",
+      "combinedLocationDescription": "Il commence là où la première proposition a été déposée, sur sa page et sur la carte des projets. Modifiez-le plus tard sur la page.",
+      "combineTitle": "{count, plural, one {Regrouper # proposition en un seul projet} other {Regrouper # propositions en un seul projet}}",
+      "combineDescription": "Une page et un fil de nouvelles pour un travail proposé en plusieurs morceaux. Chaque proposition garde sa trace dans le processus, et le projet renvoie à toutes.",
+      "combinedNamePlaceholder": "Le nom du travail, comme un tout",
+      "combinedDescriptionHint": "Facultatif. Chaque proposition garde sa propre description.",
+      "createdTitle": "{count, plural, one {Projet créé} other {# projets créés}}",
+      "createdDescription": "{count, plural, one {Il garde l’historique de sa proposition.} other {Chacun garde l’historique de sa proposition.}}",
+      "combinedDescription": "{count, plural, one {Il renvoie à la proposition.} other {Il renvoie à chacune des # propositions.}}",
+      "unavailableTitle": "Ces propositions ne peuvent pas devenir des projets",
+      "unavailableDescription": "Seules les propositions sélectionnées d’un processus que vous gérez peuvent devenir des projets."
     }
   }
 }

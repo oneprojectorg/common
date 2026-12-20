@@ -3091,6 +3091,34 @@
       "stewardsHint": "Puedes añadir corresponsables aquí o más tarde en la página del proyecto.",
       "voteCount": "{count, plural, one {# voto} other {# votos}}",
       "submittedBy": "Enviada por <bdi>{name}</bdi>"
+    },
+    "bulkCreate": {
+      "barLabel": "Crear proyectos",
+      "selectedCount": "{count, plural, one {# propuesta se convertirá en proyecto} other {# propuestas se convertirán en proyectos}}",
+      "selectAllAction": "Seleccionar las {count}",
+      "combineAction": "Combinar en un proyecto",
+      "createAction": "{count, plural, =0 {Crear proyecto} one {Crear proyecto} other {Crear # proyectos}}",
+      "selectProposalLabel": "Añadir {title} a los proyectos por crear",
+      "title": "{count, plural, one {Crear # proyecto} other {Crear # proyectos}}",
+      "description": "Cada proyecto conserva el historial de su propuesta, y todo lo de abajo se puede cambiar después en su página.",
+      "selectedProposalCount": "{count, plural, one {# propuesta seleccionada} other {# propuestas seleccionadas}}",
+      "proposalsTitle": "Propuestas",
+      "proposalColumn": "Propuesta",
+      "stewardEachHint": "<bdi>{steward}</bdi> gestiona cada uno. Para añadir otra organización gestora, abre un proyecto después de crearlo, o créalos de uno en uno.",
+      "stewardTitle": "Gestión",
+      "visibilityTitle": "{count, plural, one {Quién puede verlo} other {Quién puede verlos}}",
+      "visibilityPublicDescription": "{count, plural, one {Cualquiera puede verlo y seguirlo.} other {Cualquiera puede verlos y seguirlos.}}",
+      "locationDescription": "{count, plural, one {Empieza donde se presentó la propuesta, en su página y en el mapa de proyectos. Cámbialo después en la página.} other {Cada proyecto empieza donde se presentó su propuesta, en su página y en el mapa de proyectos. Cámbialo después en la página.}}",
+      "combinedLocationDescription": "Empieza donde se presentó la primera propuesta, en su página y en el mapa de proyectos. Cámbialo después en la página.",
+      "combineTitle": "{count, plural, one {Combinar # propuesta en un proyecto} other {Combinar # propuestas en un proyecto}}",
+      "combineDescription": "Una página y un conjunto de novedades para un trabajo que se propuso por partes. Cada propuesta conserva su registro en el proceso, y el proyecto enlaza con todas.",
+      "combinedNamePlaceholder": "Cómo se llama el trabajo, como una sola cosa",
+      "combinedDescriptionHint": "Opcional. Cada propuesta conserva su propia descripción.",
+      "createdTitle": "{count, plural, one {Proyecto creado} other {# proyectos creados}}",
+      "createdDescription": "{count, plural, one {Conserva el historial de su propuesta.} other {Cada uno conserva el historial de su propuesta.}}",
+      "combinedDescription": "{count, plural, one {Enlaza con la propuesta.} other {Enlaza con cada una de las # propuestas.}}",
+      "unavailableTitle": "Estas propuestas no pueden convertirse en proyectos",
+      "unavailableDescription": "Solo las propuestas seleccionadas de un proceso que gestionas pueden convertirse en proyectos."
     }
   }
 }

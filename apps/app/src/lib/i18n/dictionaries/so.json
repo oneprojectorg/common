@@ -3091,6 +3091,34 @@
       "stewardsHint": "Ilaaliyeyaal kale halkan ayaad ku dari kartaa, ama goor dambe bogga mashruuca.",
       "voteCount": "{count, plural, one {# cod} other {# cod}}",
       "submittedBy": "Waxaa soo gudbiyay <bdi>{name}</bdi>"
+    },
+    "bulkCreate": {
+      "barLabel": "Samee mashaariic",
+      "selectedCount": "{count, plural, one {# soo jeedin ayaa mashruuc noqonaysa} other {# soo jeedin ayaa mashaariic noqonaysa}}",
+      "selectAllAction": "Dooro dhammaan {count}",
+      "combineAction": "Isku dar hal mashruuc",
+      "createAction": "{count, plural, =0 {Samee mashruuc} one {Samee mashruuc} other {Samee # mashruuc}}",
+      "selectProposalLabel": "Ku dar {title} mashaariicda la samaynayo",
+      "title": "{count, plural, one {Samee # mashruuc} other {Samee # mashruuc}}",
+      "description": "Mashruuc kastaa wuxuu hayaa taariikhda soo jeedintiisa, wax kasta oo hoos ku jirana hadhow boggiisa ayaa laga beddeli karaa.",
+      "selectedProposalCount": "{count, plural, one {# soo jeedin la doortay} other {# soo jeedin la doortay}}",
+      "proposalsTitle": "Soo jeedinno",
+      "proposalColumn": "Soo jeedin",
+      "stewardEachHint": "<bdi>{steward}</bdi> ayaa mid kasta maamusha. Si aad u darto maamule kale, fur mashruuc marka la sameeyo kadib, ama mid mid u samee.",
+      "stewardTitle": "Maamule",
+      "visibilityTitle": "{count, plural, one {Yaa arki kara} other {Yaa arki kara}}",
+      "visibilityPublicDescription": "{count, plural, one {Qof kastaa wuu arki karaa oo raaci karaa.} other {Qof kastaa wuu arki karaa oo raaci karaa.}}",
+      "locationDescription": "{count, plural, one {Wuxuu ka bilaabmaa halka soo jeedinta laga gudbiyay, boggiisa iyo khariidadda mashaariicda. Hadhow bogga ka beddel.} other {Mashruuc kastaa wuxuu ka bilaabmaa halka soo jeedintiisa laga gudbiyay, boggiisa iyo khariidadda mashaariicda. Hadhow bogga ka beddel.}}",
+      "combinedLocationDescription": "Wuxuu ka bilaabmaa halka soo jeedinta ugu horraysa laga gudbiyay, boggiisa iyo khariidadda mashaariicda. Hadhow bogga ka beddel.",
+      "combineTitle": "{count, plural, one {Isku dar # soo jeedin hal mashruuc} other {Isku dar # soo jeedin hal mashruuc}}",
+      "combineDescription": "Hal bog iyo hal koox warar ah oo loogu talagalay shaqo qaybo loo soo jeediyay. Soo jeedin kastaa waxay ku haysaa diiwaankeeda hannaanka, mashruucuna dhammaan wuu ku xiran yahay.",
+      "combinedNamePlaceholder": "Magaca shaqada, sidii hal shay",
+      "combinedDescriptionHint": "Ikhtiyaari. Soo jeedin kastaa waxay haysaa sharaxaaddeeda.",
+      "createdTitle": "{count, plural, one {Mashruuc waa la sameeyay} other {# mashruuc ayaa la sameeyay}}",
+      "createdDescription": "{count, plural, one {Wuxuu hayaa taariikhda soo jeedintiisa.} other {Mid kastaa wuxuu hayaa taariikhda soo jeedintiisa.}}",
+      "combinedDescription": "{count, plural, one {Wuxuu ku xiran yahay soo jeedinta.} other {Wuxuu ku xiran yahay mid kasta oo ka mid ah # soo jeedin.}}",
+      "unavailableTitle": "Soo jeedinnadan mashaariic ma noqon karaan",
+      "unavailableDescription": "Kaliya soo jeedinnada la doortay ee hannaan aad maamusho ayaa mashaariic noqon kara."
     }
   }
 }

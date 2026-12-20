@@ -3091,6 +3091,34 @@
       "stewardsHint": "يمكن إضافة مشرفين مشاركين هنا أو لاحقًا في صفحة المشروع.",
       "voteCount": "{count, plural, zero {# صوت} one {صوت واحد} two {صوتان} few {# أصوات} many {# صوتًا} other {# صوت}}",
       "submittedBy": "قدّمته <bdi>{name}</bdi>"
+    },
+    "bulkCreate": {
+      "barLabel": "إنشاء مشاريع",
+      "selectedCount": "{count, plural, zero {لا مقترحات ستصبح مشاريع} one {مقترح واحد سيصبح مشروعًا} two {مقترحان سيصبحان مشروعين} few {# مقترحات ستصبح مشاريع} many {# مقترحًا ستصبح مشاريع} other {# مقترح ستصبح مشاريع}}",
+      "selectAllAction": "تحديد الكل ({count})",
+      "combineAction": "دمج في مشروع واحد",
+      "createAction": "{count, plural, =0 {إنشاء مشروع} one {إنشاء مشروع} two {إنشاء مشروعين} few {إنشاء # مشاريع} many {إنشاء # مشروعًا} other {إنشاء # مشروع}}",
+      "selectProposalLabel": "إضافة {title} إلى المشاريع المراد إنشاؤها",
+      "title": "{count, plural, zero {إنشاء # مشروع} one {إنشاء مشروع واحد} two {إنشاء مشروعين} few {إنشاء # مشاريع} many {إنشاء # مشروعًا} other {إنشاء # مشروع}}",
+      "description": "يحتفظ كل مشروع بسجل مقترحه، ويمكن تغيير كل ما يلي لاحقًا في صفحته.",
+      "selectedProposalCount": "{count, plural, zero {لا مقترحات محددة} one {مقترح محدد واحد} two {مقترحان محددان} few {# مقترحات محددة} many {# مقترحًا محددًا} other {# مقترح محدد}}",
+      "proposalsTitle": "المقترحات",
+      "proposalColumn": "المقترح",
+      "stewardEachHint": "تتولى <bdi>{steward}</bdi> الإشراف على كل مشروع. لإضافة مشرف مشارك، افتح المشروع بعد إنشائه، أو أنشئ المشاريع واحدًا تلو الآخر.",
+      "stewardTitle": "الإشراف",
+      "visibilityTitle": "{count, plural, one {من يمكنه رؤيته} other {من يمكنه رؤيتها}}",
+      "visibilityPublicDescription": "{count, plural, one {يمكن لأي شخص رؤيته ومتابعته.} other {يمكن لأي شخص رؤيتها ومتابعتها.}}",
+      "locationDescription": "{count, plural, one {يبدأ حيث قُدِّم المقترح، في صفحته وعلى خريطة المشاريع. غيّره لاحقًا في الصفحة.} other {يبدأ كل مشروع حيث قُدِّم مقترحه، في صفحته وعلى خريطة المشاريع. غيّره لاحقًا في الصفحة.}}",
+      "combinedLocationDescription": "يبدأ حيث قُدِّم المقترح الأول، في صفحته وعلى خريطة المشاريع. غيّره لاحقًا في الصفحة.",
+      "combineTitle": "{count, plural, one {دمج مقترح واحد في مشروع واحد} two {دمج مقترحين في مشروع واحد} few {دمج # مقترحات في مشروع واحد} many {دمج # مقترحًا في مشروع واحد} other {دمج # مقترح في مشروع واحد}}",
+      "combineDescription": "صفحة واحدة ومجموعة تحديثات واحدة لعمل اقتُرح على أجزاء. يحتفظ كل مقترح بسجله في العملية، ويربط المشروع بها جميعًا.",
+      "combinedNamePlaceholder": "اسم العمل، كشيء واحد",
+      "combinedDescriptionHint": "اختياري. يحتفظ كل مقترح بوصفه الخاص.",
+      "createdTitle": "{count, plural, zero {لم يُنشأ أي مشروع} one {تم إنشاء المشروع} two {تم إنشاء مشروعين} few {تم إنشاء # مشاريع} many {تم إنشاء # مشروعًا} other {تم إنشاء # مشروع}}",
+      "createdDescription": "{count, plural, one {يحتفظ بسجل مقترحه.} other {يحتفظ كل مشروع بسجل مقترحه.}}",
+      "combinedDescription": "{count, plural, one {يربط بالمقترح.} other {يربط بكل واحد من المقترحات الـ #.}}",
+      "unavailableTitle": "لا يمكن أن تصبح هذه المقترحات مشاريع",
+      "unavailableDescription": "لا يمكن أن تصبح مشاريع إلا المقترحات المحددة في عملية تديرها."
     }
   }
 }

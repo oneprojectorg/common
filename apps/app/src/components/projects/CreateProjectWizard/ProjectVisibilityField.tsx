@@ -15,10 +15,13 @@ const VISIBILITY_ICONS: Record<ProjectVisibility, IconType> = {
 
 export function ProjectVisibilityField({
   visibility,
+  description,
   onChangeRequest,
   disabled,
 }: {
   visibility: ProjectVisibility;
+  /** The sentence after the label. Omit for the one about a single project. */
+  description?: string;
   /** Called when the person asks to change who can see the project. */
   onChangeRequest: () => void;
   disabled: boolean;
@@ -46,7 +49,7 @@ export function ProjectVisibilityField({
       <span className="font-strong">{copy[visibility].label}</span>
       {/* Below `sm` the sentence takes its own row under the tag and Change. */}
       <p className="order-last basis-full text-sm text-muted-foreground sm:order-none sm:flex-1 sm:basis-auto">
-        {copy[visibility].description}
+        {description ?? copy[visibility].description}
       </p>
       <Button
         variant="ghost"

@@ -1,16 +1,33 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
+import type { ProjectSourceProposal } from './proposalRows';
 import { useProposalProjectActions } from './useProposalProjectActions';
 
 const INSTANCE_ID = '00000000-0000-4000-8000-000000000010';
 
-const { flag, answer, queryOptions, push } = vi.hoisted(() => ({
+const {
+  flag,
+  answer,
+  queryOptions,
+  push,
+  createFromProposals,
+  invalidate,
+  capture,
+  toast,
+} = vi.hoisted(() => ({
   flag: { isEnabled: true },
   answer: {
     data: undefined as
@@ -27,6 +44,10 @@ const { flag, answer, queryOptions, push } = vi.hoisted(() => ({
   },
   queryOptions: vi.fn(),
   push: vi.fn(),
+  createFromProposals: vi.fn(),
+  invalidate: vi.fn(),
+  capture: vi.fn(),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
@@ -44,8 +65,18 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
 }));
 
+vi.mock('posthog-js', () => ({ default: { capture } }));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
+vi.mock('@op/sense/Toast', () => ({ toast }));
+
 vi.mock('@op/api/client', () => ({
   trpc: {
+    useUtils: () => ({
+      client: {
+        projects: { createFromProposals: { mutate: createFromProposals } },
+      },
+      projects: { invalidate },
+    }),
     projects: {
       listByProposals: {
         useQuery: (_input: object, options: { enabled: boolean }) => {
@@ -53,29 +84,60 @@ vi.mock('@op/api/client', () => ({
           return { data: options.enabled ? answer.data : undefined };
         },
       },
+      getProposalPrefill: {
+        useSuspenseQuery: () => [
+          {
+            steward: { id: 'office', name: 'City Office', avatarImage: null },
+            process: { name: 'Neighborhood Budget' },
+          },
+        ],
+      },
     },
   },
 }));
 
+const proposal = (id: string, title: string): ProjectSourceProposal => ({
+  id,
+  profile: { name: title },
+  proposalData: { title, category: ['Parks'], attachmentIds: [] },
+  formSchema: null,
+  documentContent: undefined,
+});
+
+const proposals = [
+  proposal('converted', 'Safer crossing'),
+  proposal('open', 'Shade trees'),
+  proposal('other', 'Bike racks'),
+];
+
 const Harness = () => {
-  const getAction = useProposalProjectActions({
+  const actions = useProposalProjectActions({
     instanceId: INSTANCE_ID,
-    proposalIds: ['converted', 'open'],
+    proposals,
   });
 
   return (
     <>
-      <div data-testid="converted">{getAction('converted')}</div>
-      <div data-testid="open">{getAction('open')}</div>
+      {proposals.map(({ id }) => (
+        <div key={id} data-testid={id} data-selected={actions.isSelected(id)}>
+          {actions.getSelectControl(
+            proposals.find((item) => item.id === id) ?? proposal(id, id),
+          )}
+          {actions.getAction(id)}
+        </div>
+      ))}
+      {actions.bar}
     </>
   );
 };
 
 const renderHarness = () =>
   render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <Harness />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Harness />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 
 const converted = {
@@ -84,6 +146,8 @@ const converted = {
   slug: 'safer-crossing',
   name: 'Safer crossing',
 };
+
+const bar = () => screen.getByRole('region', { name: 'Create projects' });
 
 describe('useProposalProjectActions', () => {
   beforeEach(() => {
@@ -105,18 +169,186 @@ describe('useProposalProjectActions', () => {
     expect(screen.getByTestId('converted').querySelector('button')).toBeNull();
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Create project' }),
+      within(screen.getByTestId('open')).getByRole('button', {
+        name: 'Create project',
+      }),
     );
     expect(push).toHaveBeenCalledWith(
       `/en/projects/new?processInstanceId=${INSTANCE_ID}&proposalId=open`,
     );
   });
 
-  it('offers no Create project to a caller the server does not allow', () => {
+  it('opens the newest project of a proposal that is in several', () => {
+    answer.data = {
+      items: [
+        { ...converted, projectId: 'project-2', slug: 'newer', name: 'Newer' },
+        converted,
+      ],
+      canCreateProjects: true,
+    };
+    renderHarness();
+
+    expect(
+      screen
+        .getByRole('link', { name: 'Open project: Newer' })
+        .getAttribute('href'),
+    ).toContain('/projects/newer');
+  });
+
+  it('lets only the proposals that are not a project be picked, and counts them in the bar', async () => {
+    renderHarness();
+
+    expect(
+      within(screen.getByTestId('converted')).queryByRole('checkbox'),
+    ).toBeNull();
+    expect(
+      within(bar()).getByText('0 proposals becoming projects'),
+    ).toBeTruthy();
+    expect(
+      within(bar())
+        .getByRole('button', { name: 'Create project' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      within(bar()).queryByRole('button', { name: 'Combine into one project' }),
+    ).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Add Shade trees to the projects to create',
+      }),
+    );
+
+    expect(screen.getByTestId('open').dataset.selected).toBe('true');
+    expect(
+      within(bar()).getByText('1 proposal becoming a project'),
+    ).toBeTruthy();
+    expect(
+      within(bar())
+        .getByRole('button', { name: 'Create project' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+    expect(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    ).toBeTruthy();
+  });
+
+  it('selects all the proposals that can become projects, then offers Clear and Combine', async () => {
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+
+    expect(
+      within(bar()).getByText('2 proposals becoming projects'),
+    ).toBeTruthy();
+    expect(
+      within(bar()).getByRole('button', { name: 'Combine into one project' }),
+    ).toBeTruthy();
+    expect(
+      within(bar()).getByRole('button', { name: 'Create 2 projects' }),
+    ).toBeTruthy();
+    expect(capture).toHaveBeenCalledWith('proposal_projects_all_selected', {
+      process_instance_id: INSTANCE_ID,
+      proposal_count: 2,
+    });
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Clear' }));
+
+    expect(
+      within(bar()).getByText('0 proposals becoming projects'),
+    ).toBeTruthy();
+  });
+
+  it('makes one project per picked proposal from the setup', async () => {
+    createFromProposals.mockResolvedValue({
+      items: [{ slug: 'a' }, { slug: 'b' }],
+    });
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Create 2 projects' }),
+    );
+
+    const setup = await screen.findByRole('dialog', {
+      name: 'Create 2 projects',
+    });
+    expect(capture).toHaveBeenCalledWith('proposal_projects_setup_opened', {
+      process_instance_id: INSTANCE_ID,
+      proposal_count: 2,
+      mode: 'separate',
+    });
+    expect(within(setup).getByText('Shade trees')).toBeTruthy();
+    expect(within(setup).getByText('Bike racks')).toBeTruthy();
+
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Create 2 projects' }),
+    );
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith({
+        processInstanceId: INSTANCE_ID,
+        projects: [{ proposalIds: ['open'] }, { proposalIds: ['other'] }],
+      }),
+    );
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('2 projects created', {
+        description: 'Each one keeps its proposal history.',
+        action: undefined,
+      }),
+    );
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('makes one combined project only once it has a name', async () => {
+    createFromProposals.mockResolvedValue({ items: [{ slug: 'together' }] });
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Combine into one project' }),
+    );
+
+    const setup = await screen.findByRole('dialog', {
+      name: 'Combine 2 proposals into one project',
+    });
+    const submit = within(setup).getByRole('button', {
+      name: 'Create project',
+    });
+    expect(submit.hasAttribute('disabled')).toBe(true);
+
+    await userEvent.type(within(setup).getByLabelText('Name'), 'Green street');
+    await userEvent.click(submit);
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith({
+        processInstanceId: INSTANCE_ID,
+        projects: [
+          {
+            proposalIds: ['open', 'other'],
+            name: 'Green street',
+            description: '',
+          },
+        ],
+      }),
+    );
+  });
+
+  it('shows no select control and no bar to a caller the server does not allow', () => {
     answer.data = { items: [converted], canCreateProjects: false };
     renderHarness();
 
     expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Create projects' }),
+    ).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Open project: Safer crossing' }),
     ).toBeTruthy();
@@ -129,5 +361,6 @@ describe('useProposalProjectActions', () => {
     expect(queryOptions).toHaveBeenCalledWith({ enabled: false });
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });
