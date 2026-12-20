@@ -3085,7 +3085,13 @@
       "alreadyProjectError": "Soo jeedintan horey ayay mashruuc u noqotay.",
       "unavailableTitle": "Soo jeedintan mashruuc ma noqon karto",
       "unavailableDescription": "Kaliya soo jeedin la doortay oo ka tirsan hannaan aad maamusho ayaa mashruuc noqon karta, hal mar oo keliya.",
-      "unavailableExitAction": "Dib u noqo"
+      "unavailableExitAction": "Dib u noqo",
+      "detailsHeading": "Diyaari mashruuca",
+      "editDetailsAction": "Wax ka beddel faahfaahinta",
+      "stewardRunsDescription": "Ilaaliye. Wuxuu maamulaa {process}.",
+      "stewardsHint": "Ilaaliyeyaal kale halkan ayaad ku dari kartaa, ama goor dambe bogga mashruuca.",
+      "voteCount": "{count, plural, one {# cod} other {# cod}}",
+      "submittedBy": "Waxaa soo gudbiyay <bdi>{name}</bdi>"
     }
   }
 }

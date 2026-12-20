@@ -12,6 +12,7 @@ import {
   decisionProcessResults,
   processInstances,
   proposalRelationships,
+  proposals,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { describe, expect, it, vi } from 'vitest';
@@ -306,8 +307,95 @@ describe.concurrent('projects.getProposalPrefill', () => {
       name: `Selected 0 ${context.task.id}`,
       location: { lat: 39.96, lng: -83, address: 'Main Street' },
       steward: { id: setup.organization.profileId },
+      process: { name: setup.instance.instance.name },
     });
     expect(prefill.description).toContain('Fix the crossing.');
+  });
+
+  it('turns a legacy HTML description into plain text', async (context) => {
+    const { instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+    const proposal = selectedProposal(selected);
+
+    await db
+      .update(proposals)
+      .set({
+        proposalData: {
+          title: `Selected 0 ${context.task.id}`,
+          description:
+            '<p>Build a stage.</p><p>For bands &amp; choirs.</p><script>alert(1)</script>',
+        },
+      })
+      .where(eq(proposals.id, proposal.id));
+
+    const prefill = await caller.projects.getProposalPrefill({
+      processInstanceId: instanceId,
+      proposalIds: [proposal.id],
+    });
+
+    expect(prefill.description).toBe(
+      'Build a stage. For bands & choirs. alert(1)',
+    );
+  });
+
+  it('gives the amount, the categories, the votes and the submitter of the proposal', async (context) => {
+    const { instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+    const proposal = selectedProposal(selected);
+    const { collaborationDocId } = proposal.proposalData as {
+      collaborationDocId: string;
+    };
+    mockCollab.setDocResponse(collaborationDocId, {
+      type: 'doc',
+      content: [],
+    });
+
+    await db
+      .update(proposals)
+      .set({
+        proposalData: {
+          title: `Selected 0 ${context.task.id}`,
+          collaborationDocId,
+          budget: { amount: 55000, currency: 'USD' },
+          category: ['Education'],
+        },
+      })
+      .where(eq(proposals.id, proposal.id));
+
+    const prefill = await caller.projects.getProposalPrefill({
+      processInstanceId: instanceId,
+      proposalIds: [proposal.id],
+    });
+
+    const submitter = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { id: true },
+      with: { submittedBy: { columns: { name: true } } },
+    });
+
+    expect(prefill.proposal).toEqual({
+      budget: { amount: 55000, currency: 'USD' },
+      categories: ['Education'],
+      voteCount: 0,
+      submittedBy: { name: submitter?.submittedBy.name },
+    });
+  });
+
+  it('leaves the votes out for a process whose result counted no voter', async (context) => {
+    const { instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+
+    await db
+      .update(decisionProcessResults)
+      .set({ voterCount: 0 })
+      .where(eq(decisionProcessResults.processInstanceId, instanceId));
+
+    const prefill = await caller.projects.getProposalPrefill({
+      processInstanceId: instanceId,
+      proposalIds: [selectedProposal(selected).id],
+    });
+
+    expect(prefill.proposal.voteCount).toBeNull();
   });
 
   it('answers 409 to a proposal that is already a project', async (context) => {

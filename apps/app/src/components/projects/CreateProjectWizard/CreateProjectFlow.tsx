@@ -4,7 +4,7 @@ import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import type { Project } from '@op/api/encoders';
+import type { Project, ProjectProposalPrefill } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -19,11 +19,12 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
 import { useFormatter } from 'next-intl';
-import { type ReactNode, Suspense, useEffect, useRef } from 'react';
+import { Fragment, type ReactNode, Suspense, useEffect, useRef } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { formatBudget } from '@/components/decisions/BudgetDisplay';
 import {
   clearWizardOrigin,
   takeWizardOrigin,
@@ -44,6 +45,7 @@ import {
   getStewardOrganizations,
 } from './getStewardOrganizations';
 import {
+  trackProjectCreateDetailsOpened,
   trackProjectCreateExited,
   trackProjectCreateStarted,
 } from './projectAnalytics';
@@ -139,6 +141,8 @@ function CreateProjectFromProposalFlowSuspense({
         location: prefill.location ?? null,
       }}
       title={prefill.name}
+      detail={<ProposalDetailLine proposal={prefill.proposal} />}
+      processName={prefill.process.name}
       processInstanceId={processInstanceId}
       createdDescription={t('createdDescription')}
       createProject={({ stewardProfileIds: _, ...input }) =>
@@ -157,6 +161,8 @@ function CreateProjectFlowForStewards({
   defaultStewardProfileId,
   prefill,
   title,
+  detail,
+  processName,
   processInstanceId,
   createdDescription,
   createProject: createProjectRequest,
@@ -167,6 +173,10 @@ function CreateProjectFlowForStewards({
   prefill?: ProposalPrefill;
   /** The top bar's title. Omit for "New project". */
   title?: string;
+  /** The muted line under the top bar's title. Omit for none. */
+  detail?: ReactNode;
+  /** The process of the selected proposal. Omit from scratch. */
+  processName?: string;
   /** The process of the selected proposal. Omit from scratch. */
   processInstanceId?: string;
   /** The toast line after the create. Omit for the from-scratch line. */
@@ -363,12 +373,71 @@ function CreateProjectFlowForStewards({
       defaultStewardProfileId={defaultStewardProfileId}
       prefill={prefill}
       title={title}
+      detail={detail}
+      processName={processName}
       onSubmit={submit}
       onExit={exit}
+      onOpenDetails={() =>
+        trackProjectCreateDetailsOpened({ processInstanceId })
+      }
       onNotBuilt={showNotBuiltYet}
       isSubmitting={createProject.isPending || createProject.isSuccess}
     />
   );
+}
+
+/**
+ * The proposal's amount, categories, votes and submitter, as the results page
+ * shows them. A part with no data is left out with its separator.
+ */
+function ProposalDetailLine({
+  proposal,
+}: {
+  proposal: ProjectProposalPrefill['proposal'];
+}) {
+  const t = useTranslations('projects.fromProposal');
+  const format = useFormatter();
+  const amount = proposal.budget ? formatBudget(proposal.budget) : null;
+  const parts: Array<{ key: string; content: ReactNode }> = [];
+
+  if (amount) {
+    parts.push({ key: 'amount', content: amount });
+  }
+
+  if (proposal.categories.length > 0) {
+    parts.push({
+      key: 'categories',
+      content: <bdi>{format.list(proposal.categories)}</bdi>,
+    });
+  }
+
+  if (proposal.voteCount != null) {
+    parts.push({
+      key: 'votes',
+      content: t('voteCount', { count: proposal.voteCount }),
+    });
+  }
+
+  if (proposal.submittedBy) {
+    parts.push({
+      key: 'submittedBy',
+      content: t.rich('submittedBy', {
+        name: proposal.submittedBy.name,
+        bdi: (chunks) => <bdi>{chunks}</bdi>,
+      }),
+    });
+  }
+
+  if (parts.length === 0) {
+    return null;
+  }
+
+  return parts.map(({ key, content }, index) => (
+    <Fragment key={key}>
+      {index > 0 ? ' · ' : null}
+      {content}
+    </Fragment>
+  ));
 }
 
 function NoStewardOrganization() {

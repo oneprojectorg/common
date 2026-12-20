@@ -3085,7 +3085,13 @@
       "alreadyProjectError": "هذا المقترح مشروع بالفعل.",
       "unavailableTitle": "لا يمكن أن يصبح هذا المقترح مشروعًا",
       "unavailableDescription": "لا يصبح مشروعًا إلا مقترح مختار من عملية تديرها، ومرة واحدة فقط.",
-      "unavailableExitAction": "رجوع"
+      "unavailableExitAction": "رجوع",
+      "detailsHeading": "أعدّ المشروع",
+      "editDetailsAction": "تعديل التفاصيل",
+      "stewardRunsDescription": "مشرف. يدير {process}.",
+      "stewardsHint": "يمكن إضافة مشرفين مشاركين هنا أو لاحقًا في صفحة المشروع.",
+      "voteCount": "{count, plural, zero {# صوت} one {صوت واحد} two {صوتان} few {# أصوات} many {# صوتًا} other {# صوت}}",
+      "submittedBy": "قدّمته <bdi>{name}</bdi>"
     }
   }
 }

@@ -32,6 +32,8 @@ export function ProjectStewardsField({
   onAdd,
   onRemove,
   onInvite,
+  stewardDescription,
+  stewardsHint,
   disabled,
 }: {
   /** The organizations the person may create a project in. */
@@ -43,6 +45,10 @@ export function ProjectStewardsField({
   onRemove: (stewardProfileId: string) => void;
   /** Called when the person picks the invite-by-email row. */
   onInvite: () => void;
+  /** The line under each steward. Omit for "Steward. Your organization." */
+  stewardDescription?: string;
+  /** Help under the stewards. Omit for none. */
+  stewardsHint?: string;
   disabled: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
@@ -61,7 +67,7 @@ export function ProjectStewardsField({
         <ProjectStewardRow
           key={steward.id}
           steward={steward}
-          description={t('stewardRoleDescription')}
+          description={stewardDescription ?? t('stewardRoleDescription')}
           removeLabel={
             canRemoveChosen
               ? tStewards('removeLabel', { name: steward.name })
@@ -71,6 +77,9 @@ export function ProjectStewardsField({
           disabled={disabled}
         />
       ))}
+      {stewardsHint ? (
+        <FieldDescription>{stewardsHint}</FieldDescription>
+      ) : null}
       {askedStewards.map((steward) => (
         <ProjectStewardRow
           key={steward.id}

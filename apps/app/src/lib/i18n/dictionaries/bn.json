@@ -3085,7 +3085,13 @@
       "alreadyProjectError": "এই প্রস্তাবটি ইতিমধ্যে একটি প্রকল্প।",
       "unavailableTitle": "এই প্রস্তাবটি প্রকল্প হতে পারে না",
       "unavailableDescription": "আপনার চালানো প্রক্রিয়ার একটি নির্বাচিত প্রস্তাবই কেবল প্রকল্প হতে পারে, এবং কেবল একবার।",
-      "unavailableExitAction": "ফিরে যান"
+      "unavailableExitAction": "ফিরে যান",
+      "detailsHeading": "প্রকল্পটি সেট আপ করুন",
+      "editDetailsAction": "বিবরণ সম্পাদনা করুন",
+      "stewardRunsDescription": "তত্ত্বাবধায়ক। {process} পরিচালনা করে।",
+      "stewardsHint": "সহ-তত্ত্বাবধায়ক এখানে বা পরে প্রকল্পের পাতায় যোগ করা যায়।",
+      "voteCount": "{count, plural, one {# ভোট} other {# ভোট}}",
+      "submittedBy": "জমা দিয়েছে <bdi>{name}</bdi>"
     }
   }
 }

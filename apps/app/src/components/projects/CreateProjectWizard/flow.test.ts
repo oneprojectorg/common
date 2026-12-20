@@ -104,8 +104,16 @@ describe('progressPercent', () => {
       screen: 'details',
       source: 'proposal',
       details: { name: 'Crossing', description: 'Paint it.' },
+      areDetailsOpen: false,
     });
     expect(progressPercent(fromProposal)).toBe(100);
+    expect(
+      wizardReducer(fromProposal, { type: 'openDetails' }).areDetailsOpen,
+    ).toBe(true);
+  });
+
+  it('opens the details as fields from scratch', () => {
+    expect(INITIAL_STATE.areDetailsOpen).toBe(true);
   });
 });
 

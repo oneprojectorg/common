@@ -3085,7 +3085,13 @@
       "alreadyProjectError": "Esta propuesta ya es un proyecto.",
       "unavailableTitle": "Esta propuesta no puede convertirse en un proyecto",
       "unavailableDescription": "Solo una propuesta seleccionada de un proceso que diriges puede convertirse en un proyecto, y solo una vez.",
-      "unavailableExitAction": "Volver"
+      "unavailableExitAction": "Volver",
+      "detailsHeading": "Configura el proyecto",
+      "editDetailsAction": "Editar detalles",
+      "stewardRunsDescription": "Responsable. Dirige {process}.",
+      "stewardsHint": "Puedes añadir corresponsables aquí o más tarde en la página del proyecto.",
+      "voteCount": "{count, plural, one {# voto} other {# votos}}",
+      "submittedBy": "Enviada por <bdi>{name}</bdi>"
     }
   }
 }

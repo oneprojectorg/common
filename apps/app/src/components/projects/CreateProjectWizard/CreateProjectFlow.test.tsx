@@ -25,37 +25,48 @@ const {
   capture,
   posthogCapture,
   account,
-} = vi.hoisted(() => ({
-  create: vi.fn(),
-  createFromProposals: vi.fn(),
-  prefill: {
-    name: 'Safer crossing',
-    description: 'Paint the crossing by the school.',
-    location: { lat: 1, lng: 2, address: 'School Street' },
-    steward: { id: 'city-profile', name: 'City Office', avatarImage: null },
-  },
-  addStewards: vi.fn(),
-  searchable: [] as Array<{ id: string; name: string }>,
-  uploadProjectCover: vi.fn(),
-  replace: vi.fn(),
-  push: vi.fn(),
-  toast: Object.assign(vi.fn(), {
-    error: vi.fn(),
-    success: vi.fn(),
-    info: vi.fn(),
-  }),
-  capture: vi.fn(),
-  posthogCapture: vi.fn(),
-  account: {
-    currentProfileId: 'person-profile',
-    organizationUsers: [] as Array<{
-      organization: {
-        profile: { id: string; name: string; avatarImage: null };
-      };
-      permissions: { profile: { create: boolean } };
-    }>,
-  },
-}));
+} = vi.hoisted(() => {
+  const orNull = <T,>(value: T): T | null => value;
+
+  return {
+    create: vi.fn(),
+    createFromProposals: vi.fn(),
+    prefill: {
+      name: 'Safer crossing',
+      description: 'Paint the crossing by the school.',
+      location: { lat: 1, lng: 2, address: 'School Street' },
+      steward: { id: 'city-profile', name: 'City Office', avatarImage: null },
+      process: { name: 'Neighborhood Budget' },
+      proposal: {
+        budget: { amount: 55000, currency: 'USD' },
+        categories: ['Education'],
+        voteCount: 21,
+        submittedBy: orNull({ name: 'Parents Group' }),
+      },
+    },
+    addStewards: vi.fn(),
+    searchable: [] as Array<{ id: string; name: string }>,
+    uploadProjectCover: vi.fn(),
+    replace: vi.fn(),
+    push: vi.fn(),
+    toast: Object.assign(vi.fn(), {
+      error: vi.fn(),
+      success: vi.fn(),
+      info: vi.fn(),
+    }),
+    capture: vi.fn(),
+    posthogCapture: vi.fn(),
+    account: {
+      currentProfileId: 'person-profile',
+      organizationUsers: [] as Array<{
+        organization: {
+          profile: { id: string; name: string; avatarImage: null };
+        };
+        permissions: { profile: { create: boolean } };
+      }>,
+    },
+  };
+});
 
 vi.mock('@op/api/client', () => ({
   isTRPCClientError: () => true,
@@ -237,23 +248,43 @@ describe('CreateProjectFlow', () => {
       },
     });
 
-    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
-      'Safer crossing',
-    );
     expect(
-      screen.getByLabelText<HTMLTextAreaElement>('Description').value,
-    ).toBe('Paint the crossing by the school.');
+      screen.getByRole('heading', { name: 'Set up the project' }),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         'Everything below comes from the proposal. Create it as it stands, or change what you want.',
       ),
     ).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'SPAN' &&
+          element.textContent ===
+            '$55,000 · Education · 21 votes · Submitted by Parents Group',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Paint the crossing by the school.')).toBeTruthy();
+    expect(screen.queryByLabelText('Name')).toBeNull();
     expect(screen.getByText('City Office')).toBeTruthy();
+    expect(screen.getByText('Steward. Runs Neighborhood Budget.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(posthogCapture).toHaveBeenCalledWith('project_create_started', {
       source: 'proposal',
       process_instance_id: 'instance-1',
     });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'project_create_details_opened',
+      { process_instance_id: 'instance-1' },
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('Description').value,
+    ).toBe('Paint the crossing by the school.');
 
     await userEvent.clear(screen.getByLabelText('Name'));
     await userEvent.type(screen.getByLabelText('Name'), 'Crossing');
@@ -273,6 +304,44 @@ describe('CreateProjectFlow', () => {
     expect(toast.success).toHaveBeenCalledWith('Project created', {
       description: 'It keeps its proposal history.',
     });
+  });
+
+  it('creates from the closed card as it stands', async () => {
+    createFromProposals.mockResolvedValue(project);
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Safer crossing' }),
+      ),
+    );
+  });
+
+  it('leaves a part of the detail line out when the proposal has no data for it', () => {
+    const { submittedBy } = prefill.proposal;
+    prefill.proposal.submittedBy = null;
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+    prefill.proposal.submittedBy = submittedBy;
+
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'SPAN' &&
+          element.textContent === '$55,000 · Education · 21 votes',
+      ),
+    ).toBeTruthy();
   });
 
   it('stewards the project with the current profile when it is an organization', async () => {

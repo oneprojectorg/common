@@ -3,6 +3,7 @@ import {
   PROJECT_STATUSES,
   list,
   locationValueSchema,
+  moneyAmountSchema,
   paginated,
 } from '@op/common/client';
 import { z } from 'zod';
@@ -219,6 +220,13 @@ export const projectProposalPrefillEncoder = z.object({
     id: true,
     name: true,
     avatarImage: true,
+  }),
+  process: z.object({ name: z.string() }),
+  proposal: z.object({
+    budget: moneyAmountSchema.nullable(),
+    categories: z.array(z.string()),
+    voteCount: z.number().int().nullable(),
+    submittedBy: z.object({ name: z.string() }).nullable(),
   }),
 });
 

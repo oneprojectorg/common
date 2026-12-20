@@ -39,12 +39,15 @@ export interface WizardState {
   screen: WizardScreen;
   source: ProjectSource | null;
   details: ProjectDetails;
+  /** False while the prefilled details show as a closed card. */
+  areDetailsOpen: boolean;
 }
 
 export type WizardAction =
   | { type: 'chooseSource'; source: ProjectSource }
   | { type: 'next' }
   | { type: 'back' }
+  | { type: 'openDetails' }
   | { type: 'editDetails'; patch: Partial<ProjectDetails> };
 
 export interface DetailsErrors {
@@ -73,6 +76,7 @@ export function getInitialState({
   return {
     screen: prefill ? 'details' : 'source',
     source: prefill ? 'proposal' : null,
+    areDetailsOpen: !prefill,
     details: {
       stewardProfileIds: [stewardProfileId],
       askedStewards: [],
@@ -102,6 +106,8 @@ export function wizardReducer(
       return state;
     case 'back':
       return { ...state, screen: 'source' };
+    case 'openDetails':
+      return { ...state, areDetailsOpen: true };
     case 'editDetails':
       return { ...state, details: { ...state.details, ...action.patch } };
   }

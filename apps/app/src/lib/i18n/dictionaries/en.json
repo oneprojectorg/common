@@ -3085,7 +3085,13 @@
       "alreadyProjectError": "This proposal is already a project.",
       "unavailableTitle": "This proposal cannot become a project",
       "unavailableDescription": "Only a selected proposal of a process you run can become a project, and only once.",
-      "unavailableExitAction": "Go back"
+      "unavailableExitAction": "Go back",
+      "detailsHeading": "Set up the project",
+      "editDetailsAction": "Edit details",
+      "stewardRunsDescription": "Steward. Runs {process}.",
+      "stewardsHint": "Co-stewards can be added here or later on the project page.",
+      "voteCount": "{count, plural, one {# vote} other {# votes}}",
+      "submittedBy": "Submitted by <bdi>{name}</bdi>"
     }
   }
 }

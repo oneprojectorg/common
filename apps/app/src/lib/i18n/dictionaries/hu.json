@@ -3085,7 +3085,13 @@
       "alreadyProjectError": "Ez a javaslat már projekt.",
       "unavailableTitle": "Ebből a javaslatból nem lehet projekt",
       "unavailableDescription": "Csak egy általad vezetett folyamat kiválasztott javaslatából lehet projekt, és csak egyszer.",
-      "unavailableExitAction": "Vissza"
+      "unavailableExitAction": "Vissza",
+      "detailsHeading": "Állítsd be a projektet",
+      "editDetailsAction": "Részletek szerkesztése",
+      "stewardRunsDescription": "Gondnok. Ő vezeti: {process}.",
+      "stewardsHint": "Társgondnokokat itt vagy később a projekt oldalán adhatsz hozzá.",
+      "voteCount": "{count, plural, one {# szavazat} other {# szavazat}}",
+      "submittedBy": "Beküldte: <bdi>{name}</bdi>"
     }
   }
 }

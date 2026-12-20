@@ -35,3 +35,12 @@ export const trackProjectCreateStewardRemoved = ({
   posthog.capture('project_create_steward_removed', {
     steward_profile_id: stewardProfileId,
   });
+
+export const trackProjectCreateDetailsOpened = ({
+  processInstanceId,
+}: {
+  processInstanceId?: string;
+}) =>
+  posthog.capture('project_create_details_opened', {
+    process_instance_id: processInstanceId,
+  });

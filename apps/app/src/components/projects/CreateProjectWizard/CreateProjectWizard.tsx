@@ -5,6 +5,7 @@ import { Progress } from '@op/sense/Progress';
 import { toast } from '@op/sense/Toast';
 import {
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useReducer,
   useRef,
@@ -41,8 +42,11 @@ export function CreateProjectWizard({
   defaultStewardProfileId,
   prefill,
   title,
+  detail,
+  processName,
   onSubmit,
   onExit,
+  onOpenDetails,
   onNotBuilt,
   isSubmitting = false,
 }: {
@@ -53,8 +57,14 @@ export function CreateProjectWizard({
   prefill?: ProposalPrefill;
   /** The top bar's title. Omit for "New project". */
   title?: string;
+  /** The muted line under the top bar's title. Omit for none. */
+  detail?: ReactNode;
+  /** The process of the selected proposal. Omit from scratch. */
+  processName?: string;
   onSubmit: (values: CreateProjectValues) => void;
   onExit: (screen: WizardScreen) => void;
+  /** Called when the person opens the prefilled details to change them. */
+  onOpenDetails?: () => void;
   /** Called by the parts of the flow that have no backend yet. */
   onNotBuilt: (action: NotBuiltYetAction) => void;
   isSubmitting?: boolean;
@@ -66,7 +76,7 @@ export function CreateProjectWizard({
     { stewardProfileId: defaultStewardProfileId, prefill },
     getInitialState,
   );
-  const { screen, source } = state;
+  const { screen, source, areDetailsOpen } = state;
   // The organizations can change while the wizard is open. A choice that is
   // gone drops out, and with none left the default comes back.
   const details = {
@@ -150,11 +160,37 @@ export function CreateProjectWizard({
     return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [isSubmitting, onExit, screen]);
 
+  // "Edit details" swaps the closed card for the fields; the name field takes
+  // the focus the button had. Not on mount.
+  const wereDetailsOpen = useRef(areDetailsOpen);
+
+  useEffect(() => {
+    if (areDetailsOpen && !wereDetailsOpen.current) {
+      document.getElementById(NAME_INPUT_ID)?.focus();
+    }
+
+    wereDetailsOpen.current = areDetailsOpen;
+  }, [areDetailsOpen]);
+
+  const openDetails = () => {
+    if (areDetailsOpen) {
+      return;
+    }
+
+    dispatch({ type: 'openDetails' });
+    onOpenDetails?.();
+  };
+
   const isNameEmpty = isNameMissing(details);
 
   const askForName = () => {
     toast.error(t('nameRequiredError'));
-    document.getElementById(NAME_INPUT_ID)?.focus();
+
+    if (areDetailsOpen) {
+      document.getElementById(NAME_INPUT_ID)?.focus();
+    } else {
+      openDetails();
+    }
   };
 
   const submitSource = () => {
@@ -207,6 +243,9 @@ export function CreateProjectWizard({
       <DetailsStep
         details={details}
         source={source}
+        processName={processName}
+        areDetailsOpen={areDetailsOpen}
+        onOpenDetails={openDetails}
         errors={errors}
         stewards={stewards}
         onEdit={(patch) => {
@@ -278,12 +317,19 @@ export function CreateProjectWizard({
             </Button>
           ) : null}
         </div>
-        <span
-          dir="auto"
-          className="truncate text-center font-serif text-label font-normal"
-        >
-          {title ?? t('newProjectTitle')}
-        </span>
+        <div className="flex min-w-0 flex-col text-center">
+          <span
+            dir="auto"
+            className="truncate font-serif text-label font-normal"
+          >
+            {title ?? t('newProjectTitle')}
+          </span>
+          {detail ? (
+            <span className="truncate text-sm text-muted-foreground">
+              {detail}
+            </span>
+          ) : null}
+        </div>
         <div className="flex justify-end">
           <Button
             variant="outline"

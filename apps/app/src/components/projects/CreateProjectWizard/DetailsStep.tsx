@@ -21,6 +21,7 @@ import { StepHeading } from '@/components/decisions/CreateProcessWizard/StepHead
 
 import type { NotBuiltYetAction } from '../notBuiltYet';
 import { ProjectCoverField } from './ProjectCoverField';
+import { ProjectDetailsReview } from './ProjectDetailsReview';
 import { ProjectLocationField } from './ProjectLocationField';
 import {
   type ProjectSteward,
@@ -46,6 +47,9 @@ const DEFAULT_CADENCE_MONTHS = 3;
 export function DetailsStep({
   details,
   source,
+  processName,
+  areDetailsOpen,
+  onOpenDetails,
   errors,
   stewards,
   onEdit,
@@ -55,6 +59,11 @@ export function DetailsStep({
   details: ProjectDetails;
   /** Where the project comes from; a selected proposal fills the details. */
   source: ProjectSource | null;
+  /** The process of the selected proposal. Omit from scratch. */
+  processName?: string;
+  /** False shows the details as a closed card with "Edit details". */
+  areDetailsOpen: boolean;
+  onOpenDetails: () => void;
   errors: DetailsErrors;
   stewards: ProjectSteward[];
   onEdit: (patch: Partial<ProjectDetails>) => void;
@@ -69,7 +78,9 @@ export function DetailsStep({
   return (
     <div className="flex flex-col gap-6">
       <StepHeading
-        title={t('detailsHeading')}
+        title={
+          isFromProposal ? tProposal('detailsHeading') : t('detailsHeading')
+        }
         description={
           isFromProposal
             ? tProposal('detailsDescription')
@@ -79,70 +90,80 @@ export function DetailsStep({
       />
 
       <DetailsGroup id="project-group-details" title={t('detailsGroupTitle')}>
-        <div className="flex flex-col gap-6">
-          <Field>
-            <FieldLabel htmlFor={NAME_INPUT_ID}>{t('nameLabel')}</FieldLabel>
-            <Input
-              id={NAME_INPUT_ID}
-              value={details.name}
-              onChange={(event) => onEdit({ name: event.target.value })}
-              placeholder={t('namePlaceholder')}
-              maxLength={PROJECT_NAME_MAX_LENGTH}
-              autoComplete="off"
-              dir="auto"
-              readOnly={disabled}
-            />
-          </Field>
+        {areDetailsOpen ? (
+          <div className="flex flex-col gap-6">
+            <Field>
+              <FieldLabel htmlFor={NAME_INPUT_ID}>{t('nameLabel')}</FieldLabel>
+              <Input
+                id={NAME_INPUT_ID}
+                value={details.name}
+                onChange={(event) => onEdit({ name: event.target.value })}
+                placeholder={t('namePlaceholder')}
+                maxLength={PROJECT_NAME_MAX_LENGTH}
+                autoComplete="off"
+                dir="auto"
+                readOnly={disabled}
+              />
+            </Field>
 
-          <Field>
-            <FieldLabel htmlFor="project-description">
-              {t('descriptionLabel')}
-            </FieldLabel>
-            <Textarea
-              id="project-description"
-              value={details.description}
-              onChange={(event) => onEdit({ description: event.target.value })}
-              placeholder={t('descriptionPlaceholder')}
-              maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
-              readOnly={disabled}
-            />
-          </Field>
+            <Field>
+              <FieldLabel htmlFor="project-description">
+                {t('descriptionLabel')}
+              </FieldLabel>
+              <Textarea
+                id="project-description"
+                value={details.description}
+                onChange={(event) =>
+                  onEdit({ description: event.target.value })
+                }
+                placeholder={t('descriptionPlaceholder')}
+                maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+                readOnly={disabled}
+              />
+            </Field>
 
-          <ProjectCoverField
-            cover={details.cover}
-            onChange={(cover) => onEdit({ cover })}
+            <ProjectCoverField
+              cover={details.cover}
+              onChange={(cover) => onEdit({ cover })}
+              disabled={disabled}
+            />
+
+            <Field data-invalid={errors.website ? true : undefined}>
+              <FieldLabel htmlFor={WEBSITE_INPUT_ID}>
+                {t('websiteLabel')}
+              </FieldLabel>
+              <Input
+                id={WEBSITE_INPUT_ID}
+                type="url"
+                value={details.website}
+                onChange={(event) => onEdit({ website: event.target.value })}
+                placeholder={t('websitePlaceholder')}
+                maxLength={PROJECT_WEBSITE_MAX_LENGTH}
+                autoComplete="off"
+                dir="ltr"
+                readOnly={disabled}
+                aria-invalid={errors.website ? true : undefined}
+                aria-describedby={
+                  errors.website
+                    ? `${WEBSITE_HINT_ID} ${WEBSITE_ERROR_ID}`
+                    : WEBSITE_HINT_ID
+                }
+              />
+              <FieldDescription id={WEBSITE_HINT_ID}>
+                {t('websiteHint')}
+              </FieldDescription>
+              <FieldError id={WEBSITE_ERROR_ID}>
+                {errors.website ? t('websiteInvalidError') : null}
+              </FieldError>
+            </Field>
+          </div>
+        ) : (
+          <ProjectDetailsReview
+            details={details}
+            onEdit={onOpenDetails}
             disabled={disabled}
           />
-
-          <Field data-invalid={errors.website ? true : undefined}>
-            <FieldLabel htmlFor={WEBSITE_INPUT_ID}>
-              {t('websiteLabel')}
-            </FieldLabel>
-            <Input
-              id={WEBSITE_INPUT_ID}
-              type="url"
-              value={details.website}
-              onChange={(event) => onEdit({ website: event.target.value })}
-              placeholder={t('websitePlaceholder')}
-              maxLength={PROJECT_WEBSITE_MAX_LENGTH}
-              autoComplete="off"
-              dir="ltr"
-              readOnly={disabled}
-              aria-invalid={errors.website ? true : undefined}
-              aria-describedby={
-                errors.website
-                  ? `${WEBSITE_HINT_ID} ${WEBSITE_ERROR_ID}`
-                  : WEBSITE_HINT_ID
-              }
-            />
-            <FieldDescription id={WEBSITE_HINT_ID}>
-              {t('websiteHint')}
-            </FieldDescription>
-            <FieldError id={WEBSITE_ERROR_ID}>
-              {errors.website ? t('websiteInvalidError') : null}
-            </FieldError>
-          </Field>
-        </div>
+        )}
       </DetailsGroup>
 
       <DetailsGroup id={LOCATION_GROUP_ID} title={t('locationGroupTitle')}>
@@ -194,6 +215,12 @@ export function DetailsStep({
             trackProjectCreateStewardRemoved({ stewardProfileId });
           }}
           onInvite={() => onNotBuilt('wizard_steward_invite_email')}
+          stewardDescription={
+            processName
+              ? tProposal('stewardRunsDescription', { process: processName })
+              : undefined
+          }
+          stewardsHint={processName ? tProposal('stewardsHint') : undefined}
           disabled={disabled}
         />
       </DetailsGroup>
