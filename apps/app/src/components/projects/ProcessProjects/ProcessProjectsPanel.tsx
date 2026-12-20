@@ -492,7 +492,7 @@ const ProcessProjectsToolbar = ({
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-baseline gap-2">
         <Header2 className="text-title font-normal">{title}</Header2>
-        <span aria-live="polite" className="text-muted-foreground">
+        <span aria-live="polite" className="text-sm text-muted-foreground">
           {shownCount !== null ? t('shownCount', { count: shownCount }) : null}
         </span>
       </div>
@@ -647,7 +647,9 @@ const ProcessProjectsTable = ({
           <TableHead className="max-md:hidden">
             {t('lastUpdatedColumn')}
           </TableHead>
-          <TableHead>{t('nextUpdateColumn')}</TableHead>
+          <TableHead className="max-sm:whitespace-normal">
+            {t('nextUpdateColumn')}
+          </TableHead>
           {isAdmin ? (
             <TableHead className="w-11">
               <span className="sr-only">{t('actionsColumn')}</span>
@@ -699,7 +701,7 @@ const ProcessProjectRow = ({
 
   return (
     <TableRow className="cursor-pointer" onClick={openFromRow}>
-      <TableCell className="max-w-0 min-w-40 sm:w-2/5">
+      <TableCell className="max-w-0 min-w-28 sm:w-2/5 sm:min-w-40">
         <Link
           href={getProjectPath(project.slug)}
           dir="auto"
@@ -726,7 +728,7 @@ const ProcessProjectRow = ({
           <span className="text-muted-foreground">{t('noUpdatesYet')}</span>
         )}
       </TableCell>
-      <TableCell>
+      <TableCell className="max-sm:whitespace-normal">
         <ProcessProjectNextUpdate status={project.status} />
       </TableCell>
       {isAdmin ? (
