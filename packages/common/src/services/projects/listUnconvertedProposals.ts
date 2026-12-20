@@ -191,7 +191,9 @@ export const listUnconvertedProposals = async ({
 };
 
 /** Each word of `query` in the proposal's title or its submitter's name. */
-const matchesTitleOrSubmitter = (query: string | undefined): SQL | undefined => {
+const matchesTitleOrSubmitter = (
+  query: string | undefined,
+): SQL | undefined => {
   const words = splitSearchWords(query);
 
   if (words.length === 0) {

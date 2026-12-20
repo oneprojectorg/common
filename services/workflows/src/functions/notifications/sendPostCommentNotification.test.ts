@@ -71,7 +71,9 @@ describe.concurrent('sendPostCommentNotification links', () => {
 
     expect(emails).toEqual([
       expect.objectContaining({
-        postUrl: expect.stringMatching(new RegExp(`/projects/${project.slug}$`)),
+        postUrl: expect.stringMatching(
+          new RegExp(`/projects/${project.slug}$`),
+        ),
       }),
     ]);
   });
