@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "44f06461-566a-40c7-974b-1570cf826116",
+  "id": "1f65b700-3239-43be-b2e7-432c9f080db5",
   "prevIds": [
     "0b701c8f-4994-429a-bb94-1e8312499ad8"
   ],
@@ -520,6 +520,12 @@
     },
     {
       "isRlsEnabled": true,
+      "name": "profile_status_updates",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": true,
       "name": "profile_stewards",
       "entityType": "tables",
       "schema": "public"
@@ -551,6 +557,12 @@
     {
       "isRlsEnabled": true,
       "name": "profiles_locations",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": true,
+      "name": "project_proposals",
       "entityType": "tables",
       "schema": "public"
     },
@@ -6377,6 +6389,110 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "profile_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "status",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "post_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by_profile_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "(now() AT TIME ZONE 'utc'::text)",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "(now() AT TIME ZONE 'utc'::text)",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
       "table": "profile_stewards"
     },
     {
@@ -6414,6 +6530,45 @@
       "generated": null,
       "identity": null,
       "name": "accepted_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by_profile_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "accepted_by_profile_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_by_profile_id",
       "entityType": "columns",
       "schema": "public",
       "table": "profile_stewards"
@@ -7069,6 +7224,110 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "project_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "process_instance_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "proposal_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by_profile_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "(now() AT TIME ZONE 'utc'::text)",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "(now() AT TIME ZONE 'utc'::text)",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
       "table": "projects"
     },
     {
@@ -7093,6 +7352,19 @@
       "generated": null,
       "identity": null,
       "name": "process_instance_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "projects"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by_profile_id",
       "entityType": "columns",
       "schema": "public",
       "table": "projects"
@@ -13099,6 +13371,83 @@
           "opclass": null
         },
         {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "profile_status_updates_profile_id_created_at_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "post_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "profile_status_updates_post_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "created_by_profile_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "profile_status_updates_created_by_profile_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "profile_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
           "value": "steward_profile_id",
           "isExpression": false,
           "asc": true,
@@ -13107,11 +13456,11 @@
         }
       ],
       "isUnique": true,
-      "where": null,
+      "where": "\"deleted_at\" IS NULL",
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "profile_stewards_profile_id_steward_profile_id_index",
+      "name": "profile_stewards_live_unique",
       "entityType": "indexes",
       "schema": "public",
       "table": "profile_stewards"
@@ -13133,6 +13482,69 @@
       "method": "btree",
       "concurrently": false,
       "name": "profile_stewards_steward_profile_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "created_by_profile_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "profile_stewards_created_by_profile_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "accepted_by_profile_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "profile_stewards_accepted_by_profile_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "deleted_by_profile_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "profile_stewards_deleted_by_profile_id_index",
       "entityType": "indexes",
       "schema": "public",
       "table": "profile_stewards"
@@ -13495,6 +13907,97 @@
       "table": "profiles_locations"
     },
     {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "project_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "proposal_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "project_proposals_project_proposal_unique",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "proposal_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "project_proposals_proposal_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "project_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "project_proposals_project_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "process_instance_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "project_proposals_process_instance_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
       "nameExplicit": false,
       "columns": [
         {
@@ -13532,6 +14035,27 @@
       "method": "btree",
       "concurrently": false,
       "name": "projects_process_instance_id_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "projects"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "created_by_profile_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "projects_created_by_profile_id_index",
       "entityType": "indexes",
       "schema": "public",
       "table": "projects"
@@ -16670,6 +17194,57 @@
       ],
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
+      "name": "profile_status_updates_profile_id_profiles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "post_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "posts",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "profile_status_updates_post_id_posts_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "created_by_profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "profile_status_updates_created_by_profile_id_profiles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
       "name": "profile_stewards_profile_id_profiles_id_fkey",
       "entityType": "fks",
       "schema": "public",
@@ -16688,6 +17263,57 @@
       "onUpdate": "CASCADE",
       "onDelete": "CASCADE",
       "name": "profile_stewards_steward_profile_id_profiles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "created_by_profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "profile_stewards_created_by_profile_id_profiles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "accepted_by_profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "profile_stewards_accepted_by_profile_id_profiles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_stewards"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "deleted_by_profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "profile_stewards_deleted_by_profile_id_profiles_id_fkey",
       "entityType": "fks",
       "schema": "public",
       "table": "profile_stewards"
@@ -16865,6 +17491,59 @@
     {
       "nameExplicit": false,
       "columns": [
+        "project_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "name": "project_proposals_project_id_projects_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "created_by_profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "project_proposals_created_by_profile_id_profiles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "process_instance_id",
+        "proposal_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "decision_proposals",
+      "columnsTo": [
+        "process_instance_id",
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "name": "project_proposals_proposal_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "project_proposals"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
         "profile_id"
       ],
       "schemaTo": "public",
@@ -16892,6 +17571,23 @@
       "onUpdate": "CASCADE",
       "onDelete": "SET NULL",
       "name": "projects_process_instance_id_decision_process_instances_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "projects"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "created_by_profile_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "projects_created_by_profile_id_profiles_id_fkey",
       "entityType": "fks",
       "schema": "public",
       "table": "projects"
@@ -18319,6 +19015,16 @@
         "id"
       ],
       "nameExplicit": false,
+      "name": "profile_status_updates_pkey",
+      "schema": "public",
+      "table": "profile_status_updates",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
       "name": "profile_stewards_pkey",
       "schema": "public",
       "table": "profile_stewards",
@@ -18352,6 +19058,16 @@
       "name": "profiles_pkey",
       "schema": "public",
       "table": "profiles",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "project_proposals_pkey",
+      "schema": "public",
+      "table": "project_proposals",
       "entityType": "pks"
     },
     {
@@ -19511,6 +20227,19 @@
       "name": "service-role",
       "entityType": "policies",
       "schema": "public",
+      "table": "profile_status_updates"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": [
+        "service_role"
+      ],
+      "using": null,
+      "withCheck": null,
+      "name": "service-role",
+      "entityType": "policies",
+      "schema": "public",
       "table": "profile_stewards"
     },
     {
@@ -19577,6 +20306,19 @@
       "entityType": "policies",
       "schema": "public",
       "table": "profiles_locations"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": [
+        "service_role"
+      ],
+      "using": null,
+      "withCheck": null,
+      "name": "service-role",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "project_proposals"
     },
     {
       "as": "PERMISSIVE",
