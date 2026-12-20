@@ -1,4 +1,3 @@
-import { ButtonLink } from '@/components/ButtonLink';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { PAGE_LIMIT } from '@op/common/client';
@@ -6,6 +5,8 @@ import { useFormatter, useNow } from 'next-intl';
 import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
+
+import { ButtonLink } from '@/components/ButtonLink';
 
 import { trackProcessProjectsSetupSelected } from '../HomeNeedsAction/homeNeedsActionAnalytics';
 import { isSameProjectDay } from '../projectDates';
