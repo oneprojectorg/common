@@ -1,27 +1,106 @@
 // @vitest-environment jsdom
-import type { ListedProject } from '@op/api/encoders';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import type { ListedProject, ProjectWithAccess } from '@op/api/encoders';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type * as React from 'react';
-import { Suspense } from 'react';
+import { Suspense, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
+import { editableProject } from '../ProjectPage/projectFixture';
 import { ProcessProjectsPanel } from './ProcessProjectsPanel';
 
 const INSTANCE_ID = '00000000-0000-4000-8000-000000000010';
 const STEWARD_ID = '00000000-0000-4000-8000-000000000020';
 const OTHER_STEWARD_ID = '00000000-0000-4000-8000-000000000021';
 
-const { capture, listInput, countsInput, probe } = vi.hoisted(() => ({
+const {
+  capture,
+  toast,
+  listInput,
+  countsInput,
+  probe,
+  projectStore,
+  invalidated,
+} = vi.hoisted(() => ({
   capture: vi.fn(),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
   listInput: vi.fn(),
   countsInput: vi.fn(),
   probe: {
     projectNames: ['First project'],
     total: 1,
   },
+  /** The projects `projects.get` serves, by slug; the steward mutations write them like the server. */
+  projectStore: {
+    projects: new Map<string, ProjectWithAccess>(),
+    listeners: new Set<() => void>(),
+    /** The organizations the caller may create projects in, so an add is accepted at once. */
+    creatableProfileIds: new Set<string>(),
+    searchable: [] as Array<{ id: string; name: string }>,
+  },
+  invalidated: {
+    list: vi.fn(),
+    listStewards: vi.fn(),
+    getStatusCounts: vi.fn(),
+    listHistory: vi.fn(),
+  },
+}));
+
+type StewardsInput = { projectId: string; stewardProfileIds: string[] };
+type Stewards = Pick<ProjectWithAccess, 'id' | 'stewards'>;
+type MutationOptions = { onSuccess?: (result: Stewards) => void };
+
+const subscribe = (listener: () => void) => {
+  projectStore.listeners.add(listener);
+  return () => projectStore.listeners.delete(listener);
+};
+
+const setProject = (
+  slug: string,
+  update: (project: ProjectWithAccess) => ProjectWithAccess,
+) => {
+  const current = projectStore.projects.get(slug);
+  if (current) {
+    projectStore.projects.set(slug, update(current));
+    projectStore.listeners.forEach((listener) => listener());
+  }
+};
+
+const findProject = (projectId: string) => {
+  const project = [...projectStore.projects.values()].find(
+    ({ id }) => id === projectId,
+  );
+  if (!project) {
+    throw new Error(`No project ${projectId}`);
+  }
+  return project;
+};
+
+const useStewardsMutation = (
+  { onSuccess }: MutationOptions,
+  write: (input: StewardsInput) => Stewards,
+) => ({
+  isPending: false,
+  variables: undefined,
+  mutate: (input: StewardsInput, options?: MutationOptions) => {
+    const result = write(input);
+    onSuccess?.(result);
+    options?.onSuccess?.(result);
+  },
+});
+
+vi.mock('@op/sense/Toast', () => ({ toast }));
+
+vi.mock('@op/logging/client', () => ({
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock('posthog-js', () => ({ default: { capture } }));
@@ -40,6 +119,7 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 
 vi.mock('@op/hooks', () => ({
   useInfiniteScroll: () => ({ ref: vi.fn(), shouldShowTrigger: false }),
+  useDebounce: (value: string) => [value],
 }));
 
 const pageState = {
@@ -51,8 +131,84 @@ const pageState = {
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({}),
+    useUtils: () => ({
+      projects: {
+        get: {
+          setData: (
+            { slug }: { slug: string },
+            update: (project: ProjectWithAccess) => ProjectWithAccess,
+          ) => setProject(slug, update),
+        },
+        list: { invalidate: invalidated.list },
+        listStewards: { invalidate: invalidated.listStewards },
+        getStatusCounts: { invalidate: invalidated.getStatusCounts },
+        listHistory: { invalidate: invalidated.listHistory },
+      },
+    }),
+    profile: {
+      search: {
+        useQuery: ({ q }: { q: string }) => ({
+          data: [
+            {
+              type: 'org',
+              results: projectStore.searchable
+                .filter(({ name }) =>
+                  name.toLowerCase().includes(q.toLowerCase()),
+                )
+                .map((organization) => ({
+                  ...organization,
+                  avatarImage: null,
+                })),
+            },
+          ],
+          isFetching: false,
+        }),
+      },
+    },
     projects: {
+      get: {
+        useQuery: ({ slug }: { slug: string }, { enabled = true } = {}) => {
+          const project = useSyncExternalStore(subscribe, () =>
+            projectStore.projects.get(slug),
+          );
+          return { data: enabled ? project : undefined, isPending: !enabled };
+        },
+        useSuspenseQuery: ({ slug }: { slug: string }) => {
+          const project = useSyncExternalStore(subscribe, () =>
+            projectStore.projects.get(slug),
+          );
+          return [project];
+        },
+      },
+      addStewards: {
+        useMutation: (options: MutationOptions) =>
+          useStewardsMutation(options, ({ projectId, stewardProfileIds }) => {
+            const project = findProject(projectId);
+            const added = stewardProfileIds.map((id) => ({
+              id,
+              name:
+                projectStore.searchable.find((option) => option.id === id)
+                  ?.name ?? id,
+              slug: id,
+              type: 'org',
+              bio: null,
+              avatarImage: null,
+              acceptedAt: projectStore.creatableProfileIds.has(id)
+                ? '2026-12-20T10:00:00.000Z'
+                : null,
+            }));
+            return { id: projectId, stewards: [...project.stewards, ...added] };
+          }),
+      },
+      removeStewards: {
+        useMutation: (options: MutationOptions) =>
+          useStewardsMutation(options, ({ projectId, stewardProfileIds }) => ({
+            id: projectId,
+            stewards: findProject(projectId).stewards.filter(
+              ({ id }) => !stewardProfileIds.includes(id),
+            ),
+          })),
+      },
       getPhases: {
         useSuspenseQuery: () => [
           {
@@ -137,14 +293,14 @@ const makeProject = (name: string, index: number): ListedProject => ({
   lastUpdatedAt: null,
 });
 
-const renderPanel = () =>
+const renderPanel = ({ isAdmin = false }: { isAdmin?: boolean } = {}) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <Suspense>
         <ProcessProjectsPanel
           instanceId={INSTANCE_ID}
           processName="A process"
-          isAdmin={false}
+          isAdmin={isAdmin}
         />
       </Suspense>
     </NextIntlClientProvider>,
@@ -157,6 +313,9 @@ afterEach(() => {
   vi.clearAllMocks();
   probe.projectNames = ['First project'];
   probe.total = 1;
+  projectStore.projects.clear();
+  projectStore.creatableProfileIds.clear();
+  projectStore.searchable.length = 0;
 });
 
 describe('ProcessProjectsPanel', () => {
@@ -254,5 +413,138 @@ describe('ProcessProjectsPanel', () => {
     expect(
       screen.getByRole('combobox', { name: t.stewardFilterLabel }),
     ).toBeTruthy();
+  });
+
+  describe('Change stewards', () => {
+    const FIRST_PROJECT_SLUG = 'project-0';
+    const [gardenClub] = editableProject.stewards;
+
+    const storeProject = (access: ProjectWithAccess['access']) =>
+      projectStore.projects.set(FIRST_PROJECT_SLUG, {
+        ...editableProject,
+        id: makeProject('First project', 0).id,
+        slug: FIRST_PROJECT_SLUG,
+        name: 'First project',
+        access,
+      });
+
+    const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(
+        screen.getByRole('button', {
+          name: t.moreActionsLabel.replace('{name}', 'First project'),
+        }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: t.changeStewardsAction }),
+      );
+      return screen.findByRole('dialog', { name: t.changeStewardsAction });
+    };
+
+    const addOrganization = async (
+      user: ReturnType<typeof userEvent.setup>,
+      name: string,
+    ) => {
+      await user.type(
+        screen.getByLabelText(en.projects.stewards.addLabel),
+        name.slice(0, 3),
+      );
+      await user.click(
+        await screen.findByRole('option', { name: new RegExp(name) }),
+      );
+    };
+
+    it('opens from the row menu for a project the caller may change, and records it', async () => {
+      storeProject({ update: true, delete: true, admin: true });
+      const user = userEvent.setup();
+      renderPanel({ isAdmin: true });
+
+      const dialog = await openDialog(user);
+
+      expect(within(dialog).getByText('First project')).toBeTruthy();
+      expect(within(dialog).getByText('Garden Club')).toBeTruthy();
+      expect(capture).toHaveBeenCalledWith('process_project_stewards_opened', {
+        process_instance_id: INSTANCE_ID,
+        project_id: makeProject('First project', 0).id,
+      });
+
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('has no entry for a project the caller does not steward, even as a process admin', async () => {
+      storeProject({ update: false, delete: false, admin: false });
+      const user = userEvent.setup();
+      renderPanel({ isAdmin: true });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: t.moreActionsLabel.replace('{name}', 'First project'),
+        }),
+      );
+
+      expect(
+        await screen.findByRole('menuitem', { name: t.openProjectAction }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('menuitem', { name: t.changeStewardsAction }),
+      ).toBeNull();
+    });
+
+    it('adds an organization the caller may create in at once, asks another, and refreshes the tab', async () => {
+      storeProject({ update: true, delete: true, admin: true });
+      projectStore.searchable.push(
+        { id: 'food-bank-profile', name: 'Food Bank' },
+        { id: 'tool-library-profile', name: 'Tool Library' },
+      );
+      projectStore.creatableProfileIds.add('food-bank-profile');
+      const user = userEvent.setup();
+      renderPanel({ isAdmin: true });
+      const dialog = await openDialog(user);
+
+      await addOrganization(user, 'Food Bank');
+      expect(
+        await screen.findByText('Food Bank stewards this project now.'),
+      ).toBeTruthy();
+
+      await addOrganization(user, 'Tool Library');
+      expect(
+        await screen.findByText('Tool Library was asked to co-steward.'),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(en.projects.page.stewardPendingStatus),
+      ).toBeTruthy();
+
+      expect(invalidated.list).toHaveBeenCalled();
+      expect(invalidated.listStewards).toHaveBeenCalled();
+      expect(invalidated.getStatusCounts).toHaveBeenCalled();
+    });
+
+    it('removes an ask and a steward, but never the last accepted steward', async () => {
+      storeProject({ update: true, delete: true, admin: true });
+      projectStore.searchable.push({
+        id: 'tool-library-profile',
+        name: 'Tool Library',
+      });
+      const user = userEvent.setup();
+      renderPanel({ isAdmin: true });
+      const dialog = await openDialog(user);
+
+      expect(
+        within(dialog).queryByRole('button', {
+          name: `Remove ${gardenClub?.name}`,
+        }),
+      ).toBeNull();
+
+      await addOrganization(user, 'Tool Library');
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Remove Tool Library' }),
+      );
+
+      expect(
+        await screen.findByText('Tool Library is no longer a steward.'),
+      ).toBeTruthy();
+      expect(within(dialog).queryByText('Tool Library')).toBeNull();
+      expect(invalidated.list).toHaveBeenCalled();
+    });
   });
 });

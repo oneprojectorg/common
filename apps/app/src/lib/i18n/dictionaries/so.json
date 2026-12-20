@@ -3006,7 +3006,8 @@
       "maxReached": "Mashruuc wuxuu yeelan karaa ugu badnaan {count, number} maamule.",
       "addedStatus": "{name} hadda ayuu maamulaa mashruucan.",
       "askedStatus": "{name} waxaa laga codsaday inuu wada maamulo.",
-      "removedStatus": "{name} mar dambe ma maamulo mashruuca."
+      "removedStatus": "{name} mar dambe ma maamulo mashruuca.",
+      "loadError": "Maamulayaasha lama soo rari karin."
     },
     "stewardshipAsks": {
       "heading": "Codsi wada-maamul",

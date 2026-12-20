@@ -3006,7 +3006,8 @@
       "maxReached": "Um projeto pode ter no máximo {count, number} gestores.",
       "addedStatus": "{name} agora gere este projeto.",
       "askedStatus": "{name} foi convidada a cogerir o projeto.",
-      "removedStatus": "{name} não gere mais o projeto."
+      "removedStatus": "{name} não gere mais o projeto.",
+      "loadError": "Não foi possível carregar os gestores."
     },
     "stewardshipAsks": {
       "heading": "Convite para co-gerir",

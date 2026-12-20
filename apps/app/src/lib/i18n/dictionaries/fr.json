@@ -3006,7 +3006,8 @@
       "maxReached": "Un projet peut avoir au plus {count, number} porteurs.",
       "addedStatus": "{name} porte maintenant ce projet.",
       "askedStatus": "{name} a été invitée à co-porter le projet.",
-      "removedStatus": "{name} ne porte plus le projet."
+      "removedStatus": "{name} ne porte plus le projet.",
+      "loadError": "Les porteurs n’ont pas pu être chargés."
     },
     "stewardshipAsks": {
       "heading": "Invitation à co-gérer",

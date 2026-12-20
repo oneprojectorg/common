@@ -3006,7 +3006,8 @@
       "maxReached": "Un proyecto puede tener como máximo {count, number} gestores.",
       "addedStatus": "{name} gestiona ahora este proyecto.",
       "askedStatus": "Se pidió a {name} que cogestione el proyecto.",
-      "removedStatus": "{name} ya no gestiona el proyecto."
+      "removedStatus": "{name} ya no gestiona el proyecto.",
+      "loadError": "No se pudieron cargar los gestores."
     },
     "stewardshipAsks": {
       "heading": "Invitación a co-administrar",

@@ -69,7 +69,9 @@ import {
   PROJECT_STATUS_INTENTS,
   useProjectStatusLabel,
 } from '../projectStatus';
+import { ProcessProjectStewardsDialog } from './ProcessProjectStewardsDialog';
 import {
+  trackProcessProjectStewardsOpened,
   trackProcessProjectsFiltered,
   trackProcessProjectsSorted,
 } from './processProjectsAnalytics';
@@ -263,7 +265,11 @@ const ProcessProjectsResults = ({
       {projects.length === 0 ? (
         <ProcessProjectsNoMatchEmptyState />
       ) : (
-        <ProcessProjectsTable projects={projects} isAdmin={isAdmin} />
+        <ProcessProjectsTable
+          instanceId={instanceId}
+          projects={projects}
+          isAdmin={isAdmin}
+        />
       )}
       <div aria-live="polite">
         {isFetchNextPageError ? (
@@ -546,9 +552,11 @@ const ProcessProjectsStewardFilter = ({
 };
 
 const ProcessProjectsTable = ({
+  instanceId,
   projects,
   isAdmin,
 }: {
+  instanceId: string;
   projects: ListedProject[];
   isAdmin: boolean;
 }) => {
@@ -577,6 +585,7 @@ const ProcessProjectsTable = ({
         {projects.map((project) => (
           <ProcessProjectRow
             key={project.id}
+            instanceId={instanceId}
             project={project}
             isAdmin={isAdmin}
             onOpen={() => router.push(getProjectPath(project.slug))}
@@ -589,10 +598,12 @@ const ProcessProjectsTable = ({
 
 // The title is the link; a click anywhere else on the row opens the project too.
 const ProcessProjectRow = ({
+  instanceId,
   project,
   isAdmin,
   onOpen,
 }: {
+  instanceId: string;
   project: ListedProject;
   isAdmin: boolean;
   onOpen: () => void;
@@ -601,8 +612,10 @@ const ProcessProjectRow = ({
   const { formatDate } = useProjectDates();
 
   const openFromRow = (event: MouseEvent<HTMLTableRowElement>) => {
+    // A click in the row's dialog bubbles here through the portal.
     if (
-      event.target instanceof Element &&
+      !(event.target instanceof Element) ||
+      !event.currentTarget.contains(event.target) ||
       event.target.closest('a, button, [role="menu"]')
     ) {
       return;
@@ -639,7 +652,11 @@ const ProcessProjectRow = ({
       </TableCell>
       {isAdmin ? (
         <TableCell className="text-end">
-          <ProcessProjectActions project={project} onOpen={onOpen} />
+          <ProcessProjectActions
+            instanceId={instanceId}
+            project={project}
+            onOpen={onOpen}
+          />
         </TableCell>
       ) : null}
     </TableRow>
@@ -715,48 +732,83 @@ const ProcessProjectNextUpdate = ({ status }: { status: ProjectStatus }) => {
   );
 };
 
+/**
+ * The row menu. Change stewards shows only when the caller may change them,
+ * which the list does not say, so the project loads when the menu opens.
+ */
 const ProcessProjectActions = ({
+  instanceId,
   project,
   onOpen,
 }: {
+  instanceId: string;
   project: ListedProject;
   onOpen: () => void;
 }) => {
   const t = useTranslations('projects.processTab');
   const showNotBuiltYet = useNotBuiltYet();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isStewardsDialogOpen, setIsStewardsDialogOpen] = useState(false);
+  const { data: projectWithAccess, isPending: isAccessPending } =
+    trpc.projects.get.useQuery(
+      { slug: project.slug },
+      { enabled: isMenuOpen || isStewardsDialogOpen },
+    );
+  const canChangeStewards = projectWithAccess?.access.admin === true;
+
+  const openStewardsDialog = () => {
+    trackProcessProjectStewardsOpened({
+      processInstanceId: instanceId,
+      projectId: project.id,
+    });
+    setIsStewardsDialogOpen(true);
+  };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('moreActionsLabel', { name: project.name })}
-          />
-        }
-      >
-        <LuEllipsis aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuItem onClick={onOpen}>
-          <LuFolder aria-hidden />
-          {t('openProjectAction')}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => showNotBuiltYet('process_projects_post_update')}
+    <>
+      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+        <DropdownMenuTrigger
+          ref={triggerRef}
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('moreActionsLabel', { name: project.name })}
+            />
+          }
         >
-          <LuPencil aria-hidden />
-          {t('postUpdateForStewardsAction')}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => showNotBuiltYet('process_projects_change_stewards')}
-        >
-          <LuBuilding2 aria-hidden />
-          {t('changeStewardsAction')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <LuEllipsis aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem onClick={onOpen}>
+            <LuFolder aria-hidden />
+            {t('openProjectAction')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => showNotBuiltYet('process_projects_post_update')}
+          >
+            <LuPencil aria-hidden />
+            {t('postUpdateForStewardsAction')}
+          </DropdownMenuItem>
+          {canChangeStewards || isAccessPending ? (
+            <DropdownMenuItem
+              disabled={!canChangeStewards}
+              onClick={openStewardsDialog}
+            >
+              <LuBuilding2 aria-hidden />
+              {t('changeStewardsAction')}
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ProcessProjectStewardsDialog
+        project={project}
+        isOpen={isStewardsDialogOpen}
+        onOpenChange={setIsStewardsDialogOpen}
+        finalFocus={triggerRef}
+      />
+    </>
   );
 };
 

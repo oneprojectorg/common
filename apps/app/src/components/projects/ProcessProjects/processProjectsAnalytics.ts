@@ -26,3 +26,16 @@ export const trackProcessProjectsSorted = ({
     process_instance_id: processInstanceId,
     order_by: orderBy,
   });
+
+/** The Change stewards dialog opened from a row of a process's Projects tab. */
+export const trackProcessProjectStewardsOpened = ({
+  processInstanceId,
+  projectId,
+}: {
+  processInstanceId: string;
+  projectId: string;
+}) =>
+  posthog.capture('process_project_stewards_opened', {
+    process_instance_id: processInstanceId,
+    project_id: projectId,
+  });

@@ -3006,7 +3006,8 @@
       "maxReached": "Egy projektnek legfeljebb {count, number} gondozója lehet.",
       "addedStatus": "{name} most már gondozza ezt a projektet.",
       "askedStatus": "{name} felkérést kapott a közös gondozásra.",
-      "removedStatus": "{name} már nem gondozza a projektet."
+      "removedStatus": "{name} már nem gondozza a projektet.",
+      "loadError": "A gondozókat nem sikerült betölteni."
     },
     "stewardshipAsks": {
       "heading": "Felkérés társgondnoknak",

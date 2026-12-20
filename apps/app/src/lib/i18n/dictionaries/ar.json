@@ -3006,7 +3006,8 @@
       "maxReached": "يمكن أن يكون للمشروع {count, number} مشرفين على الأكثر.",
       "addedStatus": "تتولى {name} الإشراف على هذا المشروع الآن.",
       "askedStatus": "طُلب من {name} المشاركة في الإشراف.",
-      "removedStatus": "لم تعد {name} مشرفة على المشروع."
+      "removedStatus": "لم تعد {name} مشرفة على المشروع.",
+      "loadError": "تعذّر تحميل المشرفين."
     },
     "stewardshipAsks": {
       "heading": "طلب المشاركة في الإشراف",

@@ -3006,7 +3006,8 @@
       "maxReached": "A project can have up to {count, number} stewards.",
       "addedStatus": "{name} stewards this project now.",
       "askedStatus": "{name} was asked to co-steward.",
-      "removedStatus": "{name} is no longer a steward."
+      "removedStatus": "{name} is no longer a steward.",
+      "loadError": "The stewards could not load."
     },
     "stewardshipAsks": {
       "heading": "Asked to co-steward",
