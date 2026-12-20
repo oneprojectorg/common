@@ -36,8 +36,8 @@ import { LuFileText, LuSearch } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { StepHeading } from '@/components/decisions/CreateProcessWizard/StepHeading';
 import { SearchField } from '@/components/SearchField';
+import { StepHeading } from '@/components/decisions/CreateProcessWizard/StepHeading';
 
 import {
   ProjectSideRow,
@@ -62,6 +62,18 @@ export function ProposalPickerStep({
   onPick: (proposal: ProposalSource | null) => void;
 }) {
   const t = useTranslations('projects.createWizard');
+  // The control the person used unmounts, so its successor takes the focus.
+  const [focusAfter, setFocusAfter] = useState<'pick' | 'change' | null>(null);
+
+  const pick = (proposal: ProposalSource) => {
+    setFocusAfter('pick');
+    onPick(proposal);
+  };
+
+  const change = () => {
+    setFocusAfter('change');
+    onPick(null);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,20 +84,22 @@ export function ProposalPickerStep({
       {pickedProposal ? (
         <APIErrorBoundary
           fallbacks={{
-            default: () => (
-              <PickedProposalError onChange={() => onPick(null)} />
-            ),
+            default: () => <PickedProposalError onChange={change} />,
           }}
         >
           <Suspense fallback={<Skeleton className="h-40 w-full" />}>
             <PickedProposal
               proposal={pickedProposal}
-              onChange={() => onPick(null)}
+              onChange={change}
+              isChangeFocused={focusAfter === 'pick'}
             />
           </Suspense>
         </APIErrorBoundary>
       ) : (
-        <ProposalSearch onPick={onPick} />
+        <ProposalSearch
+          onPick={pick}
+          isSearchFocused={focusAfter === 'change'}
+        />
       )}
     </div>
   );
@@ -93,8 +107,10 @@ export function ProposalPickerStep({
 
 function ProposalSearch({
   onPick,
+  isSearchFocused,
 }: {
   onPick: (proposal: ProposalSource) => void;
+  isSearchFocused: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
   const tRoot = useTranslations();
@@ -123,6 +139,7 @@ function ProposalSearch({
         onChange={setQuery}
         isPending={query.trim() !== deferredQuery}
         label={t('proposalSearchLabel')}
+        autoFocus={isSearchFocused}
         className="bg-background md:w-full"
       />
       <APIErrorBoundary
@@ -273,7 +290,7 @@ function ProposalRow({
         >
           {proposal.title}
         </ItemTitle>
-        <ItemDescription className="truncate">
+        <ItemDescription>
           {parts.map(({ key, content }, index) => (
             <Fragment key={key}>
               {index > 0 ? ' · ' : null}
@@ -300,9 +317,11 @@ function ProposalRow({
 function PickedProposal({
   proposal,
   onChange,
+  isChangeFocused,
 }: {
   proposal: ProposalSource;
   onChange: () => void;
+  isChangeFocused: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
   const tPage = useTranslations('projects.page');
@@ -353,6 +372,7 @@ function PickedProposal({
             variant="ghost"
             size="sm"
             aria-label={t('proposalChangeLabel')}
+            autoFocus={isChangeFocused}
             onClick={onChange}
           >
             {t('proposalChangeAction')}
