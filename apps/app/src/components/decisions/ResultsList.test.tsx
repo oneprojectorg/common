@@ -51,7 +51,14 @@ vi.mock('@op/api/client', () => ({
 
 vi.mock(
   '@/components/projects/ProposalProjects/useProposalProjectActions',
-  () => ({ useProposalProjectActions: () => () => null }),
+  () => ({
+    useProposalProjectActions: () => ({
+      getAction: () => null,
+      getSelectControl: () => null,
+      isSelected: () => false,
+      bar: null,
+    }),
+  }),
 );
 
 vi.mock('./BudgetDisplay', () => ({

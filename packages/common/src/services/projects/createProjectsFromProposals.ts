@@ -33,20 +33,18 @@ export const createProjectsFromProposals = async ({
     processInstanceId,
   });
 
-  const [instance, createdByProfileId, proposalsByProject] = await Promise.all(
-    [
-      db.query.processInstances.findFirst({
-        where: { id: processInstanceId },
-        columns: { instanceData: true, processId: true },
-      }),
-      getCurrentProfileId(user.id),
-      Promise.all(
-        data.projects.map(({ proposalIds }) =>
-          assertProposalsConvertible({ processInstanceId, proposalIds }),
-        ),
+  const [instance, createdByProfileId, proposalsByProject] = await Promise.all([
+    db.query.processInstances.findFirst({
+      where: { id: processInstanceId },
+      columns: { instanceData: true, processId: true },
+    }),
+    getCurrentProfileId(user.id),
+    Promise.all(
+      data.projects.map(({ proposalIds }) =>
+        assertProposalsConvertible({ processInstanceId, proposalIds }),
       ),
-    ],
-  );
+    ),
+  ]);
 
   if (!instance) {
     throw new NotFoundError('Process instance', processInstanceId);

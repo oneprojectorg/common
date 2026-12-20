@@ -23,9 +23,9 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import { Item } from '@op/sense/Item';
-import { Progress } from '@op/sense/Progress';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { ProfileItem } from '@op/sense/ProfileItem';
+import { Progress } from '@op/sense/Progress';
 import { Skeleton } from '@op/sense/Skeleton';
 import {
   Table,
@@ -49,12 +49,12 @@ import { ProjectUpdateCadenceField } from '../CreateProjectWizard/ProjectUpdateC
 import { ProjectVisibilityField } from '../CreateProjectWizard/ProjectVisibilityField';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
+import type { ProposalProjectsMode } from './proposalProjectsAnalytics';
 import {
   type ProjectSourceProposal,
   type ProposalRow,
   getProposalRow,
 } from './proposalRows';
-import type { ProposalProjectsMode } from './proposalProjectsAnalytics';
 
 const HTTP_STATUS_FORBIDDEN = 403;
 const DEFAULT_CADENCE_MONTHS = 3;
@@ -150,20 +150,18 @@ function SetupContent({
 
   const createProjects = useMutation({
     mutationFn: async () => {
-      const { items } = await utils.client.projects.createFromProposals.mutate(
-        {
-          processInstanceId: instanceId,
-          projects: isCombined
-            ? [
-                {
-                  proposalIds: proposals.map(({ id }) => id),
-                  name: name.trim(),
-                  description: description.trim(),
-                },
-              ]
-            : proposals.map(({ id }) => ({ proposalIds: [id] })),
-        },
-      );
+      const { items } = await utils.client.projects.createFromProposals.mutate({
+        processInstanceId: instanceId,
+        projects: isCombined
+          ? [
+              {
+                proposalIds: proposals.map(({ id }) => id),
+                name: name.trim(),
+                description: description.trim(),
+              },
+            ]
+          : proposals.map(({ id }) => ({ proposalIds: [id] })),
+      });
 
       return items;
     },
@@ -276,9 +274,7 @@ function SetupContent({
       >
         <div className="text-start">
           <DialogTitle className="text-headline text-pretty">
-            {isCombined
-              ? t('combineTitle', { count })
-              : t('title', { count })}
+            {isCombined ? t('combineTitle', { count }) : t('title', { count })}
           </DialogTitle>
           <p className="mt-2 text-base text-pretty text-muted-foreground">
             {isCombined ? t('combineDescription') : t('description')}
@@ -322,7 +318,10 @@ function SetupContent({
           </div>
         ) : null}
 
-        <SetupGroup id="proposal-projects-proposals" title={t('proposalsTitle')}>
+        <SetupGroup
+          id="proposal-projects-proposals"
+          title={t('proposalsTitle')}
+        >
           <ProposalTable rows={rows} />
           {isCombined ? null : (
             <FieldDescription>

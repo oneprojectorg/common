@@ -8,12 +8,12 @@ import { LuCircleCheck } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { ProposalProjectsSetup } from './ProposalProjectsSetup';
-import type { ProjectSourceProposal } from './proposalRows';
 import {
   type ProposalProjectsMode,
   trackProposalProjectsAllSelected,
   trackProposalProjectsSetupOpened,
 } from './proposalProjectsAnalytics';
+import type { ProjectSourceProposal } from './proposalRows';
 
 /**
  * The bar fixed to the bottom of the results page: how many picked proposals
