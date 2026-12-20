@@ -27,7 +27,9 @@ export const handleProjectArchived = inngest.createFunction(
     });
 
     return result.notified
-      ? { message: `${result.inserted} project archive notification(s) recorded` }
+      ? {
+          message: `${result.inserted} project archive notification(s) recorded`,
+        }
       : { message: result.message };
   },
 );

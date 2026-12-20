@@ -164,9 +164,7 @@ describe.concurrent('handleProjectArchived', () => {
 
     await runArchived(event);
 
-    expect(await notificationsFor(follower.id, updateEvent.id)).toHaveLength(
-      1,
-    );
+    expect(await notificationsFor(follower.id, updateEvent.id)).toHaveLength(1);
     expect(await notificationsFor(follower.id, event.id)).toEqual([]);
   });
 
