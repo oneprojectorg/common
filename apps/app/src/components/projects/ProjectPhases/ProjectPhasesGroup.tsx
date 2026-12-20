@@ -66,7 +66,7 @@ const ProjectPhasesGroupContent = ({
           bdi: (chunks) => <bdi>{chunks}</bdi>,
         })}
       </p>
-      <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-lg border bg-background px-4 py-3">
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           {phases.map((phase) => (
             <li key={phase.id}>
@@ -81,6 +81,7 @@ const ProjectPhasesGroupContent = ({
           type="button"
           variant="ghost"
           size="sm"
+          className="-me-2 shrink-0 text-primary"
           onClick={() => setIsEditorOpen(true)}
         >
           {t('changeAction')}

@@ -209,6 +209,9 @@ const ProjectPhasesForm = ({
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // React bubbles a submit through the portal to the setup form around the
+    // dialog, which would create the project.
+    event.stopPropagation();
     if (updatePhases.isPending) {
       return;
     }
