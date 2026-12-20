@@ -169,7 +169,8 @@ describe('HomeNeedsAction', () => {
       screen.getByText(
         (_, element) =>
           element?.tagName === 'P' &&
-          element.textContent === 'Asked Tool Library to co-steward Shade Trees',
+          element.textContent ===
+            'Asked Tool Library to co-steward Shade Trees',
       ),
     ).toBeTruthy();
 
@@ -195,7 +196,9 @@ describe('HomeNeedsAction', () => {
     });
 
     expect(screen.queryByText('Parks Group')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Needs your action' })).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Needs your action' }),
+    ).toBeNull();
   });
 
   it('declines an ask and confirms it in the row', () => {

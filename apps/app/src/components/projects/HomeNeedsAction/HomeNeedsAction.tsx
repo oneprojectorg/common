@@ -129,9 +129,7 @@ const ProcessSetupRow = ({
           variant="image"
           className={cn('relative', getGradientForString(process.name))}
         >
-          {coverUrl ? (
-            <Image src={coverUrl} alt="" fill sizes="2rem" />
-          ) : null}
+          {coverUrl ? <Image src={coverUrl} alt="" fill sizes="2rem" /> : null}
         </ItemMedia>
       }
       actions={
@@ -174,7 +172,8 @@ const StewardshipAskRow = ({
 }) => {
   const t = useTranslations('projects.home');
   const tRoot = useTranslations();
-  const { acceptStewardships, removeStewards } = useStewardshipAnswerMutations();
+  const { acceptStewardships, removeStewards } =
+    useStewardshipAnswerMutations();
   const asker = ask.askedByProfile ?? ask.stewardProfile;
   const variables = {
     projectId: ask.project.id,
@@ -371,11 +370,7 @@ const useAnsweredAsks = () => {
 
   return {
     answeredAsks,
-    answerAsk: ({
-      ask,
-      tone,
-      position,
-    }: Omit<AnsweredAsk, 'isFresh'>) =>
+    answerAsk: ({ ask, tone, position }: Omit<AnsweredAsk, 'isFresh'>) =>
       setAnsweredAsks((current) => [
         ...current.filter((answered) => answered.ask.id !== ask.id),
         { ask, tone, position, isFresh: true },

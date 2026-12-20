@@ -91,10 +91,12 @@ describe.concurrent('projects.listProcessesWithUnconvertedProposals', () => {
       expect.objectContaining({ unconvertedProposalCount: 1 }),
     ]);
 
-    const { items: secondProjects } = await caller.projects.createFromProposals({
-      processInstanceId: instanceId,
-      projects: [{ proposalIds: [second.id], name: `From ${second.id}` }],
-    });
+    const { items: secondProjects } = await caller.projects.createFromProposals(
+      {
+        processInstanceId: instanceId,
+        projects: [{ proposalIds: [second.id], name: `From ${second.id}` }],
+      },
+    );
     secondProjects.forEach((project) => projects.trackProject(project));
 
     expect(await listOwn()).toEqual([]);

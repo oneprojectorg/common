@@ -68,7 +68,9 @@ export const listProcessesWithUnconvertedProposals = async ({
 }: ListProcessesWithUnconvertedProposalsInput & {
   user: AccessUser;
 }): Promise<Paginated<ProcessWithUnconvertedProposals>> => {
-  const decodedCursor = cursor ? decodeCursor<ProcessCursor>(cursor) : undefined;
+  const decodedCursor = cursor
+    ? decodeCursor<ProcessCursor>(cursor)
+    : undefined;
 
   const rows = await db
     .select({
@@ -85,7 +87,10 @@ export const listProcessesWithUnconvertedProposals = async ({
     .innerJoin(profiles, eq(profiles.id, processInstances.profileId))
     .innerJoin(
       decisionProcessResults,
-      eq(decisionProcessResults.id, latestSuccessfulResultId(processInstances.id)),
+      eq(
+        decisionProcessResults.id,
+        latestSuccessfulResultId(processInstances.id),
+      ),
     )
     .innerJoin(
       decisionProcessResultSelections,
@@ -210,7 +215,10 @@ const administersDecisionsOf = ({
                     sql`(${accessRolePermissionsOnAccessZones.permission} & ${permission.ADMIN}) <> 0`,
                     or(
                       isNull(accessRolePermissionsOnAccessZones.profileId),
-                      eq(accessRolePermissionsOnAccessZones.profileId, profileId),
+                      eq(
+                        accessRolePermissionsOnAccessZones.profileId,
+                        profileId,
+                      ),
                     ),
                   ),
                 ),

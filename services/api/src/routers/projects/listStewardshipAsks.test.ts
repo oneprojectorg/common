@@ -150,7 +150,11 @@ describe.concurrent('projects.listStewardshipAsks', () => {
       cursor: first.next,
     });
     expect(second).toEqual({
-      items: [expect.objectContaining({ project: expect.objectContaining({ id: older.id }) })],
+      items: [
+        expect.objectContaining({
+          project: expect.objectContaining({ id: older.id }),
+        }),
+      ],
       next: null,
     });
   });

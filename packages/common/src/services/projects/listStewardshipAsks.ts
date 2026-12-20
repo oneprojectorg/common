@@ -120,25 +120,26 @@ const getStewardshipAsks = async (
   });
 
   return new Map(
-    links.flatMap(({ id, createdAt, profile, stewardProfile, createdByProfile }) =>
-      profile.project
-        ? [
-            [
-              id,
-              {
+    links.flatMap(
+      ({ id, createdAt, profile, stewardProfile, createdByProfile }) =>
+        profile.project
+          ? [
+              [
                 id,
-                project: {
-                  id: profile.project.id,
-                  name: profile.name,
-                  slug: profile.slug,
+                {
+                  id,
+                  project: {
+                    id: profile.project.id,
+                    name: profile.name,
+                    slug: profile.slug,
+                  },
+                  stewardProfile,
+                  askedByProfile: createdByProfile,
+                  askedAt: createdAt,
                 },
-                stewardProfile,
-                askedByProfile: createdByProfile,
-                askedAt: createdAt,
-              },
-            ] as const,
-          ]
-        : [],
+              ] as const,
+            ]
+          : [],
     ),
   );
 };
