@@ -34,8 +34,9 @@ interface ProjectTrackPhase {
 }
 
 /**
- * The Status section of the project page: the status, when it was set, and
- * the track of phases. An archived project shows Archived, its reason, and a
+ * The Status section of the project page: the status, when it was set, the
+ * first sentence of the update that set it, and the track of phases. An
+ * archived project shows Archived, its reason, and a
  * track that stops on the phase it was in. A project on hold shows its phase
  * on hold, from the date of the hold. Cadence is not built yet.
  */
@@ -47,6 +48,7 @@ export const ProjectStatusCard = ({
   onHold,
   statusUpdatedAt,
   archive,
+  statusReason,
   createdAt,
   nextUpdate,
   canSetCadence,
@@ -65,6 +67,8 @@ export const ProjectStatusCard = ({
   statusUpdatedAt: string | null;
   /** Null while the project is not archived. */
   archive: ProjectWithAccess['archive'];
+  /** The first sentence of the update that set the status. Null for none. */
+  statusReason: string | null;
   /** When the project was created. Omit when it is not known. */
   createdAt?: string;
   /** The next-update line, for example "No set cadence". Omit for none. */
@@ -78,6 +82,7 @@ export const ProjectStatusCard = ({
     ? { id: 'archived', label: null, kind: 'archived' }
     : phase;
   const isOnHold = onHold && !archive;
+  const reason = archive ? archive.note : statusReason;
   const setAt =
     archive?.archivedAt ??
     (isOnHold ? statusUpdatedAt : phaseUpdatedAt) ??
@@ -124,9 +129,9 @@ export const ProjectStatusCard = ({
               </span>
             ) : null}
           </div>
-          {archive?.note ? (
+          {reason ? (
             <p className="text-base text-muted-foreground">
-              <bdi>{archive.note}</bdi>
+              <bdi>{reason}</bdi>
             </p>
           ) : null}
           <ol

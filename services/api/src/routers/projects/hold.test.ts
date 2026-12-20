@@ -78,6 +78,35 @@ describe.concurrent('put a project on hold and resume it', () => {
       statusUpdatedAt: result.statusUpdatedAt,
       phase: defaultProjectStatus('in_progress'),
       archive: null,
+      statusReason: 'Waiting for the permit.',
+    });
+  });
+
+  it('returns the first sentence of the update that set the status, and no reason for a status set without one', async (context) => {
+    const { project, caller } = await createStartedProject(context);
+
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      statusReason: null,
+    });
+
+    await postWithStatus({
+      caller,
+      project,
+      status: 'complete',
+      content: 'The garden opened today! Come and see it.',
+    });
+
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      statusReason: 'The garden opened today!',
+    });
+
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+    });
+
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      statusReason: null,
     });
   });
 
@@ -117,6 +146,7 @@ describe.concurrent('put a project on hold and resume it', () => {
       status: defaultProjectStatus('in_progress'),
       onHold: false,
       phase: defaultProjectStatus('in_progress'),
+      statusReason: 'The permit came.',
     });
   });
 

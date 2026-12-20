@@ -32,6 +32,7 @@ describe.concurrent('getProject', () => {
       phaseUpdatedAt: null,
       previousPhase: null,
       archive: null,
+      statusReason: null,
       answerableStewardProfileIds: [],
       updateAuthorProfileIds: [steward.profileId],
       process: null,

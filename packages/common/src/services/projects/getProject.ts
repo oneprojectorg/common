@@ -23,6 +23,7 @@ import {
   type ProjectArchive,
   getLatestProjectPhases,
   getProjectArchive,
+  getProjectStatusReason,
 } from './projectStatus';
 import {
   ARCHIVED_PROJECT_STATUS,
@@ -66,6 +67,8 @@ export const getProject = async ({
     phaseUpdatedAt: string | null;
     previousPhase: ProjectStatus | null;
     archive: ProjectArchive | null;
+    /** The first sentence of the update that set the status. Null when archived or set without an update. */
+    statusReason: string | null;
     answerableStewardProfileIds: string[];
     /** The accepted stewards the caller may post an update as, in the stewards' order. */
     updateAuthorProfileIds: string[];
@@ -84,6 +87,7 @@ export const getProject = async ({
     phases,
     { phase, phaseSetAt, previousPhase },
     archive,
+    statusReason,
     answerableStewardProfileIds,
     updateAuthorProfileIds,
     process,
@@ -95,6 +99,9 @@ export const getProject = async ({
     project.status.id === ARCHIVED_PROJECT_STATUS
       ? getProjectArchive({ profileId: project.profileId })
       : null,
+    project.status.id === ARCHIVED_PROJECT_STATUS
+      ? null
+      : getProjectStatusReason({ profileId: project.profileId }),
     getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
     getUpdateAuthorProfileIds({ user, profileId: project.profileId }),
     project.processInstanceId
@@ -115,6 +122,7 @@ export const getProject = async ({
       ? resolveProjectStatus({ phases, statusId: previousPhase })
       : null,
     archive,
+    statusReason,
     answerableStewardProfileIds,
     updateAuthorProfileIds: project.stewards
       .map(({ id }) => id)

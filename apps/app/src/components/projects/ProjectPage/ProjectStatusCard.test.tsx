@@ -13,9 +13,11 @@ vi.mock('../notBuiltYet', () => ({ useNotBuiltYet: () => vi.fn() }));
 const renderCard = ({
   onHold,
   archived = false,
+  statusReason = null,
 }: {
   onHold: boolean;
   archived?: boolean;
+  statusReason?: string | null;
 }) =>
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
@@ -35,6 +37,7 @@ const renderCard = ({
               }
             : null
         }
+        statusReason={statusReason}
         createdAt="2026-01-01T10:00:00.000Z"
         canSetCadence={false}
       />
@@ -75,5 +78,28 @@ describe('ProjectStatusCard', () => {
     expect(getStatusRow()).toContain('Archived');
     expect(getStatusRow()).not.toContain('On hold');
     expect(getCurrentStep()?.textContent).toContain('Archived here');
+  });
+
+  it('shows the first sentence of the update that set the status under it', () => {
+    renderCard({ onHold: true, statusReason: 'Waiting for the permit.' });
+
+    expect(screen.getByText('Waiting for the permit.')).toBeTruthy();
+  });
+
+  it('shows no reason line for a status set without an update', () => {
+    const { container } = renderCard({ onHold: false });
+
+    expect(container.querySelector('bdi')?.closest('p')).toBeFalsy();
+  });
+
+  it('shows the archive note instead of the reason of the phase', () => {
+    renderCard({
+      onHold: false,
+      archived: true,
+      statusReason: 'Work started.',
+    });
+
+    expect(screen.getByText('The site closed.')).toBeTruthy();
+    expect(screen.queryByText('Work started.')).toBeNull();
   });
 });

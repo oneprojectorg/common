@@ -149,6 +149,8 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   previousPhase: projectStatusSchema.nullable(),
   /** Null while the project is not archived. */
   archive: projectArchiveEncoder.nullable(),
+  /** The first sentence of the update that set the status, or the hold. Null when archived or set without an update. */
+  statusReason: z.string().nullable(),
   /** The pending stewardships the caller may accept or decline. */
   answerableStewardProfileIds: z.array(z.uuid()),
   /** The accepted stewards the caller may post an update as, in the stewards' order. */

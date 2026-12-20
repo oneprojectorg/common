@@ -121,6 +121,7 @@ describe.concurrent('archive and restore a project', () => {
         archivedBy: expect.objectContaining({ id: reason.profileId }),
         note: 'The site closed for good.',
       },
+      statusReason: null,
     });
   });
 
@@ -235,6 +236,7 @@ describe.concurrent('archive and restore a project', () => {
       status: defaultProjectStatus('complete'),
       phase: defaultProjectStatus('complete'),
       archive: null,
+      statusReason: null,
     });
     expect((await statusesOf(project.profileId)).at(-1)).toEqual({
       status: 'complete',

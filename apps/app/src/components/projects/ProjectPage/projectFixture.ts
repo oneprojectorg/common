@@ -49,6 +49,7 @@ export const editableProject: ProjectWithAccess = {
   phaseUpdatedAt: null,
   previousPhase: null,
   archive: null,
+  statusReason: null,
   answerableStewardProfileIds: [],
   updateAuthorProfileIds: ['00000000-0000-4000-8000-000000000003'],
   process: null,

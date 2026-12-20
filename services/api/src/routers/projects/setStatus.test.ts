@@ -91,6 +91,7 @@ describe.concurrent('projects.setStatus', () => {
       phase: defaultProjectStatus('not_started'),
       previousPhase: null,
       archive: null,
+      statusReason: null,
     });
     expect(items).toEqual([
       expect.objectContaining({

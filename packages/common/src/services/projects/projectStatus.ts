@@ -24,6 +24,7 @@ import {
   type ProjectStatus,
   projectStatusSchema,
 } from './schemas';
+import { getFirstSentence } from './utils';
 
 /** The reserved statuses that are not a phase. */
 const NOT_PHASE_STATUSES = [ARCHIVED_PROJECT_STATUS, ON_HOLD_PROJECT_STATUS];
@@ -277,4 +278,23 @@ export const getProjectArchive = async ({
     archivedBy: row.createdByProfile,
     note: row.post?.content ?? null,
   };
+};
+
+/**
+ * The first sentence of the update that set the project's latest status, or
+ * the hold. Null when that status was set without an update.
+ */
+export const getProjectStatusReason = async ({
+  profileId,
+}: {
+  profileId: string;
+}): Promise<string | null> => {
+  const row = await db.query.profileStatusUpdates.findFirst({
+    where: { profileId },
+    orderBy: { createdAt: 'desc', id: 'desc' },
+    columns: { id: true },
+    with: { post: { columns: { content: true } } },
+  });
+
+  return row?.post ? getFirstSentence(row.post.content) : null;
 };

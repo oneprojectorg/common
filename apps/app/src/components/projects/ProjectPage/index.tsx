@@ -186,6 +186,7 @@ const ProjectOverview = ({
           onHold={project.onHold}
           statusUpdatedAt={project.statusUpdatedAt}
           archive={project.archive}
+          statusReason={project.statusReason}
           createdAt={createdAt}
           nextUpdate={canUpdate ? t('noSetCadence') : undefined}
           canSetCadence={canUpdate}
