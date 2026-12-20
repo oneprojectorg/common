@@ -1,31 +1,10 @@
+import { and, count, db, desc, eq, sql } from '@op/db/client';
 import {
-  type AnyColumn,
-  type SQL,
-  and,
-  count,
-  db,
-  desc,
-  eq,
-  exists,
-  isNull,
-  notExists,
-  or,
-  sql,
-} from '@op/db/client';
-import {
-  accessRolePermissionsOnAccessZones,
-  accessZones,
   decisionProcessResultSelections,
   decisionProcessResults,
   processInstances,
-  profileUserPermissionsOnAccessZones,
-  profileUserToAccessRoles,
-  profileUsers,
   profiles,
-  projectProposals,
 } from '@op/db/schema';
-import { permission } from 'access-zones';
-import { alias } from 'drizzle-orm/pg-core';
 
 import {
   type Paginated,
@@ -34,9 +13,12 @@ import {
   getCursorCondition,
 } from '../../utils';
 import type { AccessUser } from '../access';
-import { notSuperseded } from '../decision/proposalSupersession';
-import { canCreateProjectsFromProposals } from './projectProposalAccess';
 import type { ListProcessesWithUnconvertedProposalsInput } from './schemas';
+import {
+  filterByProposalProjectAccess,
+  isUnconvertedSelection,
+  latestSuccessfulResultId,
+} from './unconvertedProposals';
 
 type ProcessWithUnconvertedProposals = {
   processInstanceId: string;
@@ -51,8 +33,6 @@ type ProcessWithUnconvertedProposals = {
 };
 
 type ProcessCursor = { value: string; id: string };
-
-const latestResults = alias(decisionProcessResults, 'latest_results');
 
 /**
  * The processes in which the caller may make projects from proposals, and
@@ -101,21 +81,11 @@ export const listProcessesWithUnconvertedProposals = async ({
     )
     .where(
       and(
-        administersDecisionsOf({ user, profileId: processInstances.profileId }),
-        notExists(
-          db
-            .select({ id: projectProposals.id })
-            .from(projectProposals)
-            .where(
-              eq(
-                projectProposals.proposalId,
-                decisionProcessResultSelections.proposalId,
-              ),
-            ),
-        ),
-        notSuperseded({
+        isUnconvertedSelection({
+          user,
           proposalId: decisionProcessResultSelections.proposalId,
           processInstanceId: processInstances.id,
+          processProfileId: processInstances.profileId,
         }),
         getCursorCondition({
           column: decisionProcessResults.executedAt,
@@ -135,11 +105,6 @@ export const listProcessesWithUnconvertedProposals = async ({
     .limit(limit + 1);
 
   const page = rows.slice(0, limit);
-  const canCreate = await Promise.all(
-    page.map(({ processInstanceId }) =>
-      canCreateProjectsFromProposals({ user, processInstanceId }),
-    ),
-  );
   const lastRow = page.at(-1);
   const next =
     rows.length > limit && lastRow?.selectedAt
@@ -150,102 +115,7 @@ export const listProcessesWithUnconvertedProposals = async ({
       : null;
 
   return {
-    items: page.filter((_, index) => canCreate[index]),
+    items: await filterByProposalProjectAccess({ user, rows: page }),
     next,
   };
 };
-
-/** The id of the process's latest successful selection, in SQL. */
-const latestSuccessfulResultId = (processInstanceId: AnyColumn): SQL =>
-  sql`(${db
-    .select({ id: latestResults.id })
-    .from(latestResults)
-    .where(
-      and(
-        eq(latestResults.processInstanceId, processInstanceId),
-        eq(latestResults.success, true),
-      ),
-    )
-    .orderBy(desc(latestResults.executedAt))
-    .limit(1)})`;
-
-/**
- * Whether the caller holds the decisions Admin bit on the profile, through a
- * role or a direct grant. Wider than the access check, which also applies a
- * profile's narrower role rows, so the create rule still decides.
- */
-const administersDecisionsOf = ({
-  user,
-  profileId,
-}: {
-  user: AccessUser;
-  profileId: AnyColumn;
-}): SQL =>
-  exists(
-    db
-      .select({ id: profileUsers.id })
-      .from(profileUsers)
-      .where(
-        and(
-          eq(profileUsers.profileId, profileId),
-          eq(profileUsers.authUserId, user.id),
-          or(
-            exists(
-              db
-                .select({ id: profileUserToAccessRoles.accessRoleId })
-                .from(profileUserToAccessRoles)
-                .innerJoin(
-                  accessRolePermissionsOnAccessZones,
-                  eq(
-                    accessRolePermissionsOnAccessZones.accessRoleId,
-                    profileUserToAccessRoles.accessRoleId,
-                  ),
-                )
-                .innerJoin(
-                  accessZones,
-                  eq(
-                    accessZones.id,
-                    accessRolePermissionsOnAccessZones.accessZoneId,
-                  ),
-                )
-                .where(
-                  and(
-                    eq(profileUserToAccessRoles.profileUserId, profileUsers.id),
-                    eq(accessZones.name, 'decisions'),
-                    sql`(${accessRolePermissionsOnAccessZones.permission} & ${permission.ADMIN}) <> 0`,
-                    or(
-                      isNull(accessRolePermissionsOnAccessZones.profileId),
-                      eq(
-                        accessRolePermissionsOnAccessZones.profileId,
-                        profileId,
-                      ),
-                    ),
-                  ),
-                ),
-            ),
-            exists(
-              db
-                .select({ id: profileUserPermissionsOnAccessZones.id })
-                .from(profileUserPermissionsOnAccessZones)
-                .innerJoin(
-                  accessZones,
-                  eq(
-                    accessZones.id,
-                    profileUserPermissionsOnAccessZones.accessZoneId,
-                  ),
-                )
-                .where(
-                  and(
-                    eq(
-                      profileUserPermissionsOnAccessZones.profileUserId,
-                      profileUsers.id,
-                    ),
-                    eq(accessZones.name, 'decisions'),
-                    sql`(${profileUserPermissionsOnAccessZones.permission} & ${permission.ADMIN}) <> 0`,
-                  ),
-                ),
-            ),
-          ),
-        ),
-      ),
-  );

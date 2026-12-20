@@ -353,6 +353,21 @@ export type ListProcessesWithUnconvertedProposalsInput = z.infer<
   typeof listProcessesWithUnconvertedProposalsInputSchema
 >;
 
+/**
+ * The selected proposals the caller may make a project from and that are not
+ * a project yet, across processes, newest selection first.
+ */
+export const listUnconvertedProposalsInputSchema = paginationInput('md').extend(
+  {
+    /** Words to find in the proposal's title or its submitter's name. Omit for all. */
+    query: z.string().trim().max(PROJECT_NAME_MAX_LENGTH).optional(),
+  },
+);
+
+export type ListUnconvertedProposalsInput = z.infer<
+  typeof listUnconvertedProposalsInputSchema
+>;
+
 /** The steward profiles of the projects that match the filters, A to Z. */
 export const listProjectStewardsInputSchema = paginationInput('lg').extend(
   projectFiltersSchema.shape,

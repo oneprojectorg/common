@@ -16,6 +16,7 @@ import { listProcessesWithUnconvertedProposalsRouter } from './listProcessesWith
 import { listProjectStatusUpdatesRouter } from './listStatusUpdates';
 import { listProjectStewardsRouter } from './listStewards';
 import { listStewardshipAsksRouter } from './listStewardshipAsks';
+import { listUnconvertedProposalsRouter } from './listUnconvertedProposals';
 import { removeProjectStewardsRouter } from './removeStewards';
 import { restoreProjectRouter } from './restore';
 import { setProjectStatusRouter } from './setStatus';
@@ -32,6 +33,7 @@ export const projectsRouter = mergeRouters(
   listProjectStewardsRouter,
   listStewardshipAsksRouter,
   listProcessesWithUnconvertedProposalsRouter,
+  listUnconvertedProposalsRouter,
   getProjectStatusCountsRouter,
   updateProjectRouter,
   deleteProjectRouter,

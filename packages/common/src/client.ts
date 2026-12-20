@@ -452,6 +452,7 @@ export {
   getProjectStatusCountsInputSchema,
   isProjectStatusKind,
   listProcessesWithUnconvertedProposalsInputSchema,
+  listUnconvertedProposalsInputSchema,
   listProjectFollowersInputSchema,
   listProjectHistoryInputSchema,
   listProjectStatusUpdatesInputSchema,

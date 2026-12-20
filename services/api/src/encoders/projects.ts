@@ -355,3 +355,27 @@ export const processesWithUnconvertedProposalsEncoder = paginated(
 export type ProcessWithUnconvertedProposals = z.infer<
   typeof processesWithUnconvertedProposalsEncoder
 >['items'][number];
+
+/** One page of the selected proposals that the caller may make a project from. */
+export const unconvertedProposalsEncoder = paginated(
+  z.object({
+    proposalId: z.uuid(),
+    proposalProfileId: z.uuid(),
+    title: z.string(),
+    processInstanceId: z.uuid(),
+    processName: z.string(),
+    submittedBy: z
+      .object({
+        id: z.uuid(),
+        name: z.string(),
+        avatarImageName: z.string().nullable(),
+      })
+      .nullable(),
+    voteCount: z.number().int().nullable(),
+    selectedAt: z.string().nullable(),
+  }),
+);
+
+export type UnconvertedProposal = z.infer<
+  typeof unconvertedProposalsEncoder
+>['items'][number];

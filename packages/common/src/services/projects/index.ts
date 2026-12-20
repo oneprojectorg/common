@@ -11,6 +11,7 @@ export { listProjectFollowers } from './listProjectFollowers';
 export { listProjectHistory } from './listProjectHistory';
 export { listProcessesWithUnconvertedProposals } from './listProcessesWithUnconvertedProposals';
 export { listProjects } from './listProjects';
+export { listUnconvertedProposals } from './listUnconvertedProposals';
 export { listProjectsByProposals } from './listProjectsByProposals';
 export { listProjectStatusUpdates } from './listProjectStatusUpdates';
 export { listProjectStewards } from './listProjectStewards';
