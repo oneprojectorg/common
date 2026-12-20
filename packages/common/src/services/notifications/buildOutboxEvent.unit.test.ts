@@ -68,6 +68,25 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it.each([
+    Events.projectStewardAccepted.name,
+    Events.projectStewardDeclined.name,
+  ])('builds a typed Inngest event from a %s row', (eventName) => {
+    const id = randomUUID();
+    const payload = {
+      stewardLinkId: randomUUID(),
+      projectProfileId: randomUUID(),
+      stewardProfileId: randomUUID(),
+      actorAuthUserId: randomUUID(),
+    };
+
+    expect(buildOutboxEvent({ id, eventName, payload })).toEqual({
+      id,
+      name: eventName,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

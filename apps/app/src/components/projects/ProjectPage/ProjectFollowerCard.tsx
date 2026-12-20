@@ -1,7 +1,7 @@
 import { useCanLinkToProfile } from '@/hooks/useCanLinkToProfile';
 import { getPublicUrl } from '@/utils';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
-import { EntityType } from '@op/api/encoders';
+import { EntityType, type ProjectFollower } from '@op/api/encoders';
 import { Badge } from '@op/sense/Badge';
 import {
   Item,
@@ -13,16 +13,6 @@ import {
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 
 import { Link, useTranslations } from '@/lib/i18n';
-
-/** A profile that follows a project, as `profile.getRelationships` returns it. */
-interface ProjectFollower {
-  id: string;
-  name: string;
-  slug: string;
-  bio: string | null;
-  type: string;
-  avatarImage: { name: string | null } | null;
-}
 
 /** One follower: avatar, name and one line about them, linked to their page. */
 export const ProjectFollowerCard = ({

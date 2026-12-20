@@ -6,7 +6,9 @@ import {
   getNotificationView,
   getPostPath,
   getProposalPath,
+  PROJECT_STEWARD_ACCEPTED,
   PROJECT_STEWARD_ASKED,
+  PROJECT_STEWARD_DECLINED,
   PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
@@ -180,4 +182,25 @@ describe('project update notification view', () => {
       href: '/projects/shade-trees',
     });
   });
+
+  it('keys the steward answer views on the event names the pipeline records', () => {
+    expect(PROJECT_STEWARD_ACCEPTED).toBe(Events.projectStewardAccepted.name);
+    expect(PROJECT_STEWARD_DECLINED).toBe(Events.projectStewardDeclined.name);
+  });
+
+  it.each([PROJECT_STEWARD_ACCEPTED, PROJECT_STEWARD_DECLINED])(
+    'reads a %s snapshot and links to the project page',
+    (verb) => {
+      const answerSnapshot = {
+        organizationName: 'Tool Library',
+        projectName: 'Shade trees',
+        projectSlug: 'shade-trees',
+      };
+
+      expect(getNotificationView(verb)?.read(answerSnapshot)).toEqual({
+        snapshot: answerSnapshot,
+        href: '/projects/shade-trees',
+      });
+    },
+  );
 });

@@ -449,6 +449,7 @@ export {
   getProjectInputSchema,
   getProjectPhasesInputSchema,
   isProjectStatusKind,
+  listProjectFollowersInputSchema,
   listProjectHistoryInputSchema,
   listProjectStatusUpdatesInputSchema,
   listProjectsByProposalsInputSchema,

@@ -117,6 +117,8 @@
     "postCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay qoraalkaaga",
     "projectUpdateSummary": "<name>{authorName}</name> ayaa cusbooneysiin ku dhajiyay <title>{projectName}</title>",
     "projectStewardAskedSummary": "<name>{askerName}</name> ayaa ka codsaday <name>{organizationName}</name> inay wada-maamusho <title>{projectName}</title>",
+    "projectStewardAcceptedSummary": "<name>{organizationName}</name> waxay ku biirtay <title>{projectName}</title> maamule ahaan",
+    "projectStewardDeclinedSummary": "<name>{organizationName}</name> way diiday inay wada-maamusho <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },
@@ -2840,6 +2842,8 @@
       "followersTab": "Raacayaal",
       "followersNote": "Raacayaashu waxay helaan cusboonaysiin kasta.",
       "followersEmpty": "Weli ma jiraan kuwo raacaya",
+      "followersLoadMoreError": "Kuwo dheeraad ah oo raacaya ma soo dhicin.",
+      "followersLoadedCount": "{count, plural, one {# raace ayaa la muujiyay} other {# raacayaal ayaa la muujiyay}}",
       "updatesHeading": "Cusboonaysiinno",
       "statusHeading": "Xaalad",
       "setCadenceAction": "Deji inta jeer",

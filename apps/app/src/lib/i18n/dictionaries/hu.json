@@ -117,6 +117,8 @@
     "postCommentSummary": "<name>{commenterName}</name> hozzászólt a bejegyzéséhez",
     "projectUpdateSummary": "<name>{authorName}</name> frissítést tett közzé ebben: <title>{projectName}</title>",
     "projectStewardAskedSummary": "<name>{askerName}</name> felkérte a(z) <name>{organizationName}</name> szervezetet, hogy társgondnoka legyen ennek: <title>{projectName}</title>",
+    "projectStewardAcceptedSummary": "<name>{organizationName}</name> gondozóként csatlakozott ehhez: <title>{projectName}</title>",
+    "projectStewardDeclinedSummary": "<name>{organizationName}</name> nem vállalta, hogy társgondnoka legyen ennek: <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },
@@ -2840,6 +2842,8 @@
       "followersTab": "Követők",
       "followersNote": "A követők minden frissítést megkapnak.",
       "followersEmpty": "Még nincsenek követők",
+      "followersLoadMoreError": "A további követők nem töltődtek be.",
+      "followersLoadedCount": "{count, plural, one {# követő látható} other {# követő látható}}",
       "updatesHeading": "Frissítések",
       "statusHeading": "Állapot",
       "setCadenceAction": "Gyakoriság beállítása",

@@ -84,7 +84,7 @@ export const ProjectHeroSection = ({
       key: 'followers',
       node: (
         <ProjectFollowerCount
-          profileId={project.profileId}
+          projectId={project.id}
           hasCover={hasCover}
           onSelect={onFollowersSelect}
         />

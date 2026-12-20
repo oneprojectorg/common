@@ -1,9 +1,12 @@
 import {
   COMMENT_POSTED,
+  PROJECT_STEWARD_ACCEPTED,
   PROJECT_STEWARD_ASKED,
+  PROJECT_STEWARD_DECLINED,
   PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
   postCommentSnapshotSchema,
+  projectStewardAnswerSnapshotSchema,
   projectStewardAskedSnapshotSchema,
   projectUpdateSnapshotSchema,
   proposalCommentSnapshotSchema,
@@ -52,6 +55,16 @@ export const notificationEncoder = z.discriminatedUnion('verb', [
     ...notificationBase,
     verb: z.literal(PROJECT_STEWARD_ASKED),
     snapshot: projectStewardAskedSnapshotSchema,
+  }),
+  z.object({
+    ...notificationBase,
+    verb: z.literal(PROJECT_STEWARD_ACCEPTED),
+    snapshot: projectStewardAnswerSnapshotSchema,
+  }),
+  z.object({
+    ...notificationBase,
+    verb: z.literal(PROJECT_STEWARD_DECLINED),
+    snapshot: projectStewardAnswerSnapshotSchema,
   }),
 ]);
 

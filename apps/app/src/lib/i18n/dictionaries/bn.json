@@ -117,6 +117,8 @@
     "postCommentSummary": "<name>{commenterName}</name> আপনার পোস্টে মন্তব্য করেছেন",
     "projectUpdateSummary": "<name>{authorName}</name> <title>{projectName}</title>-এ একটি আপডেট পোস্ট করেছেন",
     "projectStewardAskedSummary": "<name>{askerName}</name> <name>{organizationName}</name>-কে <title>{projectName}</title>-এর সহ-তত্ত্বাবধায়ক হতে বলেছেন",
+    "projectStewardAcceptedSummary": "<name>{organizationName}</name> <title>{projectName}</title>-এ তত্ত্বাবধায়ক হিসেবে যোগ দিয়েছে",
+    "projectStewardDeclinedSummary": "<name>{organizationName}</name> <title>{projectName}</title>-এর সহ-তত্ত্বাবধায়ক হতে অস্বীকার করেছে",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },
@@ -2840,6 +2842,8 @@
       "followersTab": "অনুসরণকারী",
       "followersNote": "অনুসরণকারীরা প্রতিটি আপডেট পান।",
       "followersEmpty": "এখনও কোনো অনুসারী নেই",
+      "followersLoadMoreError": "আরও অনুসরণকারী লোড হয়নি।",
+      "followersLoadedCount": "{count, plural, one {#জন অনুসরণকারী দেখানো হচ্ছে} other {#জন অনুসরণকারী দেখানো হচ্ছে}}",
       "updatesHeading": "আপডেট",
       "statusHeading": "অবস্থা",
       "setCadenceAction": "সময়সূচি ঠিক করুন",

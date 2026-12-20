@@ -6,6 +6,7 @@ import {
   paginated,
   projectPhaseStatusSchema,
   projectStatusSchema,
+  total,
 } from '@op/common/client';
 import { z } from 'zod';
 
@@ -214,6 +215,22 @@ export const projectHistoryEncoder = paginated(
 
 export type ProjectHistoryEvent = z.infer<
   typeof projectHistoryEncoder
+>['items'][number];
+
+/** One page of the people and organizations that follow a project, with their total. */
+export const projectFollowersEncoder = paginated(
+  baseProfileEncoder.pick({
+    id: true,
+    name: true,
+    slug: true,
+    type: true,
+    bio: true,
+    avatarImage: true,
+  }),
+).extend({ total });
+
+export type ProjectFollower = z.infer<
+  typeof projectFollowersEncoder
 >['items'][number];
 
 /** The projects that proposals of one process are in, several per proposal, newest first. */

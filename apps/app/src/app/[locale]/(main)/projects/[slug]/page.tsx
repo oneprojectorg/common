@@ -12,7 +12,10 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 
 import { ProjectPage } from '@/components/projects/ProjectPage';
-import { getProjectHistoryInput } from '@/components/projects/ProjectPage/projectPageSections';
+import {
+  getProjectFollowersInput,
+  getProjectHistoryInput,
+} from '@/components/projects/ProjectPage/projectPageSections';
 import { assertProjectsEnabled } from '@/components/projects/assertProjectsEnabled';
 
 // cache() lets generateMetadata and the page share one read per request. The
@@ -60,10 +63,9 @@ const ProjectRoute = async ({
   // client renders the counts, the follow state and the history with no request.
   const currentProfileId = user?.currentProfile?.id;
   await Promise.all([
-    utils.profile.getRelationships.fetch({
-      targetProfileId: project.profileId,
-      types: [ProfileRelationshipType.FOLLOWING],
-    }),
+    utils.projects.listFollowers.prefetchInfinite(
+      getProjectFollowersInput(project.id),
+    ),
     currentProfileId && !project.access.update
       ? utils.profile.getRelationships.fetch({
           sourceProfileId: currentProfileId,

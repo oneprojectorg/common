@@ -117,7 +117,7 @@ const ProjectPageSuspense = ({
               </TabsTrigger>
               <TabsTrigger value={'followers' satisfies ProjectTab}>
                 {t('followersTab')}
-                <ProjectFollowerCountBadge profileId={project.profileId} />
+                <ProjectFollowerCountBadge projectId={project.id} />
               </TabsTrigger>
             </TabsList>
           </div>
@@ -132,10 +132,7 @@ const ProjectPageSuspense = ({
             />
           </TabsContent>
           <TabsContent value={'followers' satisfies ProjectTab}>
-            <ProjectFollowersList
-              projectId={project.id}
-              profileId={project.profileId}
-            />
+            <ProjectFollowersList projectId={project.id} />
           </TabsContent>
         </ProjectColumn>
       </Tabs>

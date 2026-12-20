@@ -3,7 +3,10 @@ import { EntityType } from '@op/db/schema';
 import { Events } from '@op/events';
 import { z } from 'zod';
 
-import { listOrganizationProfileRecipients } from '../email/recipients';
+import {
+  type EmailRecipient,
+  listOrganizationProfileRecipients,
+} from '../email/recipients';
 import { liveStewardLinkFilter } from '../projects/stewardLinks';
 import { defineVerb } from './verbs/types';
 import type { ProjectStewardAskedSnapshot } from './views';
@@ -65,6 +68,19 @@ export const getProjectStewardAskedContext = async ({
   };
 };
 
+/** The Admins of the asked organization, without the person who asked. */
+export const listProjectStewardAskRecipients = async ({
+  stewardProfileId,
+  actorAuthUserId,
+}: {
+  stewardProfileId: string;
+  actorAuthUserId: string;
+}): Promise<Array<EmailRecipient>> => {
+  const admins = await listOrganizationProfileRecipients(stewardProfileId);
+
+  return admins.filter(({ authUserId }) => authUserId !== actorAuthUserId);
+};
+
 export const projectStewardAskedVerb = defineVerb({
   verb: Events.projectStewardAsked.name,
   load: getProjectStewardAskedContext,
@@ -86,15 +102,16 @@ export const projectStewardAskedVerb = defineVerb({
     _context,
     { stewardProfileId, actorAuthUserId },
   ) => {
-    const admins = await listOrganizationProfileRecipients(stewardProfileId);
+    const admins = await listProjectStewardAskRecipients({
+      stewardProfileId,
+      actorAuthUserId,
+    });
 
-    return admins
-      .filter(({ authUserId }) => authUserId !== actorAuthUserId)
-      .map(({ authUserId }) => ({
-        authUserId,
-        category: 'relationshipRequests' as const,
-        actionRequired: true,
-      }));
+    return admins.map(({ authUserId }) => ({
+      authUserId,
+      category: 'relationshipRequests' as const,
+      actionRequired: true,
+    }));
   },
   messages: {
     gone: 'Steward ask is answered or gone; nothing recorded',

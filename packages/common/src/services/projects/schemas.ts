@@ -385,3 +385,11 @@ export const listProjectHistoryInputSchema = paginationInput('sm').extend({
 export type ListProjectHistoryInput = z.infer<
   typeof listProjectHistoryInputSchema
 >;
+
+export const listProjectFollowersInputSchema = paginationInput('md').extend({
+  projectId: z.uuid(),
+});
+
+export type ListProjectFollowersInput = z.infer<
+  typeof listProjectFollowersInputSchema
+>;

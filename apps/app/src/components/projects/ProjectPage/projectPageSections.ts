@@ -79,6 +79,12 @@ export const isFromScratch = ({
 }: Pick<ProjectWithAccess, 'processInstanceId'>): boolean =>
   processInstanceId === null;
 
+/** The input of the followers' first page. The server prefetches it. */
+export const getProjectFollowersInput = (projectId: string) => ({
+  projectId,
+  limit: PAGE_LIMIT.md,
+});
+
 /** The input of the History card's first page. The server prefetches it. */
 export const getProjectHistoryInput = (projectId: string) => ({
   projectId,

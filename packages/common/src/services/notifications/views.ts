@@ -7,6 +7,8 @@ export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
 export const COMMENT_POSTED = 'comment/posted';
 export const PROJECT_UPDATE_POSTED = 'projectUpdate/posted';
 export const PROJECT_STEWARD_ASKED = 'projectSteward/asked';
+export const PROJECT_STEWARD_ACCEPTED = 'projectSteward/accepted';
+export const PROJECT_STEWARD_DECLINED = 'projectSteward/declined';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -80,6 +82,17 @@ export type ProjectStewardAskedSnapshot = z.infer<
   typeof projectStewardAskedSnapshotSchema
 >;
 
+/** An asked organization's answer: it accepted or declined. */
+export const projectStewardAnswerSnapshotSchema = z.object({
+  organizationName: z.string(),
+  projectName: z.string(),
+  projectSlug: z.string(),
+});
+
+export type ProjectStewardAnswerSnapshot = z.infer<
+  typeof projectStewardAnswerSnapshotSchema
+>;
+
 export interface NotificationView {
   read: (
     snapshot: unknown,
@@ -126,6 +139,14 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [PROJECT_STEWARD_ASKED]: defineView(
     projectStewardAskedSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_STEWARD_ACCEPTED]: defineView(
+    projectStewardAnswerSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_STEWARD_DECLINED]: defineView(
+    projectStewardAnswerSnapshotSchema,
     ({ projectSlug }) => getProjectPath({ projectSlug }),
   ),
 };

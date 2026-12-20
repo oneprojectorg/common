@@ -6,6 +6,7 @@ export { deleteProject } from './deleteProject';
 export { getProcessProjectPhases } from './getProcessProjectPhases';
 export { getProject } from './getProject';
 export { getProjectProposalPrefill } from './getProjectProposalPrefill';
+export { listProjectFollowers } from './listProjectFollowers';
 export { listProjectHistory } from './listProjectHistory';
 export { listProjects } from './listProjects';
 export { listProjectsByProposals } from './listProjectsByProposals';

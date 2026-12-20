@@ -92,6 +92,7 @@ const ProjectFollowButtonSuspense = ({
   const refreshFollowers = () =>
     Promise.all([
       utils.profile.getRelationships.invalidate(),
+      utils.projects.listFollowers.invalidate({ projectId: project.id }),
       utils.projects.list.invalidate({ followedByCaller: true }),
     ]);
 

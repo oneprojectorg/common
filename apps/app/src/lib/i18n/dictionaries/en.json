@@ -117,6 +117,8 @@
     "postCommentSummary": "<name>{commenterName}</name> commented on your post",
     "projectUpdateSummary": "<name>{authorName}</name> posted an update in <title>{projectName}</title>",
     "projectStewardAskedSummary": "<name>{askerName}</name> asked <name>{organizationName}</name> to co-steward <title>{projectName}</title>",
+    "projectStewardAcceptedSummary": "<name>{organizationName}</name> joined <title>{projectName}</title> as a steward",
+    "projectStewardDeclinedSummary": "<name>{organizationName}</name> declined to co-steward <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} unread"
   },
@@ -2840,6 +2842,8 @@
       "followersTab": "Followers",
       "followersNote": "Followers get each update.",
       "followersEmpty": "No followers yet",
+      "followersLoadMoreError": "More followers did not load.",
+      "followersLoadedCount": "{count, plural, one {# follower shown} other {# followers shown}}",
       "updatesHeading": "Updates",
       "statusHeading": "Status",
       "setCadenceAction": "Set cadence",

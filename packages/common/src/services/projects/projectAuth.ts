@@ -113,22 +113,6 @@ export const STEWARDSHIP_PERMISSIONS = {
   profile: permission.CREATE,
 } satisfies AccessZonePermissionInput;
 
-/** Whether the caller may accept, decline or leave a stewardship for the organization. */
-export const canActForStewardOrganization = async ({
-  user,
-  organizationId,
-}: {
-  user: AccessUser;
-  organizationId: string;
-}): Promise<boolean> => {
-  const organizationUser = await getOrgAccessUser({ user, organizationId });
-
-  return (
-    organizationUser !== undefined &&
-    checkPermission(STEWARDSHIP_PERMISSIONS, organizationUser.roles)
-  );
-};
-
 /** The profile ids of the organizations the caller may act for as a steward. */
 export const getActingForStewardProfileIds = ({
   user,

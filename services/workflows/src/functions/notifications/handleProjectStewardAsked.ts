@@ -1,10 +1,10 @@
-import { projectStewardAskedVerb } from '@op/common';
+import { getStoredTraceCarrier, projectStewardAskedVerb } from '@op/common';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
 import { runVerbPipeline } from './runVerbPipeline';
 
-const { projectStewardAsked } = Events;
+const { projectStewardAsked, projectStewardAskNotified } = Events;
 
 export const handleProjectStewardAsked = inngest.createFunction(
   { id: 'handleProjectStewardAsked' },
@@ -36,8 +36,20 @@ export const handleProjectStewardAsked = inngest.createFunction(
       return { message: result.message };
     }
 
+    const traceCarrier = getStoredTraceCarrier(event.data);
+    await step.sendEvent('request-email', {
+      name: projectStewardAskNotified.name,
+      data: {
+        projectProfileId: payload.projectProfileId,
+        stewardProfileId: payload.stewardProfileId,
+        actorAuthUserId: payload.actorAuthUserId,
+        askEventId: idempotencyKey,
+        ...(traceCarrier ? { _trace: traceCarrier } : {}),
+      },
+    });
+
     return {
-      message: `${result.inserted} steward ask notification(s) recorded`,
+      message: `${result.inserted} steward ask notification(s) recorded; email requested`,
     };
   },
 );

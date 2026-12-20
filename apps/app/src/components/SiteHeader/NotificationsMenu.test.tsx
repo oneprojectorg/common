@@ -218,6 +218,47 @@ describe('NotificationsMenu', () => {
     expect(link.textContent).toContain('We planted ten trees');
   });
 
+  it.each([
+    {
+      verb: 'projectSteward/accepted',
+      summary: /Tool Library joined Shade trees as a steward/,
+    },
+    {
+      verb: 'projectSteward/declined',
+      summary: /Tool Library declined to co-steward Shade trees/,
+    },
+  ])(
+    'renders a $verb row that links to the project',
+    async ({ verb, summary }) => {
+      listQuery.mockReturnValue([
+        {
+          items: [
+            {
+              ...readNotification(1),
+              category: 'relationshipRequests',
+              verb,
+              href: '/projects/shade-trees',
+              snapshot: {
+                organizationName: 'Tool Library',
+                projectName: 'Shade trees',
+                projectSlug: 'shade-trees',
+              },
+            },
+          ],
+        },
+      ]);
+      unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+      renderMenu();
+      fireEvent.click(
+        screen.getByRole('button', { name: en.notifications.openLabel }),
+      );
+
+      const link = await screen.findByRole('link', { name: summary });
+      expect(link.getAttribute('href')).toBe('/projects/shade-trees');
+    },
+  );
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },

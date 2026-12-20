@@ -13,9 +13,10 @@ import { handleProjectStewardAsked } from './handleProjectStewardAsked';
 type OnTestFinished = (fn: () => void | Promise<void>) => void;
 
 const run = (event: Awaited<ReturnType<typeof listAskedEvents>>[number]) =>
-  new InngestTestEngine({ function: handleProjectStewardAsked }).execute({
-    events: [event],
-  });
+  new InngestTestEngine({
+    function: handleProjectStewardAsked,
+    steps: [{ id: 'request-email', handler: () => ({ ids: [] }) }],
+  }).execute({ events: [event] });
 
 /** A project whose steward Admin asks one other organization to co-steward. */
 const seedAskedProject = async (
@@ -58,11 +59,52 @@ describe.concurrent('handleProjectStewardAsked', () => {
     const { result } = await run(event);
 
     expect(result).toEqual({
-      message: '1 steward ask notification(s) recorded',
+      message: '1 steward ask notification(s) recorded; email requested',
     });
     expect(await notificationsFor(asked.admin.id, event.id)).toHaveLength(1);
     expect(await notificationsFor(asked.member.id, event.id)).toEqual([]);
     expect(await notificationsFor(steward.admin.id, event.id)).toEqual([]);
+  });
+
+  it('requests the email for the ask once its notifications exist', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { steward, asked, project, event } = await seedAskedProject(
+      task,
+      onTestFinished,
+    );
+
+    const { ctx } = await run(event);
+
+    expect(ctx.step.sendEvent).toHaveBeenCalledWith('request-email', {
+      name: Events.projectStewardAskNotified.name,
+      data: expect.objectContaining({
+        projectProfileId: project.profileId,
+        stewardProfileId: asked.profileId,
+        actorAuthUserId: steward.admin.id,
+        askEventId: event.id,
+      }),
+    });
+  });
+
+  it('requests no email for an ask answered before the event runs', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { project, asked, event } = await seedAskedProject(
+      task,
+      onTestFinished,
+    );
+    await acceptProjectStewardships({
+      user: asked.admin,
+      projectId: project.id,
+      stewardProfileIds: [asked.profileId],
+    });
+
+    const { ctx } = await run(event);
+
+    expect(ctx.step.sendEvent).not.toHaveBeenCalled();
   });
 
   it('records what the bell renders and links to the project', async ({
@@ -105,7 +147,7 @@ describe.concurrent('handleProjectStewardAsked', () => {
     const { result } = await run(event);
 
     expect(result).toEqual({
-      message: '0 steward ask notification(s) recorded',
+      message: '0 steward ask notification(s) recorded; email requested',
     });
     expect(await notificationsFor(asked.admin.id, event.id)).toHaveLength(1);
     expect(

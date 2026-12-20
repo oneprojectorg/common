@@ -273,6 +273,37 @@ export const Events = {
       actorAuthUserId: z.string().uuid(),
     }),
   },
+  // The email for one steward ask, after its in-app notifications exist.
+  projectStewardAskNotified: {
+    name: 'projectStewardAsk/notified' as const,
+    schema: z.object({
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+      /** The id of the `projectSteward/asked` event, which keys its activity. */
+      askEventId: z.string(),
+    }),
+  },
+  // Read by the link row: a declined link stays as history, and an
+  // organization asked again gets a new row.
+  projectStewardAccepted: {
+    name: 'projectSteward/accepted' as const,
+    schema: z.object({
+      stewardLinkId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
+  projectStewardDeclined: {
+    name: 'projectSteward/declined' as const,
+    schema: z.object({
+      stewardLinkId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
   // Keyed on the edge, not the proposal pair: the edge soft-deletes on unmerge,
   // so the notification can re-check the merge before announcing it.
   proposalMerged: {

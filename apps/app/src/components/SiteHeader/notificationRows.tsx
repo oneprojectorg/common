@@ -19,6 +19,20 @@ export const NotificationRowContent = ({
       return <ProjectUpdateRow snapshot={notification.snapshot} />;
     case 'projectSteward/asked':
       return <ProjectStewardAskedRow snapshot={notification.snapshot} />;
+    case 'projectSteward/accepted':
+      return (
+        <ProjectStewardAnswerRow
+          summaryKey="projectStewardAcceptedSummary"
+          snapshot={notification.snapshot}
+        />
+      );
+    case 'projectSteward/declined':
+      return (
+        <ProjectStewardAnswerRow
+          summaryKey="projectStewardDeclinedSummary"
+          snapshot={notification.snapshot}
+        />
+      );
     default:
       verb satisfies never;
       return null;
@@ -112,6 +126,30 @@ const ProjectStewardAskedRow = ({
     <span className="text-label">
       {t.rich('projectStewardAskedSummary', {
         askerName: snapshot.askerName,
+        organizationName: snapshot.organizationName,
+        projectName: snapshot.projectName,
+        name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
+  );
+};
+
+const ProjectStewardAnswerRow = ({
+  summaryKey,
+  snapshot,
+}: {
+  summaryKey: 'projectStewardAcceptedSummary' | 'projectStewardDeclinedSummary';
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'projectSteward/accepted' | 'projectSteward/declined' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <span className="text-label">
+      {t.rich(summaryKey, {
         organizationName: snapshot.organizationName,
         projectName: snapshot.projectName,
         name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,

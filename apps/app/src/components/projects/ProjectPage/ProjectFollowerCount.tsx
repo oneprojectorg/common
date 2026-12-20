@@ -1,6 +1,6 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import { ProfileRelationshipType } from '@op/api/encoders';
+import { nextCursor } from '@op/common/client';
 import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
@@ -9,16 +9,18 @@ import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { getProjectFollowersInput } from './projectPageSections';
+
 /**
  * "N followers" on the cover band. A press opens the Followers tab. The count
  * is announced when it changes, for example after a follow.
  */
 export const ProjectFollowerCount = ({
-  profileId,
+  projectId,
   hasCover,
   onSelect,
 }: {
-  profileId: string;
+  projectId: string;
   /** The band shows a cover photo, so the underline takes its on-photo color. */
   hasCover: boolean;
   onSelect: () => void;
@@ -28,7 +30,7 @@ export const ProjectFollowerCount = ({
       fallback={<Skeleton className="inline-block h-4 w-20" />}
     >
       <ProjectFollowerCountSuspense
-        profileId={profileId}
+        projectId={projectId}
         hasCover={hasCover}
         onSelect={onSelect}
       />
@@ -38,30 +40,30 @@ export const ProjectFollowerCount = ({
 
 /** The follower count as a badge, for the Followers tab. */
 export const ProjectFollowerCountBadge = ({
-  profileId,
+  projectId,
 }: {
-  profileId: string;
+  projectId: string;
 }) => (
   <ProjectFollowerCountBoundary fallback={null}>
-    <ProjectFollowerCountBadgeSuspense profileId={profileId} />
+    <ProjectFollowerCountBadgeSuspense projectId={projectId} />
   </ProjectFollowerCountBoundary>
 );
 
 /**
- * The project's followers. The Followers tab reads the same query, so the
- * count, the badge and the list come from one request.
+ * The project's followers, a page at a time, with their total. The Followers
+ * tab reads the same query, so the count, the badge and the first page come
+ * from one request.
  */
-export const useProjectFollowersSuspense = (profileId: string) => {
-  const [relationships] = trpc.profile.getRelationships.useSuspenseQuery({
-    targetProfileId: profileId,
-    types: [ProfileRelationshipType.FOLLOWING],
-  });
-
-  // The same rows the Followers list renders: it drops a row without a source
-  // profile.
-  return (relationships.following ?? []).filter(
-    (relationship) => relationship.sourceProfile,
+export const useProjectFollowersSuspense = (projectId: string) =>
+  trpc.projects.listFollowers.useSuspenseInfiniteQuery(
+    getProjectFollowersInput(projectId),
+    { getNextPageParam: nextCursor },
   );
+
+const useProjectFollowerTotalSuspense = (projectId: string) => {
+  const [{ pages }] = useProjectFollowersSuspense(projectId);
+
+  return pages[0]?.total ?? 0;
 };
 
 const ProjectFollowerCountBoundary = ({
@@ -77,16 +79,16 @@ const ProjectFollowerCountBoundary = ({
 );
 
 const ProjectFollowerCountSuspense = ({
-  profileId,
+  projectId,
   hasCover,
   onSelect,
 }: {
-  profileId: string;
+  projectId: string;
   hasCover: boolean;
   onSelect: () => void;
 }) => {
   const t = useTranslations('projects.page');
-  const followers = useProjectFollowersSuspense(profileId);
+  const total = useProjectFollowerTotalSuspense(projectId);
 
   return (
     <Button
@@ -97,17 +99,17 @@ const ProjectFollowerCountSuspense = ({
       )}
       onClick={onSelect}
     >
-      {t('followerCount', { count: followers.length })}
+      {t('followerCount', { count: total })}
     </Button>
   );
 };
 
 const ProjectFollowerCountBadgeSuspense = ({
-  profileId,
+  projectId,
 }: {
-  profileId: string;
+  projectId: string;
 }) => {
-  const followers = useProjectFollowersSuspense(profileId);
+  const total = useProjectFollowerTotalSuspense(projectId);
 
-  return <BadgeNumber variant="secondary">{followers.length}</BadgeNumber>;
+  return <BadgeNumber variant="secondary">{total}</BadgeNumber>;
 };

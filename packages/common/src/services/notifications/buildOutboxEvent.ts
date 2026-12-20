@@ -50,6 +50,24 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.projectStewardAccepted.name:
+      return {
+        id: row.id,
+        name: Events.projectStewardAccepted.name,
+        data: {
+          ...Events.projectStewardAccepted.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
+    case Events.projectStewardDeclined.name:
+      return {
+        id: row.id,
+        name: Events.projectStewardDeclined.name,
+        data: {
+          ...Events.projectStewardDeclined.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     default:
       throw new CommonError(`Unknown outbox event: ${row.eventName}`);
   }

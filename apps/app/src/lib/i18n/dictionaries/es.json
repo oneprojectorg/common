@@ -117,6 +117,8 @@
     "postCommentSummary": "<name>{commenterName}</name> comentó en tu publicación",
     "projectUpdateSummary": "<name>{authorName}</name> publicó una actualización en <title>{projectName}</title>",
     "projectStewardAskedSummary": "<name>{askerName}</name> pidió a <name>{organizationName}</name> que co-administre <title>{projectName}</title>",
+    "projectStewardAcceptedSummary": "<name>{organizationName}</name> se unió a <title>{projectName}</title> como gestora",
+    "projectStewardDeclinedSummary": "<name>{organizationName}</name> rechazó co-administrar <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> comentó en <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} sin leer"
   },
@@ -2840,6 +2842,8 @@
       "followersTab": "Seguidores",
       "followersNote": "Los seguidores reciben cada actualización.",
       "followersEmpty": "Todavía no hay seguidores",
+      "followersLoadMoreError": "No se cargaron más seguidores.",
+      "followersLoadedCount": "{count, plural, one {# seguidor mostrado} other {# seguidores mostrados}}",
       "updatesHeading": "Actualizaciones",
       "statusHeading": "Estado",
       "setCadenceAction": "Definir frecuencia",

@@ -1,12 +1,14 @@
 import { and, db, eq, inArray, sql } from '@op/db/client';
 import { profileStewards } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { lockProject } from './lockProject';
-import { canActForStewardOrganization, getProjectAccess } from './projectAuth';
+import { getActingForStewardProfileIds, getProjectAccess } from './projectAuth';
 import { type ProjectSteward, getProjectStewards } from './projectRead';
 import type { ProjectStewardsInput } from './schemas';
 import { isLiveStewardLink, liveStewardLinkFilter } from './stewardLinks';
@@ -32,16 +34,29 @@ export const removeProjectStewards = async ({
 }: ProjectStewardsInput & { user: User }): Promise<RemovedProjectStewards> => {
   const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
 
-  const [{ project, roles }, actorProfileId] = await Promise.all([
-    getProjectAccess({ user, projectId }),
-    getCurrentProfileId(user.id),
-  ]);
+  const [{ project, roles }, actorProfileId, organizations] = await Promise.all(
+    [
+      getProjectAccess({ user, projectId }),
+      getCurrentProfileId(user.id),
+      db.query.organizations.findMany({
+        where: { profileId: { in: uniqueStewardProfileIds } },
+        columns: { id: true, profileId: true },
+      }),
+    ],
+  );
+  const actingForProfileIds = await getActingForStewardProfileIds({
+    user,
+    organizations,
+  });
 
-  if (!checkPermission({ profile: permission.ADMIN }, roles)) {
-    await assertActsForEachOrganization({
-      user,
-      stewardProfileIds: uniqueStewardProfileIds,
-    });
+  // A profile with no organization counts as refused.
+  if (
+    !checkPermission({ profile: permission.ADMIN }, roles) &&
+    uniqueStewardProfileIds.some(
+      (profileId) => !actingForProfileIds.has(profileId),
+    )
+  ) {
+    throw new UnauthorizedError('Not authorized');
   }
 
   return db.transaction(async (tx) => {
@@ -49,7 +64,7 @@ export const removeProjectStewards = async ({
 
     const links = await tx.query.profileStewards.findMany({
       where: { profileId: project.profileId, ...liveStewardLinkFilter },
-      columns: { stewardProfileId: true, acceptedAt: true },
+      columns: { id: true, stewardProfileId: true, acceptedAt: true },
     });
     const linkedProfileIds = new Set(
       links.map(({ stewardProfileId }) => stewardProfileId),
@@ -85,6 +100,29 @@ export const removeProjectStewards = async ({
         ),
       );
 
+    // A pending link removed by its own organization is a decline. Its
+    // withdrawal by the asking side, and the removal of an accepted steward,
+    // notify nobody.
+    const declinedLinks = links.filter(
+      ({ stewardProfileId, acceptedAt }) =>
+        acceptedAt === null &&
+        removedProfileIds.has(stewardProfileId) &&
+        actingForProfileIds.has(stewardProfileId),
+    );
+
+    for (const { id, stewardProfileId } of declinedLinks) {
+      await writeOutboxEvent({
+        eventName: Events.projectStewardDeclined.name,
+        payload: {
+          stewardLinkId: id,
+          projectProfileId: project.profileId,
+          stewardProfileId,
+          actorAuthUserId: user.id,
+        },
+        db: tx,
+      });
+    }
+
     return {
       ...project,
       stewards: await getProjectStewards({
@@ -94,32 +132,4 @@ export const removeProjectStewards = async ({
       removedStewardProfileIds: uniqueStewardProfileIds,
     };
   });
-};
-
-/** Refuses unless the caller may act for the organization of each profile. */
-const assertActsForEachOrganization = async ({
-  user,
-  stewardProfileIds,
-}: {
-  user: User;
-  stewardProfileIds: string[];
-}): Promise<void> => {
-  const organizations = await db.query.organizations.findMany({
-    where: { profileId: { in: stewardProfileIds } },
-    columns: { id: true, profileId: true },
-  });
-
-  const permitted = await Promise.all(
-    organizations.map(({ id }) =>
-      canActForStewardOrganization({ user, organizationId: id }),
-    ),
-  );
-
-  // A profile with no organization counts as refused.
-  if (
-    organizations.length < stewardProfileIds.length ||
-    permitted.includes(false)
-  ) {
-    throw new UnauthorizedError('Not authorized');
-  }
 };

@@ -1,10 +1,12 @@
 import { and, db, eq, inArray, isNull, sql } from '@op/db/client';
 import { profileStewards } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { assertOrgAccess } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import {
   STEWARDSHIP_PERMISSIONS,
   assertStewardOrganizations,
@@ -91,7 +93,23 @@ export const acceptProjectStewardships = async ({
           isLiveStewardLink(profileStewards),
         ),
       )
-      .returning({ stewardProfileId: profileStewards.stewardProfileId });
+      .returning({
+        id: profileStewards.id,
+        stewardProfileId: profileStewards.stewardProfileId,
+      });
+
+    for (const { id, stewardProfileId } of accepted) {
+      await writeOutboxEvent({
+        eventName: Events.projectStewardAccepted.name,
+        payload: {
+          stewardLinkId: id,
+          projectProfileId: project.profileId,
+          stewardProfileId,
+          actorAuthUserId: user.id,
+        },
+        db: tx,
+      });
+    }
 
     return {
       ...project,
