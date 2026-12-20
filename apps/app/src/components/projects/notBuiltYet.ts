@@ -11,7 +11,6 @@ export type NotBuiltYetAction =
   | 'page_cover_remove'
   | 'page_visibility'
   | 'page_steward_invite_email'
-  | 'wizard_source_proposal'
   | 'wizard_visibility'
   | 'wizard_cadence'
   | 'wizard_steward_invite_email'

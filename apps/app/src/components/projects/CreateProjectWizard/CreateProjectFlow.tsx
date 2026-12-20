@@ -5,7 +5,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
-import type { Project, ProjectProposalPrefill } from '@op/api/encoders';
+import type { Project } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -20,12 +20,18 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
 import { useFormatter } from 'next-intl';
-import { Fragment, type ReactNode, Suspense, useEffect, useRef } from 'react';
+import {
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import { formatBudget } from '@/components/decisions/BudgetDisplay';
 import {
   clearWizardOrigin,
   takeWizardOrigin,
@@ -35,10 +41,13 @@ import { getHttpStatus } from '@/components/decisions/DevelopProposals/getHttpSt
 import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { PROJECTS_PATH, getProjectPath } from '../paths';
-import { CreateProjectWizard } from './CreateProjectWizard';
+import { CreateProjectWizard, type ProposalStep } from './CreateProjectWizard';
 import type { ProjectSteward } from './ProjectStewardsField';
+import { ProposalDetailLine } from './ProposalDetailLine';
+import { ProposalPickerStep } from './ProposalPickerStep';
 import type {
   CreateProjectValues,
+  ProjectSource,
   ProposalPrefill,
   WizardScreen,
 } from './flow';
@@ -67,26 +76,80 @@ type CreateProjectInput = Omit<
   'coverFile' | 'askedStewardProfileIds'
 >;
 
+/** Records that the person started a project, once per visit. */
+type TrackStart = (start: {
+  source: ProjectSource;
+  processInstanceId?: string;
+}) => void;
+
 export function CreateProjectFlow({
   proposalSource,
   stewardProfileId,
 }: {
-  /** Omit to start from scratch. */
+  /** Omit to start on the source step. */
   proposalSource?: ProposalSource;
   /** The organization a project from scratch starts with. Omit for the current profile. */
   stewardProfileId?: string;
 }) {
+  // A proposal picked on the "Which proposal?" step opens in the same flow as
+  // one opened from the results page; Back returns to the pick.
+  const [pickedProposal, setPickedProposal] = useState<ProposalSource | null>(
+    null,
+  );
+  const [isPickedProposalOpen, setIsPickedProposalOpen] = useState(false);
+  const hasTrackedStart = useRef(false);
+
+  const trackStart = useCallback<TrackStart>((start) => {
+    if (hasTrackedStart.current) {
+      return;
+    }
+
+    hasTrackedStart.current = true;
+    trackProjectCreateStarted(start);
+  }, []);
+
   if (proposalSource) {
-    return <CreateProjectFromProposalFlow source={proposalSource} />;
+    return (
+      <CreateProjectFromProposalFlow
+        source={proposalSource}
+        onStart={trackStart}
+      />
+    );
   }
 
-  return <CreateProjectFromScratchFlow stewardProfileId={stewardProfileId} />;
+  if (pickedProposal && isPickedProposalOpen) {
+    return (
+      <CreateProjectFromProposalFlow
+        source={pickedProposal}
+        onStart={trackStart}
+        onBackToProposals={() => setIsPickedProposalOpen(false)}
+      />
+    );
+  }
+
+  return (
+    <CreateProjectFromScratchFlow
+      stewardProfileId={stewardProfileId}
+      pickedProposal={pickedProposal}
+      onPickProposal={setPickedProposal}
+      onOpenPickedProposal={() => setIsPickedProposalOpen(true)}
+      onStart={trackStart}
+    />
+  );
 }
 
 function CreateProjectFromScratchFlow({
   stewardProfileId,
+  pickedProposal,
+  onPickProposal,
+  onOpenPickedProposal,
+  onStart,
 }: {
   stewardProfileId?: string;
+  pickedProposal: ProposalSource | null;
+  onPickProposal: (proposal: ProposalSource | null) => void;
+  onOpenPickedProposal: () => void;
+  onStart: TrackStart;
 }) {
   const { user } = useRequiredUser();
   const utils = trpc.useUtils();
@@ -108,17 +171,46 @@ function CreateProjectFromScratchFlow({
       stewards={stewards}
       defaultStewardProfileId={defaultSteward.id}
       createProject={(input) => utils.client.projects.create.mutate(input)}
+      onSourceSubmit={(source) => {
+        if (source === 'scratch') {
+          onStart({ source });
+        }
+      }}
+      proposalStep={{
+        content: (
+          <ProposalPickerStep
+            pickedProposal={pickedProposal}
+            onPick={onPickProposal}
+          />
+        ),
+        isAnswered: pickedProposal !== null,
+        onContinue: onOpenPickedProposal,
+        onUnpick: () => onPickProposal(null),
+      }}
     />
   );
 }
 
-function CreateProjectFromProposalFlow({ source }: { source: ProposalSource }) {
+function CreateProjectFromProposalFlow({
+  source,
+  onStart,
+  onBackToProposals,
+}: {
+  source: ProposalSource;
+  onStart: TrackStart;
+  /** Back from the details to the "Which proposal?" step. Omit when the wizard opened on the proposal. */
+  onBackToProposals?: () => void;
+}) {
   return (
     <APIErrorBoundary
       fallbacks={{ default: () => <ProposalSourceUnavailable /> }}
     >
       <Suspense fallback={<Skeleton className="h-dvh w-full rounded-none" />}>
-        <CreateProjectFromProposalFlowSuspense source={source} />
+        <CreateProjectFromProposalFlowSuspense
+          source={source}
+          onStart={onStart}
+          onBackToProposals={onBackToProposals}
+        />
       </Suspense>
     </APIErrorBoundary>
   );
@@ -126,8 +218,12 @@ function CreateProjectFromProposalFlow({ source }: { source: ProposalSource }) {
 
 function CreateProjectFromProposalFlowSuspense({
   source,
+  onStart,
+  onBackToProposals,
 }: {
   source: ProposalSource;
+  onStart: TrackStart;
+  onBackToProposals?: () => void;
 }) {
   const t = useTranslations('projects.fromProposal');
   const utils = trpc.useUtils();
@@ -196,6 +292,8 @@ function CreateProjectFromProposalFlowSuspense({
           : undefined
       }
       processInstanceId={processInstanceId}
+      onStart={onStart}
+      onBackToProposals={onBackToProposals}
       createdDescription={t('createdDescription')}
       createProject={async ({ stewardProfileIds, ...input }) => {
         const { items } =
@@ -227,6 +325,10 @@ function CreateProjectFlowForStewards({
   stewardsHint,
   followersDescription,
   processInstanceId,
+  onStart,
+  onSourceSubmit,
+  proposalStep,
+  onBackToProposals,
   createdDescription,
   createProject: createProjectRequest,
 }: {
@@ -248,6 +350,14 @@ function CreateProjectFlowForStewards({
   followersDescription?: string;
   /** The process of the selected proposal. Omit from scratch. */
   processInstanceId?: string;
+  /** Records the start of a project from a proposal, on mount. Omit from scratch. */
+  onStart?: TrackStart;
+  /** Called when the person continues from the source step. */
+  onSourceSubmit?: (source: ProjectSource) => void;
+  /** The "Which proposal?" step. Omit when the wizard opens on a proposal. */
+  proposalStep?: ProposalStep;
+  /** Back from the details to the "Which proposal?" step. Omit for none. */
+  onBackToProposals?: () => void;
   /** The toast line after the create. Omit for the from-scratch line. */
   createdDescription?: string;
   createProject: (input: CreateProjectInput) => Promise<Project>;
@@ -257,22 +367,12 @@ function CreateProjectFlowForStewards({
   const router = useRouter();
   const showNotBuiltYet = useNotBuiltYet();
   const utils = trpc.useUtils();
-  const hasStarted = useRef(false);
   const isSubmitting = useRef(false);
   const hasExited = useRef(false);
 
   useEffect(() => {
-    // Once per visit, also under Strict Mode's second effect run.
-    if (hasStarted.current) {
-      return;
-    }
-
-    hasStarted.current = true;
-    trackProjectCreateStarted({
-      source: prefill ? 'proposal' : 'scratch',
-      processInstanceId,
-    });
-  }, [prefill, processInstanceId]);
+    onStart?.({ source: 'proposal', processInstanceId });
+  }, [onStart, processInstanceId]);
 
   const createProject = useMutation({
     mutationFn: async ({
@@ -454,64 +554,13 @@ function CreateProjectFlowForStewards({
       onOpenDetails={() =>
         trackProjectCreateDetailsOpened({ processInstanceId })
       }
+      onSourceSubmit={onSourceSubmit}
+      proposalStep={proposalStep}
+      onBackToProposals={onBackToProposals}
       onNotBuilt={showNotBuiltYet}
       isSubmitting={createProject.isPending || createProject.isSuccess}
     />
   );
-}
-
-/**
- * The proposal's amount, categories, votes and submitter, as the results page
- * shows them. A part with no data is left out with its separator.
- */
-function ProposalDetailLine({
-  proposal,
-}: {
-  proposal: ProjectProposalPrefill['proposal'];
-}) {
-  const t = useTranslations('projects.fromProposal');
-  const format = useFormatter();
-  const amount = proposal.budget ? formatBudget(proposal.budget) : null;
-  const parts: Array<{ key: string; content: ReactNode }> = [];
-
-  if (amount) {
-    parts.push({ key: 'amount', content: amount });
-  }
-
-  if (proposal.categories.length > 0) {
-    parts.push({
-      key: 'categories',
-      content: <bdi>{format.list(proposal.categories)}</bdi>,
-    });
-  }
-
-  if (proposal.voteCount != null) {
-    parts.push({
-      key: 'votes',
-      content: t('voteCount', { count: proposal.voteCount }),
-    });
-  }
-
-  if (proposal.submittedBy) {
-    parts.push({
-      key: 'submittedBy',
-      content: t.rich('submittedBy', {
-        name: proposal.submittedBy.name,
-        bdi: (chunks) => <bdi>{chunks}</bdi>,
-      }),
-    });
-  }
-
-  if (parts.length === 0) {
-    return null;
-  }
-
-  return parts.map(({ key, content }, index) => (
-    <Fragment key={key}>
-      {index > 0 ? ' · ' : null}
-      {content}
-    </Fragment>
-  ));
 }
 
 function NoStewardOrganization() {

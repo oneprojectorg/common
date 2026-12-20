@@ -15,7 +15,10 @@ export interface CreateProjectValues {
 
 export type ProjectSource = 'proposal' | 'scratch';
 
-export type WizardScreen = 'source' | 'details';
+export type WizardScreen = 'source' | 'proposal' | 'details';
+
+/** Where the wizard opened: on the source step, or on a selected proposal. */
+type WizardEntry = 'source' | 'proposal';
 
 export interface ProjectCover {
   file: File;
@@ -36,6 +39,7 @@ export interface ProjectDetails {
 }
 
 export interface WizardState {
+  entry: WizardEntry;
   screen: WizardScreen;
   source: ProjectSource | null;
   details: ProjectDetails;
@@ -60,22 +64,44 @@ export type ProposalPrefill = Pick<
   'name' | 'description' | 'location'
 >;
 
-/** From scratch is two steps; from a selected proposal, the details alone. */
-export function getTotalSteps(source: ProjectSource | null): number {
-  return source === 'proposal' ? 1 : 2;
+/**
+ * From scratch is two steps; a proposal picked in the wizard, three; a
+ * wizard opened on a selected proposal, the details alone.
+ */
+export function getTotalSteps({ entry, source }: WizardState): number {
+  if (entry === 'proposal') {
+    return 1;
+  }
+
+  return source === 'proposal' ? 3 : 2;
 }
 
-/** With `prefill`, the wizard opens on the details of a selected proposal. */
+/**
+ * With `prefill`, the wizard opens on the details of a selected proposal.
+ * With `hasPickedProposal`, it opened on the source step and the person
+ * picked a proposal there: it opens on the details with `prefill`, else on
+ * the "Which proposal?" step.
+ */
 export function getInitialState({
   stewardProfileId,
   prefill,
+  hasPickedProposal = false,
 }: {
   stewardProfileId: string;
   prefill?: ProposalPrefill;
+  hasPickedProposal?: boolean;
 }): WizardState {
+  let screen: WizardScreen = 'source';
+  if (prefill) {
+    screen = 'details';
+  } else if (hasPickedProposal) {
+    screen = 'proposal';
+  }
+
   return {
-    screen: prefill ? 'details' : 'source',
-    source: prefill ? 'proposal' : null,
+    entry: prefill && !hasPickedProposal ? 'proposal' : 'source',
+    screen,
+    source: prefill || hasPickedProposal ? 'proposal' : null,
     areDetailsOpen: !prefill,
     details: {
       stewardProfileIds: [stewardProfileId],
@@ -98,12 +124,15 @@ export function wizardReducer(
     case 'chooseSource':
       return { ...state, source: action.source };
     case 'next':
-      // Only from scratch continues; the proposal path stays on step 1.
-      if (state.screen === 'source' && state.source === 'scratch') {
-        return { ...state, screen: 'details' };
+      // The details of a picked proposal open in the flow of that proposal.
+      if (state.screen !== 'source' || !state.source) {
+        return state;
       }
 
-      return state;
+      return {
+        ...state,
+        screen: state.source === 'scratch' ? 'details' : 'proposal',
+      };
     case 'back':
       return { ...state, screen: 'source' };
     case 'openDetails':
@@ -113,16 +142,20 @@ export function wizardReducer(
   }
 }
 
-export function stepOf({ screen, source }: WizardState): number {
-  if (screen === 'details' && source !== 'proposal') {
+export function stepOf({ entry, screen, source }: WizardState): number {
+  if (entry === 'proposal' || screen === 'source') {
+    return 1;
+  }
+
+  if (screen === 'proposal' || source === 'scratch') {
     return 2;
   }
 
-  return 1;
+  return 3;
 }
 
 export function progressPercent(state: WizardState): number {
-  return Math.round((stepOf(state) / getTotalSteps(state.source)) * 100);
+  return Math.round((stepOf(state) / getTotalSteps(state)) * 100);
 }
 
 /**

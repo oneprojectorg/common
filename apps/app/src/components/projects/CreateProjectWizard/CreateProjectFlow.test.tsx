@@ -33,11 +33,22 @@ const {
   posthogCapture,
   account,
   processProjects,
+  unconverted,
 } = vi.hoisted(() => {
   const orNull = <T,>(value: T): T | null => value;
 
   return {
     processProjects: { count: 0 },
+    unconverted: [] as Array<{
+      proposalId: string;
+      proposalProfileId: string;
+      title: string;
+      processInstanceId: string;
+      processName: string;
+      submittedBy: { id: string; name: string; avatarImageName: null } | null;
+      voteCount: number | null;
+      selectedAt: string;
+    }>,
     create: vi.fn(),
     createFromProposals: vi.fn(),
     proposalProjects: {
@@ -114,6 +125,33 @@ vi.mock('@op/api/client', () => ({
         },
       }),
     ],
+    projects: {
+      listUnconvertedProposals: {
+        useSuspenseInfiniteQuery: ({ query }: { query?: string }) => [
+          {
+            pages: [
+              {
+                items: unconverted.filter(
+                  ({ title, submittedBy }) =>
+                    !query ||
+                    `${title} ${submittedBy?.name ?? ''}`
+                      .toLowerCase()
+                      .includes(query.toLowerCase()),
+                ),
+                next: null,
+              },
+            ],
+          },
+          {
+            fetchNextPage: vi.fn(),
+            hasNextPage: false,
+            isFetchingNextPage: false,
+            isFetchNextPageError: false,
+          },
+        ],
+      },
+      getProposalPrefill: { useSuspenseQuery: () => [prefill] },
+    },
     useUtils: () => ({
       client: {
         projects: {
@@ -152,6 +190,11 @@ vi.mock('@op/api/client', () => ({
 }));
 
 vi.mock('./uploadProjectCover', () => ({ uploadProjectCover }));
+
+vi.mock('@op/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@op/hooks')>()),
+  useInfiniteScroll: () => ({ ref: vi.fn(), shouldShowTrigger: false }),
+}));
 
 vi.mock('@/utils/UserProvider', () => ({
   useRequiredUser: () => ({ user: account }),
@@ -861,7 +904,8 @@ describe('CreateProjectFlow', () => {
 
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith('/en/projects');
-    expect(posthogCapture).toHaveBeenCalledTimes(2);
+    // Nothing started: the person left before choosing a source.
+    expect(posthogCapture).toHaveBeenCalledTimes(1);
     expect(posthogCapture).toHaveBeenLastCalledWith('project_create_exited', {
       step: 'source',
     });
@@ -929,24 +973,262 @@ describe('CreateProjectFlow', () => {
     });
   });
 
-  it('stays on step 1 for a selected proposal', async () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <NextIntlClientProvider locale="en" messages={en}>
-          <CreateProjectFlow />
-        </NextIntlClientProvider>
-      </QueryClientProvider>,
-    );
+  it('starts a project from scratch once the person continues with it', async () => {
+    renderFlow();
 
-    await userEvent.click(
-      screen.getByRole('radio', { name: /A selected proposal/ }),
-    );
+    expect(posthogCapture).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('radio', { name: /From scratch/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(toast).toHaveBeenCalledWith('Not built yet');
-    expect(capture).toHaveBeenCalledWith('project_unbuilt_action_selected', {
-      action: 'wizard_source_proposal',
+    expect(posthogCapture).toHaveBeenCalledTimes(1);
+    expect(posthogCapture).toHaveBeenCalledWith('project_create_started', {
+      source: 'scratch',
+      process_instance_id: undefined,
     });
-    expect(screen.queryByLabelText('Name')).toBeNull();
   });
+
+  describe('from a selected proposal picked in the wizard', () => {
+    beforeEach(() => {
+      unconverted.splice(
+        0,
+        unconverted.length,
+        unconvertedProposal({
+          proposalId: 'proposal-1',
+          title: 'Safer crossing',
+          submitter: 'Parents Group',
+        }),
+        unconvertedProposal({
+          proposalId: 'proposal-2',
+          title: 'Shade trees',
+          submitter: 'Green Street',
+        }),
+      );
+    });
+
+    const openPicker = async () => {
+      renderFlow();
+      await userEvent.click(
+        screen.getByRole('radio', { name: /A selected proposal/ }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    };
+
+    it('lists the selected proposals with their process, votes and submitter', async () => {
+      await openPicker();
+
+      expect(
+        screen.getByRole('heading', { name: 'Which proposal?' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('progressbar').getAttribute('aria-valuetext'),
+      ).toBe('Step 2 of 3');
+      expect(
+        screen.getByRole('searchbox', {
+          name: 'Search by title or who submitted it',
+        }),
+      ).toBeTruthy();
+      expect(screen.getByText('2 proposals shown')).toBeTruthy();
+      expect(
+        screen.getByText(
+          (_, element) =>
+            element?.tagName === 'P' &&
+            element.textContent ===
+              'Neighborhood Budget · 21 votes · Submitted by Parents Group',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Pick Shade trees' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    });
+
+    it('finds a proposal by a word, and says when none matches', async () => {
+      await openPicker();
+      const search = screen.getByRole('searchbox', {
+        name: 'Search by title or who submitted it',
+      });
+
+      await userEvent.type(search, 'green');
+
+      expect(await screen.findByText('1 proposal shown')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Pick Safer crossing' }),
+      ).toBeNull();
+
+      await userEvent.clear(search);
+      await userEvent.type(search, 'library');
+
+      expect(
+        await screen.findByRole('heading', { name: 'No proposals match' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Try another word, or start from scratch.'),
+      ).toBeTruthy();
+
+      await userEvent.keyboard('{Escape}');
+
+      expect(search).toHaveProperty('value', '');
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('says so when there is no selected proposal to turn into a project', async () => {
+      unconverted.splice(0, unconverted.length);
+      await openPicker();
+
+      expect(
+        screen.getByRole('heading', {
+          name: 'No selected proposals to turn into projects',
+        }),
+      ).toBeTruthy();
+      expect(screen.getByText('No proposals shown')).toBeTruthy();
+    });
+
+    it('shows the picked proposal with its history, and Change picks another', async () => {
+      await openPicker();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick Safer crossing' }),
+      );
+
+      expect(screen.getAllByText('Safer crossing')).toHaveLength(2);
+      expect(
+        screen.getByText(
+          (_, element) =>
+            element?.tagName === 'P' &&
+            element.textContent ===
+              '$55,000 · Education · 21 votes · Submitted by Parents Group',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { name: 'History that comes with it' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          (_, element) =>
+            element?.tagName === 'P' &&
+            element.textContent ===
+              'Submitted as an idea by Parents Group, selected with 21 votes',
+        ),
+      ).toBeTruthy();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick another proposal' }),
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Pick Shade trees' }),
+      ).toBeTruthy();
+    });
+
+    it('hands the picked proposal to the flow of a selected proposal and makes the project from it', async () => {
+      createFromProposals.mockResolvedValue({ items: [project] });
+      await openPicker();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick Safer crossing' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+      expect(
+        screen.getByRole('heading', { name: 'Set up the project' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 followers of the proposal will follow the project.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Steward. Runs \u2068Neighborhood Budget\u2069.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('progressbar').getAttribute('aria-valuetext'),
+      ).toBe('Step 3 of 3');
+      expect(posthogCapture).toHaveBeenCalledTimes(1);
+      expect(posthogCapture).toHaveBeenCalledWith('project_create_started', {
+        source: 'proposal',
+        process_instance_id: 'instance-1',
+      });
+
+      await userEvent.click(createButton());
+
+      await waitFor(() =>
+        expect(createFromProposals).toHaveBeenCalledWith({
+          processInstanceId: 'instance-1',
+          projects: [
+            {
+              proposalIds: ['proposal-1'],
+              name: 'Safer crossing',
+              description: 'Paint the crossing by the school.',
+              website: undefined,
+              location: { lat: 1, lng: 2, address: 'School Street' },
+            },
+          ],
+        }),
+      );
+      expect(replace).toHaveBeenCalledWith('/en/projects/community-garden');
+      expect(capture).not.toHaveBeenCalledWith(
+        'project_unbuilt_action_selected',
+        expect.anything(),
+      );
+    });
+
+    it('goes back from the details to the picked proposal', async () => {
+      await openPicker();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick Safer crossing' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+      expect(
+        screen.getByRole('heading', { name: 'Which proposal?' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { name: 'History that comes with it' }),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    });
+
+    it('drops the pick when the person starts from scratch instead', async () => {
+      await openPicker();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick Safer crossing' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await userEvent.click(
+        screen.getByRole('radio', { name: /From scratch/ }),
+      );
+      await userEvent.click(
+        screen.getByRole('radio', { name: /A selected proposal/ }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+      expect(
+        screen.getByRole('button', { name: 'Pick Safer crossing' }),
+      ).toBeTruthy();
+    });
+  });
+});
+
+const unconvertedProposal = ({
+  proposalId,
+  title,
+  submitter,
+}: {
+  proposalId: string;
+  title: string;
+  submitter: string;
+}) => ({
+  proposalId,
+  proposalProfileId: `${proposalId}-profile`,
+  title,
+  processInstanceId: 'instance-1',
+  processName: 'Neighborhood Budget',
+  submittedBy: {
+    id: `${submitter}-profile`,
+    name: submitter,
+    avatarImageName: null,
+  },
+  voteCount: 21,
+  selectedAt: '2026-12-01T00:00:00.000Z',
 });

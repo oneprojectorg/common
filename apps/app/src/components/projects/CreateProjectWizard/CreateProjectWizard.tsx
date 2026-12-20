@@ -24,6 +24,7 @@ import { SourceStep } from './SourceStep';
 import {
   type CreateProjectValues,
   type DetailsErrors,
+  type ProjectSource,
   type ProposalPrefill,
   type WizardScreen,
   getAvailableStewardProfileIds,
@@ -36,6 +37,16 @@ import {
   stepOf,
   wizardReducer,
 } from './flow';
+
+/** The "Which proposal?" step, whose pick lives outside the wizard. */
+export interface ProposalStep {
+  content: ReactNode;
+  /** Whether a proposal is picked, so the step can continue. */
+  isAnswered: boolean;
+  onContinue: () => void;
+  /** Drops the pick, when the person chooses to start from scratch. */
+  onUnpick: () => void;
+}
 
 export function CreateProjectWizard({
   stewards,
@@ -50,6 +61,9 @@ export function CreateProjectWizard({
   onSubmit,
   onExit,
   onOpenDetails,
+  onSourceSubmit,
+  proposalStep,
+  onBackToProposals,
   onNotBuilt,
   isSubmitting = false,
 }: {
@@ -74,15 +88,25 @@ export function CreateProjectWizard({
   onExit: (screen: WizardScreen) => void;
   /** Called when the person opens the prefilled details to change them. */
   onOpenDetails?: () => void;
+  /** Called when the person continues from the source step. */
+  onSourceSubmit?: (source: ProjectSource) => void;
+  /** The "Which proposal?" step. Omit when the wizard opens on a proposal. */
+  proposalStep?: ProposalStep;
+  /** Back from the details of a proposal picked in the wizard. Omit for none. */
+  onBackToProposals?: () => void;
   /** Called by the parts of the flow that have no backend yet. */
   onNotBuilt: (action: NotBuiltYetAction) => void;
   isSubmitting?: boolean;
 }) {
   const t = useTranslations('projects.createWizard');
   const tShared = useTranslations();
+  // Read once: a pick made later on the "Which proposal?" step changes nothing here.
+  const [hasPickedProposal] = useState(() =>
+    Boolean(onBackToProposals ?? proposalStep?.isAnswered),
+  );
   const [state, dispatch] = useReducer(
     wizardReducer,
-    { stewardProfileId: defaultStewardProfileId, prefill },
+    { stewardProfileId: defaultStewardProfileId, prefill, hasPickedProposal },
     getInitialState,
   );
   const { screen, source, areDetailsOpen } = state;
@@ -98,7 +122,7 @@ export function CreateProjectWizard({
   };
   const [errors, setErrors] = useState<DetailsErrors>({});
   const step = stepOf(state);
-  const totalSteps = getTotalSteps(source);
+  const totalSteps = getTotalSteps(state);
 
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const wasSubmitting = useRef(isSubmitting);
@@ -129,21 +153,28 @@ export function CreateProjectWizard({
     [],
   );
 
-  // Step 2 opens on its first field; step 1 focuses its heading so it is
-  // announced. Not on mount.
+  // The details from scratch open on their first field; another step focuses
+  // its heading so it is announced. On mount only when a picked proposal
+  // moved the person between the wizard and the flow of that proposal.
   const hasStepped = useRef(false);
 
   useEffect(() => {
     if (!hasStepped.current) {
       hasStepped.current = true;
 
-      return;
+      if (!hasPickedProposal) {
+        return;
+      }
     }
 
     document
-      .getElementById(screen === 'details' ? NAME_INPUT_ID : STEP_HEADING_ID)
+      .getElementById(
+        screen === 'details' && areDetailsOpen
+          ? NAME_INPUT_ID
+          : STEP_HEADING_ID,
+      )
       ?.focus();
-  }, [screen]);
+  }, [screen, areDetailsOpen, hasPickedProposal]);
 
   // Escape leaves the wizard, unless a popup or a search with text takes it.
   // In the capture phase, so the check sees the control before it reacts.
@@ -208,12 +239,17 @@ export function CreateProjectWizard({
       return;
     }
 
-    if (source === 'proposal') {
-      onNotBuilt('wizard_source_proposal');
+    onSourceSubmit?.(source);
+    dispatch({ type: 'next' });
+  };
+
+  const submitProposal = () => {
+    if (!proposalStep?.isAnswered) {
+      toast.error(t('proposalRequiredError'));
       return;
     }
 
-    dispatch({ type: 'next' });
+    proposalStep.onContinue();
   };
 
   const submitDetails = () => {
@@ -242,11 +278,17 @@ export function CreateProjectWizard({
     body = (
       <SourceStep
         source={source}
-        onSourceChange={(next) =>
-          dispatch({ type: 'chooseSource', source: next })
-        }
+        onSourceChange={(next) => {
+          dispatch({ type: 'chooseSource', source: next });
+
+          if (next === 'scratch') {
+            proposalStep?.onUnpick();
+          }
+        }}
       />
     );
+  } else if (screen === 'proposal') {
+    body = proposalStep?.content;
   } else {
     body = (
       <DetailsStep
@@ -274,6 +316,19 @@ export function CreateProjectWizard({
   }
 
   const isLastStep = screen === 'details';
+  let isAnswered = isLastStep;
+  if (screen === 'source') {
+    isAnswered = source !== null;
+  } else if (screen === 'proposal') {
+    isAnswered = Boolean(proposalStep?.isAnswered);
+  }
+
+  let goBack: (() => void) | undefined;
+  if (screen === 'proposal' || (isLastStep && source === 'scratch')) {
+    goBack = () => dispatch({ type: 'back' });
+  } else if (isLastStep && onBackToProposals) {
+    goBack = onBackToProposals;
+  }
 
   // A disabled submit button turns off implicit submission, so Enter is
   // handled here: it explains what is missing instead of doing nothing.
@@ -319,12 +374,8 @@ export function CreateProjectWizard({
       {/* The sides share what the title leaves, so the title gets its width. */}
       <div className="flex h-15 shrink-0 items-center gap-4 border-b bg-background px-4 md:px-8">
         <div className="flex flex-1 basis-0">
-          {isLastStep && source !== 'proposal' ? (
-            <Button
-              variant="link"
-              disabled={isSubmitting}
-              onClick={() => dispatch({ type: 'back' })}
-            >
+          {goBack ? (
+            <Button variant="link" disabled={isSubmitting} onClick={goBack}>
               <LuArrowLeft className="rtl:-scale-x-100" />
               {tShared('Back')}
             </Button>
@@ -363,6 +414,8 @@ export function CreateProjectWizard({
 
             if (isLastStep) {
               submitDetails();
+            } else if (screen === 'proposal') {
+              submitProposal();
             } else {
               submitSource();
             }
@@ -371,8 +424,8 @@ export function CreateProjectWizard({
         >
           {body}
 
-          {/* Step 1 shows Continue only once something is picked. */}
-          {isLastStep || source ? (
+          {/* An earlier step shows Continue only once something is picked. */}
+          {isAnswered ? (
             <Button
               ref={submitButtonRef}
               type="submit"
@@ -409,7 +462,7 @@ function isEscapeTakenByControl(target: EventTarget | null): boolean {
 
   return (
     target instanceof HTMLInputElement &&
-    target.getAttribute('role') === 'combobox' &&
+    (target.getAttribute('role') === 'combobox' || target.type === 'search') &&
     target.value !== ''
   );
 }

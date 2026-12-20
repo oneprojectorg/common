@@ -23,13 +23,22 @@ describe('wizardReducer', () => {
     expect(wizardReducer(chosen, { type: 'next' }).screen).toBe('details');
   });
 
-  it('stays on step 1 for a selected proposal', () => {
+  it('continues from a selected proposal to the "Which proposal?" step, and back', () => {
     const chosen = wizardReducer(INITIAL_STATE, {
       type: 'chooseSource',
       source: 'proposal',
     });
+    const next = wizardReducer(chosen, { type: 'next' });
 
-    expect(wizardReducer(chosen, { type: 'next' }).screen).toBe('source');
+    expect(next.screen).toBe('proposal');
+    expect(wizardReducer(next, { type: 'next' }).screen).toBe('proposal');
+    expect(wizardReducer(next, { type: 'back' }).screen).toBe('source');
+  });
+
+  it('stays on step 1 until a source is chosen', () => {
+    expect(wizardReducer(INITIAL_STATE, { type: 'next' }).screen).toBe(
+      'source',
+    );
   });
 
   it('keeps typed values when the person goes back', () => {
@@ -92,6 +101,36 @@ describe('progressPercent', () => {
         source: 'scratch',
       }),
     ).toBe(100);
+  });
+
+  it('counts three steps for a proposal picked in the wizard', () => {
+    const prefill = { name: 'Crossing', description: '', location: null };
+    const picker = getInitialState({
+      stewardProfileId: 'organization-1',
+      hasPickedProposal: true,
+    });
+    const pickedDetails = getInitialState({
+      stewardProfileId: 'organization-1',
+      prefill,
+      hasPickedProposal: true,
+    });
+
+    expect(picker).toMatchObject({ screen: 'proposal', source: 'proposal' });
+    expect(progressPercent(picker)).toBe(67);
+    expect(pickedDetails).toMatchObject({
+      entry: 'source',
+      screen: 'details',
+      areDetailsOpen: false,
+    });
+    expect(progressPercent(pickedDetails)).toBe(100);
+    expect(
+      progressPercent(
+        wizardReducer(INITIAL_STATE, {
+          type: 'chooseSource',
+          source: 'proposal',
+        }),
+      ),
+    ).toBe(33);
   });
 
   it('shows all on the one screen of a selected proposal', () => {
