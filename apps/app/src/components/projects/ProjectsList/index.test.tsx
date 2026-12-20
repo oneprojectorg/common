@@ -51,6 +51,15 @@ const {
     hasArchived: false,
     /** Whether "All projects" has a project while the other tabs are empty. */
     allHasProjects: false,
+    /** The processes whose selected proposals have no project yet. */
+    processes: [] as Array<{
+      processInstanceId: string;
+      name: string;
+      slug: string;
+      heroImage: null;
+      unconvertedProposalCount: number;
+      selectedAt: string | null;
+    }>,
   },
   push: vi.fn(),
   toast: vi.fn(),
@@ -77,6 +86,8 @@ vi.mock('next/navigation', async (importOriginal) => ({
 
 vi.mock('posthog-js/react', () => ({ usePostHog: () => ({ capture }) }));
 
+vi.mock('posthog-js', () => ({ default: { capture } }));
+
 vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
   Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
@@ -86,6 +97,9 @@ vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({ projects: { list: { reset: vi.fn() } } }),
     projects: {
+      listProcessesWithUnconvertedProposals: {
+        useSuspenseQuery: () => [{ items: listState.processes, next: null }],
+      },
       list: {
         useSuspenseQuery: () => [
           { items: listState.hasArchived ? [project] : [], next: null },
@@ -149,6 +163,7 @@ afterEach(() => {
   listState.isEmpty = false;
   listState.hasArchived = false;
   listState.allHasProjects = false;
+  listState.processes = [];
   account.organizationUsers = [];
 });
 
@@ -355,5 +370,62 @@ describe('ProjectsList', () => {
       { description: en.projects.createWizard.noStewardDescription },
     );
     expect(push).not.toHaveBeenCalled();
+  });
+  it('names the process that selected proposals today on an empty "All projects", and links to its results', async () => {
+    listState.isEmpty = true;
+    listState.processes = [
+      {
+        processInstanceId: 'process-1',
+        name: 'Spring budget',
+        slug: 'spring-budget',
+        heroImage: null,
+        unconvertedProposalCount: 4,
+        selectedAt: new Date().toISOString(),
+      },
+    ];
+    renderProjectsList('?tab=all');
+
+    expect(
+      screen.getByRole('heading', { name: en.projects.list.emptyTitle }),
+    ).toBeTruthy();
+    const processName = screen.getByText('Spring budget');
+    expect(processName.tagName).toBe('BDI');
+    expect(processName.parentElement?.textContent).toBe(
+      'Spring budget selected 4 proposals today. Each one shows up here once it becomes a project.',
+    );
+
+    const seeResults = screen.getByRole('link', {
+      name: en.projects.list.seeResultsAction,
+    });
+    expect(seeResults.getAttribute('href')).toContain(
+      '/decisions/spring-budget/current',
+    );
+    await userEvent.setup().click(seeResults);
+
+    expect(capture).toHaveBeenCalledWith('process_projects_setup_selected', {
+      process_instance_id: 'process-1',
+      unconverted_proposal_count: 4,
+      source: 'projects_directory',
+    });
+  });
+
+  it('keeps the plain empty "All projects" when the latest selection was not today', () => {
+    listState.isEmpty = true;
+    listState.processes = [
+      {
+        processInstanceId: 'process-1',
+        name: 'Spring budget',
+        slug: 'spring-budget',
+        heroImage: null,
+        unconvertedProposalCount: 4,
+        selectedAt: '2026-01-02T10:00:00.000Z',
+      },
+    ];
+    renderProjectsList('?tab=all');
+
+    expect(screen.getByText(en.projects.list.emptyDescription)).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: en.projects.list.seeResultsAction }),
+    ).toBeNull();
   });
 });

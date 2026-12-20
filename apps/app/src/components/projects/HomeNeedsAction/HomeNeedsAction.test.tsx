@@ -150,7 +150,11 @@ describe('HomeNeedsAction', () => {
 
     expect(mocks.capture).toHaveBeenCalledWith(
       'process_projects_setup_selected',
-      { process_instance_id: 'process-1', unconverted_proposal_count: 3 },
+      {
+        process_instance_id: 'process-1',
+        unconverted_proposal_count: 3,
+        source: 'home',
+      },
     );
   });
 

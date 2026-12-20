@@ -2813,6 +2813,8 @@
       "notFromDecisionProcess": "Nem döntési folyamatból származik",
       "emptyTitle": "Még nincsenek projektek",
       "emptyDescription": "A projektek itt jelennek meg, amikor egy döntési folyamat javaslatokat finanszíroz, vagy amikor egy szervezet elindít egyet.",
+      "resultsDayEmptyDescription": "A(z) <bdi>{process}</bdi> ma {count, plural, one {# javaslatot} other {# javaslatot}} választott ki. Mindegyik itt jelenik meg, amint projekt lesz belőle.",
+      "seeResultsAction": "Eredmények megtekintése",
       "yoursEmptyTitle": "Nem gondozol egy projektet sem",
       "yoursEmptyDescription": "A projekteket szervezetek gondozzák. Ha egy szervezet, amelynek tagja vagy, projektet visz, az itt jelenik meg. A követett projekteket a Követett lapon találod.",
       "seeFollowingAction": "Követett projektek megtekintése",

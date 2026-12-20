@@ -2813,6 +2813,8 @@
       "notFromDecisionProcess": "Kama iman hannaan go'aan",
       "emptyTitle": "Weli mashaariic ma jiraan",
       "emptyDescription": "Mashaariicdu halkan ayay ka muuqdaan marka hannaan go'aan uu maalgeliyo soo-jeedinno, ama marka urur uu mid bilaabo.",
+      "resultsDayEmptyDescription": "<bdi>{process}</bdi> ayaa maanta doortay {count, plural, one {# soo jeedin} other {# soo jeedin}}. Mid kasta halkan ayuu ka muuqanayaa marka uu mashruuc noqdo.",
+      "seeResultsAction": "Eeg natiijooyinka",
       "yoursEmptyTitle": "Ma maamushid wax mashruuc ah",
       "yoursEmptyDescription": "Ururrada ayaa maamula mashaariicda. Marka urur aad ka tirsan tahay uu mashruuc wado, halkan ayuu ka muuqdaa. Mashaariicda aad la socoto waxay ku jiraan tabka La socdo.",
       "seeFollowingAction": "Arag waxaad la socoto",

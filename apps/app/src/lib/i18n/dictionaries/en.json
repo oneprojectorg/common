@@ -2813,6 +2813,8 @@
       "notFromDecisionProcess": "Not from a decision process",
       "emptyTitle": "No projects yet",
       "emptyDescription": "Projects show up here when a decision process funds proposals, or when an organization starts one.",
+      "resultsDayEmptyDescription": "<bdi>{process}</bdi> selected {count, plural, one {# proposal} other {# proposals}} today. Each one shows up here once it becomes a project.",
+      "seeResultsAction": "See the results",
       "yoursEmptyTitle": "You don’t steward any projects",
       "yoursEmptyDescription": "Organizations steward projects. When one you belong to runs a project, it shows up here. The projects you follow are on the Following tab.",
       "seeFollowingAction": "See what you follow",

@@ -2813,6 +2813,8 @@
       "notFromDecisionProcess": "Não veio de um processo de decisão",
       "emptyTitle": "Nenhum projeto ainda",
       "emptyDescription": "Os projetos aparecem aqui quando um processo de decisão financia propostas, ou quando uma organização inicia um.",
+      "resultsDayEmptyDescription": "<bdi>{process}</bdi> selecionou {count, plural, one {# proposta} other {# propostas}} hoje. Cada uma aparece aqui quando se torna um projeto.",
+      "seeResultsAction": "Ver os resultados",
       "yoursEmptyTitle": "Você não gere nenhum projeto",
       "yoursEmptyDescription": "As organizações gerem os projetos. Quando uma da qual você faz parte gere um projeto, ele aparece aqui. Os projetos que você segue ficam na aba Seguindo.",
       "seeFollowingAction": "Ver o que você segue",

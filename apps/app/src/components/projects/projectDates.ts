@@ -70,17 +70,38 @@ export const formatProjectRelativeDate = ({
     return date;
   }
 
-  // Compared as calendar days in the formatter's time zone, not in UTC.
-  const toDay = (day: Date) =>
-    format.dateTime(day, { year: 'numeric', month: 'numeric', day: 'numeric' });
-  const day = toDay(value);
-
-  if (day === toDay(now)) {
+  if (isSameProjectDay({ date: value, day: now, format })) {
     return labels.today;
   }
-  if (day === toDay(new Date(now.getTime() - MILLISECONDS_PER_DAY))) {
+  if (
+    isSameProjectDay({
+      date: value,
+      day: new Date(now.getTime() - MILLISECONDS_PER_DAY),
+      format,
+    })
+  ) {
     return labels.yesterday;
   }
 
   return formatProjectDate({ date, now, format });
+};
+
+/** Whether `date` falls on the calendar day of `day`, in the formatter's time zone, not in UTC. */
+export const isSameProjectDay = ({
+  date,
+  day,
+  format,
+}: {
+  date: Date;
+  day: Date;
+  format: ProjectDateFormat;
+}): boolean => {
+  const toDay = (value: Date) =>
+    format.dateTime(value, {
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    });
+
+  return toDay(date) === toDay(day);
 };

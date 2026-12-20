@@ -26,10 +26,10 @@ import {
 } from '../CreateProjectWizard/getStewardOrganizations';
 import { PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { useOpenCreateProject } from '../useOpenCreateProject';
+import { AllProjectsEmptyState } from './AllProjectsEmptyState';
 import { FollowingProjectsEmptyState } from './FollowingProjectsEmptyState';
 import { ProjectListItem } from './ProjectListItem';
 import { ProjectStatusFilter } from './ProjectStatusFilter';
-import { ProjectsEmptyState } from './ProjectsEmptyState';
 import { ProjectsNoMatchEmptyState } from './ProjectsNoMatchEmptyState';
 import { YourProjectsEmptyState } from './YourProjectsEmptyState';
 import { YourProjectsStewardEmptyState } from './YourProjectsStewardEmptyState';
@@ -278,7 +278,7 @@ const ProjectsTabEmptyState = ({
   }
 
   return (
-    <ProjectsEmptyState
+    <AllProjectsEmptyState
       action={
         <Button variant="outline" onClick={onCreateProject}>
           <LuPlus data-icon="inline-start" />

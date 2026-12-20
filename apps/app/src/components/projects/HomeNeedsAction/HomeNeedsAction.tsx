@@ -140,6 +140,7 @@ const ProcessSetupRow = ({
             trackProcessProjectsSetupSelected({
               processInstanceId: process.processInstanceId,
               unconvertedProposalCount: process.unconvertedProposalCount,
+              source: 'home',
             })
           }
         >
