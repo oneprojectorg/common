@@ -121,6 +121,11 @@ vi.mock('@op/api/client', () => ({
         useSuspenseQuery: () => [prefill],
       },
     },
+    taxonomy: {
+      getGeoNames: {
+        useQuery: () => ({ data: undefined, isFetching: false }),
+      },
+    },
   },
 }));
 
@@ -192,6 +197,9 @@ describe('useProposalProjectActions', () => {
     answer.data = { items: [converted], canCreateProjects: true };
     prefill.steward = { id: 'office', name: 'City Office', avatarImage: null };
     prefill.followerCount = 3;
+    for (const item of proposals) {
+      item.proposalData = proposal(item.id, item.profile.name).proposalData;
+    }
   });
 
   afterEach(cleanup);
@@ -409,6 +417,69 @@ describe('useProposalProjectActions', () => {
             proposalIds: ['open', 'other'],
             name: 'Green street',
             description: '',
+            location: null,
+          },
+        ],
+      }),
+    );
+  });
+
+  it('places the combined project at a place one of the proposals named, or somewhere else', async () => {
+    createFromProposals.mockResolvedValue({ items: [{ slug: 'together' }] });
+    const [, open, other] = proposals;
+    if (!open || !other) {
+      throw new Error('The fixture needs three proposals');
+    }
+    open.proposalData = {
+      ...open.proposalData,
+      location: { lat: 1, lng: 2, address: 'School Street' },
+    };
+    other.proposalData = {
+      ...other.proposalData,
+      location: { lat: 3, lng: 4, address: 'River Park' },
+    };
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Combine into one project' }),
+    );
+    const setup = await screen.findByRole('dialog', {
+      name: 'Combine 2 proposals into one project',
+    });
+
+    const places = within(setup).getByRole('radiogroup', { name: 'Location' });
+    const first = within(places).getByRole('radio', { name: /School Street/ });
+    expect(first.getAttribute('aria-checked')).toBe('true');
+    expect(within(places).getByText('Shade trees').tagName).toBe('BDI');
+    expect(within(places).getAllByRole('radio')).toHaveLength(3);
+
+    await userEvent.click(
+      within(places).getByRole('radio', { name: /Somewhere else/ }),
+    );
+    expect(
+      within(setup).getByRole('combobox', { name: 'Location' }),
+    ).toBeTruthy();
+
+    await userEvent.click(
+      within(places).getByRole('radio', { name: /River Park/ }),
+    );
+    await userEvent.type(within(setup).getByLabelText('Name'), 'Green street');
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Create project' }),
+    );
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith({
+        processInstanceId: INSTANCE_ID,
+        projects: [
+          {
+            proposalIds: ['open', 'other'],
+            name: 'Green street',
+            description: '',
+            location: { lat: 3, lng: 4, address: 'River Park' },
           },
         ],
       }),

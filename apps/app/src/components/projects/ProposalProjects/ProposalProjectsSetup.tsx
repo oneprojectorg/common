@@ -7,6 +7,7 @@ import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import type { Project } from '@op/api/encoders';
 import {
+  type LocationData,
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
 } from '@op/common/client';
@@ -61,6 +62,11 @@ import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/processProjectsView';
 import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
+import {
+  CombinedProjectLocation,
+  ELSEWHERE_CHOICE,
+  getProposalPlaces,
+} from './CombinedProjectLocation';
 import type { ProposalProjectsMode } from './proposalProjectsAnalytics';
 import {
   type ProjectSourceProposal,
@@ -72,6 +78,7 @@ const HTTP_STATUS_FORBIDDEN = 403;
 const DEFAULT_CADENCE_MONTHS = 3;
 const COMBINED_NAME_INPUT_ID = 'combined-project-name';
 const COMBINED_DESCRIPTION_INPUT_ID = 'combined-project-description';
+const LOCATION_GROUP_ID = 'proposal-projects-location';
 
 type ProposalProjectsSetupProps = {
   instanceId: string;
@@ -154,6 +161,22 @@ function SetupContent({
   );
   const isCombined = mode === 'combined';
   const isNameEmpty = name.trim() === '';
+  const places = isCombined
+    ? getProposalPlaces({
+        proposals,
+        titles: new Map(rows.map(({ id, title }) => [id, title])),
+      })
+    : [];
+  // The first proposal's place is checked to start with, as the prototype does.
+  const [locationChoice, setLocationChoice] = useState<string | null>(
+    places[0]?.key ?? null,
+  );
+  const [elsewhereLocation, setElsewhereLocation] =
+    useState<LocationData | null>(null);
+  const combinedLocation =
+    locationChoice === ELSEWHERE_CHOICE
+      ? elsewhereLocation
+      : (places.find(({ key }) => key === locationChoice)?.location ?? null);
 
   // The steward and the process are the same for every picked proposal. The
   // combined project reads them all, to count their followers once each.
@@ -190,6 +213,7 @@ function SetupContent({
                 proposalIds: proposals.map(({ id }) => id),
                 name: name.trim(),
                 description: description.trim(),
+                location: combinedLocation,
               },
             ]
           : proposals.map(({ id }) => ({ proposalIds: [id] })),
@@ -440,6 +464,23 @@ function SetupContent({
           </SetupGroup>
         ) : null}
 
+        {isCombined ? (
+          <SetupGroup
+            id={LOCATION_GROUP_ID}
+            title={tWizard('locationGroupTitle')}
+          >
+            <CombinedProjectLocation
+              places={places}
+              choice={locationChoice}
+              onChoiceChange={setLocationChoice}
+              elsewhereLocation={elsewhereLocation}
+              onElsewhereLocationChange={setElsewhereLocation}
+              labelId={LOCATION_GROUP_ID}
+              disabled={isSubmitting}
+            />
+          </SetupGroup>
+        ) : null}
+
         <SetupGroup
           id="proposal-projects-visibility"
           title={t('visibilityTitle', { count: isCombined ? 1 : count })}
@@ -470,22 +511,20 @@ function SetupContent({
           processName={prefill.process.name}
         />
 
-        <SetupGroup
-          id="proposal-projects-location"
-          title={tWizard('locationGroupTitle')}
-        >
-          <div className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3 text-base">
-            <LuMapPin
-              aria-hidden
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <p>
-              {isCombined
-                ? t('combinedLocationDescription')
-                : t('locationDescription', { count })}
-            </p>
-          </div>
-        </SetupGroup>
+        {isCombined ? null : (
+          <SetupGroup
+            id={LOCATION_GROUP_ID}
+            title={tWizard('locationGroupTitle')}
+          >
+            <div className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3 text-base">
+              <LuMapPin
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+              <p>{t('locationDescription', { count })}</p>
+            </div>
+          </SetupGroup>
+        )}
 
         <Button
           type="submit"

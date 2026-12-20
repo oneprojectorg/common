@@ -9,6 +9,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { LocationSearchField } from '@/components/decisions/location/LocationSearchField';
 import { MapCanvas } from '@/components/decisions/location/dynamicMap';
+import { getLocationLabel } from '@/components/decisions/location/getLocationLabel';
 import { useMapStyleUrl } from '@/components/decisions/location/mapConfig';
 
 type FocusTarget = 'search' | 'remove';
@@ -80,8 +81,7 @@ export function ProjectLocationField({
     return search;
   }
 
-  const place =
-    value.address ?? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`;
+  const place = getLocationLabel(value);
 
   return (
     <div className="flex flex-col gap-2">

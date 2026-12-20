@@ -462,6 +462,7 @@ export {
   listStewardshipAsksInputSchema,
   projectPhaseStatusSchema,
   projectPhasesSchema,
+  projectLocationSchema,
   projectProposalsInputSchema,
   projectRefInputSchema,
   restoreProjectInputSchema,
