@@ -553,6 +553,10 @@ describe.concurrent('projects.listByProposals', () => {
       name: 'Listed',
     });
     projects.trackProject(project);
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+    });
     const newer = await createOneProject(caller, {
       processInstanceId: instanceId,
       proposalIds: [converted.id],
@@ -573,15 +577,18 @@ describe.concurrent('projects.listByProposals', () => {
           projectId: newer.id,
           slug: newer.slug,
           name: 'Listed again',
+          status: 'not_started',
         },
         {
           proposalId: converted.id,
           projectId: project.id,
           slug: project.slug,
           name: 'Listed',
+          status: 'in_progress',
         },
       ],
       canCreateProjects: true,
+      processProjectCount: 2,
     });
 
     const reader: User = await projects.createUser();
@@ -600,6 +607,19 @@ describe.concurrent('projects.listByProposals', () => {
     expect(asReader).toMatchObject({
       items: [{ proposalId: converted.id }, { proposalId: converted.id }],
       canCreateProjects: false,
+      processProjectCount: 2,
+    });
+
+    // The Projects tab reads the count without proposals.
+    await expect(
+      readerCaller.projects.listByProposals({
+        processInstanceId: instanceId,
+        proposalIds: [],
+      }),
+    ).resolves.toEqual({
+      items: [],
+      canCreateProjects: false,
+      processProjectCount: 2,
     });
   });
 });

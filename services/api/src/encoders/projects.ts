@@ -216,10 +216,13 @@ export const proposalProjectsEncoder = z.object({
       projectId: z.uuid(),
       slug: z.string(),
       name: z.string(),
+      status: projectEncoder.shape.status,
     }),
   ),
   /** Whether the caller may make projects from the process's proposals. */
   canCreateProjects: z.boolean(),
+  /** How many projects the process has. */
+  processProjectCount: z.number().int(),
 });
 
 export type ProposalProjects = z.infer<typeof proposalProjectsEncoder>;

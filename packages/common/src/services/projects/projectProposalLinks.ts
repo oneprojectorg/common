@@ -1,6 +1,9 @@
 import { type TransactionType, db } from '@op/db/client';
 import { projectProposals } from '@op/db/schema';
 
+import { type Project, projectReadShape } from './projectRead';
+import { toProjectStatus } from './projectStatus';
+
 /** A proposal that a project was made from, as the project page links it. */
 export type ProjectProposal = {
   id: string;
@@ -15,6 +18,7 @@ export type ProposalProject = {
   projectId: string;
   slug: string;
   name: string;
+  status: Project['status'];
 };
 
 /**
@@ -70,6 +74,7 @@ export const getProposalProjects = async ({
       project: {
         columns: {},
         with: { profile: { columns: { slug: true, name: true } } },
+        extras: { status: projectReadShape.extras.status },
       },
     },
     orderBy: { proposalId: 'asc', createdAt: 'desc', id: 'asc' },
@@ -80,6 +85,7 @@ export const getProposalProjects = async ({
     projectId,
     slug: project.profile.slug,
     name: project.profile.name,
+    status: toProjectStatus(project.status),
   }));
 };
 
