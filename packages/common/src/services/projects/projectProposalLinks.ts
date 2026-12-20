@@ -1,5 +1,6 @@
 import { type TransactionType, db } from '@op/db/client';
 import { projectProposals } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 
 import { type Project, projectReadShape } from './projectRead';
 import { parseProjectStatus } from './projectStatus';
@@ -23,7 +24,7 @@ export type ProposalProject = {
 
 /**
  * Links a new project to the proposals it was made from, inside the caller's
- * transaction.
+ * transaction, in the order of `proposalIds`.
  */
 export const insertProjectProposalLinks = async ({
   tx,
@@ -38,8 +39,13 @@ export const insertProjectProposalLinks = async ({
   proposalIds: string[];
   createdByProfileId?: string;
 }): Promise<void> => {
+  // The links share one `created_at`, so ids that sort in the given order
+  // keep that order when a read sorts by `created_at`, then `id`.
+  const linkIds = proposalIds.map(() => randomUUID()).sort();
+
   await tx.insert(projectProposals).values(
-    proposalIds.map((proposalId) => ({
+    proposalIds.map((proposalId, index) => ({
+      id: linkIds[index],
       projectId,
       processInstanceId,
       proposalId,
