@@ -120,6 +120,19 @@ describe('reply notification view', () => {
     );
   });
 
+  it('links a reply on a project update to the project page', () => {
+    const snapshot = {
+      ...replySnapshot,
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+    };
+
+    expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)).toEqual({
+      snapshot,
+      href: '/projects/shade-trees',
+    });
+  });
+
   it('reads a reply snapshot recorded before it carried the proposal', () => {
     const snapshot = { ...replySnapshot, decisionSlug: 'neighbourhood-fund' };
 

@@ -121,7 +121,9 @@
     "projectStewardDeclinedSummary": "<name>{organizationName}</name> a refusé de co-gérer <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> a commenté <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} non lues",
-    "projectArchivedSummary": "<title>{projectName}</title> a été archivé"
+    "projectArchivedSummary": "<title>{projectName}</title> a été archivé",
+    "projectReplySummary": "Réponse sur <title>{projectName}</title>",
+    "projectReplyExcerpt": "<name>{commenterName}</name> : {excerpt}"
   },
   "onboarding": {
     "personalDetailsTitle": "Ajoutez vos informations personnelles",

@@ -121,7 +121,9 @@
     "projectStewardDeclinedSummary": "<name>{organizationName}</name> <title>{projectName}</title>-এর সহ-তত্ত্বাবধায়ক হতে অস্বীকার করেছে",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "unreadCountLabel": "{count}টি অপঠিত",
-    "projectArchivedSummary": "<title>{projectName}</title> আর্কাইভ করা হয়েছে"
+    "projectArchivedSummary": "<title>{projectName}</title> আর্কাইভ করা হয়েছে",
+    "projectReplySummary": "<title>{projectName}</title>-এ উত্তর",
+    "projectReplyExcerpt": "<name>{commenterName}</name>: {excerpt}"
   },
   "onboarding": {
     "personalDetailsTitle": "আপনার ব্যক্তিগত বিবরণ যোগ করুন",

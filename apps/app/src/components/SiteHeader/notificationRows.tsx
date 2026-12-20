@@ -76,6 +76,29 @@ const PostCommentRow = ({
 }) => {
   const t = useTranslations('notifications');
 
+  if (snapshot.projectName) {
+    return (
+      <>
+        <span className="text-label">
+          {t.rich('projectReplySummary', {
+            projectName: snapshot.projectName,
+            title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+          })}
+        </span>
+        <span
+          dir="auto"
+          className="line-clamp-2 text-label text-muted-foreground ltr:text-left rtl:text-right"
+        >
+          {t.rich('projectReplyExcerpt', {
+            commenterName: snapshot.commenterName,
+            excerpt: snapshot.commentExcerpt,
+            name: (chunks) => <bdi>{chunks}</bdi>,
+          })}
+        </span>
+      </>
+    );
+  }
+
   return (
     <>
       <span className="text-label">

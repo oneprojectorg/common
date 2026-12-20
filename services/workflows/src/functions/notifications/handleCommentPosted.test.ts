@@ -20,6 +20,14 @@ const run = (event: Awaited<ReturnType<typeof replyTo>>['event']) =>
     events: [event],
   });
 
+const snapshotOf = async (idempotencyKey: string) => {
+  const [activity] = await db
+    .select({ snapshot: activities.snapshot })
+    .from(activities)
+    .where(eq(activities.idempotencyKey, idempotencyKey));
+  return activity?.snapshot;
+};
+
 describe.concurrent('handleCommentPosted', () => {
   it('notifies the author of the parent post', async ({
     task,
@@ -40,6 +48,11 @@ describe.concurrent('handleCommentPosted', () => {
 
     expect(result).toEqual({ message: '1 reply notification(s) recorded' });
     expect(await notificationsFor(author.id, event.id)).toHaveLength(1);
+    expect(await snapshotOf(event.id)).toMatchObject({
+      decisionSlug: expect.any(String),
+      projectName: null,
+      projectSlug: null,
+    });
   });
 
   it('writes the activity and the notification once when the event runs twice', async ({
@@ -136,6 +149,11 @@ describe.concurrent('handleCommentPosted', () => {
 
     expect(await notificationsFor(admin.authUserId, event.id)).toHaveLength(1);
     expect(await notificationsFor(member.authUserId, event.id)).toEqual([]);
+    expect(await snapshotOf(event.id)).toMatchObject({
+      organizationSlug: expect.any(String),
+      projectName: null,
+      projectSlug: null,
+    });
   });
 
   it('does not notify an organization admin about their own reply', async ({
@@ -276,5 +294,33 @@ describe.concurrent('handleCommentPosted on a project', () => {
     });
 
     expect(await notificationsFor(steward.admin.id, event.id)).toEqual([]);
+  });
+
+  it("notifies the Admins of the organization that posted the update about a person's reply, never the replier, and names the project", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { project, steward, follower, postUpdate } =
+      await seedFollowedProject(task, onTestFinished);
+    const { postId } = await postUpdate();
+    const { event } = await replyTo({
+      parentPostId: postId,
+      authUserId: follower.id,
+      content: 'When do you start?',
+      onTestFinished,
+    });
+
+    await run(event);
+
+    expect(await notificationsFor(steward.admin.id, event.id)).toHaveLength(1);
+    expect(await notificationsFor(steward.member.id, event.id)).toEqual([]);
+    expect(await notificationsFor(follower.id, event.id)).toEqual([]);
+    expect(await snapshotOf(event.id)).toMatchObject({
+      commentExcerpt: 'When do you start?',
+      organizationSlug: null,
+      decisionSlug: null,
+      projectName: project.name,
+      projectSlug: project.slug,
+    });
   });
 });

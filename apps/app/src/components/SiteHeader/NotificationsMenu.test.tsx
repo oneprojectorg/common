@@ -185,6 +185,43 @@ describe('NotificationsMenu', () => {
     expect(link.textContent).toContain('Count me in');
   });
 
+  it('renders a reply on a project update as a reply on the project, with the replier and the reply', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'comment/posted',
+            href: '/projects/shade-trees',
+            snapshot: {
+              commenterName: 'Ada',
+              commentExcerpt: 'When do you start?',
+              parentExcerpt: 'We planted ten trees',
+              parentPostId: 'post-0',
+              organizationSlug: null,
+              decisionSlug: null,
+              projectName: 'Shade trees',
+              projectSlug: 'shade-trees',
+              threadPostId: 'post-0',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Reply on Shade trees/,
+    });
+    expect(link.getAttribute('href')).toBe('/projects/shade-trees');
+    expect(link.textContent).toContain('Ada: When do you start?');
+  });
+
   it('renders a project update row that links to the project', async () => {
     listQuery.mockReturnValue([
       {

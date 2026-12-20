@@ -121,7 +121,9 @@
     "projectStewardDeclinedSummary": "<name>{organizationName}</name> way diiday inay wada-maamusho <title>{projectName}</title>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin",
-    "projectArchivedSummary": "<title>{projectName}</title> waa la kaydiyay"
+    "projectArchivedSummary": "<title>{projectName}</title> waa la kaydiyay",
+    "projectReplySummary": "Jawaab ku saabsan <title>{projectName}</title>",
+    "projectReplyExcerpt": "<name>{commenterName}</name>: {excerpt}"
   },
   "onboarding": {
     "personalDetailsTitle": "Ku dar xogta shakhsigaaga",
