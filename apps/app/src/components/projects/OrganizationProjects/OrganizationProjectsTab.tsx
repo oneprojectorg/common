@@ -1,0 +1,207 @@
+'use client';
+
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { useTrackPageView } from '@/hooks/useTrackPageView';
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { useMaybeUser } from '@/utils/UserProvider';
+import { trpc } from '@op/api/client';
+import {
+  PAGE_LIMIT,
+  PROJECT_STATUS_KINDS,
+  type ProjectStatusKind,
+  isProjectStatusKind,
+} from '@op/common/client';
+import { Button } from '@op/sense/Button';
+import { Skeleton } from '@op/sense/Skeleton';
+import { TabsContent, TabsTrigger } from '@op/sense/Tabs';
+import { cn } from '@op/sense/lib/utils';
+import { Suspense, useState } from 'react';
+import { LuPlus } from 'react-icons/lu';
+
+import { useTranslations } from '@/lib/i18n';
+
+import { getStewardOrganizations } from '../CreateProjectWizard/getStewardOrganizations';
+import {
+  ProjectCardsSkeleton,
+  ProjectsLoadError,
+  ProjectsTabSuspense,
+} from '../ProjectsList';
+import { ProjectStatusFilter } from '../ProjectsList/ProjectStatusFilter';
+import { ProjectsEmptyState } from '../ProjectsList/ProjectsEmptyState';
+import { ProjectsNoMatchEmptyState } from '../ProjectsList/ProjectsNoMatchEmptyState';
+import { PROJECTS_FEATURE_FLAG } from '../featureFlag';
+import { PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
+import { useOpenCreateProject } from '../useOpenCreateProject';
+
+interface OrganizationProjectsProps {
+  /** The organization's profile. */
+  profileId: string;
+  organizationName: string;
+}
+
+/** The value of the Projects tab on an organization's profile. */
+export const ORGANIZATION_PROJECTS_TAB = 'projects';
+
+const ALL_STATUSES = 'all';
+
+/** The Projects tab of an organization. Renders nothing while the projects flag is off. */
+export const OrganizationProjectsTabTrigger = () => {
+  const t = useTranslations('projects.organization');
+  const isEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
+
+  if (!isEnabled) {
+    return null;
+  }
+
+  return (
+    <TabsTrigger value={ORGANIZATION_PROJECTS_TAB}>{t('tabLabel')}</TabsTrigger>
+  );
+};
+
+/** The panel of the Projects tab. Renders nothing while the projects flag is off. */
+export const OrganizationProjectsTabPanel = ({
+  className,
+  ...props
+}: OrganizationProjectsProps & { className?: string }) => {
+  const isEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
+
+  if (!isEnabled) {
+    return null;
+  }
+
+  return (
+    <TabsContent
+      value={ORGANIZATION_PROJECTS_TAB}
+      className={cn('grow px-4 pt-2 pb-6 sm:px-0 sm:pt-0', className)}
+    >
+      <OrganizationProjectsPanel {...props} />
+    </TabsContent>
+  );
+};
+
+const OrganizationProjectsPanel = (props: OrganizationProjectsProps) => {
+  const utils = trpc.useUtils();
+  useTrackPageView(
+    'organization_projects_viewed',
+    { organization_profile_id: props.profileId },
+    [props.profileId],
+  );
+
+  return (
+    <APIErrorBoundary
+      fallbacks={{
+        default: ({ resetErrorBoundary }) => (
+          <ProjectsLoadError
+            onRetry={() => {
+              void utils.projects.list.reset();
+              resetErrorBoundary();
+            }}
+          />
+        ),
+      }}
+    >
+      <Suspense fallback={<OrganizationProjectsSkeleton />}>
+        <OrganizationProjectsSuspense {...props} />
+      </Suspense>
+    </APIErrorBoundary>
+  );
+};
+
+const OrganizationProjectsSuspense = ({
+  profileId,
+  organizationName,
+}: OrganizationProjectsProps) => {
+  const t = useTranslations('projects.list');
+  const tOrganization = useTranslations('projects.organization');
+  const tProjects = useTranslations('projects');
+  const getStatusKindLabel = (kind: ProjectStatusKind) =>
+    tProjects(PROJECT_STATUS_LABEL_KEYS[kind]);
+  const [status, setStatus] = useState<ProjectStatusKind | null>(null);
+  const user = useMaybeUser();
+  const openCreateProject = useOpenCreateProject();
+  const canCreateProject = user
+    ? getStewardOrganizations(user).some(
+        (organization) => organization.id === profileId,
+      )
+    : false;
+
+  // Tells whether the organization stewards any project, so the filter shows
+  // only when there is something to filter.
+  const [anyProject] = trpc.projects.list.useSuspenseQuery({
+    limit: 1,
+    stewardProfileId: profileId,
+  });
+
+  if (anyProject.items.length === 0) {
+    return (
+      <ProjectsEmptyState
+        description={
+          canCreateProject
+            ? tOrganization('stewardEmptyDescription')
+            : tOrganization.rich('visitorEmptyDescription', {
+                organization: organizationName,
+                bdi: (chunks) => <bdi>{chunks}</bdi>,
+              })
+        }
+        action={
+          canCreateProject ? (
+            <Button variant="outline" onClick={openCreateProject}>
+              <LuPlus data-icon="inline-start" />
+              {t('createProjectAction')}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  }
+
+  const statuses = [
+    { id: ALL_STATUSES, label: t('allStatusesOption') },
+    ...PROJECT_STATUS_KINDS.filter(
+      (projectStatus) => projectStatus !== 'archived',
+    ).map((projectStatus) => ({
+      id: projectStatus,
+      label: getStatusKindLabel(projectStatus),
+    })),
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <ProjectStatusFilter
+          statuses={statuses}
+          value={status ?? ALL_STATUSES}
+          onChange={(statusId) =>
+            setStatus(isProjectStatusKind(statusId) ? statusId : null)
+          }
+        />
+      </div>
+      <Suspense fallback={<ProjectCardsSkeleton />}>
+        <ProjectsTabSuspense
+          input={{
+            limit: PAGE_LIMIT.md,
+            stewardProfileId: profileId,
+            statusKinds: status ? [status] : undefined,
+          }}
+          emptyState={
+            status ? (
+              <ProjectsNoMatchEmptyState
+                statusLabel={getStatusKindLabel(status)}
+                onClearFilter={() => setStatus(null)}
+              />
+            ) : null
+          }
+        />
+      </Suspense>
+    </div>
+  );
+};
+
+const OrganizationProjectsSkeleton = () => (
+  <div className="flex flex-col gap-4">
+    <div className="flex justify-end">
+      <Skeleton className="h-11 w-32 rounded-lg" />
+    </div>
+    <ProjectCardsSkeleton />
+  </div>
+);

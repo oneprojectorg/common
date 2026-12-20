@@ -3166,6 +3166,15 @@
       "wizardDescription": "The phases each project moves through, in order. Every project in <bdi>{process}</bdi> uses the same ones. Change them now or later on the Projects tab.",
       "wizardHeading": "Phases"
     },
-    "onHoldStatus": "On hold"
+    "onHoldStatus": "On hold",
+    "organization": {
+      "tabLabel": "Projects",
+      "cardTitle": "Projects",
+      "cardEmpty": "No projects yet.",
+      "seeAllAction": "See all projects",
+      "statusOnDate": "{status} {date}",
+      "stewardEmptyDescription": "Turn a selected proposal into a project, or start one from scratch.",
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> does not steward a project yet."
+    }
   }
 }

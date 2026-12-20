@@ -3166,6 +3166,15 @@
       "wizardDescription": "As fases por que cada projeto passa, em ordem. Todos os projetos de <bdi>{process}</bdi> usam as mesmas. Mude-as agora ou depois na aba Projetos.",
       "wizardHeading": "Fases"
     },
-    "onHoldStatus": "Em pausa"
+    "onHoldStatus": "Em pausa",
+    "organization": {
+      "tabLabel": "Projetos",
+      "cardTitle": "Projetos",
+      "cardEmpty": "Ainda não há projetos.",
+      "seeAllAction": "Ver todos os projetos",
+      "statusOnDate": "{status} {date}",
+      "stewardEmptyDescription": "Transforme uma proposta selecionada em um projeto ou comece um do zero.",
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> ainda não administra nenhum projeto."
+    }
   }
 }

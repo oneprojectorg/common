@@ -3166,6 +3166,15 @@
       "wizardDescription": "প্রতিটি প্রকল্প যে ধাপগুলো ক্রমানুসারে পার হয়। <bdi>{process}</bdi>-এর সব প্রকল্প একই ধাপ ব্যবহার করে। এখন বা পরে প্রকল্প ট্যাবে এগুলো বদলান।",
       "wizardHeading": "ধাপ"
     },
-    "onHoldStatus": "স্থগিত"
+    "onHoldStatus": "স্থগিত",
+    "organization": {
+      "tabLabel": "প্রকল্প",
+      "cardTitle": "প্রকল্প",
+      "cardEmpty": "এখনো কোনো প্রকল্প নেই।",
+      "seeAllAction": "সব প্রকল্প দেখুন",
+      "statusOnDate": "{status} {date}",
+      "stewardEmptyDescription": "একটি নির্বাচিত প্রস্তাবকে প্রকল্পে পরিণত করুন, অথবা শুরু থেকে একটি শুরু করুন।",
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> এখনো কোনো প্রকল্প পরিচালনা করে না।"
+    }
   }
 }

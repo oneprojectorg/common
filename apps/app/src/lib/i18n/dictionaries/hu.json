@@ -3166,6 +3166,15 @@
       "wizardDescription": "A szakaszok, amelyeken minden projekt sorban végigmegy. A(z) <bdi>{process}</bdi> minden projektje ugyanezeket használja. Módosítsa most, vagy később a Projektek lapon.",
       "wizardHeading": "Szakaszok"
     },
-    "onHoldStatus": "Szünetel"
+    "onHoldStatus": "Szünetel",
+    "organization": {
+      "tabLabel": "Projektek",
+      "cardTitle": "Projektek",
+      "cardEmpty": "Még nincs projekt.",
+      "seeAllAction": "Az összes projekt",
+      "statusOnDate": "{status} {date}",
+      "stewardEmptyDescription": "Alakíts projektté egy kiválasztott javaslatot, vagy kezdj egyet a semmiből.",
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> még nem gondoz projektet."
+    }
   }
 }

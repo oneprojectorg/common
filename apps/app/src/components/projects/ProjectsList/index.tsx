@@ -4,6 +4,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import {
+  type ListProjectsInput,
   PROJECT_STATUS_KINDS,
   type ProjectStatusKind,
   isProjectStatusKind,
@@ -167,11 +168,12 @@ const ProjectsListTabs = () => {
   );
 };
 
-const ProjectsTabSuspense = ({
+/** A page of projects that loads the next page on scroll, or `emptyState` when there is none. */
+export const ProjectsTabSuspense = ({
   input,
   emptyState,
 }: {
-  input: ReturnType<typeof getProjectsListInput>;
+  input: Omit<ListProjectsInput, 'cursor'>;
   emptyState: ReactNode;
 }) => {
   const t = useTranslations('projects.list');
@@ -320,7 +322,7 @@ const ProjectsToolbar = ({
   </div>
 );
 
-const ProjectsLoadError = ({ onRetry }: { onRetry: () => void }) => {
+export const ProjectsLoadError = ({ onRetry }: { onRetry: () => void }) => {
   const t = useTranslations('projects.list');
   const tCommon = useTranslations();
 
@@ -369,7 +371,7 @@ const ProjectCardSkeleton = () => (
   </div>
 );
 
-const ProjectCardsSkeleton = () => (
+export const ProjectCardsSkeleton = () => (
   <div className="flex flex-col gap-4">
     {Array.from({ length: 3 }).map((_, index) => (
       <ProjectCardSkeleton key={index} />

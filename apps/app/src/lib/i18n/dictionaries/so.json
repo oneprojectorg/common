@@ -3166,6 +3166,15 @@
       "wizardDescription": "Marxaladaha uu mashruuc kastaa u maro, siday isugu xigaan. Mashaariicda <bdi>{process}</bdi> oo dhan waxay isticmaalaan kuwo isku mid ah. Hadda beddel ama goor dambe tabka Mashaariicda.",
       "wizardHeading": "Marxaladaha"
     },
-    "onHoldStatus": "La hakiyay"
+    "onHoldStatus": "La hakiyay",
+    "organization": {
+      "tabLabel": "Mashruucyada",
+      "cardTitle": "Mashruucyada",
+      "cardEmpty": "Weli mashruuc ma jiro.",
+      "seeAllAction": "Arag dhammaan mashruucyada",
+      "statusOnDate": "{status} {date}",
+      "stewardEmptyDescription": "Soo jeedin la doortay u beddel mashruuc, ama mid eber ka bilow.",
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> weli ma maamusho mashruuc."
+    }
   }
 }

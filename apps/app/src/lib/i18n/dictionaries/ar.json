@@ -3166,6 +3166,15 @@
       "wizardDescription": "المراحل التي يمر بها كل مشروع، بالترتيب. كل مشاريع <bdi>{process}</bdi> تستخدم المراحل نفسها. غيّرها الآن أو لاحقًا من تبويب المشاريع.",
       "wizardHeading": "المراحل"
     },
-    "onHoldStatus": "معلّق"
+    "onHoldStatus": "معلّق",
+    "organization": {
+      "tabLabel": "المشاريع",
+      "cardTitle": "المشاريع",
+      "cardEmpty": "لا توجد مشاريع بعد.",
+      "seeAllAction": "عرض كل المشاريع",
+      "statusOnDate": "{status} {date}",
+      "stewardEmptyDescription": "حوِّل مقترحًا مختارًا إلى مشروع، أو ابدأ مشروعًا من الصفر.",
+      "visitorEmptyDescription": "لا تتولى <bdi>{organization}</bdi> الإشراف على أي مشروع بعد."
+    }
   }
 }
