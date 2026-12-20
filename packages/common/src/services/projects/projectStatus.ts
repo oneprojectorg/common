@@ -6,7 +6,7 @@ import {
   and,
   desc,
   eq,
-  ne,
+  notInArray,
   sql,
 } from '@op/db/client';
 import {
@@ -18,16 +18,20 @@ import {
 import {
   ARCHIVED_PROJECT_STATUS,
   DEFAULT_PROJECT_STATUS,
+  ON_HOLD_PROJECT_STATUS,
   type ProjectStatus,
   projectStatusSchema,
 } from './schemas';
 
+/** The reserved statuses that are not a phase. */
+const NOT_PHASE_STATUSES = [ARCHIVED_PROJECT_STATUS, ON_HOLD_PROJECT_STATUS];
+
 /**
  * The project's status in SQL, as a JSON `{ id, label, kind }`: the status of
  * the latest row of `profile_status_updates`, or the first phase of the
- * project's list when it has none. `label` and `kind` come from the process's
- * `config.projectPhases`; a default id outside that list is its own kind and
- * has no label.
+ * project's list when it has none. A project on hold has the status of its
+ * phase. `label` and `kind` come from the process's `config.projectPhases`; a
+ * default id outside that list is its own kind and has no label.
  */
 export const currentProjectStatus = ({
   profileId,
@@ -45,7 +49,11 @@ export const currentProjectStatus = ({
     from (select ${storedProjectPhases(processInstanceId)} as phases) process_phases
     cross join lateral (
       select coalesce(
-        (${latestStatusUpdate({ profileId, column: profileStatusUpdates.status })}),
+        nullif(
+          (${latestStatusUpdate({ profileId, column: profileStatusUpdates.status })}),
+          ${ON_HOLD_PROJECT_STATUS}
+        ),
+        (${latestPhaseUpdate(profileId)}),
         process_phases.phases -> 0 ->> 'id',
         ${DEFAULT_PROJECT_STATUS}
       ) as id
@@ -71,6 +79,10 @@ const storedProjectPhases = (processInstanceId: AnyColumn): SQL =>
     where ${processInstances.id} = ${processInstanceId}
       and jsonb_typeof(${processInstances.instanceData} #> '{config,projectPhases}') = 'array'
   ), '[]'::jsonb)`;
+
+/** Whether the project's latest row is `on_hold`, in SQL. */
+export const projectIsOnHold = (profileId: AnyColumn): SQL<boolean> =>
+  sql<boolean>`coalesce((${latestStatusUpdate({ profileId, column: profileStatusUpdates.status })}) = ${ON_HOLD_PROJECT_STATUS}, false)`;
 
 /** When the project's status was set, in SQL. Null when it has no row. */
 export const projectStatusUpdatedAt = (
@@ -117,9 +129,10 @@ export const getLatestProjectStatuses = async ({
 };
 
 /**
- * The project's phase: the id of the latest status that is not `archived`,
- * when it was set, and the phase before it. `phase` is null when the project
- * has no such row. An archive hides the phase; a restore returns to it.
+ * The project's phase: the id of the latest status that is neither `archived`
+ * nor `on_hold`, when it was set, and the phase before it. `phase` is null
+ * when the project has no such row. An archive hides the phase and a hold
+ * pauses it; a restore or a resume returns to it.
  */
 export const getLatestProjectPhases = async ({
   db: client = db,
@@ -141,7 +154,7 @@ export const getLatestProjectPhases = async ({
     .where(
       and(
         eq(profileStatusUpdates.profileId, profileId),
-        ne(profileStatusUpdates.status, ARCHIVED_PROJECT_STATUS),
+        notInArray(profileStatusUpdates.status, NOT_PHASE_STATUSES),
       ),
     )
     .orderBy(
@@ -170,6 +183,23 @@ const latestStatusUpdate = ({
     .select({ value: column })
     .from(profileStatusUpdates)
     .where(eq(profileStatusUpdates.profileId, profileId))
+    .orderBy(
+      desc(profileStatusUpdates.createdAt),
+      desc(profileStatusUpdates.id),
+    )
+    .limit(1);
+
+/** The status of the project's latest phase row, in SQL. */
+const latestPhaseUpdate = (profileId: AnyColumn) =>
+  db
+    .select({ value: profileStatusUpdates.status })
+    .from(profileStatusUpdates)
+    .where(
+      and(
+        eq(profileStatusUpdates.profileId, profileId),
+        notInArray(profileStatusUpdates.status, NOT_PHASE_STATUSES),
+      ),
+    )
     .orderBy(
       desc(profileStatusUpdates.createdAt),
       desc(profileStatusUpdates.id),

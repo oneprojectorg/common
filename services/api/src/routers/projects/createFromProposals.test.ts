@@ -597,6 +597,7 @@ describe.concurrent('projects.listByProposals', () => {
           slug: newer.slug,
           name: 'Listed again',
           status: { id: 'not_started', label: null, kind: 'not_started' },
+          onHold: false,
         },
         {
           proposalId: converted.id,
@@ -604,10 +605,12 @@ describe.concurrent('projects.listByProposals', () => {
           slug: project.slug,
           name: 'Listed',
           status: { id: 'in_progress', label: null, kind: 'in_progress' },
+          onHold: false,
         },
       ],
       canCreateProjects: true,
       processProjectCount: 2,
+      processOnHoldProjectCount: 0,
     });
 
     const reader: User = await projects.createUser();
@@ -639,6 +642,7 @@ describe.concurrent('projects.listByProposals', () => {
       items: [],
       canCreateProjects: false,
       processProjectCount: 2,
+      processOnHoldProjectCount: 0,
     });
   });
 });

@@ -1,6 +1,8 @@
 import type { CommonUser, Post } from '@op/api/encoders';
 import type { ReactNode } from 'react';
 
+import { useTranslations } from '@/lib/i18n';
+
 import { PostItem } from '@/components/PostFeed';
 
 import { ProjectUpdateReplies } from './ProjectUpdateReplies';
@@ -13,6 +15,7 @@ export const ProjectUpdatePost = ({
   onLikeClick,
   statusChange,
   phase,
+  isOnHold = false,
   canModerate,
 }: {
   post: Post;
@@ -22,35 +25,42 @@ export const ProjectUpdatePost = ({
   statusChange?: ReactNode;
   /** The phase the project was in when the update did not change it. Omit for none. */
   phase?: string;
+  /** Whether the project was on hold when the update was posted. */
+  isOnHold?: boolean;
   /** Whether the viewer may delete any update or reply. */
   canModerate: boolean;
-}) => (
-  <PostItem
-    post={post}
-    organization={null}
-    user={user}
-    withLinks
-    stacked
-    onLikeClick={onLikeClick}
-    className="pt-4 pb-5 sm:px-0"
-    mainClassName="gap-3"
-    avatarClassName="size-10"
-    nameClassName="font-strong text-foreground"
-    nameLinkClassName="hover:underline"
-    nameSuffix={statusChange}
-    timestamp={
-      post.createdAt ? <ProjectUpdateTime date={post.createdAt} /> : undefined
-    }
-    timestampSuffix={
-      phase ? (
-        <>
-          {' · '}
-          <bdi>{phase}</bdi>
-        </>
-      ) : undefined
-    }
-    linkPreviewVariant="card"
-    canModerate={canModerate}
-    actions={<ProjectUpdateReplies post={post} canModerate={canModerate} />}
-  />
-);
+}) => {
+  const t = useTranslations('projects.updates');
+
+  return (
+    <PostItem
+      post={post}
+      organization={null}
+      user={user}
+      withLinks
+      stacked
+      onLikeClick={onLikeClick}
+      className="pt-4 pb-5 sm:px-0"
+      mainClassName="gap-3"
+      avatarClassName="size-10"
+      nameClassName="font-strong text-foreground"
+      nameLinkClassName="hover:underline"
+      nameSuffix={statusChange}
+      timestamp={
+        post.createdAt ? <ProjectUpdateTime date={post.createdAt} /> : undefined
+      }
+      timestampSuffix={
+        phase ? (
+          <>
+            {' · '}
+            <bdi>{phase}</bdi>
+            {isOnHold ? t('onHoldSuffix') : null}
+          </>
+        ) : undefined
+      }
+      linkPreviewVariant="card"
+      canModerate={canModerate}
+      actions={<ProjectUpdateReplies post={post} canModerate={canModerate} />}
+    />
+  );
+};

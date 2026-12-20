@@ -4,6 +4,7 @@ import type { Profile } from '@op/db/schema';
 import {
   currentProjectStatus,
   parseProjectStatus,
+  projectIsOnHold,
   projectStatusUpdatedAt,
 } from './projectStatus';
 import type { ProjectStatus } from './schemas';
@@ -45,8 +46,11 @@ export type Project = {
   headerImage: ProjectHeaderImage | null;
   location: ProjectLocation | null;
   stewards: ProjectSteward[];
+  /** The phase, or `archived`. A project on hold keeps its phase here. */
   status: ProjectStatus;
-  /** When the status was set. Null while the project has the default status. */
+  /** Whether the project is on hold in its phase. */
+  onHold: boolean;
+  /** When the status or the hold was set. Null while the project has the default status. */
   statusUpdatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -111,6 +115,8 @@ export const projectReadShape = {
         profileId: table.profileId,
         processInstanceId: table.processInstanceId,
       }).as('status'),
+    onHold: (table: { profileId: AnyColumn }) =>
+      projectIsOnHold(table.profileId).as('on_hold'),
     statusUpdatedAt: (table: { profileId: AnyColumn }) =>
       projectStatusUpdatedAt(table.profileId).as('status_updated_at'),
   },
@@ -158,6 +164,7 @@ export const toProject = (row: ProjectRow): Project => {
       : null,
     stewards: row.stewards.map(toProjectSteward),
     status: parseProjectStatus(row.status),
+    onHold: row.onHold,
     statusUpdatedAt: row.statusUpdatedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

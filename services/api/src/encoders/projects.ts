@@ -44,8 +44,11 @@ export const projectEncoder = z.object({
   headerImage: storageItemEncoder.nullable(),
   location: projectLocationEncoder.nullable(),
   stewards: z.array(projectStewardEncoder),
+  /** The phase, or `archived`. A project on hold keeps its phase here. */
   status: projectStatusSchema,
-  /** When the status was set. Null while the project has the default status. */
+  /** Whether the project is on hold in its phase. */
+  onHold: z.boolean(),
+  /** When the status or the hold was set. Null while the project has the default status. */
   statusUpdatedAt: z.string().nullable(),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
@@ -113,7 +116,7 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   access: projectAccessEncoder,
   /** The phases the project moves through, in order. */
   phases: z.array(projectPhaseStatusSchema),
-  /** The latest status that is not `archived`, which the phase track shows. */
+  /** The latest status that is neither `archived` nor `on_hold`, which the phase track shows. */
   phase: projectStatusSchema,
   /** When the phase was set. Null while the project has the default status. */
   phaseUpdatedAt: z.string().nullable(),
@@ -146,6 +149,7 @@ export const deletedProjectEncoder = z.object({
 export const projectStatusEncoder = projectEncoder.pick({
   id: true,
   status: true,
+  onHold: true,
   statusUpdatedAt: true,
 });
 
@@ -166,6 +170,8 @@ export const projectUpdateStatusesEncoder = list(
       /** The status the update moved the project to, or had when it was posted. */
       status: projectStatusSchema,
       isStatusChange: z.boolean(),
+      /** What the update did to a hold, or `on_hold` when it was posted during one. Null for neither. */
+      hold: z.enum(['put_on_hold', 'resumed', 'on_hold']).nullable(),
     }),
     z.object({
       type: z.enum(['archived', 'restored']),
@@ -199,7 +205,7 @@ export const projectHistoryEncoder = paginated(
     profile: projectHistoryProfileEncoder.nullable(),
     /** The steward organizations linked and accepted at creation, on a `created` event. Empty for other events. */
     stewards: z.array(projectHistoryProfileEncoder),
-    /** The status a `status_changed` event moved the project to. */
+    /** The phase a `status_changed` or `resumed` event moved the project to. */
     status: projectStatusSchema.nullable(),
     /** The reason of an `archived` event. Null when its update is gone or hidden. */
     note: z.string().nullable(),
@@ -219,12 +225,15 @@ export const proposalProjectsEncoder = z.object({
       slug: z.string(),
       name: z.string(),
       status: projectEncoder.shape.status,
+      onHold: projectEncoder.shape.onHold,
     }),
   ),
   /** Whether the caller may make projects from the process's proposals. */
   canCreateProjects: z.boolean(),
   /** How many projects the process has. */
   processProjectCount: z.number().int(),
+  /** How many projects of the process are on hold. */
+  processOnHoldProjectCount: z.number().int(),
 });
 
 export type ProposalProjects = z.infer<typeof proposalProjectsEncoder>;

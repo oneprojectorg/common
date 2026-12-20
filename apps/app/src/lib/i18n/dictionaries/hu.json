@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "Létrehozta: <names></names>",
       "historyTurnedIntoProjectByStewards": "Projektté alakította: <names></names>, amely a folyamatot vezette",
       "historyTurnedIntoProjectByChosenStewards": "Projektté alakította: <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> – <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> – <process></process>",
+      "phaseOnHold": "Szünetel",
+      "historyPutOnHold": "<profile>{name}</profile> szüneteltette ezt a projektet",
+      "historyPutOnHoldNoActor": "A projekt szünetel",
+      "historyResumed": "<profile>{name}</profile> folytatta ezt a projektet",
+      "historyResumedNoActor": "A projekt folytatódik"
     },
     "createWizard": {
       "newProjectTitle": "Új projekt",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> archiválta ezt a projektet",
       "restoredEvent": "<actor></actor> visszaállította ezt a projektet",
       "archivedEventNoActor": "Ezt a projektet archiválták",
-      "restoredEventNoActor": "Ezt a projektet visszaállították"
+      "restoredEventNoActor": "Ezt a projektet visszaállították",
+      "statusHoldOption": "Szüneteltetés",
+      "statusResumeOption": "Folytatás",
+      "postedOnHoldDescription": "A projekt szünetel. A Projektek lap és a címtár ezt mutatja.",
+      "postedResumedDescription": "A projekt újra halad.",
+      "putOnHoldSuffix": "szüneteltette ezt",
+      "resumedSuffix": "folytatta ezt",
+      "onHoldSuffix": ", szünetel"
     },
     "archivedStatus": "Archivált",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "Projekt megnyitása",
       "postUpdateForStewardsAction": "Frissítés közzététele helyettük",
       "changeStewardsAction": "Gondozók módosítása",
-      "emptyDescription": "Válasszon javaslatokat a(z) {tab} lapon, és hozzon létre belőlük projekteket. Itt jelennek meg az állapotukkal, az utolsó frissítéssel és a következő esedékes frissítéssel."
+      "emptyDescription": "Válasszon javaslatokat a(z) {tab} lapon, és hozzon létre belőlük projekteket. Itt jelennek meg az állapotukkal, az utolsó frissítéssel és a következő esedékes frissítéssel.",
+      "onHoldCount": "<strong>{count}</strong> szünetel"
     },
     "fromProposal": {
       "createProjectAction": "Projekt létrehozása",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "Névtelen szakasz",
       "wizardDescription": "A szakaszok, amelyeken minden projekt sorban végigmegy. A(z) <bdi>{process}</bdi> minden projektje ugyanezeket használja. Módosítsa most, vagy később a Projektek lapon.",
       "wizardHeading": "Szakaszok"
-    }
+    },
+    "onHoldStatus": "Szünetel"
   }
 }

@@ -30,6 +30,20 @@ export const PROJECT_STATUS_INTENTS: Record<
 };
 
 /**
+ * The dot of a project's status. On hold has the warning dot, which in
+ * progress shares until sense has a primary intent; the "On hold" text tells
+ * them apart.
+ */
+export const getProjectStatusIntent = ({
+  status,
+  onHold,
+}: {
+  status: Pick<ProjectStatus, 'kind'>;
+  onHold: boolean;
+}): StatusDotIntent =>
+  onHold ? 'warning' : PROJECT_STATUS_INTENTS[status.kind];
+
+/**
  * The label of a status: the label its process gave it, or, for a phase of
  * the default list and for archived, the translated label of its id.
  */

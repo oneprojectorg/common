@@ -14,6 +14,8 @@ import {
   LuArchive,
   LuArchiveRestore,
   LuBuilding2,
+  LuCirclePause,
+  LuCirclePlay,
   LuFlag,
   LuFolder,
 } from 'react-icons/lu';
@@ -263,6 +265,14 @@ const ProjectHistoryTitle = ({
       return profile
         ? t.rich('historyRestored', { name, profile: profileLink })
         : t('historyRestoredNoActor');
+    case 'put_on_hold':
+      return profile
+        ? t.rich('historyPutOnHold', { name, profile: profileLink })
+        : t('historyPutOnHoldNoActor');
+    case 'resumed':
+      return profile
+        ? t.rich('historyResumed', { name, profile: profileLink })
+        : t('historyResumedNoActor');
   }
 };
 
@@ -380,6 +390,16 @@ const getProjectHistoryRowContent = ({
     case 'restored':
       return {
         icon: <LuArchiveRestore aria-hidden className={iconClassName} />,
+        isFromScratch: false,
+      };
+    case 'put_on_hold':
+      return {
+        icon: <LuCirclePause aria-hidden className={iconClassName} />,
+        isFromScratch: false,
+      };
+    case 'resumed':
+      return {
+        icon: <LuCirclePlay aria-hidden className={iconClassName} />,
         isFromScratch: false,
       };
   }

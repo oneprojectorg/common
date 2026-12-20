@@ -6,10 +6,11 @@ import { LuCheck, LuClock, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { ProjectStatusText } from '../ProjectStatusText';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { useProjectDates } from '../projectDates';
 import {
-  PROJECT_STATUS_INTENTS,
+  getProjectStatusIntent,
   useProjectStatusLabel,
 } from '../projectStatus';
 import {
@@ -18,7 +19,7 @@ import {
   ProjectSideSection,
 } from './ProjectSideSection';
 
-type ProjectPhaseState = 'done' | 'current' | 'stopped' | 'ahead';
+type ProjectPhaseState = 'done' | 'current' | 'hold' | 'stopped' | 'ahead';
 
 /** Why the track stopped on a phase. */
 type ProjectStopReason = 'dropped' | 'archived';
@@ -35,13 +36,16 @@ interface ProjectTrackPhase {
 /**
  * The Status section of the project page: the status, when it was set, and
  * the track of phases. An archived project shows Archived, its reason, and a
- * track that stops on the phase it was in. Cadence is not built yet.
+ * track that stops on the phase it was in. A project on hold shows its phase
+ * on hold, from the date of the hold. Cadence is not built yet.
  */
 export const ProjectStatusCard = ({
   phases: projectPhases,
   phase,
   previousPhase,
   phaseUpdatedAt,
+  onHold,
+  statusUpdatedAt,
   archive,
   createdAt,
   nextUpdate,
@@ -55,6 +59,10 @@ export const ProjectStatusCard = ({
   previousPhase: ProjectStatus | null;
   /** When the phase was set. Null while the project has the default status. */
   phaseUpdatedAt: string | null;
+  /** Whether the project is on hold in its phase. */
+  onHold: boolean;
+  /** When the status or the hold was set. Null while the project has the default status. */
+  statusUpdatedAt: string | null;
   /** Null while the project is not archived. */
   archive: ProjectWithAccess['archive'];
   /** When the project was created. Omit when it is not known. */
@@ -64,19 +72,23 @@ export const ProjectStatusCard = ({
   canSetCadence: boolean;
 }) => {
   const t = useTranslations('projects.page');
-  const getStatusLabel = useProjectStatusLabel();
   const { formatRelativeDate } = useProjectDates();
   const showNotBuiltYet = useNotBuiltYet();
   const status: ProjectStatus = archive
     ? { id: 'archived', label: null, kind: 'archived' }
     : phase;
-  const setAt = archive?.archivedAt ?? phaseUpdatedAt ?? createdAt;
+  const isOnHold = onHold && !archive;
+  const setAt =
+    archive?.archivedAt ??
+    (isOnHold ? statusUpdatedAt : phaseUpdatedAt) ??
+    createdAt;
   const trackPhases = getTrackPhases({
     phases: projectPhases,
     phase,
     previousPhase,
     phaseUpdatedAt,
     isArchived: archive !== null,
+    isOnHold,
     createdAt,
   });
 
@@ -95,13 +107,16 @@ export const ProjectStatusCard = ({
     >
       <ProjectSideCard>
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
+          <div
+            aria-live="polite"
+            className="flex items-center justify-between gap-2"
+          >
             <StatusDot
-              intent={PROJECT_STATUS_INTENTS[status.kind]}
+              intent={getProjectStatusIntent({ status, onHold: isOnHold })}
               size="md"
               className="text-base"
             >
-              <bdi>{getStatusLabel(status)}</bdi>
+              <ProjectStatusText status={status} onHold={isOnHold} />
             </StatusDot>
             {setAt ? (
               <span className="text-sm text-muted-foreground">
@@ -146,11 +161,13 @@ const ProjectPhaseStep = ({
   const getStatusLabel = useProjectStatusLabel();
   const { formatDate } = useProjectDates();
   const isCurrent = trackPhase.state === 'current';
+  const isOnHold = trackPhase.state === 'hold';
   const isStopped = trackPhase.state === 'stopped';
+  const isReached = isCurrent || isOnHold || isStopped;
 
   return (
     <li
-      aria-current={isCurrent || isStopped ? 'step' : undefined}
+      aria-current={isReached ? 'step' : undefined}
       className="flex min-h-9 items-center gap-3 text-base"
     >
       <ProjectPhaseMark state={trackPhase.state} />
@@ -160,15 +177,18 @@ const ProjectPhaseStep = ({
           trackPhase.state === 'ahead'
             ? 'text-muted-foreground'
             : 'text-foreground',
-          (isCurrent || isStopped) && 'font-strong',
+          isReached && 'font-strong',
         )}
       >
         <bdi>{getStatusLabel(trackPhase.phase)}</bdi>
-        {isCurrent || isStopped ? (
+        {isReached ? (
           <span className="font-normal text-muted-foreground">
             {' · '}
             {t(
-              getPhaseNoteKey({ isCurrent, stopReason: trackPhase.stopReason }),
+              getPhaseNoteKey({
+                state: trackPhase.state,
+                stopReason: trackPhase.stopReason,
+              }),
             )}
           </span>
         ) : null}
@@ -208,6 +228,17 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
     );
   }
 
+  if (state === 'hold') {
+    return (
+      <span
+        aria-hidden
+        className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-warning"
+      >
+        <span className="size-2.5 rounded-full bg-warning" />
+      </span>
+    );
+  }
+
   if (state === 'current') {
     return (
       <span
@@ -228,14 +259,18 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
 };
 
 const getPhaseNoteKey = ({
-  isCurrent,
+  state,
   stopReason,
 }: {
-  isCurrent: boolean;
+  state: ProjectPhaseState;
   stopReason?: ProjectStopReason;
 }) => {
-  if (isCurrent) {
+  if (state === 'current') {
     return 'phaseNow';
+  }
+
+  if (state === 'hold') {
+    return 'phaseOnHold';
   }
 
   return stopReason === 'archived' ? 'phaseArchivedHere' : 'phaseDroppedHere';
@@ -244,8 +279,9 @@ const getPhaseNoteKey = ({
 /**
  * The phases on the track: every phase that is not a dropped phase. A dropped
  * project stops on the phase it was in before the drop; an archived one
- * stops on its phase, or where it was dropped. A complete phase is done. The
- * first phase is reached when the project is created.
+ * stops on its phase, or where it was dropped. A project on hold holds on its
+ * phase. A complete phase is done. The first phase is reached when the
+ * project is created.
  */
 const getTrackPhases = ({
   phases,
@@ -253,6 +289,7 @@ const getTrackPhases = ({
   previousPhase,
   phaseUpdatedAt,
   isArchived,
+  isOnHold,
   createdAt,
 }: {
   phases: ProjectPhaseStatus[];
@@ -260,6 +297,7 @@ const getTrackPhases = ({
   previousPhase: ProjectStatus | null;
   phaseUpdatedAt: string | null;
   isArchived: boolean;
+  isOnHold: boolean;
   createdAt?: string;
 }): ProjectTrackPhase[] => {
   const trackPhases = phases.filter(({ kind }) => kind !== 'dropped');
@@ -277,7 +315,11 @@ const getTrackPhases = ({
     if (index < reachedIndex) {
       state = 'done';
     } else if (index === reachedIndex) {
-      state = getReachedState({ isStopped, isReachedPhaseComplete });
+      state = getReachedState({
+        isStopped,
+        isOnHold,
+        isReachedPhaseComplete,
+      });
     }
 
     let reachedAt = index === 0 ? createdAt : undefined;
@@ -296,13 +338,19 @@ const getTrackPhases = ({
 
 const getReachedState = ({
   isStopped,
+  isOnHold,
   isReachedPhaseComplete,
 }: {
   isStopped: boolean;
+  isOnHold: boolean;
   isReachedPhaseComplete: boolean;
 }): ProjectPhaseState => {
   if (isStopped) {
     return 'stopped';
+  }
+
+  if (isOnHold) {
+    return 'hold';
   }
 
   return isReachedPhaseComplete ? 'done' : 'current';

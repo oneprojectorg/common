@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "Created by <names></names>",
       "historyTurnedIntoProjectByStewards": "Turned into a project by <names></names>, which ran the process",
       "historyTurnedIntoProjectByChosenStewards": "Turned into a project by <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> in <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> in <process></process>",
+      "phaseOnHold": "On hold",
+      "historyPutOnHold": "<profile>{name}</profile> put this project on hold",
+      "historyPutOnHoldNoActor": "Project put on hold",
+      "historyResumed": "<profile>{name}</profile> resumed this project",
+      "historyResumedNoActor": "Project resumed"
     },
     "createWizard": {
       "newProjectTitle": "New project",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> archived this project",
       "restoredEvent": "<actor></actor> restored this project",
       "archivedEventNoActor": "This project was archived",
-      "restoredEventNoActor": "This project was restored"
+      "restoredEventNoActor": "This project was restored",
+      "statusHoldOption": "Put on hold",
+      "statusResumeOption": "Resume",
+      "postedOnHoldDescription": "The project is on hold. The Projects tab and the directory show it.",
+      "postedResumedDescription": "The project is under way again.",
+      "putOnHoldSuffix": "put this on hold",
+      "resumedSuffix": "resumed this",
+      "onHoldSuffix": ", on hold"
     },
     "archivedStatus": "Archived",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "Open project",
       "postUpdateForStewardsAction": "Post an update for them",
       "changeStewardsAction": "Change stewards",
-      "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due."
+      "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due.",
+      "onHoldCount": "<strong>{count}</strong> on hold"
     },
     "fromProposal": {
       "createProjectAction": "Create project",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "Unnamed phase",
       "wizardDescription": "The phases each project moves through, in order. Every project in <bdi>{process}</bdi> uses the same ones. Change them now or later on the Projects tab.",
       "wizardHeading": "Phases"
-    }
+    },
+    "onHoldStatus": "On hold"
   }
 }

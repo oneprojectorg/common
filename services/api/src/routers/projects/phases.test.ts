@@ -175,6 +175,22 @@ describe.concurrent('project phases of a process', () => {
     ).rejects.toMatchObject({ cause: { statusCode: 400 } });
   });
 
+  it('refuses on hold and archived as phase ids', async (context) => {
+    const { instanceId, processAdmin } = await createProcessProject(context);
+
+    for (const reservedId of ['on_hold', 'archived']) {
+      await expect(
+        processAdmin.projects.updatePhases({
+          processInstanceId: instanceId,
+          phases: [
+            { id: reservedId, label: 'Paused', kind: 'in_progress' },
+            ...customPhases,
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+  });
+
   it('refuses to remove a phase a project has or had, with the count, and allows a rename and a reorder', async (context) => {
     const { instanceId, project, processAdmin, stewardAdmin } =
       await createProcessProject(context);

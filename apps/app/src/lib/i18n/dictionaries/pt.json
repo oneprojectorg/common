@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "Criado por <names></names>",
       "historyTurnedIntoProjectByStewards": "Transformado em projeto por <names></names>, que conduziu o processo",
       "historyTurnedIntoProjectByChosenStewards": "Transformado em projeto por <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> em <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> em <process></process>",
+      "phaseOnHold": "Em pausa",
+      "historyPutOnHold": "<profile>{name}</profile> colocou este projeto em pausa",
+      "historyPutOnHoldNoActor": "Projeto em pausa",
+      "historyResumed": "<profile>{name}</profile> retomou este projeto",
+      "historyResumedNoActor": "Projeto retomado"
     },
     "createWizard": {
       "newProjectTitle": "Novo projeto",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> arquivou este projeto",
       "restoredEvent": "<actor></actor> restaurou este projeto",
       "archivedEventNoActor": "Este projeto foi arquivado",
-      "restoredEventNoActor": "Este projeto foi restaurado"
+      "restoredEventNoActor": "Este projeto foi restaurado",
+      "statusHoldOption": "Colocar em pausa",
+      "statusResumeOption": "Retomar",
+      "postedOnHoldDescription": "O projeto está em pausa. A aba Projetos e o diretório mostram isso.",
+      "postedResumedDescription": "O projeto está em andamento de novo.",
+      "putOnHoldSuffix": "colocou isto em pausa",
+      "resumedSuffix": "retomou isto",
+      "onHoldSuffix": ", em pausa"
     },
     "archivedStatus": "Arquivado",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "Abrir projeto",
       "postUpdateForStewardsAction": "Publicar uma atualização por eles",
       "changeStewardsAction": "Alterar gestores",
-      "emptyDescription": "Escolha propostas na aba {tab} e crie projetos a partir delas. Eles aparecem aqui com o estado, a última atualização e a próxima atualização prevista."
+      "emptyDescription": "Escolha propostas na aba {tab} e crie projetos a partir delas. Eles aparecem aqui com o estado, a última atualização e a próxima atualização prevista.",
+      "onHoldCount": "<strong>{count}</strong> em pausa"
     },
     "fromProposal": {
       "createProjectAction": "Criar projeto",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "Fase sem nome",
       "wizardDescription": "As fases por que cada projeto passa, em ordem. Todos os projetos de <bdi>{process}</bdi> usam as mesmas. Mude-as agora ou depois na aba Projetos.",
       "wizardHeading": "Fases"
-    }
+    },
+    "onHoldStatus": "Em pausa"
   }
 }

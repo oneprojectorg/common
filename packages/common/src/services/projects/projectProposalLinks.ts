@@ -20,6 +20,7 @@ export type ProposalProject = {
   slug: string;
   name: string;
   status: Project['status'];
+  onHold: Project['onHold'];
 };
 
 /**
@@ -80,7 +81,10 @@ export const getProposalProjects = async ({
       project: {
         columns: {},
         with: { profile: { columns: { slug: true, name: true } } },
-        extras: { status: projectReadShape.extras.status },
+        extras: {
+          status: projectReadShape.extras.status,
+          onHold: projectReadShape.extras.onHold,
+        },
       },
     },
     orderBy: { proposalId: 'asc', createdAt: 'desc', id: 'asc' },
@@ -92,6 +96,7 @@ export const getProposalProjects = async ({
     slug: project.profile.slug,
     name: project.profile.name,
     status: parseProjectStatus(project.status),
+    onHold: project.onHold,
   }));
 };
 

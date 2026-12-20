@@ -8,6 +8,7 @@ import {
   isNull,
   lt,
   lte,
+  notInArray,
   or,
   sql,
 } from '@op/db/client';
@@ -27,19 +28,28 @@ import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
 import {
   ARCHIVED_PROJECT_STATUS,
   type ListProjectStatusUpdatesInput,
+  ON_HOLD_PROJECT_STATUS,
   type ProjectPhaseStatus,
   type ProjectStatus,
 } from './schemas';
+
+/**
+ * What an update did to the hold: it put the project on hold, it resumed the
+ * project in its phase, or it was posted while the project was on hold.
+ */
+type ProjectUpdateHold = 'put_on_hold' | 'resumed' | 'on_hold';
 
 type ProjectUpdateStatus = {
   type: 'post';
   postId: string;
   /**
    * The status the update moved the project to. When the update changed no
-   * status, the status the project had when it was posted.
+   * phase, the phase the project had when it was posted.
    */
   status: ProjectStatus;
   isStatusChange: boolean;
+  /** Null when the update did not touch a hold and was not posted during one. */
+  hold: ProjectUpdateHold | null;
 };
 
 /** An archive whose update was deleted, or a restore, which has no update. */
@@ -105,6 +115,11 @@ export const listProjectStatusUpdates = async ({
       >`(${latestStatus(and(eq(profileStatusUpdates.profileId, profileId), lte(profileStatusUpdates.createdAt, posts.createdAt)))})`.as(
         'status_when_posted',
       ),
+      phaseWhenPosted: sql<
+        string | null
+      >`(${latestStatus(and(eq(profileStatusUpdates.profileId, profileId), lte(profileStatusUpdates.createdAt, posts.createdAt), notInArray(profileStatusUpdates.status, [ARCHIVED_PROJECT_STATUS, ON_HOLD_PROJECT_STATUS])))})`.as(
+        'phase_when_posted',
+      ),
       createdByProfileId: sql<string | null>`null::uuid`.as(
         'entry_created_by_profile_id',
       ),
@@ -143,6 +158,7 @@ export const listProjectStatusUpdates = async ({
       createdAt: sql<string>`${statusRow.createdAt}`.as('entry_created_at'),
       changedTo: sql<string | null>`null::text`.as('changed_to'),
       statusWhenPosted: sql<string | null>`null::text`.as('status_when_posted'),
+      phaseWhenPosted: sql<string | null>`null::text`.as('phase_when_posted'),
       createdByProfileId: sql<
         string | null
       >`${statusRow.createdByProfileId}`.as('entry_created_by_profile_id'),
@@ -171,6 +187,7 @@ export const listProjectStatusUpdates = async ({
       createdAt: sql<string>`${entries.createdAt}::text`,
       changedTo: entries.changedTo,
       statusWhenPosted: entries.statusWhenPosted,
+      phaseWhenPosted: entries.phaseWhenPosted,
       createdByProfileId: profiles.id,
       createdByName: profiles.name,
       createdBySlug: profiles.slug,
@@ -194,6 +211,7 @@ const toTimelineItem = ({
     createdAt: string;
     changedTo: string | null;
     statusWhenPosted: string | null;
+    phaseWhenPosted: string | null;
     createdByProfileId: string | null;
     createdByName: string | null;
     createdBySlug: string | null;
@@ -223,12 +241,52 @@ const toTimelineItem = ({
   return {
     type: POST_ENTRY,
     postId: row.entryId,
+    ...resolveUpdateStatus({ phases, ...row }),
+  };
+};
+
+/**
+ * The status and hold of an update. The client posts the update before it
+ * sets the status, so the row an update made is later than the update, and
+ * the latest row at the update's time is the one before it.
+ */
+const resolveUpdateStatus = ({
+  phases,
+  changedTo,
+  statusWhenPosted,
+  phaseWhenPosted,
+}: {
+  phases: ProjectPhaseStatus[];
+  changedTo: string | null;
+  statusWhenPosted: string | null;
+  phaseWhenPosted: string | null;
+}): Omit<ProjectUpdateStatus, 'type' | 'postId'> => {
+  const phaseId = phaseWhenPosted ?? getFirstProjectPhaseId(phases);
+  const wasOnHold = statusWhenPosted === ON_HOLD_PROJECT_STATUS;
+
+  if (changedTo === ON_HOLD_PROJECT_STATUS) {
+    return {
+      status: resolveProjectStatus({ phases, statusId: phaseId }),
+      isStatusChange: true,
+      hold: 'put_on_hold',
+    };
+  }
+
+  if (changedTo !== null) {
+    return {
+      status: resolveProjectStatus({ phases, statusId: changedTo }),
+      isStatusChange: true,
+      hold: wasOnHold && changedTo === phaseId ? 'resumed' : null,
+    };
+  }
+
+  return {
     status: resolveProjectStatus({
       phases,
-      statusId:
-        row.changedTo ?? row.statusWhenPosted ?? getFirstProjectPhaseId(phases),
+      statusId: wasOnHold ? phaseId : (statusWhenPosted ?? phaseId),
     }),
-    isStatusChange: row.changedTo !== null,
+    isStatusChange: false,
+    hold: wasOnHold ? 'on_hold' : null,
   };
 };
 

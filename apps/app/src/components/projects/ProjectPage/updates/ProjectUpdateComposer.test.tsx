@@ -101,6 +101,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 
 const renderComposer = (
   authors: [ProjectSteward, ...ProjectSteward[]] = [gardenClub],
+  onHold = false,
 ) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
@@ -108,6 +109,7 @@ const renderComposer = (
         projectId="project-1"
         profileId="project-profile"
         status={statusFixture('in_progress')}
+        onHold={onHold}
         phases={defaultPhasesFixture}
         authors={authors}
       />
@@ -203,7 +205,7 @@ describe('ProjectUpdateComposer', () => {
     );
   });
 
-  it('offers to stay, then the later phases, then the earlier ones, then dropping the project', () => {
+  it('offers to stay, then the later phases, then the earlier ones, then a hold, then dropping the project', () => {
     renderComposer();
 
     const select = screen.getByRole('combobox', { name: 'Phase' });
@@ -215,8 +217,78 @@ describe('ProjectUpdateComposer', () => {
       'Stay in In progress',
       'Move to Complete',
       'Move to Not started',
+      'Put on hold',
       'Drop the project',
     ]);
+  });
+
+  it('offers Resume in place of Put on hold while the project is on hold', () => {
+    renderComposer([gardenClub], true);
+
+    const select = screen.getByRole('combobox', { name: 'Phase' });
+    expect(
+      Array.from(select.querySelectorAll('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      'Stay in In progress',
+      'Move to Complete',
+      'Move to Not started',
+      'Resume',
+      'Drop the project',
+    ]);
+  });
+
+  it('puts the project on hold with the new post and says the lists show it', async () => {
+    renderComposer();
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Phase' }),
+      'Put on hold',
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'Waiting for the permit.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+    expect(setStatus).toHaveBeenCalledWith(
+      { projectId: 'project-1', status: 'on_hold', postId: 'post-1' },
+      expect.anything(),
+    );
+    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    callbacks.onSuccess({ status: statusFixture('in_progress'), onHold: true });
+    expect(toast.success).toHaveBeenCalledWith('Update posted', {
+      description:
+        'The project is on hold. The Projects tab and the directory show it.',
+    });
+  });
+
+  it('resumes the project in its phase with the new post', async () => {
+    renderComposer([gardenClub], true);
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Phase' }),
+      'Resume',
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'The permit came.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+    expect(setStatus).toHaveBeenCalledWith(
+      { projectId: 'project-1', status: 'in_progress', postId: 'post-1' },
+      expect.anything(),
+    );
+    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    callbacks.onSuccess({
+      status: statusFixture('in_progress'),
+      onHold: false,
+    });
+    expect(toast.success).toHaveBeenCalledWith('Update posted', {
+      description: 'The project is under way again.',
+    });
   });
 
   it('says the update reaches followers when the phase stays', async () => {

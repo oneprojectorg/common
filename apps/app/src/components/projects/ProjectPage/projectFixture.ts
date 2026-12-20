@@ -42,6 +42,7 @@ export const editableProject: ProjectWithAccess = {
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
   status: statusFixture('not_started'),
+  onHold: false,
   statusUpdatedAt: null,
   phases: defaultPhasesFixture,
   phase: statusFixture('not_started'),

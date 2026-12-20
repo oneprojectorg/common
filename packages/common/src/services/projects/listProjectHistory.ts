@@ -8,6 +8,7 @@ import {
   isNotNull,
   isNull,
   not,
+  notInArray,
   or,
   sql,
 } from '@op/db/client';
@@ -25,11 +26,12 @@ import { type AccessUser, getCurrentProfileId } from '../access';
 import { postModerationFilter } from '../posts/listPosts';
 import { getProjectPhases } from './getProjectPhases';
 import { getProjectAccess } from './projectAuth';
-import { resolveProjectStatus } from './projectPhases';
+import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
 import { type ProjectSteward } from './projectRead';
 import {
   ARCHIVED_PROJECT_STATUS,
   type ListProjectHistoryInput,
+  ON_HOLD_PROJECT_STATUS,
   type ProjectHistoryEventType,
   type ProjectStatus,
 } from './schemas';
@@ -53,7 +55,7 @@ type ProjectHistoryEvent = {
    * created, on a `created` event. Empty for other events.
    */
   stewards: ProjectHistoryProfile[];
-  /** The status a `status_changed` event moved the project to. */
+  /** The phase a `status_changed` or `resumed` event moved the project to. */
   status: ProjectStatus | null;
   /** The reason of an `archived` event. Null when its update is gone or hidden. */
   note: string | null;
@@ -90,6 +92,7 @@ export const listProjectHistory = async ({
     profileId: project.profileId,
     isProjectAdmin,
     actorProfileId,
+    firstPhaseId: getFirstProjectPhaseId(phases),
   });
   const decodedCursor = cursor
     ? decodeCursor<ProjectHistoryCursor>(cursor)
@@ -148,7 +151,8 @@ export const listProjectHistory = async ({
         (stewardProfileId) => profilesById.get(stewardProfileId) ?? [],
       ),
       status:
-        row.type === 'status_changed' && row.status !== null
+        (row.type === 'status_changed' || row.type === 'resumed') &&
+        row.status !== null
           ? resolveProjectStatus({ phases, statusId: row.status })
           : null,
       note: row.type === 'archived' ? row.note : null,
@@ -167,11 +171,14 @@ const getProjectHistoryEvents = ({
   profileId,
   isProjectAdmin,
   actorProfileId,
+  firstPhaseId,
 }: {
   projectId: string;
   profileId: string;
   isProjectAdmin: boolean;
   actorProfileId: string;
+  /** The phase of a project with no phase row. */
+  firstPhaseId: string;
 }) => {
   // A steward link made and accepted in the project's own creation
   // transaction, where now() is one time.
@@ -283,7 +290,25 @@ const getProjectHistoryEvents = ({
     .orderBy(desc(earlierRow.createdAt), desc(earlierRow.id))
     .limit(1);
 
-  // A restore is a row with no update right after an archive.
+  const earlierPhaseRow = alias(profileStatusUpdates, 'earlier_phase_row');
+  const previousPhase = db
+    .select({ status: earlierPhaseRow.status })
+    .from(earlierPhaseRow)
+    .where(
+      and(
+        eq(earlierPhaseRow.profileId, statusRow.profileId),
+        sql`(${earlierPhaseRow.createdAt}, ${earlierPhaseRow.id}) < (${statusRow.createdAt}, ${statusRow.id})`,
+        notInArray(earlierPhaseRow.status, [
+          ARCHIVED_PROJECT_STATUS,
+          ON_HOLD_PROJECT_STATUS,
+        ]),
+      ),
+    )
+    .orderBy(desc(earlierPhaseRow.createdAt), desc(earlierPhaseRow.id))
+    .limit(1);
+
+  // A restore is a row with no update right after an archive. A resume is the
+  // phase the project had, right after a hold; another phase is a move.
   const statusChanges = db
     .select(
       eventColumns({
@@ -291,6 +316,9 @@ const getProjectHistoryEvents = ({
         type: sql`case
           when ${statusRow.status} = ${ARCHIVED_PROJECT_STATUS} then 'archived'
           when ${statusRow.postId} is null and (${previousStatus}) = ${ARCHIVED_PROJECT_STATUS} then 'restored'
+          when ${statusRow.status} = ${ON_HOLD_PROJECT_STATUS} then 'put_on_hold'
+          when (${previousStatus}) = ${ON_HOLD_PROJECT_STATUS}
+            and ${statusRow.status} = coalesce((${previousPhase}), ${firstPhaseId}) then 'resumed'
           else 'status_changed'
         end`,
         occurredAt: sql`${statusRow.createdAt}`,

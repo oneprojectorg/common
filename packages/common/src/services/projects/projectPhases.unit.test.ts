@@ -4,6 +4,7 @@ import {
   getFirstProjectPhaseId,
   parseStoredProjectPhases,
   resolveProjectPhases,
+  resolveProjectState,
   resolveProjectStatus,
 } from './projectPhases';
 import { type ProjectPhase, projectPhasesSchema } from './schemas';
@@ -143,7 +144,51 @@ describe('projectPhasesSchema', () => {
       projectPhasesSchema.safeParse([phase('archived'), phase('b')]).success,
     ).toBe(false);
     expect(
+      projectPhasesSchema.safeParse([phase('on_hold'), phase('b')]).success,
+    ).toBe(false);
+    expect(
       projectPhasesSchema.safeParse([phase('Design'), phase('b')]).success,
     ).toBe(false);
+  });
+});
+
+describe('resolveProjectState', () => {
+  it('gives the phase of a project on hold, and says it is on hold', () => {
+    expect(
+      resolveProjectState({
+        phases: customPhases,
+        statusId: 'on_hold',
+        phaseId: '44b590be',
+      }),
+    ).toEqual({
+      status: { id: '44b590be', label: 'Construction', kind: 'in_progress' },
+      onHold: true,
+    });
+  });
+
+  it('gives the latest status of a project that is not on hold', () => {
+    expect(
+      resolveProjectState({
+        phases: customPhases,
+        statusId: 'complete',
+        phaseId: 'complete',
+      }),
+    ).toEqual({
+      status: { id: 'complete', label: 'Open', kind: 'complete' },
+      onHold: false,
+    });
+  });
+
+  it('gives archived over the phase, and no hold, for an archived project', () => {
+    expect(
+      resolveProjectState({
+        phases: customPhases,
+        statusId: 'archived',
+        phaseId: '44b590be',
+      }),
+    ).toEqual({
+      status: { id: 'archived', label: null, kind: 'archived' },
+      onHold: false,
+    });
   });
 });

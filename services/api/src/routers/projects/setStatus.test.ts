@@ -121,6 +121,7 @@ describe.concurrent('projects.setStatus', () => {
     expect(result).toEqual({
       id: project.id,
       status: defaultProjectStatus('in_progress'),
+      onHold: false,
       statusUpdatedAt: expect.any(String),
     });
     expect(await statusRowsOf(project.profileId)).toEqual([
@@ -245,6 +246,7 @@ describe.concurrent('projects.setStatus', () => {
     expect(unchanged).toEqual({
       id: project.id,
       status: defaultProjectStatus('not_started'),
+      onHold: false,
       statusUpdatedAt: null,
     });
     expect(second).toEqual(first);

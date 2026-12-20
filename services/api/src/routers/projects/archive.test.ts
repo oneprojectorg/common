@@ -107,6 +107,7 @@ describe.concurrent('archive and restore a project', () => {
     expect(result).toEqual({
       id: project.id,
       status: defaultProjectStatus('archived'),
+      onHold: false,
       statusUpdatedAt: expect.any(String),
     });
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
@@ -292,6 +293,7 @@ describe.concurrent('archive and restore a project', () => {
     expect(notArchived).toEqual({
       id: project.id,
       status: defaultProjectStatus('not_started'),
+      onHold: false,
       statusUpdatedAt: null,
     });
     expect(second).toEqual(first);
@@ -423,6 +425,7 @@ describe.concurrent('archive and restore a project', () => {
         postId: reason.id,
         status: defaultProjectStatus('archived'),
         isStatusChange: true,
+        hold: null,
       },
       expect.objectContaining({ type: 'post', postId: first.id }),
     ]);

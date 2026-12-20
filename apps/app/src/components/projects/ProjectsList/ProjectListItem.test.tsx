@@ -31,6 +31,7 @@ const project: ListedProject = {
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
   status: statusFixture('not_started'),
+  onHold: false,
   statusUpdatedAt: null,
   lastUpdatedAt: null,
 };

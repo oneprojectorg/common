@@ -102,18 +102,21 @@ describe.concurrent('projects.listStatusUpdates', () => {
         postId: after.id,
         status: defaultProjectStatus('in_progress'),
         isStatusChange: false,
+        hold: null,
       },
       {
         type: 'post',
         postId: move.id,
         status: defaultProjectStatus('in_progress'),
         isStatusChange: true,
+        hold: null,
       },
       {
         type: 'post',
         postId: before.id,
         status: defaultProjectStatus('not_started'),
         isStatusChange: false,
+        hold: null,
       },
     ]);
   });

@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "Waxaa sameeyay <names></names>",
       "historyTurnedIntoProjectByStewards": "Waxaa mashruuc u beddelay <names></names>, oo maamulay habka",
       "historyTurnedIntoProjectByChosenStewards": "Waxaa mashruuc u beddelay <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> ee <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> ee <process></process>",
+      "phaseOnHold": "La hakiyay",
+      "historyPutOnHold": "<profile>{name}</profile> ayaa hakiyay mashruucan",
+      "historyPutOnHoldNoActor": "Mashruuca waa la hakiyay",
+      "historyResumed": "<profile>{name}</profile> ayaa dib u bilaabay mashruucan",
+      "historyResumedNoActor": "Mashruuca dib ayaa loo bilaabay"
     },
     "createWizard": {
       "newProjectTitle": "Mashruuc cusub",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> ayaa kaydiyey mashruucan",
       "restoredEvent": "<actor></actor> ayaa soo celiyey mashruucan",
       "archivedEventNoActor": "Mashruucan waa la kaydiyey",
-      "restoredEventNoActor": "Mashruucan waa la soo celiyey"
+      "restoredEventNoActor": "Mashruucan waa la soo celiyey",
+      "statusHoldOption": "Hakii",
+      "statusResumeOption": "Dib u bilow",
+      "postedOnHoldDescription": "Mashruuca waa la hakiyay. Tabka Mashaariicda iyo hagaha ayaa muujinaya.",
+      "postedResumedDescription": "Mashruuca mar kale ayuu socdaa.",
+      "putOnHoldSuffix": "ayaa hakiyay",
+      "resumedSuffix": "ayaa dib u bilaabay",
+      "onHoldSuffix": ", la hakiyay"
     },
     "archivedStatus": "La kaydiyey",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "Fur mashruuca",
       "postUpdateForStewardsAction": "U dhig cusboonaysiin iyaga dartood",
       "changeStewardsAction": "Beddel maamulayaasha",
-      "emptyDescription": "Ka dooro soo jeedinno tab-ka {tab} oo ka samee mashaariic. Halkan ayay ka muuqdaan iyagoo wata xaaladdooda, cusboonaysiintii u dambeysay iyo cusboonaysiinta xigta ee la filayo."
+      "emptyDescription": "Ka dooro soo jeedinno tab-ka {tab} oo ka samee mashaariic. Halkan ayay ka muuqdaan iyagoo wata xaaladdooda, cusboonaysiintii u dambeysay iyo cusboonaysiinta xigta ee la filayo.",
+      "onHoldCount": "<strong>{count}</strong> la hakiyay"
     },
     "fromProposal": {
       "createProjectAction": "Samee mashruuc",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "Marxalad aan magac lahayn",
       "wizardDescription": "Marxaladaha uu mashruuc kastaa u maro, siday isugu xigaan. Mashaariicda <bdi>{process}</bdi> oo dhan waxay isticmaalaan kuwo isku mid ah. Hadda beddel ama goor dambe tabka Mashaariicda.",
       "wizardHeading": "Marxaladaha"
-    }
+    },
+    "onHoldStatus": "La hakiyay"
   }
 }

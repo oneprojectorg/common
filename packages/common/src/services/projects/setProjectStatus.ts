@@ -1,4 +1,4 @@
-import { type TransactionType, db } from '@op/db/client';
+import { db } from '@op/db/client';
 import { profileStatusUpdates } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
@@ -8,13 +8,14 @@ import { getCurrentProfileId } from '../access';
 import { lockProjectPhases } from './getProjectPhases';
 import { lockProject } from './lockProject';
 import { assertProjectAccess, getUpdateAuthorProfileIds } from './projectAuth';
-import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
+import { getFirstProjectPhaseId, resolveProjectState } from './projectPhases';
 import {
   getLatestProjectPhases,
   getLatestProjectStatuses,
 } from './projectStatus';
 import {
   ARCHIVED_PROJECT_STATUS,
+  ON_HOLD_PROJECT_STATUS,
   type ProjectPhaseStatus,
   type ProjectStatus,
   type SetProjectStatusInput,
@@ -23,9 +24,14 @@ import {
 type ProjectStatusChange = {
   id: string;
   profileId: string;
+  /** The phase, or `archived`. */
   status: ProjectStatus;
+  onHold: boolean;
   statusUpdatedAt: string | null;
-  previousStatus: ProjectStatus;
+  /** The status id of the latest row after the change: a phase id, `archived` or `on_hold`. */
+  statusId: string;
+  /** The status id of the latest row before the change. */
+  previousStatusId: string;
   /** False when the project already had the status, so nothing was written. */
   isChanged: boolean;
 };
@@ -35,9 +41,10 @@ const ARCHIVE_PERMISSIONS = { profile: permission.DELETE };
 
 /**
  * Sets a project's status by adding a row to `profile_status_updates`. When
- * the project already has the status, it writes nothing. `archived` needs the
- * update that gives the reason; an archived project takes no other status
- * until it is restored.
+ * the project already has the status, it writes nothing. `archived` and
+ * `on_hold` need the update that says why; an archived project takes no other
+ * status until it is restored. A phase id ends a hold: the current phase
+ * resumes the project, another phase moves it.
  */
 export const setProjectStatus = async ({
   user,
@@ -46,6 +53,7 @@ export const setProjectStatus = async ({
   postId,
 }: SetProjectStatusInput & { user: User }): Promise<ProjectStatusChange> => {
   const isArchive = status === ARCHIVED_PROJECT_STATUS;
+  const isHold = status === ON_HOLD_PROJECT_STATUS;
   const { profileId, processInstanceId } = await assertProjectAccess({
     user,
     projectId,
@@ -57,6 +65,12 @@ export const setProjectStatus = async ({
   if (isArchive && !postId) {
     throw new ValidationError('An archive needs the update that says why', {
       postId: 'Required to archive a project',
+    });
+  }
+
+  if (isHold && !postId) {
+    throw new ValidationError('A hold needs the update that says why', {
+      postId: 'Required to put a project on hold',
     });
   }
 
@@ -72,7 +86,7 @@ export const setProjectStatus = async ({
     postId,
     createdByProfileId: updateAuthorProfileId,
     resolveStatus: ({ current, phases }) => {
-      if (!isArchive && !phases.some(({ id }) => id === status)) {
+      if (!isArchive && !isHold && !phases.some(({ id }) => id === status)) {
         throw new ValidationError(`Unknown project phase: ${status}`, {
           status: "Must be a phase of the project's list",
         });
@@ -82,6 +96,10 @@ export const setProjectStatus = async ({
         throw new ConflictError('Restore the project to change its phase');
       }
 
+      if (isHold && current === ON_HOLD_PROJECT_STATUS) {
+        throw new ConflictError('The project is already on hold');
+      }
+
       return status;
     },
   });
@@ -89,8 +107,9 @@ export const setProjectStatus = async ({
 
 /**
  * Restores an archived project: adds a row with the status it had before the
- * archive, which is the latest row that is not `archived`. A project that is
- * not archived is left as it is.
+ * archive, which is the row before the `archived` row. A project on hold when
+ * it was archived is on hold again. A project that is not archived is left as
+ * it is.
  */
 export const restoreProject = async ({
   user,
@@ -110,14 +129,8 @@ export const restoreProject = async ({
     projectId,
     profileId,
     processInstanceId,
-    resolveStatus: async ({ current, phases, tx }) => {
-      if (current !== ARCHIVED_PROJECT_STATUS) {
-        return current;
-      }
-
-      const { phase } = await getLatestProjectPhases({ db: tx, profileId });
-      return phase ?? getFirstProjectPhaseId(phases);
-    },
+    resolveStatus: ({ current, previous, phaseId }) =>
+      current === ARCHIVED_PROJECT_STATUS ? (previous ?? phaseId) : current,
   });
 };
 
@@ -143,10 +156,13 @@ const recordProjectStatus = async ({
   /** The profile the row names as the one that made the change. Omit for the caller's current profile. */
   createdByProfileId?: string;
   resolveStatus: (state: {
+    /** The status id of the latest row, or the first phase when it has none. */
     current: string;
+    /** The status id of the row before the latest. Null when it has none. */
+    previous: string | null;
+    phaseId: string;
     phases: ProjectPhaseStatus[];
-    tx: TransactionType;
-  }) => string | Promise<string>;
+  }) => string;
 }): Promise<ProjectStatusChange> => {
   const createdByProfileId =
     requestedCreatedByProfileId ?? (await getCurrentProfileId(user.id));
@@ -158,17 +174,24 @@ const recordProjectStatus = async ({
     const phases = await lockProjectPhases({ tx, processInstanceId });
 
     const latest = await getLatestProjectStatuses({ db: tx, profileId });
+    const { phase } = await getLatestProjectPhases({ db: tx, profileId });
     const current = latest.current ?? getFirstProjectPhaseId(phases);
-    const status = await resolveStatus({ current, phases, tx });
-    const previousStatus = resolveProjectStatus({ phases, statusId: current });
+    const phaseId = phase ?? getFirstProjectPhaseId(phases);
+    const status = resolveStatus({
+      current,
+      previous: latest.previous,
+      phaseId,
+      phases,
+    });
 
     if (current === status) {
       return {
         id: projectId,
         profileId,
-        status: previousStatus,
+        ...resolveProjectState({ phases, statusId: current, phaseId }),
         statusUpdatedAt: latest.currentSetAt,
-        previousStatus,
+        statusId: current,
+        previousStatusId: current,
         isChanged: false,
       };
     }
@@ -182,12 +205,20 @@ const recordProjectStatus = async ({
       throw new CommonError('Failed to set the project status');
     }
 
+    const isPhase =
+      status !== ARCHIVED_PROJECT_STATUS && status !== ON_HOLD_PROJECT_STATUS;
+
     return {
       id: projectId,
       profileId,
-      status: resolveProjectStatus({ phases, statusId: status }),
+      ...resolveProjectState({
+        phases,
+        statusId: status,
+        phaseId: isPhase ? status : phaseId,
+      }),
       statusUpdatedAt: row.createdAt,
-      previousStatus,
+      statusId: status,
+      previousStatusId: current,
       isChanged: true,
     };
   });

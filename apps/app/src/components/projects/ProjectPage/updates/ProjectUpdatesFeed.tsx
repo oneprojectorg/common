@@ -7,7 +7,7 @@ import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@op/sense/Empty';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -23,6 +23,7 @@ import { ProjectUpdatePost } from './ProjectUpdatePost';
 type ProjectUpdateStatus = {
   status: ProjectStatus;
   isStatusChange: boolean;
+  hold: 'put_on_hold' | 'resumed' | 'on_hold' | null;
 };
 
 type ProjectUpdatesPageProps = {
@@ -268,29 +269,41 @@ const ProjectUpdateItem = ({
         onLikeClick={onLikeClick}
         statusChange={
           updateStatus?.isStatusChange ? (
-            <ProjectStatusChange status={updateStatus.status} />
+            <ProjectStatusChange
+              status={updateStatus.status}
+              hold={updateStatus.hold}
+            />
           ) : undefined
         }
         phase={updateStatus?.isStatusChange ? undefined : statusLabel}
+        isOnHold={updateStatus?.hold === 'on_hold'}
         canModerate={canModerate}
       />
     </li>
   );
 };
 
-const ProjectStatusChange = ({ status }: { status: ProjectStatus }) => {
+/** What an update did: put the project on hold, resumed it, or moved it. */
+const ProjectStatusChange = ({
+  status,
+  hold,
+}: Pick<ProjectUpdateStatus, 'status' | 'hold'>) => {
   const t = useTranslations('projects');
+  let change: ReactNode;
 
-  return (
-    <span className="font-normal text-muted-foreground">
-      {' '}
-      {t.rich('updates.statusChangedSuffix', {
-        status: () => (
-          <ProjectInlineStatus status={status} className="text-foreground" />
-        ),
-      })}
-    </span>
-  );
+  if (hold === 'put_on_hold') {
+    change = t('updates.putOnHoldSuffix');
+  } else if (hold === 'resumed') {
+    change = t('updates.resumedSuffix');
+  } else {
+    change = t.rich('updates.statusChangedSuffix', {
+      status: () => (
+        <ProjectInlineStatus status={status} className="text-foreground" />
+      ),
+    });
+  }
+
+  return <span className="font-normal text-muted-foreground"> {change}</span>;
 };
 
 /**

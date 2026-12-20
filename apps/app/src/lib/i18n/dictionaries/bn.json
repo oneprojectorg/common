@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "<names></names> তৈরি করেছে",
       "historyTurnedIntoProjectByStewards": "প্রক্রিয়াটি পরিচালনাকারী <names></names> এটিকে প্রকল্পে পরিণত করেছে",
       "historyTurnedIntoProjectByChosenStewards": "<names></names> এটিকে প্রকল্পে পরিণত করেছে",
-      "historyProposalInProcess": "<process></process>-এ <proposal></proposal>"
+      "historyProposalInProcess": "<process></process>-এ <proposal></proposal>",
+      "phaseOnHold": "স্থগিত",
+      "historyPutOnHold": "<profile>{name}</profile> এই প্রকল্পটি স্থগিত করেছে",
+      "historyPutOnHoldNoActor": "প্রকল্প স্থগিত",
+      "historyResumed": "<profile>{name}</profile> এই প্রকল্পটি আবার শুরু করেছে",
+      "historyResumedNoActor": "প্রকল্প আবার শুরু হয়েছে"
     },
     "createWizard": {
       "newProjectTitle": "নতুন প্রকল্প",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> এই প্রকল্পটি আর্কাইভ করেছে",
       "restoredEvent": "<actor></actor> এই প্রকল্পটি পুনরুদ্ধার করেছে",
       "archivedEventNoActor": "এই প্রকল্পটি আর্কাইভ করা হয়েছে",
-      "restoredEventNoActor": "এই প্রকল্পটি পুনরুদ্ধার করা হয়েছে"
+      "restoredEventNoActor": "এই প্রকল্পটি পুনরুদ্ধার করা হয়েছে",
+      "statusHoldOption": "স্থগিত করুন",
+      "statusResumeOption": "আবার শুরু করুন",
+      "postedOnHoldDescription": "প্রকল্পটি স্থগিত। প্রকল্প ট্যাব এবং ডিরেক্টরি এটি দেখায়।",
+      "postedResumedDescription": "প্রকল্পটি আবার চলছে।",
+      "putOnHoldSuffix": "এটি স্থগিত করেছে",
+      "resumedSuffix": "এটি আবার শুরু করেছে",
+      "onHoldSuffix": ", স্থগিত"
     },
     "archivedStatus": "আর্কাইভ করা",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "প্রকল্প খুলুন",
       "postUpdateForStewardsAction": "তাদের হয়ে একটি হালনাগাদ পোস্ট করুন",
       "changeStewardsAction": "তত্ত্বাবধায়ক পরিবর্তন করুন",
-      "emptyDescription": "{tab} ট্যাবে প্রস্তাব বেছে নিন এবং সেগুলো থেকে প্রকল্প তৈরি করুন। সেগুলো এখানে তাদের অবস্থা, সর্বশেষ হালনাগাদ এবং পরবর্তী হালনাগাদের তারিখসহ দেখা যাবে।"
+      "emptyDescription": "{tab} ট্যাবে প্রস্তাব বেছে নিন এবং সেগুলো থেকে প্রকল্প তৈরি করুন। সেগুলো এখানে তাদের অবস্থা, সর্বশেষ হালনাগাদ এবং পরবর্তী হালনাগাদের তারিখসহ দেখা যাবে।",
+      "onHoldCount": "<strong>{count}</strong>টি স্থগিত"
     },
     "fromProposal": {
       "createProjectAction": "প্রকল্প তৈরি করুন",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "নামহীন ধাপ",
       "wizardDescription": "প্রতিটি প্রকল্প যে ধাপগুলো ক্রমানুসারে পার হয়। <bdi>{process}</bdi>-এর সব প্রকল্প একই ধাপ ব্যবহার করে। এখন বা পরে প্রকল্প ট্যাবে এগুলো বদলান।",
       "wizardHeading": "ধাপ"
-    }
+    },
+    "onHoldStatus": "স্থগিত"
   }
 }

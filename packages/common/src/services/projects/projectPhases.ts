@@ -4,6 +4,7 @@ import { CommonError } from '../../utils';
 import { isRecord } from '../../utils/isRecord';
 import {
   ARCHIVED_PROJECT_STATUS,
+  ON_HOLD_PROJECT_STATUS,
   PROJECT_PHASE_KINDS,
   type ProjectPhase,
   type ProjectPhaseStatus,
@@ -75,6 +76,30 @@ export const resolveProjectStatus = ({
   }
 
   throw new CommonError(`Unknown project status: ${statusId}`);
+};
+
+/**
+ * A project's status and hold from the status id of its latest row and its
+ * phase id. A project on hold has the status of its phase.
+ */
+export const resolveProjectState = ({
+  phases,
+  statusId,
+  phaseId,
+}: {
+  phases: ProjectPhaseStatus[];
+  statusId: string;
+  phaseId: string;
+}): { status: ProjectStatus; onHold: boolean } => {
+  const onHold = statusId === ON_HOLD_PROJECT_STATUS;
+
+  return {
+    status: resolveProjectStatus({
+      phases,
+      statusId: onHold ? phaseId : statusId,
+    }),
+    onHold,
+  };
 };
 
 /** The phase of a project that has no status update: the first of its list. */

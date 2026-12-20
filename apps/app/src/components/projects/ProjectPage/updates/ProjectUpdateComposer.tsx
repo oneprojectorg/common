@@ -1,5 +1,9 @@
 import { trpc } from '@op/api/client';
-import type { ProjectPhaseStatus, ProjectStatus } from '@op/common/client';
+import {
+  ON_HOLD_PROJECT_STATUS,
+  type ProjectPhaseStatus,
+  type ProjectStatus,
+} from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
 import { toast } from '@op/sense/Toast';
@@ -20,18 +24,22 @@ const PROJECT_UPDATE_CHARACTER_LIMIT = 480;
 
 /** The select option that keeps the current status. */
 const STAY_OPTION = 'stay';
+/** The select options that start and end a hold. Never a phase id. */
+const HOLD_ON_OPTION = 'hold:on';
+const HOLD_OFF_OPTION = 'hold:off';
 
 /**
  * The composer at the top of the Updates column, for the people who manage
  * the project. An update is posted as a steward organization; when the person
  * may post as several, a select chooses which. When the person picks another
- * phase, the update is posted first, then the status is set with the new
- * post's id.
+ * phase, or to put the project on hold or resume it, the update is posted
+ * first, then the status is set with the new post's id.
  */
 export const ProjectUpdateComposer = ({
   projectId,
   profileId,
   status,
+  onHold,
   phases,
   authors,
 }: {
@@ -39,6 +47,8 @@ export const ProjectUpdateComposer = ({
   profileId: string;
   /** The project's current status. */
   status: ProjectStatus;
+  /** Whether the project is on hold in its phase. */
+  onHold: boolean;
   /** The phases the project moves through, in order. */
   phases: ProjectPhaseStatus[];
   /** The steward organizations the person may post as. The first is chosen at the start. */
@@ -64,9 +74,7 @@ export const ProjectUpdateComposer = ({
           void utils.projects.listStatusUpdates.invalidate({ projectId });
           void utils.projects.listHistory.invalidate({ projectId });
           toast.success(t('updates.postedTitle'), {
-            description: t('updates.postedMovedDescription', {
-              phase: getStatusLabel(result.status),
-            }),
+            description: getChangeDescription(result),
           });
         },
         onError: (error) => {
@@ -81,30 +89,69 @@ export const ProjectUpdateComposer = ({
       },
     );
 
+  const otherPhases = getOtherPhases({ status, phases });
+  const toMoveOption = ({ phase }: { phase: ProjectPhaseStatus }) => ({
+    id: phase.id,
+    label: t('updates.statusMoveOption', { phase: getStatusLabel(phase) }),
+  });
   const statusOptions = [
     {
       id: STAY_OPTION,
       label: t('updates.statusStayOption', { phase: getStatusLabel(status) }),
     },
-    ...getOtherPhases({ status, phases }).map(({ phase, isDrop }) => ({
-      id: phase.id,
-      label: isDrop
-        ? t('updates.statusDropOption')
-        : t('updates.statusMoveOption', { phase: getStatusLabel(phase) }),
-    })),
+    ...otherPhases.filter(({ isDrop }) => !isDrop).map(toMoveOption),
+    onHold
+      ? { id: HOLD_OFF_OPTION, label: t('updates.statusResumeOption') }
+      : { id: HOLD_ON_OPTION, label: t('updates.statusHoldOption') },
+    ...otherPhases
+      .filter(({ isDrop }) => isDrop)
+      .map(({ phase }) => ({
+        id: phase.id,
+        label: t('updates.statusDropOption'),
+      })),
   ];
 
+  const getChangeDescription = (result: {
+    status: ProjectStatus;
+    onHold: boolean;
+  }): string => {
+    if (result.onHold) {
+      return t('updates.postedOnHoldDescription');
+    }
+
+    return onHold && result.status.id === status.id
+      ? t('updates.postedResumedDescription')
+      : t('updates.postedMovedDescription', {
+          phase: getStatusLabel(result.status),
+        });
+  };
+
+  const getSelectedStatus = (): string | null => {
+    if (selectedOption === HOLD_ON_OPTION) {
+      return ON_HOLD_PROJECT_STATUS;
+    }
+
+    if (selectedOption === HOLD_OFF_OPTION) {
+      return status.id;
+    }
+
+    return phases.some(({ id }) => id === selectedOption)
+      ? selectedOption
+      : null;
+  };
+
   const handlePostSuccess = (createdPost?: { id: string }) => {
+    const selectedStatus = getSelectedStatus();
     setSelectedOption(STAY_OPTION);
 
-    if (!phases.some(({ id }) => id === selectedOption)) {
+    if (selectedStatus === null) {
       toast.success(t('updates.postedTitle'), {
         description: t('updates.postedDescription'),
       });
       return;
     }
 
-    changeStatus({ status: selectedOption, postId: createdPost?.id });
+    changeStatus({ status: selectedStatus, postId: createdPost?.id });
   };
 
   return (

@@ -207,8 +207,9 @@ const ProcessProjectsResults = ({
 };
 
 /**
- * One filter per phase of the process, and, for an admin, the phases editor.
- * The counts and the on-hold and overdue totals are not built yet.
+ * One filter per phase of the process, how many projects are on hold, and,
+ * for an admin, the phases editor. The counts per phase and the overdue total
+ * are not built yet.
  */
 const ProcessProjectsRollup = ({
   instanceId,
@@ -229,6 +230,11 @@ const ProcessProjectsRollup = ({
   const getStatusLabel = useProjectStatusLabel();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
+  const { data: processProjects } = trpc.projects.listByProposals.useQuery({
+    processInstanceId: instanceId,
+    proposalIds: [],
+  });
+  const onHoldCount = processProjects?.processOnHoldProjectCount ?? 0;
 
   return (
     <div
@@ -252,6 +258,19 @@ const ProcessProjectsRollup = ({
           </StatusDot>
         </Button>
       ))}
+      {onHoldCount > 0 ? (
+        <StatusDot
+          intent="warning"
+          className="px-3 text-sm text-muted-foreground"
+        >
+          {t.rich('onHoldCount', {
+            count: onHoldCount,
+            strong: (chunks) => (
+              <span className="font-strong text-foreground">{chunks}</span>
+            ),
+          })}
+        </StatusDot>
+      ) : null}
       {isAdmin ? (
         <>
           <Button
@@ -454,7 +473,7 @@ const ProcessProjectRow = ({
         <ProcessProjectStewards stewards={project.stewards} />
       </TableCell>
       <TableCell>
-        <ProjectStatusLabel status={project.status} />
+        <ProjectStatusLabel status={project.status} onHold={project.onHold} />
       </TableCell>
       <TableCell className="max-md:hidden">
         {project.lastUpdatedAt ? (

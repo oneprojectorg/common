@@ -152,7 +152,7 @@ const OpenProposalProjectAction = ({
 
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
-      <ProjectStatusLabel status={project.status} />
+      <ProjectStatusLabel status={project.status} onHold={project.onHold} />
       <ButtonLink
         href={getProjectPath(project.slug)}
         variant="outline"

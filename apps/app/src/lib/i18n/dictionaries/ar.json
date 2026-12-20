@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "أنشأته <names></names>",
       "historyTurnedIntoProjectByStewards": "حوّله إلى مشروع <names></names>، الجهة التي أدارت العملية",
       "historyTurnedIntoProjectByChosenStewards": "حوّله إلى مشروع <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> في <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> في <process></process>",
+      "phaseOnHold": "معلّق",
+      "historyPutOnHold": "علّقت <profile>{name}</profile> هذا المشروع",
+      "historyPutOnHoldNoActor": "تم تعليق المشروع",
+      "historyResumed": "استأنفت <profile>{name}</profile> هذا المشروع",
+      "historyResumedNoActor": "تم استئناف المشروع"
     },
     "createWizard": {
       "newProjectTitle": "مشروع جديد",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> أرشف هذا المشروع",
       "restoredEvent": "<actor></actor> استعاد هذا المشروع",
       "archivedEventNoActor": "أُرشف هذا المشروع",
-      "restoredEventNoActor": "استُعيد هذا المشروع"
+      "restoredEventNoActor": "استُعيد هذا المشروع",
+      "statusHoldOption": "تعليق المشروع",
+      "statusResumeOption": "استئناف",
+      "postedOnHoldDescription": "المشروع معلّق. يظهر ذلك في تبويب المشاريع وفي الدليل.",
+      "postedResumedDescription": "عاد العمل على المشروع.",
+      "putOnHoldSuffix": "علّق هذا",
+      "resumedSuffix": "استأنف هذا",
+      "onHoldSuffix": "، معلّق"
     },
     "archivedStatus": "مؤرشف",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "فتح المشروع",
       "postUpdateForStewardsAction": "نشر تحديث نيابةً عنهم",
       "changeStewardsAction": "تغيير المشرفين",
-      "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق."
+      "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق.",
+      "onHoldCount": "<strong>{count}</strong> معلّق"
     },
     "fromProposal": {
       "createProjectAction": "إنشاء مشروع",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "مرحلة بلا اسم",
       "wizardDescription": "المراحل التي يمر بها كل مشروع، بالترتيب. كل مشاريع <bdi>{process}</bdi> تستخدم المراحل نفسها. غيّرها الآن أو لاحقًا من تبويب المشاريع.",
       "wizardHeading": "المراحل"
-    }
+    },
+    "onHoldStatus": "معلّق"
   }
 }

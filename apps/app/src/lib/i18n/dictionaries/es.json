@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "Creado por <names></names>",
       "historyTurnedIntoProjectByStewards": "Convertido en proyecto por <names></names>, que dirigió el proceso",
       "historyTurnedIntoProjectByChosenStewards": "Convertido en proyecto por <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> en <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> en <process></process>",
+      "phaseOnHold": "En pausa",
+      "historyPutOnHold": "<profile>{name}</profile> puso este proyecto en pausa",
+      "historyPutOnHoldNoActor": "Proyecto en pausa",
+      "historyResumed": "<profile>{name}</profile> reanudó este proyecto",
+      "historyResumedNoActor": "Proyecto reanudado"
     },
     "createWizard": {
       "newProjectTitle": "Nuevo proyecto",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> archivó este proyecto",
       "restoredEvent": "<actor></actor> restauró este proyecto",
       "archivedEventNoActor": "Este proyecto se archivó",
-      "restoredEventNoActor": "Este proyecto se restauró"
+      "restoredEventNoActor": "Este proyecto se restauró",
+      "statusHoldOption": "Poner en pausa",
+      "statusResumeOption": "Reanudar",
+      "postedOnHoldDescription": "El proyecto está en pausa. La pestaña Proyectos y el directorio lo muestran.",
+      "postedResumedDescription": "El proyecto está en marcha de nuevo.",
+      "putOnHoldSuffix": "puso esto en pausa",
+      "resumedSuffix": "reanudó esto",
+      "onHoldSuffix": ", en pausa"
     },
     "archivedStatus": "Archivado",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "Abrir proyecto",
       "postUpdateForStewardsAction": "Publicar una actualización por ellos",
       "changeStewardsAction": "Cambiar gestores",
-      "emptyDescription": "Elige propuestas en la pestaña {tab} y crea proyectos a partir de ellas. Aparecen aquí con su estado, su última actualización y la próxima actualización prevista."
+      "emptyDescription": "Elige propuestas en la pestaña {tab} y crea proyectos a partir de ellas. Aparecen aquí con su estado, su última actualización y la próxima actualización prevista.",
+      "onHoldCount": "<strong>{count}</strong> en pausa"
     },
     "fromProposal": {
       "createProjectAction": "Crear proyecto",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "Fase sin nombre",
       "wizardDescription": "Las fases por las que pasa cada proyecto, en orden. Todos los proyectos de <bdi>{process}</bdi> usan las mismas. Cámbialas ahora o más tarde en la pestaña Proyectos.",
       "wizardHeading": "Fases"
-    }
+    },
+    "onHoldStatus": "En pausa"
   }
 }

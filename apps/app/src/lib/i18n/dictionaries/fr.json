@@ -2884,7 +2884,12 @@
       "historyCreatedByStewards": "Créé par <names></names>",
       "historyTurnedIntoProjectByStewards": "Transformé en projet par <names></names>, qui a mené le processus",
       "historyTurnedIntoProjectByChosenStewards": "Transformé en projet par <names></names>",
-      "historyProposalInProcess": "<proposal></proposal> dans <process></process>"
+      "historyProposalInProcess": "<proposal></proposal> dans <process></process>",
+      "phaseOnHold": "En pause",
+      "historyPutOnHold": "<profile>{name}</profile> a mis ce projet en pause",
+      "historyPutOnHoldNoActor": "Projet mis en pause",
+      "historyResumed": "<profile>{name}</profile> a repris ce projet",
+      "historyResumedNoActor": "Projet repris"
     },
     "createWizard": {
       "newProjectTitle": "Nouveau projet",
@@ -3027,7 +3032,14 @@
       "archivedEvent": "<actor></actor> a archivé ce projet",
       "restoredEvent": "<actor></actor> a restauré ce projet",
       "archivedEventNoActor": "Ce projet a été archivé",
-      "restoredEventNoActor": "Ce projet a été restauré"
+      "restoredEventNoActor": "Ce projet a été restauré",
+      "statusHoldOption": "Mettre en pause",
+      "statusResumeOption": "Reprendre",
+      "postedOnHoldDescription": "Le projet est en pause. L’onglet Projets et l’annuaire l’affichent.",
+      "postedResumedDescription": "Le projet a repris.",
+      "putOnHoldSuffix": "a mis ce projet en pause",
+      "resumedSuffix": "a repris ce projet",
+      "onHoldSuffix": ", en pause"
     },
     "archivedStatus": "Archivé",
     "archive": {
@@ -3075,7 +3087,8 @@
       "openProjectAction": "Ouvrir le projet",
       "postUpdateForStewardsAction": "Publier une mise à jour pour eux",
       "changeStewardsAction": "Modifier les porteurs",
-      "emptyDescription": "Choisissez des propositions dans l’onglet {tab} et créez-en des projets. Ils apparaissent ici avec leur statut, leur dernière mise à jour et la prochaine mise à jour attendue."
+      "emptyDescription": "Choisissez des propositions dans l’onglet {tab} et créez-en des projets. Ils apparaissent ici avec leur statut, leur dernière mise à jour et la prochaine mise à jour attendue.",
+      "onHoldCount": "<strong>{count}</strong> en pause"
     },
     "fromProposal": {
       "createProjectAction": "Créer le projet",
@@ -3152,6 +3165,7 @@
       "unnamedPhase": "Phase sans nom",
       "wizardDescription": "Les phases que traverse chaque projet, dans l’ordre. Tous les projets de <bdi>{process}</bdi> utilisent les mêmes. Modifiez-les maintenant ou plus tard dans l’onglet Projets.",
       "wizardHeading": "Phases"
-    }
+    },
+    "onHoldStatus": "En pause"
   }
 }

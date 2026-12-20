@@ -214,6 +214,7 @@ const renderUpdates = (createdAt?: string) => {
             projectId="project-1"
             profileId="project-profile"
             status={statusFixture('in_progress')}
+            onHold={false}
             phases={defaultPhasesFixture}
             updateAuthors={[]}
             canModerate={false}

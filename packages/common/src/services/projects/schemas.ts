@@ -50,6 +50,18 @@ export const isProjectStatusKind = (
 export const ARCHIVED_PROJECT_STATUS = 'archived' satisfies ProjectStatusKind;
 
 /**
+ * The status that pauses a project in its phase until a steward resumes it or
+ * moves it. Never a phase: the project keeps the phase it had.
+ */
+export const ON_HOLD_PROJECT_STATUS = 'on_hold';
+
+/** Status values that a process cannot use as a phase id. */
+const RESERVED_PROJECT_STATUSES: string[] = [
+  ARCHIVED_PROJECT_STATUS,
+  ON_HOLD_PROJECT_STATUS,
+];
+
+/**
  * The phase of a project with no status update when its list is empty. A
  * project with no update is in the first phase of its list.
  */
@@ -66,8 +78,8 @@ export const PROJECT_PHASE_LABEL_MAX_LENGTH = 60;
 const projectPhaseIdSchema = z
   .string()
   .regex(/^[a-z0-9_]{1,32}$/)
-  .refine((id) => id !== ARCHIVED_PROJECT_STATUS, {
-    message: 'Archived is not a phase',
+  .refine((id) => !RESERVED_PROJECT_STATUSES.includes(id), {
+    message: 'Archived and on hold are not phases',
   });
 
 export const projectPhaseSchema = z.object({
@@ -287,7 +299,7 @@ export type ListProjectsInput = z.infer<typeof listProjectsInputSchema>;
 export const setProjectStatusInputSchema = z.object({
   projectId: z.uuid(),
   status: statusSchema,
-  /** The update that announces the change. Omit for none; `archived` needs one. */
+  /** The update that announces the change. Omit for none; `archived` and `on_hold` need one. */
   postId: z.uuid().optional(),
 });
 
@@ -340,6 +352,8 @@ export const PROJECT_HISTORY_EVENT_TYPES = [
   'status_changed',
   'archived',
   'restored',
+  'put_on_hold',
+  'resumed',
 ] as const;
 
 export type ProjectHistoryEventType =

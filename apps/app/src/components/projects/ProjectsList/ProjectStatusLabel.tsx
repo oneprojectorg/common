@@ -1,18 +1,20 @@
 import type { ProjectStatus } from '@op/common/client';
 import { StatusDot } from '@op/sense/StatusDot';
 
-import {
-  PROJECT_STATUS_INTENTS,
-  useProjectStatusLabel,
-} from '../projectStatus';
+import { ProjectStatusText } from '../ProjectStatusText';
+import { getProjectStatusIntent } from '../projectStatus';
 
-/** The phase a project is in. */
-export const ProjectStatusLabel = ({ status }: { status: ProjectStatus }) => {
-  const getStatusLabel = useProjectStatusLabel();
-
-  return (
-    <StatusDot intent={PROJECT_STATUS_INTENTS[status.kind]}>
-      <bdi className="text-base text-foreground">{getStatusLabel(status)}</bdi>
-    </StatusDot>
-  );
-};
+/** The phase a project is in, and whether it is on hold. */
+export const ProjectStatusLabel = ({
+  status,
+  onHold,
+}: {
+  status: ProjectStatus;
+  onHold: boolean;
+}) => (
+  <StatusDot intent={getProjectStatusIntent({ status, onHold })}>
+    <span className="text-base text-foreground">
+      <ProjectStatusText status={status} onHold={onHold} />
+    </span>
+  </StatusDot>
+);
