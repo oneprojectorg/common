@@ -2,7 +2,7 @@ import { getFormSchemaFieldOrder } from './getFormSchemaFieldOrder';
 import type { FormJsonSchema } from './types';
 
 /**
- * Derives the TipTap Cloud fragment names to fetch server-side from a proposal template schema.
+ * Derives the collaboration document fragment names to read server-side from a proposal template schema.
  *
  * When no template is provided, falls back to `['default']` for backward
  * compatibility with legacy single-fragment documents.

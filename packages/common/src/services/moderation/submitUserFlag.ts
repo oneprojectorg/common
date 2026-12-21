@@ -60,7 +60,7 @@ export const submitUserFlag = async (
   });
 
   // Idempotency shortcut: if the item already has an open flag, return it
-  // before resolving content. Resolving means a TipTap fetch + signing one URL
+  // before resolving content. Resolving means a document read + signing one URL
   // per attachment — wasted work on the hot case (many users reporting the
   // same already-flagged item). `flagItem` still does its own authoritative
   // open-flag check, so this is a fast path, not the correctness boundary.

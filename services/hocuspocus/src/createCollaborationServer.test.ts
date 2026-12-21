@@ -1,6 +1,7 @@
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Server } from '@hocuspocus/server';
-import { generateCollabToken } from '@op/collab/server';
+import { getFragmentsJson } from '@op/collab/fragments';
+import { generateCollabToken, generateInternalToken } from '@op/collab/server';
 import { collaborationDocuments } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
 import { randomUUID } from 'node:crypto';
@@ -8,7 +9,6 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { createCollaborationServer } from './createCollaborationServer';
-import { getFragmentsJson } from './getFragmentsJson';
 
 vi.mock('server-only', () => ({}));
 
@@ -113,6 +113,80 @@ describe('createCollaborationServer', () => {
   });
 });
 
+describe('POST /internal/flush', () => {
+  it('stores an edited document at once instead of after the debounce', async () => {
+    const documentName = `proposal-${randomUUID()}`;
+    onTestFinished(async () => {
+      await db
+        .delete(collaborationDocuments)
+        .where(eq(collaborationDocuments.name, documentName));
+    });
+    const server = await startServer();
+    onTestFinished(() => server.destroy());
+    const writer = connect({ server, documentName });
+    onTestFinished(() => writer.destroy());
+    await expect.poll(() => writer.isSynced).toBe(true);
+
+    writeFragments(writer.document);
+    await expect
+      .poll(() => {
+        const loaded = server.hocuspocus.documents.get(documentName);
+        return loaded && getFragmentsJson(Y.encodeStateAsUpdate(loaded));
+      })
+      .toEqual(EXPECTED_FRAGMENTS);
+    expect(await getStoredFragments(documentName)).toBeUndefined();
+
+    const response = await flush({ server, body: { names: [documentName] } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ flushed: [documentName] });
+    expect(await getStoredFragments(documentName)).toEqual(EXPECTED_FRAGMENTS);
+  });
+
+  it('skips a document that is not loaded', async () => {
+    const server = await startServer();
+    onTestFinished(() => server.destroy());
+    const documentName = `proposal-${randomUUID()}`;
+
+    const response = await flush({ server, body: { names: [documentName] } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ flushed: [] });
+    expect(await getStoredFragments(documentName)).toBeUndefined();
+  });
+
+  it('rejects a missing token, a collaboration token and a token it cannot verify', async () => {
+    const server = await startServer();
+    onTestFinished(() => server.destroy());
+    const documentName = `proposal-${randomUUID()}`;
+    const authorizations = [
+      null,
+      `Bearer ${generateCollabToken({ userId: randomUUID(), documentName })}`,
+      'Bearer not-a-token',
+      generateInternalToken(),
+    ];
+
+    for (const authorization of authorizations) {
+      const response = await flush({
+        server,
+        body: { names: [documentName] },
+        authorization,
+      });
+      expect(response.status).toBe(401);
+    }
+  });
+
+  it('rejects a body without a list of names', async () => {
+    const server = await startServer();
+    onTestFinished(() => server.destroy());
+
+    for (const body of [{}, { names: 'proposal-1' }, { names: [1] }, 'x']) {
+      const response = await flush({ server, body });
+      expect(response.status).toBe(400);
+    }
+  });
+});
+
 async function startServer(): Promise<Server> {
   const server = createCollaborationServer({ port: 0 });
   await server.listen();
@@ -162,4 +236,24 @@ async function getStoredFragments(documentName: string) {
     columns: { fragmentsJson: true },
   });
   return stored?.fragmentsJson;
+}
+
+function flush({
+  server,
+  body,
+  authorization = `Bearer ${generateInternalToken()}`,
+}: {
+  server: Server;
+  body: unknown;
+  /** `null` sends no `Authorization` header. */
+  authorization?: string | null;
+}): Promise<Response> {
+  return fetch(`http://127.0.0.1:${server.address.port}/internal/flush`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authorization != null ? { Authorization: authorization } : {}),
+    },
+    body: JSON.stringify(body),
+  });
 }

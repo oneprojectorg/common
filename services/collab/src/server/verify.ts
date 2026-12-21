@@ -4,6 +4,7 @@ import {
   COLLAB_TOKEN_ALGORITHM,
   COLLAB_TOKEN_AUDIENCE,
   COLLAB_TOKEN_DOCUMENT_CLAIM,
+  INTERNAL_TOKEN_AUDIENCE,
   getCollabTokenSecret,
 } from './claims';
 
@@ -34,4 +35,16 @@ export function verifyCollabToken(
   }
 
   return { userId: payload.sub };
+}
+
+/** Verify a token from `generateInternalToken`; throws when it is invalid. */
+export function verifyInternalToken(token: string): void {
+  const payload = jwt.verify(token, getCollabTokenSecret(), {
+    algorithms: [COLLAB_TOKEN_ALGORITHM],
+    audience: INTERNAL_TOKEN_AUDIENCE,
+  });
+
+  if (typeof payload === 'string' || typeof payload.exp !== 'number') {
+    throw new Error('Internal token has no expiry');
+  }
 }

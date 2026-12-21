@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./fragments": "./src/fragmentsJson.ts",
     "./server": "./src/server/token.ts",
     "./verify": "./src/server/verify.ts",
     "./testing": "./__mocks__/index.ts"
@@ -19,9 +20,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@op/cache": "workspace:*",
+    "@op/db": "workspace:*",
     "jsonwebtoken": "^9.0.2",
-    "ky": "^1.8.1",
     "server-only": "^0.0.1",
     "yjs": "catalog:"
   },

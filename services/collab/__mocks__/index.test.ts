@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import type { TipTapFragmentResponse } from '../src/client';
-import { createTipTapClient, mockCollab } from './index';
+import {
+  CollabDocumentNotFoundError,
+  createTipTapClient,
+  flushDocuments,
+  mockCollab,
+  textFragment,
+} from './index';
 
 const client = createTipTapClient();
 
@@ -113,5 +119,71 @@ describe('mock TipTap client', () => {
         ],
       },
     });
+  });
+});
+
+describe('mock collab reads', () => {
+  it('throws CollabDocumentNotFoundError for a document never seeded', async () => {
+    await expect(
+      client.getDocumentFragments(`missing-${randomUUID()}`, ['title']),
+    ).rejects.toBeInstanceOf(CollabDocumentNotFoundError);
+  });
+
+  it('reads many documents and leaves out unseeded and failing ones', async () => {
+    const perFragment = `doc-${randomUUID()}`;
+    const whole = `doc-${randomUUID()}`;
+    const failing = `doc-${randomUUID()}`;
+    mockCollab.setDocFragmentResponses(perFragment, {
+      title: textFragment('Garden plan'),
+    });
+    mockCollab.setDocResponse(whole, textFragment('River walk'));
+    mockCollab.setDocError(failing, new Error('read failed'));
+
+    const documents = await client.getDocumentsFragments(
+      [perFragment, whole, failing, `missing-${randomUUID()}`],
+      ['title', 'summary'],
+    );
+
+    expect(documents).toEqual(
+      new Map([
+        [
+          perFragment,
+          {
+            title: textFragment('Garden plan'),
+            summary: { type: 'doc', content: [] },
+          },
+        ],
+        [
+          whole,
+          {
+            title: textFragment('River walk'),
+            summary: textFragment('River walk'),
+          },
+        ],
+      ]),
+    );
+  });
+
+  it('serves a versioned seed only when the version is asked for', async () => {
+    const name = `doc-${randomUUID()}`;
+    mockCollab.setDocFragmentResponses(name, { title: textFragment('Live') });
+    mockCollab.setVersionedDocFragmentResponses(name, 2, {
+      title: textFragment('Version 2'),
+    });
+
+    await expect(
+      client.getDocumentFragments(name, ['title'], { version: 2 }),
+    ).resolves.toEqual({ title: textFragment('Version 2') });
+    await expect(
+      client.getDocumentsFragments([name], ['title']),
+    ).resolves.toEqual(new Map([[name, { title: textFragment('Live') }]]));
+  });
+
+  it('records the names passed to flushDocuments', async () => {
+    const name = `doc-${randomUUID()}`;
+
+    await flushDocuments([name]);
+
+    expect(mockCollab.flushedDocuments).toContain(name);
   });
 });

@@ -2,7 +2,7 @@ import { jsonb, pgTable, text } from 'drizzle-orm/pg-core';
 
 import { autoId, bytea, serviceRolePolicies, timestamps } from '../../helpers';
 
-/** Yjs state of each collaborative document, written only by the Hocuspocus server. */
+/** Yjs state of each collaborative document. The app may insert a new row; only the Hocuspocus server updates one. */
 export const collaborationDocuments = pgTable(
   'collaboration_documents',
   {

@@ -1,23 +1,26 @@
 import {
+  type TipTapDocument,
   type TipTapFragmentResponse,
-  getCachedDocumentFragments,
   getTipTapClient,
 } from '@op/collab';
 import { logger } from '@op/logging';
-import pMap from 'p-map';
 
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { parseProposalData } from './proposalDataSchema';
 import type { FormJsonSchema } from './types';
 
+const EMPTY_DOCUMENT: TipTapDocument = { type: 'doc', content: [] };
+
+/** Caps the ids in the missing-documents log line; the count is always exact. */
+const MAX_LOGGED_DOC_IDS = 20;
+
 /**
  * Proposal document content can be either TipTap JSON or legacy HTML, or a
  * sentinel marking the document as temporarily unavailable.
  *
- * A failed TipTap fetch can mean two different things that look identical at
- * the moment of the request (both surface as a 404): the document is still
- * propagating from the collaboration server (transient — it will appear), or
- * it is genuinely gone (permanent). The caller picks how to handle that via
+ * A document with no stored row can mean two different things that look
+ * identical at the moment of the read: the collaboration server has not stored
+ * it yet (transient — it will appear), or it is genuinely gone (permanent). The caller picks how to handle that via
  * `onFetchError`:
  * - `'omit'` (default): the failing proposal is left out of the returned map
  *   (its `documentContent` is undefined). Used by list reads so a single
@@ -35,17 +38,18 @@ export type ProposalDocumentContent =
 
 export interface GetProposalDocumentsContentOptions {
   /**
-   * What to do when a TipTap document fetch fails.
+   * What to do when a collaboration document has no stored row.
    * Defaults to `'omit'`.
    */
   onFetchError?: 'omit' | 'unavailable';
 }
 
 /**
- * Fetch document contents for proposals, handling both TipTap collaboration docs
+ * Fetch document contents for proposals, handling both collaboration docs
  * and legacy HTML descriptions.
  *
- * - Proposals with `collaborationDocId`: fetched from TipTap with controlled concurrency
+ * - Proposals with `collaborationDocId`: read from the stored collaboration
+ *   documents in one query
  * - Proposals with `description`: returned as HTML content (no network call)
  * - Proposals with neither: not included in the returned map
  *
@@ -63,22 +67,22 @@ export async function getProposalDocumentsContent(
   const { onFetchError = 'omit' } = options;
   const documentContentMap = new Map<string, ProposalDocumentContent>();
 
-  const proposalsWithCollabDoc: Array<{
+  const requests: Array<{
     id: string;
     collaborationDocId: string;
-    formSchema?: FormJsonSchema | null;
-    collaborationDocVersionId?: number;
+    fragmentNames: string[];
   }> = [];
 
   for (const proposal of proposals) {
     const parsed = parseProposalData(proposal.proposalData);
 
     if (parsed.collaborationDocId) {
-      proposalsWithCollabDoc.push({
+      requests.push({
         id: proposal.id,
         collaborationDocId: parsed.collaborationDocId,
-        formSchema: proposal.formSchema,
-        collaborationDocVersionId: proposal.collaborationDocVersionId,
+        fragmentNames: proposal.formSchema
+          ? getProposalFragmentNames(proposal.formSchema)
+          : ['default'],
       });
     } else if (parsed.description) {
       documentContentMap.set(proposal.id, {
@@ -88,51 +92,45 @@ export async function getProposalDocumentsContent(
     }
   }
 
-  // Fetch TipTap documents with controlled concurrency
-  if (proposalsWithCollabDoc.length > 0) {
-    const client = getTipTapClient();
-
-    const results = await pMap(
-      proposalsWithCollabDoc,
-      async ({
-        id,
-        collaborationDocId,
-        formSchema,
-        collaborationDocVersionId,
-      }) => {
-        const fragmentNames = formSchema
-          ? getProposalFragmentNames(formSchema)
-          : ['default'];
-
-        try {
-          const fragments = await getCachedDocumentFragments({
-            client,
-            docId: collaborationDocId,
-            versionId: collaborationDocVersionId,
-            fragmentNames,
-          });
-
-          return { id, fragments, failed: false as const };
-        } catch (error) {
-          logger.error('Failed to fetch TipTap document', {
-            collaborationDocId,
-            error,
-          });
-          return { id, fragments: undefined, failed: true as const };
-        }
-      },
-      { concurrency: 10 },
+  if (requests.length > 0) {
+    // Reads live content: `collaborationDocVersionId` is ignored until
+    // version rows land (phase 3). A database error rejects the whole call.
+    const documents = await getTipTapClient().getDocumentsFragments(
+      [...new Set(requests.map((request) => request.collaborationDocId))],
+      [...new Set(requests.flatMap((request) => request.fragmentNames))],
     );
 
-    for (const { id, fragments, failed } of results) {
-      if (fragments) {
-        documentContentMap.set(id, { type: 'json', fragments });
-      } else if (failed && onFetchError === 'unavailable') {
-        // Distinguish "couldn't fetch" from "no document": list reads omit
+    const missingDocIds: string[] = [];
+    for (const { id, collaborationDocId, fragmentNames } of requests) {
+      const documentFragments = documents.get(collaborationDocId);
+
+      if (!documentFragments) {
+        missingDocIds.push(collaborationDocId);
+        // Distinguish "couldn't read" from "no document": list reads omit
         // the entry, but the viewer needs the sentinel to drive its poll +
         // bounded "content not found" fallback.
-        documentContentMap.set(id, { type: 'unavailable' });
+        if (onFetchError === 'unavailable') {
+          documentContentMap.set(id, { type: 'unavailable' });
+        }
+        continue;
       }
+
+      documentContentMap.set(id, {
+        type: 'json',
+        fragments: Object.fromEntries(
+          fragmentNames.map((name) => [
+            name,
+            documentFragments[name] ?? EMPTY_DOCUMENT,
+          ]),
+        ),
+      });
+    }
+
+    if (missingDocIds.length > 0) {
+      logger.error('Failed to read collaboration documents', {
+        missingCount: missingDocIds.length,
+        collaborationDocIds: missingDocIds.slice(0, MAX_LOGGED_DOC_IDS),
+      });
     }
   }
 

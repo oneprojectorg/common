@@ -8,7 +8,7 @@ import { serverExtensions } from './tiptapExtensions';
 /**
  * Converts TipTap JSON fragments to HTML strings.
  *
- * The source data is our own JSON from TipTap Cloud — not user-supplied HTML — so
+ * The source data is our own JSON from the collaboration documents — not user-supplied HTML — so
  * the output is deterministic and does not require sanitization.
  *
  * @param fragments - TipTap fragment response from the collaboration service

@@ -1,8 +1,13 @@
+import { flushDocuments } from '@op/collab';
+import { logger } from '@op/logging';
 import type { AmountUnit } from '@op/types/amountUnit';
 
 import { BallotCostError, CommonError } from '../../utils';
 import { getFieldAmount } from './fieldUnit';
-import { getProposalDocumentsContent } from './getProposalDocumentsContent';
+import {
+  type ProposalDocumentContent,
+  getProposalDocumentsContent,
+} from './getProposalDocumentsContent';
 import { parseProposalData } from './proposalDataSchema';
 import { resolveDocumentFieldValues } from './proposalListPreview';
 import type { FormJsonSchema } from './types';
@@ -75,14 +80,10 @@ export async function priceProposals({
    */
   otherUnit?: 'free' | 'throw';
 }): Promise<ReadonlyMap<string, ProposalCostResult>> {
-  const documentContentMap = await getProposalDocumentsContent(
-    proposals.map(({ id, proposalData }) => ({
-      id,
-      proposalData,
-      formSchema,
-    })),
-    { onFetchError: 'unavailable' },
-  );
+  const documentContentMap = await getLiveDocumentsContent({
+    proposals,
+    formSchema,
+  });
 
   return new Map(
     proposals.map(({ id, proposalData }): [string, ProposalCostResult] => {
@@ -127,6 +128,49 @@ export async function priceProposals({
 
       return [id, amount];
     }),
+  );
+}
+
+/**
+ * Stores pending edits before the read, so the price is the one the author
+ * sees. When that fails, every document is unavailable rather than stale.
+ */
+async function getLiveDocumentsContent({
+  proposals,
+  formSchema,
+}: {
+  proposals: Array<{ id: string; proposalData: unknown }>;
+  formSchema: FormJsonSchema | null;
+}): Promise<Map<string, ProposalDocumentContent>> {
+  const proposalsWithDocument = proposals.flatMap(({ id, proposalData }) => {
+    const { collaborationDocId } = parseProposalData(proposalData);
+    return collaborationDocId ? [{ id, collaborationDocId }] : [];
+  });
+
+  if (proposalsWithDocument.length > 0) {
+    const collaborationDocIds = [
+      ...new Set(
+        proposalsWithDocument.map(
+          ({ collaborationDocId }) => collaborationDocId,
+        ),
+      ),
+    ];
+    try {
+      await flushDocuments(collaborationDocIds);
+    } catch (error) {
+      logger.error('Failed to flush collaboration documents before pricing', {
+        error,
+        documentCount: collaborationDocIds.length,
+      });
+      return new Map<string, ProposalDocumentContent>(
+        proposalsWithDocument.map(({ id }) => [id, { type: 'unavailable' }]),
+      );
+    }
+  }
+
+  return getProposalDocumentsContent(
+    proposals.map(({ id, proposalData }) => ({ id, proposalData, formSchema })),
+    { onFetchError: 'unavailable' },
   );
 }
 

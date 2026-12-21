@@ -6,5 +6,10 @@ export default defineConfig({
     coverage: coverageConfig(),
     environment: 'node',
     globals: true,
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',
+      DB_POOL_MAX: '4',
+    },
   },
 });

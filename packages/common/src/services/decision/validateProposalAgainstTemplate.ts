@@ -1,6 +1,12 @@
-import { getTipTapClient } from '@op/collab';
-import type { JSONContent } from '@tiptap/core';
+import {
+  CollabDocumentNotFoundError,
+  type TipTapFragmentResponse,
+  flushDocuments,
+  getTipTapClient,
+} from '@op/collab';
+import { logger } from '@op/logging';
 
+import { CommonError } from '../../utils';
 import { assembleProposalData } from './assembleProposalData';
 import { fillCategoryFromBoundary } from './boundaryCategory';
 import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
@@ -12,8 +18,9 @@ import type { FormJsonSchema } from './types';
 /**
  * Validates proposal data against a proposal template schema.
  *
- * For proposals with a TipTap collaboration document, fetches the latest
- * field values from the Yjs doc and assembles them before validation.
+ * For proposals with a collaboration document, first asks the collaboration
+ * server to store pending edits, then reads the field values from the stored
+ * document and assembles them before validation.
  * For legacy proposals without a collab doc, validates the raw proposalData directly.
  *
  * Returns the assembled validation data for collab-doc proposals (the
@@ -21,7 +28,7 @@ import type { FormJsonSchema } from './types';
  * proposals validated from stored proposalData.
  *
  * @throws {ValidationError} when the proposal data does not satisfy the template schema
- * @throws {CommonError} when TipTap credentials are missing for a collab-doc proposal
+ * @throws {DocumentEditsNotSavedError} when the collaboration server cannot store pending edits
  */
 export async function validateProposalAgainstTemplate(
   formSchema: FormJsonSchema,
@@ -38,26 +45,36 @@ export async function validateProposalAgainstTemplate(
     storedProposalData.title === undefined && title !== undefined;
 
   if (parsed.collaborationDocId) {
-    const client = getTipTapClient();
+    const collaborationDocId = parsed.collaborationDocId;
+    // Validating without the pending edits would judge a stale document.
+    await flushDocuments([collaborationDocId]).catch((error: unknown) => {
+      logger.error('Failed to flush the collaboration document', {
+        error,
+        collaborationDocId,
+      });
+      throw new DocumentEditsNotSavedError();
+    });
 
     const fragmentNames = getProposalFragmentNames(formSchema);
-    // Fetch JSON and extract text via `getFragmentTextFromTipTapDoc` so the
-    // server reads the fragment exactly as the client's `getFragmentPlainText`
-    // does. TipTap's own `format=text` endpoint serializes through ProseMirror
-    // and doesn't round-trip whitespace baked into dropdown option consts,
-    // which breaks AJV's strict `oneOf` match. See ONE-289.
+    // Extract text via `getFragmentTextFromTipTapDoc` so the server reads the
+    // fragment exactly as the client's `getFragmentPlainText` does; AJV's
+    // strict `oneOf` match needs whitespace-exact dropdown consts. See ONE-289.
     //
-    // A 404 from TipTap means the collab doc hasn't been written yet (e.g.
-    // the user opened the editor but never typed). Treat that as "all
-    // fragments empty" so the validator surfaces required-field errors
-    // instead of leaking an HTTP error.
-    const fragmentDocs = await client
-      .getDocumentFragments(parsed.collaborationDocId, fragmentNames)
-      .catch(() => ({}) as Record<string, never>);
+    // A missing document means it hasn't been written yet (e.g. the user
+    // opened the editor but never typed). Treat that as "all fragments
+    // empty" so the validator surfaces required-field errors instead.
+    const fragmentDocs = await getTipTapClient()
+      .getDocumentFragments(collaborationDocId, fragmentNames)
+      .catch((error: unknown): TipTapFragmentResponse => {
+        if (error instanceof CollabDocumentNotFoundError) {
+          return {};
+        }
+        throw error;
+      });
     const fragmentTexts: Record<string, string> = Object.fromEntries(
       fragmentNames.map((name) => [
         name,
-        getFragmentTextFromTipTapDoc(fragmentDocs[name] as JSONContent),
+        getFragmentTextFromTipTapDoc(fragmentDocs[name]),
       ]),
     );
     const validationData = {
@@ -89,4 +106,11 @@ export async function validateProposalAgainstTemplate(
     ...(shouldInjectTitle ? { title } : {}),
   });
   return null;
+}
+
+/** The collaboration server could not store a document's pending edits. */
+class DocumentEditsNotSavedError extends CommonError {
+  constructor() {
+    super('We could not save your latest edits. Please try again.');
+  }
 }

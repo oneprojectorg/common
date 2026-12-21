@@ -1,259 +1,145 @@
-import ky from 'ky';
+import { db } from '@op/db/client';
+import { collaborationDocuments } from '@op/db/schema';
 
-/**
- * TipTap document content in JSON format
- * @see https://tiptap.dev/docs/collaboration/documents/rest-api
- */
+import { CollabDocumentNotFoundError } from './collabDocumentNotFoundError';
+import { getFragmentsJson } from './fragmentsJson';
+
+/** One fragment of a collaborative document as ProseMirror JSON. */
 export type TipTapDocument = {
   type: string;
   content?: unknown[];
 };
 
-/**
- * TipTap document response when fetching multiple named fragments in JSON format.
- */
+/** Requested fragments of one document, keyed by fragment name. */
 export type TipTapFragmentResponse = Record<string, TipTapDocument>;
-
-export interface TipTapVersion {
-  version: number;
-  createdAt: string;
-  name?: string;
-  meta?: Record<string, unknown>;
-}
-
-export interface TipTapVersionCreateInput {
-  name?: string;
-  meta?: Record<string, unknown>;
-}
-
-type TipTapClientConfig = {
-  appId: string;
-  secret: string;
-};
 
 export type TipTapClient = ReturnType<typeof createTipTapClient>;
 
 export function getTipTapClient(): TipTapClient {
-  const appId = process.env.NEXT_PUBLIC_TIPTAP_APP_ID;
-  const secret = process.env.TIPTAP_SECRET;
-
-  if (!appId || !secret) {
-    throw new Error('TipTap credentials not configured');
-  }
-
-  return createTipTapClient({ appId, secret });
+  return createTipTapClient();
 }
 
-/**
- * Checks whether a payload looks like a single TipTap document.
- */
-function isTipTapDocument(value: unknown): value is TipTapDocument {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-
-  return (
-    typeof candidate.type === 'string' &&
-    (candidate.content === undefined || Array.isArray(candidate.content))
-  );
-}
-
-/**
- * Create a TipTap Cloud REST API client
- *
- * @see https://tiptap.dev/docs/collaboration/documents/rest-api
- */
-export function createTipTapClient(config: TipTapClientConfig) {
-  const api = ky.create({
-    prefixUrl: `https://${config.appId}.collab.tiptap.cloud/api`,
-    headers: { Authorization: config.secret },
-    retry: { limit: 2, methods: ['get'] },
-    timeout: 3_000,
-  });
-
+/** Reads and creates collaborative documents in `collaboration_documents`. */
+export function createTipTapClient() {
   return {
     /**
-     * Fetch a document by name
-     * GET /api/documents/{docName}?format=json
+     * The requested fragments of the live document; a fragment it does not
+     * hold is an empty doc. `version` is ignored until saved versions exist.
      */
-    getDocument: async (docName: string): Promise<TipTapDocument> => {
-      return api
-        .get<TipTapDocument>(`documents/${encodeURIComponent(docName)}`, {
-          searchParams: { format: 'json' },
-        })
-        .json();
+    getDocumentFragments: async (
+      docName: string,
+      fragmentNames: string[],
+      _options?: { version?: number },
+    ): Promise<TipTapFragmentResponse> => {
+      const row = await db.query.collaborationDocuments.findFirst({
+        where: { name: docName },
+        columns: { fragmentsJson: true },
+      });
+      if (!row) {
+        throw new CollabDocumentNotFoundError(docName);
+      }
+      return pickFragments({
+        docName,
+        fragmentsJson: row.fragmentsJson,
+        fragmentNames,
+      });
     },
 
-    /** The document as a binary Yjs update (`format=yjs`); null on a 404. */
+    /** The requested fragments of each document that exists, keyed by document name. */
+    getDocumentsFragments: async (
+      docNames: string[],
+      fragmentNames: string[],
+    ): Promise<Map<string, TipTapFragmentResponse>> => {
+      if (docNames.length === 0) {
+        return new Map();
+      }
+      const rows = await db.query.collaborationDocuments.findMany({
+        where: { name: { in: docNames } },
+        columns: { name: true, fragmentsJson: true },
+      });
+      return new Map(
+        rows.map(({ name, fragmentsJson }) => [
+          name,
+          pickFragments({ docName: name, fragmentsJson, fragmentNames }),
+        ]),
+      );
+    },
+
+    /** The live document as a Yjs update; null when it does not exist. `version` is ignored. */
     getDocumentUpdate: async (
       docName: string,
-      options?: { version?: number },
+      _options?: { version?: number },
     ): Promise<Uint8Array | null> => {
-      const version = options?.version;
-      const response = await api.get(
-        `documents/${encodeURIComponent(docName)}`,
-        {
-          searchParams: {
-            format: 'yjs',
-            ...(version !== undefined ? { version } : {}),
-          },
-          throwHttpErrors: (status) => status !== 404,
-        },
-      );
-
-      if (response.status === 404) {
-        return null;
-      }
-      return new Uint8Array(await response.arrayBuffer());
+      const row = await db.query.collaborationDocuments.findFirst({
+        where: { name: docName },
+        columns: { state: true },
+      });
+      // The driver gives a `Buffer`; callers get a plain copy.
+      return row ? new Uint8Array(row.state) : null;
     },
 
     /**
-     * Fetch specific named fragments from a document.
-     *
-     * - `format='json'` (default): returns `Record<string, TipTapDocument>`
-     * - `format='text'`: returns `Record<string, string>` (plain-text per fragment)
-     *
-     * @see https://tiptap.dev/docs/collaboration/documents/rest-api
-     */
-    getDocumentFragments: async <F extends 'json' | 'text' = 'json'>(
-      docName: string,
-      fragments: string[],
-      options?: { format?: F; version?: number },
-    ): Promise<
-      F extends 'text' ? Record<string, string> : TipTapFragmentResponse
-    > => {
-      type R = F extends 'text'
-        ? Record<string, string>
-        : TipTapFragmentResponse;
-      const fmt = options?.format ?? 'json';
-      const version = options?.version;
-      const docPath = `documents/${encodeURIComponent(docName)}`;
-
-      if (fmt === 'text') {
-        // TipTap concatenates all fragment text into a single string when
-        // multiple fragments are requested with format=text.  Fetch each
-        // fragment individually so we get per-fragment text values.
-        //
-        // The `.trim()` is fine for moderation / display callers — they
-        // don't need byte-exact whitespace. For validation, use
-        // `getFragmentTextFromTipTapDoc` with format=json instead, since
-        // AJV's strict `oneOf` requires whitespace-exact matches and
-        // TipTap's text serializer does not round-trip those (ONE-289).
-        const entries = await Promise.all(
-          fragments.map(async (fragment) => {
-            const text = await api
-              .get(docPath, {
-                searchParams: {
-                  format: 'text',
-                  fragment,
-                  ...(version !== undefined ? { version } : {}),
-                },
-              })
-              .text();
-            return [fragment, text.trim()] as const;
-          }),
-        );
-        return Object.fromEntries(entries) as R;
-      }
-
-      const params = new URLSearchParams({ format: fmt });
-      for (const fragment of fragments) {
-        params.append('fragment', fragment);
-      }
-      if (version !== undefined) {
-        params.set('version', String(version));
-      }
-
-      const response = await api.get(docPath, { searchParams: params }).json();
-
-      if (isTipTapDocument(response)) {
-        const fragmentName = fragments[0] ?? 'default';
-        return { [fragmentName]: response } as R;
-      }
-
-      return response as R;
-    },
-
-    /**
-     * Creates the document from a Yjs update. A 409 gives `'exists'` and
-     * writes nothing, so typed content is never overwritten; others throw.
+     * Creates the document from a Yjs update; `'exists'` writes nothing.
+     * Hocuspocus holds a loaded document in memory and is the only writer of
+     * an existing one, so an update here would be overwritten or lost.
      */
     createDocument: async (
       docName: string,
-      update: Uint8Array<ArrayBuffer>,
+      update: Uint8Array,
     ): Promise<'created' | 'exists'> => {
-      const response = await api.post(
-        `documents/${encodeURIComponent(docName)}`,
-        {
-          body: update,
-          headers: { 'Content-Type': 'application/octet-stream' },
-          throwHttpErrors: (status) => status !== 409,
-        },
-      );
+      const inserted = await db
+        .insert(collaborationDocuments)
+        .values({
+          name: docName,
+          state: update,
+          fragmentsJson: getFragmentsJson(update),
+        })
+        .onConflictDoNothing({ target: collaborationDocuments.name })
+        .returning({ id: collaborationDocuments.id });
 
-      return response.status === 409 ? 'exists' : 'created';
-    },
-
-    /**
-     * Fetch the saved versions for a document.
-     */
-    listVersions: async (docName: string): Promise<TipTapVersion[]> => {
-      return api
-        .get<TipTapVersion[]>(
-          `documents/${encodeURIComponent(docName)}/versions`,
-        )
-        .json();
-    },
-
-    /**
-     * Return the highest version number for a document, or `null` when
-     * no versions exist yet.
-     */
-    getLatestVersionId: async (docName: string): Promise<number | null> => {
-      const versions = await api
-        .get<TipTapVersion[]>(
-          `documents/${encodeURIComponent(docName)}/versions`,
-        )
-        .json();
-
-      if (versions.length === 0) {
-        return null;
-      }
-
-      return Math.max(...versions.map((v) => v.version));
-    },
-
-    /**
-     * Create a new named version snapshot for a document.
-     * The TipTap REST API returns an empty body on create, so we
-     * follow up with a version list to resolve the created version.
-     * POST /api/documents/{docName}/versions
-     */
-    createVersion: async (
-      docName: string,
-      input?: TipTapVersionCreateInput,
-    ): Promise<TipTapVersion | null> => {
-      const payload = input?.name || input?.meta ? input : undefined;
-
-      await api.post(`documents/${encodeURIComponent(docName)}/versions`, {
-        json: payload,
-      });
-
-      const versions = await api
-        .get<TipTapVersion[]>(
-          `documents/${encodeURIComponent(docName)}/versions`,
-        )
-        .json();
-
-      if (versions.length === 0) {
-        return null;
-      }
-
-      return versions.reduce((latest, v) =>
-        v.version > latest.version ? v : latest,
-      );
+      return inserted.length > 0 ? 'created' : 'exists';
     },
   };
+}
+
+function pickFragments({
+  docName,
+  fragmentsJson,
+  fragmentNames,
+}: {
+  docName: string;
+  fragmentsJson: unknown;
+  fragmentNames: string[];
+}): TipTapFragmentResponse {
+  if (!isRecord(fragmentsJson)) {
+    throw new Error(
+      `Collaboration document ${docName} has fragments_json that is not an object`,
+    );
+  }
+  return Object.fromEntries(
+    fragmentNames.map((fragmentName) => {
+      if (!Object.hasOwn(fragmentsJson, fragmentName)) {
+        return [fragmentName, { type: 'doc', content: [] }];
+      }
+      const fragment = fragmentsJson[fragmentName];
+      if (!isTipTapDocument(fragment)) {
+        throw new Error(
+          `Collaboration document ${docName} has an invalid fragment: ${fragmentName}`,
+        );
+      }
+      return [fragmentName, fragment];
+    }),
+  );
+}
+
+function isTipTapDocument(value: unknown): value is TipTapDocument {
+  return (
+    isRecord(value) &&
+    typeof value.type === 'string' &&
+    (value.content === undefined || Array.isArray(value.content))
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

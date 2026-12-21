@@ -1,11 +1,12 @@
 import { Database } from '@hocuspocus/extension-database';
 import { Server } from '@hocuspocus/server';
+import { getFragmentsJson } from '@op/collab/fragments';
 import { verifyCollabToken } from '@op/collab/verify';
 import { db } from '@op/db';
 import { collaborationDocuments } from '@op/db/schema';
 import { logger } from '@op/logging';
 
-import { getFragmentsJson } from './getFragmentsJson';
+import { handleFlushRequest } from './handleFlushRequest';
 
 type ConnectionContext = {
   userId: string;
@@ -20,11 +21,23 @@ export function createCollaborationServer({
     port,
     quiet: true,
     stopOnSignals: false,
-    async onRequest({ request, response }) {
+    async onRequest({ request, response, instance }) {
       if (request.method === 'GET' && request.url === '/health') {
         response.writeHead(200, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify({ status: 'ok' }));
         // An empty rejection is how a hook tells Hocuspocus the response is sent.
+        return Promise.reject();
+      }
+      if (request.method === 'POST' && request.url === '/internal/flush') {
+        try {
+          await handleFlushRequest({ request, response, instance });
+        } catch (error) {
+          logger.error('Collaboration flush request failed', { error });
+          if (!response.headersSent) {
+            response.writeHead(500, { 'Content-Type': 'application/json' });
+          }
+          response.end();
+        }
         return Promise.reject();
       }
     },

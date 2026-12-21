@@ -1,15 +1,15 @@
 /**
- * Mock TipTap client for testing (vitest + e2e).
+ * Mock collab client for testing (vitest + e2e).
  *
  * - **Vitest**: seed per-doc responses via `mockCollab.setDocResponse()` or
  *   per-fragment responses via `mockCollab.setDocFragmentResponses()`.
  * - **E2E**: `turbopack.resolveAlias` points `@op/collab` here; `test-proposal-doc` is pre-seeded
- *   with fixture content. Unseeded docs return 404.
+ *   with fixture content. Unseeded docs throw `CollabDocumentNotFoundError`.
  *
  * @example
  * import { mockCollab } from '@op/collab/testing';
  *
- * // Seed per-fragment JSON (matches real TipTap Cloud response shape):
+ * // Seed per-fragment JSON (the shape the real client returns):
  * mockCollab.setDocFragmentResponses('doc-id', {
  *   title: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'My Title' }] }] },
  *   category: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Option A' }] }] },
@@ -20,21 +20,17 @@
  */
 import * as Y from 'yjs';
 
-import type {
-  TipTapDocument,
-  TipTapFragmentResponse,
-  TipTapVersion,
-  TipTapVersionCreateInput,
-} from '../src/client.js';
+import type { TipTapDocument, TipTapFragmentResponse } from '../src/client.js';
+import { CollabDocumentNotFoundError } from '../src/collabDocumentNotFoundError';
+import { getFragmentsJson } from '../src/fragmentsJson';
 
-// Re-export types so `import { type X } from '@op/collab'` resolves when aliased here.
+// Re-export so `import { X } from '@op/collab'` resolves when aliased here.
 export type {
   TipTapDocument,
   TipTapFragmentResponse,
   TipTapClient,
-  TipTapVersionCreateInput,
-  TipTapVersion,
 } from '../src/client.js';
+export { CollabDocumentNotFoundError } from '../src/collabDocumentNotFoundError';
 
 // Pure, so the real copy runs against the mock's documents.
 export {
@@ -201,35 +197,32 @@ const E2E_VIEW_FIXTURE_FRAGMENTS: TipTapFragmentResponse = {
 // State
 // ---------------------------------------------------------------------------
 
-// Per-doc whole-document responses (legacy — returns same doc for every fragment).
-const docResponses = new Map<string, () => Promise<unknown>>();
+// Per-doc whole-document responses: every requested fragment gets the same doc.
+const docResponses = new Map<string, () => Promise<TipTapDocument>>();
 
-// Per-doc, per-fragment JSON responses (matches real TipTap Cloud shape).
+// Per-doc, per-fragment JSON responses.
 const docFragmentJsonResponses = new Map<string, TipTapFragmentResponse>();
 
-// Per-doc, per-version whole-document responses.
+// Per-version, per-doc whole-document responses.
 const docVersionResponses = new Map<
   number,
-  Map<string, () => Promise<unknown>>
+  Map<string, () => Promise<TipTapDocument>>
 >();
 
-// Per-doc, per-version, per-fragment JSON responses.
+// Per-version, per-doc, per-fragment JSON responses.
 const docVersionFragmentJsonResponses = new Map<
   number,
   Map<string, TipTapFragmentResponse>
 >();
-
-// Per-doc, per-fragment text responses for format='text' support.
-const docFragmentTextResponses = new Map<string, Record<string, string>>();
-
-// Per-doc saved versions returned by the version history API.
-const docVersions = new Map<string, TipTapVersion[]>();
 
 // Matched by content: a test cannot know the new document's name.
 const createDocumentErrors: Array<{
   matches: (fragments: TipTapFragmentResponse) => boolean;
   error: Error;
 }> = [];
+
+// Every name passed to `flushDocuments`, in call order.
+const flushedDocuments: string[] = [];
 
 // Pre-seed the well-known e2e doc ID so the Next.js server (separate process)
 // returns fixture content without needing cross-process seeding.
@@ -268,27 +261,25 @@ docVersionResponses.set(
 export const mockCollab = {
   /**
    * Set a whole-document mock response for a specific document ID.
-   * When `getDocumentFragments` is called, every requested fragment key will
-   * receive this same document. Prefer `setDocFragmentResponses` for tests
-   * that need distinct per-fragment content.
+   * Every requested fragment receives this same document. Prefer
+   * `setDocFragmentResponses` for distinct per-fragment content.
    */
   setDocResponse: (docId: string, data: unknown) => {
-    docResponses.set(docId, () => Promise.resolve(data));
+    const document = assertTipTapDocument(data);
+    docResponses.set(docId, () => Promise.resolve(document));
   },
 
   /** Set a whole-document mock response for a specific document version. */
   setVersionedDocResponse: (docId: string, version: number, data: unknown) => {
+    const document = assertTipTapDocument(data);
     const docsForVersion = docVersionResponses.get(version) ?? new Map();
-    docsForVersion.set(docId, () => Promise.resolve(data));
+    docsForVersion.set(docId, () => Promise.resolve(document));
     docVersionResponses.set(version, docsForVersion);
   },
 
   /**
-   * Set per-fragment JSON responses for a document.
-   * This is the most realistic seeding method — it matches the shape returned
-   * by TipTap Cloud's REST API when fetching named fragments.
-   *
-   * Fragments not present in the map will be returned as `{ type: 'doc', content: [] }`.
+   * Set per-fragment JSON responses for a document. Fragments not present in
+   * the map are returned as `{ type: 'doc', content: [] }`.
    */
   setDocFragmentResponses: (
     docId: string,
@@ -297,7 +288,10 @@ export const mockCollab = {
     docFragmentJsonResponses.set(docId, fragments);
   },
 
-  /** Set per-fragment JSON responses for a specific document version. */
+  /**
+   * Set per-fragment JSON responses for a specific document version. Only
+   * the mock serves versions; the real client reads the live document.
+   */
   setVersionedDocFragmentResponses: (
     docId: string,
     version: number,
@@ -309,32 +303,20 @@ export const mockCollab = {
     docVersionFragmentJsonResponses.set(version, docsForVersion);
   },
 
-  /**
-   * Set per-fragment text responses for a document.
-   *
-   * Seeds BOTH the `format='text'` map AND the `format='json'` map (wrapping
-   * each string in a single paragraph), so tests that exercise either format
-   * see the same value. Validation now reads via JSON to preserve dropdown
-   * whitespace (ONE-289) — pre-existing callers seeding via this helper keep
-   * working without churn.
-   */
+  /** Set each fragment to one paragraph of text; an empty string is an empty doc. */
   setDocFragments: (docId: string, fragments: Record<string, string>) => {
-    docFragmentTextResponses.set(docId, fragments);
-    const asDocs: TipTapFragmentResponse = Object.fromEntries(
-      Object.entries(fragments).map(([key, value]) => [
-        key,
-        value ? textFragment(value) : { type: 'doc', content: [] },
-      ]),
+    docFragmentJsonResponses.set(
+      docId,
+      Object.fromEntries(
+        Object.entries(fragments).map(([key, value]) => [
+          key,
+          value ? textFragment(value) : { type: 'doc', content: [] },
+        ]),
+      ),
     );
-    docFragmentJsonResponses.set(docId, asDocs);
   },
 
-  /** Set saved versions for a document. */
-  setVersions: (docId: string, versions: TipTapVersion[]) => {
-    docVersions.set(docId, versions);
-  },
-
-  /** Set a mock error response for a specific document ID. */
+  /** Makes every read of the document reject with `error`. */
   setDocError: (docId: string, error: Error) => {
     docResponses.set(docId, () => Promise.reject(error));
   },
@@ -346,89 +328,89 @@ export const mockCollab = {
   ) => {
     createDocumentErrors.push({ matches, error });
   },
+
+  /** Every name passed to `flushDocuments`, in call order. */
+  flushedDocuments,
 };
 
 // ---------------------------------------------------------------------------
 // Resolution
 // ---------------------------------------------------------------------------
 
-/** Resolve a document request: seeded response or 404. */
-function resolveDoc(docName: string, version?: number): Promise<unknown> {
-  if (version !== undefined) {
-    const handler = docVersionResponses.get(version)?.get(docName);
-    if (handler) {
-      return handler();
-    }
+/**
+ * The seeded fragments of a document: a versioned seed when `version` has
+ * one, else the live seed. Unseeded throws `CollabDocumentNotFoundError`.
+ */
+async function resolveFragments({
+  docName,
+  fragmentNames,
+  version,
+}: {
+  docName: string;
+  fragmentNames: string[];
+  version?: number;
+}): Promise<TipTapFragmentResponse> {
+  const perFragment =
+    (version != null
+      ? docVersionFragmentJsonResponses.get(version)?.get(docName)
+      : undefined) ?? docFragmentJsonResponses.get(docName);
+  if (perFragment) {
+    return Object.fromEntries(
+      fragmentNames.map((name) => [
+        name,
+        perFragment[name] ?? { type: 'doc', content: [] },
+      ]),
+    );
   }
 
-  const handler = docResponses.get(docName);
-  if (handler) {
-    return handler();
+  const wholeDocument =
+    (version != null
+      ? docVersionResponses.get(version)?.get(docName)
+      : undefined) ?? docResponses.get(docName);
+  if (!wholeDocument) {
+    throw new CollabDocumentNotFoundError(docName);
   }
-  return Promise.reject(new Error('404 Not Found'));
+  const document = await wholeDocument();
+  return Object.fromEntries(fragmentNames.map((name) => [name, document]));
 }
 
 // ---------------------------------------------------------------------------
 // Mock client
 // ---------------------------------------------------------------------------
 
-/** Mock createTipTapClient. Returns seeded per-doc responses or 404. */
-export function createTipTapClient(_config?: unknown) {
+/** Mock createTipTapClient, serving the seeded documents. */
+export function createTipTapClient() {
   return {
-    getDocument: (docName: string) => resolveDoc(docName),
-
-    getDocumentFragments: async <F extends 'json' | 'text' = 'json'>(
+    /** `version` picks a versioned seed when one exists, unlike the real client. */
+    getDocumentFragments: (
       docName: string,
-      fragments: string[],
-      options?: { format?: F; version?: number },
-    ): Promise<
-      F extends 'text' ? Record<string, string> : TipTapFragmentResponse
-    > => {
-      type R = F extends 'text'
-        ? Record<string, string>
-        : TipTapFragmentResponse;
+      fragmentNames: string[],
+      options?: { version?: number },
+    ): Promise<TipTapFragmentResponse> =>
+      resolveFragments({ docName, fragmentNames, version: options?.version }),
 
-      // --- format='text' path ---
-      if ((options?.format ?? 'json') === 'text') {
-        const seeded = docFragmentTextResponses.get(docName) ?? {};
-        return Object.fromEntries(
-          fragments.map((f) => [f, seeded[f] ?? '']),
-        ) as R;
-      }
-
-      const version = options?.version;
-
-      // --- format='json' path ---
-
-      const perVersionFragment = version
-        ? docVersionFragmentJsonResponses.get(version)?.get(docName)
-        : undefined;
-      if (perVersionFragment) {
-        const emptyDoc: TipTapDocument = { type: 'doc', content: [] };
-        return Object.fromEntries(
-          fragments.map((f) => [f, perVersionFragment[f] ?? emptyDoc]),
-        ) as R;
-      }
-
-      // 1. Per-fragment JSON responses (preferred — most realistic)
-      const perFragment = docFragmentJsonResponses.get(docName);
-      if (perFragment) {
-        const emptyDoc: TipTapDocument = { type: 'doc', content: [] };
-        return Object.fromEntries(
-          fragments.map((f) => [f, perFragment[f] ?? emptyDoc]),
-        ) as R;
-      }
-
-      // 2. Whole-document fallback — every fragment gets the same doc
-      const doc = await resolveDoc(docName, version);
-      return Object.fromEntries(
-        fragments.map((fragment) => [fragment, doc]),
-      ) as R;
+    /** Live seeds only; an unseeded document or one seeded with an error is absent. */
+    getDocumentsFragments: async (
+      docNames: string[],
+      fragmentNames: string[],
+    ): Promise<Map<string, TipTapFragmentResponse>> => {
+      const entries = await Promise.all(
+        docNames.map(async (docName) => {
+          try {
+            return [
+              [docName, await resolveFragments({ docName, fragmentNames })],
+            ] as const;
+          } catch {
+            return [];
+          }
+        }),
+      );
+      return new Map(entries.flat());
     },
 
     /**
-     * The seeded JSON as a Yjs update; null for a document never seeded.
-     * Rejects for a document seeded with `setDocError`.
+     * The seeded JSON as a Yjs update; null for a document never seeded or
+     * seeded whole. Rejects for a document seeded with `setDocError`.
      */
     getDocumentUpdate: async (
       docName: string,
@@ -436,7 +418,7 @@ export function createTipTapClient(_config?: unknown) {
     ): Promise<Uint8Array | null> => {
       const version = options?.version;
       const fragments =
-        (version !== undefined
+        (version != null
           ? docVersionFragmentJsonResponses.get(version)?.get(docName)
           : undefined) ?? docFragmentJsonResponses.get(docName);
       if (fragments) {
@@ -449,9 +431,9 @@ export function createTipTapClient(_config?: unknown) {
     /** Stores the update's fragments as JSON, or `'exists'` if seeded. */
     createDocument: async (
       docName: string,
-      update: Uint8Array<ArrayBuffer>,
+      update: Uint8Array,
     ): Promise<'created' | 'exists'> => {
-      const fragments = decodeUpdateAsFragments(update);
+      const fragments = getFragmentsJson(update);
       const failure = createDocumentErrors.find(({ matches }) =>
         matches(fragments),
       );
@@ -459,48 +441,12 @@ export function createTipTapClient(_config?: unknown) {
         throw failure.error;
       }
 
-      if (
-        docResponses.has(docName) ||
-        docFragmentJsonResponses.has(docName) ||
-        docFragmentTextResponses.has(docName)
-      ) {
+      if (docResponses.has(docName) || docFragmentJsonResponses.has(docName)) {
         return 'exists';
       }
 
       docFragmentJsonResponses.set(docName, fragments);
       return 'created';
-    },
-
-    listVersions: async (docName: string): Promise<TipTapVersion[]> => {
-      return [...(docVersions.get(docName) ?? [])];
-    },
-
-    getLatestVersionId: async (docName: string): Promise<number | null> => {
-      const versions = docVersions.get(docName) ?? [];
-      if (versions.length === 0) {
-        return null;
-      }
-      return Math.max(...versions.map((v) => v.version));
-    },
-
-    createVersion: async (
-      docName: string,
-      input?: TipTapVersionCreateInput,
-    ): Promise<TipTapVersion | null> => {
-      const payload = input?.name || input?.meta ? input : undefined;
-      const existing = docVersions.get(docName) ?? [];
-      const nextVersion =
-        existing.length > 0
-          ? Math.max(...existing.map((v) => v.version)) + 1
-          : 1;
-      const newVersion: TipTapVersion = {
-        version: nextVersion,
-        createdAt: new Date().toISOString(),
-        ...(payload?.name ? { name: payload.name } : {}),
-        ...(payload?.meta ? { meta: payload.meta } : {}),
-      };
-      docVersions.set(docName, [...existing, newVersion]);
-      return newVersion;
     },
   };
 }
@@ -509,37 +455,20 @@ export function getTipTapClient() {
   return createTipTapClient();
 }
 
-/**
- * Mock pass-through: routes straight to the seeded `getDocumentFragments` so
- * tests assert against fixture data without touching the Redis cache layer.
- */
-export async function getCachedDocumentFragments({
-  client,
-  docId,
-  versionId,
-  fragmentNames,
-}: {
-  client: ReturnType<typeof createTipTapClient>;
-  docId: string;
-  versionId: number | undefined;
-  fragmentNames: string[];
-}): Promise<TipTapFragmentResponse> {
-  return client.getDocumentFragments(
-    docId,
-    fragmentNames,
-    versionId !== undefined ? { version: versionId } : undefined,
-  );
+/** Mock no-op: records the names in `mockCollab.flushedDocuments`. */
+export async function flushDocuments(docNames: string[]): Promise<void> {
+  flushedDocuments.push(...docNames);
 }
 
-/**
- * Mock no-op: invalidation is purely a memory-hygiene optimization for the
- * production cache layer, and tests don't have a Redis to clean up.
- */
-export async function invalidateCachedDocumentFragments(_args: {
-  docId: string;
-  versionId: number | undefined;
-  fragmentNames: string[];
-}): Promise<void> {}
+function assertTipTapDocument(value: unknown): TipTapDocument {
+  if (
+    !isJsonNode(value) ||
+    (value.content !== undefined && !Array.isArray(value.content))
+  ) {
+    throw new Error('Seeded collab document is not a TipTap document');
+  }
+  return value;
+}
 
 // JSON <-> Yjs as y-prosemirror maps it: a node is an `XmlElement` with its
 // attrs as attributes; text is an `XmlText` with its marks as formats.
@@ -559,10 +488,6 @@ function isJsonNode(value: unknown): value is JsonNode {
     'type' in value &&
     typeof value.type === 'string'
   );
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function encodeFragmentsAsUpdate(
@@ -625,56 +550,4 @@ function toFormat(marks: unknown[]): Record<string, unknown> {
   return Object.fromEntries(
     marks.filter(isJsonNode).map((mark) => [mark.type, mark.attrs ?? {}]),
   );
-}
-
-function decodeUpdateAsFragments(update: Uint8Array): TipTapFragmentResponse {
-  const ydoc = new Y.Doc();
-  Y.applyUpdate(ydoc, update);
-  return Object.fromEntries(
-    [...ydoc.share.keys()].map((name) => [
-      name,
-      {
-        type: 'doc',
-        content: toJsonNodes(ydoc.getXmlFragment(name).toArray()),
-      },
-    ]),
-  );
-}
-
-function toJsonNodes(nodes: unknown[]): JsonNode[] {
-  return nodes.flatMap((node): JsonNode[] => {
-    if (node instanceof Y.XmlText) {
-      const delta: unknown[] = node.toDelta();
-      return delta.flatMap((op): JsonNode[] => {
-        if (!isPlainObject(op) || typeof op.insert !== 'string') {
-          return [];
-        }
-        const format = isPlainObject(op.attributes) ? op.attributes : {};
-        const marks = Object.entries(format).map(([type, attrs]) =>
-          isPlainObject(attrs) && Object.keys(attrs).length > 0
-            ? { type, attrs }
-            : { type },
-        );
-        return [
-          {
-            type: 'text',
-            text: op.insert,
-            ...(marks.length > 0 ? { marks } : {}),
-          },
-        ];
-      });
-    }
-    if (node instanceof Y.XmlElement) {
-      const attrs: Record<string, unknown> = node.getAttributes();
-      const content = toJsonNodes(node.toArray());
-      return [
-        {
-          type: node.nodeName,
-          ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
-          ...(content.length > 0 ? { content } : {}),
-        },
-      ];
-    }
-    return [];
-  });
 }

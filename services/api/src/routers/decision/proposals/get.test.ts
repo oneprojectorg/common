@@ -692,7 +692,8 @@ describe.concurrent('getProposal', () => {
     expect(result.htmlContent).toBeUndefined();
   });
 
-  it('should fetch the saved collaboration version for non-draft proposals', async ({
+  // phase 3 restores version reads
+  it('serves the live collaboration content for non-draft proposals', async ({
     task,
     onTestFinished,
   }) => {
@@ -762,12 +763,13 @@ describe.concurrent('getProposal', () => {
     expect(result.documentContent).toEqual({
       type: 'json',
       fragments: {
-        default: checkpointContent,
+        default: latestContent,
       },
     });
   });
 
-  it('should serve versioned system field fragments for submitted proposals', async ({
+  // phase 3 restores version reads
+  it('serves the live system field fragments for submitted proposals', async ({
     task,
     onTestFinished,
   }) => {
@@ -820,7 +822,7 @@ describe.concurrent('getProposal', () => {
       collaborationDocId: string;
     };
 
-    // Latest (live) fragments — should NOT be served for submitted proposals
+    // Latest (live) fragments — served until version reads return
     mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment('Latest Title'),
       budget: textFragment('{"amount":999,"currency":"USD"}'),
@@ -836,7 +838,7 @@ describe.concurrent('getProposal', () => {
       },
     });
 
-    // Pinned version fragments — should be served for submitted proposals
+    // Pinned version fragments — ignored until version reads return
     mockCollab.setVersionedDocFragmentResponses(collaborationDocId, 2, {
       title: textFragment('Pinned Title'),
       budget: textFragment('{"amount":500,"currency":"EUR"}'),
@@ -869,18 +871,17 @@ describe.concurrent('getProposal', () => {
       profileId: proposal.profileId,
     });
 
-    // documentContent should contain the pinned version fragments
     const fragments = (
       result.documentContent as {
         type: 'json';
         fragments: Record<string, unknown>;
       }
     ).fragments;
-    expect(fragments.title).toEqual(textFragment('Pinned Title'));
+    expect(fragments.title).toEqual(textFragment('Latest Title'));
     expect(fragments.budget).toEqual(
-      textFragment('{"amount":500,"currency":"EUR"}'),
+      textFragment('{"amount":999,"currency":"USD"}'),
     );
-    expect(fragments.category).toEqual(textFragment('Pinned Category'));
+    expect(fragments.category).toEqual(textFragment('Latest Category'));
   });
 
   it('should fetch the latest collaboration content for draft proposals', async ({

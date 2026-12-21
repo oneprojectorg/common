@@ -7,6 +7,8 @@ import {
   COLLAB_TOKEN_AUDIENCE,
   COLLAB_TOKEN_DOCUMENT_CLAIM,
   COLLAB_TOKEN_LIFETIME_SECONDS,
+  INTERNAL_TOKEN_AUDIENCE,
+  INTERNAL_TOKEN_LIFETIME_SECONDS,
   getCollabTokenSecret,
 } from './claims';
 
@@ -28,4 +30,13 @@ export function generateCollabToken({
       expiresIn: COLLAB_TOKEN_LIFETIME_SECONDS,
     },
   );
+}
+
+/** Mint a short-lived JWT for the Hocuspocus internal endpoints. */
+export function generateInternalToken(): string {
+  return jwt.sign({}, getCollabTokenSecret(), {
+    algorithm: COLLAB_TOKEN_ALGORITHM,
+    audience: INTERNAL_TOKEN_AUDIENCE,
+    expiresIn: INTERNAL_TOKEN_LIFETIME_SECONDS,
+  });
 }

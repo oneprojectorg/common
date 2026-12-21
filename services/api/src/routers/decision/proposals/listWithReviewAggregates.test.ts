@@ -590,7 +590,8 @@ describe.concurrent('listWithReviewAggregates', () => {
         },
       })
       .where(eq(proposalsTable.id, created.proposal.id));
-    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, 3, {
+    // Seeds the live document: phase 3 restores version reads.
+    mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment('Budgeted'),
       budget: textFragment('{"amount":2500,"currency":"USD"}'),
     });

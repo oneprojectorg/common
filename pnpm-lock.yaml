@@ -1500,15 +1500,12 @@ importers:
 
   services/collab:
     dependencies:
-      '@op/cache':
+      '@op/db':
         specifier: workspace:*
-        version: link:../cache
+        version: link:../db
       jsonwebtoken:
         specifier: ^9.0.2
         version: 9.0.3
-      ky:
-        specifier: ^1.8.1
-        version: 1.14.2
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
@@ -7941,10 +7938,6 @@ packages:
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
-
-  ky@1.14.2:
-    resolution: {integrity: sha512-q3RBbsO5A5zrPhB6CaCS8ZUv+NWCXv6JJT4Em0i264G9W0fdPB8YRfnnEi7Dm7X7omAkBIPojzYJ2D1oHTHqug==}
-    engines: {node: '>=18'}
 
   leac@0.7.0:
     resolution: {integrity: sha512-qMrZeyEekgdRQ9o6a4NAB2EQZrv827GJdn1vnapwSJ90hWRB4TzUSunvacPkxQ2TnNqHNI1/zSt0hlo0crG8Jw==}
@@ -15799,8 +15792,6 @@ snapshots:
   kleur@3.0.3: {}
 
   kleur@4.1.5: {}
-
-  ky@1.14.2: {}
 
   leac@0.7.0: {}
 

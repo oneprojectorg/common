@@ -5,6 +5,7 @@ import { logger } from '@op/logging';
 
 import { assembleProposalData } from '../decision/assembleProposalData';
 import { extractProposalText } from '../decision/extractProposalText';
+import { getFragmentTextFromTipTapDoc } from '../decision/getFragmentTextFromTipTapDoc';
 import { getProposalFragmentNames } from '../decision/getProposalFragmentNames';
 import { parseProposalData } from '../decision/proposalDataSchema';
 import { resolveProposalFormSchema } from '../decision/resolveProposalFormSchema';
@@ -21,11 +22,11 @@ const recordOf = (value: unknown): Record<string, unknown> => {
  * The moderatable text of an item: a post's body, or all of a proposal's
  * prose fields. Users carry no moderatable text here.
  *
- * For collab-doc proposals the prose lives in the TipTap document, not in
- * `proposalData` — reading only the stored record would submit an empty
- * string to the provider. So the document's template fragments are fetched
- * (as plain text) and merged over the stored record, mirroring how
- * `validateProposalAgainstTemplate` assembles its validation data. A TipTap
+ * For collab-doc proposals the prose lives in the collaboration document, not
+ * in `proposalData` — reading only the stored record would submit an empty
+ * string to the provider. So the document's template fragments are read (as
+ * trimmed plain text) and merged over the stored record, mirroring how
+ * `validateProposalAgainstTemplate` assembles its validation data. A read
  * failure falls back to the stored record rather than blocking moderation.
  */
 export const resolveModerationItemText = async (
@@ -67,10 +68,15 @@ export const resolveModerationItemText = async (
       const fragmentNames = formSchema
         ? getProposalFragmentNames(formSchema)
         : ['default'];
-      const fragmentTexts = await getTipTapClient().getDocumentFragments(
+      const fragmentDocs = await getTipTapClient().getDocumentFragments(
         parsed.collaborationDocId,
         fragmentNames,
-        { format: 'text' },
+      );
+      const fragmentTexts: Record<string, string> = Object.fromEntries(
+        Object.entries(fragmentDocs).map(([name, doc]) => [
+          name,
+          getFragmentTextFromTipTapDoc(doc).trim(),
+        ]),
       );
       const assembled = formSchema
         ? assembleProposalData(formSchema, fragmentTexts)

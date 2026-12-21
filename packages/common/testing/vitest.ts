@@ -16,9 +16,6 @@ export const TEST_ENV = {
   // headroom for the rest of the Supabase stack and the auth server starts
   // answering `Database error querying schema`.
   DB_POOL_MAX: '4',
-  // TipTap Cloud credentials - required for collab mock to be invoked
-  NEXT_PUBLIC_TIPTAP_APP_ID: 'test-tiptap-app',
-  TIPTAP_SECRET: 'test-tiptap-secret',
   HOCUSPOCUS_JWT_SECRET: 'test-hocuspocus-secret',
   // Satisfies the service's key guard; `./mocks/deepl.ts` is the client.
   DEEPL_API_KEY: 'test-fake-key',

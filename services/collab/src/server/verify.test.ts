@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { describe, expect, it, vi } from 'vitest';
 
-import { generateCollabToken } from './token';
-import { verifyCollabToken } from './verify';
+import { generateCollabToken, generateInternalToken } from './token';
+import { verifyCollabToken, verifyInternalToken } from './verify';
 
 vi.mock('server-only', () => ({}));
 
@@ -122,5 +122,52 @@ describe('verifyCollabToken', () => {
     } finally {
       vi.stubEnv('HOCUSPOCUS_JWT_SECRET', SECRET);
     }
+  });
+});
+
+describe('verifyInternalToken', () => {
+  it('accepts a token from generateInternalToken, signed HS256 with a 60-second expiry', () => {
+    const token = generateInternalToken();
+    const decoded = jwt.decode(token, { complete: true });
+
+    expect(() => verifyInternalToken(token)).not.toThrow();
+    expect(decoded?.header.alg).toBe('HS256');
+    if (
+      typeof decoded?.payload === 'string' ||
+      !decoded?.payload.exp ||
+      !decoded.payload.iat
+    ) {
+      throw new Error('Expected exp and iat claims');
+    }
+    expect(decoded.payload.aud).toBe('hocuspocus-internal');
+    expect(decoded.payload.exp - decoded.payload.iat).toBe(60);
+  });
+
+  it('rejects a collaboration token', () => {
+    const token = generateCollabToken({
+      userId: 'user-1',
+      documentName: 'doc-a',
+    });
+
+    expect(() => verifyInternalToken(token)).toThrow(jwt.JsonWebTokenError);
+  });
+
+  it('rejects a token signed with another secret', () => {
+    const token = jwt.sign({}, 'other-secret', {
+      algorithm: 'HS256',
+      audience: 'hocuspocus-internal',
+      expiresIn: 60,
+    });
+
+    expect(() => verifyInternalToken(token)).toThrow(jwt.JsonWebTokenError);
+  });
+
+  it('rejects a token with no expiry', () => {
+    const token = jwt.sign({}, SECRET, {
+      algorithm: 'HS256',
+      audience: 'hocuspocus-internal',
+    });
+
+    expect(() => verifyInternalToken(token)).toThrow('no expiry');
   });
 });

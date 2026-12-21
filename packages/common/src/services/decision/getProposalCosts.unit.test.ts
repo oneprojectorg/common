@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./getProposalDocumentsContent', () => ({
   getProposalDocumentsContent: vi.fn(),
 }));
+vi.mock('@op/collab', () => ({ flushDocuments: vi.fn() }));
 
+import { flushDocuments } from '@op/collab';
 import type { AmountUnit } from '@op/types/amountUnit';
 
-import { getProposalCosts } from './getProposalCosts';
+import { getProposalCosts, priceProposals } from './getProposalCosts';
 import {
   type ProposalDocumentContent,
   getProposalDocumentsContent,
@@ -33,6 +35,7 @@ const formSchema: FormJsonSchema = {
 };
 
 const getDocuments = vi.mocked(getProposalDocumentsContent);
+const flush = vi.mocked(flushDocuments);
 
 const fragment = (text: string) => ({
   type: 'doc',
@@ -43,6 +46,8 @@ describe('getProposalCosts', () => {
   beforeEach(() => {
     getDocuments.mockReset();
     getDocuments.mockResolvedValue(new Map());
+    flush.mockReset();
+    flush.mockResolvedValue(undefined);
   });
 
   it('reads the named field from the snapshot when there is no document', async () => {
@@ -225,6 +230,88 @@ describe('getProposalCosts', () => {
     expect(getDocuments).toHaveBeenCalledWith(expect.any(Array), {
       onFetchError: 'unavailable',
     });
+  });
+
+  it('stores pending edits of each document once before reading the costs', async () => {
+    getDocuments.mockResolvedValue(
+      new Map<string, ProposalDocumentContent>([
+        ['a', { type: 'json', fragments: { cost: fragment('5') } }],
+        ['b', { type: 'json', fragments: { cost: fragment('7') } }],
+      ]),
+    );
+
+    const costs = await getProposalCosts({
+      proposals: [
+        { id: 'a', proposalData: { collaborationDocId: 'doc-a' } },
+        { id: 'b', proposalData: { collaborationDocId: 'doc-a' } },
+        { id: 'c', proposalData: { cost: 1 } },
+      ],
+      formSchema,
+      voterCostField: 'cost',
+      unit: DOTS,
+    });
+
+    expect(flush).toHaveBeenCalledExactlyOnceWith(['doc-a']);
+    expect(flush).toHaveBeenCalledBefore(getDocuments);
+    expect([...costs]).toEqual([
+      ['a', 5],
+      ['b', 7],
+      ['c', 1],
+    ]);
+  });
+
+  it('does not ask to store edits when no proposal has a document', async () => {
+    await getProposalCosts({
+      proposals: [{ id: 'a', proposalData: { cost: 1 } }],
+      formSchema,
+      voterCostField: 'cost',
+      unit: DOTS,
+    });
+
+    expect(flush).not.toHaveBeenCalled();
+  });
+
+  it('rejects the ballot when pending edits cannot be stored', async () => {
+    flush.mockRejectedValue(new Error('flush failed'));
+
+    await expect(
+      getProposalCosts({
+        proposals: [
+          {
+            id: 'a',
+            proposalData: {
+              title: 'Community garden',
+              collaborationDocId: 'doc-a',
+              cost: 2,
+            },
+          },
+        ],
+        formSchema,
+        voterCostField: 'cost',
+        unit: DOTS,
+      }),
+    ).rejects.toThrow('Could not read the current cost of "Community garden"');
+    expect(getDocuments).not.toHaveBeenCalled();
+  });
+
+  it('prices a document proposal as null when pending edits cannot be stored and unreadable is null', async () => {
+    flush.mockRejectedValue(new Error('flush failed'));
+
+    const costs = await priceProposals({
+      proposals: [
+        { id: 'a', proposalData: { collaborationDocId: 'doc-a', cost: 2 } },
+        { id: 'b', proposalData: { cost: 3 } },
+      ],
+      formSchema,
+      voterCostField: 'cost',
+      unit: DOTS,
+      unreadable: 'null',
+    });
+
+    expect([...costs]).toEqual([
+      ['a', null],
+      ['b', 3],
+    ]);
   });
 
   it('does not charge a value stored in another currency', async () => {

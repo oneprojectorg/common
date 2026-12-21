@@ -266,7 +266,8 @@ describe.concurrent('collectPersonalData', () => {
     expect(exportedIds).not.toContain(theirs.id);
   });
 
-  it('holds the pinned document text and its title and budget, over the creation-time snapshot', async ({
+  // phase 3 restores version reads
+  it('holds the live document text and its title and budget, over the creation-time snapshot', async ({
     task,
     onTestFinished,
   }) => {
@@ -318,18 +319,19 @@ describe.concurrent('collectPersonalData', () => {
     const summary = {
       type: 'doc',
       content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Pinned body' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Live body' }] },
       ],
     };
 
     mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment('Live Title'),
-      summary: textFragment('Live body'),
+      budget: textFragment('{"amount":500,"currency":"EUR"}'),
+      summary,
     });
     mockCollab.setVersionedDocFragmentResponses(collaborationDocId, 2, {
       title: textFragment('Pinned Title'),
-      budget: textFragment('{"amount":500,"currency":"EUR"}'),
-      summary,
+      budget: textFragment('{"amount":700,"currency":"USD"}'),
+      summary: textFragment('Pinned body'),
     });
 
     await db
@@ -345,7 +347,7 @@ describe.concurrent('collectPersonalData', () => {
     const [exported] = file.proposals;
 
     expect(exported?.proposalData).toMatchObject({
-      title: 'Pinned Title',
+      title: 'Live Title',
       budget: { amount: 500, currency: 'EUR' },
     });
     expect(exported?.proposalData).not.toHaveProperty('collaborationDocId');

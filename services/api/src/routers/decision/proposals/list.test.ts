@@ -1716,7 +1716,8 @@ describe.concurrent('listProposals', () => {
     expect(resultB.items).toHaveLength(2);
   });
 
-  it('should serve versioned system field fragments for submitted proposals', async ({
+  // phase 3 restores version reads
+  it('serves the live system field fragments for submitted proposals', async ({
     task,
     onTestFinished,
   }) => {
@@ -1769,7 +1770,7 @@ describe.concurrent('listProposals', () => {
       collaborationDocId: string;
     };
 
-    // Latest (live) fragments — should NOT be served for submitted proposals
+    // Latest (live) fragments — served until version reads return
     mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment('Latest Title'),
       budget: textFragment('{"amount":999,"currency":"USD"}'),
@@ -1785,7 +1786,7 @@ describe.concurrent('listProposals', () => {
       },
     });
 
-    // Pinned version fragments — should be served for submitted proposals
+    // Pinned version fragments — ignored until version reads return
     mockCollab.setVersionedDocFragmentResponses(collaborationDocId, 2, {
       title: textFragment('Pinned Title'),
       budget: textFragment('{"amount":500,"currency":"EUR"}'),
@@ -1821,12 +1822,10 @@ describe.concurrent('listProposals', () => {
     const listedProposal = result.items.find((p) => p.id === proposal.id);
     expect(listedProposal).toBeDefined();
 
-    // The pinned version's fragments drive both the preview and the resolved
-    // system fields — the live (latest) fragments must not leak into the list.
-    expect(listedProposal!.previewText).toBe('Pinned summary');
+    expect(listedProposal!.previewText).toBe('Latest summary');
     expect(listedProposal!.proposalData).toMatchObject({
-      title: 'Pinned Title',
-      budget: { amount: 500, currency: 'EUR' },
+      title: 'Latest Title',
+      budget: { amount: 999, currency: 'USD' },
     });
   });
 });

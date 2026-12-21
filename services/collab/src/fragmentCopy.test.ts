@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { createTipTapClient } from './client';
 import { encodeFragmentCopies, encodeFragments } from './fragmentCopy';
 import { readFragmentText } from './fragmentText';
 
@@ -237,97 +236,5 @@ describe('encodeFragments', () => {
     expect(
       encodeFragments({ copies: [], texts: [{ to: 'budget', text: '' }] }),
     ).toBeNull();
-  });
-});
-
-describe('TipTap client document updates', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  /** Stubs fetch and records each request with its body read up front. */
-  function stubFetch(response: () => Response) {
-    const requests: { request: Request; body: Uint8Array }[] = [];
-    vi.stubGlobal('fetch', async (request: Request) => {
-      requests.push({
-        request,
-        body: new Uint8Array(await request.clone().arrayBuffer()),
-      });
-      return response();
-    });
-    return requests;
-  }
-
-  const client = createTipTapClient({ appId: 'app', secret: 'secret' });
-  const update = new Uint8Array(
-    buildUpdate({
-      title: (fragment) => fragment.insert(0, [paragraph('Title')]),
-    }),
-  );
-
-  it('reads a document as a binary Yjs update', async () => {
-    const requests = stubFetch(() => new Response(update, { status: 200 }));
-
-    await expect(client.getDocumentUpdate('proposal-1')).resolves.toEqual(
-      update,
-    );
-    const [sent] = requests;
-    if (!sent) {
-      throw new Error('fetch was not called');
-    }
-    expect(sent.request.method).toBe('GET');
-    expect(sent.request.url).toBe(
-      'https://app.collab.tiptap.cloud/api/documents/proposal-1?format=yjs',
-    );
-  });
-
-  it('asks for a saved version when one is given', async () => {
-    const requests = stubFetch(() => new Response(update, { status: 200 }));
-
-    await client.getDocumentUpdate('proposal-1', { version: 3 });
-
-    expect(requests[0]?.request.url).toBe(
-      'https://app.collab.tiptap.cloud/api/documents/proposal-1?format=yjs&version=3',
-    );
-  });
-
-  it('gives null for a document that does not exist', async () => {
-    stubFetch(() => new Response(null, { status: 404 }));
-
-    await expect(client.getDocumentUpdate('proposal-1')).resolves.toBeNull();
-  });
-
-  it('posts the update as a binary body when it creates a document', async () => {
-    const requests = stubFetch(() => new Response(null, { status: 204 }));
-
-    await expect(client.createDocument('proposal-1', update)).resolves.toBe(
-      'created',
-    );
-    const [sent] = requests;
-    if (!sent) {
-      throw new Error('fetch was not called');
-    }
-    expect(sent.request.method).toBe('POST');
-    expect(sent.request.url).toBe(
-      'https://app.collab.tiptap.cloud/api/documents/proposal-1',
-    );
-    expect(sent.request.headers.get('Content-Type')).toBe(
-      'application/octet-stream',
-    );
-    expect(sent.body).toEqual(update);
-  });
-
-  it('returns exists without throwing when the document is already there', async () => {
-    stubFetch(() => new Response(null, { status: 409 }));
-
-    await expect(client.createDocument('proposal-1', update)).resolves.toBe(
-      'exists',
-    );
-  });
-
-  it('throws on any other create error', async () => {
-    stubFetch(() => new Response(null, { status: 500 }));
-
-    await expect(client.createDocument('proposal-1', update)).rejects.toThrow();
   });
 });

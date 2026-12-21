@@ -15,3 +15,6 @@ export const getCollabTokenSecret = (): string => {
 
   return secret;
 };
+
+export const INTERNAL_TOKEN_AUDIENCE = 'hocuspocus-internal';
+export const INTERNAL_TOKEN_LIFETIME_SECONDS = 60;

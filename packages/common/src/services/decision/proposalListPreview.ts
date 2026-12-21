@@ -24,7 +24,7 @@ export const TEXT_FORMATS: ReadonlySet<XFormat> = new Set([
 ]);
 
 /**
- * Single cast point at the TipTap REST boundary: the API types fragment
+ * Single cast point at the collaboration document boundary: the client types fragment
  * content as `unknown[]`, but it is ProseMirror JSON by contract.
  */
 const toTipTapDoc = (content: unknown[]): JSONContent => ({
