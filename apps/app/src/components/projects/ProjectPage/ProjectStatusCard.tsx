@@ -21,6 +21,9 @@ import {
 
 type ProjectPhaseState = 'done' | 'current' | 'hold' | 'stopped' | 'ahead';
 
+/** A connector between two steps: drawn in the primary colour up to the reached phase. */
+type ProjectTrackLine = 'reached' | 'ahead' | 'none';
+
 /** Why the track stopped on a phase. */
 type ProjectStopReason = 'dropped' | 'archived';
 
@@ -137,10 +140,18 @@ export const ProjectStatusCard = ({
             aria-label={t('phasesLabel')}
             className="flex flex-col border-t pt-4"
           >
-            {trackPhases.map((trackPhase) => (
+            {trackPhases.map((trackPhase, index) => (
               <ProjectPhaseStep
                 key={trackPhase.phase.id}
                 trackPhase={trackPhase}
+                lineBefore={
+                  index === 0 ? 'none' : getLineState(trackPhase.state)
+                }
+                lineAfter={
+                  index === trackPhases.length - 1
+                    ? 'none'
+                    : getLineState(trackPhases[index + 1]?.state)
+                }
               />
             ))}
           </ol>
@@ -158,8 +169,14 @@ export const ProjectStatusCard = ({
 
 const ProjectPhaseStep = ({
   trackPhase,
+  lineBefore,
+  lineAfter,
 }: {
   trackPhase: ProjectTrackPhase;
+  /** The connector from the step above. */
+  lineBefore: ProjectTrackLine;
+  /** The connector to the step below. */
+  lineAfter: ProjectTrackLine;
 }) => {
   const t = useTranslations('projects.page');
   const getStatusLabel = useProjectStatusLabel();
@@ -174,7 +191,11 @@ const ProjectPhaseStep = ({
       aria-current={isReached ? 'step' : undefined}
       className="flex min-h-9 items-center gap-3 text-base"
     >
-      <ProjectPhaseMark state={trackPhase.state} />
+      <span aria-hidden className="flex flex-col items-center self-stretch">
+        <ProjectTrackConnector line={lineBefore} />
+        <ProjectPhaseMark state={trackPhase.state} />
+        <ProjectTrackConnector line={lineAfter} />
+      </span>
       <span
         className={cn(
           'min-w-0 flex-1',
@@ -208,6 +229,19 @@ const ProjectPhaseStep = ({
     </li>
   );
 };
+
+const ProjectTrackConnector = ({ line }: { line: ProjectTrackLine }) => (
+  <span
+    className={cn(
+      'min-h-2 w-px flex-1',
+      line === 'reached' && 'bg-primary',
+      line === 'ahead' && 'bg-border',
+    )}
+  />
+);
+
+const getLineState = (state?: ProjectPhaseState): ProjectTrackLine =>
+  state === 'ahead' ? 'ahead' : 'reached';
 
 const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
   if (state === 'done') {
