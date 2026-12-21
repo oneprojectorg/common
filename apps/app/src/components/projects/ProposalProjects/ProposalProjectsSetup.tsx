@@ -1,6 +1,5 @@
 'use client';
 
-import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { isolateBidi } from '@/utils/isolateBidi';
@@ -53,6 +52,7 @@ import { ProjectUpdateCadenceField } from '../CreateProjectWizard/ProjectUpdateC
 import { ProjectVisibilityField } from '../CreateProjectWizard/ProjectVisibilityField';
 import {
   getDefaultStewardOrganization,
+  getProjectSteward,
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
 import { trackProjectCreateStewardAdded } from '../CreateProjectWizard/projectAnalytics';
@@ -183,12 +183,8 @@ function SetupContent({
     proposalIds: proposals.map(({ id }) => id),
   });
   const { user } = useRequiredUser();
-  const processSteward: ProjectSteward | null = prefill.steward
-    ? {
-        id: prefill.steward.id,
-        name: prefill.steward.name,
-        avatarUrl: getPublicUrl(prefill.steward.avatarImage?.name),
-      }
+  const processSteward = prefill.steward
+    ? getProjectSteward(prefill.steward)
     : null;
   // A process a person runs has no organization to steward its projects, so
   // the person picks among the organizations they may create in.
@@ -207,16 +203,7 @@ function SetupContent({
     prefill.submitterOrganizations.flatMap(({ proposalId, organization }) =>
       organization.id === processSteward?.id
         ? []
-        : [
-            [
-              proposalId,
-              {
-                id: organization.id,
-                name: organization.name,
-                avatarUrl: getPublicUrl(organization.avatarImage?.name),
-              },
-            ],
-          ],
+        : [[proposalId, getProjectSteward(organization)]],
     ),
   );
   const combinedSuggestions = [

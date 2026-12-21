@@ -1,6 +1,5 @@
 'use client';
 
-import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { isolateBidi } from '@/utils/isolateBidi';
@@ -53,6 +52,7 @@ import type {
 } from './flow';
 import {
   getDefaultStewardOrganization,
+  getProjectSteward,
   getStewardOrganizations,
 } from './getStewardOrganizations';
 import {
@@ -262,13 +262,7 @@ function CreateProjectFromProposalFlowSuspense({
   // the person picks among the organizations they may create in.
   const processSteward = prefill.steward;
   const stewards: ProjectSteward[] = processSteward
-    ? [
-        {
-          id: processSteward.id,
-          name: processSteward.name,
-          avatarUrl: getPublicUrl(processSteward.avatarImage?.name),
-        },
-      ]
+    ? [getProjectSteward(processSteward)]
     : getStewardOrganizations(user);
   const defaultSteward = getDefaultStewardOrganization({
     stewards,
@@ -278,13 +272,7 @@ function CreateProjectFromProposalFlowSuspense({
     ({ organization }) =>
       organization.id === processSteward?.id
         ? []
-        : [
-            {
-              id: organization.id,
-              name: organization.name,
-              avatarUrl: getPublicUrl(organization.avatarImage?.name),
-            },
-          ],
+        : [getProjectSteward(organization)],
   );
 
   if (!defaultSteward) {

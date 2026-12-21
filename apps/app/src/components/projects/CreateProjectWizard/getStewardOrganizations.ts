@@ -47,12 +47,19 @@ function getOrganizationsWhere({
       return [];
     }
 
-    return [
-      {
-        id: profile.id,
-        name: profile.name,
-        avatarUrl: getPublicUrl(profile.avatarImage?.name),
-      },
-    ];
+    return [getProjectSteward(profile)];
   });
+}
+
+/** An organization's profile as a steward row shows it. */
+export function getProjectSteward(profile: {
+  id: string;
+  name: string;
+  avatarImage?: { name: string | null } | null;
+}): ProjectSteward {
+  return {
+    id: profile.id,
+    name: profile.name,
+    avatarUrl: getPublicUrl(profile.avatarImage?.name),
+  };
 }
