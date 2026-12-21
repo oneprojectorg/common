@@ -47,15 +47,35 @@ is no check constraint: an attestation-only decision enrols with a
 null term.
 
 Whether a decision requires enrolment is a phase rule,
-`voting.enrolment: { attestation, boundary }`, beside the ballot caps
-(`voterBudget`, `maxVotesPerMember`). Absent means no enrolment step.
-`boundary: true` requires the address to fall inside one of the
-decision's boundaries.
+`voting.enrolment: { attestation, boundary, chooseCategory }`, beside
+the ballot caps (`voterBudget`, `maxVotesPerMember`). Absent means no
+enrolment step. `boundary: true` requires the address to fall inside
+one of the decision's boundaries. `chooseCategory: true` lets the voter
+pick the term from the decision's categories instead of giving an
+address; with both set the address comes first and the choice is the
+fallback.
+
+The web ballot runs the same steps as SMS, through
+`decision.getVoterEnrolment`, `resolveVoterAddress`,
+`chooseVoterCategory` and `affirmVoterAttestation`. A voter picks a term
+only from `getProcessCategories`, so the row never points outside the
+decision. The step the dialog opens on derives from the row the same
+way status does.
+
+The code and the copy name the grouping a category, never a district: a
+decision's own categories carry whatever noun the organisers chose, and
+the voter-facing copy reads the term label ("Proposals in District 5")
+rather than a word for the kind of term.
 
 ## Consequences
 
 - `submitVote` refuses a ballot from a voter whose row has no
   `enrolled_at` when the rule is set, on the web and over SMS alike.
+- `submitVote` and the enrolment writes sit on the confirmed-user tier,
+  not the network allow-list: a public decision's voter claims an
+  account by email or phone and is a confirmed identity, which is what
+  one ballot per person needs. The service still asserts the vote
+  permission, which the decision's Public role grants.
 - Deleting a decision deletes its enrolments. Deleting the category
   term keeps the enrolment and clears its district.
 - The address passes through the webhook and the Inngest event payload

@@ -4,10 +4,13 @@ import {
   decisionVoterEnrolments,
 } from '@op/db/schema';
 import { logger } from '@op/logging';
+import type { User } from '@op/supabase/lib';
+import { permission } from 'access-zones';
 
 import { NotFoundError, ValidationError } from '../../utils';
-import { getIndividualProfileId } from '../access';
+import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
 import { forwardGeocode } from './forwardGeocode';
+import { getProcessCategories } from './getProcessCategories';
 import { resolvePhases } from './instancePhases';
 import {
   hasDecisionBoundaries,
@@ -293,4 +296,164 @@ export async function pendingEnrolmentStep({
     ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
     : false;
   return linkedConfigured ? 'awaiting_address' : 'awaiting_agree';
+}
+
+/**
+ * The voter picks their category from the process's categories, where the
+ * phase rule allows it. Sets the enrolment's term the way `resolveVoterAddress`
+ * does from an address; the attestation still follows.
+ */
+export async function chooseVoterCategory({
+  processInstanceId,
+  user,
+  taxonomyTermId,
+}: {
+  processInstanceId: string;
+  user: User;
+  taxonomyTermId: string;
+}): Promise<DecisionVoterEnrolment> {
+  const { profileId, rule } = await loadEnrolmentContext({
+    processInstanceId,
+    authUserId: user.id,
+  });
+
+  if (!rule.chooseCategory) {
+    throw new ValidationError(
+      'This decision does not let voters choose their category',
+    );
+  }
+
+  const categories = await getProcessCategories({ processInstanceId, user });
+
+  if (!categories.some((category) => category.id === taxonomyTermId)) {
+    throw new ValidationError('That category is not part of this decision');
+  }
+
+  await db
+    .insert(decisionVoterEnrolments)
+    .values({ processInstanceId, profileId, taxonomyTermId })
+    .onConflictDoUpdate({
+      target: [
+        decisionVoterEnrolments.processInstanceId,
+        decisionVoterEnrolments.profileId,
+      ],
+      set: { taxonomyTermId },
+    });
+  const row = await findRow(processInstanceId, profileId);
+
+  if (!row) {
+    throw new NotFoundError('Voter enrolment', processInstanceId);
+  }
+
+  return row;
+}
+
+/** Where the web enrolment dialog opens. */
+export type VoterEnrolmentWebStep =
+  | 'awaiting_category'
+  | 'awaiting_attestation'
+  | 'enrolled';
+
+export interface VoterEnrolmentState {
+  /** Null when the current phase has no enrolment step. */
+  rule: {
+    attestation: string;
+    boundary: boolean;
+    chooseCategory: boolean;
+  } | null;
+  /** Null when the caller has no session, no individual profile, or has not started. */
+  enrolment: {
+    step: VoterEnrolmentWebStep;
+    taxonomyTermId: string | null;
+    termLabel: string | null;
+    enrolledAt: Date | null;
+  } | null;
+}
+
+/**
+ * The enrolment rule of the current phase and the caller's progress through
+ * it, for the voting page. Readable by anyone who can read the decision; a
+ * caller with no session gets the rule alone.
+ */
+export async function getVoterEnrolmentState({
+  processInstanceId,
+  user,
+}: {
+  processInstanceId: string;
+  user: User | undefined;
+}): Promise<VoterEnrolmentState> {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: {
+      id: true,
+      profileId: true,
+      ownerProfileId: true,
+      instanceData: true,
+      currentStateId: true,
+    },
+  });
+
+  if (!instance) {
+    throw new NotFoundError('Process instance', processInstanceId);
+  }
+
+  await assertInstanceProfileAccess({
+    user,
+    instance,
+    profilePermissions: { decisions: permission.READ },
+    orgFallbackPermissions: [{ decisions: permission.READ }],
+  });
+
+  const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
+  const rule = (phase && getVoterEnrolment(phase)) ?? null;
+
+  if (!rule || !user) {
+    return { rule, enrolment: null };
+  }
+
+  let profileId: string;
+  try {
+    profileId = await getIndividualProfileId(user.id);
+  } catch {
+    // Anonymous and other sessions without an individual profile have no row.
+    return { rule, enrolment: null };
+  }
+
+  const row = await db.query.decisionVoterEnrolments.findFirst({
+    where: { processInstanceId, profileId },
+    with: { taxonomyTerm: { columns: { label: true } } },
+  });
+
+  if (!row) {
+    return { rule, enrolment: null };
+  }
+
+  let step: VoterEnrolmentWebStep;
+  if (isVoterEnrolled(row)) {
+    step = 'enrolled';
+  } else if (row.taxonomyTermId || !(rule.boundary || rule.chooseCategory)) {
+    step = 'awaiting_attestation';
+  } else if (rule.chooseCategory) {
+    step = 'awaiting_category';
+  } else {
+    const pending = await pendingEnrolmentStep({
+      processInstanceId,
+      taxonomyTermId: row.taxonomyTermId,
+      rule,
+    });
+    step =
+      pending === 'awaiting_address'
+        ? 'awaiting_category'
+        : 'awaiting_attestation';
+  }
+
+  return {
+    rule,
+    enrolment: {
+      step,
+      taxonomyTermId: row.taxonomyTermId,
+      termLabel: row.taxonomyTerm?.label ?? null,
+      enrolledAt: row.enrolledAt,
+    },
+  };
 }
