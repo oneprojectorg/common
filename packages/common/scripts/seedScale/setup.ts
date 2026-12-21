@@ -37,41 +37,66 @@ export interface People {
   all: Person[];
 }
 
-export const ADMIN_EMAIL = 'scale-admin@oneproject.org';
-export const INSTANCE_SLUG = 'scale-seed-decision';
-export const ORGANIZATION_SLUG = 'scale-seed-organization';
-export const PROCESS_NAME = 'Scale Seed Process';
 /** Marks the taxonomy terms this seed made, so cleanup deletes only those. */
 export const TERM_MARKER = { seededBy: 'seed-scale' };
 /** Marks the `proposal` taxonomy when this seed made it. */
 export const TAXONOMY_MARKER = 'seed-scale';
+/** The first seeded process; its names predate `--slug` and stay as they were. */
+export const DEFAULT_SLUG = 'scale-seed-decision';
 
 const AUTHOR_COUNT = 8;
 const MEMBER_COUNT = 2;
 
-export const SEED_EMAILS = [
-  ADMIN_EMAIL,
-  ...Array.from(
-    { length: AUTHOR_COUNT },
-    (_, index) => `scale-author-${index + 1}@oneproject.org`,
-  ),
-  ...Array.from(
-    { length: MEMBER_COUNT },
-    (_, index) => `scale-member-${index + 1}@oneproject.org`,
-  ),
-];
+/** The per-process names of one seeded process; everything else is shared. */
+export interface ScaleSeedNames {
+  instanceSlug: string;
+  instanceName: string;
+  organizationSlug: string;
+  organizationName: string;
+  processName: string;
+  adminEmail: string;
+  emails: string[];
+}
+
+export function getScaleSeedNames(slug: string): ScaleSeedNames {
+  const isDefault = slug === DEFAULT_SLUG;
+  const emailPrefix = isDefault ? 'scale' : slug;
+  const suffix = isDefault ? '' : ` (${slug})`;
+  const adminEmail = `${emailPrefix}-admin@oneproject.org`;
+  return {
+    instanceSlug: slug,
+    instanceName: `Scale Seed Participatory Budget${suffix}`,
+    organizationSlug: isDefault
+      ? 'scale-seed-organization'
+      : `${slug}-organization`,
+    organizationName: `Scale Seed Collective${suffix}`,
+    processName: `Scale Seed Process${suffix}`,
+    adminEmail,
+    emails: [
+      adminEmail,
+      ...Array.from(
+        { length: AUTHOR_COUNT },
+        (_, index) => `${emailPrefix}-author-${index + 1}@oneproject.org`,
+      ),
+      ...Array.from(
+        { length: MEMBER_COUNT },
+        (_, index) => `${emailPrefix}-member-${index + 1}@oneproject.org`,
+      ),
+    ],
+  };
+}
 
 /** Whether a previous run left its decision or one of its users. */
-export async function isSeeded(): Promise<boolean> {
+export async function isSeeded(names: ScaleSeedNames): Promise<boolean> {
   const [instanceProfile, authUser] = await Promise.all([
     db.query.profiles.findFirst({
-      where: { slug: INSTANCE_SLUG },
+      where: { slug: names.instanceSlug },
       columns: { id: true },
     }),
     db
       .select({ id: authUsers.id })
       .from(authUsers)
-      .where(inArray(authUsers.email, SEED_EMAILS))
+      .where(inArray(authUsers.email, names.emails))
       .limit(1),
   ]);
   return Boolean(instanceProfile) || authUser.length > 0;
@@ -84,12 +109,14 @@ export async function isSeeded(): Promise<boolean> {
  */
 export async function createPeople({
   supabase,
+  names,
 }: {
   supabase: SupabaseClient;
+  names: ScaleSeedNames;
 }): Promise<People> {
   const [organizationProfile] = await db
     .insert(profiles)
-    .values({ name: 'Scale Seed Collective', slug: ORGANIZATION_SLUG })
+    .values({ name: names.organizationName, slug: names.organizationSlug })
     .returning({ id: profiles.id });
   if (!organizationProfile) {
     throw new Error('Failed to create the organization profile');
@@ -103,13 +130,14 @@ export async function createPeople({
   }
 
   const all: Person[] = [];
-  for (const email of SEED_EMAILS) {
+  for (const email of names.emails) {
     all.push(
       await createPerson({
         supabase,
         email,
         organizationId: organization.id,
-        accessRoleId: email === ADMIN_EMAIL ? ROLES.ADMIN.id : ROLES.MEMBER.id,
+        accessRoleId:
+          email === names.adminEmail ? ROLES.ADMIN.id : ROLES.MEMBER.id,
       }),
     );
   }
@@ -186,14 +214,16 @@ async function createPerson({
 export async function createDecision({
   people,
   schema,
+  names,
 }: {
   people: People;
   schema: typeof scaleProcessSchema;
+  names: ScaleSeedNames;
 }): Promise<{ instanceId: string; profileId: string; slug: string }> {
   const [process] = await db
     .insert(decisionProcesses)
     .values({
-      name: PROCESS_NAME,
+      name: names.processName,
       description: schema.description,
       processSchema: schema,
       createdByProfileId: people.admin.profileId,
@@ -206,8 +236,8 @@ export async function createDecision({
   const [instanceProfile] = await db
     .insert(profiles)
     .values({
-      name: 'Scale Seed Participatory Budget',
-      slug: INSTANCE_SLUG,
+      name: names.instanceName,
+      slug: names.instanceSlug,
       type: EntityType.DECISION,
     })
     .returning({ id: profiles.id });
@@ -248,7 +278,7 @@ export async function createDecision({
   const [instance] = await db
     .insert(processInstances)
     .values({
-      name: 'Scale Seed Participatory Budget',
+      name: names.instanceName,
       description: 'A decision with many proposals, for load measurements.',
       processId: process.id,
       profileId: instanceProfile.id,
@@ -285,15 +315,15 @@ export async function createDecision({
   return {
     instanceId: instance.id,
     profileId: instanceProfile.id,
-    slug: INSTANCE_SLUG,
+    slug: names.instanceSlug,
   };
 }
 
-/** The shared `locations` rows, keyed by place id. */
+/** The shared `locations` rows, keyed by place id; an earlier seed's rows are reused. */
 export async function insertPlaces(
   places: Place[],
 ): Promise<Map<string, string>> {
-  const rows = await db
+  await db
     .insert(locations)
     .values(
       places.map((place) => ({
@@ -302,7 +332,16 @@ export async function insertPlaces(
         location: sql`ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326)`,
       })),
     )
-    .returning({ id: locations.id, placeId: locations.placeId });
+    .onConflictDoNothing({ target: locations.placeId });
+  const rows = await db
+    .select({ id: locations.id, placeId: locations.placeId })
+    .from(locations)
+    .where(
+      inArray(
+        locations.placeId,
+        places.map((place) => place.placeId),
+      ),
+    );
   return new Map(rows.map((row) => [row.placeId, row.id]));
 }
 

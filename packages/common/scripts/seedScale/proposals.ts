@@ -153,7 +153,7 @@ export async function insertProposalBatch({
         id: planned.profileId,
         type: EntityType.PROPOSAL,
         name: content.title,
-        slug: `${slugify(content.title).slice(0, 30) || 'proposal'}-${planned.index + 1}`,
+        slug: `${slugify(content.title).slice(0, 30) || 'proposal'}-${instanceId.slice(0, 8)}-${planned.index + 1}`,
         createdAt: planned.createdAt,
         updatedAt: planned.createdAt,
       })),

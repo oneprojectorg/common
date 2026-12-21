@@ -7,6 +7,7 @@ import {
   locations,
   organizations,
   processInstances,
+  profilesLocations,
   proposalCategories,
   proposalHistory,
   proposals,
@@ -18,30 +19,25 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { and, eq, inArray, like, notExists, sql } from 'drizzle-orm';
 
-import {
-  INSTANCE_SLUG,
-  ORGANIZATION_SLUG,
-  PROCESS_NAME,
-  SEED_EMAILS,
-  TAXONOMY_MARKER,
-  TERM_MARKER,
-} from './setup';
+import { type ScaleSeedNames, TAXONOMY_MARKER, TERM_MARKER } from './setup';
 
 /**
- * Deletes everything a scale seed run made, also after a run that failed
+ * Deletes everything one seeded process made, also after a run that failed
  * part way: the decision with its proposals, documents, versions and history,
- * the process, the shared places, the category terms it made, the
- * organization and the users.
+ * the process, the organization and the users. Shared places, category terms
+ * and the taxonomy go only when no other seeded process still uses them.
  */
 export async function deleteScaleSeed({
   supabase,
+  names,
 }: {
   supabase: SupabaseClient;
+  names: ScaleSeedNames;
 }): Promise<void> {
   const seedAuthUsers = await db
     .select({ id: authUsers.id })
     .from(authUsers)
-    .where(inArray(authUsers.email, SEED_EMAILS));
+    .where(inArray(authUsers.email, names.emails));
   const authUserIds = seedAuthUsers.map((user) => user.id);
   const seedUsers =
     authUserIds.length > 0
@@ -58,7 +54,7 @@ export async function deleteScaleSeed({
     const [instanceProfile] = await tx
       .select({ id: profiles.id })
       .from(profiles)
-      .where(eq(profiles.slug, INSTANCE_SLUG));
+      .where(eq(profiles.slug, names.instanceSlug));
 
     if (instanceProfile) {
       const instanceIds = tx
@@ -103,10 +99,20 @@ export async function deleteScaleSeed({
 
     await tx
       .delete(decisionProcesses)
-      .where(eq(decisionProcesses.name, PROCESS_NAME));
+      .where(eq(decisionProcesses.name, names.processName));
     await tx
       .delete(locations)
-      .where(like(locations.placeId, 'scale-seed-place:%'));
+      .where(
+        and(
+          like(locations.placeId, 'scale-seed-place:%'),
+          notExists(
+            tx
+              .select({ id: profilesLocations.profileId })
+              .from(profilesLocations)
+              .where(eq(profilesLocations.locationId, locations.id)),
+          ),
+        ),
+      );
     await tx
       .delete(taxonomyTerms)
       .where(
@@ -137,7 +143,7 @@ export async function deleteScaleSeed({
     const [organizationProfile] = await tx
       .select({ id: profiles.id })
       .from(profiles)
-      .where(eq(profiles.slug, ORGANIZATION_SLUG));
+      .where(eq(profiles.slug, names.organizationSlug));
     if (organizationProfile) {
       await tx
         .delete(organizations)
@@ -145,7 +151,7 @@ export async function deleteScaleSeed({
       await tx.delete(profiles).where(eq(profiles.id, organizationProfile.id));
     }
 
-    await tx.delete(allowList).where(inArray(allowList.email, SEED_EMAILS));
+    await tx.delete(allowList).where(inArray(allowList.email, names.emails));
   });
 
   for (const authUserId of authUserIds) {

@@ -2,12 +2,14 @@ import { db } from '@op/db';
 /* eslint-disable antfu/no-top-level-await */
 /**
  * Seeds one decision with many proposals and a 22-field form, for load
- * measurements of the collaboration document store. Refuses to run twice:
- * run `--cleanup` first to delete a previous seed.
+ * measurements of the collaboration document store. `--slug` names the
+ * process; its organization and users derive from it, so several processes
+ * can live side by side. Refuses to seed a slug twice: run `--cleanup` with
+ * that slug first.
  *
  *   DATABASE_URL=… NEXT_PUBLIC_SUPABASE_URL=… SUPABASE_SERVICE_ROLE=… \
- *     pnpm w:db seed:scale [--count 10000] [--tiptap-count 50]
- *   … pnpm w:db seed:scale --cleanup
+ *     pnpm w:common seed:scale [--slug scale-seed-decision] [--count 10000] [--tiptap-count 50]
+ *   … pnpm w:common seed:scale --cleanup [--slug scale-seed-decision]
  */
 import { createClient } from '@supabase/supabase-js';
 import { parseArgs } from 'node:util';
@@ -17,11 +19,11 @@ import { deleteScaleSeed } from './seedScale/deleteScaleSeed';
 import { scaleProcessSchema } from './seedScale/formSchema';
 import { insertProposalBatch, planProposals } from './seedScale/proposals';
 import {
-  ADMIN_EMAIL,
-  INSTANCE_SLUG,
+  DEFAULT_SLUG,
   createDecision,
   createPeople,
   ensureCategoryTerms,
+  getScaleSeedNames,
   insertPlaces,
   isSeeded,
   setNextShortCode,
@@ -48,9 +50,17 @@ const { values: options } = parseArgs({
     count: { type: 'string', default: '10000' },
     'tiptap-count': { type: 'string', default: '50' },
     seed: { type: 'string', default: '20261221' },
+    slug: { type: 'string', default: DEFAULT_SLUG },
     cleanup: { type: 'boolean', default: false },
   },
 });
+
+if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(options.slug)) {
+  throw new Error(
+    `--slug must be lowercase words joined by "-", got "${options.slug}"`,
+  );
+}
+const names = getScaleSeedNames(options.slug);
 
 const supabaseUrl =
   process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -66,8 +76,8 @@ const supabase = createClient(supabaseUrl, serviceRole, {
 });
 
 if (options.cleanup) {
-  await deleteScaleSeed({ supabase });
-  console.log('Deleted the scale seed');
+  await deleteScaleSeed({ supabase, names });
+  console.log(`Deleted the scale seed ${names.instanceSlug}`);
   await db.$client.end();
   process.exit(0);
 }
@@ -78,19 +88,23 @@ const tipTapCount = parseNonNegativeInteger(
   '--tiptap-count',
 );
 
-if (await isSeeded()) {
+if (await isSeeded(names)) {
   throw new Error(
-    'The scale seed already exists. Run `pnpm w:db seed:scale --cleanup` first.',
+    `The scale seed ${names.instanceSlug} already exists. Run \`pnpm w:common seed:scale --cleanup --slug ${names.instanceSlug}\` first.`,
   );
 }
 
 const startedAt = performance.now();
 const random = createRandom(Number(options.seed));
 
-const people = await createPeople({ supabase });
+const people = await createPeople({ supabase, names });
 console.log(`Created ${people.all.length} users and their organization`);
 
-const decision = await createDecision({ people, schema: scaleProcessSchema });
+const decision = await createDecision({
+  people,
+  schema: scaleProcessSchema,
+  names,
+});
 const places = createPlaces(random);
 const locationIds = await insertPlaces(places);
 const categoryTermIds = await ensureCategoryTerms();
@@ -137,22 +151,22 @@ const editable = plan.find(
   (proposal) =>
     proposal.backend === 'hocuspocus' &&
     proposal.isSubmitted &&
-    proposal.author.email === ADMIN_EMAIL,
+    proposal.author.email === names.adminEmail,
 );
 const viewable = plan.find(
   (proposal) =>
     proposal.backend === 'hocuspocus' &&
     proposal.isSubmitted &&
-    proposal.author.email !== ADMIN_EMAIL,
+    proposal.author.email !== names.adminEmail,
 );
 
 console.log(`
 Done in ${secondsSince(startedAt)} s (proposals: ${secondsSince(proposalsStartedAt)} s)
   proposals: ${count} with a document row (${count - ourDraftCount} submitted), ${tipTapCount} without one
   process slug: ${decision.slug}
-  admin email: ${ADMIN_EMAIL} (sign in with an email code)
-  editor (admin is the author): /en/decisions/${INSTANCE_SLUG}/proposal/${editable?.profileId ?? '-'}/edit
-  viewer: /en/decisions/${INSTANCE_SLUG}/proposal/${viewable?.profileId ?? '-'}
+  admin email: ${names.adminEmail} (sign in with an email code)
+  editor (admin is the author): /en/decisions/${decision.slug}/proposal/${editable?.profileId ?? '-'}/edit
+  viewer: /en/decisions/${decision.slug}/proposal/${viewable?.profileId ?? '-'}
   state bytes: ${describeSizes(stateSizes)}`);
 
 await db.$client.end();
