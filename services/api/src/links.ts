@@ -89,10 +89,20 @@ function getPostHogSessionId(): string | null {
 
 const envURL = OPURLConfig('API');
 
+// A reverse proxy that serves app and API on one origin (a remote dev URL)
+// sets this for the browser only; server-side calls keep TRPC_URL.
+const browserTrpcUrl =
+  typeof window === 'undefined'
+    ? undefined
+    : process.env.NEXT_PUBLIC_BROWSER_TRPC_URL;
+
 // On preview deployments, use relative URL (proxied through Next.js rewrites)
 // to avoid cross-origin cookie issues between app and api preview subdomains
 const trpcUrl =
-  envURL.IS_PREVIEW && isOnPreviewAppDomain ? '/api/v1/trpc' : envURL.TRPC_URL;
+  browserTrpcUrl ||
+  (envURL.IS_PREVIEW && isOnPreviewAppDomain
+    ? '/api/v1/trpc'
+    : envURL.TRPC_URL);
 
 /**
  * Create a fetch function that handles SSR cookies

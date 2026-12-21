@@ -53,8 +53,18 @@ const PREVIEW_BRANCH_URL = process.env.VERCEL_BRANCH_URL;
 // on its vanity path.
 const VANITY_DECISION_SLUGS = ['columbus'];
 
+// Hostnames (comma separated) that may load `next dev` resources (fonts, the
+// HMR socket) when the dev server sits behind a remote URL. Unset: none.
+const ALLOWED_DEV_ORIGINS = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 /** @type {import('next').NextConfig} */
 const config = {
+  ...(ALLOWED_DEV_ORIGINS.length > 0
+    ? { allowedDevOrigins: ALLOWED_DEV_ORIGINS }
+    : {}),
   // Expose deployment info to client-side for preview URL detection
   env: {
     NEXT_PUBLIC_DEPLOY_ENV: DEPLOY_ENV,
