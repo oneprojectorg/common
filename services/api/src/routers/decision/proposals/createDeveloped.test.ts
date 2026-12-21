@@ -1,8 +1,4 @@
-import {
-  createTipTapClient,
-  mockCollab,
-  textFragment,
-} from '@op/collab/testing';
+import { mockCollab, textFragment } from '@op/collab/testing';
 import {
   DEFAULT_MONEY_CURRENCY,
   type PhaseInstanceData,
@@ -277,13 +273,31 @@ const createCostReview = async ({
 
 const EMPTY_FRAGMENT = { type: 'doc', content: [] };
 
-const readEntryDocument = (proposalId: string) =>
-  createTipTapClient().getDocumentFragments(`proposal-${proposalId}`, [
-    'title',
-    'description',
-    'category',
-    'budget',
-  ]);
+/** The entry's stored document, as the Hocuspocus service would load it. */
+const readEntryDocument = async (proposalId: string) => {
+  const row = await db.query.collaborationDocuments.findFirst({
+    where: { name: `proposal-${proposalId}` },
+    columns: { fragmentsJson: true },
+  });
+  const stored: unknown = row?.fragmentsJson;
+  if (typeof stored !== 'object' || stored === null) {
+    throw new Error(`The entry ${proposalId} has no document row`);
+  }
+  const fragmentsJson = new Map(Object.entries(stored));
+  return Object.fromEntries(
+    ['title', 'description', 'category', 'budget'].map((name) => [
+      name,
+      fragmentsJson.get(name) ?? EMPTY_FRAGMENT,
+    ]),
+  );
+};
+
+const EMPTY_ENTRY_DOCUMENT = {
+  title: EMPTY_FRAGMENT,
+  description: EMPTY_FRAGMENT,
+  category: EMPTY_FRAGMENT,
+  budget: EMPTY_FRAGMENT,
+};
 
 const readFormSchemaId = async (proposalId: string) => {
   const row = await db.query.proposals.findFirst({
@@ -1042,10 +1056,10 @@ describe.concurrent('createDevelopedProposal', () => {
     await expect(readProposalData(draft.id)).resolves.not.toHaveProperty(
       'category',
     );
-    // Nothing created the document.
-    await expect(
-      createTipTapClient().getDocumentUpdate(`proposal-${draft.id}`),
-    ).resolves.toBeNull();
+    // The entry's document is created empty.
+    await expect(readEntryDocument(draft.id)).resolves.toEqual(
+      EMPTY_ENTRY_DOCUMENT,
+    );
   });
 
   it('creates the entry without a prefill when a mapping names a field the entry form lacks', async ({
@@ -1077,43 +1091,9 @@ describe.concurrent('createDevelopedProposal', () => {
     testData.trackProfileForCleanup(draft.profileId);
 
     expect(draft.profile.name).toBe('Sent by the list');
-    await expect(
-      createTipTapClient().getDocumentUpdate(`proposal-${draft.id}`),
-    ).resolves.toBeNull();
-  });
-
-  it('creates the entry when its document cannot be seeded', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { setup, instanceId, source } = await createDevelopPhaseSetup({
-      testData,
-    });
-    const summary = `Seeding fails ${task.id}`;
-    await configurePrefill({ instanceId, sourceId: source.id, summary });
-    mockCollab.setCreateDocumentError(
-      (fragments) =>
-        JSON.stringify(fragments.description ?? null).includes(summary),
-      new Error('Collaboration server unavailable'),
+    await expect(readEntryDocument(draft.id)).resolves.toEqual(
+      EMPTY_ENTRY_DOCUMENT,
     );
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-
-    const draft = await caller.decision.createDevelopedProposal({
-      processInstanceId: instanceId,
-      sourceProposalIds: [source.id],
-      proposalData: {},
-    });
-    testData.trackProfileForCleanup(draft.profileId);
-
-    expect(draft.status).toBe(ProposalStatus.DRAFT);
-    expect(draft.profile.name).toBe(SOURCE_TITLE);
-    await expect(readDevelopedSourceIds(draft.id)).resolves.toEqual([
-      source.id,
-    ]);
-    await expect(
-      createTipTapClient().getDocumentUpdate(`proposal-${draft.id}`),
-    ).resolves.toBeNull();
   });
 
   it('writes a prefilled entry under the develop phase form and reads it back with that form', async ({

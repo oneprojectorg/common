@@ -5,6 +5,7 @@ import { verifyCollabToken } from '@op/collab/verify';
 import { db } from '@op/db';
 import { collaborationDocuments } from '@op/db/schema';
 import { logger } from '@op/logging';
+import { eq } from 'drizzle-orm';
 
 import { handleFlushRequest } from './handleFlushRequest';
 
@@ -51,27 +52,32 @@ export function createCollaborationServer({
     },
     extensions: [
       new Database({
+        // A document without a row is on TipTap Cloud: never load it, so a
+        // store can never create its row.
         async fetch({ documentName }) {
           const document = await db.query.collaborationDocuments.findFirst({
             where: { name: documentName },
             columns: { state: true },
           });
-          return document?.state ?? null;
+          if (!document) {
+            logger.warn('Collaboration document has no row', { documentName });
+            throw new Error(
+              `Collaboration document has no row: ${documentName}`,
+            );
+          }
+          return document.state;
         },
         async store({ documentName, state }) {
           try {
             const fragmentsJson = getFragmentsJson(state);
             await db
-              .insert(collaborationDocuments)
-              .values({ name: documentName, state, fragmentsJson })
-              .onConflictDoUpdate({
-                target: collaborationDocuments.name,
-                set: {
-                  state,
-                  fragmentsJson,
-                  updatedAt: new Date().toISOString(),
-                },
-              });
+              .update(collaborationDocuments)
+              .set({
+                state,
+                fragmentsJson,
+                updatedAt: new Date().toISOString(),
+              })
+              .where(eq(collaborationDocuments.name, documentName));
           } catch (error) {
             logger.error('Collaboration document store failed', {
               documentName,

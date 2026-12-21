@@ -3,6 +3,7 @@ import { db } from '@op/db/client';
 import type { ProcessStatus } from '@op/db/schema';
 import {
   ProposalStatus,
+  collaborationDocuments,
   decisionProcesses,
   formSchemas,
   locations,
@@ -15,7 +16,7 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import type { User } from '@op/supabase/lib';
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, like, ne, notExists, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -897,6 +898,49 @@ export class TestDecisionsDataManager {
     );
     await deleteOutboxRowsByAuthors(validProfileIds);
     if (validProfileIds.length > 0) {
+      // A proposal's document row has no foreign key to the proposal, so the
+      // profile cascade below and a deleted proposal leave it behind. Rows
+      // are inserted in the proposal's transaction, so an orphan is never
+      // another test's proposal in the making.
+      const documentNamesInCleanup = db
+        .select({ name: sql<string>`'proposal-' || ${proposals.id}` })
+        .from(proposals)
+        .where(
+          or(
+            inArray(proposals.profileId, validProfileIds),
+            inArray(
+              proposals.processInstanceId,
+              db
+                .select({ id: processInstances.id })
+                .from(processInstances)
+                .where(
+                  or(
+                    inArray(processInstances.profileId, validProfileIds),
+                    inArray(processInstances.ownerProfileId, validProfileIds),
+                  ),
+                ),
+            ),
+          ),
+        );
+      await db.delete(collaborationDocuments).where(
+        or(
+          inArray(collaborationDocuments.name, documentNamesInCleanup),
+          and(
+            like(collaborationDocuments.name, 'proposal-%'),
+            notExists(
+              db
+                .select({ id: proposals.id })
+                .from(proposals)
+                .where(
+                  eq(
+                    collaborationDocuments.name,
+                    sql`'proposal-' || ${proposals.id}`,
+                  ),
+                ),
+            ),
+          ),
+        ),
+      );
       await db.delete(locations).where(
         inArray(
           locations.placeId,

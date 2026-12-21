@@ -12,25 +12,29 @@ import type { JSONContent } from '@tiptap/react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { IS_VERSION_HISTORY_AVAILABLE } from './VersionPreviewContext';
+import { useTiptapCollabProvider } from '../../collaboration';
 import { getFragmentText, parsePreviewBudget } from './proposalPreviewContent';
 
 interface UseRestoreProposalVersionOptions {
   proposalId: string;
   proposalData: unknown;
+  fragmentNames: string[];
 }
 
 /**
  * Encapsulates the logic for restoring a proposal to a previous version.
  *
- * Handles extracting field values from the provided fragment contents and
- * persisting the restored proposal data via mutation.
+ * Handles extracting field values from the provided fragment contents,
+ * reverting the collaborative document, and persisting the restored
+ * proposal data via mutation.
  */
 export function useRestoreProposalVersion({
   proposalId,
   proposalData,
+  fragmentNames,
 }: UseRestoreProposalVersionOptions) {
   const t = useTranslations('decisions.proposals');
+  const provider = useTiptapCollabProvider();
   const updateProposalMutation = trpc.decision.updateProposal.useMutation({
     onSuccess: () => {
       toast.success(t('restoreVersionSuccess'));
@@ -74,20 +78,22 @@ export function useRestoreProposalVersion({
   }
 
   /**
-   * Restores the proposal to the version whose fragment contents are given:
-   * persists the extracted field values. Refuses while version history is
-   * unavailable.
+   * Restores the proposal to the specified version using the provided fragment
+   * contents: reverts the collaborative document and persists the extracted
+   * field values.
    *
    * Returns false without touching anything when the version's contents aren't
    * available — the preview arrives asynchronously, and reverting on an empty
-   * map would blank the title, category and budget.
+   * map would blank the title, category and budget. Refuses for a document on
+   * our Hocuspocus server, which cannot revert yet.
    */
   async function restoreVersion(
+    versionId: number,
     fragmentContents: Record<string, JSONContent | null>,
   ): Promise<boolean> {
-    // Hocuspocus cannot revert the document yet; persisting only the metadata
-    // would pair one version's title with another version's body.
-    if (!IS_VERSION_HISTORY_AVAILABLE) {
+    // Persisting only the metadata would pair one version's title with
+    // another version's body.
+    if (!provider) {
       toast.error(t('restoreVersionError'));
       return false;
     }
@@ -100,6 +106,17 @@ export function useRestoreProposalVersion({
     }
 
     const restoredData = buildRestoredProposalData(fragmentContents);
+
+    provider.revertToVersion(versionId, {
+      fields: fragmentNames,
+      // TipTap snapshots twice by default: the content before the revert, and
+      // the reverted content. The second one duplicates the list's synthetic
+      // "Current version" row — it *is* the current document — so suppress it.
+      // The pre-revert snapshot stays: it's the only copy of what the restore
+      // replaced, and the auto-versioner will capture the restored state on the
+      // next edit anyway.
+      newVersionName: false,
+    });
 
     await updateProposalMutation.mutateAsync({
       proposalId,

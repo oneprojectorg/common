@@ -1,11 +1,13 @@
 'use client';
 
 import {
+  type CollabProvider,
   type CollabStatus,
+  type CollabToken,
   type CollabUser,
   useTiptapCollab,
 } from '@/hooks/useTiptapCollab';
-import type { HocuspocusProvider } from '@hocuspocus/provider';
+import { TiptapCollabProvider } from '@tiptap-pro/provider';
 import {
   type ReactNode,
   createContext,
@@ -22,8 +24,8 @@ import { Doc } from 'yjs';
 interface CollaborativeDocContextValue {
   /** The shared Yjs document - all collaborative fields bind to this */
   ydoc: Doc;
-  /** TipTap Cloud collaboration provider */
-  provider: HocuspocusProvider;
+  /** Collaboration provider: TipTap Cloud, or our Hocuspocus server */
+  provider: CollabProvider;
   /** Connection status */
   status: CollabStatus;
   /** Whether the document has synced with the server */
@@ -38,7 +40,7 @@ const CollaborativeDocContext =
 type CollaborativeFieldDoc = Pick<
   CollaborativeDocContextValue,
   'ydoc' | 'user'
-> & { provider: HocuspocusProvider | null };
+> & { provider: CollabProvider | null };
 
 const LocalCollaborativeDocContext =
   createContext<CollaborativeFieldDoc | null>(null);
@@ -46,8 +48,8 @@ const LocalCollaborativeDocContext =
 interface CollaborativeDocProviderProps {
   /** Unique document identifier for collaboration */
   docId: string;
-  /** Fresh collaboration token per connect; must be referentially stable. */
-  getToken: () => Promise<string>;
+  /** Fresh collaboration token and backend per connect; must be referentially stable. */
+  getToken: () => Promise<CollabToken>;
   /** User's display name for collaboration cursors */
   userName?: string;
   /** Loading state to show while the collaboration provider initializes */
@@ -128,6 +130,15 @@ export function useCollaborativeDoc(): CollaborativeDocContextValue {
 
 export function useOptionalCollaborativeDoc(): CollaborativeDocContextValue | null {
   return useContext(CollaborativeDocContext);
+}
+
+/**
+ * The TipTap Cloud provider, or null for a document on our Hocuspocus server.
+ * Version history and automatic versions exist only on TipTap Cloud.
+ */
+export function useTiptapCollabProvider(): TiptapCollabProvider | null {
+  const { provider } = useCollaborativeDoc();
+  return provider instanceof TiptapCollabProvider ? provider : null;
 }
 
 export function useCollaborativeFieldDoc(): CollaborativeFieldDoc {

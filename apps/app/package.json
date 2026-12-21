@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hocuspocus/provider": "^4.11.0",
+    "hocuspocus-provider-v4": "npm:@hocuspocus/provider@^4.11.0",
+    "@hocuspocus/provider": "^3.4.4",
     "@hocuspocus/transformer": "^3.4.3",
     "@mailchimp/mailchimp_marketing": "^3.0.80",
     "@next/bundle-analyzer": "^16.0.0",

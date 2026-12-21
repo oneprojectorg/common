@@ -1,4 +1,4 @@
-import { flushDocuments } from '@op/collab';
+import { flushDocuments, getOwnedDocumentNames } from '@op/collab';
 import { logger } from '@op/logging';
 import type { AmountUnit } from '@op/types/amountUnit';
 
@@ -132,8 +132,9 @@ export async function priceProposals({
 }
 
 /**
- * Stores pending edits before the read, so the price is the one the author
- * sees. When that fails, every document is unavailable rather than stale.
+ * Stores pending edits of our documents before the read, so the price is the
+ * one the author sees. When that fails, each of our documents is unavailable
+ * rather than stale. TipTap Cloud documents are read live, as before.
  */
 async function getLiveDocumentsContent({
   proposals,
@@ -142,29 +143,46 @@ async function getLiveDocumentsContent({
   proposals: Array<{ id: string; proposalData: unknown }>;
   formSchema: FormJsonSchema | null;
 }): Promise<Map<string, ProposalDocumentContent>> {
-  const proposalsWithDocument = proposals.flatMap(({ id, proposalData }) => {
-    const { collaborationDocId } = parseProposalData(proposalData);
-    return collaborationDocId ? [{ id, collaborationDocId }] : [];
-  });
+  const documentNameById = new Map(
+    proposals.flatMap(({ id, proposalData }) => {
+      const { collaborationDocId } = parseProposalData(proposalData);
+      return collaborationDocId ? [[id, collaborationDocId] as const] : [];
+    }),
+  );
+  const ownedDocumentNames = await getOwnedDocumentNames([
+    ...documentNameById.values(),
+  ]);
 
-  if (proposalsWithDocument.length > 0) {
-    const collaborationDocIds = [
-      ...new Set(
-        proposalsWithDocument.map(
-          ({ collaborationDocId }) => collaborationDocId,
-        ),
-      ),
-    ];
+  if (ownedDocumentNames.size > 0) {
     try {
-      await flushDocuments(collaborationDocIds);
+      await flushDocuments([...ownedDocumentNames]);
     } catch (error) {
       logger.error('Failed to flush collaboration documents before pricing', {
         error,
-        documentCount: collaborationDocIds.length,
+        documentCount: ownedDocumentNames.size,
       });
-      return new Map<string, ProposalDocumentContent>(
-        proposalsWithDocument.map(({ id }) => [id, { type: 'unavailable' }]),
+      const isOwned = (id: string) =>
+        ownedDocumentNames.has(documentNameById.get(id) ?? '');
+      const unflushed = new Map<string, ProposalDocumentContent>(
+        proposals
+          .filter(({ id }) => isOwned(id))
+          .map(({ id }) => [id, { type: 'unavailable' }]),
       );
+      const tipTapProposals = proposals.filter(
+        ({ id }) => documentNameById.has(id) && !isOwned(id),
+      );
+      if (tipTapProposals.length === 0) {
+        return unflushed;
+      }
+      const tipTapContent = await getProposalDocumentsContent(
+        tipTapProposals.map(({ id, proposalData }) => ({
+          id,
+          proposalData,
+          formSchema,
+        })),
+        { onFetchError: 'unavailable' },
+      );
+      return new Map([...unflushed, ...tipTapContent]);
     }
   }
 

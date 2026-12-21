@@ -1,7 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { describe, expect, it, vi } from 'vitest';
 
-import { generateCollabToken, generateInternalToken } from './token';
+import {
+  generateHocuspocusToken,
+  generateInternalToken,
+} from './hocuspocusToken';
 import { verifyCollabToken, verifyInternalToken } from './verify';
 
 vi.mock('server-only', () => ({}));
@@ -12,7 +15,7 @@ vi.stubEnv('HOCUSPOCUS_JWT_SECRET', SECRET);
 
 describe('verifyCollabToken', () => {
   it('returns the user of a token minted for the same document', () => {
-    const token = generateCollabToken({
+    const token = generateHocuspocusToken({
       userId: 'user-1',
       documentName: 'doc-a',
     });
@@ -21,7 +24,7 @@ describe('verifyCollabToken', () => {
   });
 
   it('signs HS256 for the hocuspocus audience with a 30-minute expiry', () => {
-    const token = generateCollabToken({
+    const token = generateHocuspocusToken({
       userId: 'user-1',
       documentName: 'doc-a',
     });
@@ -44,7 +47,7 @@ describe('verifyCollabToken', () => {
   });
 
   it('rejects a token minted for another document', () => {
-    const token = generateCollabToken({
+    const token = generateHocuspocusToken({
       userId: 'user-1',
       documentName: 'doc-a',
     });
@@ -117,7 +120,7 @@ describe('verifyCollabToken', () => {
 
     try {
       expect(() =>
-        generateCollabToken({ userId: 'user-1', documentName: 'doc-a' }),
+        generateHocuspocusToken({ userId: 'user-1', documentName: 'doc-a' }),
       ).toThrow('HOCUSPOCUS_JWT_SECRET');
     } finally {
       vi.stubEnv('HOCUSPOCUS_JWT_SECRET', SECRET);
@@ -144,7 +147,7 @@ describe('verifyInternalToken', () => {
   });
 
   it('rejects a collaboration token', () => {
-    const token = generateCollabToken({
+    const token = generateHocuspocusToken({
       userId: 'user-1',
       documentName: 'doc-a',
     });

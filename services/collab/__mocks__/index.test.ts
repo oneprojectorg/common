@@ -5,13 +5,13 @@ import type { TipTapFragmentResponse } from '../src/client';
 import {
   CollabDocumentNotFoundError,
   createDocumentVersion,
-  createTipTapClient,
+  createCollabClient,
   flushDocuments,
   mockCollab,
   textFragment,
 } from './index';
 
-const client = createTipTapClient();
+const client = createCollabClient();
 
 /** Seeds `fragments`, reads them as an update and stores it as a new document. */
 async function roundTrip(
@@ -140,11 +140,13 @@ describe('mock collab reads', () => {
     mockCollab.setDocResponse(whole, textFragment('River walk'));
     mockCollab.setDocError(failing, new Error('read failed'));
 
-    const documents = await client.getDocumentsFragments(
-      [perFragment, whole, failing, `missing-${randomUUID()}`],
-      ['title', 'summary'],
-    );
+    const { documents, tipTapDocumentNames } =
+      await client.getDocumentsFragments(
+        [perFragment, whole, failing, `missing-${randomUUID()}`],
+        ['title', 'summary'],
+      );
 
+    expect(tipTapDocumentNames).toEqual([]);
     expect(documents).toEqual(
       new Map([
         [
@@ -188,7 +190,10 @@ describe('mock collab reads', () => {
     );
     await expect(
       client.getDocumentsFragments([name], ['title']),
-    ).resolves.toEqual(new Map([[name, { title: textFragment('Live') }]]));
+    ).resolves.toEqual({
+      documents: new Map([[name, { title: textFragment('Live') }]]),
+      tipTapDocumentNames: [],
+    });
   });
 
   it('saves the live seed as a numbered version, and none for an unseeded document', async () => {

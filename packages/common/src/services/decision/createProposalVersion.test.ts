@@ -172,7 +172,7 @@ describe.concurrent('proposal versions in the document store', () => {
     });
   });
 
-  it('serves live content for an old TipTap version number', async ({
+  it('serves live content for a TipTap version number on a document that has a row', async ({
     task,
     onTestFinished,
   }) => {
@@ -227,7 +227,7 @@ describe.concurrent('proposal versions in the document store', () => {
     expect(viewed.documentContent).toEqual({ type: 'unavailable' });
   });
 
-  it('saves no version and sets no pointer when the document has no row at submit', async ({
+  it('saves a version of the empty document when nothing was typed before submit', async ({
     task,
     onTestFinished,
   }) => {
@@ -243,10 +243,12 @@ describe.concurrent('proposal versions in the document store', () => {
     });
 
     expect(submitted.status).toBe(ProposalStatus.SUBMITTED);
-    await expect(listVersions(documentName)).resolves.toEqual([]);
+    const [version, ...others] = await listVersions(documentName);
+    expect(others).toHaveLength(0);
+    expect(version?.fragmentsJson).toEqual({});
     const stored = await getProposalData(proposal.id);
-    expect(stored.collaborationDocVersionId).toBeUndefined();
-    expect(stored.formData).toBeUndefined();
+    expect(stored.collaborationDocVersionId).toBe(version?.id);
+    expect(stored.formData).toEqual({});
   });
 
   it('saves a resubmitted version on revision and snapshots it for the reviewers', async ({
@@ -352,15 +354,13 @@ function encodeFields(fields: Record<string, string>): Uint8Array {
   return update;
 }
 
+/** The proposal's row exists from creation: write into it as Hocuspocus does. */
 async function seedLiveDocument(
   documentName: string,
   fields: Record<string, string>,
 ) {
-  await expect(
-    collab
-      .createTipTapClient()
-      .createDocument(documentName, encodeFields(fields)),
-  ).resolves.toBe('created');
+  await getLiveDocument(documentName);
+  await editLiveDocument(documentName, fields);
 }
 
 async function editLiveDocument(

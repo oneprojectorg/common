@@ -48,7 +48,7 @@ describe.concurrent('decision.getCollabToken', () => {
     const { collaborationDocId } = parseProposalData(proposal.proposalData);
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
-    const { token } = await caller.decision.getCollabToken({
+    const { token, backend } = await caller.decision.getCollabToken({
       proposalProfileId: proposal.profileId,
     });
 
@@ -56,6 +56,9 @@ describe.concurrent('decision.getCollabToken', () => {
       throw new Error('Expected the proposal to have a collaboration document');
     }
 
+    // The collab mock serves every document as ours; the TipTap backend is
+    // covered in packages/common getCollaborationBackend.test.ts.
+    expect(backend).toBe('hocuspocus');
     expect(jwt.decode(token, { complete: true })).toMatchObject({
       header: { alg: 'HS256' },
       payload: {

@@ -5,6 +5,8 @@ import {
   StyledRichTextContent,
   useRichTextEditor,
 } from '@op/sense/RichTextEditor';
+import Snapshot from '@tiptap-pro/extension-snapshot';
+import { TiptapCollabProvider } from '@tiptap-pro/provider';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import type { Editor, Extensions } from '@tiptap/react';
@@ -33,7 +35,7 @@ export interface CollaborativeEditorProps {
   ariaDescribedBy?: string;
 }
 
-/** Rich text editor with real-time collaboration via Hocuspocus */
+/** Rich text editor with real-time collaboration via TipTap Cloud or Hocuspocus */
 export const CollaborativeEditor = ({
   field = 'default',
   extensions = [],
@@ -54,7 +56,15 @@ export const CollaborativeEditor = ({
     () => [
       ...extensions,
       Collaboration.configure({ document: ydoc, field }),
-      ...(provider ? [CollaborationCaret.configure({ provider, user })] : []),
+      ...(provider
+        ? [
+            CollaborationCaret.configure({ provider, user }),
+            // Versions exist only on TipTap Cloud.
+            ...(provider instanceof TiptapCollabProvider
+              ? [Snapshot.configure({ provider })]
+              : []),
+          ]
+        : []),
     ],
     [extensions, ydoc, field, provider, user],
   );

@@ -26,6 +26,7 @@ import { db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
+  collaborationDocuments,
   contentTranslations,
   processInstances,
   processPhases,
@@ -128,6 +129,7 @@ export class SmsCommandFixture {
   private readonly phoneAuth: TestPhoneAuthDataManager;
   private readonly onTestFinished: RegisterCleanup;
   private readonly profileIds: string[] = [];
+  private readonly documentNames: string[] = [];
   private readonly termIds: string[] = [];
   private readonly translationKeys: string[] = [];
 
@@ -216,6 +218,7 @@ export class SmsCommandFixture {
         collaborationDocId?: string;
       };
       if (collaborationDocId) {
+        this.documentNames.push(collaborationDocId);
         mockCollab.setDocFragments(collaborationDocId, {
           title,
           ...(budget === undefined
@@ -408,6 +411,11 @@ export class SmsCommandFixture {
     }
     if (this.profileIds.length > 0) {
       await db.delete(profiles).where(inArray(profiles.id, this.profileIds));
+    }
+    if (this.documentNames.length > 0) {
+      await db
+        .delete(collaborationDocuments)
+        .where(inArray(collaborationDocuments.name, this.documentNames));
     }
     if (this.termIds.length > 0) {
       await db

@@ -6,13 +6,19 @@ import {
   processInstances,
   proposals,
 } from '@op/db/schema';
+import { logger } from '@op/logging';
 
 import { CommonError } from '../../utils';
 import { assertUserByAuthId } from '../assert';
 import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertProposalSubmittable } from './assertProposalSubmittable';
-import { createProposalVersion } from './createProposalVersion';
+import {
+  type ProposalVersionData,
+  createProposalVersion,
+} from './createProposalVersion';
+import { createTipTapProposalVersion } from './createTipTapProposalVersion';
 import { flushProposalDocument } from './flushProposalDocument';
+import { getCollaborationBackend } from './getCollaborationBackend';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { normalizeProposalCategories } from './proposalDataSchema';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
@@ -57,7 +63,28 @@ export const finalizeProposalSubmission = async ({
       }),
       assertUserByAuthId(authUserId),
     ]);
-  await flushProposalDocument(collaborationDocId);
+  const backend = await getCollaborationBackend(collaborationDocId);
+  if (backend === 'hocuspocus') {
+    await flushProposalDocument(collaborationDocId);
+  }
+
+  // Stamp the latest TipTap version into proposalData so the history row
+  // created by the DB trigger links back to a concrete document revision.
+  // Best-effort — failures are logged and never block the submit.
+  const tipTapVersionData: ProposalVersionData | null =
+    backend === 'tiptap'
+      ? await createTipTapProposalVersion({
+          collaborationDocId,
+          input: { name: 'Submitted' },
+          formSchema,
+        }).catch((error: unknown) => {
+          logger.error('[submitProposal] Failed to create TipTap version', {
+            collaborationDocId,
+            error,
+          });
+          return null;
+        })
+      : null;
 
   // The authoritative category set for location templates — manual selections
   // plus the location's council district, already filled into the assembled
@@ -81,13 +108,16 @@ export const finalizeProposalSubmission = async ({
     const assignsCode = current?.shortCode == null;
     const shortCode = current?.shortCode ?? locked.nextShortCode;
 
-    const versionData = await createProposalVersion({
-      tx,
-      collaborationDocId,
-      kind: CollaborationDocumentVersionKind.SUBMITTED,
-      createdByProfileId: actor.profileId,
-      formSchema,
-    });
+    const versionData =
+      backend === 'hocuspocus'
+        ? await createProposalVersion({
+            tx,
+            collaborationDocId,
+            kind: CollaborationDocumentVersionKind.SUBMITTED,
+            createdByProfileId: actor.profileId,
+            formSchema,
+          })
+        : tipTapVersionData;
 
     const proposalDataUpdate =
       versionData || location || categoryLabels

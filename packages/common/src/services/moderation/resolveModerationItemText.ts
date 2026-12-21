@@ -1,10 +1,11 @@
-import { getTipTapClient } from '@op/collab';
+import { getCollabClient, getTipTapClient } from '@op/collab';
 import { db, eq } from '@op/db/client';
 import { posts } from '@op/db/schema';
 import { logger } from '@op/logging';
 
 import { assembleProposalData } from '../decision/assembleProposalData';
 import { extractProposalText } from '../decision/extractProposalText';
+import { getCollaborationBackend } from '../decision/getCollaborationBackend';
 import { getFragmentTextFromTipTapDoc } from '../decision/getFragmentTextFromTipTapDoc';
 import { getProposalFragmentNames } from '../decision/getProposalFragmentNames';
 import { parseProposalData } from '../decision/proposalDataSchema';
@@ -68,16 +69,10 @@ export const resolveModerationItemText = async (
       const fragmentNames = formSchema
         ? getProposalFragmentNames(formSchema)
         : ['default'];
-      const fragmentDocs = await getTipTapClient().getDocumentFragments(
-        parsed.collaborationDocId,
+      const fragmentTexts = await getFragmentTexts({
+        collaborationDocId: parsed.collaborationDocId,
         fragmentNames,
-      );
-      const fragmentTexts: Record<string, string> = Object.fromEntries(
-        Object.entries(fragmentDocs).map(([name, doc]) => [
-          name,
-          getFragmentTextFromTipTapDoc(doc).trim(),
-        ]),
-      );
+      });
       const assembled = formSchema
         ? assembleProposalData(formSchema, fragmentTexts)
         : fragmentTexts;
@@ -92,3 +87,31 @@ export const resolveModerationItemText = async (
 
   return '';
 };
+
+/** Each fragment as trimmed plain text: TipTap's own text format for a TipTap document. */
+async function getFragmentTexts({
+  collaborationDocId,
+  fragmentNames,
+}: {
+  collaborationDocId: string;
+  fragmentNames: string[];
+}): Promise<Record<string, string>> {
+  if ((await getCollaborationBackend(collaborationDocId)) === 'tiptap') {
+    return getTipTapClient().getDocumentFragments(
+      collaborationDocId,
+      fragmentNames,
+      { format: 'text' },
+    );
+  }
+
+  const fragmentDocs = await getCollabClient().getDocumentFragments(
+    collaborationDocId,
+    fragmentNames,
+  );
+  return Object.fromEntries(
+    Object.entries(fragmentDocs).map(([name, doc]) => [
+      name,
+      getFragmentTextFromTipTapDoc(doc).trim(),
+    ]),
+  );
+}

@@ -18,6 +18,11 @@ type FragmentsJson = Record<string, ProsemirrorNode>;
 // Overlapping marks of one type are stored as `<type>--<8-char hash>`.
 const HASHED_MARK_NAME = /^(.*)--[a-zA-Z0-9+/=]{8}$/;
 
+/** The Yjs update of a new document with nothing in it. */
+export function createEmptyDocumentUpdate(): Uint8Array {
+  return Y.encodeStateAsUpdate(new Y.Doc());
+}
+
 /**
  * Every top-level fragment of a Yjs update as ProseMirror JSON, keyed by name.
  * Mirrors y-prosemirror's `yXmlFragmentToProsemirrorJSON`, which TipTap Cloud's

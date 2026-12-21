@@ -6,9 +6,12 @@ import { assembleProposalDataFromFragments } from './assembleProposalData';
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import type { FormJsonSchema } from './types';
 
-/** The `proposal_data` keys that point a proposal at a saved version. */
+/**
+ * The `proposal_data` keys that point a proposal at a saved version: our
+ * version's uuid, or a TipTap version number for a TipTap Cloud document.
+ */
 export interface ProposalVersionData {
-  collaborationDocVersionId: string;
+  collaborationDocVersionId: string | number;
   formData: Record<string, unknown>;
 }
 

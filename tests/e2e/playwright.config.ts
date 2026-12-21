@@ -20,6 +20,10 @@ Object.assign(process.env, {
   SUPABASE_SERVICE_ROLE: 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:56322/postgres',
   S3_ASSET_ROOT: 'http://127.0.0.1:56321/storage/v1/object/public/assets',
+  // Dummy values: getProposalDocumentsContent needs them only for a document
+  // without a row (TipTap Cloud), which e2e specs never create.
+  TIPTAP_SECRET: 'e2e',
+  NEXT_PUBLIC_TIPTAP_APP_ID: 'e2e',
 });
 
 /**

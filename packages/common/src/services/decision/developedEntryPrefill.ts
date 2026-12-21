@@ -2,6 +2,8 @@ import {
   type FragmentCopy,
   type FragmentTextWrite,
   encodeFragments,
+  getCollabClient,
+  getOwnedDocumentNames,
   getTipTapClient,
 } from '@op/collab';
 import { db } from '@op/db/client';
@@ -264,28 +266,6 @@ function toSystemFields(data: Record<string, unknown>): ProposalDataInput {
   };
 }
 
-/** Creates the entry's document unless it exists. Never throws. */
-export async function seedDevelopedEntryDocument({
-  collaborationDocId,
-  documentUpdate,
-}: {
-  collaborationDocId: string | null | undefined;
-  documentUpdate: Uint8Array<ArrayBuffer> | null;
-}): Promise<void> {
-  if (!collaborationDocId || !documentUpdate) {
-    return;
-  }
-
-  try {
-    await getTipTapClient().createDocument(collaborationDocId, documentUpdate);
-  } catch (error) {
-    logger.warn('Could not seed the developed entry document', {
-      error,
-      collaborationDocId,
-    });
-  }
-}
-
 /**
  * A rule with a nested source path or an expression has no fragment to copy.
  * `budget` is written as text instead, so it carries the target's currency.
@@ -371,18 +351,39 @@ async function getFragmentCopies({
     rows.map((row) => [row.id, parseProposalData(row.proposalData)]),
   );
 
-  const client = getTipTapClient();
+  const sourceDocumentNames = [...proposalDataById.values()].flatMap(
+    ({ collaborationDocId }) =>
+      collaborationDocId ? [collaborationDocId] : [],
+  );
+  const ownedDocumentNames = await getOwnedDocumentNames(sourceDocumentNames);
+  const client = getCollabClient();
+  // Only a source without a row is read from TipTap Cloud, so its
+  // credentials are needed only then.
+  const tipTapClient = sourceDocumentNames.every((name) =>
+    ownedDocumentNames.has(name),
+  )
+    ? null
+    : getTipTapClient();
   const sourceUpdates = await Promise.all(
     sourceProposalIds.map(async (id) => {
       const proposalData = proposalDataById.get(id);
       if (!proposalData?.collaborationDocId) {
         return null;
       }
+      const { collaborationDocId, collaborationDocVersionId } = proposalData;
       // As in `buildDevelopPrefill`, one unreadable source leaves the rest.
       try {
-        // A number is an old TipTap version: read the live document.
-        const { collaborationDocVersionId } = proposalData;
-        return await client.getDocumentUpdate(proposalData.collaborationDocId, {
+        if (tipTapClient && !ownedDocumentNames.has(collaborationDocId)) {
+          return await tipTapClient.getDocumentUpdate(collaborationDocId, {
+            version:
+              typeof collaborationDocVersionId === 'number'
+                ? collaborationDocVersionId
+                : undefined,
+          });
+        }
+        // A number on our document is a TipTap version from before the
+        // document moved to us: read the live document.
+        return await client.getDocumentUpdate(collaborationDocId, {
           ...(typeof collaborationDocVersionId === 'string' && {
             versionId: collaborationDocVersionId,
           }),

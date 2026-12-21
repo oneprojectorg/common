@@ -24,8 +24,13 @@ import {
   assertDecisionOpen,
   assertDecisionOpenForWrite,
 } from './assertDecisionOpen';
-import { createProposalVersion } from './createProposalVersion';
+import {
+  type ProposalVersionData,
+  createProposalVersion,
+} from './createProposalVersion';
+import { createTipTapProposalVersion } from './createTipTapProposalVersion';
 import { flushProposalDocument } from './flushProposalDocument';
+import { getCollaborationBackend } from './getCollaborationBackend';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 import { resolveProposalFormSchema } from './resolveProposalFormSchema';
@@ -123,14 +128,37 @@ export async function submitProposalRevision({
     throw new ValidationError('Proposal is missing a collaboration document');
   }
 
-  const [formSchema] = await Promise.all([
+  const [formSchema, backend] = await Promise.all([
     resolveProposalFormSchema(
       proposal.processInstance.instanceData,
       proposal.processInstance.processId,
       proposal.formSchemaId,
     ),
-    flushProposalDocument(collaborationDocId),
+    getCollaborationBackend(collaborationDocId),
   ]);
+
+  let tipTapVersionData: ProposalVersionData | null = null;
+  if (backend === 'hocuspocus') {
+    await flushProposalDocument(collaborationDocId);
+  } else {
+    tipTapVersionData = await createTipTapProposalVersion({
+      collaborationDocId,
+      input: {
+        name: 'Resubmitted',
+        meta: {
+          eventType: 'proposal_revision_submitted',
+          proposalId,
+        },
+      },
+      formSchema,
+    });
+
+    if (tipTapVersionData == null) {
+      throw new CommonError(
+        'We could not submit your revision right now. Please try again.',
+      );
+    }
+  }
 
   const now = new Date().toISOString();
 
@@ -140,13 +168,15 @@ export async function submitProposalRevision({
       instanceId: proposal.processInstanceId,
     });
 
-    const versionData = await createProposalVersion({
-      tx,
-      collaborationDocId,
-      kind: CollaborationDocumentVersionKind.RESUBMITTED,
-      createdByProfileId: dbUser.profileId,
-      formSchema,
-    });
+    const versionData =
+      tipTapVersionData ??
+      (await createProposalVersion({
+        tx,
+        collaborationDocId,
+        kind: CollaborationDocumentVersionKind.RESUBMITTED,
+        createdByProfileId: dbUser.profileId,
+        formSchema,
+      }));
 
     // A new pointer changes proposal_data, so the history trigger snapshots
     // the resubmitted proposal.

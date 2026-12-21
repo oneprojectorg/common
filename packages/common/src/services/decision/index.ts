@@ -119,6 +119,10 @@ export {
   getDevelopPrefill,
 } from './getDevelopPrefill';
 export * from './getCollabToken';
+export {
+  COLLABORATION_BACKENDS,
+  type CollaborationBackend,
+} from './getCollaborationBackend';
 export * from './assertProposalEngagementAccess';
 export { mergeTargetIds } from './proposalSupersession';
 

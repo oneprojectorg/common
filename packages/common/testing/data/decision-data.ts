@@ -1,6 +1,11 @@
+import {
+  createEmptyDocumentUpdate,
+  getFragmentsJson,
+} from '@op/collab/fragments';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import {
   EntityType,
+  collaborationDocuments,
   ProcessPhaseFormSchemaType,
   ProcessStatus,
   ProfileRelationshipType,
@@ -1133,7 +1138,8 @@ export interface CreateProposalResult {
 /**
  * Creates a proposal with its own profile via direct DB insert.
  * Mirrors the production code path in @op/common/createProposal as closely as possible:
- * - Generates a collaborationDocId if not provided
+ * - Generates a collaborationDocId if not provided, and inserts its empty
+ *   `collaboration_documents` row (keeps one that already exists)
  * - Defaults to DRAFT status (matching production)
  *
  * NOTE: Cannot call @op/common directly because it lacks "type": "module"
@@ -1214,6 +1220,20 @@ export async function createProposal(
 
   if (!draft) {
     throw new Error('Failed to create proposal');
+  }
+
+  // Mirrors insertProposalDraft in @op/common: a new proposal's document has a
+  // row, so it is ours (Hocuspocus). A row seeded before it is kept.
+  if (storedProposalData.collaborationDocId) {
+    const state = createEmptyDocumentUpdate();
+    await db
+      .insert(collaborationDocuments)
+      .values({
+        name: storedProposalData.collaborationDocId,
+        state,
+        fragmentsJson: getFragmentsJson(state),
+      })
+      .onConflictDoNothing({ target: collaborationDocuments.name });
   }
 
   const [proposal] =

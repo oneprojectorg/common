@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./getProposalDocumentsContent', () => ({
   getProposalDocumentsContent: vi.fn(),
 }));
-vi.mock('@op/collab', () => ({ flushDocuments: vi.fn() }));
+vi.mock('@op/collab', () => ({
+  flushDocuments: vi.fn(),
+  getOwnedDocumentNames: vi.fn(),
+}));
 
-import { flushDocuments } from '@op/collab';
+import { flushDocuments, getOwnedDocumentNames } from '@op/collab';
 import type { AmountUnit } from '@op/types/amountUnit';
 
 import { getProposalCosts, priceProposals } from './getProposalCosts';
@@ -36,6 +39,7 @@ const formSchema: FormJsonSchema = {
 
 const getDocuments = vi.mocked(getProposalDocumentsContent);
 const flush = vi.mocked(flushDocuments);
+const getOwned = vi.mocked(getOwnedDocumentNames);
 
 const fragment = (text: string) => ({
   type: 'doc',
@@ -48,6 +52,8 @@ describe('getProposalCosts', () => {
     getDocuments.mockResolvedValue(new Map());
     flush.mockReset();
     flush.mockResolvedValue(undefined);
+    getOwned.mockReset();
+    getOwned.mockImplementation(async (names) => new Set(names));
   });
 
   it('reads the named field from the snapshot when there is no document', async () => {
@@ -257,6 +263,43 @@ describe('getProposalCosts', () => {
       ['a', 5],
       ['b', 7],
       ['c', 1],
+    ]);
+  });
+
+  it('stores pending edits only of our documents, and still reads a TipTap document when that fails', async () => {
+    getOwned.mockResolvedValue(new Set(['doc-ours']));
+    flush.mockRejectedValue(new Error('flush failed'));
+    getDocuments.mockResolvedValue(
+      new Map<string, ProposalDocumentContent>([
+        ['tiptap', { type: 'json', fragments: { cost: fragment('7') } }],
+      ]),
+    );
+
+    const costs = await priceProposals({
+      proposals: [
+        { id: 'ours', proposalData: { collaborationDocId: 'doc-ours' } },
+        { id: 'tiptap', proposalData: { collaborationDocId: 'doc-tiptap' } },
+      ],
+      formSchema,
+      voterCostField: 'cost',
+      unit: DOTS,
+      unreadable: 'null',
+    });
+
+    expect(flush).toHaveBeenCalledExactlyOnceWith(['doc-ours']);
+    expect(getDocuments).toHaveBeenCalledExactlyOnceWith(
+      [
+        {
+          id: 'tiptap',
+          proposalData: { collaborationDocId: 'doc-tiptap' },
+          formSchema,
+        },
+      ],
+      { onFetchError: 'unavailable' },
+    );
+    expect([...costs]).toEqual([
+      ['ours', null],
+      ['tiptap', 7],
     ]);
   });
 

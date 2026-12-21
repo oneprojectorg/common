@@ -3,6 +3,7 @@ export {
   LocalCollaborativeDocProvider,
   useCollaborativeDoc,
   useOptionalCollaborativeDoc,
+  useTiptapCollabProvider,
 } from './CollaborativeDocContext';
 export {
   CollaborativeEditor,

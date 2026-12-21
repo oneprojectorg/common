@@ -3,7 +3,9 @@
  *
  * - **Vitest**: seed per-doc responses via `mockCollab.setDocResponse()` or
  *   per-fragment responses via `mockCollab.setDocFragmentResponses()`.
- * - Unseeded docs throw `CollabDocumentNotFoundError`.
+ * - Every document is ours (Hocuspocus); unseeded docs throw
+ *   `CollabDocumentNotFoundError`. The TipTap Cloud path is not served here:
+ *   load the real `@op/collab` with a fake TipTap server for it.
  *
  * @example
  * import { mockCollab } from '@op/collab/testing';
@@ -20,24 +22,30 @@
 import { randomUUID } from 'node:crypto';
 import * as Y from 'yjs';
 
+import type { TipTapDocument, TipTapFragmentResponse } from '../src/client.js';
+import { CollabDocumentNotFoundError } from '../src/collabDocumentNotFoundError';
 import type {
   CreatedDocumentVersion,
   DocumentVersionFragments,
-  TipTapDocument,
-  TipTapFragmentResponse,
+  DocumentsFragments,
   createDocumentVersion as createRealDocumentVersion,
-} from '../src/client.js';
-import { CollabDocumentNotFoundError } from '../src/collabDocumentNotFoundError';
+} from '../src/documents.js';
 import { getFragmentsJson } from '../src/fragmentsJson';
 
 // Re-export so `import { X } from '@op/collab'` resolves when aliased here.
 export type {
-  CreatedDocumentVersion,
-  DocumentVersionFragments,
   TipTapDocument,
   TipTapFragmentResponse,
   TipTapClient,
+  TipTapVersion,
+  TipTapVersionCreateInput,
 } from '../src/client.js';
+export type {
+  CollabClient,
+  CreatedDocumentVersion,
+  DocumentVersionFragments,
+  DocumentsFragments,
+} from '../src/documents.js';
 export { CollabDocumentNotFoundError } from '../src/collabDocumentNotFoundError';
 
 // Pure, so the real copy runs against the mock's documents.
@@ -97,12 +105,6 @@ const versions = new Map<
   string,
   { docName: string; number: number; content: SeededContent }
 >();
-
-// Matched by content: a test cannot know the new document's name.
-const createDocumentErrors: Array<{
-  matches: (fragments: TipTapFragmentResponse) => boolean;
-  error: Error;
-}> = [];
 
 // Every name passed to `flushDocuments`, in call order.
 const flushedDocuments: string[] = [];
@@ -173,14 +175,6 @@ export const mockCollab = {
     docResponses.set(docId, () => Promise.reject(error));
   },
 
-  /** Makes `createDocument` throw `error` for documents that `matches`. */
-  setCreateDocumentError: (
-    matches: (fragments: TipTapFragmentResponse) => boolean,
-    error: Error,
-  ) => {
-    createDocumentErrors.push({ matches, error });
-  },
-
   /** Every name passed to `flushDocuments`, in call order. */
   flushedDocuments,
 };
@@ -238,8 +232,8 @@ function setVersion({
 // Mock client
 // ---------------------------------------------------------------------------
 
-/** Mock createTipTapClient, serving the seeded documents. */
-export function createTipTapClient() {
+/** Mock createCollabClient, serving the seeded documents. */
+export function createCollabClient() {
   return {
     getDocumentFragments: (
       docName: string,
@@ -247,11 +241,14 @@ export function createTipTapClient() {
     ): Promise<TipTapFragmentResponse> =>
       resolveFragments({ docName, fragmentNames }),
 
-    /** Live seeds only; an unseeded document or one seeded with an error is absent. */
+    /**
+     * Live seeds only; an unseeded document or one seeded with an error is
+     * absent. No document is a TipTap document here.
+     */
     getDocumentsFragments: async (
       docNames: string[],
       fragmentNames: string[],
-    ): Promise<Map<string, TipTapFragmentResponse>> => {
+    ): Promise<DocumentsFragments> => {
       const entries = await Promise.all(
         docNames.map(async (docName) => {
           try {
@@ -263,7 +260,7 @@ export function createTipTapClient() {
           }
         }),
       );
-      return new Map(entries.flat());
+      return { documents: new Map(entries.flat()), tipTapDocumentNames: [] };
     },
 
     /** The seeded saved versions that exist, keyed by version id. */
@@ -320,13 +317,6 @@ export function createTipTapClient() {
       update: Uint8Array,
     ): Promise<'created' | 'exists'> => {
       const fragments = getFragmentsJson(update);
-      const failure = createDocumentErrors.find(({ matches }) =>
-        matches(fragments),
-      );
-      if (failure) {
-        throw failure.error;
-      }
-
       if (docResponses.has(docName) || docFragmentJsonResponses.has(docName)) {
         return 'exists';
       }
@@ -337,8 +327,35 @@ export function createTipTapClient() {
   };
 }
 
-export function getTipTapClient() {
-  return createTipTapClient();
+export function getCollabClient() {
+  return createCollabClient();
+}
+
+/** Every document is ours in the mock. */
+export async function getOwnedDocumentNames(
+  docNames: string[],
+): Promise<Set<string>> {
+  return new Set(docNames);
+}
+
+const TIPTAP_PATH_NOT_MOCKED =
+  'The @op/collab mock serves every document as ours; load the real @op/collab with a fake TipTap server to test the TipTap path';
+
+/** The TipTap Cloud path is not mocked: see `TIPTAP_PATH_NOT_MOCKED`. */
+export function getTipTapClient(): never {
+  throw new Error(TIPTAP_PATH_NOT_MOCKED);
+}
+
+export function createTipTapClient(): never {
+  throw new Error(TIPTAP_PATH_NOT_MOCKED);
+}
+
+export async function getCachedDocumentFragments(): Promise<never> {
+  throw new Error(TIPTAP_PATH_NOT_MOCKED);
+}
+
+export async function invalidateCachedDocumentFragments(): Promise<never> {
+  throw new Error(TIPTAP_PATH_NOT_MOCKED);
 }
 
 /** Saves the document's live seed as a new version; null when it is not seeded. */

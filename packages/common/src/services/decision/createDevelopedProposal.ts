@@ -11,14 +11,10 @@ import { assertDevelopUnlocked } from './developLock';
 import {
   type DevelopedEntryPrefill,
   getDevelopedEntryPrefill,
-  seedDevelopedEntryDocument,
 } from './developedEntryPrefill';
 import { insertProposalDraft } from './insertProposalDraft';
 import { getPhases } from './instancePhases';
-import {
-  type ProposalDataInput,
-  parseProposalData,
-} from './proposalDataSchema';
+import type { ProposalDataInput } from './proposalDataSchema';
 import { resolveProposalDraftInputs } from './proposalDraftInputs';
 
 export interface CreateDevelopedProposalInput {
@@ -100,6 +96,8 @@ export const createDevelopedProposal = async ({
       proposalData,
       attachmentIds: data.attachmentIds,
       ...draftInputs,
+      // Written with the row, before any editor can load the document.
+      documentUpdate: prefill?.documentUpdate ?? null,
     });
 
     await tx.insert(proposalRelationships).values(
@@ -114,18 +112,11 @@ export const createDevelopedProposal = async ({
     return proposal;
   });
 
-  await Promise.all([
-    // The author's cached `user` entry predates this membership.
-    invalidateProfileUserAccessCache({
-      authUserId,
-      profileId: createdProposal.profileId,
-    }),
-    seedDevelopedEntryDocument({
-      collaborationDocId: parseProposalData(createdProposal.proposalData)
-        .collaborationDocId,
-      documentUpdate: prefill?.documentUpdate ?? null,
-    }),
-  ]);
+  // The author's cached `user` entry predates this membership.
+  await invalidateProfileUserAccessCache({
+    authUserId,
+    profileId: createdProposal.profileId,
+  });
 
   return createdProposal;
 };

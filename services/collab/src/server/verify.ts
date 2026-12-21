@@ -8,7 +8,7 @@ import {
   getCollabTokenSecret,
 } from './claims';
 
-/** Verify a token from `generateCollabToken` and check it grants `documentName`. */
+/** Verify a token from `generateHocuspocusToken` and check it grants `documentName`. */
 export function verifyCollabToken(
   token: string,
   documentName: string,

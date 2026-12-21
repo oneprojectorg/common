@@ -8,12 +8,16 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { createDocumentVersion, createTipTapClient } from './client';
 import { CollabDocumentNotFoundError } from './collabDocumentNotFoundError';
+import {
+  createCollabClient,
+  createDocumentVersion,
+  getOwnedDocumentNames,
+} from './documents';
 
 vi.mock('server-only', () => ({}));
 
-const client = createTipTapClient();
+const client = createCollabClient();
 
 const TITLE = {
   type: 'doc',
@@ -23,7 +27,7 @@ const TITLE = {
 };
 const EMPTY = { type: 'doc', content: [] };
 
-describe('createTipTapClient', () => {
+describe('createCollabClient', () => {
   it('reads the requested fragments of a document and gives an empty doc for one it does not hold', async () => {
     const name = await insertDocument({ title: 'Garden plan' });
 
@@ -52,16 +56,18 @@ describe('createTipTapClient', () => {
     );
   });
 
-  it('reads many documents in one call and leaves out those without a row', async () => {
+  it('reads many documents in one call and names those without a row as TipTap documents', async () => {
     const first = await insertDocument({ title: 'Garden plan' });
     const second = await insertDocument({ title: 'River walk' });
     const missing = `proposal-${randomUUID()}`;
 
-    const documents = await client.getDocumentsFragments(
-      [first, missing, second],
-      ['title', 'summary'],
-    );
+    const { documents, tipTapDocumentNames } =
+      await client.getDocumentsFragments(
+        [first, missing, second, missing],
+        ['title', 'summary'],
+      );
 
+    expect(tipTapDocumentNames).toEqual([missing]);
     expect(documents).toEqual(
       new Map([
         [first, { title: TITLE, summary: EMPTY }],
@@ -82,6 +88,16 @@ describe('createTipTapClient', () => {
         ],
       ]),
     );
+  });
+
+  it('names the documents that have a row as ours', async () => {
+    const ours = await insertDocument({ title: 'Garden plan' });
+    const tipTap = `proposal-${randomUUID()}`;
+
+    await expect(getOwnedDocumentNames([ours, tipTap, ours])).resolves.toEqual(
+      new Set([ours]),
+    );
+    await expect(getOwnedDocumentNames([])).resolves.toEqual(new Set());
   });
 
   it('reads the stored Yjs state, or null for a document without a row', async () => {

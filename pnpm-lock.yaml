@@ -531,8 +531,8 @@ importers:
   apps/app:
     dependencies:
       '@hocuspocus/provider':
-        specifier: ^4.11.0
-        version: 4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+        specifier: ^3.4.4
+        version: 3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@hocuspocus/transformer':
         specifier: ^3.4.3
         version: 3.4.3(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
@@ -616,10 +616,10 @@ importers:
         version: 1.6.2(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
       '@tiptap-pro/extension-snapshot':
         specifier: ^3.6.1
-        version: 3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@hocuspocus/transformer@3.4.3(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap-pro/provider@3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33))(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(yjs@13.6.33)
+        version: 3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@hocuspocus/transformer@3.4.3(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap-pro/provider@3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33))(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(yjs@13.6.33)
       '@tiptap-pro/provider':
         specifier: ^3.6.1
-        version: 3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33)
+        version: 3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33)
       '@tiptap/core':
         specifier: 'catalog:'
         version: 3.35.0(@tiptap/pm@3.35.0)
@@ -695,6 +695,9 @@ importers:
       he:
         specifier: ^1.2.0
         version: 1.2.0
+      hocuspocus-provider-v4:
+        specifier: npm:@hocuspocus/provider@^4.11.0
+        version: '@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)'
       js.foresight:
         specifier: ^4.2.0
         version: 4.2.0
@@ -1500,12 +1503,18 @@ importers:
 
   services/collab:
     dependencies:
+      '@op/cache':
+        specifier: workspace:*
+        version: link:../cache
       '@op/db':
         specifier: workspace:*
         version: link:../db
       jsonwebtoken:
         specifier: ^9.0.2
         version: 9.0.3
+      ky:
+        specifier: ^1.8.1
+        version: 1.14.3
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
@@ -1681,6 +1690,9 @@ importers:
       '@op/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-beta.11-05230d9(@opentelemetry/api@1.9.0)(@types/mssql@9.1.9(supports-color@8.1.1))(@types/pg@8.11.11)(mssql@11.0.1(supports-color@8.1.1))(pg@8.16.0)(postgres@3.4.5)
       yjs:
         specifier: 'catalog:'
         version: 13.6.33
@@ -3021,12 +3033,21 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
+  '@hocuspocus/common@3.4.4':
+    resolution: {integrity: sha512-RykIJ0tsHHMP4Xk+4UCbc7SO5LgGxGUSTdbh6anJEsaALAyqinf1Nn5HYuMjLPolAmsar1v++m9zufR09NLpXA==}
+
   '@hocuspocus/common@4.11.0':
     resolution: {integrity: sha512-4EsNF/YR3LUgkKMM1EmLxnfg6HfOB7FFornYAQ2Yk6VYUiUSs5/+ee17eW2qfvaTN6nEbITDqJTlE8OThdjRiQ==}
 
   '@hocuspocus/extension-database@4.11.0':
     resolution: {integrity: sha512-mSqpJu3R1h/YGmnM67zCbEyrvfX7vf1aEqzdodc6xjrutsNxEbczz78wuAZgJ/EUxvLXuK0CFnHKp2qFdr5WNw==}
     peerDependencies:
+      yjs: ^13.6.8
+
+  '@hocuspocus/provider@3.4.4':
+    resolution: {integrity: sha512-KbsMAfdYcIJD8eMU/5QnpXcSOvIWAcCNI33FSRSaKCIpYBFtAwkYIwWnZJmPZ8a1BMAtqQc+uvy9+UQf7GHnGQ==}
+    peerDependencies:
+      y-protocols: ^1.0.6
       yjs: ^13.6.8
 
   '@hocuspocus/provider@4.11.0':
@@ -7939,6 +7960,10 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
+  ky@1.14.3:
+    resolution: {integrity: sha512-9zy9lkjac+TR1c2tG+mkNSVlyOpInnWdSMiue4F+kq8TwJSgv6o8jhLRg8Ho6SnZ9wOYUq/yozts9qQCfk7bIw==}
+    engines: {node: '>=18'}
+
   leac@0.7.0:
     resolution: {integrity: sha512-qMrZeyEekgdRQ9o6a4NAB2EQZrv827GJdn1vnapwSJ90hWRB4TzUSunvacPkxQ2TnNqHNI1/zSt0hlo0crG8Jw==}
 
@@ -11024,6 +11049,10 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.2
 
+  '@hocuspocus/common@3.4.4':
+    dependencies:
+      lib0: 0.2.121
+
   '@hocuspocus/common@4.11.0':
     dependencies:
       lib0: 0.2.121
@@ -11035,6 +11064,18 @@ snapshots:
     transitivePeerDependencies:
       - srvx
       - y-protocols
+
+  '@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
+    dependencies:
+      '@hocuspocus/common': 3.4.4
+      '@lifeomic/attempt': 3.1.0
+      lib0: 0.2.121
+      ws: 8.23.0
+      y-protocols: 1.0.7(yjs@13.6.33)
+      yjs: 13.6.33
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   '@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)':
     dependencies:
@@ -13470,18 +13511,18 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.1
 
-  '@tiptap-pro/extension-snapshot@3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@hocuspocus/transformer@3.4.3(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap-pro/provider@3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33))(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(yjs@13.6.33)':
+  '@tiptap-pro/extension-snapshot@3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@hocuspocus/transformer@3.4.3(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33))(@tiptap-pro/provider@3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33))(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(yjs@13.6.33)':
     dependencies:
-      '@hocuspocus/provider': 4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      '@hocuspocus/provider': 3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@hocuspocus/transformer': 3.4.3(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(y-prosemirror@1.3.7(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(yjs@13.6.33)
-      '@tiptap-pro/provider': 3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33)
+      '@tiptap-pro/provider': 3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33)
       '@tiptap/core': 3.35.0(@tiptap/pm@3.35.0)
       '@tiptap/pm': 3.35.0
       yjs: 13.6.33
 
-  '@tiptap-pro/provider@3.6.1(@hocuspocus/provider@4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33)':
+  '@tiptap-pro/provider@3.6.1(@hocuspocus/provider@3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(lib0@0.2.121)(yjs@13.6.33)':
     dependencies:
-      '@hocuspocus/provider': 4.11.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      '@hocuspocus/provider': 3.4.4(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       lib0: 0.2.121
       yjs: 13.6.33
 
@@ -15792,6 +15833,8 @@ snapshots:
   kleur@3.0.3: {}
 
   kleur@4.1.5: {}
+
+  ky@1.14.3: {}
 
   leac@0.7.0: {}
 

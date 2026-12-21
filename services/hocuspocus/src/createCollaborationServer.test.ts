@@ -1,7 +1,13 @@
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Server } from '@hocuspocus/server';
-import { getFragmentsJson } from '@op/collab/fragments';
-import { generateCollabToken, generateInternalToken } from '@op/collab/server';
+import {
+  createEmptyDocumentUpdate,
+  getFragmentsJson,
+} from '@op/collab/fragments';
+import {
+  generateHocuspocusToken,
+  generateInternalToken,
+} from '@op/collab/server/hocuspocus';
 import { collaborationDocuments } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
 import { randomUUID } from 'node:crypto';
@@ -41,12 +47,7 @@ const EXPECTED_FRAGMENTS = {
 
 describe('createCollaborationServer', () => {
   it('syncs an edit between clients, stores it in Postgres and loads it after a restart', async () => {
-    const documentName = `proposal-${randomUUID()}`;
-    onTestFinished(async () => {
-      await db
-        .delete(collaborationDocuments)
-        .where(eq(collaborationDocuments.name, documentName));
-    });
+    const documentName = await insertEmptyDocument();
 
     const firstServer = await startServer();
     const writer = connect({ server: firstServer, documentName });
@@ -83,7 +84,7 @@ describe('createCollaborationServer', () => {
     const documentName = `proposal-${randomUUID()}`;
 
     const tokens = [
-      generateCollabToken({
+      generateHocuspocusToken({
         userId: randomUUID(),
         documentName: `proposal-${randomUUID()}`,
       }),
@@ -111,16 +112,36 @@ describe('createCollaborationServer', () => {
     });
     expect(stored).toBeUndefined();
   });
+
+  it('refuses to load a document that has no row and never creates one', async () => {
+    const server = await startServer();
+    onTestFinished(() => server.destroy());
+    const documentName = `proposal-${randomUUID()}`;
+
+    let isRefused = false;
+    const provider = connect({
+      server,
+      documentName,
+      onAuthenticationFailed: () => {
+        isRefused = true;
+      },
+    });
+    onTestFinished(() => provider.destroy());
+
+    // The token is valid; the load fails, and the server denies the document.
+    await expect.poll(() => isRefused).toBe(true);
+    expect(provider.isSynced).toBe(false);
+    expect(server.hocuspocus.documents.has(documentName)).toBe(false);
+    const stored = await db.query.collaborationDocuments.findFirst({
+      where: { name: documentName },
+    });
+    expect(stored).toBeUndefined();
+  });
 });
 
 describe('POST /internal/flush', () => {
   it('stores an edited document at once instead of after the debounce', async () => {
-    const documentName = `proposal-${randomUUID()}`;
-    onTestFinished(async () => {
-      await db
-        .delete(collaborationDocuments)
-        .where(eq(collaborationDocuments.name, documentName));
-    });
+    const documentName = await insertEmptyDocument();
     const server = await startServer();
     onTestFinished(() => server.destroy());
     const writer = connect({ server, documentName });
@@ -134,7 +155,7 @@ describe('POST /internal/flush', () => {
         return loaded && getFragmentsJson(Y.encodeStateAsUpdate(loaded));
       })
       .toEqual(EXPECTED_FRAGMENTS);
-    expect(await getStoredFragments(documentName)).toBeUndefined();
+    expect(await getStoredFragments(documentName)).toEqual({});
 
     const response = await flush({ server, body: { names: [documentName] } });
 
@@ -161,7 +182,7 @@ describe('POST /internal/flush', () => {
     const documentName = `proposal-${randomUUID()}`;
     const authorizations = [
       null,
-      `Bearer ${generateCollabToken({ userId: randomUUID(), documentName })}`,
+      `Bearer ${generateHocuspocusToken({ userId: randomUUID(), documentName })}`,
       'Bearer not-a-token',
       generateInternalToken(),
     ];
@@ -196,7 +217,7 @@ async function startServer(): Promise<Server> {
 function connect({
   server,
   documentName,
-  token = generateCollabToken({ userId: randomUUID(), documentName }),
+  token = generateHocuspocusToken({ userId: randomUUID(), documentName }),
   onAuthenticationFailed,
 }: {
   server: Server;
@@ -211,6 +232,23 @@ function connect({
     token,
     ...(onAuthenticationFailed && { onAuthenticationFailed }),
   });
+}
+
+/** A new proposal's document as the app creates it: a row with an empty doc. */
+async function insertEmptyDocument(): Promise<string> {
+  const documentName = `proposal-${randomUUID()}`;
+  const state = createEmptyDocumentUpdate();
+  await db.insert(collaborationDocuments).values({
+    name: documentName,
+    state,
+    fragmentsJson: getFragmentsJson(state),
+  });
+  onTestFinished(async () => {
+    await db
+      .delete(collaborationDocuments)
+      .where(eq(collaborationDocuments.name, documentName));
+  });
+  return documentName;
 }
 
 function writeFragments(document: Y.Doc) {

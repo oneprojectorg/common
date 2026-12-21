@@ -1,5 +1,5 @@
 import { encodeFragments } from '@op/collab';
-import { createTipTapClient } from '@op/collab/testing';
+import { createCollabClient } from '@op/collab/testing';
 import { describe, expect, it } from 'vitest';
 
 import { assembleProposalData } from './assembleProposalData';
@@ -23,7 +23,7 @@ describe('assembleProposalData', () => {
     }
 
     // The mock stores the update as the JSON that TipTap Cloud returns.
-    const client = createTipTapClient();
+    const client = createCollabClient();
     await client.createDocument('written-budget-doc', update);
     const fragments = await client.getDocumentFragments('written-budget-doc', [
       'budget',

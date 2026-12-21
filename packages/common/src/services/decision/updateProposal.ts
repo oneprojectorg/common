@@ -1,3 +1,4 @@
+import { invalidateCachedDocumentFragments } from '@op/collab';
 import { and, db, eq, isNull } from '@op/db/client';
 import {
   CollaborationDocumentVersionKind,
@@ -9,7 +10,9 @@ import {
   proposalReviewRequests,
   proposals,
 } from '@op/db/schema';
+import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
+import { waitUntil } from '@vercel/functions';
 import { checkPermission, permission } from 'access-zones';
 
 import {
@@ -21,8 +24,14 @@ import {
 import { getProfileAccessRoles } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { withBoundaryCategoryLabel } from './boundaryCategory';
-import { createProposalVersion } from './createProposalVersion';
+import {
+  type ProposalVersionData,
+  createProposalVersion,
+} from './createProposalVersion';
+import { createTipTapProposalVersion } from './createTipTapProposalVersion';
 import { flushProposalDocument } from './flushProposalDocument';
+import { getCollaborationBackend } from './getCollaborationBackend';
+import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { getPhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
 import type {
@@ -36,6 +45,7 @@ import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 import { type PhaseInstanceData, isLastPhase } from './schemas/instanceData';
 import { setProposalCategories } from './setProposalCategories';
 import { syncProposalProfileLocation } from './syncProposalProfileLocation';
+import type { FormJsonSchema } from './types';
 import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
 import { validateProposalAgainstTemplate } from './validateProposalAgainstTemplate';
 
@@ -139,16 +149,26 @@ export const updateProposal = async ({
     }
   }
 
-  // An edit of a submitted proposal saves its document as a new version.
+  // An edit of a submitted proposal saves its document as a new version:
+  // ours inside the transaction, a TipTap one before it.
   let versionedDocId: string | null = null;
+  let tipTapVersionData: ProposalVersionData | null = null;
   if (data.checkpointVersion && !isDraft) {
-    versionedDocId =
-      parseProposalData(existingProposal.proposalData).collaborationDocId ??
-      null;
-    if (!versionedDocId) {
+    const parsed = parseProposalData(existingProposal.proposalData);
+    const collaborationDocId = parsed.collaborationDocId;
+    if (!collaborationDocId) {
       throw new ValidationError('Proposal is missing a collaboration document');
     }
-    await flushProposalDocument(versionedDocId);
+    if ((await getCollaborationBackend(collaborationDocId)) === 'hocuspocus') {
+      versionedDocId = collaborationDocId;
+      await flushProposalDocument(collaborationDocId);
+    } else {
+      tipTapVersionData = await createCheckpointVersion({
+        collaborationDocId,
+        previousVersionId: parsed.collaborationDocVersionId,
+        formSchema,
+      });
+    }
   }
 
   const {
@@ -166,7 +186,7 @@ export const updateProposal = async ({
           createdByProfileId: dbUser.profileId,
           formSchema,
         })
-      : null;
+      : tipTapVersionData;
 
     // Resolve the full category set (manual selections plus the location's
     // council district) once, so it persists to BOTH proposalData.category (the
@@ -270,6 +290,25 @@ export const updateProposal = async ({
     return proposal;
   });
 
+  // When a checkpoint mints a new TipTap version, evict the prior version's
+  // cached fragments. Best-effort and non-blocking.
+  if (tipTapVersionData !== null) {
+    const priorData = parseProposalData(existingProposal.proposalData);
+    const priorVersionId = priorData.collaborationDocVersionId;
+    if (typeof priorVersionId === 'number' && priorData.collaborationDocId) {
+      const fragmentNames = formSchema
+        ? getProposalFragmentNames(formSchema)
+        : ['default'];
+      waitUntil(
+        invalidateCachedDocumentFragments({
+          docId: priorData.collaborationDocId,
+          versionId: priorVersionId,
+          fragmentNames,
+        }),
+      );
+    }
+  }
+
   return updatedProposal;
 };
 
@@ -368,6 +407,37 @@ async function hasOpenRevisionRequest(proposalId: string): Promise<boolean> {
     .limit(1);
 
   return openRequest !== undefined;
+}
+
+async function createCheckpointVersion({
+  collaborationDocId,
+  previousVersionId,
+  formSchema,
+}: {
+  collaborationDocId: string;
+  previousVersionId: number | string | undefined;
+  formSchema: FormJsonSchema | null;
+}): Promise<ProposalVersionData | null> {
+  const latestVersion = await createTipTapProposalVersion({
+    collaborationDocId,
+    input: { name: 'Updated' },
+    formSchema,
+  }).catch((error: unknown) => {
+    logger.error('[updateProposal] Failed to create TipTap version', {
+      collaborationDocId,
+      error,
+    });
+    return null;
+  });
+
+  if (
+    latestVersion != null &&
+    latestVersion.collaborationDocVersionId !== previousVersionId
+  ) {
+    return latestVersion;
+  }
+
+  return null;
 }
 
 function withoutVersionKeys(

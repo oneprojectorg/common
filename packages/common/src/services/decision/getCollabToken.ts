@@ -1,20 +1,29 @@
 import { generateCollabToken } from '@op/collab/server';
+import { generateHocuspocusToken } from '@op/collab/server/hocuspocus';
 import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 
 import { NotFoundError, ValidationError } from '../../utils';
+import {
+  type CollaborationBackend,
+  getCollaborationBackend,
+} from './getCollaborationBackend';
 import { getPhases } from './instancePhases';
 import { parseProposalData } from './proposalDataSchema';
 import { assertProposalUpdateAccess } from './updateProposal';
 
-/** Mint a Tiptap token for one proposal's document, under the `updateProposal` gate. */
+/**
+ * Mint a token for one proposal's document, under the `updateProposal` gate:
+ * a Hocuspocus token for our document, a Tiptap Cloud token for one without a
+ * `collaboration_documents` row.
+ */
 export const getCollabToken = async ({
   proposalProfileId,
   user,
 }: {
   proposalProfileId: string;
   user: User;
-}): Promise<{ token: string }> => {
+}): Promise<{ token: string; backend: CollaborationBackend }> => {
   const proposal = await db.query.proposals.findFirst({
     where: { profileId: proposalProfileId },
     columns: {
@@ -57,10 +66,14 @@ export const getCollabToken = async ({
     );
   }
 
+  const backend = await getCollaborationBackend(collaborationDocId);
+  const tokenInput = { userId: user.id, documentName: collaborationDocId };
+
   return {
-    token: generateCollabToken({
-      userId: user.id,
-      documentName: collaborationDocId,
-    }),
+    token:
+      backend === 'hocuspocus'
+        ? generateHocuspocusToken(tokenInput)
+        : generateCollabToken(tokenInput),
+    backend,
   };
 };

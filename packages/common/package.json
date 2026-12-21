@@ -25,6 +25,7 @@
     "./testing/mocks/posthog": "./testing/mocks/posthog.ts",
     "./testing/mocks/collab": "./testing/mocks/collab.ts",
     "./testing/mocks/registerCollab": "./testing/mocks/registerCollab.ts",
+    "./testing/mocks/tiptapCloud": "./testing/mocks/tiptapCloud.ts",
     "./src/*": "./src/*"
   },
   "main": "src/index.ts",

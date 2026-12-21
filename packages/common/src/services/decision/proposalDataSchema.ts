@@ -82,8 +82,8 @@ export type BudgetInput = z.input<typeof budgetValueSchema>;
 
 /**
  * The version the proposal points at: a uuid is a
- * `collaboration_document_versions` id; a number is an old TipTap version,
- * which readers treat as no version (they read the live document).
+ * `collaboration_document_versions` id (our document); a number is a TipTap
+ * Cloud version of a document without a `collaboration_documents` row.
  */
 const collaborationDocVersionIdSchema = z.union([z.number().int(), z.uuid()]);
 

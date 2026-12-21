@@ -2,9 +2,12 @@ import {
   type DocumentVersionFragments,
   type TipTapDocument,
   type TipTapFragmentResponse,
+  getCachedDocumentFragments,
+  getCollabClient,
   getTipTapClient,
 } from '@op/collab';
 import { logger } from '@op/logging';
+import pMap from 'p-map';
 
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { parseProposalData } from './proposalDataSchema';
@@ -49,8 +52,9 @@ export interface GetProposalDocumentsContentOptions {
  * Fetch document contents for proposals, handling both collaboration docs
  * and legacy HTML descriptions.
  *
- * - Proposals with `collaborationDocId`: read from the stored collaboration
- *   documents in one query
+ * - Proposals with `collaborationDocId`: documents with a
+ *   `collaboration_documents` row are read in one query; those without one
+ *   are fetched from TipTap with controlled concurrency
  * - Proposals with `description`: returned as HTML content (no network call)
  * - Proposals with neither: not included in the returned map
  *
@@ -61,7 +65,7 @@ export async function getProposalDocumentsContent(
     id: string;
     proposalData: unknown;
     formSchema?: FormJsonSchema | null;
-    /** A uuid reads that saved version; a number (old TipTap version) reads live. */
+    /** A uuid reads our saved version; a number reads that TipTap version. */
     collaborationDocVersionId?: number | string;
   }>,
   options: GetProposalDocumentsContentOptions = {},
@@ -72,7 +76,8 @@ export async function getProposalDocumentsContent(
   const requests: Array<{
     id: string;
     collaborationDocId: string;
-    versionId?: string;
+    collaborationDocVersionId?: number | string;
+    formSchema?: FormJsonSchema | null;
     fragmentNames: string[];
   }> = [];
 
@@ -83,9 +88,8 @@ export async function getProposalDocumentsContent(
       requests.push({
         id: proposal.id,
         collaborationDocId: parsed.collaborationDocId,
-        ...(typeof proposal.collaborationDocVersionId === 'string' && {
-          versionId: proposal.collaborationDocVersionId,
-        }),
+        collaborationDocVersionId: proposal.collaborationDocVersionId,
+        formSchema: proposal.formSchema,
         fragmentNames: proposal.formSchema
           ? getProposalFragmentNames(proposal.formSchema)
           : ['default'],
@@ -100,16 +104,18 @@ export async function getProposalDocumentsContent(
 
   if (requests.length > 0) {
     // A database error rejects the whole call.
-    const client = getTipTapClient();
+    const client = getCollabClient();
     const allFragmentNames = [
       ...new Set(requests.flatMap((request) => request.fragmentNames)),
     ];
-    const [documents, versions] = await Promise.all([
+    // A uuid is our version, so its document is ours. Any other request
+    // reads the live row, whose absence makes it a TipTap document.
+    const [{ documents, tipTapDocumentNames }, versions] = await Promise.all([
       client.getDocumentsFragments(
         [
           ...new Set(
             requests
-              .filter((request) => !request.versionId)
+              .filter((request) => !isOurVersionId(request))
               .map((request) => request.collaborationDocId),
           ),
         ],
@@ -119,23 +125,31 @@ export async function getProposalDocumentsContent(
         [
           ...new Set(
             requests.flatMap((request) =>
-              request.versionId ? [request.versionId] : [],
+              isOurVersionId(request)
+                ? [request.collaborationDocVersionId]
+                : [],
             ),
           ),
         ],
         allFragmentNames,
       ),
     ]);
+    const tipTapNames = new Set(tipTapDocumentNames);
 
     const missingDocIds: string[] = [];
-    for (const {
-      id,
-      collaborationDocId,
-      versionId,
-      fragmentNames,
-    } of requests) {
-      const documentFragments = versionId
-        ? getVersionFragments({ versions, versionId, collaborationDocId })
+    for (const request of requests) {
+      const { id, collaborationDocId, fragmentNames } = request;
+      if (!isOurVersionId(request) && tipTapNames.has(collaborationDocId)) {
+        continue;
+      }
+      // A number on our document is a TipTap version from before the
+      // document moved to us: read the live document.
+      const documentFragments = isOurVersionId(request)
+        ? getVersionFragments({
+            versions,
+            versionId: request.collaborationDocVersionId,
+            collaborationDocId,
+          })
         : documents.get(collaborationDocId);
 
       if (!documentFragments) {
@@ -166,6 +180,27 @@ export async function getProposalDocumentsContent(
         collaborationDocIds: missingDocIds.slice(0, MAX_LOGGED_DOC_IDS),
       });
     }
+
+    const proposalsWithCollabDoc = requests.flatMap((request) =>
+      !isOurVersionId(request) && tipTapNames.has(request.collaborationDocId)
+        ? [
+            {
+              id: request.id,
+              collaborationDocId: request.collaborationDocId,
+              formSchema: request.formSchema,
+              collaborationDocVersionId:
+                typeof request.collaborationDocVersionId === 'number'
+                  ? request.collaborationDocVersionId
+                  : undefined,
+            },
+          ]
+        : [],
+    );
+    await setTipTapDocumentsContent({
+      proposalsWithCollabDoc,
+      documentContentMap,
+      onFetchError,
+    });
   }
 
   return documentContentMap;
@@ -185,4 +220,74 @@ function getVersionFragments({
   return version?.documentName === collaborationDocId
     ? version.fragments
     : undefined;
+}
+
+function isOurVersionId<
+  T extends { collaborationDocVersionId?: number | string },
+>(request: T): request is T & { collaborationDocVersionId: string } {
+  return typeof request.collaborationDocVersionId === 'string';
+}
+
+/** Documents without a row: fetched from TipTap Cloud, as before the move. */
+async function setTipTapDocumentsContent({
+  proposalsWithCollabDoc,
+  documentContentMap,
+  onFetchError,
+}: {
+  proposalsWithCollabDoc: Array<{
+    id: string;
+    collaborationDocId: string;
+    formSchema?: FormJsonSchema | null;
+    collaborationDocVersionId?: number;
+  }>;
+  documentContentMap: Map<string, ProposalDocumentContent>;
+  onFetchError: 'omit' | 'unavailable';
+}): Promise<void> {
+  // Fetch TipTap documents with controlled concurrency
+  if (proposalsWithCollabDoc.length > 0) {
+    const client = getTipTapClient();
+
+    const results = await pMap(
+      proposalsWithCollabDoc,
+      async ({
+        id,
+        collaborationDocId,
+        formSchema,
+        collaborationDocVersionId,
+      }) => {
+        const fragmentNames = formSchema
+          ? getProposalFragmentNames(formSchema)
+          : ['default'];
+
+        try {
+          const fragments = await getCachedDocumentFragments({
+            client,
+            docId: collaborationDocId,
+            versionId: collaborationDocVersionId,
+            fragmentNames,
+          });
+
+          return { id, fragments, failed: false as const };
+        } catch (error) {
+          logger.error('Failed to fetch TipTap document', {
+            collaborationDocId,
+            error,
+          });
+          return { id, fragments: undefined, failed: true as const };
+        }
+      },
+      { concurrency: 10 },
+    );
+
+    for (const { id, fragments, failed } of results) {
+      if (fragments) {
+        documentContentMap.set(id, { type: 'json', fragments });
+      } else if (failed && onFetchError === 'unavailable') {
+        // Distinguish "couldn't fetch" from "no document": list reads omit
+        // the entry, but the viewer needs the sentinel to drive its poll +
+        // bounded "content not found" fallback.
+        documentContentMap.set(id, { type: 'unavailable' });
+      }
+    }
+  }
 }

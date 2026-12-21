@@ -1,9 +1,8 @@
 'use client';
 
-import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { useEffect, useState } from 'react';
 
-import type { CollabUser } from './useTiptapCollab';
+import type { CollabProvider, CollabUser } from './useTiptapCollab';
 
 export interface AwarenessUser extends CollabUser {
   clientId: number;
@@ -14,7 +13,7 @@ export interface AwarenessUser extends CollabUser {
  * Filters out the local user (your own clientId).
  */
 export function useAwarenessUsers(
-  provider: HocuspocusProvider | null,
+  provider: CollabProvider | null,
 ): AwarenessUser[] {
   const [users, setUsers] = useState<AwarenessUser[]>([]);
 

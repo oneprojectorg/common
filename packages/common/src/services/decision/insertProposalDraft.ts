@@ -1,6 +1,11 @@
+import {
+  createEmptyDocumentUpdate,
+  getFragmentsJson,
+} from '@op/collab/fragments';
 import type { TransactionType } from '@op/db/client';
 import {
   EntityType,
+  collaborationDocuments,
   ProposalStatus,
   Visibility,
   profileUserToAccessRoles,
@@ -39,6 +44,7 @@ export const insertProposalDraft = async ({
   adminRoleId,
   defaultHidden,
   formSchemaId,
+  documentUpdate,
 }: {
   tx: TransactionType;
   user: User;
@@ -53,6 +59,8 @@ export const insertProposalDraft = async ({
   defaultHidden: boolean;
   /** The form of the phase the draft is created in; null for the instance template. */
   formSchemaId: string | null;
+  /** The document's first content as a Yjs update. Omit for an empty document. */
+  documentUpdate?: Uint8Array | null;
 }) => {
   const authUserId = user.id;
 
@@ -118,6 +126,17 @@ export const insertProposalDraft = async ({
   if (!insertedProposal) {
     throw new CommonError('Failed to create proposal');
   }
+
+  // The row makes the document ours (Hocuspocus), not TipTap Cloud's.
+  const documentState = documentUpdate ?? createEmptyDocumentUpdate();
+  await tx
+    .insert(collaborationDocuments)
+    .values({
+      name: collaborationDocId,
+      state: documentState,
+      fragmentsJson: getFragmentsJson(documentState),
+    })
+    .onConflictDoNothing({ target: collaborationDocuments.name });
 
   // Project the proposal's location onto its profile via the shared
   // locations relation (no bespoke column on the proposal itself).

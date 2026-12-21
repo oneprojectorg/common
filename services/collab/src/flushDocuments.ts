@@ -1,4 +1,4 @@
-import { generateInternalToken } from './server/token';
+import { generateInternalToken } from './server/hocuspocusToken';
 
 const DEFAULT_HOCUSPOCUS_INTERNAL_URL = 'http://127.0.0.1:4400';
 const FLUSH_TIMEOUT_MILLISECONDS = 10_000;
