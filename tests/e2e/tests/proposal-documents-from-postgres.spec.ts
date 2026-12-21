@@ -179,7 +179,10 @@ test.describe('Proposal documents read from Postgres', () => {
     await page.goto(`/en/decisions/${slug}/proposal/${proposal.profileId}`, {
       waitUntil: 'domcontentloaded',
     });
-    await expect(page.getByText(details)).toBeVisible({ timeout: 30_000 });
+    // While a production page streams, React keeps a hidden copy of the content.
+    await expect(page.getByText(details).filter({ visible: true })).toBeVisible(
+      { timeout: 30_000 },
+    );
     await expect(page.getByText(laterEdit)).toHaveCount(0);
 
     await page.goto(`/en/decisions/${slug}/current`, {
@@ -247,7 +250,9 @@ test.describe('Proposal documents read from Postgres', () => {
     await page.goto(`/en/decisions/${slug}/reviews/${assignment.id}`, {
       waitUntil: 'domcontentloaded',
     });
-    await expect(page.getByText(summary)).toBeVisible({ timeout: 36_000 });
+    await expect(page.getByText(summary).filter({ visible: true })).toBeVisible(
+      { timeout: 36_000 },
+    );
     await expect(page.getByText(title).first()).toBeVisible();
     await expect(page.getByText(laterEdit)).toHaveCount(0);
   });
