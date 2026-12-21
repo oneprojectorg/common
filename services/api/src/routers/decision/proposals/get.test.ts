@@ -17,6 +17,7 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -692,8 +693,7 @@ describe.concurrent('getProposal', () => {
     expect(result.htmlContent).toBeUndefined();
   });
 
-  // phase 3 restores version reads
-  it('serves the live collaboration content for non-draft proposals', async ({
+  it('should fetch the saved collaboration version for non-draft proposals', async ({
     task,
     onTestFinished,
   }) => {
@@ -738,9 +738,10 @@ describe.concurrent('getProposal', () => {
     };
 
     mockCollab.setDocResponse(collaborationDocId, latestContent);
+    const versionId = randomUUID();
     mockCollab.setVersionedDocResponse(
       collaborationDocId,
-      2,
+      versionId,
       checkpointContent,
     );
 
@@ -750,7 +751,7 @@ describe.concurrent('getProposal', () => {
         status: ProposalStatus.SUBMITTED,
         proposalData: {
           ...(proposal.proposalData as Record<string, unknown>),
-          collaborationDocVersionId: 2,
+          collaborationDocVersionId: versionId,
         },
       })
       .where(eq(proposals.id, proposal.id));
@@ -763,13 +764,12 @@ describe.concurrent('getProposal', () => {
     expect(result.documentContent).toEqual({
       type: 'json',
       fragments: {
-        default: latestContent,
+        default: checkpointContent,
       },
     });
   });
 
-  // phase 3 restores version reads
-  it('serves the live system field fragments for submitted proposals', async ({
+  it('should serve versioned system field fragments for submitted proposals', async ({
     task,
     onTestFinished,
   }) => {
@@ -822,7 +822,7 @@ describe.concurrent('getProposal', () => {
       collaborationDocId: string;
     };
 
-    // Latest (live) fragments — served until version reads return
+    // Latest (live) fragments — should NOT be served for submitted proposals
     mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment('Latest Title'),
       budget: textFragment('{"amount":999,"currency":"USD"}'),
@@ -838,8 +838,9 @@ describe.concurrent('getProposal', () => {
       },
     });
 
-    // Pinned version fragments — ignored until version reads return
-    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, 2, {
+    // Pinned version fragments — should be served for submitted proposals
+    const versionId = randomUUID();
+    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, versionId, {
       title: textFragment('Pinned Title'),
       budget: textFragment('{"amount":500,"currency":"EUR"}'),
       category: textFragment('Pinned Category'),
@@ -861,7 +862,7 @@ describe.concurrent('getProposal', () => {
         status: ProposalStatus.SUBMITTED,
         proposalData: {
           ...(proposal.proposalData as Record<string, unknown>),
-          collaborationDocVersionId: 2,
+          collaborationDocVersionId: versionId,
         },
       })
       .where(eq(proposals.id, proposal.id));
@@ -871,17 +872,18 @@ describe.concurrent('getProposal', () => {
       profileId: proposal.profileId,
     });
 
+    // documentContent should contain the pinned version fragments
     const fragments = (
       result.documentContent as {
         type: 'json';
         fragments: Record<string, unknown>;
       }
     ).fragments;
-    expect(fragments.title).toEqual(textFragment('Latest Title'));
+    expect(fragments.title).toEqual(textFragment('Pinned Title'));
     expect(fragments.budget).toEqual(
-      textFragment('{"amount":999,"currency":"USD"}'),
+      textFragment('{"amount":500,"currency":"EUR"}'),
     );
-    expect(fragments.category).toEqual(textFragment('Latest Category'));
+    expect(fragments.category).toEqual(textFragment('Pinned Category'));
   });
 
   it('should fetch the latest collaboration content for draft proposals', async ({
@@ -929,9 +931,10 @@ describe.concurrent('getProposal', () => {
     };
 
     mockCollab.setDocResponse(collaborationDocId, latestContent);
+    const versionId = randomUUID();
     mockCollab.setVersionedDocResponse(
       collaborationDocId,
-      2,
+      versionId,
       checkpointContent,
     );
 
@@ -940,7 +943,7 @@ describe.concurrent('getProposal', () => {
       .set({
         proposalData: {
           ...(proposal.proposalData as Record<string, unknown>),
-          collaborationDocVersionId: 2,
+          collaborationDocVersionId: versionId,
         },
       })
       .where(eq(proposals.id, proposal.id));

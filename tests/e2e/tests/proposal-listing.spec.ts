@@ -16,8 +16,8 @@ import { transformFormDataToProcessSchema as cowopSchema } from '../../../apps/a
 import { expect, test } from '../fixtures/index.js';
 
 /**
- * The collab mock (@op/collab/testing) pre-seeds this doc ID with fixture
- * content (bold/italic text, list items, links, etc.). Any other ID 404s.
+ * The e2e global setup seeds these collaboration documents with fixture
+ * content (bold/italic text, list items, links, etc.).
  */
 const MOCK_DOC_ID = 'test-proposal-listing-doc';
 const ALT_MOCK_DOC_ID = 'test-proposal-listing-doc-alt';

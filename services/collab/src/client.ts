@@ -1,5 +1,9 @@
-import { db } from '@op/db/client';
-import { collaborationDocuments } from '@op/db/schema';
+import { type TransactionType, and, db, eq, inArray, sql } from '@op/db/client';
+import {
+  type CollaborationDocumentVersionKind,
+  collaborationDocumentVersions,
+  collaborationDocuments,
+} from '@op/db/schema';
 
 import { CollabDocumentNotFoundError } from './collabDocumentNotFoundError';
 import { getFragmentsJson } from './fragmentsJson';
@@ -13,6 +17,19 @@ export type TipTapDocument = {
 /** Requested fragments of one document, keyed by fragment name. */
 export type TipTapFragmentResponse = Record<string, TipTapDocument>;
 
+/** Requested fragments of one saved version and the document it belongs to. */
+export type DocumentVersionFragments = {
+  documentName: string;
+  fragments: TipTapFragmentResponse;
+};
+
+/** A saved version and the requested fragments of its copy. */
+export type CreatedDocumentVersion = {
+  id: string;
+  number: number;
+  fragments: TipTapFragmentResponse;
+};
+
 export type TipTapClient = ReturnType<typeof createTipTapClient>;
 
 export function getTipTapClient(): TipTapClient {
@@ -24,12 +41,11 @@ export function createTipTapClient() {
   return {
     /**
      * The requested fragments of the live document; a fragment it does not
-     * hold is an empty doc. `version` is ignored until saved versions exist.
+     * hold is an empty doc.
      */
     getDocumentFragments: async (
       docName: string,
       fragmentNames: string[],
-      _options?: { version?: number },
     ): Promise<TipTapFragmentResponse> => {
       const row = await db.query.collaborationDocuments.findFirst({
         where: { name: docName },
@@ -65,17 +81,66 @@ export function createTipTapClient() {
       );
     },
 
-    /** The live document as a Yjs update; null when it does not exist. `version` is ignored. */
+    /**
+     * The requested fragments of each saved version that exists, keyed by
+     * version id, with the name of the document it belongs to.
+     */
+    getVersionsFragments: async (
+      versionIds: string[],
+      fragmentNames: string[],
+    ): Promise<Map<string, DocumentVersionFragments>> => {
+      if (versionIds.length === 0) {
+        return new Map();
+      }
+      // A join, which `db.query` cannot select without a relation.
+      const rows = await db
+        .select({
+          id: collaborationDocumentVersions.id,
+          documentName: collaborationDocuments.name,
+          fragmentsJson: collaborationDocumentVersions.fragmentsJson,
+        })
+        .from(collaborationDocumentVersions)
+        .innerJoin(
+          collaborationDocuments,
+          eq(
+            collaborationDocuments.id,
+            collaborationDocumentVersions.documentId,
+          ),
+        )
+        .where(inArray(collaborationDocumentVersions.id, versionIds));
+      return new Map(
+        rows.map(({ id, documentName, fragmentsJson }) => [
+          id,
+          {
+            documentName,
+            fragments: pickFragments({
+              docName: documentName,
+              fragmentsJson,
+              fragmentNames,
+            }),
+          },
+        ]),
+      );
+    },
+
+    /**
+     * The document as a Yjs update: the saved version `versionId` of it when
+     * given, else the live document. Null when that does not exist.
+     */
     getDocumentUpdate: async (
       docName: string,
-      _options?: { version?: number },
+      options?: { versionId?: string },
     ): Promise<Uint8Array | null> => {
-      const row = await db.query.collaborationDocuments.findFirst({
-        where: { name: docName },
-        columns: { state: true },
-      });
+      const state = options?.versionId
+        ? await getVersionState({ docName, versionId: options.versionId })
+        : (
+            await db.query.collaborationDocuments.findFirst({
+              where: { name: docName },
+              columns: { state: true },
+            })
+          )?.state;
       // The driver gives a `Buffer`; callers get a plain copy.
-      return row ? new Uint8Array(row.state) : null;
+      return state ? new Uint8Array(state) : null;
     },
 
     /**
@@ -100,6 +165,99 @@ export function createTipTapClient() {
       return inserted.length > 0 ? 'created' : 'exists';
     },
   };
+}
+
+/**
+ * Saves a copy of the stored document as its next version, inside the
+ * caller's transaction. Locks the document row, so the Hocuspocus service
+ * waits to store it until the transaction ends. Null when the document has
+ * no row; then nothing is written.
+ */
+export async function createDocumentVersion({
+  tx,
+  documentName,
+  kind,
+  createdByProfileId,
+  fragmentNames,
+}: {
+  tx: TransactionType;
+  documentName: string;
+  kind: CollaborationDocumentVersionKind;
+  /** The profile that made the version; null when none did. */
+  createdByProfileId: string | null;
+  /** Fragments to return from the copy. */
+  fragmentNames: string[];
+}): Promise<CreatedDocumentVersion | null> {
+  const [document] = await tx
+    .select({ id: collaborationDocuments.id })
+    .from(collaborationDocuments)
+    .where(eq(collaborationDocuments.name, documentName))
+    .for('update');
+  if (!document) {
+    return null;
+  }
+
+  // The copy stays in Postgres. The select lists every column in table order.
+  const [version] = await tx
+    .insert(collaborationDocumentVersions)
+    .select(
+      sql`select
+        gen_random_uuid(),
+        source.id,
+        coalesce(
+          (select max(existing.number) from ${collaborationDocumentVersions} existing
+            where existing.document_id = source.id),
+          0
+        ) + 1,
+        ${kind}::collaboration_document_version_kind,
+        source.state,
+        source.fragments_json,
+        ${createdByProfileId}::uuid,
+        now()
+      from ${collaborationDocuments} source
+      where source.id = ${document.id}`,
+    )
+    .returning({
+      id: collaborationDocumentVersions.id,
+      number: collaborationDocumentVersions.number,
+      fragmentsJson: collaborationDocumentVersions.fragmentsJson,
+    });
+  if (!version) {
+    throw new Error(`Failed to save a version of ${documentName}`);
+  }
+
+  return {
+    id: version.id,
+    number: version.number,
+    fragments: pickFragments({
+      docName: documentName,
+      fragmentsJson: version.fragmentsJson,
+      fragmentNames,
+    }),
+  };
+}
+
+async function getVersionState({
+  docName,
+  versionId,
+}: {
+  docName: string;
+  versionId: string;
+}): Promise<Uint8Array | undefined> {
+  const [row] = await db
+    .select({ state: collaborationDocumentVersions.state })
+    .from(collaborationDocumentVersions)
+    .innerJoin(
+      collaborationDocuments,
+      eq(collaborationDocuments.id, collaborationDocumentVersions.documentId),
+    )
+    .where(
+      and(
+        eq(collaborationDocumentVersions.id, versionId),
+        eq(collaborationDocuments.name, docName),
+      ),
+    );
+  return row?.state;
 }
 
 function pickFragments({

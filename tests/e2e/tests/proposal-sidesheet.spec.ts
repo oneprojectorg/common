@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/index.js';
 
-/** The collab mock serves fixture content for any ID without "nonexistent". */
+/** No collaboration document has this id, so the proposal renders from `proposalData`. */
 const MOCK_DOC_ID = 'test-sidesheet-doc';
 
 const PROPOSAL_TITLE = 'Enhance pedestrian crosswalk visibility';

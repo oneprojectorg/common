@@ -34,9 +34,7 @@ const TITLE_ONLY_TEMPLATE = {
 
 /**
  * Records every `decision.submitProposal` request the page fires, so a test can
- * assert that dismissing the dialog submitted *nothing* — the redirect is not a
- * usable signal here (the server can reject under the TipTap mock, as
- * `proposal-submit-validation.spec.ts` documents).
+ * assert that dismissing the dialog submitted *nothing*.
  */
 const trackSubmitRequests = (page: Page): Array<string> => {
   const submits: Array<string> = [];

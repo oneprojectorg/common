@@ -83,11 +83,10 @@ const config = {
     resolveAlias: {
       // Disable the 'tls' module on the client side
       tls: { browser: '' },
-      // In e2e mode, swap external services for in-process mocks so the app
-      // never makes network calls to TipTap Cloud or PostHog.
+      // In e2e mode, swap PostHog for an in-process mock so the app
+      // never makes network calls to PostHog.
       ...(process.env.E2E === 'true'
         ? {
-            '@op/collab': '../../services/collab/__mocks__/index.ts',
             '@op/analytics/client':
               '../../packages/analytics/src/client.testing.ts',
           }

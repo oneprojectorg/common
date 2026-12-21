@@ -41,12 +41,19 @@ vi.mock('@op/db/schema', () => ({
     CANCELLED: 'cancelled',
   },
   ProposalStatus: { DRAFT: 'draft', SUBMITTED: 'submitted' },
+  CollaborationDocumentVersionKind: { SUBMITTED: 'submitted' },
   processInstances: {},
   proposals: {},
 }));
 
 vi.mock('../assert', () => ({
   assertProfileAccess: vi.fn(),
+  assertUserByAuthId: vi.fn(async () => ({ profileId: 'actor-profile' })),
+}));
+
+// The document store is out of scope here: no stored document, no version.
+vi.mock('./createProposalVersion', () => ({
+  createProposalVersion: vi.fn(async () => null),
 }));
 
 vi.mock('./lockProcessInstance', () => ({

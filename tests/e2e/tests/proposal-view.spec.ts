@@ -1,5 +1,7 @@
 import type { FormJsonSchema } from '@op/common';
 import {
+  createCollaborationDocument,
+  createCollaborationDocumentVersion,
   createDecisionInstance,
   createProposal,
   getSeededTemplate,
@@ -27,11 +29,10 @@ import { transformFormDataToProcessSchema as cowopSchema } from '../../../apps/a
 import { authenticateAnonymously, expect, test } from '../fixtures/index.js';
 
 /**
- * Any doc ID that doesn't contain "nonexistent" will return fixture content
- * from the mock (@op/collab/testing, aliased by Turbopack when E2E=true).
+ * A shared collaboration document the e2e global setup seeds
+ * (`seedSharedCollaborationDocuments`).
  */
 const MOCK_DOC_ID = 'test-proposal-view-doc';
-const VERSIONED_MOCK_DOC_ID = 'test-proposal-doc-versioned';
 
 test.describe('Proposal View', () => {
   test('renders formatted content from TipTap document', async ({
@@ -293,64 +294,93 @@ test.describe('Proposal View', () => {
     await expect(authenticatedPage.getByText('$5,000').first()).toBeVisible();
   });
 
-  test('uses checkpointed collab content for submitted proposals and latest content for drafts', async ({
+  test('shows a submitted proposal at its saved version, and a draft or an old TipTap version number at the live document', async ({
     authenticatedPage,
     org,
   }) => {
     const template = await getSeededTemplate();
 
-    const instance = await createDecisionInstance({
-      processId: template.id,
-      ownerProfileId: org.organizationProfile.id,
-      authUserId: org.adminUser.authUserId,
-      email: org.adminUser.email,
-      schema: template.processSchema,
+    const [instance, document] = await Promise.all([
+      createDecisionInstance({
+        processId: template.id,
+        ownerProfileId: org.organizationProfile.id,
+        authUserId: org.adminUser.authUserId,
+        email: org.adminUser.email,
+        schema: template.processSchema,
+      }),
+      createCollaborationDocument({
+        fragments: { title: paragraphDocument('Latest draft content') },
+      }),
+    ]);
+    const version = await createCollaborationDocumentVersion({
+      name: document.name,
+      fragments: { title: paragraphDocument('Submitted version content') },
     });
 
-    const submittedProposal = await createProposal({
-      processInstanceId: instance.instance.id,
-      submittedByProfileId: org.organizationProfile.id,
-      authUserId: org.adminUser.authUserId,
-      email: org.adminUser.email,
-      status: ProposalStatus.SUBMITTED,
-      proposalData: {
-        title: 'Submitted Versioned Proposal',
-        collaborationDocId: VERSIONED_MOCK_DOC_ID,
-        collaborationDocVersionId: 2,
-      },
-    });
+    const createVersionedProposal = ({
+      title,
+      status,
+      collaborationDocVersionId,
+    }: {
+      title: string;
+      status: ProposalStatus;
+      collaborationDocVersionId: string | number;
+    }) =>
+      createProposal({
+        processInstanceId: instance.instance.id,
+        submittedByProfileId: org.organizationProfile.id,
+        authUserId: org.adminUser.authUserId,
+        email: org.adminUser.email,
+        status,
+        proposalData: {
+          title,
+          collaborationDocId: document.name,
+          collaborationDocVersionId,
+        },
+      });
 
-    const draftProposal = await createProposal({
-      processInstanceId: instance.instance.id,
-      submittedByProfileId: org.organizationProfile.id,
-      authUserId: org.adminUser.authUserId,
-      email: org.adminUser.email,
-      status: ProposalStatus.DRAFT,
-      proposalData: {
-        title: 'Draft Versioned Proposal',
-        collaborationDocId: VERSIONED_MOCK_DOC_ID,
-        collaborationDocVersionId: 2,
-      },
-    });
+    const [submittedProposal, draftProposal, tipTapVersionProposal] =
+      await Promise.all([
+        createVersionedProposal({
+          title: 'Submitted Versioned Proposal',
+          status: ProposalStatus.SUBMITTED,
+          collaborationDocVersionId: version.id,
+        }),
+        createVersionedProposal({
+          title: 'Draft Versioned Proposal',
+          status: ProposalStatus.DRAFT,
+          collaborationDocVersionId: version.id,
+        }),
+        // A version number from TipTap Cloud names no saved version here.
+        createVersionedProposal({
+          title: 'TipTap Versioned Proposal',
+          status: ProposalStatus.SUBMITTED,
+          collaborationDocVersionId: 2,
+        }),
+      ]);
 
     await authenticatedPage.goto(
       `/en/decisions/${instance.slug}/proposal/${submittedProposal.profileId}`,
     );
     await expect(
       authenticatedPage.getByRole('heading', {
-        name: 'Version 2 checkpoint content',
+        name: 'Submitted version content',
       }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       authenticatedPage.getByRole('heading', { name: 'Latest draft content' }),
     ).not.toBeVisible();
 
-    await authenticatedPage.goto(
-      `/en/decisions/${instance.slug}/proposal/${draftProposal.profileId}`,
-    );
-    await expect(
-      authenticatedPage.getByRole('heading', { name: 'Latest draft content' }),
-    ).toBeVisible({ timeout: 30_000 });
+    for (const proposal of [draftProposal, tipTapVersionProposal]) {
+      await authenticatedPage.goto(
+        `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`,
+      );
+      await expect(
+        authenticatedPage.getByRole('heading', {
+          name: 'Latest draft content',
+        }),
+      ).toBeVisible({ timeout: 30_000 });
+    }
   });
 
   test('renders legacy proposal with old template format and description field', async ({
@@ -669,7 +699,7 @@ test.describe('Proposal View', () => {
       schema: template.processSchema,
     });
 
-    // Use a collaborationDocId containing "nonexistent" — the e2e mock returns 404
+    // No collaboration document has this id.
     const proposal = await createProposal({
       processInstanceId: instance.instance.id,
       submittedByProfileId: org.organizationProfile.id,
@@ -832,3 +862,10 @@ test.describe('Proposal View', () => {
     );
   });
 });
+
+function paragraphDocument(text: string) {
+  return {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  };
+}

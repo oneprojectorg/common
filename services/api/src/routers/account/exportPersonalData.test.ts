@@ -266,8 +266,7 @@ describe.concurrent('collectPersonalData', () => {
     expect(exportedIds).not.toContain(theirs.id);
   });
 
-  // phase 3 restores version reads
-  it('holds the live document text and its title and budget, over the creation-time snapshot', async ({
+  it('holds the pinned document text and its title and budget, over the creation-time snapshot', async ({
     task,
     onTestFinished,
   }) => {
@@ -319,26 +318,26 @@ describe.concurrent('collectPersonalData', () => {
     const summary = {
       type: 'doc',
       content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Live body' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Pinned body' }] },
       ],
     };
 
     mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment('Live Title'),
+      summary: textFragment('Live body'),
+    });
+    const versionId = randomUUID();
+    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, versionId, {
+      title: textFragment('Pinned Title'),
       budget: textFragment('{"amount":500,"currency":"EUR"}'),
       summary,
-    });
-    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, 2, {
-      title: textFragment('Pinned Title'),
-      budget: textFragment('{"amount":700,"currency":"USD"}'),
-      summary: textFragment('Pinned body'),
     });
 
     await db
       .update(proposals)
       .set({
         status: ProposalStatus.SUBMITTED,
-        proposalData: { ...proposalData, collaborationDocVersionId: 2 },
+        proposalData: { ...proposalData, collaborationDocVersionId: versionId },
       })
       .where(eq(proposals.id, proposal.id));
 
@@ -347,7 +346,7 @@ describe.concurrent('collectPersonalData', () => {
     const [exported] = file.proposals;
 
     expect(exported?.proposalData).toMatchObject({
-      title: 'Live Title',
+      title: 'Pinned Title',
       budget: { amount: 500, currency: 'EUR' },
     });
     expect(exported?.proposalData).not.toHaveProperty('collaborationDocId');

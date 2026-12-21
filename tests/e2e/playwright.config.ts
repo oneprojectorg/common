@@ -20,10 +20,6 @@ Object.assign(process.env, {
   SUPABASE_SERVICE_ROLE: 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:56322/postgres',
   S3_ASSET_ROOT: 'http://127.0.0.1:56321/storage/v1/object/public/assets',
-  // Dummy values — the e2e mock (@op/collab/e2e) ignores these, but
-  // getProposalDocumentsContent guards on their presence before calling the client.
-  TIPTAP_SECRET: 'e2e',
-  NEXT_PUBLIC_TIPTAP_APP_ID: 'e2e',
 });
 
 /**
@@ -32,6 +28,7 @@ Object.assign(process.env, {
  */
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

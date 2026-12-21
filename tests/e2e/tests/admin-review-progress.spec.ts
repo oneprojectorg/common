@@ -60,7 +60,7 @@ const REVIEW_SCHEMA = {
   ],
 } satisfies DecisionSchemaDefinition;
 
-// Card titles come from the collab-doc fragment the e2e mock pre-seeds for these doc IDs.
+// Card titles come from the title fragment of the shared documents the e2e global setup seeds.
 const REVIEWED_TITLE = 'Community Garden Project'; // test-proposal-listing-doc
 const UNREVIEWED_TITLE = 'Youth Mentorship Program'; // test-proposal-listing-doc-alt
 

@@ -178,8 +178,8 @@ const REVIEW_FORM_SCHEMA = {
 
 /**
  * The proposal title displayed on cards is resolved from the collab doc
- * fragment, not `proposalData.title`. The `test-proposal-view-doc` mock
- * returns 'Community Solar Initiative' for the title fragment.
+ * fragment, not `proposalData.title`. The shared `test-proposal-view-doc`
+ * document holds 'Community Solar Initiative' in its title fragment.
  */
 const PROPOSAL_TITLE = 'Community Solar Initiative';
 

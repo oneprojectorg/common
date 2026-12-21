@@ -380,8 +380,12 @@ async function getFragmentCopies({
       }
       // As in `buildDevelopPrefill`, one unreadable source leaves the rest.
       try {
+        // A number is an old TipTap version: read the live document.
+        const { collaborationDocVersionId } = proposalData;
         return await client.getDocumentUpdate(proposalData.collaborationDocId, {
-          version: proposalData.collaborationDocVersionId,
+          ...(typeof collaborationDocVersionId === 'string' && {
+            versionId: collaborationDocVersionId,
+          }),
         });
       } catch (error) {
         logger.warn('Develop prefill skipped an unreadable source document', {

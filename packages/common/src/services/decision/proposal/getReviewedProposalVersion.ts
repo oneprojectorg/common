@@ -160,11 +160,12 @@ export async function getReviewedProposalVersion({
   const proposalData = parseProposalData(versionRow.proposalData);
 
   // Fetching an older snapshot's collaboration document without a version
-  // stamp would return today's document under an older-version label.
+  // stamp would return today's document under an older-version label. An old
+  // TipTap version number is no stamp.
   const documentUnstamped =
     !isCurrent &&
     Boolean(proposalData.collaborationDocId) &&
-    proposalData.collaborationDocVersionId == null;
+    typeof proposalData.collaborationDocVersionId !== 'string';
 
   const formSchema = await resolveProposalFormSchema(
     instance.instanceData,

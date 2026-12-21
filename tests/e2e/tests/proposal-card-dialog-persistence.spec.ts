@@ -11,8 +11,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/index.js';
 
 /**
- * The collab mock (@op/collab/testing) serves fixture content for any doc ID
- * that doesn't contain "nonexistent", so the seeded cards render a summary.
+ * No collaboration document has these ids, so the cards render from
+ * `proposalData`.
  */
 const MOCK_DOC_ID = 'test-card-dialog-doc';
 const ALT_MOCK_DOC_ID = 'test-card-dialog-doc-alt';

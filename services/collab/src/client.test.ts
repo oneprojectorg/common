@@ -1,10 +1,14 @@
-import { collaborationDocuments } from '@op/db/schema';
-import { db, inArray } from '@op/db/test';
+import {
+  CollaborationDocumentVersionKind,
+  collaborationDocumentVersions,
+  collaborationDocuments,
+} from '@op/db/schema';
+import { db, eq, inArray } from '@op/db/test';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { createTipTapClient } from './client';
+import { createDocumentVersion, createTipTapClient } from './client';
 import { CollabDocumentNotFoundError } from './collabDocumentNotFoundError';
 
 vi.mock('server-only', () => ({}));
@@ -26,14 +30,6 @@ describe('createTipTapClient', () => {
     await expect(
       client.getDocumentFragments(name, ['title', 'summary']),
     ).resolves.toEqual({ title: TITLE, summary: EMPTY });
-  });
-
-  it('reads the live document when a version is given', async () => {
-    const name = await insertDocument({ title: 'Garden plan' });
-
-    await expect(
-      client.getDocumentFragments(name, ['title'], { version: 3 }),
-    ).resolves.toEqual({ title: TITLE });
   });
 
   it('throws CollabDocumentNotFoundError for a document without a row', async () => {
@@ -120,6 +116,82 @@ describe('createTipTapClient', () => {
       { title: TITLE },
     );
   });
+
+  it('saves numbered copies of the stored document and reads them by id', async () => {
+    const name = await insertDocument({ title: 'Garden plan' });
+    const [document] = await db
+      .select()
+      .from(collaborationDocuments)
+      .where(eq(collaborationDocuments.name, name));
+    if (!document) {
+      throw new Error('Expected the document row');
+    }
+
+    const first = await saveVersion(name);
+    await db
+      .update(collaborationDocuments)
+      .set({
+        state: encode({ title: 'River walk' }),
+        fragmentsJson: { title: textDoc('River walk') },
+      })
+      .where(eq(collaborationDocuments.name, name));
+    const second = await saveVersion(name);
+
+    expect(first).toEqual({
+      id: expect.any(String),
+      number: 1,
+      fragments: { title: TITLE, summary: EMPTY },
+    });
+    expect(second?.number).toBe(2);
+
+    const [row] = await db
+      .select()
+      .from(collaborationDocumentVersions)
+      .where(eq(collaborationDocumentVersions.id, first?.id ?? ''));
+    expect(row).toMatchObject({
+      documentId: document.id,
+      kind: CollaborationDocumentVersionKind.SUBMITTED,
+      fragmentsJson: document.fragmentsJson,
+      createdByProfileId: null,
+    });
+    expect(Buffer.from(row?.state ?? [])).toEqual(Buffer.from(document.state));
+
+    const missingId = randomUUID();
+    await expect(
+      client.getVersionsFragments(
+        [first?.id ?? '', second?.id ?? '', missingId],
+        ['title'],
+      ),
+    ).resolves.toEqual(
+      new Map([
+        [first?.id, { documentName: name, fragments: { title: TITLE } }],
+        [
+          second?.id,
+          {
+            documentName: name,
+            fragments: { title: textDoc('River walk') },
+          },
+        ],
+      ]),
+    );
+
+    const update = await client.getDocumentUpdate(name, {
+      versionId: first?.id,
+    });
+    expect(Buffer.from(update ?? [])).toEqual(Buffer.from(document.state));
+    await expect(
+      client.getDocumentUpdate(`proposal-${randomUUID()}`, {
+        versionId: first?.id,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      client.getDocumentUpdate(name, { versionId: missingId }),
+    ).resolves.toBeNull();
+  });
+
+  it('saves no version of a document without a row', async () => {
+    await expect(saveVersion(`proposal-${randomUUID()}`)).resolves.toBeNull();
+  });
 });
 
 /** Creates a document whose fragments each hold one paragraph of text. */
@@ -132,6 +204,25 @@ async function insertDocument(
     'created',
   );
   return name;
+}
+
+function saveVersion(documentName: string) {
+  return db.transaction((tx) =>
+    createDocumentVersion({
+      tx,
+      documentName,
+      kind: CollaborationDocumentVersionKind.SUBMITTED,
+      createdByProfileId: null,
+      fragmentNames: ['title', 'summary'],
+    }),
+  );
+}
+
+function textDoc(text: string) {
+  return {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  };
 }
 
 function encode(fragments: Record<string, string>): Uint8Array {

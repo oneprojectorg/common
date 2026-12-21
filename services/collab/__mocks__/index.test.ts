@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { TipTapFragmentResponse } from '../src/client';
 import {
   CollabDocumentNotFoundError,
+  createDocumentVersion,
   createTipTapClient,
   flushDocuments,
   mockCollab,
@@ -164,19 +165,63 @@ describe('mock collab reads', () => {
     );
   });
 
-  it('serves a versioned seed only when the version is asked for', async () => {
+  it('serves a versioned seed only by its version id', async () => {
     const name = `doc-${randomUUID()}`;
+    const versionId = randomUUID();
     mockCollab.setDocFragmentResponses(name, { title: textFragment('Live') });
-    mockCollab.setVersionedDocFragmentResponses(name, 2, {
+    mockCollab.setVersionedDocFragmentResponses(name, versionId, {
       title: textFragment('Version 2'),
     });
 
     await expect(
-      client.getDocumentFragments(name, ['title'], { version: 2 }),
-    ).resolves.toEqual({ title: textFragment('Version 2') });
+      client.getVersionsFragments([versionId, randomUUID()], ['title']),
+    ).resolves.toEqual(
+      new Map([
+        [
+          versionId,
+          {
+            documentName: name,
+            fragments: { title: textFragment('Version 2') },
+          },
+        ],
+      ]),
+    );
     await expect(
       client.getDocumentsFragments([name], ['title']),
     ).resolves.toEqual(new Map([[name, { title: textFragment('Live') }]]));
+  });
+
+  it('saves the live seed as a numbered version, and none for an unseeded document', async () => {
+    const name = `doc-${randomUUID()}`;
+    mockCollab.setDocFragmentResponses(name, { title: textFragment('Live') });
+
+    const version = await createDocumentVersion({
+      documentName: name,
+      fragmentNames: ['title'],
+    });
+    mockCollab.setDocFragmentResponses(name, { title: textFragment('Later') });
+
+    expect(version).toEqual({
+      id: expect.any(String),
+      number: 1,
+      fragments: { title: textFragment('Live') },
+    });
+    await expect(
+      client.getVersionsFragments([version?.id ?? ''], ['title']),
+    ).resolves.toEqual(
+      new Map([
+        [
+          version?.id,
+          { documentName: name, fragments: { title: textFragment('Live') } },
+        ],
+      ]),
+    );
+    await expect(
+      createDocumentVersion({
+        documentName: `doc-${randomUUID()}`,
+        fragmentNames: ['title'],
+      }),
+    ).resolves.toBeNull();
   });
 
   it('records the names passed to flushDocuments', async () => {

@@ -1,3 +1,5 @@
+import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
+import { getProposalFragmentNames } from './getProposalFragmentNames';
 import {
   extractBudgetValue,
   normalizeBudget,
@@ -5,6 +7,8 @@ import {
   schemaAllowsMultipleSelection,
 } from './proposalDataSchema';
 import type { FormJsonSchema } from './types';
+
+type FragmentDocument = Parameters<typeof getFragmentTextFromTipTapDoc>[0];
 
 /**
  * Builds the flat data object that the JSON Schema validator expects from
@@ -92,4 +96,21 @@ export function assembleProposalData(
   }
 
   return data;
+}
+
+/**
+ * `assembleProposalData` over the fragment documents of a proposal, each read
+ * as text the way submit validation reads it.
+ */
+export function assembleProposalDataFromFragments(
+  formSchema: FormJsonSchema,
+  fragments: Record<string, FragmentDocument>,
+): Record<string, unknown> {
+  const fragmentTexts = Object.fromEntries(
+    getProposalFragmentNames(formSchema).map((name) => [
+      name,
+      getFragmentTextFromTipTapDoc(fragments[name]),
+    ]),
+  );
+  return assembleProposalData(formSchema, fragmentTexts);
 }

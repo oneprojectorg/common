@@ -49,8 +49,8 @@ const CATEGORY_LABELS = ['District 1', 'District 2', 'District 3'];
 
 /**
  * Distinct, review-capable proposal titles. Each string is BOTH the seeded
- * `proposalData.title` AND the value the collab mock returns for its
- * `title` fragment (see @op/collab testing mock), so the card title assertion
+ * `proposalData.title` AND the `title` fragment of its shared collaboration
+ * document (see `seedSharedCollaborationDocuments`), so the card title assertion
  * holds regardless of which source resolves it.
  */
 const PROPOSALS = [

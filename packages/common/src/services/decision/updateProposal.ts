@@ -1,5 +1,6 @@
 import { and, db, eq, isNull } from '@op/db/client';
 import {
+  CollaborationDocumentVersionKind,
   ProposalReviewRequestState,
   ProposalStatus,
   type Visibility,
@@ -20,10 +21,13 @@ import {
 import { getProfileAccessRoles } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { withBoundaryCategoryLabel } from './boundaryCategory';
+import { createProposalVersion } from './createProposalVersion';
+import { flushProposalDocument } from './flushProposalDocument';
 import { getPhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
 import type {
   CheckpointVersion,
+  ProposalData,
   ProposalDataInput,
 } from './proposalDataSchema';
 import { parseProposalData } from './proposalDataSchema';
@@ -109,15 +113,19 @@ export const updateProposal = async ({
     }
   }
 
+  const isDraft = existingProposal.status === ProposalStatus.DRAFT;
+  const formSchema =
+    isDraft || !(data.proposalData || data.checkpointVersion)
+      ? null
+      : await resolveProposalFormSchema(
+          processInstance.instanceData,
+          processInstance.processId,
+          existingProposal.formSchemaId,
+        );
+
   // Validate proposal data against template schema when updating non-draft proposals.
   // Drafts are inherently incomplete — validation is enforced on submission.
-  if (data.proposalData && existingProposal.status !== ProposalStatus.DRAFT) {
-    const formSchema = await resolveProposalFormSchema(
-      processInstance.instanceData,
-      processInstance.processId,
-      existingProposal.formSchemaId,
-    );
-
+  if (data.proposalData && !isDraft) {
     if (formSchema) {
       if (!processInstance.profileId) {
         throw new NotFoundError('Decision profile');
@@ -131,6 +139,18 @@ export const updateProposal = async ({
     }
   }
 
+  // An edit of a submitted proposal saves its document as a new version.
+  let versionedDocId: string | null = null;
+  if (data.checkpointVersion && !isDraft) {
+    versionedDocId =
+      parseProposalData(existingProposal.proposalData).collaborationDocId ??
+      null;
+    if (!versionedDocId) {
+      throw new ValidationError('Proposal is missing a collaboration document');
+    }
+    await flushProposalDocument(versionedDocId);
+  }
+
   const {
     title: nextTitle,
     checkpointVersion: _checkpointVersion,
@@ -138,6 +158,16 @@ export const updateProposal = async ({
   } = data;
 
   const updatedProposal = await db.transaction(async (tx) => {
+    const versionData = versionedDocId
+      ? await createProposalVersion({
+          tx,
+          collaborationDocId: versionedDocId,
+          kind: CollaborationDocumentVersionKind.UPDATED,
+          createdByProfileId: dbUser.profileId,
+          formSchema,
+        })
+      : null;
+
     // Resolve the full category set (manual selections plus the location's
     // council district) once, so it persists to BOTH proposalData.category (the
     // read/display source) and the proposalCategories junction (the filter
@@ -155,13 +185,28 @@ export const updateProposal = async ({
           ? parseProposalData(data.proposalData).category
           : null;
 
-    const proposalDataWithCategory =
-      proposalFields.proposalData && categoryLabels
+    // The version keys have one writer: a payload keeps the stored ones,
+    // unless this update saved a new version.
+    const baseProposalData = proposalFields.proposalData
+      ? {
+          ...withoutVersionKeys(proposalFields.proposalData),
+          ...getVersionKeys(existingProposal.proposalData),
+          ...versionData,
+        }
+      : versionData
         ? {
-            ...proposalFields.proposalData,
+            ...(existingProposal.proposalData as Record<string, unknown>),
+            ...versionData,
+          }
+        : undefined;
+
+    const proposalDataWithCategory =
+      baseProposalData && categoryLabels
+        ? {
+            ...baseProposalData,
             category: categoryLabels.length > 0 ? categoryLabels : undefined,
           }
-        : proposalFields.proposalData;
+        : baseProposalData;
 
     const [updatedProposalRow] = await tx
       .update(proposals)
@@ -323,4 +368,28 @@ async function hasOpenRevisionRequest(proposalId: string): Promise<boolean> {
     .limit(1);
 
   return openRequest !== undefined;
+}
+
+function withoutVersionKeys(
+  proposalData: ProposalDataInput,
+): Omit<ProposalDataInput, 'collaborationDocVersionId' | 'formData'> {
+  const {
+    collaborationDocVersionId: _collaborationDocVersionId,
+    formData: _formData,
+    ...rest
+  } = proposalData;
+  return rest;
+}
+
+function getVersionKeys(
+  proposalData: unknown,
+): Pick<ProposalData, 'collaborationDocVersionId' | 'formData'> {
+  const { collaborationDocVersionId, formData } =
+    parseProposalData(proposalData);
+  return {
+    ...(collaborationDocVersionId !== undefined && {
+      collaborationDocVersionId,
+    }),
+    ...(formData !== undefined && { formData }),
+  };
 }

@@ -235,7 +235,7 @@ test.describe('UGC translation coverage', () => {
 
     // A Spanish proposal, body included. `createProposal` skips the
     // collaboration doc when `description` is set, so the body is the legacy
-    // HTML path and the e2e collab mock's English fixture never applies.
+    // HTML path and no English collaboration document applies.
     const { assignment } = await createReviewScenario({
       instance: { id: instance.instance.id },
       author,
@@ -309,9 +309,8 @@ test.describe('UGC translation coverage', () => {
       },
     });
 
-    // Subject — Spanish title, no body. The e2e collab mock seeds four
-    // specific doc ids and rejects every other one with a 404, so an id of our
-    // own leaves `documentContent` empty and the body sample is ''.
+    // Subject — Spanish title, no body. No collaboration document has an id
+    // of our own, so `documentContent` is empty and the body sample is ''.
     const titleOnly = await createProposal({
       processInstanceId: instance.instance.id,
       submittedByProfileId: author.profileId,

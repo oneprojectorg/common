@@ -253,9 +253,13 @@ describe.concurrent('submitProposal', () => {
     });
 
     expect(result.status).toBe(ProposalStatus.SUBMITTED);
-    expect(
-      parseProposalData(result.proposalData).collaborationDocVersionId,
-    ).toBeUndefined();
+    // The submitted version's id and field values are stamped into proposalData
+    const resultData = parseProposalData(result.proposalData);
+    expect(resultData.collaborationDocVersionId).toEqual(expect.any(String));
+    expect(resultData.formData).toMatchObject({
+      title: 'Proposal with vendor extensions',
+      budget: { amount: 5000, currency: 'USD' },
+    });
   });
 
   it('should reject submission when required fields are missing from proposal data', async ({

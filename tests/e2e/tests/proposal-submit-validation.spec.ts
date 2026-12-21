@@ -365,10 +365,9 @@ test.describe('Proposal Submit Validation', () => {
 
     await submitButton.click();
 
-    // Client-side validation should pass — no "required fields" toast.
-    // The server may still reject (TipTap mock doesn't have the typed
-    // content), but that's outside the scope of this test. We only care
-    // that the frontend schema validator accepted all fields.
+    // Client-side validation should pass — no "required fields" toast. The
+    // server-side check of the stored document is
+    // `proposal-documents-from-postgres.spec.ts`'s concern.
     await expect(
       authenticatedPage
         .locator('[data-slot="toast"]')

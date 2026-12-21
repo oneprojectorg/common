@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '../fixtures/index.js';
 
 /**
- * The collab mock (@op/collab/testing) pre-seeds these doc IDs with fixture
+ * The e2e global setup seeds these collaboration documents with fixture
  * fragments keyed by template field name — `summary`, not `default`. That is
  * the shape the CSV's Description column previously read nothing from, so
  * asserting on it here is the regression, not incidental setup.

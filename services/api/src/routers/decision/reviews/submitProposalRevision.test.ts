@@ -1,3 +1,4 @@
+import { mockCollab } from '@op/collab/testing';
 import type { FormJsonSchema } from '@op/common';
 import {
   completeDecisionDuring,
@@ -133,6 +134,10 @@ describe.concurrent('submitProposalRevision', () => {
       status: ProposalReviewAssignmentStatus.IN_PROGRESS,
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
+    // A stored document, so the resubmit saves a version and a new snapshot.
+    mockCollab.setDocFragments(`proposal-${created.proposal.id}`, {
+      title: 'Paused and Completed',
+    });
 
     const originalHistoryId = await getLatestProposalHistoryId({
       proposalId: created.proposal.id,
@@ -199,6 +204,9 @@ describe.concurrent('submitProposalRevision', () => {
       ProposalReviewAssignmentStatus.COMPLETED,
     );
     expect(completedAssignment?.assignedProposalHistoryId).toBe(
+      originalHistoryId,
+    );
+    expect(pausedAssignment?.assignedProposalHistoryId).not.toBe(
       originalHistoryId,
     );
   });

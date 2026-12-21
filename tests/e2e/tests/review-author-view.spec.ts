@@ -74,8 +74,8 @@ const REVIEW_SCHEMA = {
 
 const PHASE_ADDITIONAL_INFO = 'Phase-specific reviewer guidance.';
 
-// The card title is resolved from the collab doc fragment mock, which returns
-// 'Community Solar Initiative' for any proposal using `test-proposal-view-doc`.
+// The card title is resolved from the title fragment of the shared
+// `test-proposal-view-doc` document: 'Community Solar Initiative'.
 const PROPOSAL_TITLE = 'Community Solar Initiative';
 
 test.describe('Non-reviewer review-phase view', () => {

@@ -1,6 +1,7 @@
 import { trackRevisionResponseSubmitted } from '@op/analytics';
-import { db } from '@op/db/client';
+import { db, sql } from '@op/db/client';
 import {
+  CollaborationDocumentVersionKind,
   ProposalReviewAssignmentStatus,
   type ProposalReviewRequest,
   ProposalReviewRequestState,
@@ -23,8 +24,11 @@ import {
   assertDecisionOpen,
   assertDecisionOpenForWrite,
 } from './assertDecisionOpen';
+import { createProposalVersion } from './createProposalVersion';
+import { flushProposalDocument } from './flushProposalDocument';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
+import { resolveProposalFormSchema } from './resolveProposalFormSchema';
 
 export interface SubmitProposalRevisionResult {
   items: Array<ProposalReviewRequest>;
@@ -114,9 +118,19 @@ export async function submitProposalRevision({
 
   const proposalData = parseProposalData(proposal.proposalData);
 
-  if (!proposalData.collaborationDocId) {
+  const collaborationDocId = proposalData.collaborationDocId;
+  if (!collaborationDocId) {
     throw new ValidationError('Proposal is missing a collaboration document');
   }
+
+  const [formSchema] = await Promise.all([
+    resolveProposalFormSchema(
+      proposal.processInstance.instanceData,
+      proposal.processInstance.processId,
+      proposal.formSchemaId,
+    ),
+    flushProposalDocument(collaborationDocId),
+  ]);
 
   const now = new Date().toISOString();
 
@@ -126,9 +140,24 @@ export async function submitProposalRevision({
       instanceId: proposal.processInstanceId,
     });
 
+    const versionData = await createProposalVersion({
+      tx,
+      collaborationDocId,
+      kind: CollaborationDocumentVersionKind.RESUBMITTED,
+      createdByProfileId: dbUser.profileId,
+      formSchema,
+    });
+
+    // A new pointer changes proposal_data, so the history trigger snapshots
+    // the resubmitted proposal.
     const [updatedProposal] = await tx
       .update(proposals)
-      .set({ updatedAt: now })
+      .set({
+        updatedAt: now,
+        ...(versionData && {
+          proposalData: sql`${proposals.proposalData} || ${JSON.stringify(versionData)}::jsonb`,
+        }),
+      })
       .where(eq(proposals.id, proposal.id))
       .returning();
 

@@ -353,7 +353,7 @@ export async function listAssignmentsForReviewer({
     id: string;
     proposalData: unknown;
     formSchema: ReturnType<typeof proposalFormSchemaFor>;
-    collaborationDocVersionId?: number;
+    collaborationDocVersionId?: number | string;
   }> = [];
 
   for (const assignment of assignments) {

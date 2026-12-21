@@ -17,6 +17,7 @@ import {
 } from '@op/db/schema';
 import { db } from '@op/db/test';
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -579,6 +580,7 @@ describe.concurrent('listWithReviewAggregates', () => {
     });
 
     const collaborationDocId = `review-budget-${created.proposal.id}`;
+    const versionId = randomUUID();
     await db
       .update(proposalsTable)
       .set({
@@ -586,12 +588,11 @@ describe.concurrent('listWithReviewAggregates', () => {
           title: 'Budgeted',
           budget: { amount: 1000, currency: 'USD' },
           collaborationDocId,
-          collaborationDocVersionId: 3,
+          collaborationDocVersionId: versionId,
         },
       })
       .where(eq(proposalsTable.id, created.proposal.id));
-    // Seeds the live document: phase 3 restores version reads.
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
+    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, versionId, {
       title: textFragment('Budgeted'),
       budget: textFragment('{"amount":2500,"currency":"USD"}'),
     });

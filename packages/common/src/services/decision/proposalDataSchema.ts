@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { type MoneyAmount, moneyAmountSchema } from '../../money';
+import { isRecord } from '../../utils/isRecord';
 import type { XFormatPropertySchema } from './types';
 
 /**
@@ -80,6 +81,13 @@ export type BudgetData = MoneyAmount;
 export type BudgetInput = z.input<typeof budgetValueSchema>;
 
 /**
+ * The version the proposal points at: a uuid is a
+ * `collaboration_document_versions` id; a number is an old TipTap version,
+ * which readers treat as no version (they read the live document).
+ */
+const collaborationDocVersionIdSchema = z.union([z.number().int(), z.uuid()]);
+
+/**
  * Zod schema for proposal data with known fields.
  * Uses looseObject to allow additional fields from custom proposal templates.
  * Handles backward compatibility where 'content' maps to 'description'.
@@ -97,8 +105,12 @@ export const proposalDataSchema = z
       .nullish()
       .transform((v) => v ?? []),
     collaborationDocId: z.string().nullish(),
-    /** TipTap version number stamped on submit. Not a source of truth for the current version. */
-    collaborationDocVersionId: z.number().int().optional(),
+    collaborationDocVersionId: collaborationDocVersionIdSchema.optional(),
+    /**
+     * The submitted version's field values, keyed by form field key. Written
+     * by the server from the version; a draft has none.
+     */
+    formData: z.record(z.string(), z.unknown()).optional(),
   })
 
   .transform((data) => {
@@ -239,8 +251,10 @@ export function parseProposalData(proposalData: unknown): ProposalData {
     location: normalizeLocation(raw.location),
     attachmentIds: (raw.attachmentIds as string[]) ?? [],
     collaborationDocId: (raw.collaborationDocId as string) ?? undefined,
-    collaborationDocVersionId:
-      (raw.collaborationDocVersionId as number) ?? undefined,
+    collaborationDocVersionId: collaborationDocVersionIdSchema.safeParse(
+      raw.collaborationDocVersionId,
+    ).data,
+    formData: isRecord(raw.formData) ? raw.formData : undefined,
   };
 }
 

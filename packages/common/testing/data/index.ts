@@ -83,3 +83,11 @@ export {
   type EnsuredCategoryTerm,
   type ReviewSettings,
 } from './review-data';
+
+export {
+  createCollaborationDocument,
+  createCollaborationDocumentVersion,
+  seedSharedCollaborationDocuments,
+  type CreateCollaborationDocumentOptions,
+  type CreateCollaborationDocumentVersionOptions,
+} from './collaboration-data';

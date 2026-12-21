@@ -8,7 +8,7 @@ import { ProposalStatus } from '@op/db/schema';
 import { expect, test } from '../fixtures/index.js';
 
 /**
- * Pre-seeded in the collab mock (@op/collab/testing). The proposal card title
+ * Seeded by the e2e global setup. The proposal card title
  * is rendered from this doc's `title` fragment — NOT from `proposalData.title`
  * — so every card created against this doc renders the same title below.
  */

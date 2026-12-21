@@ -1,5 +1,6 @@
 import { db, eq } from '@op/db/client';
 import {
+  CollaborationDocumentVersionKind,
   type ProcessInstance,
   ProposalStatus,
   processInstances,
@@ -7,8 +8,11 @@ import {
 } from '@op/db/schema';
 
 import { CommonError } from '../../utils';
+import { assertUserByAuthId } from '../assert';
 import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertProposalSubmittable } from './assertProposalSubmittable';
+import { createProposalVersion } from './createProposalVersion';
+import { flushProposalDocument } from './flushProposalDocument';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { normalizeProposalCategories } from './proposalDataSchema';
 import { reconcileReviewAssignments } from './reconcileReviewAssignments';
@@ -19,14 +23,15 @@ import { syncProposalProfileLocation } from './syncProposalProfileLocation';
 import { templateCollectsLocation } from './templateLocation';
 
 /**
- * Validates a draft proposal against its template and moves it to
- * 'submitted'. The caller asserts access, the draft status and the phase
- * first.
+ * Validates a draft proposal against its template, saves its document as the
+ * submitted version and moves it to 'submitted'. The caller asserts access,
+ * the draft status and the phase first.
  */
 export const finalizeProposalSubmission = async ({
   proposal: existingProposal,
   instance,
   instanceData,
+  authUserId,
 }: {
   proposal: Pick<
     typeof proposals.$inferSelect,
@@ -34,6 +39,8 @@ export const finalizeProposalSubmission = async ({
   > & { profile: { name: string } };
   instance: Pick<ProcessInstance, 'id' | 'processId'> & { profileId: string };
   instanceData: DecisionInstanceData;
+  /** The user who submits; the version records their profile. */
+  authUserId: string;
 }) => {
   const formSchema = await resolveProposalFormSchema(
     instanceData,
@@ -41,11 +48,16 @@ export const finalizeProposalSubmission = async ({
     existingProposal.formSchemaId,
   );
 
-  const { assembledData, location } = await assertProposalSubmittable({
-    proposal: existingProposal,
-    formSchema,
-    instance: { profileId: instance.profileId },
-  });
+  const [{ assembledData, location, collaborationDocId }, actor] =
+    await Promise.all([
+      assertProposalSubmittable({
+        proposal: existingProposal,
+        formSchema,
+        instance: { profileId: instance.profileId },
+      }),
+      assertUserByAuthId(authUserId),
+    ]);
+  await flushProposalDocument(collaborationDocId);
 
   // The authoritative category set for location templates — manual selections
   // plus the location's council district, already filled into the assembled
@@ -69,10 +81,19 @@ export const finalizeProposalSubmission = async ({
     const assignsCode = current?.shortCode == null;
     const shortCode = current?.shortCode ?? locked.nextShortCode;
 
+    const versionData = await createProposalVersion({
+      tx,
+      collaborationDocId,
+      kind: CollaborationDocumentVersionKind.SUBMITTED,
+      createdByProfileId: actor.profileId,
+      formSchema,
+    });
+
     const proposalDataUpdate =
-      location || categoryLabels
+      versionData || location || categoryLabels
         ? {
             ...(existingProposal.proposalData as Record<string, unknown>),
+            ...versionData,
             ...(location ? { location } : {}),
             ...(categoryLabels
               ? {

@@ -1,15 +1,12 @@
 import {
   CollabDocumentNotFoundError,
   type TipTapFragmentResponse,
-  flushDocuments,
   getTipTapClient,
 } from '@op/collab';
-import { logger } from '@op/logging';
 
-import { CommonError } from '../../utils';
-import { assembleProposalData } from './assembleProposalData';
+import { assembleProposalDataFromFragments } from './assembleProposalData';
 import { fillCategoryFromBoundary } from './boundaryCategory';
-import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
+import { flushProposalDocument } from './flushProposalDocument';
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { parseProposalData } from './proposalDataSchema';
 import { schemaValidator } from './schemaValidator';
@@ -47,18 +44,12 @@ export async function validateProposalAgainstTemplate(
   if (parsed.collaborationDocId) {
     const collaborationDocId = parsed.collaborationDocId;
     // Validating without the pending edits would judge a stale document.
-    await flushDocuments([collaborationDocId]).catch((error: unknown) => {
-      logger.error('Failed to flush the collaboration document', {
-        error,
-        collaborationDocId,
-      });
-      throw new DocumentEditsNotSavedError();
-    });
+    await flushProposalDocument(collaborationDocId);
 
     const fragmentNames = getProposalFragmentNames(formSchema);
-    // Extract text via `getFragmentTextFromTipTapDoc` so the server reads the
-    // fragment exactly as the client's `getFragmentPlainText` does; AJV's
-    // strict `oneOf` match needs whitespace-exact dropdown consts. See ONE-289.
+    // The fragments are read as text exactly as the client's
+    // `getFragmentPlainText` does; AJV's strict `oneOf` match needs
+    // whitespace-exact dropdown consts. See ONE-289.
     //
     // A missing document means it hasn't been written yet (e.g. the user
     // opened the editor but never typed). Treat that as "all fragments
@@ -71,14 +62,8 @@ export async function validateProposalAgainstTemplate(
         }
         throw error;
       });
-    const fragmentTexts: Record<string, string> = Object.fromEntries(
-      fragmentNames.map((name) => [
-        name,
-        getFragmentTextFromTipTapDoc(fragmentDocs[name]),
-      ]),
-    );
     const validationData = {
-      ...assembleProposalData(formSchema, fragmentTexts),
+      ...assembleProposalDataFromFragments(formSchema, fragmentDocs),
       ...(storedProposalData.category !== undefined
         ? { category: storedProposalData.category }
         : {}),
@@ -106,11 +91,4 @@ export async function validateProposalAgainstTemplate(
     ...(shouldInjectTitle ? { title } : {}),
   });
   return null;
-}
-
-/** The collaboration server could not store a document's pending edits. */
-class DocumentEditsNotSavedError extends CommonError {
-  constructor() {
-    super('We could not save your latest edits. Please try again.');
-  }
 }

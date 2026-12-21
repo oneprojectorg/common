@@ -23,7 +23,7 @@ import {
 
 const PROPOSAL_TITLE = 'Participant Proposal';
 // The review screen reads the proposal body from the collab document, so it
-// needs one the e2e mock pre-seeds; the title comes from that fragment.
+// needs one the e2e global setup seeds; the title comes from that fragment.
 const REVIEW_SCREEN_DOC_ID = 'test-proposal-listing-doc';
 const REVIEW_SCREEN_TITLE = 'Community Garden Project';
 
