@@ -37,6 +37,10 @@ describe.concurrent('getProject', () => {
       updateAuthorProfileIds: [steward.profileId],
       process: null,
       proposals: [],
+      updateCount: 0,
+      creators: [
+        expect.objectContaining({ id: steward.profileId, type: 'org' }),
+      ],
       access: { update: true, delete: true, admin: true },
     });
     expect(result.stewards).toEqual([

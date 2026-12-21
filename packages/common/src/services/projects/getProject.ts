@@ -255,7 +255,7 @@ const getProjectCreators = async ({
     .from(profileStewards)
     .innerJoin(projects, eq(projects.profileId, profileStewards.profileId))
     .innerJoin(profiles, eq(profiles.id, profileStewards.stewardProfileId))
-    .where(and(eq(projects.id, projectId), isCreationStewardLink))
+    .where(and(eq(projects.id, projectId), isCreationStewardLink()))
     .orderBy(asc(profileStewards.id));
 
   if (creationStewards.length > 0) {

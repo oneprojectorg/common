@@ -262,7 +262,7 @@ const getProjectHistoryEvents = ({
           select ${profileStewards.stewardProfileId}
           from ${profileStewards}
           where ${profileStewards.profileId} = ${projects.profileId}
-            and ${isCreationStewardLink}
+            and ${isCreationStewardLink()}
           order by ${profileStewards.id}
         )`,
         status: sql`null::text`,
@@ -317,7 +317,7 @@ const getProjectHistoryEvents = ({
       and(
         eq(profileStewards.profileId, profileId),
         isNotNull(profileStewards.acceptedAt),
-        not(isCreationStewardLink),
+        not(isCreationStewardLink()),
       ),
     );
 
