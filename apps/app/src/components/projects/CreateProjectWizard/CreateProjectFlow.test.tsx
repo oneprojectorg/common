@@ -71,6 +71,10 @@ const {
       }),
       process: { name: 'Neighborhood Budget' },
       followerCount: 12,
+      submitterOrganizations: [] as Array<{
+        proposalId: string;
+        organization: { id: string; name: string; avatarImage: null };
+      }>,
       proposal: {
         budget: { amount: 55000, currency: 'USD' },
         categories: ['Education'],
@@ -233,7 +237,13 @@ const project = {
   id: 'project-1',
   profileId: 'project-profile-1',
   slug: 'community-garden',
-  stewards: [{ id: 'garden-club-profile', name: 'Garden Club' }],
+  stewards: [
+    {
+      id: 'garden-club-profile',
+      name: 'Garden Club',
+      acceptedAt: '2026-01-01T00:00:00Z',
+    },
+  ],
 };
 
 const renderFlow = (props: ComponentProps<typeof CreateProjectFlow> = {}) =>
@@ -289,6 +299,7 @@ describe('CreateProjectFlow', () => {
       avatarImage: null,
     };
     prefill.followerCount = 12;
+    prefill.submitterOrganizations = [];
     account.organizationUsers = [
       organizationUser({ id: 'garden-club-profile', name: 'Garden Club' }),
     ];
@@ -387,6 +398,7 @@ describe('CreateProjectFlow', () => {
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: 'instance-1',
+        stewardProfileIds: ['city-profile'],
         projects: [
           {
             proposalIds: ['proposal-1'],
@@ -466,7 +478,7 @@ describe('CreateProjectFlow', () => {
     );
   });
 
-  it('sends no stewards when an organization runs the process', async () => {
+  it('sends the organization that runs the process as the steward', async () => {
     createFromProposals.mockResolvedValue({ items: [project] });
     renderFlow({
       proposalSource: {
@@ -478,9 +490,125 @@ describe('CreateProjectFlow', () => {
     await userEvent.click(createButton());
 
     await waitFor(() => expect(createFromProposals).toHaveBeenCalled());
-    expect(createFromProposals.mock.lastCall?.[0]?.stewardProfileIds).toBe(
-      undefined,
+    expect(createFromProposals.mock.lastCall?.[0]?.stewardProfileIds).toEqual([
+      'city-profile',
+    ]);
+  });
+
+  it('suggests the organization that submitted the proposal, and asks it only once the person adds it', async () => {
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'proposal-1',
+        organization: {
+          id: 'food-bank-profile',
+          name: 'Food Bank',
+          avatarImage: null,
+        },
+      },
+    ];
+    createFromProposals.mockResolvedValue({
+      items: [
+        {
+          ...project,
+          stewards: [
+            {
+              id: 'city-profile',
+              name: 'City Office',
+              acceptedAt: '2026-01-01T00:00:00Z',
+            },
+            { id: 'food-bank-profile', name: 'Food Bank', acceptedAt: null },
+          ],
+        },
+      ],
+    });
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    expect(
+      screen.getByText('Suggested. It submitted the proposal.'),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add Food Bank as a co-steward' }),
     );
+
+    expect(
+      screen.queryByRole('button', { name: 'Add Food Bank as a co-steward' }),
+    ).toBeNull();
+    expect(screen.getByText('Asked to co-steward.')).toBeTruthy();
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'project_create_steward_added',
+      { steward_profile_id: 'food-bank-profile', is_suggestion: true },
+    );
+
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stewardProfileIds: ['city-profile', 'food-bank-profile'],
+        }),
+      ),
+    );
+    expect(addStewards).not.toHaveBeenCalled();
+    const [, options] = toast.success.mock.lastCall ?? [];
+    render(<p data-testid="description">{options?.description}</p>);
+    expect(screen.getByTestId('description').textContent).toBe(
+      'It keeps its proposal history. Food Bank was asked to co-steward.',
+    );
+  });
+
+  it('sends no suggested organization the person did not add', async () => {
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'proposal-1',
+        organization: {
+          id: 'food-bank-profile',
+          name: 'Food Bank',
+          avatarImage: null,
+        },
+      },
+    ];
+    createFromProposals.mockResolvedValue({ items: [project] });
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    await userEvent.click(createButton());
+
+    await waitFor(() => expect(createFromProposals).toHaveBeenCalled());
+    expect(createFromProposals.mock.lastCall?.[0]?.stewardProfileIds).toEqual([
+      'city-profile',
+    ]);
+  });
+
+  it('suggests no organization that already stewards the project', () => {
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'proposal-1',
+        organization: {
+          id: 'city-profile',
+          name: 'City Office',
+          avatarImage: null,
+        },
+      },
+    ];
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    expect(
+      screen.queryByText('Suggested. It submitted the proposal.'),
+    ).toBeNull();
   });
 
   it('creates from the closed card as it stands', async () => {
@@ -666,7 +794,7 @@ describe('CreateProjectFlow', () => {
     );
     expect(posthogCapture).toHaveBeenCalledWith(
       'project_create_steward_added',
-      { steward_profile_id: 'tool-library-profile' },
+      { steward_profile_id: 'tool-library-profile', is_suggestion: false },
     );
     expect(posthogCapture).toHaveBeenCalledWith(
       'project_create_steward_removed',
@@ -1121,6 +1249,28 @@ describe('CreateProjectFlow', () => {
       ).toBeTruthy();
     });
 
+    it('suggests the organization that submitted the picked proposal', async () => {
+      prefill.submitterOrganizations = [
+        {
+          proposalId: 'proposal-1',
+          organization: {
+            id: 'food-bank-profile',
+            name: 'Food Bank',
+            avatarImage: null,
+          },
+        },
+      ];
+      await openPicker();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick Safer crossing' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+      expect(
+        screen.getByRole('button', { name: 'Add Food Bank as a co-steward' }),
+      ).toBeTruthy();
+    });
+
     it('hands the picked proposal to the flow of a selected proposal and makes the project from it', async () => {
       createFromProposals.mockResolvedValue({ items: [project] });
       await openPicker();
@@ -1154,6 +1304,7 @@ describe('CreateProjectFlow', () => {
       await waitFor(() =>
         expect(createFromProposals).toHaveBeenCalledWith({
           processInstanceId: 'instance-1',
+          stewardProfileIds: ['city-profile'],
           projects: [
             {
               proposalIds: ['proposal-1'],

@@ -55,6 +55,7 @@ export function DetailsStep({
   onOpenDetails,
   errors,
   stewards,
+  suggestedStewards,
   onEdit,
   onNotBuilt,
   disabled,
@@ -75,6 +76,8 @@ export function DetailsStep({
   onOpenDetails: () => void;
   errors: DetailsErrors;
   stewards: ProjectSteward[];
+  /** Organizations the stewards field suggests. Omit for none. */
+  suggestedStewards?: ProjectSteward[];
   onEdit: (patch: Partial<ProjectDetails>) => void;
   /** Called by the parts of the form that have no backend yet. */
   onNotBuilt: (action: NotBuiltYetAction) => void;
@@ -199,7 +202,8 @@ export function DetailsStep({
           stewards={stewards}
           stewardProfileIds={details.stewardProfileIds}
           askedStewards={details.askedStewards}
-          onAdd={(organization) => {
+          suggestedStewards={suggestedStewards}
+          onAdd={(organization, origin) => {
             onEdit(
               stewards.some(({ id }) => id === organization.id)
                 ? {
@@ -212,6 +216,7 @@ export function DetailsStep({
             );
             trackProjectCreateStewardAdded({
               stewardProfileId: organization.id,
+              origin,
             });
           }}
           onRemove={(stewardProfileId) => {

@@ -56,6 +56,7 @@ export function CreateProjectWizard({
   detail,
   stewardDescription,
   stewardsHint,
+  suggestedStewards,
   followersDescription,
   phasesGroup,
   onSubmit,
@@ -80,6 +81,8 @@ export function CreateProjectWizard({
   stewardDescription?: string;
   /** Help under the stewards. Omit for none. */
   stewardsHint?: string;
+  /** Organizations the stewards field suggests. Omit for none. */
+  suggestedStewards?: ProjectSteward[];
   /** The sentence on who will follow the project. Omit for none. */
   followersDescription?: string;
   /** The Phases group, last on the details screen. Omit for none. */
@@ -302,6 +305,7 @@ export function CreateProjectWizard({
         onOpenDetails={openDetails}
         errors={errors}
         stewards={stewards}
+        suggestedStewards={suggestedStewards}
         onEdit={(patch) => {
           dispatch({ type: 'editDetails', patch });
           // An error stays until the person edits that field.

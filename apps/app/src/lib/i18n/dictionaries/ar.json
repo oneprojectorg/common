@@ -2986,7 +2986,9 @@
       "createForbiddenError": "لا يمكنك إنشاء مشاريع لهذه المؤسسة. اطلب ذلك من أحد مسؤوليها.",
       "noStewardTitle": "تتولى المؤسسات الإشراف على المشاريع.",
       "noStewardDescription": "لإنشاء مشروع، يجب أن تكون مسؤولًا في مؤسسة على Common.",
-      "noStewardExitAction": "الانتقال إلى المشاريع"
+      "noStewardExitAction": "الانتقال إلى المشاريع",
+      "stewardSuggestedDescription": "مقترحة. قدّمت هذا المقترح.",
+      "stewardSuggestionAddLabel": "إضافة {name} كمشرف مشارك"
     },
     "edit": {
       "nameLabel": "اسم المشروع",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "الإجراءات",
       "moreActionsLabel": "إجراءات أخرى لـ {name}",
       "openProjectAction": "فتح المشروع",
-      "postUpdateForStewardsAction": "نشر تحديث نيابةً عنهم",
+      "postUpdateAction": "نشر تحديث",
       "changeStewardsAction": "تغيير المشرفين",
       "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق.",
       "noMatchDescription": "أزل عامل تصفية لترى البقية.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "عرض المشاريع",
       "combinedDescription": "{count, plural, one {يربط بالمقترح.} other {يربط بكل واحد من المقترحات الـ #.}}",
       "unavailableTitle": "لا يمكن أن تصبح هذه المقترحات مشاريع",
-      "unavailableDescription": "لا يمكن أن تصبح مشاريع إلا المقترحات المحددة في عملية تديرها."
+      "unavailableDescription": "لا يمكن أن تصبح مشاريع إلا المقترحات المحددة في عملية تديرها.",
+      "stewardSuggestedCombinedDescription": "مقترحة. قدّمت أحد المقترحات.",
+      "coStewardColumn": "مشرف مشارك",
+      "coStewardSuggestedStatus": "قدّمته",
+      "coStewardAddLabel": "إضافة {name} كمشرف مشارك على {title}",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> تشرف على كل مشروع. أضف المؤسسة التي قدّمت المقترح كمشرف مشارك في صفّه، أو لاحقًا في صفحة المشروع."
     },
     "phases": {
       "addAction": "إضافة مرحلة",

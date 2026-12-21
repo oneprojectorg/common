@@ -2986,7 +2986,9 @@
       "createForbiddenError": "Você não pode criar projetos para esta organização. Peça a quem a administra.",
       "noStewardTitle": "Os projetos ficam a cargo de organizações.",
       "noStewardDescription": "Para criar um projeto, você precisa administrar uma organização no Common.",
-      "noStewardExitAction": "Ir para Projetos"
+      "noStewardExitAction": "Ir para Projetos",
+      "stewardSuggestedDescription": "Sugerida. Enviou a proposta.",
+      "stewardSuggestionAddLabel": "Adicionar {name} como co-responsável"
     },
     "edit": {
       "nameLabel": "Nome do projeto",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "Ações",
       "moreActionsLabel": "Mais ações para {name}",
       "openProjectAction": "Abrir projeto",
-      "postUpdateForStewardsAction": "Publicar uma atualização por eles",
+      "postUpdateAction": "Publicar uma novidade",
       "changeStewardsAction": "Alterar gestores",
       "emptyDescription": "Escolha propostas na aba {tab} e crie projetos a partir delas. Eles aparecem aqui com o estado, a última atualização e a próxima atualização prevista.",
       "noMatchDescription": "Remova um filtro para ver o resto.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "Ver projetos",
       "combinedDescription": "{count, plural, one {Liga de volta à proposta.} other {Liga de volta a cada uma das # propostas.}}",
       "unavailableTitle": "Estas propostas não podem virar projetos",
-      "unavailableDescription": "Só propostas selecionadas de um processo que você gere podem virar projetos."
+      "unavailableDescription": "Só propostas selecionadas de um processo que você gere podem virar projetos.",
+      "stewardSuggestedCombinedDescription": "Sugerida. Enviou uma das propostas.",
+      "coStewardColumn": "Co-responsável",
+      "coStewardSuggestedStatus": "Enviou-a",
+      "coStewardAddLabel": "Adicionar {name} como co-responsável de {title}",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> é responsável por cada um. Adicione a organização que enviou uma proposta como co-responsável na linha dela, ou depois na página do projeto."
     },
     "phases": {
       "addAction": "Adicionar uma fase",

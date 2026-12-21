@@ -1,12 +1,11 @@
 import { db, sql } from '@op/db/client';
 import { profileStewards } from '@op/db/schema';
-import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { ValidationError } from '../../utils';
 import { getCurrentProfileId } from '../access';
-import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
+import { insertStewardAsks } from './insertStewardAsks';
 import { lockProject } from './lockProject';
 import {
   assertProjectAccess,
@@ -82,37 +81,32 @@ export const addProjectStewards = async ({
       );
     }
 
-    if (addedStewardProfileIds.length > 0) {
-      await tx.insert(profileStewards).values(
-        addedStewardProfileIds.map((stewardProfileId) => {
-          const isAccepted = actingForProfileIds.has(stewardProfileId);
-
-          return {
-            profileId: project.profileId,
-            stewardProfileId,
-            acceptedAt: isAccepted ? sql`now()` : null,
-            createdByProfileId: actorProfileId,
-            acceptedByProfileId: isAccepted ? actorProfileId : null,
-          };
-        }),
-      );
-    }
-
+    const acceptedStewardProfileIds = addedStewardProfileIds.filter(
+      (profileId) => actingForProfileIds.has(profileId),
+    );
     const pendingStewardProfileIds = addedStewardProfileIds.filter(
       (profileId) => !actingForProfileIds.has(profileId),
     );
 
-    for (const stewardProfileId of pendingStewardProfileIds) {
-      await writeOutboxEvent({
-        eventName: Events.projectStewardAsked.name,
-        payload: {
-          projectProfileId: project.profileId,
+    if (acceptedStewardProfileIds.length > 0) {
+      await tx.insert(profileStewards).values(
+        acceptedStewardProfileIds.map((stewardProfileId) => ({
+          profileId: project.profileId,
           stewardProfileId,
-          actorAuthUserId: user.id,
-        },
-        db: tx,
-      });
+          acceptedAt: sql`now()`,
+          createdByProfileId: actorProfileId,
+          acceptedByProfileId: actorProfileId,
+        })),
+      );
     }
+
+    await insertStewardAsks({
+      tx,
+      profileId: project.profileId,
+      stewardProfileIds: pendingStewardProfileIds,
+      createdByProfileId: actorProfileId,
+      actorAuthUserId: user.id,
+    });
 
     return {
       ...project,

@@ -2986,7 +2986,9 @@
       "createForbiddenError": "Ehhez a szervezethez nem hozhatsz létre projektet. Kérd meg valamelyik adminisztrátorát.",
       "noStewardTitle": "A projekteket szervezetek gondozzák.",
       "noStewardDescription": "Projekt létrehozásához egy Common-beli szervezet adminisztrátorának kell lenned.",
-      "noStewardExitAction": "Ugrás a projektekhez"
+      "noStewardExitAction": "Ugrás a projektekhez",
+      "stewardSuggestedDescription": "Javasolt. Ő nyújtotta be a javaslatot.",
+      "stewardSuggestionAddLabel": "{name} hozzáadása társgondnokként"
     },
     "edit": {
       "nameLabel": "Projekt neve",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "Műveletek",
       "moreActionsLabel": "További műveletek: {name}",
       "openProjectAction": "Projekt megnyitása",
-      "postUpdateForStewardsAction": "Frissítés közzététele helyettük",
+      "postUpdateAction": "Hír közzététele",
       "changeStewardsAction": "Gondozók módosítása",
       "emptyDescription": "Válasszon javaslatokat a(z) {tab} lapon, és hozzon létre belőlük projekteket. Itt jelennek meg az állapotukkal, az utolsó frissítéssel és a következő esedékes frissítéssel.",
       "noMatchDescription": "Törölj egy szűrőt a többi megjelenítéséhez.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "Projektek megtekintése",
       "combinedDescription": "{count, plural, one {Visszautal a javaslatra.} other {Visszautal mind a(z) # javaslatra.}}",
       "unavailableTitle": "Ezekből a javaslatokból nem lehet projekt",
-      "unavailableDescription": "Csak az általad vezetett folyamat kiválasztott javaslataiból lehet projekt."
+      "unavailableDescription": "Csak az általad vezetett folyamat kiválasztott javaslataiból lehet projekt.",
+      "stewardSuggestedCombinedDescription": "Javasolt. Ő nyújtotta be az egyik javaslatot.",
+      "coStewardColumn": "Társgondnok",
+      "coStewardSuggestedStatus": "Ő nyújtotta be",
+      "coStewardAddLabel": "{name} hozzáadása a(z) {title} társgondnokaként",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> gondnokolja mindegyiket. A javaslatot beküldő szervezetet a sorában adhatja hozzá társgondnokként, vagy később a projekt oldalán."
     },
     "phases": {
       "addAction": "Szakasz hozzáadása",

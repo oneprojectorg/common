@@ -2986,7 +2986,9 @@
       "createForbiddenError": "আপনি এই সংস্থার জন্য প্রকল্প তৈরি করতে পারবেন না। এর কোনো অ্যাডমিনকে বলুন।",
       "noStewardTitle": "প্রকল্পগুলোর তত্ত্বাবধান করে সংস্থাগুলো।",
       "noStewardDescription": "প্রকল্প তৈরি করতে আপনাকে Common-এ কোনো সংস্থার অ্যাডমিন হতে হবে।",
-      "noStewardExitAction": "প্রকল্পগুলোতে যান"
+      "noStewardExitAction": "প্রকল্পগুলোতে যান",
+      "stewardSuggestedDescription": "প্রস্তাবিত। এটি প্রস্তাবটি জমা দিয়েছে।",
+      "stewardSuggestionAddLabel": "{name}-কে সহ-তত্ত্বাবধায়ক হিসেবে যোগ করুন"
     },
     "edit": {
       "nameLabel": "প্রকল্পের নাম",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "পদক্ষেপ",
       "moreActionsLabel": "{name}-এর জন্য আরও পদক্ষেপ",
       "openProjectAction": "প্রকল্প খুলুন",
-      "postUpdateForStewardsAction": "তাদের হয়ে একটি হালনাগাদ পোস্ট করুন",
+      "postUpdateAction": "একটি আপডেট পোস্ট করুন",
       "changeStewardsAction": "তত্ত্বাবধায়ক পরিবর্তন করুন",
       "emptyDescription": "{tab} ট্যাবে প্রস্তাব বেছে নিন এবং সেগুলো থেকে প্রকল্প তৈরি করুন। সেগুলো এখানে তাদের অবস্থা, সর্বশেষ হালনাগাদ এবং পরবর্তী হালনাগাদের তারিখসহ দেখা যাবে।",
       "noMatchDescription": "বাকিগুলো দেখতে একটি ফিল্টার সরান।",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "প্রকল্পগুলো দেখুন",
       "combinedDescription": "{count, plural, one {এটি প্রস্তাবটির সাথে যুক্ত।} other {এটি #টি প্রস্তাবের প্রতিটির সাথে যুক্ত।}}",
       "unavailableTitle": "এই প্রস্তাবগুলো প্রকল্প হতে পারে না",
-      "unavailableDescription": "শুধু আপনার পরিচালিত প্রক্রিয়ার নির্বাচিত প্রস্তাবই প্রকল্প হতে পারে।"
+      "unavailableDescription": "শুধু আপনার পরিচালিত প্রক্রিয়ার নির্বাচিত প্রস্তাবই প্রকল্প হতে পারে।",
+      "stewardSuggestedCombinedDescription": "প্রস্তাবিত। এটি একটি প্রস্তাব জমা দিয়েছে।",
+      "coStewardColumn": "সহ-তত্ত্বাবধায়ক",
+      "coStewardSuggestedStatus": "এটি জমা দিয়েছে",
+      "coStewardAddLabel": "{name}-কে {title}-এর সহ-তত্ত্বাবধায়ক হিসেবে যোগ করুন",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> প্রতিটির তত্ত্বাবধান করে। যে সংস্থা প্রস্তাব জমা দিয়েছে তাকে তার সারিতে সহ-তত্ত্বাবধায়ক হিসেবে যোগ করুন, অথবা পরে প্রকল্পের পাতায়।"
     },
     "phases": {
       "addAction": "একটি ধাপ যোগ করুন",

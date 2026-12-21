@@ -5,22 +5,23 @@ import { NotFoundError } from '../../utils';
 import { getCurrentProfileId } from '../access';
 import { getProjectProposalDefaults } from './getProjectProposalPrefill';
 import { insertProject } from './insertProject';
+import { insertStewardAsks } from './insertStewardAsks';
 import {
   assertCanCreateProjectsFromProposals,
-  assertProposalProjectStewardProfileIds,
+  assertProposalProjectStewards,
   assertProposalsConvertible,
 } from './projectProposalAccess';
 import { insertProjectProposalLinks } from './projectProposalLinks';
-import type { Project } from './projectRead';
+import { type Project, getProjectStewards } from './projectRead';
 import { insertProjectFollowersFromProposals } from './proposalFollowers';
 import type { CreateProjectsFromProposalsInput } from './schemas';
 
 /**
  * Makes projects from selected proposals of one decision process, in one
  * transaction: when one fails, none is made. The organization that runs the
- * process stewards each, or the organizations the caller picks when a person
- * runs it, accepted at once. Each project gets the followers of its
- * proposals. A detail the caller leaves out starts from the project's first
+ * process stewards each, beside the organizations the caller lists; a listed
+ * organization the caller may not create in is asked. Each project gets the
+ * followers of its proposals. A detail the caller leaves out starts from the project's first
  * proposal.
  */
 export const createProjectsFromProposals = async ({
@@ -36,10 +37,13 @@ export const createProjectsFromProposals = async ({
     user,
     processInstanceId,
   });
-  const stewardProfileIds = await assertProposalProjectStewardProfileIds({
+  const stewardsByProject = await assertProposalProjectStewards({
     user,
     stewardship,
     stewardProfileIds: data.stewardProfileIds,
+    projectStewardProfileIds: data.projects.map(
+      ({ stewardProfileIds }) => stewardProfileIds,
+    ),
   });
 
   const [instance, createdByProfileId, proposalsByProject] = await Promise.all([
@@ -70,15 +74,16 @@ export const createProjectsFromProposals = async ({
     for (const [index, input] of data.projects.entries()) {
       const proposals = proposalsByProject[index];
       const projectDefaults = defaults[index];
+      const stewards = stewardsByProject[index];
 
-      // Each entry has at least one proposal, so both are present.
-      if (!proposals || !projectDefaults) {
+      // Each entry has at least one proposal, so all three are present.
+      if (!proposals || !projectDefaults || !stewards) {
         throw new NotFoundError('Proposal', input.proposalIds[0]);
       }
 
       const project = await insertProject({
         tx,
-        stewardProfileIds,
+        stewardProfileIds: stewards.acceptedProfileIds,
         name: input.name ?? projectDefaults.name,
         description: input.description ?? projectDefaults.description,
         website: input.website,
@@ -88,6 +93,14 @@ export const createProjectsFromProposals = async ({
             : input.location,
         processInstanceId,
         createdByProfileId,
+      });
+
+      await insertStewardAsks({
+        tx,
+        profileId: project.profileId,
+        stewardProfileIds: stewards.askedProfileIds,
+        createdByProfileId,
+        actorAuthUserId: user.id,
       });
 
       await insertProjectProposalLinks({
@@ -104,7 +117,17 @@ export const createProjectsFromProposals = async ({
         proposalProfileIds: proposals.map(({ profileId }) => profileId),
       });
 
-      projects.push(project);
+      projects.push(
+        stewards.askedProfileIds.length > 0
+          ? {
+              ...project,
+              stewards: await getProjectStewards({
+                db: tx,
+                profileId: project.profileId,
+              }),
+            }
+          : project,
+      );
     }
 
     return projects;

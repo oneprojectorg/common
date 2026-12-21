@@ -10,6 +10,7 @@ import { Suspense, useEffect, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { PROJECT_UPDATES_SECTION_ID } from '../paths';
 import { ProjectAboutSection } from './ProjectAboutSection';
 import { ProjectArchivedBanner } from './ProjectArchivedBanner';
 import { ProjectColumn } from './ProjectColumn';
@@ -159,6 +160,7 @@ const ProjectOverview = ({
   return (
     <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-8 xl:gap-12">
       <section
+        id={PROJECT_UPDATES_SECTION_ID}
         aria-labelledby={updatesHeadingId}
         className="flex min-w-0 flex-1 flex-col gap-2"
       >

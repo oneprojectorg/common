@@ -648,6 +648,28 @@ describe('ProcessProjectsPanel', () => {
       expect(
         screen.queryByRole('menuitem', { name: t.changeStewardsAction }),
       ).toBeNull();
+      expect(
+        screen.queryByRole('menuitem', { name: t.postUpdateAction }),
+      ).toBeNull();
+    });
+
+    it('links Post an update to the composer of a project the caller may post on', async () => {
+      storeProject({ update: true, delete: true, admin: true });
+      const user = userEvent.setup();
+      renderPanel({ isAdmin: true });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: t.moreActionsLabel.replace('{name}', 'First project'),
+        }),
+      );
+
+      const postUpdate = await screen.findByRole('menuitem', {
+        name: t.postUpdateAction,
+      });
+      expect(postUpdate.getAttribute('href')).toMatch(
+        new RegExp(`/projects/${FIRST_PROJECT_SLUG}#updates$`),
+      );
     });
 
     it('adds an organization the caller may create in at once, asks another, and refreshes the tab', async () => {

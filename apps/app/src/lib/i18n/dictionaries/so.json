@@ -2986,7 +2986,9 @@
       "createForbiddenError": "Uma samayn kartid mashaariic ururkan. Weydii mid ka mid ah maamulayaashiisa.",
       "noStewardTitle": "Mashaariicda waxaa ilaaliya ururro.",
       "noStewardDescription": "Si aad mashruuc u samayso, waa inaad maamule ka tahay urur ku jira Common.",
-      "noStewardExitAction": "U gudub Mashaariicda"
+      "noStewardExitAction": "U gudub Mashaariicda",
+      "stewardSuggestedDescription": "La soo jeediyay. Waxay soo gudbisay soo jeedinta.",
+      "stewardSuggestionAddLabel": "Ku dar {name} kaaliye maamule ahaan"
     },
     "edit": {
       "nameLabel": "Magaca mashruuca",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "Ficillada",
       "moreActionsLabel": "Ficillo kale oo loogu talagalay {name}",
       "openProjectAction": "Fur mashruuca",
-      "postUpdateForStewardsAction": "U dhig cusboonaysiin iyaga dartood",
+      "postUpdateAction": "Dhig warbixin cusub",
       "changeStewardsAction": "Beddel maamulayaasha",
       "emptyDescription": "Ka dooro soo jeedinno tab-ka {tab} oo ka samee mashaariic. Halkan ayay ka muuqdaan iyagoo wata xaaladdooda, cusboonaysiintii u dambeysay iyo cusboonaysiinta xigta ee la filayo.",
       "noMatchDescription": "Ka saar shaandhe si aad u aragto inta kale.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "Eeg mashaariicda",
       "combinedDescription": "{count, plural, one {Wuxuu ku xiran yahay soo jeedinta.} other {Wuxuu ku xiran yahay mid kasta oo ka mid ah # soo jeedin.}}",
       "unavailableTitle": "Soo jeedinnadan mashaariic ma noqon karaan",
-      "unavailableDescription": "Kaliya soo jeedinnada la doortay ee hannaan aad maamusho ayaa mashaariic noqon kara."
+      "unavailableDescription": "Kaliya soo jeedinnada la doortay ee hannaan aad maamusho ayaa mashaariic noqon kara.",
+      "stewardSuggestedCombinedDescription": "La soo jeediyay. Waxay soo gudbisay mid ka mid ah soo jeedinta.",
+      "coStewardColumn": "Kaaliye maamule",
+      "coStewardSuggestedStatus": "Way soo gudbisay",
+      "coStewardAddLabel": "Ku dar {name} kaaliye maamule ahaan {title}",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> ayaa maamula mid kasta. Ku dar ururka soo gudbiyay soo jeedin kaaliye maamule ahaan safkiisa, ama goor dambe bogga mashruuca."
     },
     "phases": {
       "addAction": "Ku dar marxalad",

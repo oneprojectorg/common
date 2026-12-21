@@ -2986,7 +2986,9 @@
       "createForbiddenError": "Vous ne pouvez pas créer de projets pour cette organisation. Demandez à l’un de ses administrateurs.",
       "noStewardTitle": "Les projets sont pris en charge par des organisations.",
       "noStewardDescription": "Pour créer un projet, vous devez administrer une organisation sur Common.",
-      "noStewardExitAction": "Aller aux projets"
+      "noStewardExitAction": "Aller aux projets",
+      "stewardSuggestedDescription": "Suggérée. Elle a soumis la proposition.",
+      "stewardSuggestionAddLabel": "Ajouter {name} comme co-responsable"
     },
     "edit": {
       "nameLabel": "Nom du projet",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "Actions",
       "moreActionsLabel": "Plus d’actions pour {name}",
       "openProjectAction": "Ouvrir le projet",
-      "postUpdateForStewardsAction": "Publier une mise à jour pour eux",
+      "postUpdateAction": "Publier une actualité",
       "changeStewardsAction": "Modifier les porteurs",
       "emptyDescription": "Choisissez des propositions dans l’onglet {tab} et créez-en des projets. Ils apparaissent ici avec leur statut, leur dernière mise à jour et la prochaine mise à jour attendue.",
       "noMatchDescription": "Retirez un filtre pour voir les autres.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "Voir les projets",
       "combinedDescription": "{count, plural, one {Il renvoie à la proposition.} other {Il renvoie à chacune des # propositions.}}",
       "unavailableTitle": "Ces propositions ne peuvent pas devenir des projets",
-      "unavailableDescription": "Seules les propositions sélectionnées d’un processus que vous gérez peuvent devenir des projets."
+      "unavailableDescription": "Seules les propositions sélectionnées d’un processus que vous gérez peuvent devenir des projets.",
+      "stewardSuggestedCombinedDescription": "Suggérée. Elle a soumis une des propositions.",
+      "coStewardColumn": "Co-responsable",
+      "coStewardSuggestedStatus": "L’a soumise",
+      "coStewardAddLabel": "Ajouter {name} comme co-responsable de {title}",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> est responsable de chacun. Ajoutez l’organisation qui a soumis une proposition comme co-responsable dans sa ligne, ou plus tard sur la page du projet."
     },
     "phases": {
       "addAction": "Ajouter une phase",

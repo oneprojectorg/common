@@ -24,9 +24,6 @@ import {
 } from '@op/sense/Empty';
 import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
-import { Item } from '@op/sense/Item';
-import { ProfileAvatar } from '@op/sense/ProfileAvatar';
-import { ProfileItem } from '@op/sense/ProfileItem';
 import { Progress } from '@op/sense/Progress';
 import { Skeleton } from '@op/sense/Skeleton';
 import {
@@ -41,7 +38,7 @@ import { Textarea } from '@op/sense/Textarea';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, Suspense, useState } from 'react';
-import { LuArrowRight, LuFolder, LuMapPin } from 'react-icons/lu';
+import { LuArrowRight, LuFolder, LuMapPin, LuX } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
@@ -58,6 +55,7 @@ import {
   getDefaultStewardOrganization,
   getStewardOrganizations,
 } from '../CreateProjectWizard/getStewardOrganizations';
+import { trackProjectCreateStewardAdded } from '../CreateProjectWizard/projectAnalytics';
 import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/processProjectsView';
 import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
 import { useNotBuiltYet } from '../notBuiltYet';
@@ -179,34 +177,74 @@ function SetupContent({
       : (places.find(({ key }) => key === locationChoice)?.location ?? null);
 
   // The steward and the process are the same for every picked proposal. The
-  // combined project reads them all, to count their followers once each.
+  // read takes them all, for the followers and the submitting organizations.
   const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
     processInstanceId: instanceId,
-    proposalIds: (isCombined ? proposals : proposals.slice(0, 1)).map(
-      ({ id }) => id,
-    ),
+    proposalIds: proposals.map(({ id }) => id),
   });
   const { user } = useRequiredUser();
+  const processSteward: ProjectSteward | null = prefill.steward
+    ? {
+        id: prefill.steward.id,
+        name: prefill.steward.name,
+        avatarUrl: getPublicUrl(prefill.steward.avatarImage?.name),
+      }
+    : null;
   // A process a person runs has no organization to steward its projects, so
   // the person picks among the organizations they may create in.
-  const creatableStewards = getStewardOrganizations(user);
+  const stewards = processSteward
+    ? [processSteward]
+    : getStewardOrganizations(user);
   const defaultSteward = getDefaultStewardOrganization({
-    stewards: creatableStewards,
+    stewards,
     currentProfileId: user.currentProfileId,
   });
   const [chosenStewardProfileIds, setChosenStewardProfileIds] = useState<
     string[]
   >(defaultSteward ? [defaultSteward.id] : []);
   const [askedStewards, setAskedStewards] = useState<ProjectSteward[]>([]);
-  const isStewardChosen = prefill.steward === null;
+  const suggestionsByProposal = new Map(
+    prefill.submitterOrganizations.flatMap(({ proposalId, organization }) =>
+      organization.id === processSteward?.id
+        ? []
+        : [
+            [
+              proposalId,
+              {
+                id: organization.id,
+                name: organization.name,
+                avatarUrl: getPublicUrl(organization.avatarImage?.name),
+              },
+            ],
+          ],
+    ),
+  );
+  const combinedSuggestions = [
+    ...new Map(
+      [...suggestionsByProposal.values()].map((steward) => [
+        steward.id,
+        steward,
+      ]),
+    ).values(),
+  ];
+  // The proposals whose submitting organization co-stewards its own project.
+  const [coStewardProposalIds, setCoStewardProposalIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const sharedStewardProfileIds = [
+    ...new Set([
+      ...chosenStewardProfileIds,
+      ...askedStewards.map(({ id }) => id),
+    ]),
+  ];
 
   const createProjects = useMutation({
+    // The server accepts an organization the person may create in and asks
+    // any other.
     mutationFn: async () => {
       const { items } = await utils.client.projects.createFromProposals.mutate({
         processInstanceId: instanceId,
-        stewardProfileIds: isStewardChosen
-          ? chosenStewardProfileIds
-          : undefined,
+        stewardProfileIds: sharedStewardProfileIds,
         projects: isCombined
           ? [
               {
@@ -216,10 +254,17 @@ function SetupContent({
                 location: combinedLocation,
               },
             ]
-          : proposals.map(({ id }) => ({ proposalIds: [id] })),
-      });
+          : proposals.map(({ id }) => {
+              const coSteward = coStewardProposalIds.has(id)
+                ? suggestionsByProposal.get(id)
+                : undefined;
 
-      await askStewards(items);
+              return {
+                proposalIds: [id],
+                stewardProfileIds: coSteward ? [coSteward.id] : undefined,
+              };
+            }),
+      });
 
       return items;
     },
@@ -239,30 +284,6 @@ function SetupContent({
     },
     onSettled: () => onSubmittingChange(false),
   });
-
-  // Creating needs the create bits in each steward, so the other
-  // organizations are asked once the projects exist. A failed ask must not
-  // fail the create.
-  const askStewards = async (projects: Project[]) => {
-    if (askedStewards.length === 0) {
-      return;
-    }
-
-    try {
-      await Promise.all(
-        projects.map((project) =>
-          utils.client.projects.addStewards.mutate({
-            projectId: project.id,
-            stewardProfileIds: askedStewards.map(({ id }) => id),
-          }),
-        ),
-      );
-    } catch (error) {
-      logger.error('Failed to ask organizations to steward new projects', {
-        error,
-      });
-    }
-  };
 
   // One project opens itself; several open the Projects tab of the process.
   const showCreatedToast = (projects: Project[]) => {
@@ -308,15 +329,29 @@ function SetupContent({
 
   const stewardField = (
     <ProjectStewardsField
-      stewards={creatableStewards}
+      stewards={stewards}
       stewardProfileIds={chosenStewardProfileIds}
       askedStewards={askedStewards}
-      onAdd={(organization) => {
-        if (creatableStewards.some(({ id }) => id === organization.id)) {
+      suggestedStewards={isCombined ? combinedSuggestions : undefined}
+      suggestionDescription={t('stewardSuggestedCombinedDescription')}
+      stewardDescription={
+        processSteward
+          ? tProposal('stewardRunsDescription', {
+              process: isolateBidi(prefill.process.name),
+            })
+          : undefined
+      }
+      stewardsHint={processSteward ? tProposal('stewardsHint') : undefined}
+      onAdd={(organization, origin) => {
+        if (stewards.some(({ id }) => id === organization.id)) {
           setChosenStewardProfileIds((ids) => [...ids, organization.id]);
         } else {
           setAskedStewards((asked) => [...asked, organization]);
         }
+        trackProjectCreateStewardAdded({
+          stewardProfileId: organization.id,
+          origin,
+        });
       }}
       onRemove={(stewardProfileId) => {
         setChosenStewardProfileIds((ids) =>
@@ -330,28 +365,6 @@ function SetupContent({
       disabled={isSubmitting}
     />
   );
-
-  const processSteward = prefill.steward ? (
-    <Item variant="outline" className="min-h-22 bg-background shadow-2xs">
-      <ProfileItem
-        avatar={
-          <ProfileAvatar
-            name={prefill.steward.name}
-            src={getPublicUrl(prefill.steward.avatarImage?.name)}
-            alt=""
-            size="lg"
-          />
-        }
-        title={prefill.steward.name}
-        titleClassName="font-normal"
-        description={tProposal('stewardRunsDescription', {
-          process: isolateBidi(prefill.process.name),
-        })}
-        descriptionClassName="mt-1.5 text-base whitespace-normal text-foreground"
-        className="min-w-0 flex-1"
-      />
-    </Item>
-  ) : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -437,13 +450,46 @@ function SetupContent({
           id="proposal-projects-proposals"
           title={t('proposalsTitle')}
         >
-          <ProposalTable rows={rows} />
+          <ProposalTable
+            rows={rows}
+            coStewards={
+              isCombined
+                ? undefined
+                : {
+                    suggestionsByProposal,
+                    addedProposalIds: coStewardProposalIds,
+                    onAdd: (proposalId) => {
+                      setCoStewardProposalIds(
+                        (ids) => new Set([...ids, proposalId]),
+                      );
+                      const steward = suggestionsByProposal.get(proposalId);
+                      if (steward) {
+                        trackProjectCreateStewardAdded({
+                          stewardProfileId: steward.id,
+                          origin: 'suggestion',
+                        });
+                      }
+                    },
+                    onRemove: (proposalId) =>
+                      setCoStewardProposalIds(
+                        (ids) =>
+                          new Set([...ids].filter((id) => id !== proposalId)),
+                      ),
+                    disabled: isSubmitting,
+                  }
+            }
+          />
           {!isCombined && prefill.steward ? (
             <FieldDescription>
-              {t.rich('stewardEachHint', {
-                steward: prefill.steward.name,
-                bdi: (chunks) => <bdi>{chunks}</bdi>,
-              })}
+              {suggestionsByProposal.size > 0
+                ? t.rich('stewardEachCoStewardHint', {
+                    steward: prefill.steward.name,
+                    bdi: (chunks) => <bdi>{chunks}</bdi>,
+                  })
+                : t.rich('stewardEachHint', {
+                    steward: prefill.steward.name,
+                    bdi: (chunks) => <bdi>{chunks}</bdi>,
+                  })}
             </FieldDescription>
           ) : null}
           {isCombined && prefill.followerCount > 0 ? (
@@ -451,16 +497,9 @@ function SetupContent({
           ) : null}
         </SetupGroup>
 
-        {isStewardChosen ? (
+        {isCombined || !processSteward ? (
           <SetupGroup id="proposal-projects-steward" title={t('stewardTitle')}>
             {stewardField}
-          </SetupGroup>
-        ) : null}
-
-        {isCombined && processSteward ? (
-          <SetupGroup id="proposal-projects-steward" title={t('stewardTitle')}>
-            {processSteward}
-            <FieldDescription>{tProposal('stewardsHint')}</FieldDescription>
           </SetupGroup>
         ) : null}
 
@@ -540,10 +579,28 @@ function SetupContent({
   );
 }
 
-function ProposalTable({ rows }: { rows: ProposalRow[] }) {
+/** The per-row co-steward column of the one-project-per-proposal setup. */
+type RowCoStewards = {
+  /** The organization that submitted each proposal, when it is not the steward. */
+  suggestionsByProposal: Map<string, ProjectSteward>;
+  addedProposalIds: Set<string>;
+  onAdd: (proposalId: string) => void;
+  onRemove: (proposalId: string) => void;
+  disabled: boolean;
+};
+
+function ProposalTable({
+  rows,
+  coStewards,
+}: {
+  rows: ProposalRow[];
+  /** Omit for no co-steward column. */
+  coStewards?: RowCoStewards;
+}) {
   const t = useTranslations('projects.bulkCreate');
   const tShared = useTranslations();
   const hasAmount = rows.some(({ amount }) => amount !== null);
+  const hasCoStewards = Boolean(coStewards?.suggestionsByProposal.size);
 
   return (
     <div className="max-h-96 overflow-y-auto rounded-lg border bg-background shadow-2xs">
@@ -555,6 +612,9 @@ function ProposalTable({ rows }: { rows: ProposalRow[] }) {
               <TableHead className="w-24 text-end">
                 {tShared('Amount')}
               </TableHead>
+            ) : null}
+            {hasCoStewards ? (
+              <TableHead className="w-40">{t('coStewardColumn')}</TableHead>
             ) : null}
           </TableRow>
         </TableHeader>
@@ -583,10 +643,85 @@ function ProposalTable({ rows }: { rows: ProposalRow[] }) {
                   {row.amount}
                 </TableCell>
               ) : null}
+              {coStewards && hasCoStewards ? (
+                <TableCell className="w-40 max-w-40">
+                  <RowCoSteward row={row} coStewards={coStewards} />
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+/** The submitting organization of one row, with Add, or as added with Remove. */
+function RowCoSteward({
+  row,
+  coStewards,
+}: {
+  row: ProposalRow;
+  coStewards: RowCoStewards;
+}) {
+  const t = useTranslations('projects.bulkCreate');
+  const tStewards = useTranslations('projects.stewards');
+  const tWizard = useTranslations('projects.createWizard');
+  const tShared = useTranslations();
+  const { user } = useRequiredUser();
+  const steward = coStewards.suggestionsByProposal.get(row.id);
+
+  if (!steward) {
+    return null;
+  }
+
+  const isAdded = coStewards.addedProposalIds.has(row.id);
+  const isCreatable = getStewardOrganizations(user).some(
+    ({ id }) => id === steward.id,
+  );
+  let status = t('coStewardSuggestedStatus');
+  if (isAdded) {
+    status = isCreatable
+      ? tWizard('stewardRoleDescription')
+      : tWizard('stewardAskedDescription');
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <div
+          dir="auto"
+          title={steward.name}
+          className="truncate text-sm ltr:text-left rtl:text-right"
+        >
+          {steward.name}
+        </div>
+        <div className="truncate text-sm text-muted-foreground">{status}</div>
+      </div>
+      {isAdded ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={coStewards.disabled}
+          aria-label={tStewards('removeLabel', { name: steward.name })}
+          onClick={() => coStewards.onRemove(row.id)}
+        >
+          <LuX aria-hidden />
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={coStewards.disabled}
+          aria-label={t('coStewardAddLabel', {
+            name: steward.name,
+            title: row.title,
+          })}
+          onClick={() => coStewards.onAdd(row.id)}
+        >
+          {tShared('Add')}
+        </Button>
+      )}
     </div>
   );
 }

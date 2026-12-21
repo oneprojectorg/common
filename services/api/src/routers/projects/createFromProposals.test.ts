@@ -1,15 +1,17 @@
 import { mockCollab } from '@op/collab/testing';
 import { PROJECTS_FROM_PROPOSALS_MAX_COUNT } from '@op/common/client';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
-import { db, eq } from '@op/db/client';
+import { and, db, eq, sql } from '@op/db/client';
 import {
   ProfileRelationshipType,
   ProposalRelationshipType,
   decisionProcessResults,
+  eventOutbox,
   profileRelationships,
   proposalRelationships,
   proposals,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -48,6 +50,49 @@ const selectedProposal = <T>(selected: T[]): T => {
 
   return first;
 };
+
+/** Each project's stewards, in order, and whether each accepted. */
+const stewardStates = (
+  items: { stewards: { id: string; acceptedAt: string | null }[] }[],
+) =>
+  items.map(({ stewards }) =>
+    stewards.map(({ id, acceptedAt }) => ({
+      id,
+      isAccepted: acceptedAt !== null,
+    })),
+  );
+
+/** The organizations asked to steward the project, by its notification events. */
+const askedStewardProfileIds = async (projectProfileId: string) => {
+  const rows = await db
+    .select({ payload: eventOutbox.payload })
+    .from(eventOutbox)
+    .where(
+      and(
+        eq(eventOutbox.eventName, Events.projectStewardAsked.name),
+        sql`${eventOutbox.payload}->>'projectProfileId' = ${projectProfileId}`,
+      ),
+    );
+
+  return rows.map(({ payload }) =>
+    isRecord(payload) ? payload.stewardProfileId : undefined,
+  );
+};
+
+const onTestFinishedCleanAsks = (
+  { onTestFinished }: { onTestFinished: (fn: () => Promise<void>) => void },
+  stewardProfileId: string,
+) =>
+  onTestFinished(async () => {
+    await db
+      .delete(eventOutbox)
+      .where(
+        sql`${eventOutbox.payload}->>'stewardProfileId' = ${stewardProfileId}`,
+      );
+  });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
 
 describe.concurrent('projects.createFromProposals', () => {
   it('makes one project from several proposals in one call', async (context) => {
@@ -414,6 +459,40 @@ describe.concurrent('projects.getProposalPrefill', () => {
     });
   });
 
+  it('gives the organization of each proposal that a person submitted as one', async (context) => {
+    const { projects, instanceId, selected, caller, personProfileId } =
+      await createProcessWithSelection(context, { selectedCount: 2 });
+    const [asOrganization, asPerson] = selected;
+    const submitter = await projects.createStewardOrganization();
+
+    if (!asOrganization || !asPerson) {
+      throw new Error('Two selected proposals expected');
+    }
+
+    await Promise.all([
+      db
+        .update(proposals)
+        .set({ submittedByProfileId: submitter.profileId })
+        .where(eq(proposals.id, asOrganization.id)),
+      db
+        .update(proposals)
+        .set({ submittedByProfileId: personProfileId })
+        .where(eq(proposals.id, asPerson.id)),
+    ]);
+
+    const prefill = await caller.projects.getProposalPrefill({
+      processInstanceId: instanceId,
+      proposalIds: [asOrganization.id, asPerson.id],
+    });
+
+    expect(prefill.submitterOrganizations).toEqual([
+      {
+        proposalId: asOrganization.id,
+        organization: expect.objectContaining({ id: submitter.profileId }),
+      },
+    ]);
+  });
+
   it('leaves the votes out for a process whose result counted no voter', async (context) => {
     const { instanceId, selected, caller } =
       await createProcessWithSelection(context);
@@ -598,18 +677,34 @@ describe.concurrent('projects.createFromProposals for a process a person runs', 
     ).rejects.toMatchObject({ cause: { statusCode: 400 } });
   });
 
-  it('answers 403 to an organization the caller may not create in', async (context) => {
-    const { projects, instanceId, selected, caller } =
+  it('asks an organization the caller may not create in, and answers 400 when no steward is accepted', async (context) => {
+    const { projects, setup, instanceId, selected, caller } =
       await createProcessWithSelection(context, { runBy: 'individual' });
     const other = await projects.createStewardOrganization();
+    const proposalIds = [selectedProposal(selected).id];
+    onTestFinishedCleanAsks(context, other.profileId);
 
     await expect(
       caller.projects.createFromProposals({
         processInstanceId: instanceId,
         stewardProfileIds: [other.profileId],
-        projects: [{ proposalIds: [selectedProposal(selected).id] }],
+        projects: [{ proposalIds }],
       }),
-    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+
+    const { items } = await caller.projects.createFromProposals({
+      processInstanceId: instanceId,
+      stewardProfileIds: [setup.organization.profileId, other.profileId],
+      projects: [{ proposalIds }],
+    });
+    items.forEach((project) => projects.trackProject(project));
+
+    expect(stewardStates(items)).toEqual([
+      [
+        { id: setup.organization.profileId, isAccepted: true },
+        { id: other.profileId, isAccepted: false },
+      ],
+    ]);
   });
 
   it('offers the create and leaves the steward of the prefill empty', async (context) => {
@@ -654,27 +749,127 @@ describe.concurrent('projects.createFromProposals for a process a person runs', 
 });
 
 describe.concurrent('projects.createFromProposals for a process an organization runs', () => {
-  it('answers 400 to a steward choice and reads the process as run by an organization', async (context) => {
-    const { projects, setup, instanceId, selected, caller } =
+  it('reads the process as run by an organization', async (context) => {
+    const { projects, instanceId, selected, caller } =
       await createProcessWithSelection(context);
-    const proposalIds = [selectedProposal(selected).id];
-
-    await expect(
-      caller.projects.createFromProposals({
-        processInstanceId: instanceId,
-        stewardProfileIds: [setup.organization.profileId],
-        projects: [{ proposalIds }],
-      }),
-    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
 
     const project = await createOneProject(caller, {
       processInstanceId: instanceId,
-      proposalIds,
+      proposalIds: [selectedProposal(selected).id],
     });
     projects.trackProject(project);
 
     const read = await caller.projects.get({ slug: project.slug });
     expect(read.process).toMatchObject({ isRunByOrganization: true });
+  });
+
+  it('adds the listed organizations beside it: one the caller may create in at once, any other asked', async (context) => {
+    const { projects, setup, instanceId, selected, caller } =
+      await createProcessWithSelection(context);
+    const [own, other] = await Promise.all([
+      projects.createStewardOrganization(),
+      projects.createStewardOrganization(),
+    ]);
+    await projects.addOrganizationMember({
+      user: setup.user,
+      organizationId: own.organizationId,
+      role: 'Admin',
+    });
+    onTestFinishedCleanAsks(context, other.profileId);
+
+    const { items } = await caller.projects.createFromProposals({
+      processInstanceId: instanceId,
+      stewardProfileIds: [
+        setup.organization.profileId,
+        own.profileId,
+        other.profileId,
+      ],
+      projects: [{ proposalIds: [selectedProposal(selected).id] }],
+    });
+    items.forEach((project) => projects.trackProject(project));
+    const [project] = items;
+
+    expect(stewardStates(items)).toEqual([
+      [
+        { id: setup.organization.profileId, isAccepted: true },
+        { id: own.profileId, isAccepted: true },
+        { id: other.profileId, isAccepted: false },
+      ],
+    ]);
+    await expect(
+      askedStewardProfileIds(project?.profileId ?? ''),
+    ).resolves.toEqual([other.profileId]);
+
+    // The ask gives the other organization nothing yet.
+    const otherCaller = await createAuthenticatedCaller(
+      other.admin.email ?? '',
+    );
+    await expect(
+      otherCaller.projects.update({ projectId: project?.id ?? '', name: 'x' }),
+    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+  });
+
+  it('gives each project its own stewards beside the shared ones', async (context) => {
+    const { projects, instanceId, selected, setup, caller } =
+      await createProcessWithSelection(context, { selectedCount: 2 });
+    const [first, second] = selected;
+    const [firstSubmitter, secondSubmitter] = await Promise.all([
+      projects.createStewardOrganization(),
+      projects.createStewardOrganization(),
+    ]);
+
+    if (!first || !second) {
+      throw new Error('Two selected proposals expected');
+    }
+
+    onTestFinishedCleanAsks(context, firstSubmitter.profileId);
+    onTestFinishedCleanAsks(context, secondSubmitter.profileId);
+
+    const { items } = await caller.projects.createFromProposals({
+      processInstanceId: instanceId,
+      projects: [
+        {
+          proposalIds: [first.id],
+          stewardProfileIds: [firstSubmitter.profileId],
+        },
+        {
+          proposalIds: [second.id],
+          stewardProfileIds: [secondSubmitter.profileId],
+        },
+      ],
+    });
+    items.forEach((project) => projects.trackProject(project));
+
+    expect(stewardStates(items)).toEqual([
+      [
+        { id: setup.organization.profileId, isAccepted: true },
+        { id: firstSubmitter.profileId, isAccepted: false },
+      ],
+      [
+        { id: setup.organization.profileId, isAccepted: true },
+        { id: secondSubmitter.profileId, isAccepted: false },
+      ],
+    ]);
+    await expect(
+      askedStewardProfileIds(items[1]?.profileId ?? ''),
+    ).resolves.toEqual([secondSubmitter.profileId]);
+  });
+
+  it('makes no project when a listed profile is not an organization', async (context) => {
+    const { instanceId, selected, caller, personProfileId } =
+      await createProcessWithSelection(context);
+
+    await expect(
+      caller.projects.createFromProposals({
+        processInstanceId: instanceId,
+        projects: [
+          {
+            proposalIds: [selectedProposal(selected).id],
+            stewardProfileIds: [personProfileId],
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
   });
 });
 

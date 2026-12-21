@@ -51,16 +51,23 @@ export type ProjectProposalDefaults = {
   location: LocationData | null;
 };
 
+type PrefillProfile = {
+  id: string;
+  name: string;
+  avatarImage: { id: string; name: string | null; metadata: unknown } | null;
+};
+
 type ProjectProposalPrefill = ProjectProposalDefaults & {
   /**
    * The organization that runs the process, which will steward the project.
    * Null when a person runs the process: the caller picks the stewards.
    */
-  steward: {
-    id: string;
-    name: string;
-    avatarImage: { id: string; name: string | null; metadata: unknown } | null;
-  } | null;
+  steward: PrefillProfile | null;
+  /** The proposals that a person submitted as an organization, with it. */
+  submitterOrganizations: {
+    proposalId: string;
+    organization: PrefillProfile;
+  }[];
   process: { name: string };
   /** How many profiles follow at least one of the proposals, each once. */
   followerCount: number;
@@ -77,7 +84,7 @@ type ProjectProposalPrefill = ProjectProposalDefaults & {
 
 /**
  * The details a project made from these proposals starts with, read from the
- * first one, and the followers of all of them. The caller needs the same
+ * first one, and the followers and submitting organizations of all of them. The caller needs the same
  * access as to make the project.
  */
 export const getProjectProposalPrefill = async ({
@@ -124,7 +131,13 @@ export const getProjectProposalPrefill = async ({
     throw new NotFoundError('Organization', stewardship.stewardProfileId);
   }
 
-  const [[content], submitter, voteCount, followerCount] = await Promise.all([
+  const [
+    [content],
+    submitter,
+    voteCount,
+    followerCount,
+    submitterOrganizations,
+  ] = await Promise.all([
     getProposalContents({ instance, proposals: [proposal] }),
     db.query.proposals.findFirst({
       where: { id: proposal.id },
@@ -136,6 +149,21 @@ export const getProjectProposalPrefill = async ({
       : null,
     getProposalFollowerCount({
       proposalProfileIds: proposals.map(({ profileId }) => profileId),
+    }),
+    db.query.proposals.findMany({
+      where: {
+        id: { in: proposals.map(({ id }) => id) },
+        submittedBy: { organization: true },
+      },
+      columns: { id: true },
+      with: {
+        submittedBy: {
+          columns: { id: true, name: true },
+          with: {
+            avatarImage: { columns: { id: true, name: true, metadata: true } },
+          },
+        },
+      },
     }),
   ]);
 
@@ -155,6 +183,9 @@ export const getProjectProposalPrefill = async ({
   return {
     ...getProjectDefaults(content),
     steward: steward ?? null,
+    submitterOrganizations: submitterOrganizations.map(
+      ({ id, submittedBy }) => ({ proposalId: id, organization: submittedBy }),
+    ),
     process: { name: instance.name },
     followerCount,
     proposal: {

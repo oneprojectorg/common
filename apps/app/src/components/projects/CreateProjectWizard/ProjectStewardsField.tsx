@@ -1,16 +1,18 @@
 'use client';
 
+import { useRequiredUser } from '@/utils/UserProvider';
 import { Button } from '@op/sense/Button';
 import { FieldDescription } from '@op/sense/Field';
 import { Item, ItemActions } from '@op/sense/Item';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { ProfileItem } from '@op/sense/ProfileItem';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { LuPlus, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { StewardOrganizationPicker } from '../StewardOrganizationPicker';
+import { getStewardOrganizations } from './getStewardOrganizations';
 
 /** An organization that can steward the new project. `id` is its profile id. */
 export interface ProjectSteward {
@@ -19,16 +21,21 @@ export interface ProjectSteward {
   avatarUrl?: string;
 }
 
+/** How the person found the organization they add. */
+export type StewardAddOrigin = 'search' | 'suggestion';
+
 /**
  * The organizations that will steward the new project, one row each, then
- * the organizations that will be asked to co-steward. The person searches any
- * organization: one they may create in stewards at once, any other is asked.
- * The stewards keep at least one.
+ * the organizations that will be asked to co-steward, then the suggested
+ * ones with Add. The person searches any organization: one they may create in
+ * stewards at once, any other is asked. The stewards keep at least one.
  */
 export function ProjectStewardsField({
   stewards,
   stewardProfileIds,
   askedStewards,
+  suggestedStewards = [],
+  suggestionDescription,
   onAdd,
   onRemove,
   onInvite,
@@ -41,7 +48,11 @@ export function ProjectStewardsField({
   stewardProfileIds: string[];
   /** The organizations to ask to co-steward once the project exists. */
   askedStewards: ProjectSteward[];
-  onAdd: (organization: ProjectSteward) => void;
+  /** Organizations to suggest; one already listed is left out. Omit for none. */
+  suggestedStewards?: ProjectSteward[];
+  /** The line under each suggestion. Omit for "Submitted the proposal." */
+  suggestionDescription?: string;
+  onAdd: (organization: ProjectSteward, origin: StewardAddOrigin) => void;
   onRemove: (stewardProfileId: string) => void;
   /** Called when the person picks the invite-by-email row. */
   onInvite: () => void;
@@ -53,13 +64,25 @@ export function ProjectStewardsField({
 }) {
   const t = useTranslations('projects.createWizard');
   const tStewards = useTranslations('projects.stewards');
+  const tShared = useTranslations();
   const inputId = useId();
   const hintId = useId();
   const [isAdding, setIsAdding] = useState(false);
+  const { user } = useRequiredUser();
+  const creatableProfileIds = new Set(
+    getStewardOrganizations(user).map(({ id }) => id),
+  );
   const chosen = stewardProfileIds.flatMap(
     (id) => stewards.find((steward) => steward.id === id) ?? [],
   );
   const canRemoveChosen = chosen.length > 1;
+  const listedProfileIds = new Set([
+    ...stewardProfileIds,
+    ...askedStewards.map(({ id }) => id),
+  ]);
+  const suggestions = suggestedStewards.filter(
+    ({ id }) => !listedProfileIds.has(id),
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -84,19 +107,45 @@ export function ProjectStewardsField({
         <ProjectStewardRow
           key={steward.id}
           steward={steward}
-          description={t('stewardAskedDescription')}
+          // An organization the person may create in joins at once.
+          description={
+            creatableProfileIds.has(steward.id)
+              ? t('stewardRoleDescription')
+              : t('stewardAskedDescription')
+          }
           removeLabel={tStewards('removeLabel', { name: steward.name })}
           onRemove={() => onRemove(steward.id)}
+          disabled={disabled}
+        />
+      ))}
+      {suggestions.map((steward) => (
+        <ProjectStewardRow
+          key={steward.id}
+          steward={steward}
+          description={
+            suggestionDescription ?? t('stewardSuggestedDescription')
+          }
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              aria-label={t('stewardSuggestionAddLabel', {
+                name: steward.name,
+              })}
+              onClick={() => onAdd(steward, 'suggestion')}
+            >
+              <LuPlus aria-hidden />
+              {tShared('Add')}
+            </Button>
+          }
           disabled={disabled}
         />
       ))}
       {isAdding ? (
         <div className="flex flex-col gap-2">
           <StewardOrganizationPicker
-            excludedProfileIds={[
-              ...stewardProfileIds,
-              ...askedStewards.map(({ id }) => id),
-            ]}
+            excludedProfileIds={[...listedProfileIds]}
             inputId={inputId}
             hintId={hintId}
             inputLabel={tStewards('searchLabel')}
@@ -104,7 +153,7 @@ export function ProjectStewardsField({
             onInvite={onInvite}
             disabled={disabled}
             autoFocus
-            onSelect={onAdd}
+            onSelect={(organization) => onAdd(organization, 'search')}
           />
           <FieldDescription id={hintId}>
             {tStewards('addHint')}
@@ -128,20 +177,41 @@ export function ProjectStewardsField({
   );
 }
 
-/** One organization row. Without `removeLabel`, the row has no remove control. */
+/**
+ * One organization row. `action` replaces the remove control; without either,
+ * the row has no control.
+ */
 function ProjectStewardRow({
   steward,
   description,
   removeLabel,
   onRemove,
+  action,
   disabled,
 }: {
   steward: ProjectSteward;
   description: string;
   removeLabel?: string;
-  onRemove: () => void;
+  onRemove?: () => void;
+  action?: ReactNode;
   disabled: boolean;
 }) {
+  let control: ReactNode = action ?? null;
+
+  if (!action && removeLabel && onRemove) {
+    control = (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        disabled={disabled}
+        aria-label={removeLabel}
+        onClick={onRemove}
+      >
+        <LuX aria-hidden />
+      </Button>
+    );
+  }
+
   return (
     <Item variant="outline" className="min-h-22 bg-background shadow-2xs">
       <ProfileItem
@@ -159,19 +229,7 @@ function ProjectStewardRow({
         descriptionClassName="mt-1.5 text-base whitespace-normal text-foreground"
         className="min-w-0 flex-1"
       />
-      {removeLabel ? (
-        <ItemActions>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={disabled}
-            aria-label={removeLabel}
-            onClick={onRemove}
-          >
-            <LuX aria-hidden />
-          </Button>
-        </ItemActions>
-      ) : null}
+      {control ? <ItemActions>{control}</ItemActions> : null}
     </Item>
   );
 }

@@ -70,11 +70,11 @@ export interface ProposalSource {
   proposalId: string;
 }
 
-/** What the create sends; the cover and the asks follow once it exists. */
-type CreateProjectInput = Omit<
-  CreateProjectValues,
-  'coverFile' | 'askedStewardProfileIds'
->;
+/** What the create sends; the cover follows once it exists. */
+type CreateProjectInput = Omit<CreateProjectValues, 'coverFile'>;
+
+/** The new project, and the names of the organizations asked, or null when the ask failed. */
+type CreatedProject = { project: Project; asked: string[] | null };
 
 /** Records that the person started a project, once per visit. */
 type TrackStart = (start: {
@@ -170,7 +170,20 @@ function CreateProjectFromScratchFlow({
     <CreateProjectFlowForStewards
       stewards={stewards}
       defaultStewardProfileId={defaultSteward.id}
-      createProject={(input) => utils.client.projects.create.mutate(input)}
+      createProject={async ({ askedStewardProfileIds, ...input }) => {
+        const project = await utils.client.projects.create.mutate(input);
+
+        // Creating needs the create bits in each steward, so the other
+        // organizations are asked once the project exists.
+        return {
+          project,
+          asked: await askStewards({
+            projectId: project.id,
+            askedStewardProfileIds,
+            addStewards: utils.client.projects.addStewards.mutate,
+          }),
+        };
+      }}
       onSourceSubmit={(source) => {
         if (source === 'scratch') {
           onStart({ source });
@@ -261,6 +274,18 @@ function CreateProjectFromProposalFlowSuspense({
     stewards,
     currentProfileId: user.currentProfileId,
   });
+  const suggestedStewards = prefill.submitterOrganizations.flatMap(
+    ({ organization }) =>
+      organization.id === processSteward?.id
+        ? []
+        : [
+            {
+              id: organization.id,
+              name: organization.name,
+              avatarUrl: getPublicUrl(organization.avatarImage?.name),
+            },
+          ],
+  );
 
   if (!defaultSteward) {
     return <NoStewardOrganization />;
@@ -270,6 +295,7 @@ function CreateProjectFromProposalFlowSuspense({
     <CreateProjectFlowForStewards
       stewards={stewards}
       defaultStewardProfileId={defaultSteward.id}
+      suggestedStewards={suggestedStewards}
       prefill={{
         name: prefill.name,
         description: prefill.description,
@@ -295,11 +321,19 @@ function CreateProjectFromProposalFlowSuspense({
       onStart={onStart}
       onBackToProposals={onBackToProposals}
       createdDescription={t('createdDescription')}
-      createProject={async ({ stewardProfileIds, ...input }) => {
+      createProject={async ({
+        stewardProfileIds,
+        askedStewardProfileIds,
+        ...input
+      }) => {
+        // The server accepts an organization the person may create in and
+        // asks any other.
         const { items } =
           await utils.client.projects.createFromProposals.mutate({
             processInstanceId,
-            stewardProfileIds: processSteward ? undefined : stewardProfileIds,
+            stewardProfileIds: [
+              ...new Set([...stewardProfileIds, ...askedStewardProfileIds]),
+            ],
             projects: [{ ...input, proposalIds: [proposalId] }],
           });
         const [project] = items;
@@ -308,7 +342,12 @@ function CreateProjectFromProposalFlowSuspense({
           throw new Error('The create returned no project');
         }
 
-        return project;
+        return {
+          project,
+          asked: project.stewards
+            .filter(({ acceptedAt }) => acceptedAt === null)
+            .map(({ name }) => name),
+        };
       }}
     />
   );
@@ -323,6 +362,7 @@ function CreateProjectFlowForStewards({
   processName,
   stewardDescription,
   stewardsHint,
+  suggestedStewards,
   followersDescription,
   processInstanceId,
   onStart,
@@ -346,6 +386,8 @@ function CreateProjectFlowForStewards({
   stewardDescription?: string;
   /** Help under the stewards. Omit for none. */
   stewardsHint?: string;
+  /** Organizations the stewards field suggests. Omit for none. */
+  suggestedStewards?: ProjectSteward[];
   /** The sentence on who will follow the project. Omit for none. */
   followersDescription?: string;
   /** The process of the selected proposal. Omit from scratch. */
@@ -360,7 +402,7 @@ function CreateProjectFlowForStewards({
   onBackToProposals?: () => void;
   /** The toast line after the create. Omit for the from-scratch line. */
   createdDescription?: string;
-  createProject: (input: CreateProjectInput) => Promise<Project>;
+  createProject: (input: CreateProjectInput) => Promise<CreatedProject>;
 }) {
   const tWizard = useTranslations('projects.createWizard');
   const format = useFormatter();
@@ -375,18 +417,12 @@ function CreateProjectFlowForStewards({
   }, [onStart, processInstanceId]);
 
   const createProject = useMutation({
-    mutationFn: async ({
-      coverFile,
-      askedStewardProfileIds,
-      ...input
-    }: CreateProjectValues) => {
-      // Creating needs the create bits in each steward, so the other
-      // organizations are asked once the project exists.
-      const project = await createProjectRequest(input);
-      const [asked, isCoverSaved] = await Promise.all([
-        askStewards({ projectId: project.id, askedStewardProfileIds }),
-        saveCover({ profileId: project.profileId, coverFile }),
-      ]);
+    mutationFn: async ({ coverFile, ...input }: CreateProjectValues) => {
+      const { project, asked } = await createProjectRequest(input);
+      const isCoverSaved = await saveCover({
+        profileId: project.profileId,
+        coverFile,
+      });
 
       return { project, asked, isCoverSaved };
     },
@@ -433,38 +469,6 @@ function CreateProjectFlowForStewards({
       logger.error('Failed to create a project', { error });
     },
   });
-
-  /** The names of the organizations asked, or null when the ask failed. */
-  const askStewards = async ({
-    projectId,
-    askedStewardProfileIds,
-  }: {
-    projectId: string;
-    askedStewardProfileIds: string[];
-  }): Promise<string[] | null> => {
-    if (askedStewardProfileIds.length === 0) {
-      return [];
-    }
-
-    // The project exists now, so a failed ask must not fail the create.
-    try {
-      const { stewards } = await utils.client.projects.addStewards.mutate({
-        projectId,
-        stewardProfileIds: askedStewardProfileIds,
-      });
-
-      return stewards
-        .filter(({ id }) => askedStewardProfileIds.includes(id))
-        .map(({ name }) => name);
-    } catch (error) {
-      logger.error('Failed to ask organizations to steward a new project', {
-        error,
-        projectId,
-      });
-
-      return null;
-    }
-  };
 
   const saveCover = async ({
     profileId,
@@ -548,6 +552,7 @@ function CreateProjectFlowForStewards({
       }
       stewardDescription={stewardDescription}
       stewardsHint={stewardsHint}
+      suggestedStewards={suggestedStewards}
       followersDescription={followersDescription}
       onSubmit={submit}
       onExit={exit}
@@ -615,4 +620,41 @@ function ProposalSourceUnavailable() {
       </Empty>
     </div>
   );
+}
+
+/** The names of the organizations asked, or null when the ask failed. */
+async function askStewards({
+  projectId,
+  askedStewardProfileIds,
+  addStewards,
+}: {
+  projectId: string;
+  askedStewardProfileIds: string[];
+  addStewards: (input: {
+    projectId: string;
+    stewardProfileIds: string[];
+  }) => Promise<Pick<Project, 'stewards'>>;
+}): Promise<string[] | null> {
+  if (askedStewardProfileIds.length === 0) {
+    return [];
+  }
+
+  // The project exists now, so a failed ask must not fail the create.
+  try {
+    const { stewards } = await addStewards({
+      projectId,
+      stewardProfileIds: askedStewardProfileIds,
+    });
+
+    return stewards
+      .filter(({ id }) => askedStewardProfileIds.includes(id))
+      .map(({ name }) => name);
+  } catch (error) {
+    logger.error('Failed to ask organizations to steward a new project', {
+      error,
+      projectId,
+    });
+
+    return null;
+  }
 }

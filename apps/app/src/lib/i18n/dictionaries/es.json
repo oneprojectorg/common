@@ -2986,7 +2986,9 @@
       "createForbiddenError": "No puedes crear proyectos para esta organización. Pídeselo a alguien que la administre.",
       "noStewardTitle": "Los proyectos están a cargo de organizaciones.",
       "noStewardDescription": "Para crear un proyecto, tienes que administrar una organización en Common.",
-      "noStewardExitAction": "Ir a Proyectos"
+      "noStewardExitAction": "Ir a Proyectos",
+      "stewardSuggestedDescription": "Sugerida. Presentó la propuesta.",
+      "stewardSuggestionAddLabel": "Agregar a {name} como cocustodia"
     },
     "edit": {
       "nameLabel": "Nombre del proyecto",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "Acciones",
       "moreActionsLabel": "Más acciones para {name}",
       "openProjectAction": "Abrir proyecto",
-      "postUpdateForStewardsAction": "Publicar una actualización por ellos",
+      "postUpdateAction": "Publicar una novedad",
       "changeStewardsAction": "Cambiar gestores",
       "emptyDescription": "Elige propuestas en la pestaña {tab} y crea proyectos a partir de ellas. Aparecen aquí con su estado, su última actualización y la próxima actualización prevista.",
       "noMatchDescription": "Quita un filtro para ver el resto.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "Ver proyectos",
       "combinedDescription": "{count, plural, one {Enlaza con la propuesta.} other {Enlaza con cada una de las # propuestas.}}",
       "unavailableTitle": "Estas propuestas no pueden convertirse en proyectos",
-      "unavailableDescription": "Solo las propuestas seleccionadas de un proceso que gestionas pueden convertirse en proyectos."
+      "unavailableDescription": "Solo las propuestas seleccionadas de un proceso que gestionas pueden convertirse en proyectos.",
+      "stewardSuggestedCombinedDescription": "Sugerida. Presentó una de las propuestas.",
+      "coStewardColumn": "Cocustodia",
+      "coStewardSuggestedStatus": "La presentó",
+      "coStewardAddLabel": "Agregar a {name} como cocustodia de {title}",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> custodia cada uno. Agrega como cocustodia a la organización que presentó una propuesta en su fila, o más tarde en la página del proyecto."
     },
     "phases": {
       "addAction": "Añadir una fase",

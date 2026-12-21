@@ -287,19 +287,23 @@ export const proposalProjectsEncoder = z.object({
 
 export type ProposalProjects = z.infer<typeof proposalProjectsEncoder>;
 
+const prefillProfileEncoder = baseProfileEncoder.pick({
+  id: true,
+  name: true,
+  avatarImage: true,
+});
+
 /** The details a project made from proposals starts with. */
 export const projectProposalPrefillEncoder = z.object({
   name: z.string(),
   description: z.string(),
   location: locationValueSchema,
   /** Null when a person runs the process: the caller picks the stewards. */
-  steward: baseProfileEncoder
-    .pick({
-      id: true,
-      name: true,
-      avatarImage: true,
-    })
-    .nullable(),
+  steward: prefillProfileEncoder.nullable(),
+  /** The proposals that a person submitted as an organization, with it. */
+  submitterOrganizations: z.array(
+    z.object({ proposalId: z.string(), organization: prefillProfileEncoder }),
+  ),
   process: z.object({ name: z.string() }),
   /** How many profiles follow at least one of the proposals, each once. */
   followerCount: z.number().int(),

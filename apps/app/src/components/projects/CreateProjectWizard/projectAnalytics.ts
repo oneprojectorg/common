@@ -1,5 +1,6 @@
 import posthog from 'posthog-js';
 
+import type { StewardAddOrigin } from './ProjectStewardsField';
 import type { ProjectSource, WizardScreen } from './flow';
 
 export const trackProjectCreateStarted = ({
@@ -20,11 +21,14 @@ export const trackProjectCreateExited = ({ step }: { step: WizardScreen }) =>
 
 export const trackProjectCreateStewardAdded = ({
   stewardProfileId,
+  origin,
 }: {
   stewardProfileId: string;
+  origin: StewardAddOrigin;
 }) =>
   posthog.capture('project_create_steward_added', {
     steward_profile_id: stewardProfileId,
+    is_suggestion: origin === 'suggestion',
   });
 
 export const trackProjectCreateStewardRemoved = ({

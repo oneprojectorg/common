@@ -2986,7 +2986,9 @@
       "createForbiddenError": "You cannot create projects for this organization. Ask one of its admins.",
       "noStewardTitle": "Projects are stewarded by organizations.",
       "noStewardDescription": "To create a project, you need to be an admin of an organization on Common.",
-      "noStewardExitAction": "Go to Projects"
+      "noStewardExitAction": "Go to Projects",
+      "stewardSuggestedDescription": "Suggested. It submitted the proposal.",
+      "stewardSuggestionAddLabel": "Add {name} as a co-steward"
     },
     "edit": {
       "nameLabel": "Project name",
@@ -3127,7 +3129,7 @@
       "actionsColumn": "Actions",
       "moreActionsLabel": "More actions for {name}",
       "openProjectAction": "Open project",
-      "postUpdateForStewardsAction": "Post an update for them",
+      "postUpdateAction": "Post an update",
       "changeStewardsAction": "Change stewards",
       "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due.",
       "noMatchDescription": "Clear a filter to see the rest.",
@@ -3188,7 +3190,12 @@
       "viewProjectsAction": "View projects",
       "combinedDescription": "{count, plural, one {It links back to the proposal.} other {It links back to each of the # proposals.}}",
       "unavailableTitle": "These proposals cannot become projects",
-      "unavailableDescription": "Only selected proposals of a process you run can become projects."
+      "unavailableDescription": "Only selected proposals of a process you run can become projects.",
+      "stewardSuggestedCombinedDescription": "Suggested. It submitted one of the proposals.",
+      "coStewardColumn": "Co-steward",
+      "coStewardSuggestedStatus": "Submitted it",
+      "coStewardAddLabel": "Add {name} as a co-steward of {title}",
+      "stewardEachCoStewardHint": "<bdi>{steward}</bdi> stewards each one. Add the organization that submitted a proposal as a co-steward in its row, or later on the project page."
     },
     "phases": {
       "addAction": "Add a phase",

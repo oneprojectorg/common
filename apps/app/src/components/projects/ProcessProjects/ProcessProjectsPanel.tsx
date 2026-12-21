@@ -16,6 +16,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import {
@@ -64,8 +65,7 @@ import { Link, useRouter, useTranslations } from '@/lib/i18n';
 import { ProjectPhasesDialog } from '../ProjectPhases/ProjectPhasesDialog';
 import { ProjectStatusFilter } from '../ProjectsList/ProjectStatusFilter';
 import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
-import { useNotBuiltYet } from '../notBuiltYet';
-import { getProjectPath } from '../paths';
+import { getProjectPath, getProjectUpdatesPath } from '../paths';
 import { useProjectDates } from '../projectDates';
 import {
   PROJECT_STATUS_INTENTS,
@@ -773,8 +773,9 @@ const ProcessProjectNextUpdate = ({ status }: { status: ProjectStatus }) => {
 };
 
 /**
- * The row menu. Change stewards shows only when the caller may change them,
- * which the list does not say, so the project loads when the menu opens.
+ * The row menu. Post an update and Change stewards show only when the caller
+ * may do them, which the list does not say, so the project loads when the
+ * menu opens.
  */
 const ProcessProjectActions = ({
   instanceId,
@@ -786,7 +787,6 @@ const ProcessProjectActions = ({
   onOpen: () => void;
 }) => {
   const t = useTranslations('projects.processTab');
-  const showNotBuiltYet = useNotBuiltYet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isStewardsDialogOpen, setIsStewardsDialogOpen] = useState(false);
@@ -796,6 +796,9 @@ const ProcessProjectActions = ({
       { enabled: isMenuOpen || isStewardsDialogOpen },
     );
   const canChangeStewards = projectWithAccess?.access.admin === true;
+  const canPostUpdate =
+    projectWithAccess?.access.update === true &&
+    projectWithAccess.updateAuthorProfileIds.length > 0;
 
   const openStewardsDialog = () => {
     trackProcessProjectStewardsOpened({
@@ -825,12 +828,14 @@ const ProcessProjectActions = ({
             <LuFolder aria-hidden />
             {t('openProjectAction')}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => showNotBuiltYet('process_projects_post_update')}
-          >
-            <LuPencil aria-hidden />
-            {t('postUpdateForStewardsAction')}
-          </DropdownMenuItem>
+          {canPostUpdate ? (
+            <DropdownMenuLinkItem
+              render={<Link href={getProjectUpdatesPath(project.slug)} />}
+            >
+              <LuPencil aria-hidden />
+              {t('postUpdateAction')}
+            </DropdownMenuLinkItem>
+          ) : null}
           {canChangeStewards || isAccessPending ? (
             <DropdownMenuItem
               disabled={!canChangeStewards}

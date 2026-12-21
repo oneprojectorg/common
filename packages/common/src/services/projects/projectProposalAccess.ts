@@ -16,6 +16,7 @@ import {
   assertStewardOrganizations,
   getActingForStewardProfileIds,
 } from './projectAuth';
+import { PROJECT_STEWARDS_MAX_COUNT } from './schemas';
 
 export type ConvertibleProposal = {
   id: string;
@@ -94,59 +95,88 @@ export const assertCanCreateProjectsFromProposals = async ({
   return { runBy: 'organization', stewardProfileId: runnerProfileId };
 };
 
+/** The stewards of one project made from proposals. */
+export type ProposalProjectStewards = {
+  /** Linked and accepted at once. */
+  acceptedProfileIds: string[];
+  /** Asked: linked as pending until the organization accepts. */
+  askedProfileIds: string[];
+};
+
 /**
- * Asserts the stewards the caller chose for projects made from proposals, and
- * returns the steward profile ids. A process an organization runs takes no
- * choice: that organization stewards. A process a person runs needs at least
- * one organization, each one the caller may make a project in.
+ * Asserts the stewards of each project made from proposals, in the order of
+ * `projectStewardProfileIds`. Each project gets the organization that runs the
+ * process, the organizations of `stewardProfileIds` and its own. An
+ * organization the caller may create in is accepted at once; any other is
+ * asked. Each project needs at least one accepted steward.
  */
-export const assertProposalProjectStewardProfileIds = async ({
+export const assertProposalProjectStewards = async ({
   user,
   stewardship,
-  stewardProfileIds,
+  stewardProfileIds = [],
+  projectStewardProfileIds,
 }: {
   user: AccessUser;
   stewardship: ProposalProjectStewardship;
+  /** The organizations that steward every project. */
   stewardProfileIds?: string[];
-}): Promise<string[]> => {
-  if (stewardship.runBy === 'organization') {
-    if (stewardProfileIds) {
+  /** The organizations that steward each project only, one list per project. */
+  projectStewardProfileIds: (string[] | undefined)[];
+}): Promise<ProposalProjectStewards[]> => {
+  const listedProfileIds = [
+    ...new Set([
+      ...stewardProfileIds,
+      ...projectStewardProfileIds.flatMap((profileIds) => profileIds ?? []),
+    ]),
+  ];
+  const organizations =
+    listedProfileIds.length > 0
+      ? await assertStewardOrganizations({
+          stewardProfileIds: listedProfileIds,
+        })
+      : [];
+  const actingForProfileIds = await getActingForStewardProfileIds({
+    user,
+    organizations,
+  });
+  // The caller passed `assertCanCreateProjectsFromProposals` in it.
+  const processStewardProfileIds =
+    stewardship.runBy === 'organization' ? [stewardship.stewardProfileId] : [];
+  const acceptedProfileIds = new Set([
+    ...actingForProfileIds,
+    ...processStewardProfileIds,
+  ]);
+
+  return projectStewardProfileIds.map((projectProfileIds = []) => {
+    const profileIds = [
+      ...new Set([
+        ...processStewardProfileIds,
+        ...stewardProfileIds,
+        ...projectProfileIds,
+      ]),
+    ];
+
+    if (profileIds.length > PROJECT_STEWARDS_MAX_COUNT) {
       throw new ValidationError(
-        'The organization that runs the process stewards its projects',
-        {
-          stewardProfileIds: 'Leave out when an organization runs the process',
-        },
+        `A project can have at most ${PROJECT_STEWARDS_MAX_COUNT} stewards`,
+        { stewardProfileIds: 'Too many stewards' },
       );
     }
 
-    return [stewardship.stewardProfileId];
-  }
+    const stewards = {
+      acceptedProfileIds: profileIds.filter((id) => acceptedProfileIds.has(id)),
+      askedProfileIds: profileIds.filter((id) => !acceptedProfileIds.has(id)),
+    };
 
-  if (!stewardProfileIds) {
-    throw new ValidationError(
-      'Choose the organizations that steward the projects',
-      {
-        stewardProfileIds: 'Required when a person runs the process',
-      },
-    );
-  }
+    if (stewards.acceptedProfileIds.length === 0) {
+      throw new ValidationError(
+        'Each project needs an organization you may create a project in',
+        { stewardProfileIds: 'Required when a person runs the process' },
+      );
+    }
 
-  const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
-  const organizations = await assertStewardOrganizations({
-    stewardProfileIds: uniqueStewardProfileIds,
+    return stewards;
   });
-
-  await Promise.all(
-    organizations.map((organization) =>
-      assertOrgAccess({
-        user,
-        organizationId: organization.id,
-        permissions: STEWARDSHIP_PERMISSIONS,
-      }),
-    ),
-  );
-
-  return uniqueStewardProfileIds;
 };
 
 /**

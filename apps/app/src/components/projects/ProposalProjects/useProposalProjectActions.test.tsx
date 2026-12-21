@@ -39,6 +39,10 @@ const {
       steward: orNull({ id: 'office', name: 'City Office', avatarImage: null }),
       process: { name: 'Neighborhood Budget' },
       followerCount: 3,
+      submitterOrganizations: [] as Array<{
+        proposalId: string;
+        organization: { id: string; name: string; avatarImage: null };
+      }>,
     },
     account: {
       currentProfileId: 'person-profile',
@@ -197,6 +201,7 @@ describe('useProposalProjectActions', () => {
     answer.data = { items: [converted], canCreateProjects: true };
     prefill.steward = { id: 'office', name: 'City Office', avatarImage: null };
     prefill.followerCount = 3;
+    prefill.submitterOrganizations = [];
     for (const item of proposals) {
       item.proposalData = proposal(item.id, item.profile.name).proposalData;
     }
@@ -365,6 +370,7 @@ describe('useProposalProjectActions', () => {
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
+        stewardProfileIds: ['office'],
         projects: [{ proposalIds: ['open'] }, { proposalIds: ['other'] }],
       }),
     );
@@ -412,6 +418,7 @@ describe('useProposalProjectActions', () => {
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
+        stewardProfileIds: ['office'],
         projects: [
           {
             proposalIds: ['open', 'other'],
@@ -474,6 +481,7 @@ describe('useProposalProjectActions', () => {
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
+        stewardProfileIds: ['office'],
         projects: [
           {
             proposalIds: ['open', 'other'],
@@ -519,6 +527,159 @@ describe('useProposalProjectActions', () => {
     await waitFor(() =>
       expect(createFromProposals).toHaveBeenCalledWith(
         expect.objectContaining({ stewardProfileIds: ['garden-club'] }),
+      ),
+    );
+  });
+
+  it('suggests the submitting organization of each proposal in its row, and asks it only once added', async () => {
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'open',
+        organization: { id: 'food-bank', name: 'Food Bank', avatarImage: null },
+      },
+      {
+        proposalId: 'other',
+        organization: { id: 'office', name: 'City Office', avatarImage: null },
+      },
+    ];
+    createFromProposals.mockResolvedValue({
+      items: [{ slug: 'a' }, { slug: 'b' }],
+    });
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Create 2 projects' }),
+    );
+    const setup = await screen.findByRole('dialog', {
+      name: 'Create 2 projects',
+    });
+
+    expect(
+      within(setup).getByRole('columnheader', { name: 'Co-steward' }),
+    ).toBeTruthy();
+    // The organization that runs the process gets no suggestion.
+    expect(
+      within(setup).queryByRole('button', { name: /Add City Office/ }),
+    ).toBeNull();
+
+    await userEvent.click(
+      within(setup).getByRole('button', {
+        name: 'Add Food Bank as a co-steward of Shade trees',
+      }),
+    );
+
+    expect(within(setup).getByText('Asked to co-steward.')).toBeTruthy();
+    expect(capture).toHaveBeenCalledWith('project_create_steward_added', {
+      steward_profile_id: 'food-bank',
+      is_suggestion: true,
+    });
+
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Create 2 projects' }),
+    );
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith({
+        processInstanceId: INSTANCE_ID,
+        stewardProfileIds: ['office'],
+        projects: [
+          { proposalIds: ['open'], stewardProfileIds: ['food-bank'] },
+          { proposalIds: ['other'] },
+        ],
+      }),
+    );
+  });
+
+  it('sends no row suggestion the person removed again', async () => {
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'open',
+        organization: { id: 'food-bank', name: 'Food Bank', avatarImage: null },
+      },
+    ];
+    createFromProposals.mockResolvedValue({
+      items: [{ slug: 'a' }, { slug: 'b' }],
+    });
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Create 2 projects' }),
+    );
+    const setup = await screen.findByRole('dialog', {
+      name: 'Create 2 projects',
+    });
+
+    await userEvent.click(
+      within(setup).getByRole('button', {
+        name: 'Add Food Bank as a co-steward of Shade trees',
+      }),
+    );
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Remove Food Bank' }),
+    );
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Create 2 projects' }),
+    );
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith({
+        processInstanceId: INSTANCE_ID,
+        stewardProfileIds: ['office'],
+        projects: [{ proposalIds: ['open'] }, { proposalIds: ['other'] }],
+      }),
+    );
+  });
+
+  it('suggests the submitting organizations of a combined project beside its steward', async () => {
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'open',
+        organization: { id: 'food-bank', name: 'Food Bank', avatarImage: null },
+      },
+      {
+        proposalId: 'other',
+        organization: { id: 'food-bank', name: 'Food Bank', avatarImage: null },
+      },
+    ];
+    createFromProposals.mockResolvedValue({ items: [{ slug: 'together' }] });
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Combine into one project' }),
+    );
+    const setup = await screen.findByRole('dialog', {
+      name: 'Combine 2 proposals into one project',
+    });
+
+    expect(
+      within(setup).getByText('Suggested. It submitted one of the proposals.'),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(setup).getByRole('button', {
+        name: 'Add Food Bank as a co-steward',
+      }),
+    );
+    expect(within(setup).getByText('Asked to co-steward.')).toBeTruthy();
+
+    await userEvent.type(within(setup).getByLabelText('Name'), 'Green street');
+    await userEvent.click(
+      within(setup).getByRole('button', { name: 'Create project' }),
+    );
+
+    await waitFor(() =>
+      expect(createFromProposals).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stewardProfileIds: ['office', 'food-bank'],
+        }),
       ),
     );
   });

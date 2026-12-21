@@ -221,17 +221,19 @@ const projectFromProposalsSchema = z.object({
   description: projectDescriptionSchema.optional(),
   website: projectWebsiteSchema.optional(),
   location: projectLocationSchema,
+  /** More stewards of this project only, beside the stewards of every project. */
+  stewardProfileIds: stewardProfileIdsSchema.optional(),
 });
 
 /**
  * Projects made from proposals of one process, all or none. The organization
- * that runs the process stewards each.
+ * that runs the process stewards each, beside the organizations listed.
  */
 export const createProjectsFromProposalsInputSchema = z.object({
   processInstanceId: z.uuid(),
   /**
-   * The organizations that steward each project, when a person runs the
-   * process. Leave out when an organization runs it.
+   * The organizations that steward every project. A person-run process needs
+   * at least one that the caller may create in, here or per project.
    */
   stewardProfileIds: stewardProfileIdsSchema.optional(),
   projects: z
