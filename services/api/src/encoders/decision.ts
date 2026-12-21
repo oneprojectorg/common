@@ -103,6 +103,7 @@ const phaseRulesEncoder = z.object({
         .object({
           attestation: z.string().trim().min(1),
           boundary: z.boolean().optional(),
+          chooseCategory: z.boolean().optional(),
         })
         .optional(),
     })
@@ -147,6 +148,7 @@ const phaseRulesPatchEncoder = z.object({
         z.object({
           attestation: z.string().trim().min(1),
           boundary: z.boolean().optional(),
+          chooseCategory: z.boolean().optional(),
         }),
       ),
     }),

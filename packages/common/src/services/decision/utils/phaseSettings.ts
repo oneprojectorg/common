@@ -130,6 +130,7 @@ export function getVoterEnrolment(
     ? {
         attestation,
         boundary: phase.rules?.voting?.enrolment?.boundary === true,
+        chooseCategory: phase.rules?.voting?.enrolment?.chooseCategory === true,
       }
     : undefined;
 }
