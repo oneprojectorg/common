@@ -34,7 +34,7 @@ export const ProjectStatusTimelineRow = ({
     actor ? (
       <Link
         href={getProfilePath(actor)}
-        className="text-foreground hover:underline"
+        className="text-primary underline underline-offset-2"
       >
         <bdi>{actor.name}</bdi>
       </Link>

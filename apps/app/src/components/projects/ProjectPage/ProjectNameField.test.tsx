@@ -16,7 +16,6 @@ const renderField = () => {
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectNameField
         value="Community garden"
-        hasCover={false}
         onChange={onChange}
         onDone={onDone}
         onCancel={onCancel}

@@ -138,7 +138,7 @@ export const ProjectUpdatesFeedSuspense = ({
                       names: () => (
                         <ProjectStewardNames
                           stewards={creators}
-                          linkClassName="text-foreground"
+                          linkClassName="text-primary underline underline-offset-2"
                         />
                       ),
                     })

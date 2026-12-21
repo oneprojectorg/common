@@ -21,6 +21,7 @@ export const ProjectHero = ({
   heading,
   meta,
   actions,
+  isEditing = false,
 }: {
   /** The public URL of the cover photo. Omit for the plain band. */
   coverUrl?: string;
@@ -30,6 +31,8 @@ export const ProjectHero = ({
   meta: Array<ProjectHeroMetaItem>;
   /** The buttons at the end of the band. */
   actions: ReactNode;
+  /** The band is in edit mode: on a phone its actions come first, above the name. */
+  isEditing?: boolean;
 }) => {
   const t = useTranslations('projects.page');
 
@@ -81,7 +84,12 @@ export const ProjectHero = ({
             </div>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-start gap-2 md:absolute md:end-6 md:top-6">
+        <div
+          className={cn(
+            'flex shrink-0 items-start gap-2 md:absolute md:end-6 md:top-6',
+            isEditing && 'max-sm:order-first max-sm:self-end',
+          )}
+        >
           {actions}
         </div>
       </ProjectColumn>

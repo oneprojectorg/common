@@ -95,9 +95,9 @@ export const ProjectAboutCard = ({
                     rel="noopener noreferrer"
                   />
                 }
-                className="min-w-0 justify-start text-start font-normal break-all whitespace-normal"
+                className="min-w-0 shrink justify-start text-start font-normal break-all whitespace-normal"
               >
-                <bdi>{website}</bdi>
+                <bdi className="min-w-0">{website}</bdi>
               </Button>
             </p>
           </ProjectSideGroup>

@@ -119,7 +119,7 @@ describe.concurrent('projects.get', () => {
     ]);
   });
 
-  it('counts the top-level updates, not the replies', async ({
+  it('counts the top-level updates, not the replies or the reason of an archive', async ({
     task,
     onTestFinished,
   }) => {
@@ -148,9 +148,20 @@ describe.concurrent('projects.get', () => {
       profileId: otherProject.profileId,
     });
     const after = await caller.projects.get({ slug: project.slug });
+    const archiveReason = await caller.posts.createPost({
+      content: 'The site closed.',
+      profileId: project.profileId,
+    });
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'archived',
+      postId: archiveReason.id,
+    });
+    const archived = await caller.projects.get({ slug: project.slug });
 
     expect(before.updateCount).toBe(0);
     expect(after.updateCount).toBe(2);
+    expect(archived.updateCount).toBe(2);
   });
 
   it('names the stewards linked at creation as its creators', async ({

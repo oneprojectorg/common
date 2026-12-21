@@ -1,8 +1,9 @@
-import { and, asc, count, db, eq, isNull } from '@op/db/client';
+import { and, asc, count, db, eq, isNull, notExists } from '@op/db/client';
 import {
   type Profile,
   posts,
   postsToProfiles,
+  profileStatusUpdates,
   profileStewards,
   profiles,
   projects,
@@ -182,9 +183,10 @@ export const getProject = async ({
 };
 
 /**
- * The top-level posts on the project's profile, the set its timeline lists.
- * As in the timeline, a flagged update counts only for its author and for
- * the project's admins.
+ * The top-level posts on the project's profile that its timeline lists as
+ * updates: the reason of an archive shows as the archive line, so it does not
+ * count. As in the timeline, a flagged update counts only for its author and
+ * for the project's admins.
  */
 const getProjectUpdateCount = async ({
   user,
@@ -212,7 +214,22 @@ const getProjectUpdateCount = async ({
           : postModerationFilter(posts, actorProfileId),
       ),
     )
-    .where(eq(postsToProfiles.profileId, profileId));
+    .where(
+      and(
+        eq(postsToProfiles.profileId, profileId),
+        notExists(
+          db
+            .select({ id: profileStatusUpdates.id })
+            .from(profileStatusUpdates)
+            .where(
+              and(
+                eq(profileStatusUpdates.postId, posts.id),
+                eq(profileStatusUpdates.status, ARCHIVED_PROJECT_STATUS),
+              ),
+            ),
+        ),
+      ),
+    );
 
   return row?.total ?? 0;
 };

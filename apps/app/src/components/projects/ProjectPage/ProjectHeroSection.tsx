@@ -221,12 +221,12 @@ const ProjectHeroEditor = ({
 
   return (
     <ProjectHero
+      isEditing
       coverUrl={coverUrl}
       heading={
         <Header1>
           <ProjectNameField
             value={name}
-            hasCover={Boolean(coverUrl)}
             onChange={setName}
             onDone={handleDone}
             onCancel={handleCancel}

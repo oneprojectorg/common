@@ -29,7 +29,7 @@ export const ProjectFollowerCard = ({
   return (
     <Item
       variant="outline"
-      className="h-full flex-nowrap gap-4"
+      className="h-full min-h-20 flex-nowrap gap-3 shadow-2xs"
       render={
         canLinkToProfile ? <Link href={getFollowerPath(follower)} /> : undefined
       }

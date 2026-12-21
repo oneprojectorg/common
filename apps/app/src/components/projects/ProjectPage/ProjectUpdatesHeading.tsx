@@ -15,7 +15,7 @@ export const ProjectUpdatesHeading = ({
   const t = useTranslations('projects.page');
 
   return (
-    <div className="flex items-baseline justify-between gap-2">
+    <div className="flex items-baseline justify-between gap-4">
       <Header2 id={id} className="text-title font-normal">
         {t('updatesHeading')}
       </Header2>

@@ -358,7 +358,7 @@ const getLoadMoreStatus = ({
 };
 
 const ProjectCardSkeleton = () => (
-  <div className="flex flex-col overflow-hidden rounded-lg border sm:min-h-34.5 sm:flex-row sm:gap-6">
+  <div className="flex flex-col overflow-hidden rounded-lg border bg-card shadow-2xs sm:min-h-34.5 sm:flex-row sm:gap-6">
     <Skeleton className="min-h-30 rounded-none sm:w-51.5" />
     <div className="flex flex-1 flex-col justify-start gap-2 px-4 pt-4 pb-0 sm:px-0 sm:py-6">
       <Skeleton className="h-6 w-48" />
