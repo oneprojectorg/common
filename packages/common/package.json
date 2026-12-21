@@ -31,6 +31,7 @@
   "scripts": {
     "format:check": "oxfmt --check",
     "test": "vitest run",
+    "seed:scale": "DB_SEEDING=true tsx scripts/seed-scale.ts",
     "test:check-supabase": "tsx testing/check-supabase.ts",
     "test:coverage": "vitest run --coverage",
     "test:db:reset": "tsx testing/supabase-test.ts reset && pnpm --dir ../../services/db migrate:test",

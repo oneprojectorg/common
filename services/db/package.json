@@ -10,7 +10,8 @@
     "./test": "./test.ts",
     "./schema": "./schema/index.ts",
     "./tables": "./tables.ts",
-    "./seedData/accessControl": "./seedData/accessControl.ts"
+    "./seedData/accessControl": "./seedData/accessControl.ts",
+    "./seedData/decisionTemplates": "./seedData/decisionTemplates.ts"
   },
   "scripts": {
     "drop-migration": "pnpm drizzle-kit drop",
