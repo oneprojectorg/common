@@ -699,7 +699,7 @@ test.describe('Proposal View', () => {
       schema: template.processSchema,
     });
 
-    // No collaboration document has this id.
+    // No row and no TipTap Cloud here: the document read fails.
     const proposal = await createProposal({
       processInstanceId: instance.instance.id,
       submittedByProfileId: org.organizationProfile.id,
@@ -707,8 +707,9 @@ test.describe('Proposal View', () => {
       email: org.adminUser.email,
       proposalData: {
         title: 'Missing Document Proposal',
-        collaborationDocId: 'nonexistent-doc-id',
+        collaborationDocId: `nonexistent-doc-${randomUUID()}`,
       },
+      collaborationBackend: 'tiptap',
     });
 
     await authenticatedPage.goto(

@@ -1125,6 +1125,11 @@ export interface CreateProposalOptions {
   authUserId?: string;
   /** Email of the proposal creator (required when authUserId is provided) */
   email?: string;
+  /**
+   * `tiptap` leaves the document without a `collaboration_documents` row, like a
+   * proposal created before the switch to Hocuspocus. Defaults to `hocuspocus`.
+   */
+  collaborationBackend?: 'hocuspocus' | 'tiptap';
 }
 
 export interface CreateProposalResult {
@@ -1155,6 +1160,7 @@ export async function createProposal(
     status = ProposalStatus.DRAFT,
     authUserId,
     email,
+    collaborationBackend = 'hocuspocus',
   } = opts;
 
   const proposalId = randomUUID();
@@ -1224,7 +1230,10 @@ export async function createProposal(
 
   // Mirrors insertProposalDraft in @op/common: a new proposal's document has a
   // row, so it is ours (Hocuspocus). A row seeded before it is kept.
-  if (storedProposalData.collaborationDocId) {
+  if (
+    storedProposalData.collaborationDocId &&
+    collaborationBackend === 'hocuspocus'
+  ) {
     const state = createEmptyDocumentUpdate();
     await db
       .insert(collaborationDocuments)
