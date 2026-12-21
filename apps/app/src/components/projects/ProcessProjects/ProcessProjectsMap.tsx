@@ -4,6 +4,7 @@ import { getPublicUrl } from '@/utils';
 import { trpc } from '@op/api/client';
 import type { ListedProject } from '@op/api/encoders';
 import type { ProjectStatusKind } from '@op/common/client';
+import { Button } from '@op/sense/Button';
 import { Item, ItemContent, ItemMedia } from '@op/sense/Item';
 import type { MapMarkerTone } from '@op/sense/Map';
 import { cn } from '@op/sense/lib/utils';
@@ -214,16 +215,18 @@ const ProcessProjectMapCard = ({
       </ItemMedia>
       <ItemContent className="min-w-0 gap-1">
         {/* The name is the control; its hit area covers the card. */}
-        <button
-          type="button"
+        <Button
+          variant="bare"
           onClick={onOpen}
           onFocus={() => onHighlightChange(true)}
           onBlur={() => onHighlightChange(false)}
           aria-current={isSelected || undefined}
-          className="text-start text-title font-normal text-balance outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+          className="static justify-start text-start whitespace-normal after:absolute after:inset-0 after:rounded-lg focus-visible:ring-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
         >
-          <bdi>{project.name}</bdi>
-        </button>
+          <span className="text-title font-normal text-balance">
+            <bdi>{project.name}</bdi>
+          </span>
+        </Button>
         <ProcessProjectPlace location={project.location} />
         <ProjectStewardsLine stewards={project.stewards} />
         <div className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">

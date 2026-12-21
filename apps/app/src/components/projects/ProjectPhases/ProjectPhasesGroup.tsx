@@ -3,6 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { Button } from '@op/sense/Button';
+import { Header2 } from '@op/sense/Header';
 import { StatusDot } from '@op/sense/StatusDot';
 import { Suspense, useRef, useState } from 'react';
 
@@ -57,9 +58,9 @@ const ProjectPhasesGroupContent = ({
 
   return (
     <section aria-labelledby={PHASES_GROUP_ID} className="flex flex-col gap-2">
-      <h2 id={PHASES_GROUP_ID} className="font-sans text-base font-strong">
+      <Header2 id={PHASES_GROUP_ID} className="font-sans text-base font-strong">
         {t('wizardHeading')}
-      </h2>
+      </Header2>
       <p className="text-sm text-muted-foreground">
         {t.rich('wizardDescription', {
           process: processName,

@@ -22,6 +22,7 @@ import {
   EmptyTitle,
 } from '@op/sense/Empty';
 import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
+import { Header2 } from '@op/sense/Header';
 import { Input } from '@op/sense/Input';
 import { Progress } from '@op/sense/Progress';
 import { Skeleton } from '@op/sense/Skeleton';
@@ -106,7 +107,7 @@ export function ProposalProjectsSetup(props: ProposalProjectsSetupProps) {
     >
       <DialogContent
         showCloseButton={false}
-        className="bg-muted sm:inset-0 sm:top-0 sm:left-0 sm:max-h-none sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:border-0"
+        className="bg-muted sm:inset-0 sm:max-h-none sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:border-0"
       >
         <APIErrorBoundary
           fallbacks={{
@@ -728,9 +729,9 @@ function SetupGroup({
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="font-sans text-base font-strong">
+      <Header2 id={id} className="font-sans text-base font-strong">
         {title}
-      </h2>
+      </Header2>
       {children}
     </section>
   );

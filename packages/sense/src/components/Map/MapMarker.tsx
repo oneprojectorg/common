@@ -153,7 +153,7 @@ export function MapMarker({
             type="button"
             aria-label={label}
             title={label}
-            className="block rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="block rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}
           >

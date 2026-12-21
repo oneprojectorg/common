@@ -83,14 +83,22 @@ export const ProjectAboutCard = ({
           <ProjectSideGroup label={t('linkLabel')}>
             <p className="flex min-h-8 items-center gap-2.5 text-base">
               <LuLink aria-hidden className="size-5 shrink-0 text-primary" />
-              <a
-                href={websiteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-w-0 break-all text-primary no-underline hover:underline"
+              <Button
+                variant="link"
+                size="inline"
+                nativeButton={false}
+                role={undefined}
+                render={
+                  <a
+                    href={websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+                className="min-w-0 justify-start text-start font-normal break-all whitespace-normal"
               >
                 <bdi>{website}</bdi>
-              </a>
+              </Button>
             </p>
           </ProjectSideGroup>
         ) : null}

@@ -11,6 +11,7 @@ import {
   FieldError,
   FieldLabel,
 } from '@op/sense/Field';
+import { Header2 } from '@op/sense/Header';
 import { Input } from '@op/sense/Input';
 import { Textarea } from '@op/sense/Textarea';
 import type { ReactNode } from 'react';
@@ -272,9 +273,9 @@ function DetailsGroup({
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="font-sans text-base font-strong">
+      <Header2 id={id} className="font-sans text-base font-strong">
         {title}
-      </h2>
+      </Header2>
       {children}
     </section>
   );

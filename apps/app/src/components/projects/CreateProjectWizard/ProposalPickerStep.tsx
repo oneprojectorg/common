@@ -14,6 +14,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
+import { Header2 } from '@op/sense/Header';
 import {
   Item,
   ItemActions,
@@ -383,12 +384,12 @@ function PickedProposal({
         aria-labelledby="project-proposal-history"
         className="flex flex-col gap-2"
       >
-        <h2
+        <Header2
           id="project-proposal-history"
           className="font-sans text-base font-strong"
         >
           {t('proposalHistoryTitle')}
-        </h2>
+        </Header2>
         <ProjectSideRowsCard>
           <ProjectSideRow className="flex flex-col gap-1">
             <p className="text-base">{historyTitle}</p>

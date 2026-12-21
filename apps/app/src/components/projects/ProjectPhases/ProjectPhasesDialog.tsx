@@ -287,7 +287,7 @@ const ProjectPhasesForm = ({
             itemClassName="border-b"
           >
             {(phase, { dragHandleProps }) => (
-              <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 bg-background px-3 py-2">
+              <div className="flex items-center gap-2 bg-background px-3 py-2">
                 <DragHandle
                   {...dragHandleProps}
                   aria-label={t('moveLabel', { name: nameOf(phase.id) })}
@@ -319,7 +319,7 @@ const ProjectPhasesForm = ({
                     (invalidPhaseId === phase.id && !phase.label.trim()) ||
                     undefined
                   }
-                  className="h-11 bg-background"
+                  className="h-11 min-w-0 flex-1 bg-background"
                   onChange={(event) => {
                     updatePhase(phase.id, { label: event.target.value });
                     if (event.target.value.trim()) {

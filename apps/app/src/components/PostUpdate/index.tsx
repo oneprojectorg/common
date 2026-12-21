@@ -649,12 +649,12 @@ const PostUpdateWithUser = ({
             (organization ? (
               <OrganizationAvatar
                 profile={organization.profile}
-                className="size-8 bg-white"
+                className="size-8 bg-background"
               />
             ) : user.currentProfile ? (
               <OrganizationAvatar
                 profile={user.currentProfile}
-                className="size-8 bg-white"
+                className="size-8 bg-background"
               />
             ) : (
               <div className="size-8 rounded-full bg-secondary" />
