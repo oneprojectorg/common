@@ -1,4 +1,5 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import type { ProjectWithAccess } from '@op/api/encoders';
 import type { ProjectPhaseStatus, ProjectStatus } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ export const ProjectUpdates = ({
   updateAuthors,
   canModerate,
   createdAt,
+  creators,
 }: {
   projectId: string;
   /** The project's profile, which the updates feed reads. */
@@ -38,6 +40,8 @@ export const ProjectUpdates = ({
   canModerate: boolean;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
+  /** Who the created row names. Omit for no name. */
+  creators?: ProjectWithAccess['creators'];
 }) => {
   // A steward replies as the organization it last chose in "Post as" (D25).
   const { author: replyAuthor } = useProjectUpdateAuthor({
@@ -77,6 +81,7 @@ export const ProjectUpdates = ({
                 profileId={profileId}
                 canModerate={canModerate}
                 createdAt={createdAt}
+                creators={creators}
                 replyAuthor={replyAuthor}
               />
             </Suspense>

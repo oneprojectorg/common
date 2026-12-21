@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../lib/i18n/dictionaries/en.json';
@@ -200,7 +200,10 @@ class VisibleIntersectionObserver {
   disconnect() {}
 }
 
-const renderUpdates = (createdAt?: string) => {
+const renderUpdates = (
+  createdAt?: string,
+  creators?: ComponentProps<typeof ProjectUpdates>['creators'],
+) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
@@ -219,6 +222,7 @@ const renderUpdates = (createdAt?: string) => {
             updateAuthors={[]}
             canModerate={false}
             createdAt={createdAt}
+            creators={creators}
           />
         </NextIntlClientProvider>
       </QueryClientProvider>
@@ -257,6 +261,21 @@ describe('the project updates feed', () => {
       ]),
     );
     expect(screen.getByText('4 updates loaded')).toBeTruthy();
+  });
+
+  it('names the creators on the created row, each a link to its profile', async () => {
+    renderUpdates(CREATED_AT, [
+      { id: 'org-1', name: 'Garden Club', slug: 'garden-club', type: 'org' },
+      { id: 'org-2', name: 'Tool Trust', slug: 'tool-trust', type: 'org' },
+    ]);
+
+    const row = await screen.findByText(/created this project/);
+    expect(row.textContent).toBe(
+      'Garden Club and Tool Trust created this project',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Tool Trust' }).getAttribute('href'),
+    ).toBe('/org/tool-trust');
   });
 
   it('says which update moved the project, and the phase each other update was posted in', async () => {

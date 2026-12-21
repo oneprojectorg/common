@@ -1,7 +1,12 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import type { CommonUser, Post, ProjectTimelineItem } from '@op/api/encoders';
+import type {
+  CommonUser,
+  Post,
+  ProjectTimelineItem,
+  ProjectWithAccess,
+} from '@op/api/encoders';
 import type { ProjectStatus } from '@op/common/client';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
@@ -17,6 +22,7 @@ import { PostFeedSkeleton, usePostFeedActions } from '@/components/PostFeed';
 import { ProjectInlineStatus } from '../../ProjectInlineStatus';
 import { useProjectStatusLabel } from '../../projectStatus';
 import type { ProjectSteward } from '../ProjectStewardLink';
+import { ProjectStewardNames } from '../ProjectStewardNames';
 import { ProjectStatusTimelineRow } from './ProjectStatusTimelineRow';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
@@ -52,6 +58,7 @@ export const ProjectUpdatesFeedSuspense = ({
   profileId,
   canModerate,
   createdAt,
+  creators = [],
   replyAuthor,
 }: {
   projectId: string;
@@ -62,6 +69,8 @@ export const ProjectUpdatesFeedSuspense = ({
   replyAuthor?: ProjectSteward;
   /** When the project was created. Omit to show no created row. */
   createdAt?: string;
+  /** Who the created row names. Omit or leave empty for no name. */
+  creators?: ProjectWithAccess['creators'];
 }) => {
   const t = useTranslations('projects.updates');
   const tRoot = useTranslations();
@@ -124,7 +133,16 @@ export const ProjectUpdatesFeedSuspense = ({
                 icon={<LuFolder className="size-5" />}
                 dateTime={createdAt}
               >
-                {t('createdEvent')}
+                {creators.length > 0
+                  ? t.rich('createdByEvent', {
+                      names: () => (
+                        <ProjectStewardNames
+                          stewards={creators}
+                          linkClassName="text-foreground"
+                        />
+                      ),
+                    })
+                  : t('createdEvent')}
               </ProjectTimelineSystemRow>
             </li>
           ) : null}

@@ -118,4 +118,54 @@ describe.concurrent('projects.get', () => {
       expect.objectContaining({ id: pending.profileId, acceptedAt: null }),
     ]);
   });
+
+  it('counts the top-level updates, not the replies', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const { project: otherProject } = await testData.createProject({
+      steward,
+    });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    const before = await caller.projects.get({ slug: project.slug });
+    const first = await caller.posts.createPost({
+      content: 'Planning.',
+      profileId: project.profileId,
+    });
+    await caller.posts.createPost({
+      content: 'Work started.',
+      profileId: project.profileId,
+    });
+    await caller.posts.createPost({
+      content: 'A reply.',
+      parentPostId: first.id,
+    });
+    await caller.posts.createPost({
+      content: 'Elsewhere.',
+      profileId: otherProject.profileId,
+    });
+    const after = await caller.projects.get({ slug: project.slug });
+
+    expect(before.updateCount).toBe(0);
+    expect(after.updateCount).toBe(2);
+  });
+
+  it('names the stewards linked at creation as its creators', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    await testData.addSteward({ project });
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    const { creators } = await caller.projects.get({ slug: project.slug });
+
+    expect(creators).toEqual([
+      expect.objectContaining({ id: steward.profileId, type: 'org' }),
+    ]);
+  });
 });

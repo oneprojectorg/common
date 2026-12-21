@@ -10,7 +10,10 @@ export const ProjectStewardNames = ({
   stewards,
   linkClassName,
 }: {
-  stewards: Array<Pick<ProjectSteward, 'id' | 'name' | 'slug'>>;
+  /** A creator can be a person: give its `type` to link to its profile page. */
+  stewards: Array<
+    Pick<ProjectSteward, 'id' | 'name' | 'slug'> & { type?: string }
+  >;
   linkClassName?: string;
 }) => {
   const locale = useLocale();

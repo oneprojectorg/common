@@ -161,6 +161,10 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   process: projectProcessEncoder.nullable(),
   /** The proposals the project was made from. Empty from scratch. */
   proposals: z.array(projectProposalEncoder),
+  /** The top-level updates the caller can see in the project's timeline. */
+  updateCount: z.number().int().nonnegative(),
+  /** The stewards linked when the project was created, else the profile that created it. Empty when neither is known. */
+  creators: z.array(projectStatusActorEncoder),
 });
 
 export type ProjectWithAccess = z.infer<typeof projectWithAccessEncoder>;

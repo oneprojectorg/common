@@ -15,8 +15,6 @@ export interface ProjectEditProps {
   onEditingChange: (isEditing: boolean) => void;
 }
 
-type ProjectRemoveItem = 'remove' | 'archive' | 'unavailable';
-
 type AboutFieldError = 'linkInvalid';
 
 type AboutUpdate =
@@ -82,20 +80,6 @@ export const getAboutUpdate = ({
   }
 
   return { ok: true, changes };
-};
-
-/**
- * The remove item in the More menu. A project with updates keeps its record,
- * so it offers Archive. When the updates read fails, Remove shows disabled.
- */
-export const getProjectRemoveItem = (
-  hasUpdates: boolean | 'unknown',
-): ProjectRemoveItem => {
-  if (hasUpdates === 'unknown') {
-    return 'unavailable';
-  }
-
-  return hasUpdates ? 'archive' : 'remove';
 };
 
 /**

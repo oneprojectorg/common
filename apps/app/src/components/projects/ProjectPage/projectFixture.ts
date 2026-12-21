@@ -54,5 +54,14 @@ export const editableProject: ProjectWithAccess = {
   updateAuthorProfileIds: ['00000000-0000-4000-8000-000000000003'],
   process: null,
   proposals: [],
+  updateCount: 0,
+  creators: [
+    {
+      id: '00000000-0000-4000-8000-000000000003',
+      name: 'Garden Club',
+      slug: 'garden-club',
+      type: 'org',
+    },
+  ],
   access: { update: true, delete: true, admin: true },
 };

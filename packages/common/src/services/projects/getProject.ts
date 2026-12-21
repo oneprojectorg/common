@@ -1,8 +1,17 @@
-import { db } from '@op/db/client';
+import { and, asc, count, db, eq, isNull } from '@op/db/client';
+import {
+  type Profile,
+  posts,
+  postsToProfiles,
+  profileStewards,
+  profiles,
+  projects,
+} from '@op/db/schema';
 import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
-import type { AccessUser } from '../access';
+import { type AccessUser, getCurrentProfileId } from '../access';
+import { postModerationFilter } from '../posts/listPosts';
 import { getProjectPhases } from './getProjectPhases';
 import {
   getActingForStewardProfileIds,
@@ -30,6 +39,15 @@ import {
   type ProjectPhaseStatus,
   type ProjectStatus,
 } from './schemas';
+import { isCreationStewardLink } from './stewardLinks';
+
+/** An organization or person named as the creator of a project. */
+type ProjectCreator = {
+  id: string;
+  name: string;
+  slug: string;
+  type: Profile['type'];
+};
 
 /** The decision process a project came from. */
 type ProjectProcess = {
@@ -74,6 +92,10 @@ export const getProject = async ({
     updateAuthorProfileIds: string[];
     process: ProjectProcess | null;
     proposals: ProjectProposal[];
+    /** The top-level updates the caller can see in the project's timeline. */
+    updateCount: number;
+    /** The stewards linked when the project was created, else the profile that created it. Empty when neither is known. */
+    creators: ProjectCreator[];
   }
 > => {
   const project = await getProjectRow({ db, where: { profile: { slug } } });
@@ -82,8 +104,15 @@ export const getProject = async ({
     throw new NotFoundError('Project', slug);
   }
 
+  const rolesPromise = getProjectAccessRoles({
+    user,
+    profileId: project.profileId,
+  });
+
   const [
     roles,
+    updateCount,
+    creators,
     phases,
     { phase, phaseSetAt, previousPhase },
     archive,
@@ -93,7 +122,18 @@ export const getProject = async ({
     process,
     proposals,
   ] = await Promise.all([
-    getProjectAccessRoles({ user, profileId: project.profileId }),
+    rolesPromise,
+    rolesPromise.then((projectRoles) =>
+      getProjectUpdateCount({
+        user,
+        profileId: project.profileId,
+        isProjectAdmin: checkPermission(
+          { profile: permission.ADMIN },
+          projectRoles,
+        ),
+      }),
+    ),
+    getProjectCreators({ projectId: project.id }),
     getProjectPhases({ processInstanceId: project.processInstanceId }),
     getLatestProjectPhases({ profileId: project.profileId }),
     project.status.id === ARCHIVED_PROJECT_STATUS
@@ -131,12 +171,85 @@ export const getProject = async ({
       ),
     process,
     proposals,
+    updateCount,
+    creators,
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
       admin: checkPermission({ profile: permission.ADMIN }, roles),
     },
   };
+};
+
+/**
+ * The top-level posts on the project's profile, the set its timeline lists.
+ * As in the timeline, a flagged update counts only for its author and for
+ * the project's admins.
+ */
+const getProjectUpdateCount = async ({
+  user,
+  profileId,
+  isProjectAdmin,
+}: {
+  user: AccessUser;
+  profileId: string;
+  isProjectAdmin: boolean;
+}): Promise<number> => {
+  const actorProfileId = isProjectAdmin
+    ? undefined
+    : await getCurrentProfileId(user.id);
+
+  const [row] = await db
+    .select({ total: count() })
+    .from(postsToProfiles)
+    .innerJoin(
+      posts,
+      and(
+        eq(posts.id, postsToProfiles.postId),
+        isNull(posts.parentPostId),
+        isProjectAdmin
+          ? undefined
+          : postModerationFilter(posts, actorProfileId),
+      ),
+    )
+    .where(eq(postsToProfiles.profileId, profileId));
+
+  return row?.total ?? 0;
+};
+
+/**
+ * The names on the project's created row, by the History's rule: the stewards
+ * linked in the project's creation, else the profile that created it.
+ */
+const getProjectCreators = async ({
+  projectId,
+}: {
+  projectId: string;
+}): Promise<ProjectCreator[]> => {
+  const creatorColumns = {
+    id: profiles.id,
+    name: profiles.name,
+    slug: profiles.slug,
+    type: profiles.type,
+  };
+
+  const creationStewards = await db
+    .select(creatorColumns)
+    .from(profileStewards)
+    .innerJoin(projects, eq(projects.profileId, profileStewards.profileId))
+    .innerJoin(profiles, eq(profiles.id, profileStewards.stewardProfileId))
+    .where(and(eq(projects.id, projectId), isCreationStewardLink))
+    .orderBy(asc(profileStewards.id));
+
+  if (creationStewards.length > 0) {
+    return creationStewards;
+  }
+
+  return db
+    .select(creatorColumns)
+    .from(projects)
+    .innerJoin(profiles, eq(profiles.id, projects.createdByProfileId))
+    .where(eq(projects.id, projectId));
 };
 
 /**

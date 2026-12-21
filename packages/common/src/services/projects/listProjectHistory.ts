@@ -39,6 +39,7 @@ import {
   type ProjectHistoryEventType,
   type ProjectStatus,
 } from './schemas';
+import { isCreationStewardLink } from './stewardLinks';
 
 type ProjectHistoryProfile = Pick<
   ProjectSteward,
@@ -249,10 +250,6 @@ const getProjectHistoryEvents = ({
     )
     .from(origins)
     .where(and(isNotNull(origins.selectedAt), eq(origins.linkCount, 1)));
-
-  // A steward link made and accepted in the project's own creation
-  // transaction, where now() is one time.
-  const isCreationStewardLink = sql`(${profileStewards.createdAt}, ${profileStewards.acceptedAt}) is not distinct from (${projects.createdAt}, ${projects.createdAt})`;
 
   const created = db
     .select(

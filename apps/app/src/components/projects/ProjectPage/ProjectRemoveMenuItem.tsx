@@ -1,14 +1,10 @@
-import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
-import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
 import { DropdownMenuItem } from '@op/sense/DropdownMenu';
-import { Suspense } from 'react';
 import { LuArchive, LuArchiveRestore, LuTrash } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { trackProjectArchiveStarted } from './projectAnalytics';
-import { getProjectRemoveItem } from './projectEdit';
 import { useRestoreProject } from './useRestoreProject';
 
 /**
@@ -33,60 +29,32 @@ export const ProjectRemoveMenuItem = ({
     return <ProjectRestoreItem project={project} />;
   }
 
-  // When the updates read fails, Remove shows disabled: it fails closed.
-  return (
-    <APIErrorBoundary
-      fallbacks={{
-        default: () => <ProjectRemoveItem disabled />,
-      }}
-    >
-      <Suspense fallback={<ProjectRemoveItem disabled />}>
-        <ProjectRemoveMenuItemSuspense
-          project={project}
-          onRemoveSelect={onRemoveSelect}
-          onArchiveSelect={onArchiveSelect}
-        />
-      </Suspense>
-    </APIErrorBoundary>
-  );
-};
-
-const ProjectRemoveMenuItemSuspense = ({
-  project,
-  onRemoveSelect,
-  onArchiveSelect,
-}: {
-  project: ProjectWithAccess;
-  onRemoveSelect: () => void;
-  onArchiveSelect: () => void;
-}) => {
-  const t = useTranslations('projects.edit');
-  const [posts] = trpc.posts.listProfilePosts.useSuspenseQuery({
-    profileId: project.profileId,
-    limit: 1,
-  });
-
-  const item = getProjectRemoveItem(posts.items.length > 0);
-
-  if (item === 'archive') {
-    return (
-      <DropdownMenuItem
-        onClick={() => {
-          trackProjectArchiveStarted({ projectId: project.id });
-          onArchiveSelect();
-        }}
-      >
-        <LuArchive aria-hidden />
-        {t('archiveAction')}
-      </DropdownMenuItem>
-    );
+  if (project.updateCount > 0) {
+    return <ProjectArchiveItem project={project} onSelect={onArchiveSelect} />;
   }
 
+  return <ProjectRemoveItem onSelect={onRemoveSelect} />;
+};
+
+const ProjectArchiveItem = ({
+  project,
+  onSelect,
+}: {
+  project: ProjectWithAccess;
+  onSelect: () => void;
+}) => {
+  const t = useTranslations('projects.edit');
+
   return (
-    <ProjectRemoveItem
-      disabled={item === 'unavailable'}
-      onSelect={onRemoveSelect}
-    />
+    <DropdownMenuItem
+      onClick={() => {
+        trackProjectArchiveStarted({ projectId: project.id });
+        onSelect();
+      }}
+    >
+      <LuArchive aria-hidden />
+      {t('archiveAction')}
+    </DropdownMenuItem>
   );
 };
 
@@ -102,17 +70,11 @@ const ProjectRestoreItem = ({ project }: { project: ProjectWithAccess }) => {
   );
 };
 
-const ProjectRemoveItem = ({
-  onSelect,
-  disabled,
-}: {
-  onSelect?: () => void;
-  disabled?: boolean;
-}) => {
+const ProjectRemoveItem = ({ onSelect }: { onSelect: () => void }) => {
   const t = useTranslations('projects.edit');
 
   return (
-    <DropdownMenuItem disabled={disabled} onClick={onSelect}>
+    <DropdownMenuItem onClick={onSelect}>
       <LuTrash aria-hidden />
       {t('removeAction')}
     </DropdownMenuItem>

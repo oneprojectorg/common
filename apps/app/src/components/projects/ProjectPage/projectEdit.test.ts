@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getAboutUpdate,
-  getProjectRemoveItem,
   getRenamedName,
   getTitleKeyAction,
 } from './projectEdit';
@@ -61,16 +60,6 @@ describe('getAboutUpdate', () => {
         project,
       }),
     ).toEqual({ ok: false, errors: { website: 'linkInvalid' } });
-  });
-});
-
-describe('getProjectRemoveItem', () => {
-  it.each([
-    [false, 'remove'],
-    [true, 'archive'],
-    ['unknown' as const, 'unavailable'],
-  ])('for updates %j is %j', (hasUpdates, expected) => {
-    expect(getProjectRemoveItem(hasUpdates)).toBe(expected);
   });
 });
 

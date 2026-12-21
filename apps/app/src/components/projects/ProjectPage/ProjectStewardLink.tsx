@@ -1,5 +1,6 @@
 import { getPublicUrl } from '@/utils';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
+import { getProfilePath } from '@/utils/getProfilePath';
 import type { Project } from '@op/api/encoders';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { cn } from '@op/sense/lib/utils';
@@ -13,21 +14,21 @@ export type ProjectSteward = Pick<
   'id' | 'name' | 'slug' | 'bio' | 'avatarImage'
 >;
 
-/** A link to the profile page of a steward organization. */
+/** A link to the profile page of a steward organization, or of a person when `type` says so. */
 export const ProjectStewardLink = ({
   steward,
   className,
   dir,
   children,
 }: {
-  steward: Pick<ProjectSteward, 'slug'>;
+  steward: Pick<ProjectSteward, 'slug'> & { type?: string };
   className?: string;
   /** Set `auto` when the link itself holds and truncates the name. */
   dir?: 'auto';
   children: ReactNode;
 }) => (
   <Link
-    href={`/org/${steward.slug}`}
+    href={getProfilePath({ type: steward.type ?? 'org', slug: steward.slug })}
     dir={dir}
     className={cn('text-current hover:underline', className)}
   >

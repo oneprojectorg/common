@@ -3,7 +3,6 @@
 import { ResourceErrorBoundary } from '@/utils/ResourceErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
-import { Header2 } from '@op/sense/Header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { Suspense, useEffect, useId, useState } from 'react';
@@ -24,6 +23,7 @@ import { ProjectStatusCard } from './ProjectStatusCard';
 import { ProjectStewardsSection } from './ProjectStewardsSection';
 import { ProjectStewardshipAsks } from './ProjectStewardshipAsks';
 import { ProjectUpdates } from './ProjectUpdates';
+import { ProjectUpdatesHeading } from './ProjectUpdatesHeading';
 import type { ProjectEditProps, ProjectEditSection } from './projectEdit';
 import {
   PROJECT_TABS,
@@ -164,9 +164,10 @@ const ProjectOverview = ({
         aria-labelledby={updatesHeadingId}
         className="flex min-w-0 flex-1 flex-col gap-2"
       >
-        <Header2 id={updatesHeadingId} className="text-title font-normal">
-          {t('updatesHeading')}
-        </Header2>
+        <ProjectUpdatesHeading
+          id={updatesHeadingId}
+          updateCount={project.updateCount}
+        />
         <ProjectUpdates
           projectId={project.id}
           profileId={project.profileId}
@@ -176,6 +177,7 @@ const ProjectOverview = ({
           updateAuthors={getUpdateAuthors(project)}
           canModerate={project.access.admin}
           createdAt={createdAt}
+          creators={project.creators}
         />
       </section>
 
