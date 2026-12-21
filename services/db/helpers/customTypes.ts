@@ -65,3 +65,23 @@ export const tstzrange = customType<{
     };
   },
 });
+
+/** Binary column. Relational queries return it as hex text (`\x0102`), which `fromJson` decodes. */
+export const bytea = customType<{
+  data: Uint8Array;
+  driverData: Buffer;
+  jsonData: string;
+}>({
+  dataType() {
+    return 'bytea';
+  },
+  toDriver(value: Uint8Array) {
+    return Buffer.from(value);
+  },
+  fromJson(value: string) {
+    if (!value.startsWith('\\x')) {
+      throw new Error('Expected hex-encoded bytea');
+    }
+    return Buffer.from(value.slice(2), 'hex');
+  },
+});

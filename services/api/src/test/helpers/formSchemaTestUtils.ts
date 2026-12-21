@@ -233,7 +233,7 @@ export async function attachFormSchema(
 
 /**
  * Points the proposal at its collaboration document and seeds the document's
- * fragments and versions, so submit validates the fragments against the
+ * fragments, so submit validates the fragments against the
  * proposal's template.
  */
 export async function seedCollabFragments(
@@ -248,7 +248,4 @@ export async function seedCollabFragments(
     .where(eq(proposals.id, proposalId));
 
   mockCollab.setDocFragments(collaborationDocId, fragments);
-  mockCollab.setVersions(collaborationDocId, [
-    { version: 1, createdAt: '2026-03-18T08:50:00.000Z' },
-  ]);
 }

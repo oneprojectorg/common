@@ -15,7 +15,6 @@ import {
   createContext,
   use,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -61,9 +60,6 @@ interface ProposalFormContextValue {
   actions: ProposalFormActions;
   meta: ProposalFormMeta;
 }
-
-// Create a version snapshot after 60 seconds without local edits.
-const VERSION_INTERVAL_SECONDS = 60;
 
 const ProposalFormContext = createContext<ProposalFormContextValue | null>(
   null,
@@ -193,9 +189,7 @@ function ProposalFormStateProvider({
   children: ReactNode;
 }) {
   const t = useTranslations();
-  const { ydoc, provider, isSynced } = useCollaborativeDoc();
-  const isPreviewMode = Boolean(useOptionalVersionPreview());
-  const pendingVersionTimeoutRef = useRef<number | null>(null);
+  const { ydoc } = useCollaborativeDoc();
 
   const isDraft = isEditMode && proposal?.status === ProposalStatus.DRAFT;
 
@@ -215,39 +209,6 @@ function ProposalFormStateProvider({
   const updateProposalMutation = trpc.decision.updateProposal.useMutation({
     onError: (error) => handleMutationError(error, 'update', t),
   });
-
-  useEffect(() => {
-    if (!provider || !isSynced || isPreviewMode) {
-      return;
-    }
-
-    const scheduleVersionOnLocalChange = (transaction: { local: boolean }) => {
-      if (!transaction.local) {
-        return;
-      }
-
-      if (pendingVersionTimeoutRef.current !== null) {
-        window.clearTimeout(pendingVersionTimeoutRef.current);
-      }
-
-      pendingVersionTimeoutRef.current = window.setTimeout(() => {
-        pendingVersionTimeoutRef.current = null;
-
-        provider.createVersion(undefined, true);
-      }, VERSION_INTERVAL_SECONDS * 1000);
-    };
-
-    ydoc.on('afterTransaction', scheduleVersionOnLocalChange);
-
-    return () => {
-      ydoc.off('afterTransaction', scheduleVersionOnLocalChange);
-
-      if (pendingVersionTimeoutRef.current !== null) {
-        window.clearTimeout(pendingVersionTimeoutRef.current);
-        pendingVersionTimeoutRef.current = null;
-      }
-    };
-  }, [isPreviewMode, isSynced, provider, ydoc]);
 
   // Reads the refs at call time: the user can keep typing while a host screen
   // waits on a confirmation dialog.

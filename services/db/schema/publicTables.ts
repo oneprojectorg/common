@@ -333,3 +333,5 @@ export type {
   NewNotificationDelivery,
   NotificationDelivery,
 } from './tables/notificationDeliveries.sql';
+export { collaborationDocuments } from './tables/collaborationDocuments.sql';
+export type { CollaborationDocument } from './tables/collaborationDocuments.sql';

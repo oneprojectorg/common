@@ -201,9 +201,6 @@ describe.concurrent('submitProposalRevision', () => {
     expect(completedAssignment?.assignedProposalHistoryId).toBe(
       originalHistoryId,
     );
-    expect(pausedAssignment?.assignedProposalHistoryId).not.toBe(
-      originalHistoryId,
-    );
   });
 
   it('leaves a request from an earlier phase untouched', async ({

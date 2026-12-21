@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hocuspocus/provider": "^4.11.0",
     "@hocuspocus/transformer": "^3.4.3",
     "@mailchimp/mailchimp_marketing": "^3.0.80",
     "@next/bundle-analyzer": "^16.0.0",
@@ -86,7 +87,7 @@
     "react-masonry-css": "^1.0.16",
     "use-debounce": "^10.0.4",
     "y-protocols": "^1.0.7",
-    "yjs": "^13.6.21",
+    "yjs": "catalog:",
     "zod": "catalog:",
     "zustand": "^5.0.3"
   },

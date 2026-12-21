@@ -1,5 +1,4 @@
 import { trackRevisionResponseSubmitted } from '@op/analytics';
-import { getTipTapClient } from '@op/collab';
 import { db } from '@op/db/client';
 import {
   ProposalReviewAssignmentStatus,
@@ -119,22 +118,6 @@ export async function submitProposalRevision({
     throw new ValidationError('Proposal is missing a collaboration document');
   }
 
-  const collaborationDocVersionId = await getTipTapClient()
-    .createVersion(proposalData.collaborationDocId, {
-      name: 'Resubmitted',
-      meta: {
-        eventType: 'proposal_revision_submitted',
-        proposalId,
-      },
-    })
-    .then((version) => version?.version ?? null);
-
-  if (collaborationDocVersionId == null) {
-    throw new CommonError(
-      'We could not submit your revision right now. Please try again.',
-    );
-  }
-
   const now = new Date().toISOString();
 
   const { items, proposalHistoryId } = await db.transaction(async (tx) => {
@@ -143,17 +126,9 @@ export async function submitProposalRevision({
       instanceId: proposal.processInstanceId,
     });
 
-    const proposalDataWithVersion = {
-      ...(proposal.proposalData as Record<string, unknown>),
-      collaborationDocVersionId,
-    };
-
     const [updatedProposal] = await tx
       .update(proposals)
-      .set({
-        proposalData: proposalDataWithVersion,
-        updatedAt: now,
-      })
+      .set({ updatedAt: now })
       .where(eq(proposals.id, proposal.id))
       .returning();
 

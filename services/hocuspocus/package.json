@@ -1,0 +1,33 @@
+{
+  "name": "@op/hocuspocus",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx watch ./src/index.ts",
+    "dev:e2e": "tsx watch ./src/index.ts",
+    "start": "tsx ./src/index.ts",
+    "start:e2e": "tsx ./src/index.ts",
+    "format:check": "oxfmt --check",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hocuspocus/extension-database": "^4.11.0",
+    "@hocuspocus/server": "^4.11.0",
+    "@op/collab": "workspace:*",
+    "@op/db": "workspace:*",
+    "@op/logging": "workspace:*",
+    "yjs": "catalog:"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "^4.11.0",
+    "@op/typescript-config": "workspace:*",
+    "@op/vitest-config": "workspace:*",
+    "@types/node": "^24.13.3",
+    "tsx": "catalog:",
+    "vitest": "catalog:"
+  }
+}

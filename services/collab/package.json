@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server/token.ts",
+    "./verify": "./src/server/verify.ts",
     "./testing": "./__mocks__/index.ts"
   },
   "main": "./src/index.ts",
@@ -22,7 +23,7 @@
     "jsonwebtoken": "^9.0.2",
     "ky": "^1.8.1",
     "server-only": "^0.0.1",
-    "yjs": "^13.6.29"
+    "yjs": "catalog:"
   },
   "devDependencies": {
     "@op/typescript-config": "workspace:*",

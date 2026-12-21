@@ -1064,7 +1064,7 @@ describe.concurrent('updateProposal collaboration document id', () => {
 });
 
 describe.concurrent('updateProposal checkpointVersion', () => {
-  it('should stamp collaborationDocVersionId when checkpointVersion is provided on a submitted proposal', async ({
+  it('should not stamp collaborationDocVersionId when checkpointVersion is provided on a submitted proposal', async ({
     task,
     onTestFinished,
   }) => {
@@ -1106,7 +1106,7 @@ describe.concurrent('updateProposal checkpointVersion', () => {
     expect(
       (result.proposalData as Record<string, unknown>)
         .collaborationDocVersionId,
-    ).toBe(1);
+    ).toBeUndefined();
   });
 
   it('should not stamp collaborationDocVersionId when checkpointVersion is omitted', async ({

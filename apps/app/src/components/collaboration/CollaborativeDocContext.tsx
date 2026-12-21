@@ -5,7 +5,7 @@ import {
   type CollabUser,
   useTiptapCollab,
 } from '@/hooks/useTiptapCollab';
-import type { TiptapCollabProvider } from '@tiptap-pro/provider';
+import type { HocuspocusProvider } from '@hocuspocus/provider';
 import {
   type ReactNode,
   createContext,
@@ -23,7 +23,7 @@ interface CollaborativeDocContextValue {
   /** The shared Yjs document - all collaborative fields bind to this */
   ydoc: Doc;
   /** TipTap Cloud collaboration provider */
-  provider: TiptapCollabProvider;
+  provider: HocuspocusProvider;
   /** Connection status */
   status: CollabStatus;
   /** Whether the document has synced with the server */
@@ -38,7 +38,7 @@ const CollaborativeDocContext =
 type CollaborativeFieldDoc = Pick<
   CollaborativeDocContextValue,
   'ydoc' | 'user'
-> & { provider: TiptapCollabProvider | null };
+> & { provider: HocuspocusProvider | null };
 
 const LocalCollaborativeDocContext =
   createContext<CollaborativeFieldDoc | null>(null);

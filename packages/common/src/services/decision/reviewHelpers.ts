@@ -4,7 +4,6 @@ import {
   ProposalReviewRequestState,
   ProposalReviewState,
 } from '@op/db/schema';
-import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
@@ -497,21 +496,6 @@ export function resolveAssignmentProposal(assignment: {
   // Temporary: accept HTML-only proposals until local TipTap lands.
   if (!proposalData.collaborationDocId && !proposalData.description) {
     throw new ValidationError(`Proposal ${id} has no document content`);
-  }
-
-  // HTML-only proposals (no collaboration doc) are a supported legacy state —
-  // the content check above already accepts them — so they aren't flagged here.
-  // The only unexpected case is a proposal that has a collaboration doc but no
-  // version stamp, meaning the best-effort version snapshot on submit (see
-  // submitProposal) didn't take. That's non-fatal (the version is not the
-  // source of truth for content), so warn rather than error.
-  if (
-    proposalData.collaborationDocId &&
-    proposalData.collaborationDocVersionId == null
-  ) {
-    logger.warn('Proposal is missing collaborationDocVersionId', {
-      proposalId: id,
-    });
   }
 
   return { ...snapshot, id, proposalData };

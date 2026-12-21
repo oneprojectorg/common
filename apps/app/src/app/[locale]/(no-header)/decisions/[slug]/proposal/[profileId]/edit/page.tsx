@@ -5,11 +5,7 @@ import { useRequiredUser } from '@/utils/UserProvider';
 import { userCanInteract } from '@/utils/userCanInteract';
 import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
-import {
-  type Proposal,
-  getProposalFragmentNames,
-  parseProposalData,
-} from '@op/common/client';
+import { type Proposal, parseProposalData } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
@@ -31,8 +27,11 @@ import {
 import { ReviewNotesPanel } from '@/components/decisions/ReviewNotesPanel';
 import { getProposalAffordances } from '@/components/decisions/getProposalAffordances';
 import { ProposalEditor } from '@/components/decisions/proposalEditor';
-import { VersionPreviewProvider } from '@/components/decisions/proposalEditor/VersionPreviewContext';
-import { useOptionalVersionPreview } from '@/components/decisions/proposalEditor/VersionPreviewContext';
+import {
+  IS_VERSION_HISTORY_AVAILABLE,
+  VersionPreviewProvider,
+  useOptionalVersionPreview,
+} from '@/components/decisions/proposalEditor/VersionPreviewContext';
 import { ProposalVersionsAside } from '@/components/decisions/proposalEditor/asides/ProposalVersionsAside';
 import {
   type ProposalEditorAside,
@@ -113,13 +112,6 @@ function EditProposalPageContent() {
     !!user.currentProfile?.id &&
     proposal.submittedBy?.id === user.currentProfile.id;
 
-  const formSchema = proposal.formSchema ?? null;
-
-  const fragmentNames = useMemo(
-    () => (formSchema ? getProposalFragmentNames(formSchema) : []),
-    [formSchema],
-  );
-
   const versionHistoryLabel = t('decisions.proposals.versionHistoryTitle');
   const asideState = getProposalEditorAsideState(
     normalizeProposalEditorAsideQueryState({ aside, versionId }),
@@ -157,7 +149,10 @@ function EditProposalPageContent() {
 
   // The version-history controls are interactive editing surfaces — hide them
   // from anonymous accounts and logged-out visitors.
-  const headerIcons = !userCanInteract(user) ? [] : asideHeaderIcons;
+  const headerIcons =
+    !IS_VERSION_HISTORY_AVAILABLE || !userCanInteract(user)
+      ? []
+      : asideHeaderIcons;
 
   const reviewNotesState = useMemo<ReviewNotesState>(
     () => ({
@@ -202,18 +197,12 @@ function EditProposalPageContent() {
       userName={userName}
       fallback={<ProposalEditorSkeleton />}
     >
-      <VersionPreviewProvider
-        versionId={
-          asideState.aside === 'versions' ? asideState.versionId : null
-        }
-        fragmentNames={fragmentNames}
-      >
+      <VersionPreviewProvider>
         <ReviewNotesProvider value={reviewNotesState}>
           <ProposalEditorContent
             proposal={proposal}
             instance={instance}
             slug={slug}
-            fragmentNames={fragmentNames}
             asideState={asideState}
             setAsideState={setAsideState}
             asideHeaderIcons={headerIcons}
@@ -248,7 +237,6 @@ function ProposalEditorContent({
   proposal,
   instance,
   slug,
-  fragmentNames,
   asideState,
   setAsideState,
   asideHeaderIcons,
@@ -257,7 +245,6 @@ function ProposalEditorContent({
   proposal: Proposal;
   instance: ProcessInstance;
   slug: string;
-  fragmentNames: string[];
   asideState: ProposalEditorAsideState;
   setAsideState: (state: ProposalEditorAsideState) => void;
   asideHeaderIcons: React.ReactNode[];
@@ -268,12 +255,12 @@ function ProposalEditorContent({
   const { restoreVersion } = useRestoreProposalVersion({
     proposalId: proposal.id,
     proposalData: proposal.proposalData,
-    fragmentNames,
   });
 
   // Always mounted, toggled via `open` — conditionally rendering the aside
   // unmounts the base-ui dialog root on close, which skips its exit animation.
-  const isVersionsAsideOpen = asideState.aside === 'versions';
+  const isVersionsAsideOpen =
+    IS_VERSION_HISTORY_AVAILABLE && asideState.aside === 'versions';
 
   const asideSlot = (
     <ProposalVersionsAside
@@ -285,9 +272,8 @@ function ProposalEditorContent({
           versionId: nextVersionId,
         })
       }
-      onRestoreVersion={async (versionId) => {
+      onRestoreVersion={async () => {
         const restored = await restoreVersion(
-          versionId,
           versionPreview?.fragmentContents ?? {},
         );
 
@@ -325,7 +311,7 @@ function ProposalEditorContent({
       {/* Desktop: a non-modal sheet with no backdrop, so the document stays
           visible and scrollable beside it. Mobile: a modal drawer, which covers
           the viewport anyway. */}
-      {asideSlot}
+      {IS_VERSION_HISTORY_AVAILABLE && asideSlot}
     </div>
   );
 }

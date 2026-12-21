@@ -1,9 +1,9 @@
 'use client';
 
+import { HocuspocusProvider } from '@hocuspocus/provider';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { getAvatarColorForString } from '@op/styles/constants';
-import { TiptapCollabProvider } from '@tiptap-pro/provider';
 import { useEffect, useMemo, useState } from 'react';
 import * as Y from 'yjs';
 
@@ -29,7 +29,7 @@ export interface UseTiptapCollabOptions {
 
 export interface UseTiptapCollabReturn {
   ydoc: Y.Doc;
-  provider: TiptapCollabProvider | null;
+  provider: HocuspocusProvider | null;
   status: CollabStatus;
   isSynced: boolean;
   isConnected: boolean;
@@ -37,7 +37,7 @@ export interface UseTiptapCollabReturn {
   user: CollabUser;
 }
 
-/** Initialize TipTap Cloud collaboration provider. */
+/** Initialize the Hocuspocus collaboration provider. */
 export function useTiptapCollab({
   docId,
   getToken,
@@ -47,7 +47,7 @@ export function useTiptapCollab({
 
   const [status, setStatus] = useState<CollabStatus>('connecting');
   const [isSynced, setIsSynced] = useState(false);
-  const [provider, setProvider] = useState<TiptapCollabProvider | null>(null);
+  const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
 
   const ydoc = useMemo(() => new Y.Doc(), []);
 
@@ -58,23 +58,22 @@ export function useTiptapCollab({
   }, [userName]);
 
   useEffect(() => {
-    const appId = process.env.NEXT_PUBLIC_TIPTAP_APP_ID;
-    if (!appId) {
-      logger.error('NEXT_PUBLIC_TIPTAP_APP_ID not set', {
+    const url = process.env.NEXT_PUBLIC_HOCUSPOCUS_URL;
+    if (!url) {
+      logger.error('NEXT_PUBLIC_HOCUSPOCUS_URL not set', {
         context: 'useTiptapCollab',
       });
       setStatus('disconnected');
       return;
     }
 
-    // Tiptap keeps the socket open after rejecting a token, and `connect()` is
-    // a no-op until the close handler runs; reconnect starts in `onDisconnect`.
+    // Hocuspocus keeps the socket open after rejecting a token, so a retry
+    // re-sends a fresh token on it instead of reconnecting.
     let rejections = 0;
-    let reconnectAfterClose = false;
 
-    const newProvider = new TiptapCollabProvider({
+    const newProvider = new HocuspocusProvider({
+      url,
       name: docId,
-      appId,
       token: getToken,
       document: ydoc,
       onConnect: () => {
@@ -86,11 +85,6 @@ export function useTiptapCollab({
       onDisconnect: () => {
         setStatus('disconnected');
         setIsSynced(false);
-
-        if (reconnectAfterClose) {
-          reconnectAfterClose = false;
-          void newProvider.connect();
-        }
       },
       onSynced: () => {
         setIsSynced(true);
@@ -99,15 +93,15 @@ export function useTiptapCollab({
         rejections += 1;
 
         if (rejections < MAX_TOKEN_REJECTIONS) {
-          reconnectAfterClose = true;
-        } else {
-          logger.warn('Tiptap collaboration rejected the token repeatedly', {
-            context: 'useTiptapCollab',
-            docId,
-          });
-          toast.error(t('reconnectError'));
+          void newProvider.authenticate();
+          return;
         }
 
+        logger.warn('Collaboration server rejected the token repeatedly', {
+          context: 'useTiptapCollab',
+          docId,
+        });
+        toast.error(t('reconnectError'));
         newProvider.disconnect();
       },
     });

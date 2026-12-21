@@ -1,4 +1,3 @@
-import { getTipTapClient } from '@op/collab';
 import { db, eq } from '@op/db/client';
 import {
   type ProcessInstance,
@@ -6,7 +5,6 @@ import {
   processInstances,
   proposals,
 } from '@op/db/schema';
-import { logger } from '@op/logging';
 
 import { CommonError } from '../../utils';
 import { assertDecisionOpen } from './assertDecisionOpen';
@@ -43,26 +41,11 @@ export const finalizeProposalSubmission = async ({
     existingProposal.formSchemaId,
   );
 
-  const { assembledData, location, collaborationDocId } =
-    await assertProposalSubmittable({
-      proposal: existingProposal,
-      formSchema,
-      instance: { profileId: instance.profileId },
-    });
-
-  // Stamp the latest TipTap version into proposalData so the history row
-  // created by the DB trigger links back to a concrete document revision.
-  // Best-effort — failures are logged and never block the submit.
-  const collaborationDocVersionId = await getTipTapClient()
-    .createVersion(collaborationDocId, { name: 'Submitted' })
-    .then((v) => v?.version ?? null)
-    .catch((error: unknown) => {
-      logger.error('[submitProposal] Failed to create TipTap version', {
-        collaborationDocId,
-        error,
-      });
-      return null;
-    });
+  const { assembledData, location } = await assertProposalSubmittable({
+    proposal: existingProposal,
+    formSchema,
+    instance: { profileId: instance.profileId },
+  });
 
   // The authoritative category set for location templates — manual selections
   // plus the location's council district, already filled into the assembled
@@ -87,13 +70,10 @@ export const finalizeProposalSubmission = async ({
     const shortCode = current?.shortCode ?? locked.nextShortCode;
 
     const proposalDataUpdate =
-      collaborationDocVersionId != null || location || categoryLabels
+      location || categoryLabels
         ? {
             ...(existingProposal.proposalData as Record<string, unknown>),
             ...(location ? { location } : {}),
-            ...(collaborationDocVersionId != null
-              ? { collaborationDocVersionId }
-              : {}),
             ...(categoryLabels
               ? {
                   category:

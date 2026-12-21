@@ -11,21 +11,17 @@ import {
 } from '@op/sense/Collapsible';
 import { ItemGroup } from '@op/sense/Item';
 import { cn } from '@op/sense/lib/utils';
-import type { THistoryVersion } from '@tiptap-pro/provider';
 import { useLocale } from 'next-intl';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useTransition,
-} from 'react';
+import { useMemo, useState, useTransition } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useCollaborativeDoc } from '../../../collaboration';
 import { ProposalEditorAside } from '../../ProposalEditorAside';
+import type { ProposalVersion } from '../VersionPreviewContext';
 import { RestoreProposalVersionModal } from './RestoreProposalVersionModal';
+
+// Version history is not rebuilt on Hocuspocus yet, so there are no saved versions.
+const SAVED_VERSIONS: ProposalVersion[] = [];
 
 /** Show relative time (e.g. "5 minutes ago") for versions newer than 24 hours. */
 const RELATIVE_TIME_THRESHOLD_MS = 24 * 60 * 60 * 1000;
@@ -33,7 +29,7 @@ const RELATIVE_TIME_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 interface ProposalVersionsAsideProps {
   /**
    * Controlled open state. Stays mounted while closed so the sheet can animate
-   * out; versions come from the connected collab provider, not a request.
+   * out.
    */
   open: boolean;
   versionId: number | null;
@@ -46,8 +42,7 @@ interface ProposalVersionsAsideProps {
 /**
  * Aside panel for proposal version history.
  *
- * Reads versions from the TipTap collaboration provider and delegates
- * restore actions to the parent via `onRestoreVersion`.
+ * Delegates restore actions to the parent via `onRestoreVersion`.
  */
 export function ProposalVersionsAside({
   open,
@@ -58,22 +53,9 @@ export function ProposalVersionsAside({
 }: ProposalVersionsAsideProps) {
   const locale = useLocale();
   const t = useTranslations();
-  const { provider } = useCollaborativeDoc();
   const [isPending, startTransition] = useTransition();
-
-  const readVersions = useCallback(
-    () => [...provider.getVersions()].sort((a, b) => b.version - a.version),
-    [provider],
-  );
-
-  const [versions, setVersions] = useState<THistoryVersion[]>(readVersions);
+  const versions = SAVED_VERSIONS;
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
-
-  useEffect(() => {
-    const onUpdate = () => setVersions(readVersions());
-    provider.watchVersions(onUpdate);
-    return () => provider.unwatchVersions(onUpdate);
-  }, [provider, readVersions]);
 
   const selectedVersion = useMemo(
     () => versions.find((version) => version.version === versionId) ?? null,

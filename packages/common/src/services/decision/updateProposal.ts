@@ -1,4 +1,3 @@
-import { getTipTapClient, invalidateCachedDocumentFragments } from '@op/collab';
 import { and, db, eq, isNull } from '@op/db/client';
 import {
   ProposalReviewRequestState,
@@ -9,9 +8,7 @@ import {
   proposalReviewRequests,
   proposals,
 } from '@op/db/schema';
-import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
-import { waitUntil } from '@vercel/functions';
 import { checkPermission, permission } from 'access-zones';
 
 import {
@@ -23,7 +20,6 @@ import {
 import { getProfileAccessRoles } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { withBoundaryCategoryLabel } from './boundaryCategory';
-import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { getPhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
 import type {
@@ -135,11 +131,6 @@ export const updateProposal = async ({
     }
   }
 
-  const collaborationDocVersionId =
-    data.checkpointVersion && existingProposal.status !== ProposalStatus.DRAFT
-      ? await createCheckpointVersion(existingProposal.proposalData)
-      : null;
-
   const {
     title: nextTitle,
     checkpointVersion: _checkpointVersion,
@@ -164,29 +155,20 @@ export const updateProposal = async ({
           ? parseProposalData(data.proposalData).category
           : null;
 
-    const baseProposalData =
-      collaborationDocVersionId !== null
+    const proposalDataWithCategory =
+      proposalFields.proposalData && categoryLabels
         ? {
-            ...(proposalFields.proposalData ??
-              (existingProposal.proposalData as Record<string, unknown>)),
-            collaborationDocVersionId,
-          }
-        : proposalFields.proposalData;
-
-    const proposalDataWithVersion =
-      baseProposalData && categoryLabels
-        ? {
-            ...baseProposalData,
+            ...proposalFields.proposalData,
             category: categoryLabels.length > 0 ? categoryLabels : undefined,
           }
-        : baseProposalData;
+        : proposalFields.proposalData;
 
     const [updatedProposalRow] = await tx
       .update(proposals)
       .set({
         ...proposalFields,
-        ...(proposalDataWithVersion
-          ? { proposalData: proposalDataWithVersion }
+        ...(proposalDataWithCategory
+          ? { proposalData: proposalDataWithCategory }
           : {}),
         lastEditedByProfileId: dbUser.profileId,
         updatedAt: new Date().toISOString(),
@@ -200,11 +182,11 @@ export const updateProposal = async ({
 
     // Keep the profile's location relation in sync whenever proposalData is
     // written; status/visibility-only updates leave it untouched.
-    if (proposalDataWithVersion) {
+    if (proposalDataWithCategory) {
       await syncProposalProfileLocation(
         tx,
         existingProposal.profileId,
-        proposalDataWithVersion,
+        proposalDataWithCategory,
       );
     }
 
@@ -242,30 +224,6 @@ export const updateProposal = async ({
 
     return proposal;
   });
-
-  // When a checkpoint mints a new TipTap version, evict the prior version's
-  // cached fragments. Best-effort and non-blocking.
-  if (collaborationDocVersionId !== null) {
-    const priorData = parseProposalData(existingProposal.proposalData);
-    const priorVersionId = priorData.collaborationDocVersionId;
-    if (priorVersionId !== undefined && priorData.collaborationDocId) {
-      const formSchema = await resolveProposalFormSchema(
-        processInstance.instanceData,
-        processInstance.processId,
-        existingProposal.formSchemaId,
-      );
-      const fragmentNames = formSchema
-        ? getProposalFragmentNames(formSchema)
-        : ['default'];
-      waitUntil(
-        invalidateCachedDocumentFragments({
-          docId: priorData.collaborationDocId,
-          versionId: priorVersionId,
-          fragmentNames,
-        }),
-      );
-    }
-  }
 
   return updatedProposal;
 };
@@ -365,34 +323,4 @@ async function hasOpenRevisionRequest(proposalId: string): Promise<boolean> {
     .limit(1);
 
   return openRequest !== undefined;
-}
-
-async function createCheckpointVersion(
-  proposalData: unknown,
-): Promise<number | null> {
-  const parsed = parseProposalData(proposalData);
-
-  if (!parsed.collaborationDocId) {
-    throw new ValidationError('Proposal is missing a collaboration document');
-  }
-
-  const latestVersion = await getTipTapClient()
-    .createVersion(parsed.collaborationDocId, { name: 'Updated' })
-    .then((v) => v?.version ?? null)
-    .catch((error: unknown) => {
-      logger.error('[updateProposal] Failed to create TipTap version', {
-        collaborationDocId: parsed.collaborationDocId,
-        error,
-      });
-      return null;
-    });
-
-  if (
-    latestVersion != null &&
-    latestVersion !== parsed.collaborationDocVersionId
-  ) {
-    return latestVersion;
-  }
-
-  return null;
 }

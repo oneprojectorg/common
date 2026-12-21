@@ -1,10 +1,10 @@
+import { verifyCollabToken } from '@op/collab/verify';
 import { parseProposalData } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
 } from '@op/common/testing';
 import jwt from 'jsonwebtoken';
-import { createPublicKey } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -22,26 +22,9 @@ import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
 
-const TIPTAP_PUBLIC_KEY = createPublicKey(process.env.TIPTAP_PRIVATE_KEY ?? '');
-const TIPTAP_ENVIRONMENT_ID = 'test-tiptap-env';
-
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
   return createCaller(await createTestContextWithSession(session));
-}
-
-function decodeCollabToken(token: string) {
-  const payload = jwt.verify(token, TIPTAP_PUBLIC_KEY, {
-    algorithms: ['ES256'],
-    issuer: TIPTAP_ENVIRONMENT_ID,
-    audience: 'Documents',
-  });
-
-  if (typeof payload === 'string') {
-    throw new Error('Expected a decoded JWT payload, got a string');
-  }
-
-  return payload;
 }
 
 describe.concurrent('decision.getCollabToken', () => {
@@ -69,12 +52,24 @@ describe.concurrent('decision.getCollabToken', () => {
       proposalProfileId: proposal.profileId,
     });
 
-    const payload = decodeCollabToken(token);
+    if (!collaborationDocId) {
+      throw new Error('Expected the proposal to have a collaboration document');
+    }
 
-    expect(payload.sub).toBe(setup.user.id);
-    expect(payload.permissions).toEqual([
-      { action: 'Documents:Write', resource: collaborationDocId },
-    ]);
+    expect(jwt.decode(token, { complete: true })).toMatchObject({
+      header: { alg: 'HS256' },
+      payload: {
+        sub: setup.user.id,
+        doc: collaborationDocId,
+        aud: 'hocuspocus',
+      },
+    });
+    expect(verifyCollabToken(token, collaborationDocId)).toEqual({
+      userId: setup.user.id,
+    });
+    expect(() =>
+      verifyCollabToken(token, `${collaborationDocId}-other`),
+    ).toThrow();
   });
 
   it('refuses an authenticated user with no standing on the process', async ({

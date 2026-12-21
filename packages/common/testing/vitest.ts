@@ -1,12 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-
-// A throwaway ES256 key pair per run; tests derive the public key from it.
-const { privateKey: TIPTAP_PRIVATE_KEY } = generateKeyPairSync('ec', {
-  namedCurve: 'prime256v1',
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-});
 
 // Test environment values - used for both `env` (runtime) and `define` (compile-time)
 export const TEST_ENV = {
@@ -27,8 +19,7 @@ export const TEST_ENV = {
   // TipTap Cloud credentials - required for collab mock to be invoked
   NEXT_PUBLIC_TIPTAP_APP_ID: 'test-tiptap-app',
   TIPTAP_SECRET: 'test-tiptap-secret',
-  TIPTAP_PRIVATE_KEY,
-  TIPTAP_ENVIRONMENT_ID: 'test-tiptap-env',
+  HOCUSPOCUS_JWT_SECRET: 'test-hocuspocus-secret',
   // Satisfies the service's key guard; `./mocks/deepl.ts` is the client.
   DEEPL_API_KEY: 'test-fake-key',
 };

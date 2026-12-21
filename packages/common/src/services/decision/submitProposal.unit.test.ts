@@ -1,4 +1,3 @@
-import { getTipTapClient } from '@op/collab';
 import { db } from '@op/db/client';
 import { ProposalStatus } from '@op/db/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,10 +45,6 @@ vi.mock('@op/db/schema', () => ({
   proposals: {},
 }));
 
-vi.mock('@op/collab', () => ({
-  getTipTapClient: vi.fn(),
-}));
-
 vi.mock('../assert', () => ({
   assertProfileAccess: vi.fn(),
 }));
@@ -92,7 +87,6 @@ const mockResolveProposalFormSchema = vi.mocked(resolveProposalFormSchema);
 const mockValidateProposalAgainstTemplate = vi.mocked(
   validateProposalAgainstTemplate,
 );
-const mockGetTipTapClient = vi.mocked(getTipTapClient);
 const mockSetProposalCategories = vi.mocked(setProposalCategories);
 const mockSyncProposalProfileLocation = vi.mocked(syncProposalProfileLocation);
 
@@ -219,12 +213,9 @@ describe('submitProposal — location/boundary enforcement', () => {
     });
     mockResolveBoundary.mockResolvedValue(BOUNDARY);
 
-    // Past the location check the function stamps a TipTap version and runs a
-    // db transaction. Mock both so the happy path can complete without throwing
-    // — proving the location/boundary branch was satisfied.
-    mockGetTipTapClient.mockReturnValue({
-      createVersion: vi.fn().mockResolvedValue({ version: 7 }),
-    } as never);
+    // Past the location check the function runs a db transaction. Mock it so
+    // the happy path can complete without throwing — proving the
+    // location/boundary branch was satisfied.
     const submitted = {
       id: PROPOSAL_ID,
       status: ProposalStatus.SUBMITTED,
@@ -280,9 +271,6 @@ describe('submitProposal — location/boundary enforcement', () => {
     mockResolveBoundary.mockResolvedValue(null);
     mockHasDecisionBoundaries.mockResolvedValue(false);
 
-    mockGetTipTapClient.mockReturnValue({
-      createVersion: vi.fn().mockResolvedValue({ version: 7 }),
-    } as never);
     const submitted = {
       id: PROPOSAL_ID,
       status: ProposalStatus.SUBMITTED,
