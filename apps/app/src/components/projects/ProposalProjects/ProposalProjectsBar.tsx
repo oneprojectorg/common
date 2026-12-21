@@ -56,7 +56,7 @@ export function ProposalProjectsBar({
         position="fixed"
         role="region"
         aria-label={t('barLabel')}
-        className="pb-safe bg-muted/95 *:px-4 *:py-2.5 md:*:px-8"
+        className="pb-safe bg-muted*:px-4 *:py-2.5 md:*:px-8"
       >
         <div className="mx-auto flex min-h-11 w-full max-w-page flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-base">

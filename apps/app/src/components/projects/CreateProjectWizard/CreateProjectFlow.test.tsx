@@ -356,7 +356,7 @@ describe('CreateProjectFlow', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 followers of the proposal will follow the project.',
+        'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 people who followed the proposal will follow the project.',
       ),
     ).toBeTruthy();
     expect(
@@ -442,7 +442,7 @@ describe('CreateProjectFlow', () => {
 
     expect(
       screen.getByText(
-        /The one follower of the proposal will follow the project/,
+        /The 1 person who followed the proposal will follow the project/,
       ),
     ).toBeTruthy();
   });
@@ -1287,7 +1287,7 @@ describe('CreateProjectFlow', () => {
       ).toBeTruthy();
       expect(
         screen.getByText(
-          'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 followers of the proposal will follow the project.',
+          'Everything below comes from the proposal. Create it as it stands, or change what you want. The 12 people who followed the proposal will follow the project.',
         ),
       ).toBeTruthy();
       expect(

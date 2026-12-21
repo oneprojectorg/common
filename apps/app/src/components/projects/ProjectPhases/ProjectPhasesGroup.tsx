@@ -61,7 +61,7 @@ const ProjectPhasesGroupContent = ({
       <Header2 id={PHASES_GROUP_ID} className="font-sans text-base font-strong">
         {t('wizardHeading')}
       </Header2>
-      <p className="text-sm text-muted-foreground">
+      <p className="-mt-1 text-sm text-muted-foreground">
         {t.rich('wizardDescription', {
           process: processName,
           bdi: (chunks) => <bdi>{chunks}</bdi>,
@@ -70,7 +70,7 @@ const ProjectPhasesGroupContent = ({
       <div className="flex items-center justify-between gap-4 rounded-lg border bg-background px-4 py-3">
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           {phases.map((phase) => (
-            <li key={phase.id}>
+            <li key={phase.id} className="whitespace-nowrap">
               <StatusDot intent={PROJECT_STATUS_INTENTS[phase.kind]}>
                 <bdi>{getStatusLabel(phase)}</bdi>
               </StatusDot>

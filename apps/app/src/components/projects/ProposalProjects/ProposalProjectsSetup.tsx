@@ -595,14 +595,16 @@ function ProposalTable({
       <Table>
         <TableHeader className="sticky top-0 bg-background">
           <TableRow>
-            <TableHead>{t('proposalColumn')}</TableHead>
+            <TableHead className="px-2 sm:px-4">
+              {t('proposalColumn')}
+            </TableHead>
             {hasAmount ? (
-              <TableHead className="w-24 text-end">
+              <TableHead className="w-24 px-2 text-end sm:px-4">
                 {tShared('Amount')}
               </TableHead>
             ) : null}
             {hasCoStewards ? (
-              <TableHead className="w-40 sm:w-56">
+              <TableHead className="w-40 px-2 sm:w-56 sm:px-4">
                 {t('coStewardColumn')}
               </TableHead>
             ) : null}
@@ -611,7 +613,7 @@ function ProposalTable({
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.id}>
-              <TableCell className="max-w-0">
+              <TableCell className="max-w-0 px-2 sm:px-4">
                 <div
                   dir="auto"
                   title={row.title}
@@ -619,22 +621,23 @@ function ProposalTable({
                 >
                   {row.title}
                 </div>
-                {row.categories.length > 0 ? (
+                {row.description ? (
                   <div
                     dir="auto"
+                    title={row.description}
                     className="truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
                   >
-                    {row.categories.join(', ')}
+                    {row.description}
                   </div>
                 ) : null}
               </TableCell>
               {hasAmount ? (
-                <TableCell className="w-24 text-end tabular-nums">
+                <TableCell className="w-24 px-2 text-end tabular-nums sm:px-4">
                   {row.amount}
                 </TableCell>
               ) : null}
               {coStewards && hasCoStewards ? (
-                <TableCell className="w-40 max-w-40 sm:w-56 sm:max-w-56">
+                <TableCell className="w-40 max-w-40 px-2 sm:w-56 sm:max-w-56 sm:px-4">
                   <RowCoSteward row={row} coStewards={coStewards} />
                 </TableCell>
               ) : null}

@@ -641,17 +641,17 @@ const ProcessProjectsTable = ({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>{t('projectColumn')}</TableHead>
+          <TableHead className="ps-0">{t('projectColumn')}</TableHead>
           <TableHead className="max-sm:hidden">{t('stewardsColumn')}</TableHead>
           <TableHead>{t('statusColumn')}</TableHead>
           <TableHead className="max-md:hidden">
             {t('lastUpdatedColumn')}
           </TableHead>
-          <TableHead className="max-sm:whitespace-normal">
+          <TableHead className="last:pe-0 max-sm:whitespace-normal">
             {t('nextUpdateColumn')}
           </TableHead>
           {isAdmin ? (
-            <TableHead className="w-11">
+            <TableHead className="w-11 pe-0">
               <span className="sr-only">{t('actionsColumn')}</span>
             </TableHead>
           ) : null}
@@ -701,7 +701,7 @@ const ProcessProjectRow = ({
 
   return (
     <TableRow className="cursor-pointer" onClick={openFromRow}>
-      <TableCell className="max-w-0 min-w-28 sm:w-2/5 sm:min-w-40">
+      <TableCell className="max-w-0 min-w-28 ps-0 sm:w-2/5 sm:min-w-40">
         <Link
           href={getProjectPath(project.slug)}
           dir="auto"
@@ -728,11 +728,11 @@ const ProcessProjectRow = ({
           <span className="text-muted-foreground">{t('noUpdatesYet')}</span>
         )}
       </TableCell>
-      <TableCell className="max-sm:whitespace-normal">
+      <TableCell className="last:pe-0 max-sm:whitespace-normal">
         <ProcessProjectNextUpdate status={project.status} />
       </TableCell>
       {isAdmin ? (
-        <TableCell className="text-end">
+        <TableCell className="pe-0 text-end">
           <ProcessProjectActions
             instanceId={instanceId}
             project={project}

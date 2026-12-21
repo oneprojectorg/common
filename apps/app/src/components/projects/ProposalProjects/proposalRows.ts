@@ -8,13 +8,16 @@ import {
 
 /** The fields of a proposal that its project actions read. */
 export type ProjectSourceProposal = ProposalSystemFieldSource &
-  Pick<Proposal, 'id'> & { profile: Pick<Proposal['profile'], 'name'> };
+  Pick<Proposal, 'id' | 'submittedBy'> & {
+    profile: Pick<Proposal['profile'], 'name'>;
+  };
 
 /** A picked proposal as the setup sheets list it. */
 export type ProposalRow = {
   id: string;
   title: string;
-  categories: string[];
+  /** Who submitted it, else its categories. Empty when it has neither. */
+  description: string;
   /** Null when the proposal asks for no amount. */
   amount: string | null;
 };
@@ -39,11 +42,14 @@ export const getProposalRow = ({
   untitled: string;
 }): ProposalRow => {
   const { budget, category } = resolveProposalSystemFields(proposal);
+  const submitter = proposal.submittedBy?.isAnonymous
+    ? null
+    : proposal.submittedBy?.name;
 
   return {
     id: proposal.id,
     title: getProposalTitle({ proposal, untitled }),
-    categories: normalizeProposalCategories(category),
+    description: submitter || normalizeProposalCategories(category).join(', '),
     amount: formatBudget(budget),
   };
 };
