@@ -789,13 +789,16 @@ describe.concurrent('projects.createFromProposals for a process an organization 
     items.forEach((project) => projects.trackProject(project));
     const [project] = items;
 
-    expect(stewardStates(items)).toEqual([
-      [
+    // Links accepted in the same instant have no set order.
+    const [states] = stewardStates(items);
+    expect(states).toHaveLength(3);
+    expect(states).toEqual(
+      expect.arrayContaining([
         { id: setup.organization.profileId, isAccepted: true },
         { id: own.profileId, isAccepted: true },
         { id: other.profileId, isAccepted: false },
-      ],
-    ]);
+      ]),
+    );
     await expect(
       askedStewardProfileIds(project?.profileId ?? ''),
     ).resolves.toEqual([other.profileId]);
