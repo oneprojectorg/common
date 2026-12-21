@@ -1,10 +1,10 @@
-import { projectArchivedVerb } from '@op/common';
+import { getStoredTraceCarrier, projectArchivedVerb } from '@op/common';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
 import { runVerbPipeline } from './runVerbPipeline';
 
-const { projectArchived } = Events;
+const { projectArchived, projectArchiveNotified } = Events;
 
 export const handleProjectArchived = inngest.createFunction(
   { id: 'handleProjectArchived' },
@@ -26,10 +26,24 @@ export const handleProjectArchived = inngest.createFunction(
       idempotencyKey: event.id,
     });
 
-    return result.notified
-      ? {
-          message: `${result.inserted} project archive notification(s) recorded`,
-        }
-      : { message: result.message };
+    if (!result.notified) {
+      return { message: result.message };
+    }
+
+    const traceCarrier = getStoredTraceCarrier(event.data);
+    await step.sendEvent('request-email', {
+      name: projectArchiveNotified.name,
+      data: {
+        statusUpdateId: payload.statusUpdateId,
+        projectProfileId: payload.projectProfileId,
+        actorAuthUserId: payload.actorAuthUserId,
+        archiveEventId: event.id,
+        ...(traceCarrier ? { _trace: traceCarrier } : {}),
+      },
+    });
+
+    return {
+      message: `${result.inserted} project archive notification(s) recorded; email requested`,
+    };
   },
 );

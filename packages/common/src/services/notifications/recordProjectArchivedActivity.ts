@@ -25,7 +25,7 @@ interface ProjectArchivedPayload {
 
 const projectArchivedContextSchema = z.object({
   /** The profile the archive names, which also wrote the reason. */
-  actor: z.object({ id: z.string(), type: z.string() }),
+  actor: z.object({ id: z.string(), type: z.string(), name: z.string() }),
   postId: z.string(),
   projectName: z.string(),
   projectSlug: z.string(),
@@ -35,7 +35,7 @@ const projectArchivedContextSchema = z.object({
 type ProjectArchivedContext = z.infer<typeof projectArchivedContextSchema>;
 
 /** Null unless the row is still the project's latest, so a restore before the fan-out notifies nobody. */
-const getProjectArchivedContext = async ({
+export const getProjectArchivedContext = async ({
   statusUpdateId,
   projectProfileId,
 }: ProjectArchivedPayload): Promise<ProjectArchivedContext | null> => {
@@ -46,7 +46,7 @@ const getProjectArchivedContext = async ({
       with: {
         post: { columns: { content: true } },
         profile: { columns: { type: true, name: true, slug: true } },
-        createdByProfile: { columns: { id: true, type: true } },
+        createdByProfile: { columns: { id: true, type: true, name: true } },
       },
     }),
     db

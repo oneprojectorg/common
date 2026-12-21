@@ -313,6 +313,17 @@ export const Events = {
       actorAuthUserId: z.string().uuid(),
     }),
   },
+  // The email for one archive, after its in-app notifications exist.
+  projectArchiveNotified: {
+    name: 'projectArchive/notified' as const,
+    schema: z.object({
+      statusUpdateId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+      /** The id of the `project/archived` event, which keys its activity. */
+      archiveEventId: z.string(),
+    }),
+  },
   // Keyed on the edge, not the proposal pair: the edge soft-deletes on unmerge,
   // so the notification can re-check the merge before announcing it.
   proposalMerged: {

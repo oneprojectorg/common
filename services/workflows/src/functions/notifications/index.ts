@@ -19,6 +19,7 @@ export * from './handleProjectArchived';
 export * from './handleProjectStewardAnswered';
 export * from './handleProjectStewardAsked';
 export * from './handleProjectUpdatePosted';
+export * from './sendProjectArchivedEmails';
 export * from './sendProjectStewardAskedEmails';
 export * from './sendProjectUpdateEmails';
 export * from './sendProposalCommentEmails';
