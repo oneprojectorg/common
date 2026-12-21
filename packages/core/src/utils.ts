@@ -4,6 +4,8 @@ export enum ProposalFilter {
   ALL = 'all',
   MY_PROPOSALS = 'my-proposals',
   MY_BALLOT = 'my-ballot',
+  /** Proposals tagged with the category the voter enrolled in. */
+  MY_CATEGORY = 'my-category',
   LIKED = 'liked',
   REJECTED = 'rejected',
 }
