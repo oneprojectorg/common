@@ -614,7 +614,9 @@ function ProposalTable({
               </TableHead>
             ) : null}
             {hasCoStewards ? (
-              <TableHead className="w-40">{t('coStewardColumn')}</TableHead>
+              <TableHead className="w-40 sm:w-56">
+                {t('coStewardColumn')}
+              </TableHead>
             ) : null}
           </TableRow>
         </TableHeader>
@@ -644,7 +646,7 @@ function ProposalTable({
                 </TableCell>
               ) : null}
               {coStewards && hasCoStewards ? (
-                <TableCell className="w-40 max-w-40">
+                <TableCell className="w-40 max-w-40 sm:w-56 sm:max-w-56">
                   <RowCoSteward row={row} coStewards={coStewards} />
                 </TableCell>
               ) : null}
@@ -696,7 +698,9 @@ function RowCoSteward({
         >
           {steward.name}
         </div>
-        <div className="truncate text-sm text-muted-foreground">{status}</div>
+        <div className="text-sm whitespace-normal text-muted-foreground">
+          {status}
+        </div>
       </div>
       {isAdded ? (
         <Button

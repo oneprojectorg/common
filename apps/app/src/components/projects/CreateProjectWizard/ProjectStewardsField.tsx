@@ -68,6 +68,8 @@ export function ProjectStewardsField({
   const inputId = useId();
   const hintId = useId();
   const [isAdding, setIsAdding] = useState(false);
+  // The Add of a suggestion goes away, so focus moves to the row it adds.
+  const [addedSuggestionId, setAddedSuggestionId] = useState<string>();
   const { user } = useRequiredUser();
   const creatableProfileIds = new Set(
     getStewardOrganizations(user).map(({ id }) => id),
@@ -97,6 +99,7 @@ export function ProjectStewardsField({
               : undefined
           }
           onRemove={() => onRemove(steward.id)}
+          isControlFocused={steward.id === addedSuggestionId}
           disabled={disabled}
         />
       ))}
@@ -115,6 +118,7 @@ export function ProjectStewardsField({
           }
           removeLabel={tStewards('removeLabel', { name: steward.name })}
           onRemove={() => onRemove(steward.id)}
+          isControlFocused={steward.id === addedSuggestionId}
           disabled={disabled}
         />
       ))}
@@ -133,7 +137,10 @@ export function ProjectStewardsField({
               aria-label={t('stewardSuggestionAddLabel', {
                 name: steward.name,
               })}
-              onClick={() => onAdd(steward, 'suggestion')}
+              onClick={() => {
+                setAddedSuggestionId(steward.id);
+                onAdd(steward, 'suggestion');
+              }}
             >
               <LuPlus aria-hidden />
               {tShared('Add')}
@@ -187,6 +194,7 @@ function ProjectStewardRow({
   removeLabel,
   onRemove,
   action,
+  isControlFocused = false,
   disabled,
 }: {
   steward: ProjectSteward;
@@ -194,6 +202,8 @@ function ProjectStewardRow({
   removeLabel?: string;
   onRemove?: () => void;
   action?: ReactNode;
+  /** Focuses the remove control when the row appears. */
+  isControlFocused?: boolean;
   disabled: boolean;
 }) {
   let control: ReactNode = action ?? null;
@@ -206,6 +216,7 @@ function ProjectStewardRow({
         disabled={disabled}
         aria-label={removeLabel}
         onClick={onRemove}
+        autoFocus={isControlFocused}
       >
         <LuX aria-hidden />
       </Button>

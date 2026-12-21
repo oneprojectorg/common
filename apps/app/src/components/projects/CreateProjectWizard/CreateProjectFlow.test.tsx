@@ -539,6 +539,9 @@ describe('CreateProjectFlow', () => {
       screen.queryByRole('button', { name: 'Add Food Bank as a co-steward' }),
     ).toBeNull();
     expect(screen.getByText('Asked to co-steward.')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Remove Food Bank' }),
+    );
     expect(posthogCapture).toHaveBeenCalledWith(
       'project_create_steward_added',
       { steward_profile_id: 'food-bank-profile', is_suggestion: true },
