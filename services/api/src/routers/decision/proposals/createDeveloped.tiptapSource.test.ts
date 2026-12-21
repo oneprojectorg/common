@@ -1,9 +1,13 @@
-import { textFragment } from '@op/collab/testing';
-import { type PhaseInstanceData, getInstancePhases } from '@op/common';
+import {
+  type PhaseInstanceData,
+  createDevelopedProposal,
+  getInstancePhases,
+} from '@op/common';
 import {
   TestDecisionsDataManager,
   createDevelopPhaseSetup,
   syncPhaseRows,
+  textFragment,
 } from '@op/common/testing';
 import {
   type FakeTipTapCloud,
@@ -15,7 +19,7 @@ import {
   proposals,
 } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   attachFormSchema,
@@ -23,25 +27,13 @@ import {
   setPhaseFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
 
-// The real document store, without the Hocuspocus service behind the flush.
-vi.mock('@op/collab', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@op/collab')>()),
-  flushDocuments: vi.fn(async () => {}),
-}));
-
-// With `isolate: false`, modules an earlier file loaded keep the mock
-// `@op/collab`; load fresh ones that use the real store, and drop them after.
 // TipTap Cloud is the fake behind `fetch`: tests cannot reach the real one.
-let common: typeof import('@op/common');
 let tipTap: FakeTipTapCloud;
-beforeAll(async () => {
-  vi.resetModules();
-  common = await import('@op/common');
+beforeAll(() => {
   tipTap = installFakeTipTapCloud();
 });
 afterAll(() => {
   tipTap.restore();
-  vi.resetModules();
 });
 
 const sourceFormSchema = {
@@ -99,7 +91,7 @@ describe.concurrent('createDevelopedProposal from a TipTap Cloud source', () => 
     });
     await configureSourceToEntryPrefill({ instanceId, sourceId: source.id });
 
-    const draft = await common.createDevelopedProposal({
+    const draft = await createDevelopedProposal({
       data: {
         processInstanceId: instanceId,
         sourceProposalIds: [source.id],

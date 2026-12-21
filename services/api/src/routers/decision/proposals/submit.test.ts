@@ -1,6 +1,9 @@
-import { mockCollab } from '@op/collab/testing';
 import { type DecisionInstanceData, parseProposalData } from '@op/common';
-import { TestDecisionsDataManager, syncPhaseRows } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  syncPhaseRows,
+  writeProposalDocument,
+} from '@op/common/testing';
 import {
   ProposalStatus,
   Visibility,
@@ -239,11 +242,14 @@ describe.concurrent('submitProposal', () => {
       .where(eq(proposals.id, proposal.id));
 
     // Seed the collaboration doc fragments so validation reads from TipTap
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Proposal with vendor extensions',
-      budget: JSON.stringify({ amount: 5000, currency: 'USD' }),
-      summary:
-        'Testing that x-field-order and x-format do not break validation',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Proposal with vendor extensions',
+        budget: JSON.stringify({ amount: 5000, currency: 'USD' }),
+        summary:
+          'Testing that x-field-order and x-format do not break validation',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -347,8 +353,11 @@ describe.concurrent('submitProposal', () => {
       })
       .where(eq(proposals.id, proposal.id));
 
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'A title that is too long',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'A title that is too long',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -482,9 +491,12 @@ describe.concurrent('submitProposal', () => {
       .where(eq(proposals.id, proposal.id));
 
     // Seed the collaboration doc fragments with the over-budget value
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Over Budget Proposal',
-      budget: JSON.stringify({ amount: 99999, currency: 'USD' }),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Over Budget Proposal',
+        budget: JSON.stringify({ amount: 99999, currency: 'USD' }),
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -548,9 +560,12 @@ describe.concurrent('submitProposal', () => {
       .where(eq(proposals.id, proposal.id));
 
     // Seed title but leave summary empty — simulates user never filling it in
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Has Title',
-      // summary deliberately omitted
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Has Title',
+        // summary deliberately omitted
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -612,9 +627,12 @@ describe.concurrent('submitProposal', () => {
       .where(eq(proposals.id, proposal.id));
 
     // Seed title but no budget fragment
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'No Budget',
-      // budget deliberately omitted
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'No Budget',
+        // budget deliberately omitted
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -703,10 +721,13 @@ describe.concurrent('submitProposal', () => {
       })
       .where(eq(proposals.id, proposal.id));
 
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Dropdown whitespace repro',
-      name_display: 'Yes, display my first name ',
-      stay_involved: 'Yes — I’d like to help develop ideas into proposals',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Dropdown whitespace repro',
+        name_display: 'Yes, display my first name ',
+        stay_involved: 'Yes — I’d like to help develop ideas into proposals',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -775,9 +796,12 @@ describe.concurrent('submitProposal', () => {
       })
       .where(eq(proposals.id, proposal.id));
 
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'OneOf Category Test',
-      category: JSON.stringify(['Infrastructure']),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'OneOf Category Test',
+        category: JSON.stringify(['Infrastructure']),
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -845,8 +869,11 @@ describe.concurrent('submitProposal', () => {
       })
       .where(eq(proposals.id, proposal.id));
 
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Legacy Template Array Data',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Legacy Template Array Data',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);

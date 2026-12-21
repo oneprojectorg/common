@@ -1,4 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { ensureProposalCategoryTerms } from '@op/common/testing/data';
 import { db, eq } from '@op/db/client';
@@ -13,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 import { seedSmsVotingDecision } from '../../../../testing/helpers/smsVotingDecision';
 import { BallotCostError } from '../../../utils';
 import { findBallotDraft } from '../ballotDraft';
-import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
 import { affirmVoterAttestation, startVoterEnrolment } from '../voterEnrolment';
 import {
@@ -98,18 +96,14 @@ const seedCostProposal = async ({
   cost: string;
   formSchemaId?: string;
 }) => {
-  const proposal = await testData.createProposal({
+  await testData.createProposal({
     userEmail,
     processInstanceId: instanceId,
     proposalData: { title },
     status: ProposalStatus.SUBMITTED,
     ...(formSchemaId ? { formSchemaId } : {}),
+    documentValues: { title, cost },
   });
-  const { collaborationDocId } = parseProposalData(proposal.proposalData);
-  if (!collaborationDocId) {
-    throw new Error(`Proposal ${proposal.id} has no collaboration document`);
-  }
-  mockCollab.setDocFragments(collaborationDocId, { title, cost });
 };
 
 describe.concurrent('smsBallot', () => {

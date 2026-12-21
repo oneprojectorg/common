@@ -1,9 +1,9 @@
-import {
-  type TipTapDocument,
-  type TipTapFragmentResponse,
-  type TipTapVersion,
-  encodeFragmentsAsUpdate,
-} from '@op/collab/testing';
+import type {
+  TipTapDocument,
+  TipTapFragmentResponse,
+  TipTapVersion,
+} from '@op/collab';
+import { encodeFragmentsAsUpdate } from '@op/collab/fragments';
 import { vi } from 'vitest';
 
 /**

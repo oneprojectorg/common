@@ -1,6 +1,9 @@
-import { mockCollab } from '@op/collab/testing';
 import { type FormJsonSchema, getInstancePhases } from '@op/common';
-import { loadPhaseRows, setPhaseProposalForm } from '@op/common/testing';
+import {
+  loadPhaseRows,
+  setPhaseProposalForm,
+  writeProposalDocument,
+} from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import {
   ProcessPhaseFormSchemaType,
@@ -232,9 +235,9 @@ export async function attachFormSchema(
 }
 
 /**
- * Points the proposal at its collaboration document and seeds the document's
- * fragments, so submit validates the fragments against the
- * proposal's template.
+ * Points the proposal at its collaboration document and writes the fields
+ * into the document's row, so submit validates them against the proposal's
+ * template.
  */
 export async function seedCollabFragments(
   proposalId: string,
@@ -247,5 +250,5 @@ export async function seedCollabFragments(
     .set({ proposalData: { ...fragments, collaborationDocId } })
     .where(eq(proposals.id, proposalId));
 
-  mockCollab.setDocFragments(collaborationDocId, fragments);
+  await writeProposalDocument({ proposalId, values: fragments });
 }

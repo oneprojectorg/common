@@ -1,4 +1,3 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
 import type { FormJsonSchema } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
@@ -7,8 +6,10 @@ import {
   reviseProposal,
   TestDecisionsDataManager,
   TestReviewsDataManager,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
+  CollaborationDocumentVersionKind,
   ProposalReviewAssignmentStatus,
   ProposalReviewState,
   proposalCategories,
@@ -17,7 +18,6 @@ import {
 } from '@op/db/schema';
 import { db } from '@op/db/test';
 import { eq } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -579,23 +579,25 @@ describe.concurrent('listWithReviewAggregates', () => {
       title: 'Budgeted',
     });
 
-    const collaborationDocId = `review-budget-${created.proposal.id}`;
-    const versionId = randomUUID();
+    const { documentName, versionId } = await writeProposalDocument({
+      proposalId: created.proposal.id,
+      values: {
+        title: 'Budgeted',
+        budget: { amount: 2500, currency: 'USD' },
+      },
+      versionKind: CollaborationDocumentVersionKind.SUBMITTED,
+    });
     await db
       .update(proposalsTable)
       .set({
         proposalData: {
           title: 'Budgeted',
           budget: { amount: 1000, currency: 'USD' },
-          collaborationDocId,
+          collaborationDocId: documentName,
           collaborationDocVersionId: versionId,
         },
       })
       .where(eq(proposalsTable.id, created.proposal.id));
-    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, versionId, {
-      title: textFragment('Budgeted'),
-      budget: textFragment('{"amount":2500,"currency":"USD"}'),
-    });
 
     const adminCaller = await createAuthenticatedCaller(
       context.defaultReviewer.email,

@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { BallotCostError } from '../../utils';
 import { type ProposalCost, getAmountsInUnit } from './getProposalCostsByForm';
 
-// The module also resolves templates; this file covers only the pure conversion.
+// The module also resolves templates and reads documents; this file covers
+// only the pure conversion.
 vi.mock('@op/db/client', () => ({ db: {} }));
+vi.mock('./getProposalCosts', () => ({ getProposalCosts: vi.fn() }));
 
 const USD: AmountUnit = { kind: 'currency', code: 'USD' };
 const EUR: AmountUnit = { kind: 'currency', code: 'EUR' };

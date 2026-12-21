@@ -24,6 +24,10 @@ vi.mock('../access', () => ({
   assertInstanceProfileAccess: vi.fn(),
 }));
 
+// The barrel also loads the export readers, and through them the document
+// store; this unit uses only its constants.
+vi.mock('./exports', async () => import('./exports/constants'));
+
 vi.mock('@op/logging', () => ({
   logger: { info: vi.fn(), error: vi.fn() },
 }));

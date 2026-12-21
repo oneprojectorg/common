@@ -131,6 +131,21 @@ The setup file:
 - Provides global setup/teardown hooks
 - Configures test isolation
 
+### Collaboration documents
+
+Integration tests run the real `@op/collab` against the test database.
+`globalSetup.ts` starts the real Hocuspocus service (`createCollaborationServer`)
+on a free port, and each worker's setup file points `HOCUSPOCUS_INTERNAL_URL` at
+it, so a flush before submit, a version or pricing reaches a real server.
+
+- Every proposal that the service or the `createProposal` factory creates has
+  an empty `collaboration_documents` row. Write field values into it with
+  `writeProposalDocument` (pass `versionKind` to also save a version and point
+  the proposal at it, as a submit does).
+- A document without a row is on TipTap Cloud. Tests serve TipTap's REST API
+  with the fetch fake in `mocks/tiptapCloud.ts`
+  (`TestDecisionsDataManager.moveProposalDocumentToTipTap`).
+
 ### Test Utilities (`supabase.ts`)
 
 Utility functions for common test operations, re-exported from
@@ -338,7 +353,8 @@ packages/common/testing/
 ├── README.md            # This file
 ├── index.ts             # `@op/common/testing` entry point
 ├── constants.ts         # TEST_USER_DEFAULT_PASSWORD
-├── globalSetup.ts       # Migrate + seed once per run, verify empty tables after
+├── globalSetup.ts       # Migrate + seed and start Hocuspocus once per run, verify empty tables after
+├── hocuspocus.ts        # Points `flushDocuments` in a worker at that Hocuspocus service
 ├── setup.ts             # Per-file setup: module mocks, Supabase clients
 ├── mocks/               # Shared module mocks, see mocks/README.md
 ├── supabase.ts          # Test user / session / insert helpers

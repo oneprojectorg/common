@@ -1,4 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
 import type { FormJsonSchema } from '@op/common';
 import {
   completeDecisionDuring,
@@ -6,6 +5,7 @@ import {
   createRevisionRequest,
   getLatestProposalHistoryId,
   TestReviewsDataManager,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
   ProcessStatus,
@@ -135,8 +135,9 @@ describe.concurrent('submitProposalRevision', () => {
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
     // A stored document, so the resubmit saves a version and a new snapshot.
-    mockCollab.setDocFragments(`proposal-${created.proposal.id}`, {
-      title: 'Paused and Completed',
+    await writeProposalDocument({
+      proposalId: created.proposal.id,
+      values: { title: 'Paused and Completed' },
     });
 
     const originalHistoryId = await getLatestProposalHistoryId({

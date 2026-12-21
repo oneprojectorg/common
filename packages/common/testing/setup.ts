@@ -2,7 +2,10 @@ import { configureFastCheck } from '@op/vitest-config/fast-check';
 import { type SupabaseClient, createClient } from '@supabase/supabase-js';
 import { beforeAll, beforeEach, vi } from 'vitest';
 
+import { pointFlushAtTestHocuspocus } from './hocuspocus';
+
 configureFastCheck();
+pointFlushAtTestHocuspocus();
 
 // Mocks a test asserts against live in `./mocks` — see ./mocks/README.md.
 
@@ -23,7 +26,6 @@ vi.mock('@op/analytics/client', async () => {
     }),
   };
 });
-vi.mock('@op/collab', async () => import('@op/collab/testing'));
 vi.mock('deepl-node', async () => (await import('./mocks/deepl')).deeplMock);
 
 // Mock server-only modules before any other imports

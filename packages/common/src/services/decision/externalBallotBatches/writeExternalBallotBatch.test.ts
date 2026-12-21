@@ -1,4 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
 import {
   TestDecisionsDataManager,
   schemaWithRankedBudgetPipeline,
@@ -9,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 
 import { getIndividualProfileId } from '../../access';
 import { resolvePhases } from '../instancePhases';
-import { parseProposalData } from '../proposalDataSchema';
 import { getExternalBallot } from './externalBallot';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
 import { writeExternalBallotBatch } from './writeExternalBallotBatch';
@@ -56,17 +54,13 @@ describe('writeExternalBallotBatch', () => {
       processSchema: ballotSchema,
     });
     const instanceId = setup.instance.instance.id;
-    const proposal = await testData.createProposal({
+    await testData.createProposal({
       userEmail: setup.userEmail,
       processInstanceId: instanceId,
       proposalData: { title: 'Tree planting' },
       status: ProposalStatus.SUBMITTED,
+      documentValues: { title: 'Tree planting' },
     });
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error('The proposal has no collaboration document');
-    }
-    mockCollab.setDocFragments(collaborationDocId, { title: 'Tree planting' });
     await testData.advancePhase({
       instanceId,
       fromPhaseId: 'submission',

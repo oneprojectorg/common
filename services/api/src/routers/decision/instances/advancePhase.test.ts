@@ -1,8 +1,6 @@
-import { mockCollab } from '@op/collab/testing';
 import {
   advancePhase,
   getProposalIdsForPhase,
-  parseProposalData,
   resolveManualSelectionStatus,
   resolvePhases,
   revertPhase,
@@ -13,6 +11,7 @@ import {
   schemaWithPipeline,
   schemaWithRankedBudgetPipeline,
   schemaWithThreePhasesAndPipelines,
+  writeProposalDocument,
 } from '@op/common/testing';
 import { type SQL, and, db, eq, sql } from '@op/db/client';
 import {
@@ -1087,14 +1086,10 @@ async function seedRankedBudgetVoting(
       proposalData: { title: `Proposal ${key} ${taskId}`, budget },
       status: ProposalStatus.SUBMITTED,
     });
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error(`Proposal ${key} has no collaboration document`);
-    }
     // Costs are priced from the live document, so it must carry the budget.
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: `Proposal ${key} ${taskId}`,
-      budget: JSON.stringify(budget),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { title: `Proposal ${key} ${taskId}`, budget },
     });
     return proposal;
   };

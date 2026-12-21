@@ -1,9 +1,9 @@
-import { mockCollab } from '@op/collab/testing';
 import { createDecisionRole, invalidateDecisionInstance } from '@op/common';
 import {
   TestDecisionsDataManager,
   syncPhaseRows,
   testSimpleVotingSchema,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
   ProposalStatus,
@@ -25,10 +25,6 @@ import {
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
-
-const proposalDocSchema = z.object({
-  collaborationDocId: z.string().optional(),
-});
 
 const instancePhasesSchema = z.looseObject({
   phases: z.array(z.looseObject({ phaseId: z.string() })),
@@ -52,12 +48,10 @@ async function setupVotingInstance(
     status: ProposalStatus.SUBMITTED,
   });
 
-  const { collaborationDocId } = proposalDocSchema.parse(proposal.proposalData);
-  if (collaborationDocId) {
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Community Garden',
-    });
-  }
+  await writeProposalDocument({
+    proposalId: proposal.id,
+    values: { title: 'Community Garden' },
+  });
 
   const [record] = await db
     .select({ instanceData: processInstances.instanceData })

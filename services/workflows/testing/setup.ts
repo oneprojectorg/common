@@ -1,4 +1,7 @@
+import { pointFlushAtTestHocuspocus } from '@op/common/testing/hocuspocus';
 import { vi } from 'vitest';
+
+pointFlushAtTestHocuspocus();
 
 vi.mock('@op/analytics/client', async () => {
   const { mockAlias, mockCapture, mockFlush, mockGetAllFlags } =
@@ -20,7 +23,6 @@ vi.mock('@op/common/src/services/notification/provider', async () =>
 vi.mock('@op/common/src/services/decision/geocoder', async () =>
   (await import('./mocks/geocoder')).geocoderMock(),
 );
-import '@op/common/testing/mocks/registerCollab';
 vi.mock(
   'deepl-node',
   async () => (await import('@op/common/testing/mocks/deepl')).deeplMock,

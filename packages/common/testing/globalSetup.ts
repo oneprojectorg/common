@@ -4,14 +4,19 @@ import { ACCESS_ROLES, ACCESS_ZONES } from '@op/db/seedData/accessControl';
 import { count, eq, getTableName, ilike, inArray } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import type { TestProject } from 'vitest/node';
 
 import { NETWORK_TEST_EMAIL_DOMAIN } from './constants';
+import type {} from './hocuspocus';
+import { TEST_ENV } from './vitest';
+
+let stopHocuspocus: (() => Promise<void>) | undefined;
 
 /**
  * Global setup for Vitest - runs once before all test files
  * This ensures migrations and seeding happen only once per test run
  */
-export async function setup() {
+export async function setup(project: TestProject) {
   console.log('🔄 Running Drizzle migrations...');
 
   const { execSync } = await import('child_process');
@@ -46,6 +51,10 @@ export async function setup() {
     console.warn('⚠️  Seeding warning:', seedError.message.split('\n')[0]);
     console.warn('   Tests will continue without seed data');
   }
+
+  const hocuspocus = await startTestHocuspocus();
+  stopHocuspocus = hocuspocus.stop;
+  project.provide('hocuspocusInternalUrl', hocuspocus.url);
 }
 
 /**
@@ -53,6 +62,8 @@ export async function setup() {
  * Removes seeded data, then verifies all tables are empty.
  */
 export async function teardown() {
+  await stopHocuspocus?.();
+
   const databaseUrl = process.env.DATABASE_URL || process.env.TEST_DATABASE_URL;
 
   if (!databaseUrl) {
@@ -161,4 +172,33 @@ export async function teardown() {
 
   // Close the database connection to allow the process to exit
   await db.$client.end();
+}
+
+/**
+ * Starts the real Hocuspocus service in this process, on a free port, against
+ * the test database, so `flushDocuments` in the tests reaches a real server.
+ */
+async function startTestHocuspocus(): Promise<{
+  url: string;
+  stop: () => Promise<void>;
+}> {
+  // `@op/db` reads these when it is first imported.
+  process.env.DATABASE_URL = TEST_ENV.DATABASE_URL;
+  process.env.DB_POOL_MAX = TEST_ENV.DB_POOL_MAX;
+  process.env.HOCUSPOCUS_JWT_SECRET = TEST_ENV.HOCUSPOCUS_JWT_SECRET;
+
+  const { createCollaborationServer } = await import('@op/hocuspocus/server');
+  const server = createCollaborationServer({ port: 0 });
+  await server.listen();
+  const url = `http://127.0.0.1:${server.address.port}`;
+  console.log(`🧩 Hocuspocus listening on ${url}`);
+
+  return {
+    url,
+    stop: async () => {
+      await server.destroy();
+      const { db } = await import('@op/db');
+      await db.$client.end();
+    },
+  };
 }

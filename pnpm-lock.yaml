@@ -886,6 +886,9 @@ importers:
       '@op/events':
         specifier: workspace:*
         version: link:../../services/events
+      '@op/hocuspocus':
+        specifier: workspace:*
+        version: link:../../services/hocuspocus
       '@op/logging':
         specifier: workspace:*
         version: link:../logging

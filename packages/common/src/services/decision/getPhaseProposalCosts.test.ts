@@ -1,7 +1,7 @@
-import { mockCollab } from '@op/collab/testing';
 import {
   TestDecisionsDataManager,
   schemaWithRankedBudgetPipeline,
+  writeProposalDocument,
 } from '@op/common/testing';
 import { db, eq, inArray } from '@op/db/client';
 import {
@@ -14,7 +14,6 @@ import { describe, expect, it } from 'vitest';
 
 import { ValidationError } from '../../utils';
 import { getPhaseProposalCosts } from './getPhaseProposalCosts';
-import { parseProposalData } from './proposalDataSchema';
 import type { DecisionSchemaDefinition } from './schemas/types';
 
 const unpricedTemplate = {
@@ -85,14 +84,10 @@ describe.concurrent('getPhaseProposalCosts', () => {
         budget: { amount: 1, currency: 'USD' },
       },
       status: ProposalStatus.SUBMITTED,
-    });
-    const { collaborationDocId } = parseProposalData(created.proposalData);
-    if (!collaborationDocId) {
-      throw new Error('Proposal has no collaboration document');
-    }
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: `Priced ${task.id}`,
-      budget: JSON.stringify({ amount: 250, currency: 'USD' }),
+      documentValues: {
+        title: `Priced ${task.id}`,
+        budget: JSON.stringify({ amount: 250, currency: 'USD' }),
+      },
     });
     const [row] = await db
       .select()
@@ -218,12 +213,9 @@ describe.concurrent('getPhaseProposalCosts', () => {
       [dollars, 'USD'],
       [euros, 'EUR'],
     ] as const) {
-      const { collaborationDocId } = parseProposalData(created.proposalData);
-      if (!collaborationDocId) {
-        throw new Error('Proposal has no collaboration document');
-      }
-      mockCollab.setDocFragments(collaborationDocId, {
-        budget: JSON.stringify({ amount: 5, currency }),
+      await writeProposalDocument({
+        proposalId: created.id,
+        values: { budget: JSON.stringify({ amount: 5, currency }) },
       });
     }
     const [formSchema] = await db

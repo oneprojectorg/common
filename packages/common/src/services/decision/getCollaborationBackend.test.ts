@@ -1,11 +1,12 @@
-import { getFragmentsJson } from '@op/collab/fragments';
-import {
-  type TipTapDocument,
-  encodeFragmentsAsUpdate,
-  textFragment,
-} from '@op/collab/testing';
+import type { CollabDocument } from '@op/collab';
 import { verifyCollabToken } from '@op/collab/verify';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  deleteCollaborationDocument,
+  getProposalFieldFragments,
+  textFragment,
+  writeProposalDocument,
+} from '@op/common/testing';
 import {
   createCollaborationDocumentVersion,
   createProposal as createProposalRow,
@@ -17,36 +18,28 @@ import {
 import {
   ProposalStatus,
   collaborationDocumentVersions,
-  collaborationDocuments,
   profiles,
   proposals,
 } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
 import { createPublicKey, verify } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { getCollabToken } from './getCollabToken';
 import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
+import { getProposal } from './getProposal';
+import { getProposalDocumentsContent } from './getProposalDocumentsContent';
+import { parseProposalData } from './proposalDataSchema';
+import { submitProposal } from './submitProposal';
 import type { FormJsonSchema } from './types';
 
-// The real document store, without the Hocuspocus service behind the flush.
-vi.mock('@op/collab', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@op/collab')>()),
-  flushDocuments: vi.fn(async () => {}),
-}));
-
-// With `isolate: false`, modules an earlier file loaded keep the mock
-// `@op/collab`; load fresh ones that use the real store, and drop them after.
 // TipTap Cloud is the fake behind `fetch`: tests cannot reach the real one.
-let common: typeof import('@op/common');
 let tipTap: FakeTipTapCloud;
-beforeAll(async () => {
-  vi.resetModules();
-  common = await import('@op/common');
+beforeAll(() => {
   tipTap = installFakeTipTapCloud();
 });
 afterAll(() => {
   tipTap.restore();
-  vi.resetModules();
 });
 
 const proposalTemplate: FormJsonSchema = {
@@ -68,12 +61,10 @@ const proposalTemplate: FormJsonSchema = {
   },
 };
 
-const fragments = (fields: Record<string, string>) =>
-  Object.fromEntries(
-    Object.entries(fields).map(([name, text]) => [name, textFragment(text)]),
-  );
+const fragments = (values: Record<string, string>) =>
+  getProposalFieldFragments({ values });
 
-const EMPTY: TipTapDocument = { type: 'doc', content: [] };
+const EMPTY: CollabDocument = { type: 'doc', content: [] };
 
 describe.concurrent('collaboration backend by collaboration_documents row', () => {
   it('gives every new proposal an empty document row, from the service and from the e2e factory', async ({
@@ -99,7 +90,7 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
         .delete(profiles)
         .where(eq(profiles.id, factoryProposal.profileId));
     });
-    const factoryDocumentName = common.parseProposalData(
+    const factoryDocumentName = parseProposalData(
       factoryProposal.proposalData,
     ).collaborationDocId;
     if (!factoryDocumentName) {
@@ -120,7 +111,7 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       onTestFinished,
     });
 
-    const ours = await common.getCollabToken({
+    const ours = await getCollabToken({
       proposalProfileId: proposal.profileId,
       user: setup.user,
     });
@@ -129,8 +120,8 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       userId: setup.user.id,
     });
 
-    await deleteRow(documentName);
-    const tipTapToken = await common.getCollabToken({
+    await deleteCollaborationDocument({ name: documentName });
+    const tipTapToken = await getCollabToken({
       proposalProfileId: proposal.profileId,
       user: setup.user,
     });
@@ -152,12 +143,18 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       taskId: task.id,
       onTestFinished,
     });
-    await writeRow(ourLive.documentName, { title: 'Ours live' });
+    await writeProposalDocument({
+      proposalId: ourLive.proposal.id,
+      values: { title: 'Ours live' },
+    });
     const ourVersioned = await createProposalWithDocument({
       taskId: task.id,
       onTestFinished,
     });
-    await writeRow(ourVersioned.documentName, { title: 'Ours edited' });
+    await writeProposalDocument({
+      proposalId: ourVersioned.proposal.id,
+      values: { title: 'Ours edited' },
+    });
     const ourVersion = await createCollaborationDocumentVersion({
       name: ourVersioned.documentName,
       fragments: fragments({ title: 'Ours submitted' }),
@@ -168,7 +165,7 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
           taskId: task.id,
           onTestFinished,
         });
-        await deleteRow(created.documentName);
+        await deleteCollaborationDocument({ name: created.documentName });
         return created;
       }),
     );
@@ -189,7 +186,7 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       fragments({ title: 'TipTap version 2' }),
     );
 
-    const content = await common.getProposalDocumentsContent(
+    const content = await getProposalDocumentsContent(
       [
         { proposal: ourLive.proposal },
         {
@@ -249,7 +246,7 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       taskId: task.id,
       onTestFinished,
     });
-    await deleteRow(documentName);
+    await deleteCollaborationDocument({ name: documentName });
     tipTap.setDocument(documentName, fragments({ summary: 'Edited later' }));
     tipTap.setVersion(documentName, 3, fragments({ summary: 'Submitted' }));
     await db
@@ -257,13 +254,13 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       .set({
         status: ProposalStatus.SUBMITTED,
         proposalData: {
-          ...common.parseProposalData(proposal.proposalData),
+          ...parseProposalData(proposal.proposalData),
           collaborationDocVersionId: 3,
         },
       })
       .where(eq(proposals.id, proposal.id));
 
-    const viewed = await common.getProposal({
+    const viewed = await getProposal({
       profileId: proposal.profileId,
       user: setup.user,
     });
@@ -284,7 +281,7 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       taskId: task.id,
       onTestFinished,
     });
-    await deleteRow(documentName);
+    await deleteCollaborationDocument({ name: documentName });
     tipTap.setDocument(
       documentName,
       fragments({
@@ -294,12 +291,12 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       }),
     );
 
-    await common.submitProposal({
+    await submitProposal({
       data: { proposalId: proposal.id },
       authUserId: setup.user.id,
     });
 
-    const stored = common.parseProposalData(
+    const stored = parseProposalData(
       (await db.query.proposals.findFirst({ where: { id: proposal.id } }))
         ?.proposalData,
     );
@@ -329,14 +326,17 @@ describe.concurrent('collaboration backend by collaboration_documents row', () =
       taskId: task.id,
       onTestFinished,
     });
-    await writeRow(documentName, { title: 'Garden plan' });
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { title: 'Garden plan' },
+    });
 
-    await common.submitProposal({
+    await submitProposal({
       data: { proposalId: proposal.id },
       authUserId: setup.user.id,
     });
 
-    const stored = common.parseProposalData(
+    const stored = parseProposalData(
       (await db.query.proposals.findFirst({ where: { id: proposal.id } }))
         ?.proposalData,
     );
@@ -370,7 +370,7 @@ async function createProposalWithDocument({
     processInstanceId: setup.instance.instance.id,
     proposalData: { title: 'Garden plan' },
   });
-  const documentName = common.parseProposalData(
+  const documentName = parseProposalData(
     proposal.proposalData,
   ).collaborationDocId;
   if (!documentName) {
@@ -384,13 +384,7 @@ function deleteDocumentOnFinish(
   documentName: string,
   onTestFinished: (cleanup: () => void | Promise<void>) => void,
 ) {
-  onTestFinished(() => deleteRow(documentName));
-}
-
-async function deleteRow(documentName: string) {
-  await db
-    .delete(collaborationDocuments)
-    .where(eq(collaborationDocuments.name, documentName));
+  onTestFinished(() => deleteCollaborationDocument({ name: documentName }));
 }
 
 function getRow(documentName: string) {
@@ -398,15 +392,6 @@ function getRow(documentName: string) {
     where: { name: documentName },
     columns: { id: true, fragmentsJson: true },
   });
-}
-
-/** What the Hocuspocus service stores when the author types. */
-async function writeRow(documentName: string, fields: Record<string, string>) {
-  const state = encodeFragmentsAsUpdate(fragments(fields));
-  await db
-    .update(collaborationDocuments)
-    .set({ state, fragmentsJson: getFragmentsJson(state) })
-    .where(eq(collaborationDocuments.name, documentName));
 }
 
 /** The payload of an ES256 token signed with `TIPTAP_PRIVATE_KEY`; throws on a bad signature. */

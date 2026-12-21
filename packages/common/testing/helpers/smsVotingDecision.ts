@@ -1,9 +1,8 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
 import { ProcessStatus } from '@op/db/schema';
 
-import { parseProposalData } from '../../src/services/decision/proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../../src/services/decision/schemas/types';
 import { submitProposal } from '../../src/services/decision/submitProposal';
+import { writeProposalDocument } from '../data/collaboration-data';
 import type { TestDecisionsDataManager } from './TestDecisionsDataManager';
 
 export interface SmsVotingRules {
@@ -102,15 +101,9 @@ export const seedVotingDecision = async ({
       processInstanceId: instanceId,
       proposalData: { title, budget: cost },
     });
-    const { collaborationDocId } = parseProposalData(draft.proposalData);
-    if (!collaborationDocId) {
-      throw new Error(
-        `Draft ${draft.id} was created without a collaboration document`,
-      );
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment(title),
-      budget: textFragment(JSON.stringify({ amount: cost, currency: 'USD' })),
+    await writeProposalDocument({
+      proposalId: draft.id,
+      values: { title, budget: { amount: cost, currency: 'USD' } },
     });
     submitted.push(
       await submitProposal({

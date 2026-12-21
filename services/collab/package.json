@@ -7,10 +7,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./fragments": "./src/fragmentsJson.ts",
+    "./fragmentCopy": "./src/fragmentCopy.ts",
     "./server": "./src/server/token.ts",
     "./server/hocuspocus": "./src/server/hocuspocusToken.ts",
-    "./verify": "./src/server/verify.ts",
-    "./testing": "./__mocks__/index.ts"
+    "./verify": "./src/server/verify.ts"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

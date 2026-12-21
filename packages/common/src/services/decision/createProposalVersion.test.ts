@@ -1,9 +1,9 @@
-import { getFragmentsJson } from '@op/collab/fragments';
 import {
   TestDecisionsDataManager,
   TestReviewsDataManager,
   createRevisionRequest,
   getLatestProposalHistoryId,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
   CollaborationDocumentVersionKind,
@@ -15,32 +15,16 @@ import {
   proposals,
 } from '@op/db/schema';
 import { asc, db, eq } from '@op/db/test';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { getFragmentTextFromTipTapDoc } from './getFragmentTextFromTipTapDoc';
+import { getProposal } from './getProposal';
+import { getProposalCosts } from './getProposalCosts';
+import { parseProposalData } from './proposalDataSchema';
+import { submitProposal } from './submitProposal';
+import { submitProposalRevision } from './submitProposalRevision';
 import type { FormJsonSchema } from './types';
-
-// The real document store, without the Hocuspocus service behind the flush.
-vi.mock('@op/collab', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@op/collab')>()),
-  flushDocuments: vi.fn(async () => {}),
-}));
-
-// With `isolate: false`, modules an earlier file loaded keep the mock
-// `@op/collab`; load fresh ones that use the real store, and drop them after.
-// The fixtures stay on the shared modules: the setup file initialized them.
-let common: typeof import('@op/common');
-let collab: typeof import('@op/collab');
-beforeAll(async () => {
-  vi.resetModules();
-  [common, collab] = await Promise.all([
-    import('@op/common'),
-    import('@op/collab'),
-  ]);
-});
-afterAll(() => {
-  vi.resetModules();
-});
+import { updateProposal } from './updateProposal';
 
 const proposalTemplate: FormJsonSchema = {
   type: 'object',
@@ -81,9 +65,12 @@ describe.concurrent('proposal versions in the document store', () => {
       taskId: task.id,
       onTestFinished,
     });
-    await seedLiveDocument(documentName, SUBMITTED_FIELDS);
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: SUBMITTED_FIELDS,
+    });
 
-    await common.submitProposal({
+    await submitProposal({
       data: { proposalId: proposal.id },
       authUserId: setup.user.id,
     });
@@ -121,8 +108,11 @@ describe.concurrent('proposal versions in the document store', () => {
       taskId: task.id,
       onTestFinished,
     });
-    await seedLiveDocument(documentName, SUBMITTED_FIELDS);
-    await common.submitProposal({
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: SUBMITTED_FIELDS,
+    });
+    await submitProposal({
       data: { proposalId: proposal.id },
       authUserId: setup.user.id,
     });
@@ -130,7 +120,10 @@ describe.concurrent('proposal versions in the document store', () => {
       .collaborationDocVersionId;
 
     // What the Hocuspocus service does when the author keeps typing.
-    await editLiveDocument(documentName, EDITED_FIELDS);
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: EDITED_FIELDS,
+    });
 
     await expect(viewFields(proposal.profileId, setup.user)).resolves.toEqual({
       budget: SUBMITTED_FIELDS.budget,
@@ -138,10 +131,10 @@ describe.concurrent('proposal versions in the document store', () => {
     });
     await expect(priceBudget(proposal.id)).resolves.toBe(900);
 
-    const updated = await common.updateProposal({
+    const updated = await updateProposal({
       proposalId: proposal.id,
       data: {
-        proposalData: common.parseProposalData(
+        proposalData: parseProposalData(
           (await getProposalRow(proposal.id)).proposalData,
         ),
         checkpointVersion: { type: 'update' },
@@ -159,7 +152,7 @@ describe.concurrent('proposal versions in the document store', () => {
       (await getLiveDocument(documentName)).fragmentsJson,
     );
 
-    const updatedData = common.parseProposalData(updated.proposalData);
+    const updatedData = parseProposalData(updated.proposalData);
     expect(updatedData.collaborationDocVersionId).toBe(versions[1]?.id);
     expect(updatedData.formData).toEqual({
       title: 'Garden plan',
@@ -180,12 +173,18 @@ describe.concurrent('proposal versions in the document store', () => {
       taskId: task.id,
       onTestFinished,
     });
-    await seedLiveDocument(documentName, SUBMITTED_FIELDS);
-    await common.submitProposal({
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: SUBMITTED_FIELDS,
+    });
+    await submitProposal({
       data: { proposalId: proposal.id },
       authUserId: setup.user.id,
     });
-    await editLiveDocument(documentName, EDITED_FIELDS);
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: EDITED_FIELDS,
+    });
     await setVersionPointer(proposal.id, 7);
 
     await expect(viewFields(proposal.profileId, setup.user)).resolves.toEqual({
@@ -206,9 +205,15 @@ describe.concurrent('proposal versions in the document store', () => {
       taskId: task.id,
       onTestFinished,
     });
-    await seedLiveDocument(first.documentName, SUBMITTED_FIELDS);
-    await seedLiveDocument(second.documentName, EDITED_FIELDS);
-    await common.submitProposal({
+    await writeProposalDocument({
+      proposalId: first.proposal.id,
+      values: SUBMITTED_FIELDS,
+    });
+    await writeProposalDocument({
+      proposalId: second.proposal.id,
+      values: EDITED_FIELDS,
+    });
+    await submitProposal({
       data: { proposalId: first.proposal.id },
       authUserId: first.setup.user.id,
     });
@@ -219,7 +224,7 @@ describe.concurrent('proposal versions in the document store', () => {
       .where(eq(proposals.id, second.proposal.id));
     await setVersionPointer(second.proposal.id, firstVersion?.id ?? '');
 
-    const viewed = await common.getProposal({
+    const viewed = await getProposal({
       profileId: second.proposal.profileId,
       user: second.setup.user,
     });
@@ -237,7 +242,7 @@ describe.concurrent('proposal versions in the document store', () => {
       template: { ...proposalTemplate, required: [] },
     });
 
-    const submitted = await common.submitProposal({
+    const submitted = await submitProposal({
       data: { proposalId: proposal.id },
       authUserId: setup.user.id,
     });
@@ -274,14 +279,16 @@ describe.concurrent('proposal versions in the document store', () => {
       assignmentId: created.assignment.id,
       requestComment: 'Please add the budget.',
     });
-    const documentName = `proposal-${created.proposal.id}`;
-    await seedLiveDocument(documentName, EDITED_FIELDS);
+    const { documentName } = await writeProposalDocument({
+      proposalId: created.proposal.id,
+      values: EDITED_FIELDS,
+    });
     deleteDocumentOnFinish(documentName, onTestFinished);
     const originalHistoryId = await getLatestProposalHistoryId({
       proposalId: created.proposal.id,
     });
 
-    const result = await common.submitProposalRevision({
+    const result = await submitProposalRevision({
       proposalId: created.proposal.id,
       note: 'Added the budget.',
       user: author.user,
@@ -308,7 +315,7 @@ describe.concurrent('proposal versions in the document store', () => {
       where: { historyId: result.proposalHistoryId },
     });
     expect(
-      common.parseProposalData(history?.proposalData).collaborationDocVersionId,
+      parseProposalData(history?.proposalData).collaborationDocVersionId,
     ).toBe(version?.id);
   });
 });
@@ -333,7 +340,7 @@ async function createSubmittableProposal({
     processInstanceId: setup.instance.instance.id,
     proposalData: { title: 'Garden plan' },
   });
-  const documentName = common.parseProposalData(
+  const documentName = parseProposalData(
     proposal.proposalData,
   ).collaborationDocId;
   if (!documentName) {
@@ -341,37 +348,6 @@ async function createSubmittableProposal({
   }
   deleteDocumentOnFinish(documentName, onTestFinished);
   return { setup, proposal, documentName };
-}
-
-function encodeFields(fields: Record<string, string>): Uint8Array {
-  const update = collab.encodeFragments({
-    copies: [],
-    texts: Object.entries(fields).map(([to, text]) => ({ to, text })),
-  });
-  if (!update) {
-    throw new Error('Nothing to encode');
-  }
-  return update;
-}
-
-/** The proposal's row exists from creation: write into it as Hocuspocus does. */
-async function seedLiveDocument(
-  documentName: string,
-  fields: Record<string, string>,
-) {
-  await getLiveDocument(documentName);
-  await editLiveDocument(documentName, fields);
-}
-
-async function editLiveDocument(
-  documentName: string,
-  fields: Record<string, string>,
-) {
-  const update = encodeFields(fields);
-  await db
-    .update(collaborationDocuments)
-    .set({ state: update, fragmentsJson: getFragmentsJson(update) })
-    .where(eq(collaborationDocuments.name, documentName));
 }
 
 function deleteDocumentOnFinish(
@@ -420,9 +396,7 @@ async function getProposalRow(proposalId: string) {
 }
 
 async function getProposalData(proposalId: string) {
-  return common.parseProposalData(
-    (await getProposalRow(proposalId)).proposalData,
-  );
+  return parseProposalData((await getProposalRow(proposalId)).proposalData);
 }
 
 async function getLatestHistoryData(proposalId: string) {
@@ -431,7 +405,7 @@ async function getLatestHistoryData(proposalId: string) {
     .select({ proposalData: proposalHistory.proposalData })
     .from(proposalHistory)
     .where(eq(proposalHistory.historyId, historyId));
-  return common.parseProposalData(row?.proposalData);
+  return parseProposalData(row?.proposalData);
 }
 
 async function getProfileId(authUserId: string) {
@@ -456,9 +430,9 @@ async function setVersionPointer(
 /** The viewer's budget and summary fragments, as text. */
 async function viewFields(
   profileId: string,
-  user: Parameters<typeof common.getProposal>[0]['user'],
+  user: Parameters<typeof getProposal>[0]['user'],
 ) {
-  const viewed = await common.getProposal({ profileId, user });
+  const viewed = await getProposal({ profileId, user });
   if (viewed.documentContent?.type !== 'json') {
     throw new Error('Expected JSON document content');
   }
@@ -470,7 +444,6 @@ async function viewFields(
 }
 
 async function priceBudget(proposalId: string) {
-  const { getProposalCosts } = await import('./getProposalCosts');
   const row = await getProposalRow(proposalId);
   const costs = await getProposalCosts({
     proposals: [{ id: row.id, proposalData: row.proposalData }],

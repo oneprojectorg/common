@@ -51,9 +51,19 @@ vi.mock('../assert', () => ({
   assertUserByAuthId: vi.fn(async () => ({ profileId: 'actor-profile' })),
 }));
 
-// The document store is out of scope here: no stored document, no version.
+// The document store is out of scope here: our document, no stored copy to
+// version, nothing on TipTap Cloud.
 vi.mock('./createProposalVersion', () => ({
   createProposalVersion: vi.fn(async () => null),
+}));
+vi.mock('./getCollaborationBackend', () => ({
+  getCollaborationBackend: vi.fn(async () => 'hocuspocus'),
+}));
+vi.mock('./flushProposalDocument', () => ({
+  flushProposalDocument: vi.fn(async () => {}),
+}));
+vi.mock('./createTipTapProposalVersion', () => ({
+  createTipTapProposalVersion: vi.fn(),
 }));
 
 vi.mock('./lockProcessInstance', () => ({

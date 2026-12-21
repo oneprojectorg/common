@@ -1,4 +1,3 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
 import {
   DEFAULT_MONEY_CURRENCY,
   type PhaseInstanceData,
@@ -14,11 +13,18 @@ import {
   createDevelopProposalsMember,
   createProposalReview,
   createReviewAssignment,
+  deleteCollaborationDocument,
   grantInstanceRole,
   openDevelopWindow,
   testDevelopSchema,
   syncPhaseRows,
+  textFragment,
+  writeProposalDocument,
 } from '@op/common/testing';
+import {
+  type FakeTipTapCloud,
+  installFakeTipTapCloud,
+} from '@op/common/testing/mocks/tiptapCloud';
 import {
   ProcessStatus,
   ProposalRelationshipType,
@@ -29,7 +35,7 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { db, eq } from '@op/db/test';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
@@ -46,6 +52,16 @@ import {
 import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
+
+// A document without a row is on TipTap Cloud: the fake behind `fetch`
+// answers for it, since tests cannot reach the real service.
+let tipTapCloud: FakeTipTapCloud;
+beforeAll(() => {
+  tipTapCloud = installFakeTipTapCloud();
+});
+afterAll(() => {
+  tipTapCloud.restore();
+});
 
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
@@ -886,9 +902,9 @@ describe.concurrent('createDevelopedProposal', () => {
         },
       ],
     };
-    mockCollab.setDocFragmentResponses(`proposal-${source.id}`, {
-      title: textFragment(SOURCE_TITLE),
-      summary: formattedSummary,
+    await writeProposalDocument({
+      proposalId: source.id,
+      values: { title: SOURCE_TITLE, summary: formattedSummary },
     });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -929,10 +945,9 @@ describe.concurrent('createDevelopedProposal', () => {
       .update(proposals)
       .set({ proposalData: { collaborationDocId: unreadableDocId } })
       .where(eq(proposals.id, unreadable.id));
-    mockCollab.setDocError(
-      unreadableDocId,
-      new Error('Collaboration server unavailable'),
-    );
+    // A TipTap Cloud document (no row) that TipTap Cloud cannot serve: the
+    // fake answers 404.
+    await deleteCollaborationDocument({ name: unreadableDocId });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     const draft = await caller.decision.createDevelopedProposal({
@@ -943,6 +958,10 @@ describe.concurrent('createDevelopedProposal', () => {
     });
     testData.trackProfileForCleanup(draft.profileId);
 
+    // The read of the unreadable source was made, and failed.
+    expect(
+      tipTapCloud.requests.some((request) => request.includes(unreadableDocId)),
+    ).toBe(true);
     expect(draft.profile.name).toBe(SOURCE_TITLE);
     await expect(readEntryDocument(draft.id)).resolves.toEqual({
       title: textFragment(SOURCE_TITLE),

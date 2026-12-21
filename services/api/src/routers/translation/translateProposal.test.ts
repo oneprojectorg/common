@@ -1,8 +1,7 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
-import { parseProposalData } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestTranslationDataManager,
+  writeProposalDocument,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { contentTranslations, ProposalStatus, proposals } from '@op/db/schema';
@@ -195,18 +194,10 @@ describe('translation.translateProposal', () => {
       proposalData: { title: 'Community Garden Project' },
     });
 
-    // Set up a mock TipTap document for the collaboration doc
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'A proposal for a garden' }],
-        },
-      ],
+    // The body of a proposal without a template is the `default` fragment.
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'A proposal for a garden' },
     });
 
     // Clean up translations inserted by translateBatch's cache-through
@@ -281,13 +272,12 @@ describe('translation.translateProposal', () => {
       proposalData: { title: 'Old Title' },
     });
 
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error('Proposal has no collaboration document');
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment('Community Garden'),
-      summary: textFragment('Fresh food for neighbours'),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Community Garden',
+        summary: 'Fresh food for neighbours',
+      },
     });
 
     const proposalId = proposal.id;
@@ -337,17 +327,9 @@ describe('translation.translateProposal', () => {
       proposalData: { title: 'Community Garden Project' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'A proposal for a garden' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'A proposal for a garden' },
     });
 
     // Pre-seed the title translation in the cache
@@ -414,17 +396,9 @@ describe('translation.translateProposal', () => {
       proposalData: { title: 'Fully Cached Proposal' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Already translated body' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'Already translated body' },
     });
 
     // Pre-seed both title and body in the cache
@@ -579,17 +553,9 @@ describe('translation.translateProposal', () => {
       proposalData: { title: 'Template Fields Test' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Body content' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { summary: 'Body content' },
     });
 
     const proposalId = proposal.id;
@@ -673,17 +639,9 @@ describe('translation.translateProposal', () => {
       })
       .where(eq(proposals.id, proposal.id));
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Body content' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'Body content' },
     });
 
     onTestFinished(async () => {
@@ -739,17 +697,9 @@ describe('translation.translateProposal', () => {
       proposalData: { title: 'Cached Template Test' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Some body' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { region: 'Some body' },
     });
 
     // Pre-seed the field title translation in the cache

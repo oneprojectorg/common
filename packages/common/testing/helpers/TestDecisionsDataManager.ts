@@ -1,4 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
 import { db } from '@op/db/client';
 import type { ProcessStatus } from '@op/db/schema';
 import {
@@ -34,7 +33,14 @@ import {
   joinOrganization,
 } from '../../src';
 import { phaseIdOf } from '../../src/services/decision/phaseHelpers';
+import { parseProposalData } from '../../src/services/decision/proposalDataSchema';
 import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
+import {
+  type ProposalFieldValue,
+  deleteCollaborationDocument,
+  getProposalFieldFragments,
+  writeProposalDocument,
+} from '../data/collaboration-data';
 import {
   claimShortCode,
   grantDecisionProfileAccess,
@@ -42,6 +48,7 @@ import {
   testMinimalSchema,
 } from '../data/decision-data';
 import { readProfileIdForAuthUser } from '../data/test-data';
+import type { FakeTipTapCloud } from '../mocks/tiptapCloud';
 import {
   createTestUser,
   deleteTestAuthUser,
@@ -645,11 +652,9 @@ export class TestDecisionsDataManager {
    * Creates a proposal via the decision service and tracks its profile for cleanup.
    * If `description` is provided, removes `collaborationDocId` to simulate legacy proposals.
    *
-   * Set `seedCollabDoc` to register an empty TipTap document for the proposal's
-   * generated `collaborationDocId`. Single-proposal reads (e.g. getProposal)
-   * propagate TipTap fetch failures, so tests that aren't exercising the
-   * doc-unavailable path should seed a fetchable doc — mirroring production,
-   * where a proposal's collaboration document always exists.
+   * The service gives the proposal an empty document row. Set
+   * `documentValues` to write field values into it (see
+   * `writeProposalDocument`), as the author's typing would.
    *
    * Set `formSchemaId` to write the row under that form whatever its phase
    * sets.
@@ -660,7 +665,7 @@ export class TestDecisionsDataManager {
     proposalData,
     status,
     createdAt,
-    seedCollabDoc = false,
+    documentValues,
     formSchemaId,
   }: {
     userEmail: string;
@@ -675,7 +680,7 @@ export class TestDecisionsDataManager {
     };
     status?: ProposalStatus;
     createdAt?: Date;
-    seedCollabDoc?: boolean;
+    documentValues?: Record<string, ProposalFieldValue>;
     formSchemaId?: string;
   }) {
     this.ensureCleanupRegistered();
@@ -706,18 +711,14 @@ export class TestDecisionsDataManager {
         })()
       : undefined;
 
-    // Register a fetchable (empty) doc so reads that propagate TipTap failures
-    // resolve. Legacy proposals have no collaborationDocId, so nothing to seed.
-    if (seedCollabDoc && !legacyProposalData) {
-      const { collaborationDocId } = proposal.proposalData as {
-        collaborationDocId?: string;
-      };
-      if (collaborationDocId) {
-        mockCollab.setDocResponse(collaborationDocId, {
-          type: 'doc',
-          content: [],
-        });
+    if (documentValues) {
+      if (legacyProposalData) {
+        throw new Error('A legacy proposal has no document to write');
       }
+      await writeProposalDocument({
+        proposalId: proposal.id,
+        values: documentValues,
+      });
     }
 
     if (nonDefaultStatus || legacyProposalData || createdAt || formSchemaId) {
@@ -743,6 +744,41 @@ export class TestDecisionsDataManager {
     }
 
     return proposal;
+  }
+
+  /**
+   * Makes the proposal's document a TipTap Cloud document, like one created
+   * before the move: deletes its row and serves `values` from the TipTap fake.
+   * `versions` adds numbered TipTap versions with their own values.
+   */
+  async moveProposalDocumentToTipTap({
+    proposal,
+    tipTapCloud,
+    values,
+    versions = {},
+  }: {
+    proposal: { id: string; proposalData: unknown };
+    tipTapCloud: FakeTipTapCloud;
+    values: Record<string, ProposalFieldValue>;
+    versions?: Record<number, Record<string, ProposalFieldValue>>;
+  }): Promise<{ documentName: string }> {
+    const { collaborationDocId } = parseProposalData(proposal.proposalData);
+    if (!collaborationDocId) {
+      throw new Error(`Proposal ${proposal.id} has no collaboration document`);
+    }
+    await deleteCollaborationDocument({ name: collaborationDocId });
+    tipTapCloud.setDocument(
+      collaborationDocId,
+      getProposalFieldFragments({ values }),
+    );
+    for (const [version, versionValues] of Object.entries(versions)) {
+      tipTapCloud.setVersion(
+        collaborationDocId,
+        Number(version),
+        getProposalFieldFragments({ values: versionValues }),
+      );
+    }
+    return { documentName: collaborationDocId };
   }
 
   /**

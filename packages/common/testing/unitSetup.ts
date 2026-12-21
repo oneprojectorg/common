@@ -19,10 +19,6 @@ vi.mock('../src/services/decision/phaseHelpers', async (importOriginal) => ({
   listPhasesByInstance: vi.fn(async () => new Map()),
 }));
 
-// The real client reads `collaboration_documents` and signs with a server-only
-// secret; unit tests get the in-memory mock the integration project uses.
-vi.mock('@op/collab', async () => import('@op/collab/testing'));
-
 // Each factory throws on import, so a unit test that pulls in the real client
 // through any entry of @op/db fails instead of quietly opening a connection to
 // the test database.

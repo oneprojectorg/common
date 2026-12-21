@@ -1,10 +1,10 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
-import { type FormJsonSchema, parseProposalData } from '@op/common';
+import type { FormJsonSchema } from '@op/common';
 import {
   createProposalReview,
   createRevisionRequest,
   reviseProposal,
   TestReviewsDataManager,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
   ProposalReviewAssignmentStatus,
@@ -56,28 +56,15 @@ async function createAuthenticatedCaller(email: string) {
   return createCaller(await createTestContextWithSession(session));
 }
 
-function seedMockCollab(collaborationDocId: string) {
-  mockCollab.setDocResponse(collaborationDocId, {
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: 'Community garden proposal content' }],
-      },
-    ],
-  });
-}
-
 /** Seeds a fragment per field of both forms, so only the template picks which one is read. */
-function seedFragmentsForBothForms(proposalData: unknown) {
-  const { collaborationDocId } = parseProposalData(proposalData);
-  if (!collaborationDocId) {
-    throw new Error('Proposal has no collaboration document');
-  }
-  mockCollab.setDocFragmentResponses(collaborationDocId, {
-    title: textFragment('Community Garden Expansion'),
-    summary: textFragment('Text from the summary field'),
-    ballotDescription: textFragment('Text from the ballot description'),
+async function seedFragmentsForBothForms(proposalId: string) {
+  await writeProposalDocument({
+    proposalId,
+    values: {
+      title: 'Community Garden Expansion',
+      summary: 'Text from the summary field',
+      ballotDescription: 'Text from the ballot description',
+    },
   });
 }
 
@@ -90,11 +77,6 @@ describe.concurrent('getReviewAssignment', () => {
     const created = await testData.createReviewAssignment({
       title: 'Live Proposal Review',
     });
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -128,11 +110,6 @@ describe.concurrent('getReviewAssignment', () => {
       created.context.instance.instance.id,
       'review',
     );
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -190,7 +167,7 @@ describe.concurrent('getReviewAssignment', () => {
       schema: entrySchema,
     });
     await attachFormSchema(created.proposal.id, entryForm.id);
-    seedFragmentsForBothForms(created.proposal.proposalData);
+    await seedFragmentsForBothForms(created.proposal.id);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -213,11 +190,6 @@ describe.concurrent('getReviewAssignment', () => {
     const created = await testData.createReviewAssignment({
       title: 'Community Garden Expansion',
     });
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const [, , , reviewerCaller] = await Promise.all([
       testData.setReviewFormSchema(created.context, reviewFormSchema),
@@ -282,11 +254,6 @@ describe.concurrent('getReviewAssignment', () => {
       title: 'Fresh Assignment',
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
-
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
     );
@@ -316,11 +283,6 @@ describe.concurrent('getReviewAssignment', () => {
       title: 'Proposal Needing Revision',
       status: ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
     });
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const revisionRequest = await createRevisionRequest({
       assignmentId: created.assignment.id,
@@ -356,11 +318,6 @@ describe.concurrent('getReviewAssignment', () => {
     const testData = new TestReviewsDataManager(task.id, onTestFinished);
     const created = await testData.createReviewAssignment();
     const otherReviewer = await testData.createReviewer(created.context);
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const otherCaller = await createAuthenticatedCaller(otherReviewer.email);
 

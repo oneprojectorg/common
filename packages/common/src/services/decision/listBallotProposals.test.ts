@@ -1,13 +1,18 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  writeProposalDocument,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
-import { ProcessStatus, ProposalStatus } from '@op/db/schema';
+import {
+  CollaborationDocumentVersionKind,
+  ProcessStatus,
+  ProposalStatus,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { getBallotProposalByCode } from './getBallotProposalByCode';
 import { resolvePhases } from './instancePhases';
 import { listBallotProposals } from './listBallotProposals';
-import { parseProposalData } from './proposalDataSchema';
 import { rejectProposal } from './rejectProposal';
 import type { DecisionSchemaDefinition } from './schemas/types';
 import { submitProposal } from './submitProposal';
@@ -99,17 +104,11 @@ const seedVotingDecision = async (
       userEmail: setup.userEmail,
       processInstanceId: instanceId,
       proposalData: { title, budget },
-    });
-    const { collaborationDocId } = parseProposalData(draft.proposalData);
-    if (!collaborationDocId) {
-      throw new Error(
-        `Draft ${draft.id} was created without a collaboration document`,
-      );
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment(title),
-      budget: textFragment(JSON.stringify({ amount: budget, currency: 'USD' })),
-      ...(description ? { summary: textFragment(description) } : {}),
+      documentValues: {
+        title,
+        budget: JSON.stringify({ amount: budget, currency: 'USD' }),
+        ...(description ? { summary: description } : {}),
+      },
     });
     submitted.push(
       await submitProposal({
@@ -256,27 +255,19 @@ const seedEntryVoting = async (
     formSchemaId: phaseForm.id,
   });
   for (const { title, cost, description, inDots } of items) {
-    const proposal = await testData.createProposal({
+    await testData.createProposal({
       userEmail: setup.userEmail,
       processInstanceId: instanceId,
       proposalData: { title },
       status: ProposalStatus.SUBMITTED,
       formSchemaId: inDots ? dotsForm.id : form.id,
-    });
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error(
-        `Proposal ${proposal.id} was created without a collaboration document`,
-      );
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment(title),
-      cost: textFragment(
-        inDots
+      documentValues: {
+        title,
+        cost: inDots
           ? String(cost)
           : JSON.stringify({ amount: cost, currency: 'USD' }),
-      ),
-      entryDescription: textFragment(description),
+        entryDescription: description,
+      },
     });
   }
   await testData.advancePhase({
@@ -348,13 +339,19 @@ describe.concurrent('listBallotProposals', () => {
       fromPhaseId: 'submission',
       toPhaseId: 'voting',
     });
-    const broken = parseProposalData(submitted[1]?.proposalData);
-    if (!broken.collaborationDocId) {
-      throw new Error('The second proposal has no collaboration document');
+    const broken = submitted[1];
+    if (!broken) {
+      throw new Error('The second proposal was not submitted');
     }
-    mockCollab.setDocFragmentResponses(broken.collaborationDocId, {
-      title: textFragment('Rec center hours'),
-      budget: textFragment('about a quarter million'),
+    // A submitted version whose cost is not an amount.
+    await writeProposalDocument({
+      proposalId: broken.id,
+      formSchema,
+      values: {
+        title: 'Rec center hours',
+        budget: 'about a quarter million',
+      },
+      versionKind: CollaborationDocumentVersionKind.SUBMITTED,
     });
 
     const page = await listBallotProposals({

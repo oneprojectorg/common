@@ -1,5 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
-import { parseProposalData } from '@op/common';
 import type { VoterEnrolmentRule } from '@op/common/client';
 import {
   TestDecisionsDataManager,
@@ -9,6 +7,7 @@ import {
 import {
   createDecisionBoundary,
   ensureProposalCategoryTerms,
+  writeProposalDocument,
 } from '@op/common/testing/data';
 import { db } from '@op/db/client';
 import { ProcessStatus, ProposalStatus, taxonomyTerms } from '@op/db/schema';
@@ -371,14 +370,10 @@ async function createBallotProposal(
     },
     status: ProposalStatus.SUBMITTED,
   });
-  const { collaborationDocId } = parseProposalData(proposal.proposalData);
-  if (!collaborationDocId) {
-    throw new Error(`Proposal "${seed.title}" has no collaboration document`);
-  }
   // Costs are priced from the live document, so it must carry the budget.
-  mockCollab.setDocFragments(collaborationDocId, {
-    title: seed.title,
-    ...(budget && { budget: JSON.stringify(budget) }),
+  await writeProposalDocument({
+    proposalId: proposal.id,
+    values: { title: seed.title, ...(budget && { budget }) },
   });
 
   return proposal;

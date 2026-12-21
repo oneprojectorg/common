@@ -87,7 +87,13 @@ export {
 export {
   createCollaborationDocument,
   createCollaborationDocumentVersion,
+  deleteCollaborationDocument,
+  getProposalFieldFragments,
   seedSharedCollaborationDocuments,
+  textFragment,
+  writeProposalDocument,
   type CreateCollaborationDocumentOptions,
   type CreateCollaborationDocumentVersionOptions,
+  type ProposalFieldValue,
+  type WriteProposalDocumentOptions,
 } from './collaboration-data';

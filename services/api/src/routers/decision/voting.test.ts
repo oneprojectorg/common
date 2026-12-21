@@ -1,13 +1,9 @@
-import { mockCollab } from '@op/collab/testing';
-import {
-  affirmVoterAttestation,
-  parseProposalData,
-  resolveVoterAddress,
-} from '@op/common';
+import { affirmVoterAttestation, resolveVoterAddress } from '@op/common';
 import type { BudgetData, VoterEnrolmentRule } from '@op/common/client';
 import {
   TestDecisionsDataManager,
   completeDecisionDuring,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
   createDecisionBoundary,
@@ -194,20 +190,19 @@ async function setupVotingInstance(
   );
 
   // Voting prices from the live document, so it must match the snapshot.
-  proposals.forEach((proposal, i) => {
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId?: string;
-    };
-    const prices = opts.proposalPrices?.[i];
-
-    if (collaborationDocId) {
-      mockCollab.setDocFragments(collaborationDocId, {
-        title: `Proposal ${i + 1}`,
-        ...(prices?.budget && { budget: JSON.stringify(prices.budget) }),
-        ...(prices?.cost !== undefined && { cost: String(prices.cost) }),
+  await Promise.all(
+    proposals.map((proposal, i) => {
+      const prices = opts.proposalPrices?.[i];
+      return writeProposalDocument({
+        proposalId: proposal.id,
+        values: {
+          title: `Proposal ${i + 1}`,
+          ...(prices?.budget && { budget: JSON.stringify(prices.budget) }),
+          ...(prices?.cost !== undefined && { cost: String(prices.cost) }),
+        },
       });
-    }
-  });
+    }),
+  );
 
   const targetPhase = opts.votingEnabled === false ? 'submission' : 'voting';
   await db
@@ -817,13 +812,12 @@ describe.concurrent('submitVote knapsack budget', () => {
     });
 
     const proposal = proposals[0]!;
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId?: string;
-    };
-
-    mockCollab.setDocFragments(collaborationDocId!, {
-      title: 'Proposal 1',
-      budget: JSON.stringify({ amount: 900, currency: 'USD' }),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Proposal 1',
+        budget: { amount: 900, currency: 'USD' },
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -899,13 +893,9 @@ async function writeUnderForm({
     .update(proposalsTable)
     .set({ formSchemaId: form.id })
     .where(eq(proposalsTable.id, proposal.id));
-  const { collaborationDocId } = parseProposalData(proposal.proposalData);
-  if (!collaborationDocId) {
-    throw new Error(`Proposal ${proposal.id} has no collaboration document`);
-  }
-  mockCollab.setDocFragments(collaborationDocId, {
-    title: 'Entry',
-    cost: costFragment,
+  await writeProposalDocument({
+    proposalId: proposal.id,
+    values: { title: 'Entry', cost: costFragment },
   });
   return form;
 }

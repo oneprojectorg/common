@@ -1,5 +1,5 @@
-import { encodeFragments } from '@op/collab';
-import { createCollabClient } from '@op/collab/testing';
+import { encodeFragments } from '@op/collab/fragmentCopy';
+import { getFragmentsJson } from '@op/collab/fragments';
 import { describe, expect, it } from 'vitest';
 
 import { assembleProposalData } from './assembleProposalData';
@@ -12,7 +12,7 @@ const template: FormJsonSchema = {
 };
 
 describe('assembleProposalData', () => {
-  it('reads a money value that the server wrote as a fragment, through the server fragment reader', async () => {
+  it('reads a money value that the server wrote as a fragment, from the fragment JSON the store derives', async () => {
     const budget = { amount: 1250.5, currency: 'EUR' };
     const update = encodeFragments({
       copies: [],
@@ -22,12 +22,8 @@ describe('assembleProposalData', () => {
       throw new Error('Expected an update');
     }
 
-    // The mock stores the update as the JSON that TipTap Cloud returns.
-    const client = createCollabClient();
-    await client.createDocument('written-budget-doc', update);
-    const fragments = await client.getDocumentFragments('written-budget-doc', [
-      'budget',
-    ]);
+    // The JSON the store derives into `fragments_json`, which readers get.
+    const fragments = getFragmentsJson(update);
 
     const text = getFragmentTextFromTipTapDoc(fragments.budget);
 

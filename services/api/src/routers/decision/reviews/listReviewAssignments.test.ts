@@ -1,9 +1,4 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
-import {
-  type DecisionSchemaDefinition,
-  type FormJsonSchema,
-  parseProposalData,
-} from '@op/common';
+import { type DecisionSchemaDefinition, type FormJsonSchema } from '@op/common';
 import {
   closeOpenProposalHistory,
   createProposalReview,
@@ -11,6 +6,7 @@ import {
   createRevisionRequest,
   reviseProposal,
   TestReviewsDataManager,
+  writeProposalDocument,
 } from '@op/common/testing';
 import {
   ProposalRelationshipType,
@@ -149,36 +145,6 @@ async function attachCategoryToProposal({
   return term;
 }
 
-function seedMockCollab(collaborationDocId: string) {
-  mockCollab.setDocResponse(collaborationDocId, {
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: 'Community garden proposal content' }],
-      },
-    ],
-  });
-}
-
-/**
- * Seeds the mock collab doc for a created proposal, narrowing `proposalData`
- * instead of asserting its shape.
- */
-function seedProposalCollab(proposal: { proposalData: unknown }) {
-  const data = proposal.proposalData;
-  if (
-    typeof data !== 'object' ||
-    data === null ||
-    !('collaborationDocId' in data) ||
-    typeof data.collaborationDocId !== 'string'
-  ) {
-    throw new Error('proposal has no collaborationDocId');
-  }
-
-  seedMockCollab(data.collaborationDocId);
-}
-
 type QueueCaller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
 
 /** Walks every page; throws if a cursor fails to advance. */
@@ -242,9 +208,6 @@ async function createPaginationFixture(testData: TestReviewsDataManager) {
     .where(eq(proposalReviewAssignments.id, undated.assignment.id));
 
   const created = [newest, tieOne, tieTwo, undated];
-  for (const entry of created) {
-    seedProposalCollab(entry.proposal);
-  }
 
   return {
     context,
@@ -280,10 +243,6 @@ async function createCoverageFixture(testData: TestReviewsDataManager) {
     title: 'Two completed reviews',
   });
 
-  for (const created of [zero, one, two]) {
-    seedProposalCollab(created.proposal);
-  }
-
   const otherA = await testData.createReviewer(context);
   const otherB = await testData.createReviewer(context);
   const instanceId = context.instance.instance.id;
@@ -310,15 +269,14 @@ async function createCoverageFixture(testData: TestReviewsDataManager) {
 }
 
 /** Seeds a fragment per field of both forms, so only the template picks which one is read. */
-function seedFragmentsForBothForms(proposalData: unknown) {
-  const { collaborationDocId } = parseProposalData(proposalData);
-  if (!collaborationDocId) {
-    throw new Error('Proposal has no collaboration document');
-  }
-  mockCollab.setDocFragmentResponses(collaborationDocId, {
-    title: textFragment('Community Garden Expansion'),
-    summary: textFragment('Text from the summary field'),
-    ballotDescription: textFragment('Text from the ballot description'),
+async function seedFragmentsForBothForms(proposalId: string) {
+  await writeProposalDocument({
+    proposalId,
+    values: {
+      title: 'Community Garden Expansion',
+      summary: 'Text from the summary field',
+      ballotDescription: 'Text from the ballot description',
+    },
   });
 }
 
@@ -363,15 +321,11 @@ describe.concurrent('listReviewAssignments pagination', () => {
       title: 'Untouched one',
     });
     const reviewer = first.reviewer;
-    const rest = await Promise.all(
+    await Promise.all(
       ['Untouched two', 'Untouched three', 'Untouched four'].map((title) =>
         testData.createReviewAssignment({ context, reviewer, title }),
       ),
     );
-
-    for (const entry of [first, ...rest]) {
-      seedProposalCollab(entry.proposal);
-    }
 
     const caller = await createAuthenticatedCaller(reviewer.email);
     const input = {
@@ -498,11 +452,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Live Proposal Review',
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
-
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
     );
@@ -543,8 +492,8 @@ describe.concurrent('listReviewAssignments', () => {
       schema: entrySchema,
     });
     await attachFormSchema(onForm.proposal.id, entryForm.id);
-    seedFragmentsForBothForms(onForm.proposal.proposalData);
-    seedFragmentsForBothForms(onInstance.proposal.proposalData);
+    await seedFragmentsForBothForms(onForm.proposal.id);
+    await seedFragmentsForBothForms(onInstance.proposal.id);
 
     const reviewerCaller = await createAuthenticatedCaller(
       onForm.reviewer.email,
@@ -579,7 +528,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Staleness Review',
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
-    seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -637,7 +585,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Draft Staleness Review',
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
-    seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -676,7 +623,6 @@ describe.concurrent('listReviewAssignments', () => {
       status: ProposalReviewAssignmentStatus.COMPLETED,
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
-    seedProposalCollab(created.proposal);
 
     // Pre-anchor-column review: submitted, no anchor, pin still set.
     await createProposalReview({
@@ -739,10 +685,6 @@ describe.concurrent('listReviewAssignments', () => {
     });
     await testData.setReviewFormSchema(context, reviewFormSchema);
 
-    for (const created of [stale, current, pending]) {
-      seedProposalCollab(created.proposal);
-    }
-
     const reviewerCaller = await createAuthenticatedCaller(reviewer.email);
 
     for (const created of [stale, current]) {
@@ -787,7 +729,6 @@ describe.concurrent('listReviewAssignments', () => {
       status: ProposalReviewAssignmentStatus.COMPLETED,
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
-    seedProposalCollab(created.proposal);
 
     await createProposalReview({
       assignmentId: created.assignment.id,
@@ -831,7 +772,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Versionless Proposal Review',
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
-    seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -865,7 +805,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Pinless Anchored Review',
     });
     await testData.setReviewFormSchema(created.context, reviewFormSchema);
-    seedProposalCollab(created.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
@@ -913,15 +852,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Youth Arts Festival',
     });
 
-    const { collaborationDocId: docId1 } = first.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    const { collaborationDocId: docId2 } = second.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(docId1);
-    seedMockCollab(docId2);
-
     const reviewerCaller = await createAuthenticatedCaller(
       first.reviewer.email,
     );
@@ -945,11 +875,6 @@ describe.concurrent('listReviewAssignments', () => {
       context: await createReviewPhaseContext(testData),
       title: 'Community Garden Expansion',
     });
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     await Promise.all([
       testData.setReviewFormSchema(created.context, reviewFormSchema),
@@ -1005,11 +930,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Needs Revision',
       status: ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
     });
-
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const revisionRequest = await createRevisionRequest({
       assignmentId: created.assignment.id,
@@ -1080,13 +1000,6 @@ describe.concurrent('listReviewAssignments', () => {
       status: ProposalReviewAssignmentStatus.IN_PROGRESS,
     });
 
-    for (const created of [pending, inProgress]) {
-      const { collaborationDocId } = created.proposal.proposalData as {
-        collaborationDocId: string;
-      };
-      seedMockCollab(collaborationDocId);
-    }
-
     const reviewerCaller = await createAuthenticatedCaller(reviewer.email);
     const result = await reviewerCaller.decision.listReviewAssignments({
       processInstanceId: context.instance.instance.id,
@@ -1121,11 +1034,6 @@ describe.concurrent('listReviewAssignments', () => {
       reviewerProfileId: feasibility.reviewer.profileId,
       phaseId: COMMUNITY_PHASE,
     });
-
-    const { collaborationDocId } = feasibility.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
 
     const reviewerCaller = await createAuthenticatedCaller(
       feasibility.reviewer.email,
@@ -1168,13 +1076,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Two completed reviews last phase',
       phaseId: COMMUNITY_PHASE,
     });
-
-    for (const created of [coveredNow, coveredBefore]) {
-      const { collaborationDocId } = created.proposal.proposalData as {
-        collaborationDocId: string;
-      };
-      seedMockCollab(collaborationDocId);
-    }
 
     const otherA = await testData.createReviewer(context);
     const otherB = await testData.createReviewer(context);
@@ -1229,18 +1130,11 @@ describe.concurrent('listReviewAssignments', () => {
       reviewer: inDistrictOne.reviewer,
       title: 'District 2 proposal',
     });
-    const uncategorized = await testData.createReviewAssignment({
+    await testData.createReviewAssignment({
       context: inDistrictOne.context,
       reviewer: inDistrictOne.reviewer,
       title: 'Uncategorized proposal',
     });
-
-    for (const created of [inDistrictOne, inDistrictTwo, uncategorized]) {
-      const { collaborationDocId } = created.proposal.proposalData as {
-        collaborationDocId: string;
-      };
-      seedMockCollab(collaborationDocId);
-    }
 
     const [termOne, termTwo] = await Promise.all([
       attachCategoryToProposal({
@@ -1297,11 +1191,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Uncategorized proposal',
     });
 
-    const { collaborationDocId } = created.proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    seedMockCollab(collaborationDocId);
-
     const reviewerCaller = await createAuthenticatedCaller(
       created.reviewer.email,
     );
@@ -1325,15 +1214,11 @@ describe.concurrent('listReviewAssignments', () => {
     });
     const context = target.context;
     const reviewer = target.reviewer;
-    const other = await testData.createReviewAssignment({
+    await testData.createReviewAssignment({
       context,
       reviewer,
       title: 'Another proposal',
     });
-
-    for (const created of [target, other]) {
-      seedProposalCollab(created.proposal);
-    }
 
     // A second reviewer on the same proposal — their assignment must stay out.
     const otherReviewer = await testData.createReviewer(context);
@@ -1370,8 +1255,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Reviewed in the earlier phase',
       phaseId: FEASIBILITY_PHASE,
     });
-
-    seedProposalCollab(feasibility.proposal);
 
     const reviewerCaller = await createAuthenticatedCaller(
       feasibility.reviewer.email,
@@ -1414,10 +1297,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Assigned in the same batch',
       assignedAt,
     });
-
-    for (const created of [first, second]) {
-      seedProposalCollab(created.proposal);
-    }
 
     const reviewerCaller = await createAuthenticatedCaller(
       first.reviewer.email,
@@ -1464,8 +1343,6 @@ describe.concurrent('listReviewAssignments', () => {
       reviewer,
       title: 'Someone else’s assignment',
     });
-
-    seedProposalCollab(created.proposal);
 
     // The context's default user is an instance admin, not the assignee.
     const adminCaller = await createAuthenticatedCaller(
@@ -1534,10 +1411,6 @@ describe.concurrent('listReviewAssignments', () => {
       title: 'Surviving Proposal',
     });
     const instanceId = context.instance.instance.id;
-
-    for (const created of [merged, survivor]) {
-      seedProposalCollab(created.proposal);
-    }
 
     const reviewerCaller = await createAuthenticatedCaller(
       merged.reviewer.email,

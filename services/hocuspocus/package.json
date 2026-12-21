@@ -4,6 +4,10 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/createCollaborationServer.ts"
+  },
   "main": "./src/index.ts",
   "scripts": {
     "dev": "tsx watch ./src/index.ts",

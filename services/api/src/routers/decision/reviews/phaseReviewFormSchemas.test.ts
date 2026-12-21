@@ -1,4 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
 import { type DecisionSchemaDefinition, type FormJsonSchema } from '@op/common';
 import { OVERALL_RECOMMENDATION_KEY } from '@op/common/client';
 import {
@@ -117,22 +116,6 @@ async function createAuthenticatedCaller(email: string) {
   return createCaller(await createTestContextWithSession(session));
 }
 
-/** getReviewAssignment resolves the proposal's collab doc — stub its content. */
-function seedMockCollab(proposal: { proposalData: unknown }) {
-  const { collaborationDocId } = proposal.proposalData as {
-    collaborationDocId: string;
-  };
-  mockCollab.setDocResponse(collaborationDocId, {
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: 'Phase rubric proposal content' }],
-      },
-    ],
-  });
-}
-
 /**
  * Instance on the community phase: every phase has the instance rubric,
  * except the feasibility phase, which has its own.
@@ -202,7 +185,6 @@ describe.concurrent('per-phase rubric templates', () => {
       context.instance.instance.id,
       FEASIBILITY_PHASE,
     );
-    seedMockCollab(scenario.proposal);
     const reviewerCaller = await createAuthenticatedCaller(
       scenario.reviewer.email,
     );
@@ -295,7 +277,6 @@ describe.concurrent('per-phase rubric templates', () => {
       reviewerProfileId: communityReviewer.profileId,
       phaseId: COMMUNITY_PHASE,
     });
-    seedMockCollab(feasibilityScenario.proposal);
 
     const feasibilityCaller = await createAuthenticatedCaller(
       feasibilityScenario.reviewer.email,
@@ -598,7 +579,6 @@ describe.concurrent('per-phase rubric templates', () => {
       title: 'Rubric stored only in data',
       phaseId: FEASIBILITY_PHASE,
     });
-    seedMockCollab(scenario.proposal);
     const reviewerCaller = await createAuthenticatedCaller(
       scenario.reviewer.email,
     );

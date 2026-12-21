@@ -1,4 +1,3 @@
-import { mockCollab } from '@op/collab/testing';
 import { getInstancePhases, parseProposalData } from '@op/common';
 import {
   TestDecisionsDataManager,
@@ -7,6 +6,7 @@ import {
   createDevelopProposalsMember,
   createRevisionRequest,
   syncPhaseRows,
+  writeProposalDocument,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -915,11 +915,12 @@ describe.concurrent('updateProposal validation', () => {
       status: ProposalStatus.SUBMITTED,
     });
 
-    const collaborationDocId = `proposal-${proposal.id}`;
-
     // Seed title but omit the required summary field
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Draft',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Draft',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -1084,10 +1085,11 @@ describe.concurrent('updateProposal checkpointVersion', () => {
       status: ProposalStatus.SUBMITTED,
     });
 
-    const collaborationDocId = `proposal-${proposal.id}`;
-
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Test Proposal',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Test Proposal',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -1129,10 +1131,11 @@ describe.concurrent('updateProposal checkpointVersion', () => {
       status: ProposalStatus.SUBMITTED,
     });
 
-    const collaborationDocId = `proposal-${proposal.id}`;
-
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Test Proposal',
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Test Proposal',
+      },
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);

@@ -1,13 +1,19 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
 import { SEARCH_MAX_LENGTH, RejectionReason } from '@op/common/client';
 import {
   TestDecisionsDataManager,
+  deleteCollaborationDocument,
   schemaWithPipeline,
   schemaWithThreePhases,
   schemaWithoutPipeline,
+  writeProposalDocument,
 } from '@op/common/testing';
+import {
+  type FakeTipTapCloud,
+  installFakeTipTapCloud,
+} from '@op/common/testing/mocks/tiptapCloud';
 import { db } from '@op/db/client';
 import {
+  CollaborationDocumentVersionKind,
   ProcessStatus,
   ProposalStatus,
   Visibility,
@@ -23,7 +29,7 @@ import {
 import { ROLES } from '@op/db/seedData/accessControl';
 import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import { transformFormDataToProcessSchema as cowopSchema } from '../../../../../../apps/app/src/components/Profile/CreateDecisionProcessModal/schemas/cowop';
@@ -50,6 +56,16 @@ async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
   return createCaller(await createTestContextWithSession(session));
 }
+
+// A document without a row is on TipTap Cloud: the fake behind `fetch`
+// answers for it, since tests cannot reach the real service.
+let tipTapCloud: FakeTipTapCloud;
+beforeAll(() => {
+  tipTapCloud = installFakeTipTapCloud();
+});
+afterAll(() => {
+  tipTapCloud.restore();
+});
 
 describe.concurrent('listProposals', () => {
   it('should return proposals for a process instance', async ({
@@ -921,7 +937,7 @@ describe.concurrent('listProposals', () => {
     expect(foundProposal?.documentContent).toBeUndefined();
   });
 
-  it('should return previewText from TipTap content when collaborationDocId exists', async ({
+  it('should return previewText from the collaboration document when collaborationDocId exists', async ({
     task,
     onTestFinished,
   }) => {
@@ -943,22 +959,11 @@ describe.concurrent('listProposals', () => {
       },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-
-    const mockTipTapContent = {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Hello from TipTap' }],
-        },
-      ],
-    };
-
-    // Configure mock to return TipTap content for the generated docId
-    mockCollab.setDocResponse(collaborationDocId, mockTipTapContent);
+    // No template: the body is the legacy `default` fragment.
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'Hello from TipTap' },
+    });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -984,8 +989,6 @@ describe.concurrent('listProposals', () => {
 
     const instance = setup.instance;
 
-    // Mock returns 404 by default for unknown docIds (no explicit setup needed)
-
     const [proposal, caller] = await Promise.all([
       testData.createProposal({
         userEmail: setup.userEmail,
@@ -996,6 +999,12 @@ describe.concurrent('listProposals', () => {
       }),
       createAuthenticatedCaller(setup.userEmail),
     ]);
+    // A TipTap Cloud document (no row) that TipTap Cloud does not have: the
+    // fake answers 404.
+    const { collaborationDocId } = proposal.proposalData as {
+      collaborationDocId: string;
+    };
+    await deleteCollaborationDocument({ name: collaborationDocId });
 
     // A single unavailable document must not break the whole list: the list
     // still resolves and the affected proposal's previewText is undefined.
@@ -1008,7 +1017,7 @@ describe.concurrent('listProposals', () => {
     expect(foundProposal?.previewText).toBeUndefined();
   });
 
-  it('should fetch multiple TipTap documents in parallel', async ({
+  it('should read multiple collaboration documents in one call', async ({
     task,
     onTestFinished,
   }) => {
@@ -1035,28 +1044,16 @@ describe.concurrent('listProposals', () => {
       }),
     ]);
 
-    const { collaborationDocId: docId1 } = proposal1.proposalData as {
-      collaborationDocId: string;
-    };
-    const { collaborationDocId: docId2 } = proposal2.proposalData as {
-      collaborationDocId: string;
-    };
-
-    const mockContent1 = {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Doc 1' }] },
-      ],
-    };
-    const mockContent2 = {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Doc 2' }] },
-      ],
-    };
-
-    mockCollab.setDocResponse(docId1, mockContent1);
-    mockCollab.setDocResponse(docId2, mockContent2);
+    await Promise.all([
+      writeProposalDocument({
+        proposalId: proposal1.id,
+        values: { default: 'Doc 1' },
+      }),
+      writeProposalDocument({
+        proposalId: proposal2.id,
+        values: { default: 'Doc 2' },
+      }),
+    ]);
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -1103,22 +1100,11 @@ describe.concurrent('listProposals', () => {
       }),
     ]);
 
-    const { collaborationDocId: collabDocId } = collabProposal.proposalData as {
-      collaborationDocId: string;
-    };
-    const { collaborationDocId: emptyDocId } = emptyProposal.proposalData as {
-      collaborationDocId: string;
-    };
-
-    const mockTipTapContent = {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'TipTap' }] },
-      ],
-    };
-
-    mockCollab.setDocResponse(collabDocId, mockTipTapContent);
-    mockCollab.setDocResponse(emptyDocId, { type: 'doc', content: [] });
+    // The empty proposal keeps the empty document it was created with.
+    await writeProposalDocument({
+      proposalId: collabProposal.id,
+      values: { default: 'TipTap' },
+    });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -1301,17 +1287,10 @@ describe.concurrent('listProposals', () => {
       })
       .where(eq(proposals.id, legacyProposal.id));
 
-    // Set up TipTap mock for the new-schema proposal
-    const { collaborationDocId } = newSchemaProposal.proposalData as {
-      collaborationDocId: string;
-    };
-    const mockContent = {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'TipTap' }] },
-      ],
-    };
-    mockCollab.setDocResponse(collaborationDocId, mockContent);
+    await writeProposalDocument({
+      proposalId: newSchemaProposal.id,
+      values: { default: 'TipTap' },
+    });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
     const result = await caller.decision.listProposals({
@@ -1765,53 +1744,31 @@ describe.concurrent('listProposals', () => {
       proposalData: { title: 'Stale Title' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-
-    // Latest (live) fragments — should NOT be served for submitted proposals
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment('Latest Title'),
-      budget: textFragment('{"amount":999,"currency":"USD"}'),
-      category: textFragment('Latest Category'),
-      summary: {
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'text', text: 'Latest summary' }],
-          },
-        ],
-      },
-    });
-
     // Pinned version fragments — should be served for submitted proposals
-    const versionId = randomUUID();
-    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, versionId, {
-      title: textFragment('Pinned Title'),
-      budget: textFragment('{"amount":500,"currency":"EUR"}'),
-      category: textFragment('Pinned Category'),
-      summary: {
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'text', text: 'Pinned summary' }],
-          },
-        ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Pinned Title',
+        budget: { amount: 500, currency: 'EUR' },
+        category: 'Pinned Category',
+        summary: 'Pinned summary',
+      },
+      versionKind: CollaborationDocumentVersionKind.SUBMITTED,
+    });
+    // Latest (live) fragments — should NOT be served for submitted proposals
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Latest Title',
+        budget: { amount: 999, currency: 'USD' },
+        category: 'Latest Category',
+        summary: 'Latest summary',
       },
     });
 
-    // Mark proposal as submitted with pinned version
     await db
       .update(proposals)
-      .set({
-        status: ProposalStatus.SUBMITTED,
-        proposalData: {
-          ...(proposal.proposalData as Record<string, unknown>),
-          collaborationDocVersionId: versionId,
-        },
-      })
+      .set({ status: ProposalStatus.SUBMITTED })
       .where(eq(proposals.id, proposal.id));
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -2809,13 +2766,11 @@ describe.concurrent('listProposals: form schema rows', () => {
         userEmail: setup.userEmail,
         processInstanceId,
         proposalData: { title: 'On the row' },
-        seedCollabDoc: true,
       }),
       testData.createProposal({
         userEmail: setup.userEmail,
         processInstanceId,
         proposalData: { title: 'On the instance template' },
-        seedCollabDoc: true,
       }),
     ]);
     await attachFormSchema(onRow.id, row.id);

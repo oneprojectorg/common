@@ -14,8 +14,10 @@ import {
   setUserLocale,
   submitVote,
 } from '@op/common';
-import { TestTranslationDataManager } from '@op/common/testing';
-import { mockCollab } from '@op/common/testing/mocks/collab';
+import {
+  TestTranslationDataManager,
+  writeProposalDocument,
+} from '@op/common/testing';
 import { mockTranslateText } from '@op/common/testing/mocks/deepl';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { SMS_KEYWORDS } from '@op/core/sms';
@@ -3652,17 +3654,13 @@ describe('handleSMSCommand translating member content', () => {
     const ids = await proposalIdsByTitle(instanceId);
     const proposalId = ids.get('Crosswalk lighting');
     const description = 'A lit crosswalk for the school.';
-    const [row] = await db
-      .select({ proposalData: proposals.proposalData })
-      .from(proposals)
-      .where(eq(proposals.id, proposalId!));
-    const { collaborationDocId } = row!.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Crosswalk lighting',
-      budget: JSON.stringify({ amount: 85_000, currency: 'USD' }),
-      summary: description,
+    await writeProposalDocument({
+      proposalId: proposalId!,
+      values: {
+        title: 'Crosswalk lighting',
+        budget: JSON.stringify({ amount: 85_000, currency: 'USD' }),
+        summary: description,
+      },
     });
     const manager = new TestTranslationDataManager(onTestFinished);
     await manager.seedTranslation({

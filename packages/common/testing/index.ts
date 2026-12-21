@@ -126,3 +126,14 @@ export {
   type EnsuredCategoryTerm,
   type ReviewSettings,
 } from './data/review-data';
+
+export {
+  createCollaborationDocument,
+  createCollaborationDocumentVersion,
+  deleteCollaborationDocument,
+  getProposalFieldFragments,
+  textFragment,
+  writeProposalDocument,
+  type ProposalFieldValue,
+  type WriteProposalDocumentOptions,
+} from './data/collaboration-data';

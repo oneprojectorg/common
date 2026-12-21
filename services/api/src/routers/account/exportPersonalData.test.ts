@@ -1,8 +1,17 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
-import { collectPersonalData, parseProposalData } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import { collectPersonalData } from '@op/common';
+import {
+  TestDecisionsDataManager,
+  deleteCollaborationDocument,
+  textFragment,
+  writeProposalDocument,
+} from '@op/common/testing';
+import {
+  type FakeTipTapCloud,
+  installFakeTipTapCloud,
+} from '@op/common/testing/mocks/tiptapCloud';
 import { db, eq } from '@op/db/client';
 import {
+  CollaborationDocumentVersionKind,
   attachments,
   customFormSubmissions,
   customForms,
@@ -14,7 +23,7 @@ import {
   users,
 } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -62,6 +71,16 @@ describeAccessTierGating('account.exportPersonalData', {
       await expectPassesAccessTierGate(caller.account.exportPersonalData());
     },
   ),
+});
+
+// A document without a row is on TipTap Cloud: the fake behind `fetch`
+// answers for it, since tests cannot reach the real service.
+let tipTapCloud: FakeTipTapCloud;
+beforeAll(() => {
+  tipTapCloud = installFakeTipTapCloud();
+});
+afterAll(() => {
+  tipTapCloud.restore();
 });
 
 describe.concurrent('collectPersonalData', () => {
@@ -308,37 +327,26 @@ describe.concurrent('collectPersonalData', () => {
       proposalData: { title: 'Stale Title' },
     });
 
-    const proposalData = parseProposalData(proposal.proposalData);
-    const { collaborationDocId } = proposalData;
+    const summary = textFragment('Pinned body');
 
-    if (!collaborationDocId) {
-      throw new Error('Test setup: proposal has no collaboration document');
-    }
-
-    const summary = {
-      type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'Pinned body' }] },
-      ],
-    };
-
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment('Live Title'),
-      summary: textFragment('Live body'),
+    // The submit pins this version; the author edits the live document after.
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Pinned Title',
+        budget: { amount: 500, currency: 'EUR' },
+        summary,
+      },
+      versionKind: CollaborationDocumentVersionKind.SUBMITTED,
     });
-    const versionId = randomUUID();
-    mockCollab.setVersionedDocFragmentResponses(collaborationDocId, versionId, {
-      title: textFragment('Pinned Title'),
-      budget: textFragment('{"amount":500,"currency":"EUR"}'),
-      summary,
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { title: 'Live Title', summary: 'Live body' },
     });
 
     await db
       .update(proposals)
-      .set({
-        status: ProposalStatus.SUBMITTED,
-        proposalData: { ...proposalData, collaborationDocVersionId: versionId },
-      })
+      .set({ status: ProposalStatus.SUBMITTED })
       .where(eq(proposals.id, proposal.id));
 
     const file = await collectPersonalData({ authUserId: subject.authUserId });
@@ -374,11 +382,15 @@ describe.concurrent('collectPersonalData', () => {
       setup.instance.profileId,
     );
 
-    // No mocked response: the collab server answers 404.
-    await testData.createProposal({
+    // A TipTap Cloud document (no row) that TipTap Cloud does not have: it
+    // answers 404.
+    const proposal = await testData.createProposal({
       userEmail: subject.email,
       processInstanceId: setup.instance.instance.id,
       proposalData: { title: 'Missing Doc' },
+    });
+    await deleteCollaborationDocument({
+      name: `proposal-${proposal.id}`,
     });
 
     const file = await collectPersonalData({ authUserId: subject.authUserId });

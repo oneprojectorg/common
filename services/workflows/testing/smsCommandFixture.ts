@@ -16,12 +16,12 @@ import {
   grantDecisionProfileAccess,
   makeDecisionPublic,
   readProfileIdForAuthUser,
+  writeProposalDocument,
 } from '@op/common/testing/data';
 import {
   TestPhoneAuthDataManager,
   advanceInstancePhase,
 } from '@op/common/testing/helpers';
-import { mockCollab } from '@op/common/testing/mocks/collab';
 import { db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
@@ -219,15 +219,19 @@ export class SmsCommandFixture {
       };
       if (collaborationDocId) {
         this.documentNames.push(collaborationDocId);
-        mockCollab.setDocFragments(collaborationDocId, {
-          title,
-          ...(budget === undefined
-            ? {}
-            : typeof budget === 'string'
-              ? { budget }
+        await writeProposalDocument({
+          proposalId: proposal.id,
+          values: {
+            title,
+            ...(budget === undefined
+              ? {}
               : {
-                  budget: JSON.stringify({ amount: budget, currency: 'USD' }),
+                  budget:
+                    typeof budget === 'string'
+                      ? budget
+                      : { amount: budget, currency: 'USD' },
                 }),
+          },
         });
       }
     }

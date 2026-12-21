@@ -5,19 +5,22 @@ import {
   collaborationDocuments,
 } from '@op/db/schema';
 
-import type { TipTapDocument, TipTapFragmentResponse } from './client';
 import { CollabDocumentNotFoundError } from './collabDocumentNotFoundError';
-import { getFragmentsJson } from './fragmentsJson';
+import {
+  type CollabDocument,
+  type CollabFragments,
+  getFragmentsJson,
+} from './fragmentsJson';
 
 /** Requested fragments of one saved version and the document it belongs to. */
 export type DocumentVersionFragments = {
   documentName: string;
-  fragments: TipTapFragmentResponse;
+  fragments: CollabFragments;
 };
 
 /** The documents with a row, and the names without one. */
 export type DocumentsFragments = {
-  documents: Map<string, TipTapFragmentResponse>;
+  documents: Map<string, CollabFragments>;
   tipTapDocumentNames: string[];
 };
 
@@ -25,7 +28,7 @@ export type DocumentsFragments = {
 export type CreatedDocumentVersion = {
   id: string;
   number: number;
-  fragments: TipTapFragmentResponse;
+  fragments: CollabFragments;
 };
 
 export type CollabClient = ReturnType<typeof createCollabClient>;
@@ -61,7 +64,7 @@ export function createCollabClient() {
     getDocumentFragments: async (
       docName: string,
       fragmentNames: string[],
-    ): Promise<TipTapFragmentResponse> => {
+    ): Promise<CollabFragments> => {
       const row = await db.query.collaborationDocuments.findFirst({
         where: { name: docName },
         columns: { fragmentsJson: true },
@@ -292,7 +295,7 @@ function pickFragments({
   docName: string;
   fragmentsJson: unknown;
   fragmentNames: string[];
-}): TipTapFragmentResponse {
+}): CollabFragments {
   if (!isRecord(fragmentsJson)) {
     throw new Error(
       `Collaboration document ${docName} has fragments_json that is not an object`,
@@ -304,7 +307,7 @@ function pickFragments({
         return [fragmentName, { type: 'doc', content: [] }];
       }
       const fragment = fragmentsJson[fragmentName];
-      if (!isTipTapDocument(fragment)) {
+      if (!isCollabDocument(fragment)) {
         throw new Error(
           `Collaboration document ${docName} has an invalid fragment: ${fragmentName}`,
         );
@@ -314,7 +317,7 @@ function pickFragments({
   );
 }
 
-function isTipTapDocument(value: unknown): value is TipTapDocument {
+function isCollabDocument(value: unknown): value is CollabDocument {
   return (
     isRecord(value) &&
     typeof value.type === 'string' &&

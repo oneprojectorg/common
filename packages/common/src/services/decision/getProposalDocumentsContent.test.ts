@@ -1,11 +1,23 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
+import {
+  createCollaborationDocument,
+  deleteCollaborationDocument,
+  getProposalFieldFragments,
+  textFragment,
+} from '@op/common/testing';
+import {
+  type FakeTipTapCloud,
+  installFakeTipTapCloud,
+} from '@op/common/testing/mocks/tiptapCloud';
 import { logger } from '@op/logging';
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@op/logging', () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-}));
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest';
 
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import type { FormJsonSchema } from './types';
@@ -25,22 +37,24 @@ const budgetOnly: FormJsonSchema = {
   },
 };
 
-const newDocId = () => `doc-${randomUUID()}`;
+// A document without a row is on TipTap Cloud; the fake answers 404 for one it
+// does not hold, as TipTap does.
+let tipTapCloud: FakeTipTapCloud;
+beforeAll(() => {
+  tipTapCloud = installFakeTipTapCloud();
+});
+afterAll(() => {
+  tipTapCloud.restore();
+});
 
 describe('getProposalDocumentsContent', () => {
-  beforeEach(() => {
-    vi.mocked(logger.error).mockClear();
-  });
-
   it('gives each proposal exactly the fragments of its own template', async () => {
-    const firstDocId = newDocId();
-    const secondDocId = newDocId();
-    mockCollab.setDocFragments(firstDocId, {
+    const firstDocId = await createDocument({
       title: 'First',
       summary: 'First body',
       budget: 'not in the template',
     });
-    mockCollab.setDocFragments(secondDocId, { budget: '300' });
+    const secondDocId = await createDocument({ budget: '300' });
 
     const documents = await getProposalDocumentsContent([
       {
@@ -69,8 +83,7 @@ describe('getProposalDocumentsContent', () => {
   });
 
   it('reads the default fragment of a proposal without a template', async () => {
-    const docId = newDocId();
-    mockCollab.setDocFragments(docId, { default: 'Legacy body' });
+    const docId = await createDocument({ default: 'Legacy body' });
 
     const documents = await getProposalDocumentsContent([
       { id: 'legacy', proposalData: { collaborationDocId: docId } },
@@ -93,11 +106,10 @@ describe('getProposalDocumentsContent', () => {
     });
   });
 
-  it('omits a proposal whose document is missing and logs the misses once', async () => {
-    const presentDocId = newDocId();
-    mockCollab.setDocFragments(presentDocId, { title: 'Present' });
-    const firstMissingDocId = newDocId();
-    const secondMissingDocId = newDocId();
+  it('omits a proposal whose saved version is missing and logs the misses once', async () => {
+    const presentDocId = await createDocument({ title: 'Present' });
+    const firstMissingDocId = await createDocument({ title: 'Unversioned' });
+    const secondMissingDocId = await createDocument({ title: 'Unversioned' });
 
     const documents = await getProposalDocumentsContent([
       {
@@ -109,11 +121,13 @@ describe('getProposalDocumentsContent', () => {
         id: 'missing-1',
         proposalData: { collaborationDocId: firstMissingDocId },
         formSchema: titleAndSummary,
+        collaborationDocVersionId: randomUUID(),
       },
       {
         id: 'missing-2',
         proposalData: { collaborationDocId: secondMissingDocId },
         formSchema: titleAndSummary,
+        collaborationDocVersionId: randomUUID(),
       },
     ]);
 
@@ -127,13 +141,16 @@ describe('getProposalDocumentsContent', () => {
     );
   });
 
-  it('marks a proposal whose document is missing as unavailable when asked', async () => {
+  it('marks a proposal whose saved version is missing as unavailable when asked', async () => {
+    const docId = await createDocument({ title: 'Unversioned' });
+
     const documents = await getProposalDocumentsContent(
       [
         {
           id: 'missing',
-          proposalData: { collaborationDocId: newDocId() },
+          proposalData: { collaborationDocId: docId },
           formSchema: titleAndSummary,
+          collaborationDocVersionId: randomUUID(),
         },
       ],
       { onFetchError: 'unavailable' },
@@ -142,9 +159,29 @@ describe('getProposalDocumentsContent', () => {
     expect(documents.get('missing')).toEqual({ type: 'unavailable' });
   });
 
+  it('omits a document with no row that TipTap Cloud does not hold, or marks it unavailable when asked', async () => {
+    const docId = `proposal-${randomUUID()}`;
+    const request = {
+      id: 'tiptap-missing',
+      proposalData: { collaborationDocId: docId },
+      formSchema: titleAndSummary,
+    };
+
+    const omitted = await getProposalDocumentsContent([request]);
+    const marked = await getProposalDocumentsContent([request], {
+      onFetchError: 'unavailable',
+    });
+
+    expect(omitted.has('tiptap-missing')).toBe(false);
+    expect(marked.get('tiptap-missing')).toEqual({ type: 'unavailable' });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to fetch TipTap document',
+      expect.objectContaining({ collaborationDocId: docId }),
+    );
+  });
+
   it('does not log when every document is present', async () => {
-    const docId = newDocId();
-    mockCollab.setDocFragments(docId, { title: 'Present' });
+    const docId = await createDocument({ title: 'Present' });
 
     await getProposalDocumentsContent([
       {
@@ -157,3 +194,12 @@ describe('getProposalDocumentsContent', () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 });
+
+/** A document row with these fields, deleted when the test ends. */
+async function createDocument(values: Record<string, string>) {
+  const { name } = await createCollaborationDocument({
+    fragments: getProposalFieldFragments({ values }),
+  });
+  onTestFinished(() => deleteCollaborationDocument({ name }));
+  return name;
+}

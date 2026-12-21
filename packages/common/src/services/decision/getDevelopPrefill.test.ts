@@ -1,12 +1,16 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
 import {
   TEST_PERMISSION_BITS,
   TestDecisionsDataManager,
   createProposalReview,
   createReviewAssignment,
+  deleteCollaborationDocument,
   grantInstanceRole,
   syncPhaseRows,
 } from '@op/common/testing';
+import {
+  type FakeTipTapCloud,
+  installFakeTipTapCloud,
+} from '@op/common/testing/mocks/tiptapCloud';
 import { db } from '@op/db/client';
 import {
   ProposalReviewState,
@@ -17,7 +21,7 @@ import {
   proposals as proposalsTable,
 } from '@op/db/schema';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DEFAULT_MONEY_CURRENCY } from '../../money';
 import type { SchemaMapping } from '../../schemaMapping';
@@ -28,6 +32,15 @@ import {
 } from './getDevelopPrefill';
 import { parseProposalData } from './proposalDataSchema';
 import type { DecisionSchemaDefinition } from './schemas/types';
+
+// A document without a row is read from TipTap Cloud: the fake behind `fetch`.
+let tipTap: FakeTipTapCloud;
+beforeAll(() => {
+  tipTap = installFakeTipTapCloud();
+});
+afterAll(() => {
+  tipTap.restore();
+});
 
 const SUBMISSION = 'submission';
 const FEASIBILITY = 'feasibility';
@@ -292,16 +305,12 @@ const seedDevelopDecision = async (
       processInstanceId,
       proposalData: { title },
       status: ProposalStatus.SUBMITTED,
-    });
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error(`Proposal ${proposal.id} has no collaboration document`);
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment(title),
-      summary: textFragment(`Summary of ${title}`),
-      location: textFragment(JSON.stringify({ lat: 39.96, lng: -83 })),
-      [GENERATED_KEY]: textFragment('Generated answer'),
+      documentValues: {
+        title,
+        summary: `Summary of ${title}`,
+        location: JSON.stringify({ lat: 39.96, lng: -83 }),
+        [GENERATED_KEY]: 'Generated answer',
+      },
     });
     return proposal;
   };
@@ -735,7 +744,6 @@ describe.concurrent('getDevelopPrefill', () => {
       await seedDevelopDecision(testData);
     const [available, unavailable] = await Promise.all([
       createSubmittedProposal({ title: 'Splash pad' }),
-      // No fragments are seeded, so the document fetch fails.
       testData.createProposal({
         userEmail: setup.userEmail,
         processInstanceId: instanceId,
@@ -743,6 +751,13 @@ describe.concurrent('getDevelopPrefill', () => {
         status: ProposalStatus.SUBMITTED,
       }),
     ]);
+    // A TipTap Cloud document (no row) that TipTap does not have: the fake
+    // answers 404, so the document fetch fails.
+    const { collaborationDocId } = parseProposalData(unavailable.proposalData);
+    if (!collaborationDocId) {
+      throw new Error('Expected the proposal to have a document');
+    }
+    await deleteCollaborationDocument({ name: collaborationDocId });
 
     const result = await getDevelopPrefill({
       instanceId,
@@ -759,6 +774,9 @@ describe.concurrent('getDevelopPrefill', () => {
       title: 'Splash pad',
       description: 'Summary of Splash pad',
     });
+    expect(
+      tipTap.requests.some((request) => request.includes(collaborationDocId)),
+    ).toBe(true);
   });
 
   it('given a hidden proposal, when a caller with only Develop Proposals builds the prefill from it, then it is refused as not found while the instance admin still gets the data', async ({

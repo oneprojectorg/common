@@ -1,6 +1,7 @@
-import { mockCollab } from '@op/collab/testing';
-import { parseProposalData } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  writeProposalDocument,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   ProcessStatus,
@@ -235,17 +236,16 @@ describe.concurrent('createExternalBallotBatch', () => {
     if (!edited) {
       throw new Error('The decision has no proposal to edit');
     }
-    const { collaborationDocId } = parseProposalData(edited.proposalData);
-    if (!collaborationDocId) {
-      throw new Error('The proposal has no collaboration document');
-    }
     await db
       .update(profiles)
       .set({ name: 'Crosswalk lighting, phase two' })
       .where(eq(profiles.id, edited.profileId));
-    mockCollab.setDocFragments(collaborationDocId, {
-      title: 'Crosswalk lighting, phase two',
-      budget: JSON.stringify({ amount: 99_000, currency: 'USD' }),
+    await writeProposalDocument({
+      proposalId: edited.id,
+      values: {
+        title: 'Crosswalk lighting, phase two',
+        budget: { amount: 99_000, currency: 'USD' },
+      },
     });
 
     const [stored] = await readBatches(instanceId);

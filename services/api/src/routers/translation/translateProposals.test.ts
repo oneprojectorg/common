@@ -1,8 +1,7 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
-import { parseProposalData } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestTranslationDataManager,
+  writeProposalDocument,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -118,17 +117,9 @@ describe('translation.translateProposals', () => {
       proposalData: { title: 'Public Batch Proposal' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Public preview body' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'Public preview body' },
     });
 
     // Open the decision to visitors: GLOBAL_USER_PUBLIC gets the Public role
@@ -300,35 +291,15 @@ describe('translation.translateProposals', () => {
       proposalData: { title: 'Water Purification Project' },
     });
 
-    // Set up mock TipTap documents for both proposals
-    const { collaborationDocId: docId1 } = proposal1.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(docId1, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [
-            { type: 'text', text: 'Installing solar panels in rural areas' },
-          ],
-        },
-      ],
+    // No template: the body is the legacy `default` fragment.
+    await writeProposalDocument({
+      proposalId: proposal1.id,
+      values: { default: 'Installing solar panels in rural areas' },
     });
 
-    const { collaborationDocId: docId2 } = proposal2.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(docId2, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [
-            { type: 'text', text: 'Clean water for remote communities' },
-          ],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal2.id,
+      values: { default: 'Clean water for remote communities' },
     });
 
     // Clean up translations for both proposals
@@ -404,13 +375,12 @@ describe('translation.translateProposals', () => {
       proposalData: { title: 'Community Garden' },
     });
 
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error('Proposal has no collaboration document');
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment('Community Garden'),
-      summary: textFragment('Fresh food and a meeting place for neighbours'),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Community Garden',
+        summary: 'Fresh food and a meeting place for neighbours',
+      },
     });
 
     onTestFinished(async () => {
@@ -467,14 +437,13 @@ describe('translation.translateProposals', () => {
     await attachFormSchema(entry.id, entryForm.id);
 
     for (const proposal of [idea, entry]) {
-      const { collaborationDocId } = parseProposalData(proposal.proposalData);
-      if (!collaborationDocId) {
-        throw new Error('Proposal has no collaboration document');
-      }
-      mockCollab.setDocFragmentResponses(collaborationDocId, {
-        title: textFragment('Shared title'),
-        summary: textFragment('Text from the summary field'),
-        ballotDescription: textFragment('Text from the ballot description'),
+      await writeProposalDocument({
+        proposalId: proposal.id,
+        values: {
+          title: 'Shared title',
+          summary: 'Text from the summary field',
+          ballotDescription: 'Text from the ballot description',
+        },
       });
     }
 
@@ -530,13 +499,12 @@ describe('translation.translateProposals', () => {
       proposalData: { title: 'Community Garden' },
     });
 
-    const { collaborationDocId } = parseProposalData(proposal.proposalData);
-    if (!collaborationDocId) {
-      throw new Error('Proposal has no collaboration document');
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment('Community Garden'),
-      summary: textFragment('Use &lt;name&gt; in the form.'),
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: {
+        title: 'Community Garden',
+        summary: 'Use &lt;name&gt; in the form.',
+      },
     });
 
     onTestFinished(async () => {
@@ -582,17 +550,9 @@ describe('translation.translateProposals', () => {
       proposalData: { title: 'Cached Batch Proposal' },
     });
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Some preview content' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'Some preview content' },
     });
 
     // Pre-seed the title translation in the batch cache
@@ -649,14 +609,7 @@ describe('translation.translateProposals', () => {
       proposalData: { title: 'Minimal Proposal' },
     });
 
-    // Set up an empty TipTap document (no text content → no preview)
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [],
-    });
+    // The empty document the proposal was created with (no text → no preview)
 
     onTestFinished(async () => {
       await db
@@ -710,17 +663,9 @@ describe('translation.translateProposals', () => {
       })
       .where(eq(proposals.id, proposal.id));
 
-    const { collaborationDocId } = proposal.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocResponse(collaborationDocId, {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Preview body' }],
-        },
-      ],
+    await writeProposalDocument({
+      proposalId: proposal.id,
+      values: { default: 'Preview body' },
     });
 
     onTestFinished(async () => {
@@ -867,14 +812,13 @@ describe('translation.translateProposals across instances of one process', () =>
     });
 
     for (const proposal of [summaryProposal, notesProposal]) {
-      const { collaborationDocId } = parseProposalData(proposal.proposalData);
-      if (!collaborationDocId) {
-        throw new Error('Proposal has no collaboration document');
-      }
-      mockCollab.setDocFragmentResponses(collaborationDocId, {
-        title: textFragment('Shared title'),
-        summary: textFragment('Text from the summary field'),
-        notes: textFragment('Text from the notes field'),
+      await writeProposalDocument({
+        proposalId: proposal.id,
+        values: {
+          title: 'Shared title',
+          summary: 'Text from the summary field',
+          notes: 'Text from the notes field',
+        },
       });
     }
 

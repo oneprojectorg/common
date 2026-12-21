@@ -1,4 +1,3 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import {
   createDecisionBoundary,
@@ -143,12 +142,7 @@ const seedDistrictDecision = async (
       userEmail: setup.userEmail,
       processInstanceId: instanceId,
       proposalData: { title, location },
-    });
-    const { collaborationDocId } = draft.proposalData as {
-      collaborationDocId: string;
-    };
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment(title),
+      documentValues: { title },
     });
     return submitProposal({
       data: { proposalId: draft.id },
