@@ -118,7 +118,6 @@ export const ProjectStatusCard = ({
           >
             <StatusDot
               intent={getProjectStatusIntent({ status, onHold: isOnHold })}
-              size="md"
               className="text-base"
             >
               <ProjectStatusText status={status} onHold={isOnHold} />

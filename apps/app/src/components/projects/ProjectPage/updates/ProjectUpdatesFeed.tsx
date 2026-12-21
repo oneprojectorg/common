@@ -306,13 +306,11 @@ const ProjectStatusChange = ({
     change = t('updates.resumedSuffix');
   } else {
     change = t.rich('updates.statusChangedSuffix', {
-      status: () => (
-        <ProjectInlineStatus status={status} className="text-foreground" />
-      ),
+      status: () => <ProjectInlineStatus status={status} />,
     });
   }
 
-  return <span className="font-normal text-muted-foreground"> {change}</span>;
+  return <span className="font-normal"> {change}</span>;
 };
 
 /**

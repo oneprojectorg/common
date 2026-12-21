@@ -106,7 +106,7 @@ const ProjectUpdatesComposerSlot = ({
   const t = useTranslations('projects.archive');
 
   if (status.kind === 'archived') {
-    return <p className="text-muted-foreground">{t('composerOff')}</p>;
+    return <p className="text-sm text-muted-foreground">{t('composerOff')}</p>;
   }
 
   return (

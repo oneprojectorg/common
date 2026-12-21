@@ -159,7 +159,7 @@ export const ProjectUpdateComposer = ({
   return (
     <PostUpdate
       profileId={profileId}
-      className="gap-4 p-4 shadow-2xs"
+      className="gap-4 p-4 shadow-2xs has-[[data-slot=input-group-control]:focus-visible]:border-border has-[[data-slot=input-group-control]:focus-visible]:ring-0"
       classNames={{
         field: 'ps-0',
         mediaButton: 'ms-0 px-3 hover:bg-accent',

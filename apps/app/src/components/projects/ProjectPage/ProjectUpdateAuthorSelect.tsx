@@ -25,7 +25,7 @@ export const ProjectUpdateAuthorSelect = ({
     aria-label={label}
     value={value}
     onChange={(event) => onChange(event.target.value)}
-    className="shrink-0"
+    className="shrink-0 text-foreground"
   >
     {authors.map(({ id: authorProfileId, name }) => (
       <NativeSelectOption

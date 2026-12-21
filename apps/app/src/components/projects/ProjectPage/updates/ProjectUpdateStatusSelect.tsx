@@ -1,4 +1,5 @@
 import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
+import { cn } from '@op/sense/lib/utils';
 
 /** The phase select in the composer bar: stay, move to a phase, hold or drop. */
 export const ProjectUpdateStatusSelect = ({
@@ -21,7 +22,7 @@ export const ProjectUpdateStatusSelect = ({
     aria-label={label}
     value={value}
     onChange={(event) => onChange(event.target.value)}
-    className={className}
+    className={cn('text-foreground', className)}
   >
     {options.map((option) => (
       <NativeSelectOption key={option.id} value={option.id}>
