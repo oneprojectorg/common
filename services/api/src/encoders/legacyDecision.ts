@@ -5,7 +5,7 @@ import {
   documentContentSchema,
   list,
   paginated,
-  proposalDataSchema,
+  proposalDataOutputSchema,
 } from '@op/common/client';
 import {
   ProcessStatus,
@@ -220,7 +220,7 @@ const legacyProposalEncoder = createSelectSchema(proposals)
     profileId: true,
   })
   .extend({
-    proposalData: proposalDataSchema,
+    proposalData: proposalDataOutputSchema,
     processInstance: legacyProcessInstanceEncoder.optional(),
     submittedBy: baseProfileEncoder.optional(),
     profile: baseProfileEncoder,

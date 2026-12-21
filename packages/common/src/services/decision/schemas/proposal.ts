@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { moneyAmountSchema } from '../../../money';
 import { PAGE_LIMIT, list, paginated, total } from '../../../utils/pagination';
-import { proposalDataSchema } from '../proposalDataSchema';
+import { proposalDataOutputSchema } from '../proposalDataSchema';
 import type { FormJsonSchema } from '../types';
 import { proposalAdvanceTargetSchema } from './advanceProposal';
 import { SEARCH_MAX_LENGTH } from './search';
@@ -118,7 +118,7 @@ export const proposalAccessSchema = z.object({
 export const proposalSchema = z.object({
   id: z.string().uuid(),
   processInstanceId: z.string().uuid(),
-  proposalData: proposalDataSchema,
+  proposalData: proposalDataOutputSchema,
   // Timestamps are serialized as strings (drizzle timestamp mode:'string')
   status: z.string().nullish(),
   shortCode: z.number().int().nullable().optional(),

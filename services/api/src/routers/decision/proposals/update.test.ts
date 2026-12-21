@@ -1107,8 +1107,13 @@ describe.concurrent('updateProposal checkpointVersion', () => {
 
     const resultData = parseProposalData(result.proposalData);
     expect(resultData.collaborationDocVersionId).toEqual(expect.any(String));
+    expect(result.proposalData).not.toHaveProperty('formData');
+    const stored = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { proposalData: true },
+    });
     // The setup's process has no proposal template, so no field values.
-    expect(resultData.formData).toEqual({});
+    expect(parseProposalData(stored?.proposalData).formData).toEqual({});
   });
 
   it('should not stamp collaborationDocVersionId when checkpointVersion is omitted', async ({

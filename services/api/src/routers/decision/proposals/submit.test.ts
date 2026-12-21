@@ -262,7 +262,13 @@ describe.concurrent('submitProposal', () => {
     // The submitted version's id and field values are stamped into proposalData
     const resultData = parseProposalData(result.proposalData);
     expect(resultData.collaborationDocVersionId).toEqual(expect.any(String));
-    expect(resultData.formData).toMatchObject({
+    // formData is stored for queries but never returned to clients.
+    expect(result.proposalData).not.toHaveProperty('formData');
+    const stored = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { proposalData: true },
+    });
+    expect(parseProposalData(stored?.proposalData).formData).toMatchObject({
       title: 'Proposal with vendor extensions',
       budget: { amount: 5000, currency: 'USD' },
     });

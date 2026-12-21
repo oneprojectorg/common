@@ -121,6 +121,14 @@ export const proposalDataSchema = z
     return data;
   });
 
+/**
+ * Proposal data as the API returns it. `formData` is a server-side projection
+ * for queries; it can be many times the size of the rest and no client reads it.
+ */
+export const proposalDataOutputSchema = proposalDataSchema.transform(
+  ({ formData: _formData, ...data }) => data,
+);
+
 /** Parsed proposal data with defaults applied */
 export type ProposalData = z.infer<typeof proposalDataSchema>;
 
