@@ -73,8 +73,10 @@ the color of the phase's kind.
 - A phase stores no kind. On 2026-12-22 the product owner decided that a
   process does not choose the kind of a phase. The kind follows from the
   place of the phase in the list: the first phase is `not_started`, the last
-  is `complete`, and each phase between is `in_progress`. A move of a phase
-  changes its kind.
+  is `complete`, and each phase between is `in_progress`. A save that gives
+  a phase that projects are at another kind fails with a conflict that
+  carries the count and the phase, because it would start or finish those
+  projects without an update.
 - `on_hold`, `dropped` and `archived` are statuses, not phases. No list can
   use them as an id. Each needs the update that says why. A project on hold
   or dropped keeps the phase it had; a move to a phase ends the hold or the
@@ -105,8 +107,8 @@ the color of the phase's kind.
   save fails with a conflict that carries the count. Status writers take a
   share lock on the process row, and the phase save takes an update lock, so
   a project cannot move into a phase while a save removes it.
-- Reordering the list changes the first phase, so a project with no row
-  moves with it.
+- A project with no row is at the first phase, so a save that makes another
+  phase first fails while such a project exists.
 
 The version of 2026-12-20 stored a `kind` on each phase (`not_started`,
 `in_progress`, `complete` or `dropped`), and `dropped` was a phase of the
