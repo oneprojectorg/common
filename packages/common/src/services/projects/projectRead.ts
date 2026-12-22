@@ -46,7 +46,7 @@ export type Project = {
   headerImage: ProjectHeaderImage | null;
   location: ProjectLocation | null;
   stewards: ProjectSteward[];
-  /** The phase, or `archived`. A project on hold keeps its phase here. */
+  /** The phase, `dropped` or `archived`. A project on hold keeps its phase here. */
   status: ProjectStatus;
   /** Whether the project is on hold in its phase. */
   onHold: boolean;

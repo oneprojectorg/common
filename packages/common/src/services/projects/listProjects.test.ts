@@ -3,7 +3,12 @@ import {
   TestProjectsDataManager,
 } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
-import { processInstances, profiles, projects } from '@op/db/schema';
+import {
+  processInstances,
+  profileStatusUpdates,
+  profiles,
+  projects,
+} from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -348,12 +353,10 @@ describe('listProjects', () => {
     if (!processInstanceId) {
       throw new Error('Expected a process instance');
     }
-    // The second phase is of an earlier kind than the first: the process's
-    // order wins over the kind.
     await setProcessPhases(processInstanceId, [
-      { id: 'build', label: 'Build', kind: 'in_progress' },
-      { id: 'plan', label: 'Plan', kind: 'not_started' },
-      { id: 'done', label: 'Done', kind: 'complete' },
+      { id: 'build', label: 'Build' },
+      { id: 'plan', label: 'Plan' },
+      { id: 'done', label: 'Done' },
     ]);
 
     const { project: inBuildFirst, steward } = await testData.createProject();
@@ -396,6 +399,133 @@ describe('listProjects', () => {
       [inPlan.id, firstDone],
       [secondDone],
     ]);
+  });
+
+  it('derives the kind of each phase from its place, and filters by kind in SQL, an old list with kinds and a dropped phase included', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { user, instances } = await decisions.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const processInstanceId = instances[0]?.instance.id;
+    if (!processInstanceId) {
+      throw new Error('Expected a process instance');
+    }
+    // A list stored before kinds were derived. Its kinds disagree with the
+    // places of its phases, and its dropped phase is now the dropped status.
+    await setProcessPhases(processInstanceId, [
+      { id: 'design', label: 'Design', kind: 'complete', color: 'purple' },
+      { id: 'build', label: 'Build', kind: 'not_started' },
+      { id: 'stopped', label: 'Stopped', kind: 'dropped' },
+      { id: 'test', label: 'Test', kind: 'in_progress' },
+      { id: 'open', label: 'Open', kind: 'in_progress', color: 'green' },
+    ]);
+
+    const { project: inDesign, steward } = await testData.createProject();
+    const created = await createProjects({ testData, steward, count: 5 });
+    const [inBuild, inTest, inOpen, inOldDropped, dropped] = created.map(
+      ({ project }) => project,
+    );
+    if (!inBuild || !inTest || !inOpen || !inOldDropped || !dropped) {
+      throw new Error('Expected five more projects');
+    }
+    const all = [inDesign, inBuild, inTest, inOpen, inOldDropped, dropped];
+    await Promise.all(
+      all.map((project) => setProcessInstance(project.id, processInstanceId)),
+    );
+    for (const [project, status] of [
+      [inBuild, 'build'],
+      [inTest, 'test'],
+      [inOpen, 'open'],
+      [dropped, 'test'],
+    ] as const) {
+      await setProjectStatus({
+        user: steward.admin,
+        projectId: project.id,
+        status,
+      });
+    }
+    await db.insert(profileStatusUpdates).values([
+      { profileId: inOldDropped.profileId, status: 'stopped' },
+      { profileId: dropped.profileId, status: 'dropped' },
+    ]);
+
+    const { items } = await listProjects({
+      user,
+      cursor: null,
+      limit: 10,
+      orderBy: 'status',
+      processInstanceIds: [processInstanceId],
+    });
+    const droppedStatus = {
+      id: 'dropped',
+      label: null,
+      kind: 'dropped',
+      color: null,
+    };
+    expect(items.map(({ id, status }) => ({ id, status }))).toEqual([
+      {
+        id: inDesign.id,
+        status: {
+          id: 'design',
+          label: 'Design',
+          kind: 'not_started',
+          color: 'purple',
+        },
+      },
+      {
+        id: inBuild.id,
+        status: {
+          id: 'build',
+          label: 'Build',
+          kind: 'in_progress',
+          color: null,
+        },
+      },
+      {
+        id: inTest.id,
+        status: { id: 'test', label: 'Test', kind: 'in_progress', color: null },
+      },
+      {
+        id: inOpen.id,
+        status: { id: 'open', label: 'Open', kind: 'complete', color: 'green' },
+      },
+      ...byId([inOldDropped.id, dropped.id]).map((id) => ({
+        id,
+        status: droppedStatus,
+      })),
+    ]);
+
+    const listKinds = async (
+      statusKinds: NonNullable<
+        Parameters<typeof listProjects>[0]['statusKinds']
+      >,
+    ) =>
+      byId(
+        (
+          await listPages({
+            user,
+            limit: 1,
+            statusKinds,
+            processInstanceIds: [processInstanceId],
+          })
+        ).flat(),
+      );
+
+    expect(await listKinds(['not_started'])).toEqual([inDesign.id]);
+    expect(await listKinds(['in_progress'])).toEqual(
+      byId([inBuild.id, inTest.id]),
+    );
+    expect(await listKinds(['complete'])).toEqual([inOpen.id]);
+    expect(await listKinds(['dropped'])).toEqual(
+      byId([inOldDropped.id, dropped.id]),
+    );
+    expect(await listKinds(['complete', 'dropped'])).toEqual(
+      byId([inOpen.id, inOldDropped.id, dropped.id]),
+    );
   });
 
   it('orders A to Z whatever the case, ties by id, across pages', async ({

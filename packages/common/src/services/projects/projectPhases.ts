@@ -4,17 +4,30 @@ import { CommonError } from '../../utils';
 import { isRecord } from '../../utils/isRecord';
 import {
   ARCHIVED_PROJECT_STATUS,
+  DROPPED_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
+  PROJECT_PHASES_MIN_COUNT,
   PROJECT_PHASE_KINDS,
+  RESERVED_PROJECT_STATUSES,
   type ProjectPhase,
   type ProjectPhaseStatus,
   type ProjectStatus,
+  getProjectPhaseKind,
+  projectPhaseColorSchema,
   projectPhasesSchema,
 } from './schemas';
 
+/** The phases of a process that stores none, whose labels the client translates. */
+export const DEFAULT_PROJECT_PHASES: ProjectPhase[] = PROJECT_PHASE_KINDS.map(
+  (id) => ({ id, label: null, color: null }),
+);
+
 /**
  * The phase list a process stores in `config.projectPhases`. Null when it
- * stores none; a list that does not parse is logged and read as none.
+ * stores none. A list stored before kinds were derived is read without its
+ * `kind`s and without its dropped phases, which are now the `dropped`
+ * status; a list left with too few phases, or that does not parse, is read
+ * as none.
  */
 export const parseStoredProjectPhases = (
   instanceData: unknown,
@@ -29,7 +42,28 @@ export const parseStoredProjectPhases = (
     return null;
   }
 
-  const parsed = projectPhasesSchema.safeParse(stored);
+  if (!Array.isArray(stored)) {
+    logger.error('Stored project phases are not a list');
+    return null;
+  }
+
+  const phases = stored.filter(isRecord).flatMap((phase) =>
+    isOldDroppedPhase(phase)
+      ? []
+      : [
+          {
+            id: phase.id,
+            label: phase.label,
+            color: projectPhaseColorSchema.safeParse(phase.color).data ?? null,
+          },
+        ],
+  );
+
+  if (phases.length < PROJECT_PHASES_MIN_COUNT) {
+    return null;
+  }
+
+  const parsed = projectPhasesSchema.safeParse(phases);
 
   if (!parsed.success) {
     logger.error('Stored project phases do not parse', {
@@ -41,16 +75,22 @@ export const parseStoredProjectPhases = (
   return parsed.data;
 };
 
-/** The stored list, or the default list, whose labels the client translates. */
+/** The stored list, or the default list, each phase with its kind. */
 export const resolveProjectPhases = (
   stored: ProjectPhase[] | null,
-): ProjectPhaseStatus[] =>
-  stored ??
-  PROJECT_PHASE_KINDS.map((kind) => ({ id: kind, label: null, kind }));
+): ProjectPhaseStatus[] => {
+  const phases = stored ?? DEFAULT_PROJECT_PHASES;
+
+  return phases.map((phase, index) => ({
+    ...phase,
+    kind: getProjectPhaseKind({ index, phaseCount: phases.length }),
+  }));
+};
 
 /**
- * A stored status id with its label and kind. A default id that the list
- * left out keeps its own kind; any other id outside the list is a bug.
+ * A stored status id with its label, kind and color. A default id that the
+ * list left out keeps its own kind. Any other id outside the list is a phase
+ * of an old list whose kind was dropped, so it is the `dropped` status.
  */
 export const resolveProjectStatus = ({
   phases,
@@ -60,7 +100,7 @@ export const resolveProjectStatus = ({
   statusId: string;
 }): ProjectStatus => {
   if (statusId === ARCHIVED_PROJECT_STATUS) {
-    return { id: statusId, label: null, kind: ARCHIVED_PROJECT_STATUS };
+    return reservedProjectStatus(ARCHIVED_PROJECT_STATUS);
   }
 
   const phase = phases.find(({ id }) => id === statusId);
@@ -72,10 +112,14 @@ export const resolveProjectStatus = ({
   const defaultKind = PROJECT_PHASE_KINDS.find((kind) => kind === statusId);
 
   if (defaultKind) {
-    return { id: statusId, label: null, kind: defaultKind };
+    return { id: statusId, label: null, kind: defaultKind, color: null };
   }
 
-  throw new CommonError(`Unknown project status: ${statusId}`);
+  if (statusId === ON_HOLD_PROJECT_STATUS) {
+    throw new CommonError('A hold is not a status of its own');
+  }
+
+  return reservedProjectStatus(DROPPED_PROJECT_STATUS);
 };
 
 /**
@@ -114,3 +158,17 @@ export const getFirstProjectPhaseId = (
 
   return first.id;
 };
+
+/**
+ * Whether a stored element is a phase of a list stored before kinds were
+ * derived that is now a reserved status: one of kind `dropped`, or one with a
+ * reserved id.
+ */
+const isOldDroppedPhase = (phase: Record<string, unknown>): boolean =>
+  phase.kind === DROPPED_PROJECT_STATUS ||
+  (typeof phase.id === 'string' &&
+    RESERVED_PROJECT_STATUSES.includes(phase.id));
+
+const reservedProjectStatus = (
+  id: typeof ARCHIVED_PROJECT_STATUS | typeof DROPPED_PROJECT_STATUS,
+): ProjectStatus => ({ id, label: null, kind: id, color: null });

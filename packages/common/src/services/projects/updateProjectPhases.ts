@@ -33,13 +33,15 @@ type ProjectPhasesChange = {
   addedCount: number;
   removedCount: number;
   renamedCount: number;
+  recoloredCount: number;
 };
 
 /**
  * Replaces the phase list of a process's projects, in
  * `instanceData.config.projectPhases`. Takes the process admin bit, as the
  * process settings do. A phase that a project of the process has or has had
- * cannot be removed; a rename keeps the id, so projects keep their phase.
+ * cannot be removed; a rename keeps the id, so projects keep their phase. The
+ * kind of each phase follows from its place in the list.
  */
 export const updateProjectPhases = async ({
   user,
@@ -112,16 +114,22 @@ export const updateProjectPhases = async ({
       })
       .where(eq(processInstances.id, processInstanceId));
 
-    const previousIds = new Set(previous.map(({ id }) => id));
+    const previousById = new Map(previous.map((phase) => [phase.id, phase]));
+    const kept = phases.flatMap((phase) => {
+      const before = previousById.get(phase.id);
+      return before ? [{ phase, before }] : [];
+    });
 
     return {
       phases: resolveProjectPhases(phases),
-      addedCount: phases.filter(({ id }) => !previousIds.has(id)).length,
+      addedCount: phases.length - kept.length,
       removedCount: removedIds.length,
-      renamedCount: phases.filter(({ id, label }) => {
-        const before = previous.find((phase) => phase.id === id);
-        return before !== undefined && before.label !== label;
-      }).length,
+      renamedCount: kept.filter(
+        ({ phase, before }) => before.label !== phase.label,
+      ).length,
+      recoloredCount: kept.filter(
+        ({ phase, before }) => before.color !== phase.color,
+      ).length,
     };
   });
 };

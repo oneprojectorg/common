@@ -356,6 +356,7 @@ export const trackProjectPhasesChanged = ({
   addedCount: number;
   removedCount: number;
   renamedCount: number;
+  recoloredCount: number;
 }) => trackProjectPhasesChangedOriginal({ userId: ctx.user.id, ...params });
 
 /**

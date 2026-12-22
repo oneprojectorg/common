@@ -21,21 +21,23 @@ export const PROJECT_STEWARDS_MAX_COUNT = 10;
 const PROJECT_PROCESS_FILTER_MAX_COUNT = 10;
 
 /**
- * What a phase means, whatever its label. Dots, the phase track and the list
- * filter across processes read the kind, not the phase id.
+ * What a phase means, from its place in the list: the first phase is not
+ * started, the last is complete, and every phase between is in progress.
+ * Dots, the phase track and the list filter across processes read the kind,
+ * not the phase id. A process does not store it.
  */
 export const PROJECT_PHASE_KINDS = [
   'not_started',
   'in_progress',
   'complete',
-  'dropped',
 ] as const;
 
 export type ProjectPhaseKind = (typeof PROJECT_PHASE_KINDS)[number];
 
-/** The kind of a status: the kind of its phase, or `archived`. */
+/** The kind of a status: the kind of its phase, `dropped` or `archived`. */
 export const PROJECT_STATUS_KINDS = [
   ...PROJECT_PHASE_KINDS,
+  'dropped',
   'archived',
 ] as const;
 
@@ -46,6 +48,37 @@ export const isProjectStatusKind = (
 ): value is ProjectStatusKind =>
   PROJECT_STATUS_KINDS.some((kind) => kind === value);
 
+/** The kind of the phase at `index` of a list of `phaseCount` phases. */
+export const getProjectPhaseKind = ({
+  index,
+  phaseCount,
+}: {
+  index: number;
+  phaseCount: number;
+}): ProjectPhaseKind => {
+  if (index === 0) {
+    return 'not_started';
+  }
+
+  return index === phaseCount - 1 ? 'complete' : 'in_progress';
+};
+
+/** The colors a process can give a phase. Null is the color of its kind. */
+export const PROJECT_PHASE_COLORS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'gray',
+] as const;
+
+export type ProjectPhaseColor = (typeof PROJECT_PHASE_COLORS)[number];
+
+export const projectPhaseColorSchema = z.enum(PROJECT_PHASE_COLORS);
+
 /** The status that hides a project's phase until a steward restores it. */
 export const ARCHIVED_PROJECT_STATUS = 'archived' satisfies ProjectStatusKind;
 
@@ -55,17 +88,18 @@ export const ARCHIVED_PROJECT_STATUS = 'archived' satisfies ProjectStatusKind;
  */
 export const ON_HOLD_PROJECT_STATUS = 'on_hold';
 
+/**
+ * The status of a project that stopped. Never a phase: the project keeps the
+ * phase it was dropped in, and a move to a phase takes it back up.
+ */
+export const DROPPED_PROJECT_STATUS = 'dropped' satisfies ProjectStatusKind;
+
 /** Status values that a process cannot use as a phase id. */
-const RESERVED_PROJECT_STATUSES: string[] = [
+export const RESERVED_PROJECT_STATUSES: string[] = [
   ARCHIVED_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
+  DROPPED_PROJECT_STATUS,
 ];
-
-/**
- * The phase of a project with no status update when its list is empty. A
- * project with no update is in the first phase of its list.
- */
-export const DEFAULT_PROJECT_STATUS = 'not_started' satisfies ProjectStatusKind;
 
 export const PROJECT_PHASES_MIN_COUNT = 2;
 export const PROJECT_PHASES_MAX_COUNT = 10;
@@ -79,7 +113,7 @@ const projectPhaseIdSchema = z
   .string()
   .regex(/^[a-z0-9_]{1,32}$/)
   .refine((id) => !RESERVED_PROJECT_STATUSES.includes(id), {
-    message: 'Archived and on hold are not phases',
+    message: 'Archived, on hold and dropped are not phases',
   });
 
 /**
@@ -95,7 +129,8 @@ export const projectPhaseSchema = z
       .min(1)
       .max(PROJECT_PHASE_LABEL_MAX_LENGTH)
       .nullable(),
-    kind: z.enum(PROJECT_PHASE_KINDS),
+    /** Omit or null for the color of the phase's kind. */
+    color: projectPhaseColorSchema.nullable().default(null),
   })
   .refine(
     ({ id, label }) =>
@@ -114,19 +149,18 @@ export const projectPhasesSchema = z
   .refine(
     (phases) => new Set(phases.map(({ id }) => id)).size === phases.length,
     { message: 'Each phase needs its own id' },
-  )
-  .refine((phases) => phases.some(({ kind }) => kind !== 'dropped'), {
-    message: 'At least one phase must not be a dropped phase',
-  });
+  );
 
 /**
  * A status as the API returns it. `label` is null for a phase of the default
- * list and for `archived`: the client translates those by their id.
+ * list, for `dropped` and for `archived`: the client translates those by
+ * their id. `color` is null for every status but a phase given a color.
  */
 export const projectStatusSchema = z.object({
   id: z.string(),
   label: z.string().nullable(),
   kind: z.enum(PROJECT_STATUS_KINDS),
+  color: projectPhaseColorSchema.nullable(),
 });
 
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
@@ -385,7 +419,7 @@ export const getProjectStatusCountsInputSchema = projectFiltersSchema;
 export const setProjectStatusInputSchema = z.object({
   projectId: z.uuid(),
   status: statusSchema,
-  /** The update that announces the change. Omit for none; `archived` and `on_hold` need one. */
+  /** The update that announces the change. Omit for none; `archived`, `on_hold` and `dropped` need one. */
   postId: z.uuid().optional(),
   /** The steward organization a change without an update is made as. Omit with `postId`, or for the only one the caller may act as. */
   authorProfileId: z.uuid().optional(),

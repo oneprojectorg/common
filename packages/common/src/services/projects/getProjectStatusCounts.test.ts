@@ -2,8 +2,12 @@ import {
   TestDecisionsDataManager,
   TestProjectsDataManager,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
-import { profileStatusUpdates, projects } from '@op/db/schema';
+import { db, eq, sql } from '@op/db/client';
+import {
+  processInstances,
+  profileStatusUpdates,
+  projects,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { UnauthorizedError } from '../../utils';
@@ -75,6 +79,75 @@ describe('getProjectStatusCounts', () => {
     });
     expect(stewardCounts.items).toEqual([
       { status: 'in_progress', projectCount: 1, onHoldProjectCount: 0 },
+    ]);
+  });
+
+  it('counts dropped as its own status beside the phases of a custom list, an old dropped phase included', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { user, instances } = await decisions.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const processInstanceId = instances[0]?.instance.id;
+    if (!processInstanceId) {
+      throw new Error('Expected a process instance');
+    }
+    await db
+      .update(processInstances)
+      .set({
+        instanceData: sql`jsonb_set(coalesce(${processInstances.instanceData}, '{}'::jsonb), '{config}', coalesce(${processInstances.instanceData} -> 'config', '{}'::jsonb) || ${JSON.stringify(
+          {
+            projectPhases: [
+              { id: 'design', label: 'Design' },
+              { id: 'stopped', label: 'Stopped', kind: 'dropped' },
+              { id: 'build', label: 'Build' },
+              { id: 'open', label: 'Open', color: 'green' },
+            ],
+          },
+        )}::jsonb)`,
+      })
+      .where(eq(processInstances.id, processInstanceId));
+
+    const { project: inDesign, steward } = await testData.createProject();
+    const { project: inBuild } = await testData.createProject({ steward });
+    const { project: dropped } = await testData.createProject({ steward });
+    const { project: droppedOnHold } = await testData.createProject({
+      steward,
+    });
+    const { project: inOldDropped } = await testData.createProject({
+      steward,
+    });
+    await Promise.all(
+      [inDesign, inBuild, dropped, droppedOnHold, inOldDropped].map((project) =>
+        setProcessInstance(project.id, processInstanceId),
+      ),
+    );
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: inBuild.id,
+      status: 'build',
+    });
+    for (const [profileId, status] of [
+      [dropped.profileId, 'build'],
+      [dropped.profileId, 'dropped'],
+      [droppedOnHold.profileId, 'on_hold'],
+      [droppedOnHold.profileId, 'dropped'],
+      [inOldDropped.profileId, 'stopped'],
+    ] as const) {
+      await db.insert(profileStatusUpdates).values({ profileId, status });
+    }
+
+    const { items } = await getProjectStatusCounts({
+      user,
+      processInstanceIds: [processInstanceId],
+    });
+    expect(byStatus(items)).toEqual([
+      { status: 'build', projectCount: 1, onHoldProjectCount: 0 },
+      { status: 'design', projectCount: 1, onHoldProjectCount: 0 },
+      { status: 'dropped', projectCount: 3, onHoldProjectCount: 0 },
     ]);
   });
 

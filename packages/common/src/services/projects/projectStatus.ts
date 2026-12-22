@@ -15,26 +15,37 @@ import {
   profileStatusUpdates,
 } from '@op/db/schema';
 
+import { DEFAULT_PROJECT_PHASES } from './projectPhases';
 import {
   ARCHIVED_PROJECT_STATUS,
-  DEFAULT_PROJECT_STATUS,
+  DROPPED_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
   PROJECT_PHASES_MAX_COUNT,
+  PROJECT_PHASES_MIN_COUNT,
+  PROJECT_PHASE_COLORS,
   PROJECT_PHASE_KINDS,
+  type ProjectPhaseKind,
   type ProjectStatus,
+  RESERVED_PROJECT_STATUSES,
   projectStatusSchema,
 } from './schemas';
 import { getFirstSentence } from './utils';
 
-/** The reserved statuses that are not a phase. */
-const NOT_PHASE_STATUSES = [ARCHIVED_PROJECT_STATUS, ON_HOLD_PROJECT_STATUS];
+/** The statuses that are their own kind when the phase list leaves them out. */
+const OWN_KIND_STATUSES: string[] = [
+  ...PROJECT_PHASE_KINDS,
+  ARCHIVED_PROJECT_STATUS,
+  DROPPED_PROJECT_STATUS,
+];
 
 /**
- * The project's status in SQL, as a JSON `{ id, label, kind }`: the status of
- * the latest row of `profile_status_updates`, or the first phase of the
- * project's list when it has none. A project on hold has the status of its
- * phase. `label` and `kind` come from the process's `config.projectPhases`; a
- * default id outside that list is its own kind and has no label.
+ * The project's status in SQL, as a JSON `{ id, label, kind, color }`: the
+ * status of the latest row of `profile_status_updates`, or the first phase of
+ * the project's list when it has none. A project on hold has the status of
+ * its phase. `label` and `color` come from the process's phase list, and the
+ * kind of a phase from its place in it. `dropped`, `archived` and a default id
+ * outside the list are their own kind and have no label; any other id outside
+ * the list is a dropped phase of an old list, so it is `dropped`.
  */
 export const currentProjectStatus = ({
   profileId,
@@ -45,11 +56,22 @@ export const currentProjectStatus = ({
 }): SQL<unknown> =>
   sql`(
     select jsonb_build_object(
-      'id', current_status.id,
+      'id', resolved_status.id,
       'label', phase.value ->> 'label',
-      'kind', coalesce(phase.value ->> 'kind', current_status.id)
+      'kind', case
+        when phase.position is null then resolved_status.id
+        when phase.position = 1 then ${'not_started' satisfies ProjectPhaseKind}::text
+        when phase.position = jsonb_array_length(process_phases.phases) then ${'complete' satisfies ProjectPhaseKind}::text
+        else ${'in_progress' satisfies ProjectPhaseKind}::text
+      end,
+      'color', case
+        when phase.value ->> 'color' in (${sql.join(
+          PROJECT_PHASE_COLORS.map((color) => sql`${color}::text`),
+          sql`, `,
+        )}) then phase.value ->> 'color'
+      end
     )
-    from (select ${storedProjectPhases(processInstanceId)} as phases) process_phases
+    from (select ${projectPhaseList(processInstanceId)} as phases) process_phases
     cross join lateral (
       select coalesce(
         nullif(
@@ -57,21 +79,33 @@ export const currentProjectStatus = ({
           ${ON_HOLD_PROJECT_STATUS}
         ),
         (${latestPhaseUpdate(profileId)}),
-        process_phases.phases -> 0 ->> 'id',
-        ${DEFAULT_PROJECT_STATUS}
+        process_phases.phases -> 0 ->> 'id'
       ) as id
     ) current_status
     left join lateral (
-      select value from jsonb_array_elements(process_phases.phases)
-      where value ->> 'id' = current_status.id
+      select listed.value, listed.position
+      from jsonb_array_elements(process_phases.phases) with ordinality as listed(value, position)
+      where listed.value ->> 'id' = current_status.id
       limit 1
     ) phase on true
+    cross join lateral (
+      select case
+        when phase.position is not null
+          or current_status.id in (${sql.join(
+            OWN_KIND_STATUSES.map((status) => sql`${status}::text`),
+            sql`, `,
+          )})
+          then current_status.id
+        else ${DROPPED_PROJECT_STATUS}::text
+      end as id
+    ) resolved_status
   )`;
 
 /**
  * The place of the project's status in its process's phase list, from 1, in
- * SQL. A process without its own list has the default one. Archived, and an
- * id outside the list, come after every phase.
+ * SQL. A process without its own list has the default one. A dropped project,
+ * and an id outside the list, come after every phase, and an archived project
+ * after those.
  */
 export const projectPhasePosition = ({
   profileId,
@@ -80,23 +114,52 @@ export const projectPhasePosition = ({
   profileId: AnyColumn;
   processInstanceId: AnyColumn;
 }): SQL<number> =>
-  sql<number>`coalesce((
-    select phase.position::int
-    from jsonb_array_elements(
-      coalesce(
-        nullif(${storedProjectPhases(processInstanceId)}, '[]'::jsonb),
-        ${JSON.stringify(PROJECT_PHASE_KINDS.map((id) => ({ id })))}::jsonb
-      )
-    ) with ordinality as phase(value, position)
-    where phase.value ->> 'id' = ${currentProjectStatus({ profileId, processInstanceId })} ->> 'id'
-    limit 1
-  ), ${PROJECT_PHASES_MAX_COUNT + 1})`;
+  sql<number>`(
+    select coalesce(
+      phase.position::int,
+      case
+        when current_status.id = ${ARCHIVED_PROJECT_STATUS}::text then ${PROJECT_PHASES_MAX_COUNT + 2}::int
+        else ${PROJECT_PHASES_MAX_COUNT + 1}::int
+      end
+    )
+    from (
+      select ${currentProjectStatus({ profileId, processInstanceId })} ->> 'id' as id
+    ) current_status
+    left join lateral (
+      select listed.position
+      from jsonb_array_elements(${projectPhaseList(processInstanceId)}) with ordinality as listed(value, position)
+      where listed.value ->> 'id' = current_status.id
+      limit 1
+    ) phase on true
+  )`;
 
 /** Parses the JSON that {@link currentProjectStatus} returns. */
 export const parseProjectStatus = (value: unknown): ProjectStatus =>
   projectStatusSchema.parse(
     typeof value === 'string' ? JSON.parse(value) : value,
   );
+
+/**
+ * The phases of the project's process in SQL, as `parseStoredProjectPhases`
+ * reads them: the stored list without the dropped phases of an old list, or
+ * the default list when the process stores fewer than two other phases.
+ */
+const projectPhaseList = (processInstanceId: AnyColumn): SQL =>
+  sql`(
+    select case
+      when jsonb_array_length(kept.phases) >= ${PROJECT_PHASES_MIN_COUNT}::int then kept.phases
+      else ${JSON.stringify(DEFAULT_PROJECT_PHASES)}::jsonb
+    end
+    from (
+      select coalesce(jsonb_agg(stored.value order by stored.position), '[]'::jsonb) as phases
+      from jsonb_array_elements(${storedProjectPhases(processInstanceId)}) with ordinality as stored(value, position)
+      where coalesce(stored.value ->> 'kind', '') <> ${DROPPED_PROJECT_STATUS}::text
+        and stored.value ->> 'id' not in (${sql.join(
+          RESERVED_PROJECT_STATUSES.map((status) => sql`${status}::text`),
+          sql`, `,
+        )})
+    ) kept
+  )`;
 
 /** The process's stored phase list in SQL, or an empty array. */
 const storedProjectPhases = (processInstanceId: AnyColumn): SQL =>
@@ -156,10 +219,10 @@ export const getLatestProjectStatuses = async ({
 };
 
 /**
- * The project's phase: the id of the latest status that is neither `archived`
- * nor `on_hold`, when it was set, and the phase before it. `phase` is null
- * when the project has no such row. An archive hides the phase and a hold
- * pauses it; a restore or a resume returns to it.
+ * The project's phase: the id of the latest status that is not reserved
+ * (`archived`, `on_hold`, `dropped`), when it was set, and the phase before it. `phase` is null
+ * when the project has no such row. An archive hides the phase, a hold
+ * pauses it and a drop stops it; a restore, a resume or a move returns to it.
  */
 export const getLatestProjectPhases = async ({
   db: client = db,
@@ -181,7 +244,7 @@ export const getLatestProjectPhases = async ({
     .where(
       and(
         eq(profileStatusUpdates.profileId, profileId),
-        notInArray(profileStatusUpdates.status, NOT_PHASE_STATUSES),
+        notInArray(profileStatusUpdates.status, RESERVED_PROJECT_STATUSES),
       ),
     )
     .orderBy(
@@ -224,7 +287,7 @@ const latestPhaseUpdate = (profileId: AnyColumn) =>
     .where(
       and(
         eq(profileStatusUpdates.profileId, profileId),
-        notInArray(profileStatusUpdates.status, NOT_PHASE_STATUSES),
+        notInArray(profileStatusUpdates.status, RESERVED_PROJECT_STATUSES),
       ),
     )
     .orderBy(

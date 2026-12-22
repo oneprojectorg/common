@@ -15,7 +15,7 @@ export const updateProjectPhasesRouter = router({
     .input(updateProjectPhasesInputSchema)
     .output(projectPhasesEncoder)
     .mutation(async ({ ctx, input }) => {
-      const { phases, addedCount, removedCount, renamedCount } =
+      const { phases, addedCount, removedCount, renamedCount, recoloredCount } =
         await updateProjectPhases({ ...input, user: ctx.user });
 
       // The process's cached read holds its config, the phases included.
@@ -34,6 +34,7 @@ export const updateProjectPhasesRouter = router({
           addedCount,
           removedCount,
           renamedCount,
+          recoloredCount,
         }),
       );
 

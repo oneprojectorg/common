@@ -23,12 +23,19 @@ type TestContext = {
 };
 
 const customPhases = [
-  { id: 'not_started', label: 'Planning', kind: 'not_started' },
-  { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
-  { id: 'e5f6a7b8', label: 'Construction', kind: 'in_progress' },
-  { id: 'complete', label: 'Open', kind: 'complete' },
-  { id: 'dropped', label: 'Dropped', kind: 'dropped' },
+  { id: 'not_started', label: 'Planning', color: null },
+  { id: 'a1b2c3d4', label: 'Design', color: 'purple' },
+  { id: 'e5f6a7b8', label: 'Construction', color: null },
+  { id: 'complete', label: 'Open', color: 'green' },
 ] as const;
+
+/** {@link customPhases} as the API returns them, each with the kind of its place. */
+const customPhaseStatuses = [
+  { ...customPhases[0], kind: 'not_started' },
+  { ...customPhases[1], kind: 'in_progress' },
+  { ...customPhases[2], kind: 'in_progress' },
+  { ...customPhases[3], kind: 'complete' },
+];
 
 const updateInput = () => ({
   processInstanceId: randomUUID(),
@@ -120,19 +127,19 @@ describe.concurrent('project phases of a process', () => {
         defaultProjectStatus('not_started'),
         defaultProjectStatus('in_progress'),
         defaultProjectStatus('complete'),
-        defaultProjectStatus('dropped'),
       ],
     });
 
+    // An old client still sends a kind; the place of the phase decides it.
     const saved = await processAdmin.projects.updatePhases({
       processInstanceId: instanceId,
-      phases: [...customPhases],
+      phases: customPhases.map((phase) => ({ ...phase, kind: 'dropped' })),
     });
 
-    expect(saved).toEqual({ phases: customPhases });
+    expect(saved).toEqual({ phases: customPhaseStatuses });
     expect(
       await processAdmin.projects.getPhases({ processInstanceId: instanceId }),
-    ).toEqual({ phases: customPhases });
+    ).toEqual({ phases: customPhaseStatuses });
     await expect(
       stewardAdmin.projects.updatePhases({
         processInstanceId: instanceId,
@@ -154,17 +161,14 @@ describe.concurrent('project phases of a process', () => {
       status: 'a1b2c3d4',
     });
 
-    expect(moved.status).toEqual({
-      id: 'a1b2c3d4',
-      label: 'Design',
-      kind: 'in_progress',
-    });
+    const design = customPhaseStatuses[1];
+    expect(moved.status).toEqual(design);
     expect(
       await stewardAdmin.projects.get({ slug: project.slug }),
     ).toMatchObject({
-      phases: customPhases,
-      status: { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
-      phase: { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+      phases: customPhaseStatuses,
+      status: design,
+      phase: design,
     });
     // `in_progress` is a default id that this list does not have.
     await expect(
@@ -177,48 +181,60 @@ describe.concurrent('project phases of a process', () => {
 
   it('keeps a default phase saved with no label untranslated, and refuses no label for a custom phase', async (context) => {
     const { instanceId, processAdmin } = await createProcessProject(context);
-    const phases = [
-      { id: 'not_started', label: null, kind: 'not_started' },
-      { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
-      { id: 'complete', label: null, kind: 'complete' },
-    ] as const;
-
     await processAdmin.projects.updatePhases({
       processInstanceId: instanceId,
-      phases: [...phases],
+      phases: [
+        { id: 'not_started', label: null },
+        { id: 'a1b2c3d4', label: 'Design' },
+        { id: 'complete', label: null },
+      ],
     });
 
     expect(
       await processAdmin.projects.getPhases({ processInstanceId: instanceId }),
-    ).toEqual({ phases });
+    ).toEqual({
+      phases: [
+        defaultProjectStatus('not_started'),
+        {
+          id: 'a1b2c3d4',
+          label: 'Design',
+          kind: 'in_progress',
+          color: null,
+        },
+        defaultProjectStatus('complete'),
+      ],
+    });
     await expect(
       processAdmin.projects.updatePhases({
         processInstanceId: instanceId,
         phases: [
-          { id: 'not_started', label: null, kind: 'not_started' },
-          { id: 'a1b2c3d4', label: null, kind: 'in_progress' },
+          { id: 'not_started', label: null },
+          { id: 'a1b2c3d4', label: null },
         ],
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('refuses on hold and archived as phase ids', async (context) => {
+  it('refuses on hold, dropped and archived as phase ids, and fewer than two phases', async (context) => {
     const { instanceId, processAdmin } = await createProcessProject(context);
 
-    for (const reservedId of ['on_hold', 'archived']) {
+    for (const reservedId of ['on_hold', 'dropped', 'archived']) {
       await expect(
         processAdmin.projects.updatePhases({
           processInstanceId: instanceId,
-          phases: [
-            { id: reservedId, label: 'Paused', kind: 'in_progress' },
-            ...customPhases,
-          ],
+          phases: [{ id: reservedId, label: 'Paused' }, ...customPhases],
         }),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     }
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: [customPhases[0]],
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('refuses to remove a phase a project has or had, with the count, and allows a rename and a reorder', async (context) => {
+  it('refuses to remove a phase a project has or had, with the count, and allows a rename and a reorder that changes its kind', async (context) => {
     const { instanceId, project, processAdmin, stewardAdmin } =
       await createProcessProject(context);
     await processAdmin.projects.updatePhases({
@@ -247,18 +263,22 @@ describe.concurrent('project phases of a process', () => {
     const renamed = customPhases.map((phase) =>
       phase.id === 'e5f6a7b8' ? { ...phase, label: 'Building' } : phase,
     );
-    const [first, ...rest] = renamed;
+    const [first, design, building] = renamed;
     await processAdmin.projects.updatePhases({
       processInstanceId: instanceId,
-      // Reordered, renamed, and without the unused `complete` phase.
-      phases: [...rest.filter(({ id }) => id !== 'complete'), first].filter(
-        (phase) => phase !== undefined,
-      ),
+      // Reordered, renamed, and without the unused `complete` phase: the
+      // project's phase is last now, so it is complete.
+      phases: [design, first, building].filter((phase) => phase !== undefined),
     });
 
     expect(
       (await stewardAdmin.projects.get({ slug: project.slug })).status,
-    ).toEqual({ id: 'e5f6a7b8', label: 'Building', kind: 'in_progress' });
+    ).toEqual({
+      id: 'e5f6a7b8',
+      label: 'Building',
+      kind: 'complete',
+      color: null,
+    });
   });
 
   it('refuses to remove the first phase while a project with no status update is in it', async (context) => {
@@ -372,7 +392,7 @@ describe.concurrent('project phases of a process', () => {
 
     expect(
       (await stewardAdmin.projects.restore({ projectId: project.id })).status,
-    ).toEqual({ id: 'e5f6a7b8', label: 'Construction', kind: 'in_progress' });
+    ).toEqual(customPhaseStatuses[2]);
   });
 });
 
@@ -391,11 +411,13 @@ describe('project phases analytics', () => {
           event: 'project_phases_changed',
           properties: {
             process_instance_id: instanceId,
-            phase_count: 5,
+            phase_count: 4,
             added_count: 2,
+            // The default `in_progress` phase.
             removed_count: 1,
             // Each default phase that now has its own label.
-            renamed_count: 3,
+            renamed_count: 2,
+            recolored_count: 1,
           },
         }),
       ),

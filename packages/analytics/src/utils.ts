@@ -973,6 +973,7 @@ export async function trackProjectPhasesChanged({
   addedCount,
   removedCount,
   renamedCount,
+  recoloredCount,
 }: {
   userId: string;
   processInstanceId: string;
@@ -980,6 +981,7 @@ export async function trackProjectPhasesChanged({
   addedCount: number;
   removedCount: number;
   renamedCount: number;
+  recoloredCount: number;
 }): Promise<void> {
   await trackEventWithContext(userId, 'project_phases_changed', {
     process_instance_id: processInstanceId,
@@ -987,6 +989,7 @@ export async function trackProjectPhasesChanged({
     added_count: addedCount,
     removed_count: removedCount,
     renamed_count: renamedCount,
+    recolored_count: recoloredCount,
   });
 }
 

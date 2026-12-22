@@ -586,7 +586,12 @@ describe.concurrent('projects.listByProposals', () => {
           projectId: newer.id,
           slug: newer.slug,
           name: 'Listed again',
-          status: { id: 'not_started', label: null, kind: 'not_started' },
+          status: {
+            id: 'not_started',
+            label: null,
+            kind: 'not_started',
+            color: null,
+          },
           onHold: false,
         },
         {
@@ -594,7 +599,12 @@ describe.concurrent('projects.listByProposals', () => {
           projectId: project.id,
           slug: project.slug,
           name: 'Listed',
-          status: { id: 'in_progress', label: null, kind: 'in_progress' },
+          status: {
+            id: 'in_progress',
+            label: null,
+            kind: 'in_progress',
+            color: null,
+          },
           onHold: false,
         },
       ],

@@ -7,7 +7,7 @@ import { currentProjectStatus, projectIsOnHold } from './projectStatus';
 import type { ProjectFilters } from './schemas';
 
 type ProjectStatusCount = {
-  /** The phase id, or `archived`. */
+  /** The phase id, `dropped` or `archived`. */
   status: string;
   projectCount: number;
   /** How many of those projects are on hold in that phase. */
