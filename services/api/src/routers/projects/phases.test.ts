@@ -234,7 +234,7 @@ describe.concurrent('project phases of a process', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('refuses to remove a phase a project has or had, with the count, and allows a rename and a reorder that changes its kind', async (context) => {
+  it('refuses to remove a phase a project has or had, with the count, and refuses a reorder that changes the kind of a phase a project is at', async (context) => {
     const { instanceId, project, processAdmin, stewardAdmin } =
       await createProcessProject(context);
     await processAdmin.projects.updatePhases({
@@ -257,18 +257,41 @@ describe.concurrent('project phases of a process', () => {
         phases: customPhases.filter(({ id }) => id !== 'a1b2c3d4'),
       }),
     ).rejects.toMatchObject({
-      cause: { statusCode: 409, details: { projectCount: 1 } },
+      cause: {
+        statusCode: 409,
+        details: { reason: 'phase_in_use', projectCount: 1 },
+      },
     });
 
     const renamed = customPhases.map((phase) =>
       phase.id === 'e5f6a7b8' ? { ...phase, label: 'Building' } : phase,
     );
     const [first, design, building] = renamed;
+    // Without the unused `complete` phase, the project's phase would be last,
+    // so the project would be done.
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: [design, first, building].filter(
+          (phase) => phase !== undefined,
+        ),
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        statusCode: 409,
+        details: {
+          reason: 'phase_kind_in_use',
+          projectCount: 1,
+          phaseId: 'e5f6a7b8',
+        },
+      },
+    });
+
+    // The project's phase stays between the first and the last. Design and
+    // Planning change kind, but no project is at them now.
     await processAdmin.projects.updatePhases({
       processInstanceId: instanceId,
-      // Reordered, renamed, and without the unused `complete` phase: the
-      // project's phase is last now, so it is complete.
-      phases: [design, first, building].filter((phase) => phase !== undefined),
+      phases: [design, building, first].filter((phase) => phase !== undefined),
     });
 
     expect(
@@ -276,8 +299,68 @@ describe.concurrent('project phases of a process', () => {
     ).toEqual({
       id: 'e5f6a7b8',
       label: 'Building',
-      kind: 'complete',
+      kind: 'in_progress',
       color: null,
+    });
+  });
+
+  it('refuses to move the first phase while a project with no status update is in it, and to add a phase after the last while a project is done', async (context) => {
+    const { instanceId, project, processAdmin, stewardAdmin } =
+      await createProcessProject(context);
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [...customPhases],
+    });
+    const [planning, design, construction, open] = customPhases;
+
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: [design, planning, construction, open],
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        statusCode: 409,
+        details: {
+          reason: 'phase_kind_in_use',
+          projectCount: 1,
+          phaseId: 'not_started',
+        },
+      },
+    });
+
+    await stewardAdmin.projects.setStatus({
+      projectId: project.id,
+      status: 'complete',
+    });
+    await expect(
+      processAdmin.projects.updatePhases({
+        processInstanceId: instanceId,
+        phases: [
+          ...customPhases,
+          { id: 'f9e8d7c6', label: 'Handed over', color: null },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        statusCode: 409,
+        details: {
+          reason: 'phase_kind_in_use',
+          projectCount: 1,
+          phaseId: 'complete',
+        },
+      },
+    });
+    // A phase before the last keeps every kind.
+    await processAdmin.projects.updatePhases({
+      processInstanceId: instanceId,
+      phases: [
+        planning,
+        design,
+        construction,
+        { id: 'f9e8d7c6', label: 'Handed over', color: null },
+        open,
+      ],
     });
   });
 
@@ -290,7 +373,10 @@ describe.concurrent('project phases of a process', () => {
         phases: customPhases.filter(({ id }) => id !== 'not_started'),
       }),
     ).rejects.toMatchObject({
-      cause: { statusCode: 409, details: { projectCount: 1 } },
+      cause: {
+        statusCode: 409,
+        details: { reason: 'phase_in_use', projectCount: 1 },
+      },
     });
   });
 

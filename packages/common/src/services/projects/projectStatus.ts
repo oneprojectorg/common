@@ -54,9 +54,23 @@ export const currentProjectStatus = ({
   profileId: AnyColumn;
   processInstanceId: AnyColumn;
 }): SQL<unknown> =>
+  sql`(${projectStatusWithPosition({ profileId, processInstanceId })} - 'position')`;
+
+/**
+ * {@link currentProjectStatus} with the place of its phase in the list, from
+ * 1, as `position`. `position` is null for a status outside the list.
+ */
+const projectStatusWithPosition = ({
+  profileId,
+  processInstanceId,
+}: {
+  profileId: AnyColumn;
+  processInstanceId: AnyColumn;
+}): SQL =>
   sql`(
     select jsonb_build_object(
       'id', resolved_status.id,
+      'position', phase.position,
       'label', phase.value ->> 'label',
       'kind', case
         when phase.position is null then resolved_status.id
@@ -116,21 +130,15 @@ export const projectPhasePosition = ({
 }): SQL<number> =>
   sql<number>`(
     select coalesce(
-      phase.position::int,
+      (current_status.value ->> 'position')::int,
       case
-        when current_status.id = ${ARCHIVED_PROJECT_STATUS}::text then ${PROJECT_PHASES_MAX_COUNT + 2}::int
+        when current_status.value ->> 'id' = ${ARCHIVED_PROJECT_STATUS}::text then ${PROJECT_PHASES_MAX_COUNT + 2}::int
         else ${PROJECT_PHASES_MAX_COUNT + 1}::int
       end
     )
     from (
-      select ${currentProjectStatus({ profileId, processInstanceId })} ->> 'id' as id
+      select ${projectStatusWithPosition({ profileId, processInstanceId })} as value
     ) current_status
-    left join lateral (
-      select listed.position
-      from jsonb_array_elements(${projectPhaseList(processInstanceId)}) with ordinality as listed(value, position)
-      where listed.value ->> 'id' = current_status.id
-      limit 1
-    ) phase on true
   )`;
 
 /** Parses the JSON that {@link currentProjectStatus} returns. */

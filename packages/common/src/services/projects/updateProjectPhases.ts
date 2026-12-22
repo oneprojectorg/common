@@ -8,6 +8,7 @@ import {
   inArray,
   notExists,
   or,
+  sql,
 } from '@op/db/client';
 import {
   processInstances,
@@ -26,6 +27,7 @@ import {
   parseStoredProjectPhases,
   resolveProjectPhases,
 } from './projectPhases';
+import { currentProjectStatus } from './projectStatus';
 import type { ProjectPhaseStatus, UpdateProjectPhasesInput } from './schemas';
 
 type ProjectPhasesChange = {
@@ -41,7 +43,9 @@ type ProjectPhasesChange = {
  * `instanceData.config.projectPhases`. Takes the process admin bit, as the
  * process settings do. A phase that a project of the process has or has had
  * cannot be removed; a rename keeps the id, so projects keep their phase. The
- * kind of each phase follows from its place in the list.
+ * kind of each phase follows from its place in the list, so a phase that
+ * projects are at cannot become the first or the last phase, or stop being
+ * one: that would start or finish those projects.
  */
 export const updateProjectPhases = async ({
   user,
@@ -93,7 +97,33 @@ export const updateProjectPhases = async ({
       if (projectCount > 0) {
         throw new ConflictError(
           'A removed phase is or was the phase of a project of this process',
-          { projectCount },
+          { reason: 'phase_in_use', projectCount },
+        );
+      }
+    }
+
+    const next = resolveProjectPhases(phases);
+    const kindChangedIds = previous
+      .filter(({ id, kind }) =>
+        next.some((phase) => phase.id === id && phase.kind !== kind),
+      )
+      .map(({ id }) => id);
+
+    if (kindChangedIds.length > 0) {
+      const [inUse] = await countProjectsAtPhases({
+        tx,
+        processInstanceId,
+        phaseIds: kindChangedIds,
+      });
+
+      if (inUse) {
+        throw new ConflictError(
+          'Projects are at a phase whose kind the new list changes',
+          {
+            reason: 'phase_kind_in_use',
+            projectCount: inUse.projectCount,
+            phaseId: inUse.phaseId,
+          },
         );
       }
     }
@@ -121,7 +151,7 @@ export const updateProjectPhases = async ({
     });
 
     return {
-      phases: resolveProjectPhases(phases),
+      phases: next,
       addedCount: phases.length - kept.length,
       removedCount: removedIds.length,
       renamedCount: kept.filter(
@@ -176,4 +206,41 @@ const countProjectsInPhases = async ({
     );
 
   return row?.projectCount ?? 0;
+};
+
+/**
+ * How many projects of the process are at each of the phases now, a project
+ * on hold included, in the order of the phase ids. A phase no project is at
+ * is left out.
+ */
+const countProjectsAtPhases = async ({
+  tx,
+  processInstanceId,
+  phaseIds,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phaseIds: string[];
+}): Promise<{ phaseId: string; projectCount: number }[]> => {
+  const phaseId = sql<string>`${currentProjectStatus({
+    profileId: projects.profileId,
+    processInstanceId: projects.processInstanceId,
+  })} ->> 'id'`;
+
+  return tx
+    .select({ phaseId, projectCount: count() })
+    .from(projects)
+    .where(
+      and(
+        eq(projects.processInstanceId, processInstanceId),
+        inArray(phaseId, phaseIds),
+      ),
+    )
+    .groupBy(sql`1`)
+    .orderBy(
+      sql`min(array_position(array[${sql.join(
+        phaseIds.map((id) => sql`${id}::text`),
+        sql`, `,
+      )}], ${phaseId}))`,
+    );
 };
