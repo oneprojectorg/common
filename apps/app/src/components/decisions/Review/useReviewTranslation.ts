@@ -4,7 +4,6 @@ import { trpc } from '@op/api/client';
 import type { ProposalReview } from '@op/common/client';
 import { useMemo } from 'react';
 
-import { useIsPrintLayout } from '../PrintLayoutProvider';
 import { useTranslateLink } from '../useTranslateLink';
 
 /** Translates the reviewer's notes and feedback; rubric text is config and stays as is. */
@@ -19,11 +18,9 @@ export const useReviewTranslation = (review: ProposalReview) => {
   );
 
   const translateReview = trpc.translation.translateReview.useMutation();
-  const isPrintLayout = useIsPrintLayout();
 
   return useTranslateLink({
     detectionText,
-    enabled: !isPrintLayout,
     request: (targetLocale) =>
       translateReview
         .mutateAsync({ reviewId: review.id, targetLocale })

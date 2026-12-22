@@ -61,7 +61,9 @@ export function SubmittedReviewView({
 
   return (
     <div className="flex flex-col gap-8">
-      <TranslateLink translation={translation} />
+      <div className="contents print:hidden">
+        <TranslateLink translation={translation} />
+      </div>
       {fields.map((field) => (
         <ResultSection
           key={field.key}
