@@ -1,4 +1,5 @@
 import { Button } from '@op/sense/Button';
+import { Header1 } from '@op/sense/Header';
 import {
   PrintDocument,
   PrintFillCircle,
@@ -110,7 +111,7 @@ const FlowingPrintDemo = () => {
         >
           {ARTICLES.map((title) => (
             <PrintSection key={title} className="flex flex-col gap-4">
-              <h1 className="font-serif text-headline">{title}</h1>
+              <Header1 className="text-headline">{title}</Header1>
               {Array.from({ length: 12 }, (_, index) => (
                 <p key={index}>{PARAGRAPH.repeat(6)}</p>
               ))}
