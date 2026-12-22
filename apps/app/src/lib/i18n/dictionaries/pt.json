@@ -3207,6 +3207,7 @@
       "maxPhasesHint": "Um percurso tem no máximo {count} fases.",
       "colorLabel": "Mudar a cor de {name}",
       "colorHint": "Mudar a cor",
+      "colorPopoverLabel": "Cor de {name}",
       "colorsLabel": "Cor",
       "defaultColorOption": "Padrão",
       "redColorOption": "Vermelho",

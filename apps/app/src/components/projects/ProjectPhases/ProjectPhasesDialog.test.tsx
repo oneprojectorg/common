@@ -422,4 +422,30 @@ describe('ProjectPhasesDialog', () => {
       ]),
     });
   });
+
+  it('keeps focus in the dialog, on the first phase name, after Reset to default', async () => {
+    renderDialog(fourPhases);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
+
+    const [first] = screen.getAllByRole('textbox', { name: 'Phase name' });
+    expect(document.activeElement).toBe(first);
+    expect(
+      screen.getByRole('dialog', { name: 'Phases' }).contains(first ?? null),
+    ).toBe(true);
+  });
+
+  it('names the swatches popover after its phase', async () => {
+    renderDialog(fourPhases);
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Change color of Design' }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Color of Design' }),
+    ).toBeTruthy();
+  });
 });

@@ -3207,6 +3207,7 @@
       "maxPhasesHint": "Un recorrido tiene como máximo {count} fases.",
       "colorLabel": "Cambiar el color de {name}",
       "colorHint": "Cambiar color",
+      "colorPopoverLabel": "Color de {name}",
       "colorsLabel": "Color",
       "defaultColorOption": "Predeterminado",
       "redColorOption": "Rojo",

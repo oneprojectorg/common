@@ -162,7 +162,7 @@ const ProjectPhasesForm = ({
   const [invalidPhaseId, setInvalidPhaseId] = useState<string | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const inputs = useRef(new Map<string, HTMLInputElement>());
-  const newPhaseId = useRef<string | null>(null);
+  const focusPhaseId = useRef<string | null>(null);
   const utils = trpc.useUtils();
   const updatePhases = trpc.projects.updatePhases.useMutation();
   const defaultPhases = getDefaultProjectPhases(getKindLabel);
@@ -186,7 +186,7 @@ const ProjectPhasesForm = ({
 
   const addPhase = () => {
     const phase = createProjectPhase();
-    newPhaseId.current = phase.id;
+    focusPhaseId.current = phase.id;
     changePhases(addProjectPhase({ phases, phase }));
   };
 
@@ -270,7 +270,15 @@ const ProjectPhasesForm = ({
               type="button"
               variant="link"
               size="sm"
-              onClick={() => changePhases(defaultPhases)}
+              onClick={() => {
+                changePhases(defaultPhases);
+                // The button goes away with the change, so focus stays in
+                // the dialog on the first phase's name.
+                const [firstPhase] = defaultPhases;
+                if (firstPhase) {
+                  focusPhaseId.current = firstPhase.id;
+                }
+              }}
             >
               {t('resetAction')}
             </Button>
@@ -299,8 +307,8 @@ const ProjectPhasesForm = ({
                       return;
                     }
                     inputs.current.set(phase.id, node);
-                    if (newPhaseId.current === phase.id) {
-                      newPhaseId.current = null;
+                    if (focusPhaseId.current === phase.id) {
+                      focusPhaseId.current = null;
                       node.focus();
                     }
                   }}
@@ -446,7 +454,11 @@ const ProjectPhaseColorPicker = ({
         </TooltipTrigger>
         <TooltipContent>{t('colorHint')}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="start" className="w-auto p-3">
+      <PopoverContent
+        align="start"
+        aria-label={t('colorPopoverLabel', { name: phaseName })}
+        className="w-auto p-3"
+      >
         <RadioGroup
           aria-label={t('colorsLabel')}
           value={color ?? DEFAULT_COLOR}

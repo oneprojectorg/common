@@ -3207,6 +3207,7 @@
       "maxPhasesHint": "A path has at most {count} phases.",
       "colorLabel": "Change color of {name}",
       "colorHint": "Change color",
+      "colorPopoverLabel": "Color of {name}",
       "colorsLabel": "Color",
       "defaultColorOption": "Default",
       "redColorOption": "Red",

@@ -3207,6 +3207,7 @@
       "maxPhasesHint": "Egy útvonalnak legfeljebb {count} szakasza lehet.",
       "colorLabel": "{name} színének módosítása",
       "colorHint": "Szín módosítása",
+      "colorPopoverLabel": "{name} színe",
       "colorsLabel": "Szín",
       "defaultColorOption": "Alapértelmezett",
       "redColorOption": "Piros",
