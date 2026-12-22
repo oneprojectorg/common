@@ -307,7 +307,7 @@ export function ProposalPreview({
         ) : documentState === 'error' ? (
           <DocumentNotAvailable className="py-4" />
         ) : legacyHtml ? (
-          isShown('description') && <ProposalHtmlContent html={legacyHtml} />
+          <ProposalHtmlContent html={legacyHtml} />
         ) : htmlContent && formSchema ? (
           <ProposalContentRenderer
             formSchema={formSchema}
