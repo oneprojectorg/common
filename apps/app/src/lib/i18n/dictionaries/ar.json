@@ -3055,6 +3055,7 @@
       "statusStayOption": "البقاء في {phase}",
       "statusMoveOption": "الانتقال إلى {phase}",
       "statusDropOption": "التخلي عن المشروع",
+      "statusKeepDroppedOption": "إبقاؤه متوقفًا",
       "statusChangedSuffix": "نقل هذا إلى <status></status>",
       "createdEvent": "تم إنشاء المشروع",
       "createdByEvent": "أنشأ <names></names> هذا المشروع",

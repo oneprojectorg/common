@@ -3055,6 +3055,7 @@
       "statusStayOption": "{phase}-এ থাকুক",
       "statusMoveOption": "{phase}-এ নিন",
       "statusDropOption": "প্রকল্পটি বাদ দিন",
+      "statusKeepDroppedOption": "বাদ দেওয়া অবস্থায় রাখুন",
       "statusChangedSuffix": "এটিকে <status></status>-এ নিয়েছে",
       "createdEvent": "প্রকল্প তৈরি হয়েছে",
       "createdByEvent": "<names></names> এই প্রকল্পটি তৈরি করেছে",

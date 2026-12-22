@@ -3055,6 +3055,7 @@
       "statusStayOption": "Maradjon ebben: {phase}",
       "statusMoveOption": "Áthelyezés ide: {phase}",
       "statusDropOption": "A projekt elvetése",
+      "statusKeepDroppedOption": "Maradjon elvetve",
       "statusChangedSuffix": "áthelyezte ide: <status></status>",
       "createdEvent": "A projekt létrejött",
       "createdByEvent": "<names></names> létrehozta ezt a projektet",

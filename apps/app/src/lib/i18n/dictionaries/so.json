@@ -3055,6 +3055,7 @@
       "statusStayOption": "Ku sii jir {phase}",
       "statusMoveOption": "U gudub {phase}",
       "statusDropOption": "Ka tag mashruuca",
+      "statusKeepDroppedOption": "Ka dhig mid la joojiyay",
       "statusChangedSuffix": "u wareejiyay <status></status>",
       "createdEvent": "Mashruuca waa la sameeyay",
       "createdByEvent": "<names></names> ayaa sameeyay mashruucan",

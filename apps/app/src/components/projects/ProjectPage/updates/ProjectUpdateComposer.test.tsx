@@ -25,27 +25,35 @@ type MutationOptions = {
   onSuccess?: (data: unknown, variables: unknown, context: unknown) => void;
 };
 
-const { mutate, setStatus, toast, useCreatePostMutation } = vi.hoisted(() => {
-  const mutate = vi.fn();
+type SetStatusOptions = {
+  onSuccess: (result: unknown) => void;
+  onError: (error: Error, variables: unknown) => void;
+};
 
-  return {
-    mutate,
-    setStatus: vi.fn(),
-    toast: Object.assign(vi.fn(), {
-      success: vi.fn(),
-      error: vi.fn(),
-      info: vi.fn(),
-    }),
-    // The post is created at once, as the API would, so the composer goes on.
-    useCreatePostMutation: (options?: MutationOptions) => ({
-      mutate: (variables: unknown) => {
-        mutate(variables);
-        options?.onSuccess?.({ id: 'post-1' }, variables, undefined);
-      },
-      isPending: false,
-    }),
-  };
-});
+const { mutate, setStatus, setStatusOptions, toast, useCreatePostMutation } =
+  vi.hoisted(() => {
+    const mutate = vi.fn();
+
+    return {
+      mutate,
+      setStatus: vi.fn(),
+      /** The options the composer gave `projects.setStatus.useMutation`. */
+      setStatusOptions: { current: null as SetStatusOptions | null },
+      toast: Object.assign(vi.fn(), {
+        success: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn(),
+      }),
+      // The post is created at once, as the API would, so the composer goes on.
+      useCreatePostMutation: (options?: MutationOptions) => ({
+        mutate: (variables: unknown) => {
+          mutate(variables);
+          options?.onSuccess?.({ id: 'post-1' }, variables, undefined);
+        },
+        isPending: false,
+      }),
+    };
+  });
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -61,7 +69,12 @@ vi.mock('@op/api/client', () => ({
     },
     posts: { createPost: { useMutation: useCreatePostMutation } },
     projects: {
-      setStatus: { useMutation: () => ({ mutate: setStatus }) },
+      setStatus: {
+        useMutation: (options: SetStatusOptions) => {
+          setStatusOptions.current = options;
+          return { mutate: setStatus };
+        },
+      },
     },
   },
 }));
@@ -118,6 +131,13 @@ const renderComposer = (
       />
     </NextIntlClientProvider>,
   );
+
+const getSetStatusOptions = (): SetStatusOptions => {
+  if (!setStatusOptions.current) {
+    throw new Error('The composer has no setStatus mutation');
+  }
+  return setStatusOptions.current;
+};
 
 describe('ProjectUpdateComposer', () => {
   beforeEach(() => {
@@ -255,11 +275,12 @@ describe('ProjectUpdateComposer', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(setStatus).toHaveBeenCalledWith(
-      { projectId: 'project-1', status: 'on_hold', postId: 'post-1' },
-      expect.anything(),
-    );
-    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    expect(setStatus).toHaveBeenCalledWith({
+      projectId: 'project-1',
+      status: 'on_hold',
+      postId: 'post-1',
+    });
+    const callbacks = getSetStatusOptions();
     callbacks.onSuccess({ status: statusFixture('in_progress'), onHold: true });
     expect(toast.success).toHaveBeenCalledWith('Update posted', {
       description:
@@ -280,16 +301,47 @@ describe('ProjectUpdateComposer', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(setStatus).toHaveBeenCalledWith(
-      { projectId: 'project-1', status: 'dropped', postId: 'post-1' },
-      expect.anything(),
-    );
-    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    expect(setStatus).toHaveBeenCalledWith({
+      projectId: 'project-1',
+      status: 'dropped',
+      postId: 'post-1',
+    });
+    const callbacks = getSetStatusOptions();
     callbacks.onSuccess({ status: statusFixture('dropped'), onHold: false });
     expect(toast.success).toHaveBeenCalledWith('Update posted', {
       description:
         'The project is dropped. The Projects tab and the directory show it.',
     });
+  });
+
+  it('says a drop failed after the post, with a retry, even when the composer is gone', async () => {
+    const { unmount } = renderComposer();
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Phase' }),
+      'Drop the project',
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'The funding ended.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+    unmount();
+
+    const change = {
+      projectId: 'project-1',
+      status: 'dropped',
+      postId: 'post-1',
+    };
+    getSetStatusOptions().onError(new Error('Server error'), change);
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'The update was posted, but the phase did not change.',
+      { action: { label: 'Try again', onClick: expect.any(Function) } },
+    );
+    const [, { action }] = toast.error.mock.calls[0] ?? [];
+    action.onClick();
+    expect(setStatus).toHaveBeenLastCalledWith(change);
   });
 
   it('offers a dropped project the phase it was dropped in first, then the later and earlier phases, and no hold or drop', () => {
@@ -301,7 +353,7 @@ describe('ProjectUpdateComposer', () => {
         (option) => option.textContent,
       ),
     ).toEqual([
-      'Stay in Dropped',
+      'Keep it dropped',
       'Move to In progress',
       'Move to Complete',
       'Move to Not started',
@@ -321,11 +373,12 @@ describe('ProjectUpdateComposer', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
-    expect(setStatus).toHaveBeenCalledWith(
-      { projectId: 'project-1', status: 'in_progress', postId: 'post-1' },
-      expect.anything(),
-    );
-    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    expect(setStatus).toHaveBeenCalledWith({
+      projectId: 'project-1',
+      status: 'in_progress',
+      postId: 'post-1',
+    });
+    const callbacks = getSetStatusOptions();
     callbacks.onSuccess({
       status: statusFixture('in_progress'),
       onHold: false,
@@ -368,8 +421,8 @@ describe('ProjectUpdateComposer', () => {
       status: 'complete',
       postId: 'post-1',
     };
-    expect(setStatus).toHaveBeenCalledWith(change, expect.anything());
-    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    expect(setStatus).toHaveBeenCalledWith(change);
+    const callbacks = getSetStatusOptions();
 
     callbacks.onSuccess({ status: statusFixture('complete') });
     expect(toast.success).toHaveBeenCalledWith('Update posted', {
@@ -377,7 +430,7 @@ describe('ProjectUpdateComposer', () => {
         'Moved to Complete. The Projects tab and the directory show it.',
     });
 
-    callbacks.onError(new Error('Server error'));
+    callbacks.onError(new Error('Server error'), change);
     expect(toast.error).toHaveBeenCalledWith(
       'The update was posted, but the phase did not change.',
       { action: { label: 'Try again', onClick: expect.any(Function) } },
@@ -385,6 +438,6 @@ describe('ProjectUpdateComposer', () => {
     const [, { action }] = toast.error.mock.calls[0] ?? [];
     action.onClick();
     expect(setStatus).toHaveBeenCalledTimes(2);
-    expect(setStatus).toHaveBeenLastCalledWith(change, expect.anything());
+    expect(setStatus).toHaveBeenLastCalledWith(change);
   });
 });

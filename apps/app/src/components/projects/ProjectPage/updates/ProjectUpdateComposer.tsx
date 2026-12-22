@@ -71,56 +71,6 @@ export const ProjectUpdateComposer = ({
   const getStatusLabel = useProjectStatusLabel();
 
   const utils = trpc.useUtils();
-  const setStatus = trpc.projects.setStatus.useMutation();
-
-  const changeStatus = (change: { status: string; postId?: string }): void =>
-    setStatus.mutate(
-      { projectId, ...change },
-      {
-        onSuccess: (result) => {
-          void utils.projects.get.invalidate();
-          void utils.projects.listStatusUpdates.invalidate({ projectId });
-          void utils.projects.listHistory.invalidate({ projectId });
-          toast.success(t('updates.postedTitle'), {
-            description: getChangeDescription(result),
-          });
-        },
-        onError: (error) => {
-          logger.error('Project status change failed', { error, projectId });
-          toast.error(t('updates.statusError'), {
-            action: {
-              label: tRoot('Try again'),
-              onClick: () => changeStatus(change),
-            },
-          });
-        },
-      },
-    );
-
-  const isDropped = status.kind === 'dropped';
-  const holdOption = onHold
-    ? { id: HOLD_OFF_OPTION, label: t('updates.statusResumeOption') }
-    : { id: HOLD_ON_OPTION, label: t('updates.statusHoldOption') };
-  // A dropped project takes no hold and no second drop: it can only move.
-  const statusOptions = [
-    {
-      id: STAY_OPTION,
-      label: t('updates.statusStayOption', { phase: getStatusLabel(status) }),
-    },
-    ...getMovePhases({ phases, phase, isDropped }).map((movePhase) => ({
-      id: movePhase.id,
-      label: t('updates.statusMoveOption', {
-        phase: getStatusLabel(movePhase),
-      }),
-    })),
-    ...(isDropped
-      ? []
-      : [
-          holdOption,
-          { id: DROP_OPTION, label: t('updates.statusDropOption') },
-        ]),
-  ];
-
   const getChangeDescription = (result: {
     status: ProjectStatus;
     onHold: boolean;
@@ -139,6 +89,54 @@ export const ProjectUpdateComposer = ({
           phase: getStatusLabel(result.status),
         });
   };
+
+  // The status is set after the post, so the composer can be gone by then.
+  // The callbacks sit on the hook, which runs them even after an unmount.
+  const setStatus = trpc.projects.setStatus.useMutation({
+    onSuccess: (result) => {
+      void utils.projects.get.invalidate();
+      void utils.projects.listStatusUpdates.invalidate({ projectId });
+      void utils.projects.listHistory.invalidate({ projectId });
+      toast.success(t('updates.postedTitle'), {
+        description: getChangeDescription(result),
+      });
+    },
+    onError: (error, change) => {
+      logger.error('Project status change failed', { error, projectId });
+      toast.error(t('updates.statusError'), {
+        action: {
+          label: tRoot('Try again'),
+          onClick: () => setStatus.mutate(change),
+        },
+      });
+    },
+  });
+
+  const isDropped = status.kind === 'dropped';
+  const holdOption = onHold
+    ? { id: HOLD_OFF_OPTION, label: t('updates.statusResumeOption') }
+    : { id: HOLD_ON_OPTION, label: t('updates.statusHoldOption') };
+  // A dropped project takes no hold and no second drop: it can only move.
+  const statusOptions = [
+    {
+      id: STAY_OPTION,
+      label: isDropped
+        ? t('updates.statusKeepDroppedOption')
+        : t('updates.statusStayOption', { phase: getStatusLabel(status) }),
+    },
+    ...getMovePhases({ phases, phase, isDropped }).map((movePhase) => ({
+      id: movePhase.id,
+      label: t('updates.statusMoveOption', {
+        phase: getStatusLabel(movePhase),
+      }),
+    })),
+    ...(isDropped
+      ? []
+      : [
+          holdOption,
+          { id: DROP_OPTION, label: t('updates.statusDropOption') },
+        ]),
+  ];
 
   const getSelectedStatus = (): string | null => {
     if (selectedOption === HOLD_ON_OPTION) {
@@ -172,7 +170,11 @@ export const ProjectUpdateComposer = ({
       return;
     }
 
-    changeStatus({ status: selectedStatus, postId: createdPost?.id });
+    setStatus.mutate({
+      projectId,
+      status: selectedStatus,
+      postId: createdPost?.id,
+    });
   };
 
   return (

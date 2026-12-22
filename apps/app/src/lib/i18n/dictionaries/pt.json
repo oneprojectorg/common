@@ -3055,6 +3055,7 @@
       "statusStayOption": "Ficar em {phase}",
       "statusMoveOption": "Passar para {phase}",
       "statusDropOption": "Abandonar o projeto",
+      "statusKeepDroppedOption": "Mantê-lo abandonado",
       "statusChangedSuffix": "passou isto para <status></status>",
       "createdEvent": "Projeto criado",
       "createdByEvent": "<names></names> criou este projeto",
