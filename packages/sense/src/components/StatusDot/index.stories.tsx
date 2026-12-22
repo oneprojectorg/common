@@ -1,4 +1,9 @@
-import { StatusDot, type StatusDotSwatch } from '@op/sense/StatusDot';
+import {
+  StatusDot,
+  type StatusDotSwatch,
+  getStatusDotColorClasses,
+} from '@op/sense/StatusDot';
+import { cn } from '@op/sense/lib/utils';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 const meta: Meta<typeof StatusDot> = {
@@ -86,6 +91,34 @@ export const LargeSize: Story = {
       <StatusDot size="sm">Small, 8px</StatusDot>
       <StatusDot size="md">Medium, 12px</StatusDot>
       <StatusDot size="lg">Large, 14px</StatusDot>
+    </div>
+  ),
+};
+
+/** `getStatusDotColorClasses` paints another mark, such as a step of a track, in a dot's color. */
+export const MatchingMarks: Story = {
+  render: () => (
+    <div className="flex flex-col gap-3 text-base">
+      {SWATCHES.map((swatch) => {
+        const { fill, border } = getStatusDotColorClasses({ swatch });
+
+        return (
+          <div key={swatch} className="flex items-center gap-3">
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-5 items-center justify-center rounded-full border-2',
+                border,
+              )}
+            >
+              <span className={cn('size-2.5 rounded-full', fill)} />
+            </span>
+            <StatusDot swatch={swatch} size="lg">
+              {swatch}
+            </StatusDot>
+          </div>
+        );
+      })}
     </div>
   ),
 };

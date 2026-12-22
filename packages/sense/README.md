@@ -245,6 +245,9 @@ published source lags its declared dependency versions. Reapply if you re-run
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.
+- `radio-group.tsx` — `RadioGroupItem` renders its `children` before the
+  checked mark. The registry drops them, so an item could not show its value,
+  such as the dot of a color swatch.
 - `popover.tsx` — the positioner takes `dir` from the nearest
   `DirectionProvider`. Floating UI decides which side `align="start"` means
   from the popup's CSS direction, and the portal moves the popup under

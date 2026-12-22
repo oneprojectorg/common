@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { StatusDot, type StatusDotProps } from './index';
+import {
+  StatusDot,
+  type StatusDotProps,
+  getStatusDotColorClasses,
+} from './index';
 
 function getDotClasses(props: Omit<StatusDotProps, 'children'>) {
   const html = renderToStaticMarkup(<StatusDot {...props}>Label</StatusDot>);
@@ -44,5 +48,20 @@ describe('StatusDot', () => {
 
   it('sizes the dot', () => {
     expect(getDotClasses({ size: 'lg' })).toContain('size-3.5');
+  });
+
+  it('gives a matching mark the classes of the dot color, a swatch over the intent', () => {
+    expect(getStatusDotColorClasses({ intent: 'primary' })).toEqual({
+      fill: 'bg-primary',
+      border: 'border-primary',
+      ring: 'ring-primary',
+    });
+    expect(
+      getStatusDotColorClasses({ intent: 'primary', swatch: 'blue' }),
+    ).toEqual({
+      fill: 'bg-blue-400',
+      border: 'border-blue-400',
+      ring: 'ring-blue-400',
+    });
   });
 });
