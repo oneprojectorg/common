@@ -3137,7 +3137,7 @@
       "changeStewardsAction": "Alterar gestores",
       "emptyDescription": "Escolha propostas na aba {tab} e crie projetos a partir delas. Eles aparecem aqui com o estado, a última atualização e a próxima atualização prevista.",
       "noMatchDescription": "Remova um filtro para ver o resto.",
-      "onHoldCount": "<strong>{count}</strong> em pausa",
+      "onHoldCount": "{count, plural, one {<strong>#</strong> em pausa} other {<strong>#</strong> em pausa}}",
       "droppedCount": "{count, plural, one {<strong>#</strong> abandonado} other {<strong>#</strong> abandonados}}",
       "mapLabel": "Mapa dos projetos de {process}",
       "noLocationSet": "Sem localização",
