@@ -19,6 +19,7 @@ export const ProjectUpdates = ({
   projectId,
   profileId,
   status,
+  phase,
   onHold,
   phases,
   updateAuthors,
@@ -30,6 +31,8 @@ export const ProjectUpdates = ({
   /** The project's profile, which the updates feed reads. */
   profileId: string;
   status: ProjectStatus;
+  /** The phase the project is in, or was in when it was dropped. */
+  phase: ProjectStatus;
   /** Whether the project is on hold in its phase. */
   onHold: boolean;
   /** The phases the project moves through, in order. */
@@ -56,6 +59,7 @@ export const ProjectUpdates = ({
           projectId={projectId}
           profileId={profileId}
           status={status}
+          phase={phase}
           onHold={onHold}
           phases={phases}
           authors={updateAuthors}
@@ -97,6 +101,7 @@ const ProjectUpdatesComposerSlot = ({
   projectId,
   profileId,
   status,
+  phase,
   onHold,
   phases,
   authors,
@@ -104,6 +109,7 @@ const ProjectUpdatesComposerSlot = ({
   projectId: string;
   profileId: string;
   status: ProjectStatus;
+  phase: ProjectStatus;
   onHold: boolean;
   phases: ProjectPhaseStatus[];
   authors: [ProjectSteward, ...ProjectSteward[]];
@@ -119,6 +125,7 @@ const ProjectUpdatesComposerSlot = ({
       projectId={projectId}
       profileId={profileId}
       status={status}
+      phase={phase}
       onHold={onHold}
       phases={phases}
       authors={authors}

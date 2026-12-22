@@ -3078,6 +3078,7 @@
       "statusHoldOption": "تعليق المشروع",
       "statusResumeOption": "استئناف",
       "postedOnHoldDescription": "المشروع معلّق. يظهر ذلك في تبويب المشاريع وفي الدليل.",
+      "postedDroppedDescription": "المشروع متوقف. يظهر ذلك في تبويب المشاريع وفي الدليل.",
       "postedResumedDescription": "عاد العمل على المشروع.",
       "putOnHoldSuffix": "علّق هذا",
       "resumedSuffix": "استأنف هذا",

@@ -1,5 +1,9 @@
 import type { ProjectWithAccess } from '@op/api/encoders';
-import type { ProjectPhaseStatus, ProjectStatus } from '@op/common/client';
+import type {
+  ProjectPhaseColor,
+  ProjectPhaseStatus,
+  ProjectStatus,
+} from '@op/common/client';
 import { StatusDot } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
 import { LuCheck, LuClock, LuX } from 'react-icons/lu';
@@ -10,7 +14,8 @@ import { ProjectStatusText } from '../ProjectStatusText';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { useProjectDates } from '../projectDates';
 import {
-  getProjectStatusIntent,
+  PROJECT_PHASE_COLOR_CLASSES,
+  getProjectStatusDot,
   useProjectStatusLabel,
 } from '../projectStatus';
 import {
@@ -38,15 +43,15 @@ interface ProjectTrackPhase {
 
 /**
  * The Status section of the project page: the status, when it was set, the
- * first sentence of the update that set it, and the track of phases. An
- * archived project shows Archived, its reason, and a
+ * first sentence of the update that set it, and the track of phases. A
+ * dropped or archived project shows Dropped or Archived, its reason, and a
  * track that stops on the phase it was in. A project on hold shows its phase
  * on hold, from the date of the hold. Cadence is not built yet.
  */
 export const ProjectStatusCard = ({
   phases: projectPhases,
+  status: projectStatus,
   phase,
-  previousPhase,
   phaseUpdatedAt,
   onHold,
   statusUpdatedAt,
@@ -58,10 +63,10 @@ export const ProjectStatusCard = ({
 }: {
   /** The phases the project moves through, in order. */
   phases: ProjectPhaseStatus[];
-  /** The latest status that is not archived. */
+  /** The project's status: its phase, `dropped` or `archived`. */
+  status: ProjectStatus;
+  /** The phase the project is in, or was in when it was dropped or archived. */
   phase: ProjectStatus;
-  /** The phase before the current one. Null when it had none. */
-  previousPhase: ProjectStatus | null;
   /** When the phase was set. Null while the project has the default status. */
   phaseUpdatedAt: string | null;
   /** Whether the project is on hold in its phase. */
@@ -82,20 +87,26 @@ export const ProjectStatusCard = ({
   const { formatRelativeDate } = useProjectDates();
   const showNotBuiltYet = useNotBuiltYet();
   const status: ProjectStatus = archive
-    ? { id: 'archived', label: null, kind: 'archived' }
-    : phase;
+    ? { id: 'archived', label: null, kind: 'archived', color: null }
+    : projectStatus;
   const isOnHold = onHold && !archive;
+  const isDropped = !archive && status.kind === 'dropped';
+  let stopReason: ProjectStopReason | undefined;
+  if (archive) {
+    stopReason = 'archived';
+  } else if (isDropped) {
+    stopReason = 'dropped';
+  }
   const reason = archive ? archive.note : statusReason;
   const setAt =
     archive?.archivedAt ??
-    (isOnHold ? statusUpdatedAt : phaseUpdatedAt) ??
+    (isOnHold || isDropped ? statusUpdatedAt : phaseUpdatedAt) ??
     createdAt;
   const trackPhases = getTrackPhases({
     phases: projectPhases,
     phase,
-    previousPhase,
     phaseUpdatedAt,
-    isArchived: archive !== null,
+    stopReason,
     isOnHold,
     createdAt,
   });
@@ -120,7 +131,7 @@ export const ProjectStatusCard = ({
             className="flex items-center justify-between gap-2"
           >
             <StatusDot
-              intent={getProjectStatusIntent({ status, onHold: isOnHold })}
+              {...getProjectStatusDot({ status, onHold: isOnHold })}
               className="text-base"
             >
               <ProjectStatusText status={status} onHold={isOnHold} />
@@ -193,7 +204,10 @@ const ProjectPhaseStep = ({
     >
       <span aria-hidden className="flex flex-col items-center self-stretch">
         <ProjectTrackConnector line={lineBefore} />
-        <ProjectPhaseMark state={trackPhase.state} />
+        <ProjectPhaseMark
+          state={trackPhase.state}
+          color={trackPhase.phase.color}
+        />
         <ProjectTrackConnector line={lineAfter} />
       </span>
       <span
@@ -243,12 +257,31 @@ const ProjectTrackConnector = ({ line }: { line: ProjectTrackLine }) => (
 const getLineState = (state?: ProjectPhaseState): ProjectTrackLine =>
   state === 'ahead' ? 'ahead' : 'reached';
 
-const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
+const DEFAULT_PHASE_COLOR_CLASSES = {
+  border: 'border-primary',
+  fill: 'bg-primary',
+};
+
+/** The mark of a step. A phase's color paints a done or current mark. */
+const ProjectPhaseMark = ({
+  state,
+  color,
+}: {
+  state: ProjectPhaseState;
+  color: ProjectPhaseColor | null;
+}) => {
+  const { border, fill } = color
+    ? PROJECT_PHASE_COLOR_CLASSES[color]
+    : DEFAULT_PHASE_COLOR_CLASSES;
+
   if (state === 'done') {
     return (
       <span
         aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+        className={cn(
+          'flex size-5 shrink-0 items-center justify-center rounded-full text-primary-foreground',
+          fill,
+        )}
       >
         <LuCheck className="size-3" strokeWidth={3} />
       </span>
@@ -281,9 +314,12 @@ const ProjectPhaseMark = ({ state }: { state: ProjectPhaseState }) => {
     return (
       <span
         aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary"
+        className={cn(
+          'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+          border,
+        )}
       >
-        <span className="size-2.5 rounded-full bg-primary" />
+        <span className={cn('size-2.5 rounded-full', fill)} />
       </span>
     );
   }
@@ -315,53 +351,47 @@ const getPhaseNoteKey = ({
 };
 
 /**
- * The phases on the track: every phase that is not a dropped phase. A dropped
- * project stops on the phase it was in before the drop; an archived one
- * stops on its phase, or where it was dropped. A project on hold holds on its
- * phase. A complete phase is done. The first phase is reached when the
- * project is created.
+ * The phases on the track. A dropped or archived project stops on the phase
+ * it was in. A project on hold holds on its phase. The last phase is done.
+ * The first phase is reached when the project is created.
  */
 const getTrackPhases = ({
   phases,
   phase,
-  previousPhase,
   phaseUpdatedAt,
-  isArchived,
+  stopReason,
   isOnHold,
   createdAt,
 }: {
   phases: ProjectPhaseStatus[];
   phase: ProjectStatus;
-  previousPhase: ProjectStatus | null;
   phaseUpdatedAt: string | null;
-  isArchived: boolean;
+  /** Why the project stopped. Omit while it goes on. */
+  stopReason?: ProjectStopReason;
   isOnHold: boolean;
   createdAt?: string;
 }): ProjectTrackPhase[] => {
-  const trackPhases = phases.filter(({ kind }) => kind !== 'dropped');
-  const isDropped = phase.kind === 'dropped';
-  const isStopped = isDropped || isArchived;
-  const stopPhaseId = isDropped ? previousPhase?.id : phase.id;
-  const stopIndex = trackPhases.findIndex(({ id }) => id === stopPhaseId);
-  // A project dropped before it had another status stops on the first phase.
-  const reachedIndex = Math.max(stopIndex, 0);
-  const isReachedPhaseComplete = trackPhases[reachedIndex]?.kind === 'complete';
-  const stopReason: ProjectStopReason = isArchived ? 'archived' : 'dropped';
+  // A phase that is no longer in the list puts the project on the first phase.
+  const reachedIndex = Math.max(
+    phases.findIndex(({ id }) => id === phase.id),
+    0,
+  );
+  const isReachedPhaseComplete = phases[reachedIndex]?.kind === 'complete';
 
-  return trackPhases.map((trackPhase, index) => {
+  return phases.map((trackPhase, index) => {
     let state: ProjectPhaseState = 'ahead';
     if (index < reachedIndex) {
       state = 'done';
     } else if (index === reachedIndex) {
       state = getReachedState({
-        isStopped,
+        isStopped: stopReason !== undefined,
         isOnHold,
         isReachedPhaseComplete,
       });
     }
 
     let reachedAt = index === 0 ? createdAt : undefined;
-    if (index === reachedIndex && !isDropped && phaseUpdatedAt) {
+    if (index === reachedIndex && phaseUpdatedAt) {
       reachedAt = phaseUpdatedAt;
     }
 

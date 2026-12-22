@@ -1,3 +1,4 @@
+import type { ProjectPhaseStatus } from '@op/common/client';
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -13,18 +14,22 @@ vi.mock('../notBuiltYet', () => ({ useNotBuiltYet: () => vi.fn() }));
 const renderCard = ({
   onHold,
   archived = false,
+  dropped = false,
   statusReason = null,
+  phases = defaultPhasesFixture,
 }: {
   onHold: boolean;
   archived?: boolean;
+  dropped?: boolean;
   statusReason?: string | null;
+  phases?: ProjectPhaseStatus[];
 }) =>
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
       <ProjectStatusCard
-        phases={defaultPhasesFixture}
+        phases={phases}
+        status={statusFixture(dropped ? 'dropped' : 'in_progress')}
         phase={statusFixture('in_progress')}
-        previousPhase={statusFixture('not_started')}
         phaseUpdatedAt="2026-03-02T10:00:00.000Z"
         onHold={onHold}
         statusUpdatedAt="2026-04-05T10:00:00.000Z"
@@ -78,6 +83,47 @@ describe('ProjectStatusCard', () => {
     expect(getStatusRow()).toContain('Archived');
     expect(getStatusRow()).not.toContain('On hold');
     expect(getCurrentStep()?.textContent).toContain('Archived here');
+  });
+
+  it('shows Dropped from the date of the drop, and stops the track on the phase it was dropped in', () => {
+    renderCard({ onHold: false, dropped: true });
+
+    expect(getStatusRow()).toContain('Dropped');
+    expect(getStatusRow()).toContain('Apr 5');
+    expect(getCurrentStep()?.textContent).toContain(
+      'In progress · Dropped here',
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Phases' }))
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      expect.stringContaining('Not started'),
+      expect.stringContaining('In progress · Dropped here'),
+      'Complete',
+    ]);
+  });
+
+  it('paints a done and the current phase in the color the process gave it', () => {
+    const [notStarted, inProgress, complete] = defaultPhasesFixture;
+    if (!notStarted || !inProgress || !complete) {
+      throw new Error('The default list has three phases');
+    }
+    const { container } = renderCard({
+      onHold: false,
+      phases: [
+        { ...notStarted, color: 'purple' },
+        { ...inProgress, color: 'blue' },
+        complete,
+      ],
+    });
+    const marks = [
+      ...container.querySelectorAll('li > span[aria-hidden] > span.size-5'),
+    ];
+
+    expect(marks[0]?.className).toContain('bg-purple-500');
+    expect(marks[1]?.className).toContain('border-blue-400');
+    expect(marks[2]?.className).toContain('border-input');
   });
 
   it('shows the first sentence of the update that set the status under it', () => {

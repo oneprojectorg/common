@@ -3078,6 +3078,7 @@
       "statusHoldOption": "Put on hold",
       "statusResumeOption": "Resume",
       "postedOnHoldDescription": "The project is on hold. The Projects tab and the directory show it.",
+      "postedDroppedDescription": "The project is dropped. The Projects tab and the directory show it.",
       "postedResumedDescription": "The project is under way again.",
       "putOnHoldSuffix": "put this on hold",
       "resumedSuffix": "resumed this",

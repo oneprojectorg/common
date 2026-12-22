@@ -1,5 +1,6 @@
 import { trpc } from '@op/api/client';
 import {
+  DROPPED_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
   type ProjectPhaseStatus,
   type ProjectStatus,
@@ -28,26 +29,31 @@ const STAY_OPTION = 'stay';
 /** The select options that start and end a hold. Never a phase id. */
 const HOLD_ON_OPTION = 'hold:on';
 const HOLD_OFF_OPTION = 'hold:off';
+/** The select option that drops the project. Never a phase id. */
+const DROP_OPTION = 'drop';
 
 /**
  * The composer at the top of the Updates column, for the people who manage
  * the project. An update is posted as a steward organization; when the person
  * may post as several, a select chooses which. When the person picks another
- * phase, or to put the project on hold or resume it, the update is posted
- * first, then the status is set with the new post's id.
+ * phase, or to put the project on hold, resume it or drop it, the update is
+ * posted first, then the status is set with the new post's id.
  */
 export const ProjectUpdateComposer = ({
   projectId,
   profileId,
   status,
+  phase,
   onHold,
   phases,
   authors,
 }: {
   projectId: string;
   profileId: string;
-  /** The project's current status. */
+  /** The project's current status: its phase, or `dropped`. */
   status: ProjectStatus;
+  /** The phase the project is in, or was in when it was dropped. */
+  phase: ProjectStatus;
   /** Whether the project is on hold in its phase. */
   onHold: boolean;
   /** The phases the project moves through, in order. */
@@ -91,26 +97,28 @@ export const ProjectUpdateComposer = ({
       },
     );
 
-  const otherPhases = getOtherPhases({ status, phases });
-  const toMoveOption = ({ phase }: { phase: ProjectPhaseStatus }) => ({
-    id: phase.id,
-    label: t('updates.statusMoveOption', { phase: getStatusLabel(phase) }),
-  });
+  const isDropped = status.kind === 'dropped';
+  const holdOption = onHold
+    ? { id: HOLD_OFF_OPTION, label: t('updates.statusResumeOption') }
+    : { id: HOLD_ON_OPTION, label: t('updates.statusHoldOption') };
+  // A dropped project takes no hold and no second drop: it can only move.
   const statusOptions = [
     {
       id: STAY_OPTION,
       label: t('updates.statusStayOption', { phase: getStatusLabel(status) }),
     },
-    ...otherPhases.filter(({ isDrop }) => !isDrop).map(toMoveOption),
-    onHold
-      ? { id: HOLD_OFF_OPTION, label: t('updates.statusResumeOption') }
-      : { id: HOLD_ON_OPTION, label: t('updates.statusHoldOption') },
-    ...otherPhases
-      .filter(({ isDrop }) => isDrop)
-      .map(({ phase }) => ({
-        id: phase.id,
-        label: t('updates.statusDropOption'),
-      })),
+    ...getMovePhases({ phases, phase, isDropped }).map((movePhase) => ({
+      id: movePhase.id,
+      label: t('updates.statusMoveOption', {
+        phase: getStatusLabel(movePhase),
+      }),
+    })),
+    ...(isDropped
+      ? []
+      : [
+          holdOption,
+          { id: DROP_OPTION, label: t('updates.statusDropOption') },
+        ]),
   ];
 
   const getChangeDescription = (result: {
@@ -119,6 +127,10 @@ export const ProjectUpdateComposer = ({
   }): string => {
     if (result.onHold) {
       return t('updates.postedOnHoldDescription');
+    }
+
+    if (result.status.kind === 'dropped') {
+      return t('updates.postedDroppedDescription');
     }
 
     return onHold && result.status.id === status.id
@@ -135,6 +147,10 @@ export const ProjectUpdateComposer = ({
 
     if (selectedOption === HOLD_OFF_OPTION) {
       return status.id;
+    }
+
+    if (selectedOption === DROP_OPTION) {
+      return DROPPED_PROJECT_STATUS;
     }
 
     return phases.some(({ id }) => id === selectedOption)
@@ -205,32 +221,28 @@ export const ProjectUpdateComposer = ({
 };
 
 /**
- * The phases the composer offers besides the current one: the later phases
- * in order, then the earlier ones, then dropping the project, which moves it
- * to the first dropped phase. Other dropped phases come before the drop.
+ * The phases the composer offers a move to: the later phases in order, then
+ * the earlier ones. A dropped project can also take up the phase it was
+ * dropped in, first.
  */
-const getOtherPhases = ({
-  status,
+const getMovePhases = ({
   phases,
+  phase,
+  isDropped,
 }: {
-  status: ProjectStatus;
   phases: ProjectPhaseStatus[];
-}): Array<{ phase: ProjectPhaseStatus; isDrop: boolean }> => {
-  const trackPhases = phases.filter(({ kind }) => kind !== 'dropped');
-  const index = trackPhases.findIndex(({ id }) => id === status.id);
-  const laterPhases = index === -1 ? [] : trackPhases.slice(index + 1);
-  const earlierPhases =
-    index === -1 ? trackPhases : trackPhases.slice(0, index);
-  const [dropPhase, ...otherDroppedPhases] = phases.filter(
-    ({ kind, id }) => kind === 'dropped' && id !== status.id,
-  );
+  phase: ProjectStatus;
+  isDropped: boolean;
+}): ProjectPhaseStatus[] => {
+  const index = phases.findIndex(({ id }) => id === phase.id);
+
+  if (index === -1) {
+    return phases;
+  }
 
   return [
-    ...[...laterPhases, ...earlierPhases, ...otherDroppedPhases].map(
-      (phase) => ({ phase, isDrop: false }),
-    ),
-    ...(dropPhase && status.kind !== 'dropped'
-      ? [{ phase: dropPhase, isDrop: true }]
-      : []),
+    ...(isDropped ? phases.slice(index, index + 1) : []),
+    ...phases.slice(index + 1),
+    ...phases.slice(0, index),
   ];
 };

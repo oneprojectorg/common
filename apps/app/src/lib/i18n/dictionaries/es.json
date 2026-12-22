@@ -3078,6 +3078,7 @@
       "statusHoldOption": "Poner en pausa",
       "statusResumeOption": "Reanudar",
       "postedOnHoldDescription": "El proyecto está en pausa. La pestaña Proyectos y el directorio lo muestran.",
+      "postedDroppedDescription": "El proyecto está abandonado. La pestaña Proyectos y el directorio lo muestran.",
       "postedResumedDescription": "El proyecto está en marcha de nuevo.",
       "putOnHoldSuffix": "puso esto en pausa",
       "resumedSuffix": "reanudó esto",

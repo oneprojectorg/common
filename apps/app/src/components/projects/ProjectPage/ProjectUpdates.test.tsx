@@ -32,6 +32,7 @@ const renderUpdates = (canPost: boolean) =>
         projectId="project-1"
         profileId="project-profile"
         status={statusFixture('not_started')}
+        phase={statusFixture('not_started')}
         onHold={false}
         phases={defaultPhasesFixture}
         updateAuthors={canPost ? [gardenClub] : []}

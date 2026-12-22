@@ -3078,6 +3078,7 @@
       "statusHoldOption": "Szüneteltetés",
       "statusResumeOption": "Folytatás",
       "postedOnHoldDescription": "A projekt szünetel. A Projektek lap és a címtár ezt mutatja.",
+      "postedDroppedDescription": "A projekt elvetve. A Projektek lap és a címtár ezt mutatja.",
       "postedResumedDescription": "A projekt újra halad.",
       "putOnHoldSuffix": "szüneteltette ezt",
       "resumedSuffix": "folytatta ezt",

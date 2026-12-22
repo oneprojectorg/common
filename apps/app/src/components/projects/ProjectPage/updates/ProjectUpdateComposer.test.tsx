@@ -1,3 +1,4 @@
+import type { ProjectStatusKind } from '@op/common/client';
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -102,13 +103,15 @@ vi.mock('next/navigation', async (importOriginal) => ({
 const renderComposer = (
   authors: [ProjectSteward, ...ProjectSteward[]] = [gardenClub],
   onHold = false,
+  status: ProjectStatusKind = 'in_progress',
 ) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectUpdateComposer
         projectId="project-1"
         profileId="project-profile"
-        status={statusFixture('in_progress')}
+        status={statusFixture(status)}
+        phase={statusFixture('in_progress')}
         onHold={onHold}
         phases={defaultPhasesFixture}
         authors={authors}
@@ -262,6 +265,47 @@ describe('ProjectUpdateComposer', () => {
       description:
         'The project is on hold. The Projects tab and the directory show it.',
     });
+  });
+
+  it('drops the project with the new post and says the lists show it', async () => {
+    renderComposer();
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Phase' }),
+      'Drop the project',
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Post an update' }),
+      'The funding ended.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+    expect(setStatus).toHaveBeenCalledWith(
+      { projectId: 'project-1', status: 'dropped', postId: 'post-1' },
+      expect.anything(),
+    );
+    const [, callbacks] = setStatus.mock.calls[0] ?? [];
+    callbacks.onSuccess({ status: statusFixture('dropped'), onHold: false });
+    expect(toast.success).toHaveBeenCalledWith('Update posted', {
+      description:
+        'The project is dropped. The Projects tab and the directory show it.',
+    });
+  });
+
+  it('offers a dropped project the phase it was dropped in first, then the later and earlier phases, and no hold or drop', () => {
+    renderComposer([gardenClub], false, 'dropped');
+
+    const select = screen.getByRole('combobox', { name: 'Phase' });
+    expect(
+      Array.from(select.querySelectorAll('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      'Stay in Dropped',
+      'Move to In progress',
+      'Move to Complete',
+      'Move to Not started',
+    ]);
   });
 
   it('resumes the project in its phase with the new post', async () => {

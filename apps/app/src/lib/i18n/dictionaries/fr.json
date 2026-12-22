@@ -3078,6 +3078,7 @@
       "statusHoldOption": "Mettre en pause",
       "statusResumeOption": "Reprendre",
       "postedOnHoldDescription": "Le projet est en pause. L’onglet Projets et l’annuaire l’affichent.",
+      "postedDroppedDescription": "Le projet est abandonné. L’onglet Projets et l’annuaire l’affichent.",
       "postedResumedDescription": "Le projet a repris.",
       "putOnHoldSuffix": "a mis ce projet en pause",
       "resumedSuffix": "a repris ce projet",

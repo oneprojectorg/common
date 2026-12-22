@@ -3078,6 +3078,7 @@
       "statusHoldOption": "Hakii",
       "statusResumeOption": "Dib u bilow",
       "postedOnHoldDescription": "Mashruuca waa la hakiyay. Tabka Mashaariicda iyo hagaha ayaa muujinaya.",
+      "postedDroppedDescription": "Mashruuca waa la joojiyay. Tabka Mashaariicda iyo hagaha ayaa muujinaya.",
       "postedResumedDescription": "Mashruuca mar kale ayuu socdaa.",
       "putOnHoldSuffix": "ayaa hakiyay",
       "resumedSuffix": "ayaa dib u bilaabay",
