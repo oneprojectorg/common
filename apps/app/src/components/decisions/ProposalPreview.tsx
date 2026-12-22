@@ -6,7 +6,6 @@ import { formatDate } from '@/utils/formatting';
 import { ProposalStatus, Visibility } from '@op/api/encoders';
 import {
   type Proposal,
-  type ProposalExportFixedFieldKey,
   type ProposalSelection,
   getTemplateBudgetCurrency,
   normalizeProposalCategories,
@@ -49,7 +48,6 @@ import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
 import { ProposalContentRenderer } from './ProposalContentRenderer';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { resolveProposalSystemFields } from './proposalContentUtils';
-import { isProposalExportFieldShown } from './proposalExportFields';
 import { useCommentsAllowed } from './useCommentsAllowed';
 
 export type ProposalTranslation = {
@@ -103,7 +101,6 @@ export type ProposalPreviewProps = {
    * don't track document loading (e.g. the review pane) are unaffected.
    */
   documentState?: 'ready' | 'pending' | 'error';
-  shownFieldKeys?: ReadonlySet<string>;
 };
 
 export function ProposalPreview({
@@ -116,7 +113,6 @@ export function ProposalPreview({
   headerBanner,
   onCommentsLinkClick,
   documentState = 'ready',
-  shownFieldKeys,
 }: ProposalPreviewProps) {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
@@ -127,20 +123,12 @@ export function ProposalPreview({
   // Draft has its own banner above, so don't also badge it as hidden.
   const isHidden = !isDraft && proposal.visibility === Visibility.HIDDEN;
   const isRejected = proposal.status === ProposalStatus.REJECTED;
-  const isShown = (key: ProposalExportFixedFieldKey) =>
-    isProposalExportFieldShown({ shownFieldKeys, key });
-  const showsAuthor = isShown('submittedBy');
-  const showsSubmittedDate = isShown('createdAt');
 
   const {
     title: originalTitle,
-    budget: originalBudget,
+    budget,
     category: originalCategory,
   } = resolveProposalSystemFields(proposal);
-  const budget = isShown('budget') ? originalBudget : null;
-  const hasStatusBadges =
-    isShown('status') &&
-    (isRejected || isHidden || proposal.isFlagged || Boolean(selection));
 
   const rawHtmlContent = translation?.htmlContent ?? proposal.htmlContent;
   // Filter to only string values — array fields (e.g. category) are system
@@ -153,12 +141,9 @@ export function ProposalPreview({
       )
     : null;
   const title = (translation?.htmlContent.title as string) ?? originalTitle;
-  let categories: string[] = [];
-  if (isShown('categories')) {
-    categories = translation?.htmlContent.category
-      ? normalizeProposalCategories(translation.htmlContent.category)
-      : normalizeProposalCategories(originalCategory);
-  }
+  const categories = translation?.htmlContent.category
+    ? normalizeProposalCategories(translation.htmlContent.category)
+    : normalizeProposalCategories(originalCategory);
   const translatedMeta = translation
     ? parseTranslatedMeta(translation.htmlContent)
     : null;
@@ -181,7 +166,7 @@ export function ProposalPreview({
         )}
 
         <div className="flex flex-col gap-6">
-          {hasStatusBadges && (
+          {(isRejected || isHidden || proposal.isFlagged || selection) && (
             <div className="flex flex-wrap gap-2">
               {isRejected && (
                 <StatusBadge variant="alert" icon={LuCircleX}>
@@ -248,31 +233,28 @@ export function ProposalPreview({
               </TagGroup>
             )}
 
-            {proposal.submittedBy && (showsAuthor || showsSubmittedDate) && (
+            {proposal.submittedBy && (
               <div className="flex items-center gap-2">
-                {showsAuthor ? (
-                  <ProfileAvatar
-                    profile={proposal.submittedBy}
-                    withLink={!proposal.submittedBy.isAnonymous}
-                    className="size-8"
-                  />
-                ) : null}
+                <ProfileAvatar
+                  profile={proposal.submittedBy}
+                  withLink={!proposal.submittedBy.isAnonymous}
+                  className="size-8"
+                />
                 <div className="flex flex-col">
-                  {showsAuthor &&
-                    (proposal.submittedBy.isAnonymous || !canLinkToProfile ? (
-                      <span className="text-base">
-                        <bdi>{authorName}</bdi>
-                      </span>
-                    ) : (
-                      <NavLink
-                        href={`/profile/${proposal.submittedBy.slug}`}
-                        // Without this it falls through to the browser's ring.
-                        className="w-fit rounded-sm text-base font-strong text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                      >
-                        <bdi>{authorName}</bdi>
-                      </NavLink>
-                    ))}
-                  {!isDraft && showsSubmittedDate && (
+                  {proposal.submittedBy.isAnonymous || !canLinkToProfile ? (
+                    <span className="text-base">
+                      <bdi>{authorName}</bdi>
+                    </span>
+                  ) : (
+                    <NavLink
+                      href={`/profile/${proposal.submittedBy.slug}`}
+                      // Without this it falls through to the browser's ring.
+                      className="w-fit rounded-sm text-base font-strong text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <bdi>{authorName}</bdi>
+                    </NavLink>
+                  )}
+                  {!isDraft && (
                     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       <span>
                         {t('decisions.proposals.submittedOnLabel')}{' '}
@@ -314,7 +296,6 @@ export function ProposalPreview({
             htmlContent={htmlContent}
             location={proposal.proposalData?.location}
             translatedMeta={translatedMeta}
-            shownFieldKeys={shownFieldKeys}
           />
         ) : null}
       </div>

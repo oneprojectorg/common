@@ -17,14 +17,12 @@ type ProposalSource = NonNullable<ProposalWithSources['sources']>[number];
 
 interface ProposalsPrintProps {
   proposals: ProposalWithSources[];
-  proposalFields?: readonly string[];
   onReady: () => void;
   onError: (error: unknown) => void;
 }
 
 export const ProposalsPrint = ({
   proposals,
-  proposalFields,
   onReady,
   onError,
 }: ProposalsPrintProps) => (
@@ -44,12 +42,7 @@ export const ProposalsPrint = ({
         >
           {proposals.map((proposal) => (
             <PrintSection key={proposal.id}>
-              <ProposalPreview
-                proposal={proposal}
-                shownFieldKeys={
-                  proposalFields ? new Set(proposalFields) : undefined
-                }
-              />
+              <ProposalPreview proposal={proposal} />
               {proposal.sources && proposal.sources.length > 0 ? (
                 <ProposalSourcesPrint sources={proposal.sources} />
               ) : null}

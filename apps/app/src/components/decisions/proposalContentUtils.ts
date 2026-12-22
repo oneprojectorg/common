@@ -13,10 +13,7 @@ import { type JSONContent, generateText } from '@tiptap/core';
 type DocumentContent = NonNullable<Proposal['documentContent']>;
 
 /** `x-format` values that represent rich-text editor content suitable for preview. */
-export const TEXT_FORMATS: ReadonlySet<XFormat> = new Set<XFormat>([
-  'short-text',
-  'long-text',
-]);
+const TEXT_FORMATS = new Set<XFormat>(['short-text', 'long-text']);
 
 /**
  * Extracts a plain-text preview from proposal document content.

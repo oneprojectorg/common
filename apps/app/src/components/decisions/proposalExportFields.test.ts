@@ -5,7 +5,7 @@ import {
   getChosenProposalExportFieldKeys,
   getExportedProposalFieldKeys,
   getListedProposalExportFields,
-  isTemplateFieldShown,
+  isChoosingProposalExportFields,
 } from './proposalExportFields';
 
 const template: FormJsonSchema = {
@@ -121,31 +121,18 @@ describe('getExportedProposalFieldKeys', () => {
   });
 });
 
-describe('isTemplateFieldShown', () => {
+describe('isChoosingProposalExportFields', () => {
   it.each([
-    { field: { key: 'theme', format: 'dropdown' }, shown: ['custom:theme'] },
-    {
-      field: { key: 'summary', format: 'long-text' },
-      shown: ['custom:summary', 'description'],
-    },
-    { field: { key: 'location', format: 'location' }, shown: ['address'] },
+    { format: 'csv', proposalFieldsChoice: 'chosen', isChoosing: true },
+    { format: 'csv', proposalFieldsChoice: 'all', isChoosing: false },
+    { format: 'pdf', proposalFieldsChoice: 'chosen', isChoosing: false },
+    { format: 'pdf', proposalFieldsChoice: 'all', isChoosing: false },
   ] as const)(
-    'shows the $field.format field $field.key only for $shown',
-    ({ field, shown }) => {
-      const keys = ['custom:theme', 'custom:summary', 'description', 'address'];
+    'is $isChoosing for a $format export with $proposalFieldsChoice fields',
+    ({ format, proposalFieldsChoice, isChoosing }) => {
       expect(
-        keys.filter((key) =>
-          isTemplateFieldShown({ shownFieldKeys: new Set([key]), field }),
-        ),
-      ).toEqual(shown);
+        isChoosingProposalExportFields({ format, proposalFieldsChoice }),
+      ).toBe(isChoosing);
     },
   );
-
-  it('shows every field without chosen keys', () => {
-    expect(
-      isTemplateFieldShown({
-        field: { key: 'theme', format: 'dropdown' },
-      }),
-    ).toBe(true);
-  });
 });
