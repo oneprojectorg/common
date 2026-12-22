@@ -5,9 +5,12 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
-import { PDF_EXPORT_MAX_PROPOSALS } from './proposalExportFormat';
 import type { ExportProposalsRunInput } from './useExportProposalsRun';
-import { usePrintProposalsRun } from './usePrintProposalsRun';
+import {
+  PDF_EXPORT_MAX_PROPOSALS,
+  isOverPdfExportLimit,
+  usePrintProposalsRun,
+} from './usePrintProposalsRun';
 
 const { fetchProposals, toastError } = vi.hoisted(() => ({
   fetchProposals: vi.fn(),
@@ -107,6 +110,45 @@ describe('usePrintProposalsRun', () => {
       en.decisions.proposals.exportPrintError,
     );
   });
+});
+
+const pickedIds = (count: number) =>
+  new Set(Array.from({ length: count }, (_, index) => `proposal-${index}`));
+
+describe('isOverPdfExportLimit', () => {
+  it.each([
+    { proposalCount: PDF_EXPORT_MAX_PROPOSALS, isOver: false },
+    { proposalCount: PDF_EXPORT_MAX_PROPOSALS + 1, isOver: true },
+    { proposalCount: undefined, isOver: false },
+  ])(
+    'is $isOver for every proposal in a phase of $proposalCount',
+    ({ proposalCount, isOver }) => {
+      expect(
+        isOverPdfExportLimit({
+          proposalScope: { choice: 'all', pickedIds: new Set() },
+          proposalCount,
+        }),
+      ).toBe(isOver);
+    },
+  );
+
+  it.each([
+    { pickedCount: PDF_EXPORT_MAX_PROPOSALS, isOver: false },
+    { pickedCount: PDF_EXPORT_MAX_PROPOSALS + 1, isOver: true },
+  ])(
+    'is $isOver for $pickedCount picked proposals, whatever the phase holds',
+    ({ pickedCount, isOver }) => {
+      expect(
+        isOverPdfExportLimit({
+          proposalScope: {
+            choice: 'selected',
+            pickedIds: pickedIds(pickedCount),
+          },
+          proposalCount: PDF_EXPORT_MAX_PROPOSALS * 5,
+        }),
+      ).toBe(isOver);
+    },
+  );
 });
 
 function renderPrint({

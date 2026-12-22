@@ -37,7 +37,6 @@ import { useTranslations } from '@/lib/i18n';
 import { DialogCloseButton } from '@/components/DialogCloseButton';
 
 import { ExportTruncationNotice } from './ExportProposalsRunAction';
-import type { ProposalExportFormat } from './proposalExportFormat';
 import type {
   ProposalExportScope,
   ProposalExportScopeChoice,
@@ -46,6 +45,7 @@ import {
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
+import type { ProposalExportFormat } from './usePrintProposalsRun';
 
 interface ExportProposalsDialogProps {
   open: boolean;

@@ -12,12 +12,7 @@ import {
   DEFAULT_PHASE_EXPORT_SELECTION,
   getPhaseExportInput,
 } from './phaseExportSelection';
-import {
-  PDF_EXPORT_MAX_PROPOSALS,
-  type ProposalExportFormat,
-  isChoosingProposalExportFields,
-  isOverPdfExportLimit,
-} from './proposalExportFormat';
+import { isChoosingProposalExportFields } from './proposalExportFields';
 import {
   type ProposalExportAllScope,
   getProposalScopeInput,
@@ -27,7 +22,12 @@ import {
   useExportProposalsRun,
 } from './useExportProposalsRun';
 import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
-import { usePrintProposalsRun } from './usePrintProposalsRun';
+import {
+  PDF_EXPORT_MAX_PROPOSALS,
+  type ProposalExportFormat,
+  isOverPdfExportLimit,
+  usePrintProposalsRun,
+} from './usePrintProposalsRun';
 
 interface PhaseProposalsExportActionProps {
   processInstanceId: string;

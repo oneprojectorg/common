@@ -16,7 +16,6 @@ import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSu
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
 import { ExportProposalsReviewStepSuspense } from './ExportProposalsReviewStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
-import type { ProposalExportFormat } from './proposalExportFormat';
 import type {
   ProposalExportAllScope,
   ProposalExportScope,
@@ -26,6 +25,7 @@ import {
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
+import type { ProposalExportFormat } from './usePrintProposalsRun';
 
 interface ExportProposalsDialogFlowProps {
   processInstanceId: string;

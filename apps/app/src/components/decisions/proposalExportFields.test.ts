@@ -5,6 +5,7 @@ import {
   getChosenProposalExportFieldKeys,
   getExportedProposalFieldKeys,
   getListedProposalExportFields,
+  isChoosingProposalExportFields,
 } from './proposalExportFields';
 
 const template: FormJsonSchema = {
@@ -118,4 +119,20 @@ describe('getExportedProposalFieldKeys', () => {
       }),
     ).toEqual(['proposalId', 'title', 'description']);
   });
+});
+
+describe('isChoosingProposalExportFields', () => {
+  it.each([
+    { format: 'csv', proposalFieldsChoice: 'chosen', isChoosing: true },
+    { format: 'csv', proposalFieldsChoice: 'all', isChoosing: false },
+    { format: 'pdf', proposalFieldsChoice: 'chosen', isChoosing: false },
+    { format: 'pdf', proposalFieldsChoice: 'all', isChoosing: false },
+  ] as const)(
+    'is $isChoosing for a $format export with $proposalFieldsChoice fields',
+    ({ format, proposalFieldsChoice, isChoosing }) => {
+      expect(
+        isChoosingProposalExportFields({ format, proposalFieldsChoice }),
+      ).toBe(isChoosing);
+    },
+  );
 });

@@ -8,11 +8,13 @@ import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { PDF_EXPORT_MAX_PROPOSALS } from './proposalExportFormat';
+import type { ProposalExportScope } from './proposals/proposalExportScope';
 import type {
   ExportProposalsRunInput,
   ExportProposalsRunState,
 } from './useExportProposalsRun';
+
+export type ProposalExportFormat = 'csv' | 'pdf';
 
 interface PrintProposalsRun {
   run: ExportProposalsRunState;
@@ -20,6 +22,8 @@ interface PrintProposalsRun {
   handlePrintReady: () => void;
   handlePrintError: (error: unknown) => void;
 }
+
+export const PDF_EXPORT_MAX_PROPOSALS = 100;
 
 export function usePrintProposalsRun({
   processInstanceId,
@@ -90,4 +94,20 @@ export function usePrintProposalsRun({
       };
 
   return { run, proposals, handlePrintReady, handlePrintError };
+}
+
+/** An unknown count is not over the limit; the server's page then decides. */
+export function isOverPdfExportLimit({
+  proposalScope,
+  proposalCount,
+}: {
+  proposalScope: ProposalExportScope;
+  proposalCount?: number;
+}): boolean {
+  const scopeCount =
+    proposalScope.choice === 'selected'
+      ? proposalScope.pickedIds.size
+      : proposalCount;
+
+  return scopeCount != null && scopeCount > PDF_EXPORT_MAX_PROPOSALS;
 }
