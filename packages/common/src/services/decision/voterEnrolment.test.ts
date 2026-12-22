@@ -18,6 +18,7 @@ import {
   findVoterEnrolment,
   getVoterEnrolmentState,
   isVoterEnrolled,
+  pendingEnrolmentStep,
   resolveVoterAddress,
   startVoterEnrolment,
 } from './voterEnrolment';
@@ -210,6 +211,38 @@ describe.concurrent('resolveVoterAddress', () => {
     expect(isVoterEnrolled(row)).toBe(false);
   });
 
+  it('given the voter affirms while an address is being looked up, when the lookup lands, then it is refused and the category they affirmed with stays', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId, seededBoundary } = await seedVotingDecision(
+      testData,
+      { boundary: true, withBoundaries: true, label: task.id, onTestFinished },
+    );
+    const key = { processInstanceId: instanceId, authUserId };
+    await resolveVoterAddress({
+      ...key,
+      address: '375 S High St, Columbus, OH 43215',
+      geocode: geocodeTo([INSIDE]),
+    });
+
+    await expect(
+      resolveVoterAddress({
+        ...key,
+        address: '375 S High St, Columbus, OH 43215, Apt 2',
+        geocode: async () => {
+          // The affirmation lands between the enrolled check and the write.
+          await affirmVoterAttestation(key);
+          return [INSIDE];
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    await expect(findVoterEnrolment(key)).resolves.toMatchObject({
+      taxonomyTermId: seededBoundary!.taxonomyTermId,
+    });
+  });
+
   it('given the address geocodes to nothing, then the result says so and the row stores no category', async ({
     task,
     onTestFinished,
@@ -337,6 +370,66 @@ describe.concurrent('resolveVoterAddress', () => {
 });
 
 describe.concurrent('affirmVoterAttestation', () => {
+  it('given a category the web voter must choose, when an SMS voter who cannot choose affirms, then they enrol without a category rather than being stuck', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: false,
+      chooseCategory: true,
+      categoryLabels: [`Area A ${task.id}`],
+      label: task.id,
+      onTestFinished,
+    });
+    const key = { processInstanceId: instanceId, authUserId };
+    const rule = {
+      attestation: ATTESTATION,
+      boundary: true,
+      chooseCategory: true,
+    };
+    await startVoterEnrolment(key);
+
+    await expect(
+      pendingEnrolmentStep({ ...key, taxonomyTermId: null, rule }),
+    ).resolves.toBe('awaiting_agree');
+    await expect(affirmVoterAttestation(key)).rejects.toMatchObject({
+      name: 'ValidationError',
+    });
+
+    const enrolled = await affirmVoterAttestation({ ...key, channel: 'sms' });
+
+    expect(isVoterEnrolled(enrolled)).toBe(true);
+    expect(enrolled.taxonomyTermId).toBeNull();
+  });
+
+  it('given a category from linked boundaries, when an SMS voter has none, then SMS still waits for the address', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: true,
+      label: task.id,
+      onTestFinished,
+    });
+    const key = { processInstanceId: instanceId, authUserId };
+    const rule = {
+      attestation: ATTESTATION,
+      boundary: true,
+      chooseCategory: false,
+    };
+
+    await expect(
+      pendingEnrolmentStep({ ...key, taxonomyTermId: null, rule }),
+    ).resolves.toBe('awaiting_address');
+    await expect(
+      affirmVoterAttestation({ ...key, channel: 'sms' }),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+  });
+
   it('given the voter has given an address, when they affirm, then the row is enrolled with the time and a second affirmation changes nothing', async ({
     task,
     onTestFinished,
@@ -909,7 +1002,7 @@ describe.concurrent('getVoterEnrolmentState', () => {
       withBoundaries: false,
       chooseCategory: true,
       withCategories: true,
-      step: 'awaiting_category',
+      step: 'awaiting_attestation',
     },
     {
       rule: 'a required category the voter may choose',

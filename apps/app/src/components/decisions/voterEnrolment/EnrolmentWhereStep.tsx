@@ -122,6 +122,7 @@ export const EnrolmentWhereStep = ({
             instanceId={instanceId}
             selectedId={enrolment?.taxonomyTermId ?? null}
             isAlternative={activeRule.boundary}
+            isRequired={needsCategory}
             onChosen={() => {
               void refreshEnrolment();
             }}
@@ -198,9 +199,17 @@ const AddressField = ({
     },
   });
 
-  const find = () => {
+  // Leaving the field looks the address up once; "Find" also tries again
+  // after a failed lookup, which is what its message asks for.
+  const find = ({ retry }: { retry: boolean }) => {
     const trimmed = address.trim();
-    if (!trimmed || trimmed === lookedUp || resolve.isPending) {
+    if (!trimmed || resolve.isPending) {
+      return;
+    }
+    if (
+      trimmed === lookedUp &&
+      (!retry || resolve.data?.status === 'resolved')
+    ) {
       return;
     }
     setLookedUp(trimmed);
@@ -252,7 +261,7 @@ const AddressField = ({
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        find();
+        find({ retry: true });
       }}
     >
       <Field data-invalid={failure ? true : undefined}>
@@ -270,7 +279,7 @@ const AddressField = ({
             aria-describedby={`${hintId} ${resultId}`}
             value={address}
             onChange={(event) => setAddress(event.target.value)}
-            onBlur={find}
+            onBlur={() => find({ retry: false })}
           />
           <Button
             type="submit"
@@ -294,12 +303,15 @@ const CategoryField = ({
   instanceId,
   selectedId,
   isAlternative,
+  isRequired,
   onChosen,
 }: {
   instanceId: string;
   selectedId: string | null;
   /** Sits under the address as the other way in, rather than on its own. */
   isAlternative: boolean;
+  /** The voter cannot finish without one; otherwise the choice is offered. */
+  isRequired: boolean;
   onChosen: () => void;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
@@ -323,7 +335,7 @@ const CategoryField = ({
     <Field>
       <FieldLabel htmlFor={triggerId}>
         {isAlternative ? t('chooseInsteadLabel') : t('chooseLabel')}
-        {isAlternative ? null : <RequiredAsterisk />}
+        {isRequired && !isAlternative ? <RequiredAsterisk /> : null}
       </FieldLabel>
       <Select
         items={items}

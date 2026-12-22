@@ -465,6 +465,7 @@ export const agree: SmsCommandHandler = async (context) => {
     await affirmVoterAttestation({
       processInstanceId: pending.processInstanceId,
       authUserId: account.authUserId,
+      channel: 'sms',
     });
     return {
       kind: 'affirmed' as const,

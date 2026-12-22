@@ -54,9 +54,11 @@ one of the decision's boundaries. `chooseCategory: true` lets the voter
 pick the term from the decision's categories instead of giving an
 address; with both set the address comes first and the choice is the
 fallback. A voter must hold a category before they affirm when
-`boundary` is set and they have a way to get one: a boundary that links
-a category, or a process category to choose. Otherwise they enrol with
-a null term. Once enrolled, the category is fixed: a later address or
+`boundary` is set and they have a way to get one on their channel: a
+boundary that links a category, or, on the web, a process category to
+choose. SMS cannot choose, so only a linked boundary binds an SMS voter.
+Otherwise they enrol with a null term; a choice without `boundary` is
+offered, never demanded. Once enrolled, the category is fixed: a later address or
 choice is refused, since the attestation covered the category held when
 it was affirmed.
 

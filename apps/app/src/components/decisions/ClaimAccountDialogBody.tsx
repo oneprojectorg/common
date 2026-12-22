@@ -9,6 +9,7 @@ import {
   useClaimAccount,
 } from '@/hooks/useClaimAccount';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { getLoginHref } from '@/utils/getLoginHref';
 import {
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
@@ -48,8 +49,6 @@ interface ClaimAccountDialogBodyProps {
   title: ReactNode;
   /** The first screen's description; the code screen says where the code went. */
   description: ReactNode;
-  /** Shown under the contact fields on the first screen. */
-  afterContactFields?: ReactNode;
   /** "Browse proposals for now": closes the dialog. */
   onBrowse: () => void;
   /** Which screen is showing, for analytics. */
@@ -67,13 +66,17 @@ export const ClaimAccountDialogBody = ({
   returnPath,
   title,
   description,
-  afterContactFields,
   onBrowse,
   onScreenChange,
 }: ClaimAccountDialogBodyProps) => {
   const t = useTranslations();
   const flow = useClaimAccountFlow({ returnPath, onScreenChange });
   const { otpSent, isPhone, isSubmitting, activeChannel, smsEnabled } = flow;
+  // The claim flow is for a visitor with no account: it refuses a contact
+  // that already has one. A returning voter signs in instead, and comes
+  // back to the same place. Native anchor: /login is outside the [locale]
+  // tree, so a RAC link 404s at /en/login (same as HeaderUserMenu).
+  const loginHref = getLoginHref({ attempted: returnPath });
 
   return (
     <>
@@ -142,7 +145,15 @@ export const ClaimAccountDialogBody = ({
               }}
               isTriggersDisabled={isSubmitting}
             />
-            {afterContactFields}
+            <p className="text-muted-foreground">
+              {t.rich('auth.haveAccountPrompt', {
+                login: (chunks: ReactNode) => (
+                  <a href={loginHref} className="underline">
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
           </>
         )}
       </div>
