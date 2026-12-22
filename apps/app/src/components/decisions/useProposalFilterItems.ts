@@ -9,7 +9,7 @@ import type {
   ProposalFilterItem,
   ProposalStatusFilter,
 } from './proposalFilterQuery';
-import type { EnrolledTerm } from './useVoterEnrolment';
+import type { EnrolledTerm } from './voterEnrolment/enrolledTerm';
 
 export const useProposalFilterItems = ({
   hasVoted,

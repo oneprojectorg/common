@@ -25,7 +25,7 @@ import {
   useProposalStatusItems,
 } from './useProposalFilterItems';
 import { useSearchParam } from './useSearchParam';
-import { getEnrolledTerm } from './useVoterEnrolment';
+import { getEnrolledTerm } from './voterEnrolment/enrolledTerm';
 
 const PROPOSAL_FILTER_VALUES = Object.values(ProposalFilter);
 const NO_CATEGORIES: string[] = [];
@@ -55,18 +55,27 @@ export const useProposalFilters = ({
   const { user } = useUser();
   const currentProfileId = user?.currentProfile?.id;
 
-  // Batched with the others rather than `useVoterEnrolment`, which would
-  // suspend on its own and fetch after these land.
-  const [[voteStatus, { items: categories }, voterEnrolment]] =
-    trpc.useSuspenseQueries((t) => [
-      t.decision.getVotingStatus({ processInstanceId: instanceId }),
-      t.decision.getCategories({ processInstanceId: instanceId }),
-      t.decision.getVoterEnrolment({ processInstanceId: instanceId }),
-    ]);
-  const hasVoted = voteStatus?.hasVoted ?? false;
   const isBallot =
     phase !== 'results' && !!currentPhase && isVotingPhase(currentPhase);
-  const enrolledTerm = isBallot ? getEnrolledTerm(voterEnrolment) : null;
+
+  // One batch, so nothing suspends on its own and fetches after the rest
+  // land. The enrolment is read only where it prefilters: on the ballot,
+  // which the ballot provider then reads from the cache.
+  const [[voteStatus, { items: categories }, voterEnrolment]] =
+    trpc.useSuspenseQueries((t) =>
+      isBallot
+        ? [
+            t.decision.getVotingStatus({ processInstanceId: instanceId }),
+            t.decision.getCategories({ processInstanceId: instanceId }),
+            t.decision.getVoterEnrolment({ processInstanceId: instanceId }),
+          ]
+        : [
+            t.decision.getVotingStatus({ processInstanceId: instanceId }),
+            t.decision.getCategories({ processInstanceId: instanceId }),
+          ],
+    );
+  const hasVoted = voteStatus?.hasVoted ?? false;
+  const enrolledTerm = voterEnrolment ? getEnrolledTerm(voterEnrolment) : null;
 
   const [categoryParam, setSelectedCategories] = useQueryState(
     'category',

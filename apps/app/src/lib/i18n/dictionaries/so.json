@@ -2646,7 +2646,6 @@
       "chooseError": "Doorashadaada lama kaydin karin. Isku day mar kale.",
       "attestationFallback": "Waxaan xaqiijinayaa inaan u qalmo inaan ka qayb qaato codeyntan.",
       "finishAction": "Dhammee diiwaangelinta",
-      "startError": "Diiwaangelintaada lama bilaabi karin. Isku day mar kale.",
       "finishError": "Diiwaangelintaada lama dhammeyn karin. Isku day mar kale.",
       "successTitle": "Waxaad u diiwaangashan tahay codeynta.",
       "successWithTerm": "Warqadda codkaaga ee <bdi>{termLabel}</bdi> way diyaar tahay. Hal warqad qofkiiba, sida aad u codeysana waligeed lama shaaciyo.",

@@ -2646,7 +2646,6 @@
       "chooseError": "Impossible d'enregistrer votre choix. Réessayez.",
       "attestationFallback": "Je confirme remplir les conditions pour participer à ce vote.",
       "finishAction": "Terminer l'inscription",
-      "startError": "Impossible de commencer votre inscription. Réessayez.",
       "finishError": "Impossible de terminer votre inscription. Réessayez.",
       "successTitle": "Vous êtes inscrit pour voter.",
       "successWithTerm": "Votre bulletin pour <bdi>{termLabel}</bdi> est prêt. Un bulletin par personne, et votre vote n'est jamais public.",

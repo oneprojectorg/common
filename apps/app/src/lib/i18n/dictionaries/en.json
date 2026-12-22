@@ -2646,7 +2646,6 @@
       "chooseError": "We couldn't save your choice. Try again.",
       "attestationFallback": "I confirm that I'm eligible to take part in this vote.",
       "finishAction": "Finish registering",
-      "startError": "We couldn't start your registration. Try again.",
       "finishError": "We couldn't finish your registration. Try again.",
       "successTitle": "You're registered to vote.",
       "successWithTerm": "Your ballot for <bdi>{termLabel}</bdi> is ready. One ballot per person, and how you vote is never public.",

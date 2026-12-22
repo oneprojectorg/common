@@ -568,13 +568,14 @@ const ProposalsListContent = ({
 
   // The term holds nothing yet. A search or status pick on top of it keeps the
   // generic empty state, which names the search and offers to clear it.
-  const isTermEmpty =
-    !!appliedTerm &&
+  const emptyTerm =
     allProposals.length === 0 &&
     !queryParams.search &&
     !queryParams.status &&
     !queryParams.notAdvanced &&
-    !queryParams.likedByProfileId;
+    !queryParams.likedByProfileId
+      ? appliedTerm
+      : null;
 
   // One renderer per view, so a view the toggle can offer always has something
   // to draw — adding to `PROPOSAL_VIEWS` fails to compile until it does.
@@ -739,15 +740,14 @@ const ProposalsListContent = ({
       </ProposalsListToolbar>
     );
 
-  const browseContent =
-    isTermEmpty && appliedTerm ? (
-      <NoProposalsInTerm
-        term={appliedTerm.label}
-        onShowAll={() => changeFilterTab(ProposalFilter.ALL)}
-      />
-    ) : (
-      browseViews[browseView]
-    );
+  const browseContent = emptyTerm ? (
+    <NoProposalsInTerm
+      term={emptyTerm.label}
+      onShowAll={() => changeFilterTab(ProposalFilter.ALL)}
+    />
+  ) : (
+    browseViews[browseView]
+  );
 
   const listViews = (
     <>

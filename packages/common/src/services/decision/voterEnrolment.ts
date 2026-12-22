@@ -6,6 +6,7 @@ import {
 import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 import { type AccessZonePermissionInput, permission } from 'access-zones';
+import type { SQL } from 'drizzle-orm';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import {
@@ -40,7 +41,16 @@ interface EnrolmentKey {
   authUserId: string;
 }
 
+type EnrolmentRule = Required<VoterEnrolmentRule>;
+
+interface EnrolmentInstance {
+  id: string;
+  profileId: string | null;
+}
+
 const defaultGeocode: Geocode = (address) => forwardGeocode({ query: address });
+
+const nowUtc = () => sql`(now() AT TIME ZONE 'utc'::text)`;
 
 // Who may enrol, and read their enrolment: anyone who can read the decision,
 // directly, through the owning organization, or through its Public role. The
@@ -50,46 +60,55 @@ const ENROLMENT_READ: AccessZonePermissionInput = [
   { decisions: permission.READ },
 ];
 
-const assertCanReadDecision = ({
+/**
+ * The decision and its current phase's enrolment rule, for a caller who may
+ * read it. `rule` is null when the phase has no enrolment step.
+ */
+const loadInstanceRule = async ({
+  processInstanceId,
   user,
-  instance,
 }: {
+  processInstanceId: string;
   user: AccessUser | undefined;
-  instance: { profileId: string | null; ownerProfileId: string | null };
-}) =>
-  assertInstanceProfileAccess({
+}) => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: {
+      id: true,
+      profileId: true,
+      ownerProfileId: true,
+      instanceData: true,
+      currentStateId: true,
+    },
+  });
+
+  if (!instance) {
+    throw new NotFoundError('Process instance', processInstanceId);
+  }
+
+  await assertInstanceProfileAccess({
     user,
     instance,
     profilePermissions: ENROLMENT_READ,
     orgFallbackPermissions: ENROLMENT_READ,
   });
 
+  const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
+  const rule: EnrolmentRule | null =
+    (phase && getVoterEnrolment(phase)) ?? null;
+
+  return { instance, rule };
+};
+
+/** The same, for a write: the caller's profile, and a rule there must be. */
 const loadEnrolmentContext = async ({
   processInstanceId,
   authUserId,
 }: EnrolmentKey) => {
-  const [profileId, instance] = await Promise.all([
+  const [profileId, { instance, rule }] = await Promise.all([
     getIndividualProfileId(authUserId),
-    db.query.processInstances.findFirst({
-      where: { id: processInstanceId },
-      columns: {
-        id: true,
-        profileId: true,
-        ownerProfileId: true,
-        instanceData: true,
-        currentStateId: true,
-      },
-    }),
+    loadInstanceRule({ processInstanceId, user: { id: authUserId } }),
   ]);
-
-  if (!instance) {
-    throw new NotFoundError('Process instance', processInstanceId);
-  }
-
-  await assertCanReadDecision({ user: { id: authUserId }, instance });
-
-  const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
-  const rule = phase ? getVoterEnrolment(phase) : undefined;
 
   if (!rule) {
     throw new ValidationError('This decision has no enrolment step');
@@ -108,6 +127,37 @@ const rowFilter = (processInstanceId: string, profileId: string) =>
     eq(decisionVoterEnrolments.processInstanceId, processInstanceId),
     eq(decisionVoterEnrolments.profileId, profileId),
   );
+
+/**
+ * Creates the voter's row, or updates it where it exists. Undefined when
+ * `setWhere` kept the update from applying.
+ */
+const upsertEnrolment = async ({
+  processInstanceId,
+  profileId,
+  set = {},
+  setWhere,
+}: {
+  processInstanceId: string;
+  profileId: string;
+  set?: Partial<Pick<DecisionVoterEnrolment, 'taxonomyTermId' | 'enrolledAt'>>;
+  setWhere?: SQL;
+}): Promise<DecisionVoterEnrolment | undefined> => {
+  const [row] = await db
+    .insert(decisionVoterEnrolments)
+    .values({ processInstanceId, profileId, ...set })
+    .onConflictDoUpdate({
+      target: [
+        decisionVoterEnrolments.processInstanceId,
+        decisionVoterEnrolments.profileId,
+      ],
+      set: { ...set, updatedAt: nowUtc() },
+      setWhere,
+    })
+    .returning();
+
+  return row;
+};
 
 export const isVoterEnrolled = (
   row: { enrolledAt: Date | string | null } | null | undefined,
@@ -135,6 +185,7 @@ export async function findVoterEnrolmentWithTerm({
   return row ?? null;
 }
 
+/** Opens the voter's row. SMS starts here; the web starts with its first write. */
 export async function startVoterEnrolment({
   processInstanceId,
   authUserId,
@@ -143,17 +194,7 @@ export async function startVoterEnrolment({
     processInstanceId,
     authUserId,
   });
-  await db
-    .insert(decisionVoterEnrolments)
-    .values({ processInstanceId, profileId })
-    .onConflictDoUpdate({
-      target: [
-        decisionVoterEnrolments.processInstanceId,
-        decisionVoterEnrolments.profileId,
-      ],
-      set: { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
-    });
-  const row = await findRow(processInstanceId, profileId);
+  const row = await upsertEnrolment({ processInstanceId, profileId });
 
   if (!row) {
     throw new NotFoundError('Voter enrolment', processInstanceId);
@@ -175,12 +216,10 @@ export async function resolveVoterAddress({
     processInstanceId,
     authUserId,
   });
-  await db
-    .insert(decisionVoterEnrolments)
-    .values({ processInstanceId, profileId })
-    .onConflictDoNothing();
 
-  if (isVoterEnrolled(await findRow(processInstanceId, profileId))) {
+  if (
+    isVoterEnrolled(await upsertEnrolment({ processInstanceId, profileId }))
+  ) {
     throw new ValidationError('You are already enrolled in this decision');
   }
 
@@ -226,6 +265,10 @@ export async function resolveVoterAddress({
   };
 }
 
+/**
+ * Stamps the affirmation. Opens the row where the voter has none, so a web
+ * voter who needs no category enrols in one write. Idempotent once enrolled.
+ */
 export async function affirmVoterAttestation({
   processInstanceId,
   authUserId,
@@ -236,26 +279,25 @@ export async function affirmVoterAttestation({
   });
   const row = await findRow(processInstanceId, profileId);
 
-  if (!row) {
-    throw new ValidationError('Start enrolment before affirming');
-  }
-
-  if (isVoterEnrolled(row)) {
+  if (row && isVoterEnrolled(row)) {
     return row;
   }
 
   if (
-    !row.taxonomyTermId &&
+    !row?.taxonomyTermId &&
     (await isCategoryRequired({ instance, rule, user: { id: authUserId } }))
   ) {
     throw new ValidationError('Give an address or a category before affirming');
   }
 
-  const [enrolled] = await db
-    .update(decisionVoterEnrolments)
-    .set({ enrolledAt: new Date() })
-    .where(rowFilter(processInstanceId, profileId))
-    .returning();
+  const enrolled =
+    (await upsertEnrolment({
+      processInstanceId,
+      profileId,
+      set: { enrolledAt: new Date() },
+      // A concurrent affirmation keeps its earlier time.
+      setWhere: sql`${decisionVoterEnrolments.enrolledAt} IS NULL`,
+    })) ?? (await findRow(processInstanceId, profileId));
 
   if (!enrolled) {
     throw new NotFoundError('Voter enrolment', processInstanceId);
@@ -306,45 +348,31 @@ export async function findPendingVoterEnrolment({
     : null;
 }
 
-export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
-
-export async function pendingEnrolmentStep({
-  processInstanceId,
-  taxonomyTermId,
-  rule,
-}: {
-  processInstanceId: string;
-  taxonomyTermId: string | null;
-  rule: { boundary: boolean };
-}): Promise<VoterEnrolmentStep> {
-  if (!rule.boundary || taxonomyTermId) {
-    return 'awaiting_agree';
-  }
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: processInstanceId },
-    columns: { profileId: true },
-  });
-  const linkedConfigured = instance?.profileId
-    ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
-    : false;
-  return linkedConfigured ? 'awaiting_address' : 'awaiting_agree';
-}
-
 /**
- * Whether the voter can pick a category from the process's categories: the
- * rule allows it and the process has at least one.
+ * The ways this decision can give a voter a category: a boundary that links
+ * one (an address resolves to it), and the process's own categories (the
+ * voter picks one, where the rule allows). Both read in one round trip.
  */
-const canChooseCategory = async ({
-  processInstanceId,
+const getCategorySources = async ({
+  instance,
   rule,
   user,
 }: {
-  processInstanceId: string;
-  rule: Required<VoterEnrolmentRule>;
+  instance: EnrolmentInstance;
+  rule: EnrolmentRule;
   user: AccessUser;
-}): Promise<boolean> =>
-  rule.chooseCategory &&
-  (await getProcessCategories({ processInstanceId, user })).length > 0;
+}): Promise<{ linked: boolean; choosable: boolean }> => {
+  const [linked, categories] = await Promise.all([
+    rule.boundary && instance.profileId
+      ? hasLinkedDecisionBoundaries({ profileId: instance.profileId })
+      : false,
+    rule.chooseCategory
+      ? getProcessCategories({ processInstanceId: instance.id, user })
+      : [],
+  ]);
+
+  return { linked, choosable: categories.length > 0 };
+};
 
 /**
  * Whether the voter must hold a category before they affirm. `boundary` is the
@@ -357,20 +385,89 @@ async function isCategoryRequired({
   rule,
   user,
 }: {
-  instance: { id: string; profileId: string | null };
-  rule: Required<VoterEnrolmentRule>;
+  instance: EnrolmentInstance;
+  rule: EnrolmentRule;
   user: AccessUser;
 }): Promise<boolean> {
   if (!rule.boundary) {
     return false;
   }
-  const linkedConfigured = instance.profileId
-    ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
-    : false;
-  return (
-    linkedConfigured ||
-    canChooseCategory({ processInstanceId: instance.id, rule, user })
-  );
+  const { linked, choosable } = await getCategorySources({
+    instance,
+    rule,
+    user,
+  });
+  return linked || choosable;
+}
+
+/** Where the web enrolment dialog opens. */
+export type VoterEnrolmentWebStep =
+  | 'awaiting_category'
+  | 'awaiting_attestation'
+  | 'enrolled';
+
+/**
+ * The voter's next step, from their row (or none, which is where an empty
+ * row would be) and the rule. Without a category, the category step comes
+ * first when the voter must hold one (see {@link isCategoryRequired}) or may
+ * pick one; otherwise the attestation.
+ */
+const deriveEnrolmentStep = async ({
+  row,
+  instance,
+  rule,
+  user,
+}: {
+  row: Pick<DecisionVoterEnrolment, 'taxonomyTermId' | 'enrolledAt'> | null;
+  instance: EnrolmentInstance;
+  rule: EnrolmentRule;
+  user: AccessUser;
+}): Promise<VoterEnrolmentWebStep> => {
+  if (isVoterEnrolled(row)) {
+    return 'enrolled';
+  }
+  if (row?.taxonomyTermId) {
+    return 'awaiting_attestation';
+  }
+  const { linked, choosable } = await getCategorySources({
+    instance,
+    rule,
+    user,
+  });
+  return (rule.boundary && linked) || choosable
+    ? 'awaiting_category'
+    : 'awaiting_attestation';
+};
+
+/** The SMS steps: an address is the only way SMS places a ballot. */
+export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
+
+export async function pendingEnrolmentStep({
+  processInstanceId,
+  authUserId,
+  taxonomyTermId,
+  rule,
+}: EnrolmentKey & {
+  taxonomyTermId: string | null;
+  rule: EnrolmentRule;
+}): Promise<VoterEnrolmentStep> {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: { id: true, profileId: true },
+  });
+
+  if (!instance) {
+    throw new NotFoundError('Process instance', processInstanceId);
+  }
+
+  const step = await deriveEnrolmentStep({
+    row: { taxonomyTermId, enrolledAt: null },
+    instance,
+    rule,
+    user: { id: authUserId },
+  });
+
+  return step === 'awaiting_category' ? 'awaiting_address' : 'awaiting_agree';
 }
 
 /**
@@ -404,51 +501,24 @@ export async function chooseVoterCategory({
     throw new ValidationError('That category is not part of this decision');
   }
 
-  const existing = await findRow(processInstanceId, profileId);
-
-  if (isVoterEnrolled(existing)) {
-    throw new ValidationError('You are already enrolled in this decision');
-  }
-
-  await db
-    .insert(decisionVoterEnrolments)
-    .values({ processInstanceId, profileId, taxonomyTermId })
-    .onConflictDoUpdate({
-      target: [
-        decisionVoterEnrolments.processInstanceId,
-        decisionVoterEnrolments.profileId,
-      ],
-      set: {
-        taxonomyTermId,
-        updatedAt: sql`(now() AT TIME ZONE 'utc'::text)`,
-      },
-      // A concurrent affirmation between the read above and this write keeps
-      // its category.
-      setWhere: sql`${decisionVoterEnrolments.enrolledAt} IS NULL`,
-    });
-  const row = await findRow(processInstanceId, profileId);
+  const row = await upsertEnrolment({
+    processInstanceId,
+    profileId,
+    set: { taxonomyTermId },
+    setWhere: sql`${decisionVoterEnrolments.enrolledAt} IS NULL`,
+  });
 
   if (!row) {
-    throw new NotFoundError('Voter enrolment', processInstanceId);
-  }
-
-  if (row.taxonomyTermId !== taxonomyTermId) {
     throw new ValidationError('You are already enrolled in this decision');
   }
 
   return row;
 }
 
-/** Where the web enrolment dialog opens. */
-export type VoterEnrolmentWebStep =
-  | 'awaiting_category'
-  | 'awaiting_attestation'
-  | 'enrolled';
-
 export interface VoterEnrolmentState {
   /** Null when the current phase has no enrolment step. */
-  rule: Required<VoterEnrolmentRule> | null;
-  /** Null when the caller has no session, no individual profile, or has not started. */
+  rule: EnrolmentRule | null;
+  /** Null when the caller has no session or no individual profile. */
   enrolment: {
     step: VoterEnrolmentWebStep;
     taxonomyTermId: string | null;
@@ -461,10 +531,6 @@ export interface VoterEnrolmentState {
  * The enrolment rule of the current phase and the caller's progress through
  * it, for the voting page. Readable by anyone who can read the decision; a
  * caller with no session gets the rule alone. Only ever the caller's own row.
- *
- * Without a category the dialog opens on the category step when the voter
- * must hold one (see {@link isCategoryRequired}) or may pick one; otherwise on
- * the attestation, as `pendingEnrolmentStep` does for SMS.
  */
 export async function getVoterEnrolmentState({
   processInstanceId,
@@ -473,70 +539,43 @@ export async function getVoterEnrolmentState({
   processInstanceId: string;
   user: User | undefined;
 }): Promise<VoterEnrolmentState> {
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: processInstanceId },
-    columns: {
-      id: true,
-      profileId: true,
-      ownerProfileId: true,
-      instanceData: true,
-      currentStateId: true,
-    },
-  });
+  const [{ instance, rule }, profileId] = await Promise.all([
+    loadInstanceRule({ processInstanceId, user }),
+    user ? findIndividualProfileId(user.id) : null,
+  ]);
 
-  if (!instance) {
-    throw new NotFoundError('Process instance', processInstanceId);
-  }
-
-  await assertCanReadDecision({ user, instance });
-
-  const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
-  const rule = (phase && getVoterEnrolment(phase)) ?? null;
-
-  if (!rule || !user) {
+  if (!rule || !user || !profileId) {
     return { rule, enrolment: null };
   }
 
-  let profileId: string;
-  try {
-    profileId = await getIndividualProfileId(user.id);
-  } catch (error) {
-    // A session without an individual profile has no row.
-    if (error instanceof UnauthorizedError) {
-      return { rule, enrolment: null };
-    }
-    throw error;
-  }
-
-  const row = await db.query.decisionVoterEnrolments.findFirst({
-    where: { processInstanceId, profileId },
-    with: { taxonomyTerm: { columns: { label: true } } },
-  });
-
-  if (!row) {
-    return { rule, enrolment: null };
-  }
-
-  let step: VoterEnrolmentWebStep;
-  if (isVoterEnrolled(row)) {
-    step = 'enrolled';
-  } else if (row.taxonomyTermId) {
-    step = 'awaiting_attestation';
-  } else {
-    const [required, choosable] = await Promise.all([
-      isCategoryRequired({ instance, rule, user }),
-      canChooseCategory({ processInstanceId, rule, user }),
-    ]);
-    step = required || choosable ? 'awaiting_category' : 'awaiting_attestation';
-  }
+  const row =
+    (await db.query.decisionVoterEnrolments.findFirst({
+      where: { processInstanceId, profileId },
+      with: { taxonomyTerm: { columns: { label: true } } },
+    })) ?? null;
+  const step = await deriveEnrolmentStep({ row, instance, rule, user });
 
   return {
     rule,
     enrolment: {
       step,
-      taxonomyTermId: row.taxonomyTermId,
-      termLabel: row.taxonomyTerm?.label ?? null,
-      enrolledAt: row.enrolledAt,
+      taxonomyTermId: row?.taxonomyTermId ?? null,
+      termLabel: row?.taxonomyTerm?.label ?? null,
+      enrolledAt: row?.enrolledAt ?? null,
     },
   };
 }
+
+/** The caller's individual profile, or null for a session without one. */
+const findIndividualProfileId = async (
+  authUserId: string,
+): Promise<string | null> => {
+  try {
+    return await getIndividualProfileId(authUserId);
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return null;
+    }
+    throw error;
+  }
+};

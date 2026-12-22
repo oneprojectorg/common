@@ -1,6 +1,4 @@
-'use client';
-
-import { type RouterOutput, trpc } from '@op/api/client';
+import type { RouterOutput } from '@op/api/client';
 
 export type VoterEnrolmentState = RouterOutput['decision']['getVoterEnrolment'];
 
@@ -9,20 +7,6 @@ export interface EnrolledTerm {
   id: string;
   label: string;
 }
-
-/**
- * The viewer's enrolment for a process's voting phase, plus the term it
- * resolved to. Open to logged-out callers, who read `enrolment: null`.
- * Suspends: mount it under the caller's existing Suspense and error
- * boundaries. Writes invalidate `decision.getVoterEnrolment`.
- */
-export const useVoterEnrolment = (instanceId: string) => {
-  const [state] = trpc.decision.getVoterEnrolment.useSuspenseQuery({
-    processInstanceId: instanceId,
-  });
-
-  return { ...state, enrolledTerm: getEnrolledTerm(state) };
-};
 
 /**
  * The term only once enrolment finished with one; a pending step, or an

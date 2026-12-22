@@ -1739,7 +1739,80 @@ describe.concurrent("submitVote scoped to the voter's category", () => {
   });
 });
 
+describe.concurrent('submitVote on a decision that is not public', () => {
+  it('given a decision with no Public role, when a confirmed account outside the decision votes, then the vote is refused and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    const outsider = await createGatingCallers(onTestFinished).userJwt();
+
+    await expect(
+      outsider.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('given a decision with no Public role, when an account in the network but outside the decision votes, then the vote is refused and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    const outsider = await createGatingCallers(onTestFinished).networkJwt();
+
+    await expect(
+      outsider.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe.concurrent('submitVote on a public decision', () => {
+  it('given a decision whose Public role grants the vote, when an anonymous session votes, then the vote is refused at the tier gate and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    await testData.makeDecisionPublic(instance.profileId);
+    const anonymous = await createGatingCallers(onTestFinished).anonJwt();
+
+    await expectFailsAccessTierGate(
+      anonymous.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+      'anon',
+    );
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
   it('given a decision whose Public role grants the vote, when a confirmed account outside the network and the decision votes, then the submission is written', async ({
     task,
     onTestFinished,

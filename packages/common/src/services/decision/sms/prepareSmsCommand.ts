@@ -361,6 +361,7 @@ export const resolveSmsFreeTextGate = async (
   }
   const waitingOn = await pendingEnrolmentStep({
     processInstanceId: pending.processInstanceId,
+    authUserId: account.authUserId,
     taxonomyTermId: pending.taxonomyTermId,
     rule,
   });

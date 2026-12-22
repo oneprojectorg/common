@@ -2646,7 +2646,6 @@
       "chooseError": "Não foi possível salvar sua escolha. Tente novamente.",
       "attestationFallback": "Confirmo que posso participar desta votação.",
       "finishAction": "Concluir cadastro",
-      "startError": "Não foi possível iniciar seu cadastro. Tente novamente.",
       "finishError": "Não foi possível concluir seu cadastro. Tente novamente.",
       "successTitle": "Você está cadastrado para votar.",
       "successWithTerm": "Sua cédula para <bdi>{termLabel}</bdi> está pronta. Uma cédula por pessoa, e seu voto nunca é público.",

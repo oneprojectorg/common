@@ -18,14 +18,14 @@ import { useTranslations } from '@/lib/i18n';
 import { EnrolmentAuthStep } from './EnrolmentAuthStep';
 import { EnrolmentSuccessStep } from './EnrolmentSuccessStep';
 import { EnrolmentWhereStep } from './EnrolmentWhereStep';
-import type { VoterEnrolmentStep } from './voterEnrolmentAnalytics';
+import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 
 interface VoterEnrolmentDialogContentProps {
   instanceId: string;
   /** The voter finished in this dialog; it shows the confirmation. */
   isRegistered: boolean;
   onRegistered: () => void;
-  onStepViewed: (step: VoterEnrolmentStep) => void;
+  onStepViewed: (step: EnrolmentScreen) => void;
   onClose: () => void;
 }
 

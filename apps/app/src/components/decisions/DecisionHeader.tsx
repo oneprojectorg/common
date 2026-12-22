@@ -12,6 +12,7 @@ import { AdminOverviewBar } from '@/components/decisions/AdminOverviewBar';
 import { DecisionInstanceHeader } from '@/components/decisions/DecisionInstanceHeader';
 import { DecisionStepperBar } from '@/components/decisions/DecisionStepperBar';
 
+import { canJoinDecision } from './canJoinDecision';
 import type { DevelopPlaceholderState } from './developPlaceholder';
 import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
@@ -154,10 +155,7 @@ function DecisionHeaderContent(props: StandardDecisionHeaderProps) {
   return (
     <DecisionHeaderView
       {...props}
-      canJoin={
-        instance.access?.submitProposals === true ||
-        instance.access?.vote === true
-      }
+      canJoin={canJoinDecision(instance.access)}
       title={
         props.profileName ||
         instance.name ||
@@ -183,10 +181,7 @@ function DecisionHeaderFromProps(
   return (
     <DecisionHeaderView
       {...props}
-      canJoin={
-        instance.access?.submitProposals === true ||
-        instance.access?.vote === true
-      }
+      canJoin={canJoinDecision(instance.access)}
       title={
         props.profileName ||
         instance.name ||

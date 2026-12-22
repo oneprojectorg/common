@@ -16,8 +16,8 @@ import {
 } from '@op/db/schema';
 import { and, db, eq, sql } from '@op/db/test';
 import { randomUUID } from 'node:crypto';
-import slugify from 'slugify';
 
+import { categoryTermUri } from '../../src/services/decision/proposalTaxonomy';
 import { type CreateProposalResult, createProposal } from './decision-data';
 
 export interface ReviewSettings {
@@ -365,14 +365,12 @@ export async function createReviewScenario(
 }
 
 /**
- * Category label → taxonomy term slug, derived exactly as production's
- * `categoryTermUri` does, so `getProcessCategories` resolves a config category
- * to the term this helper creates. A hand-rolled replacement drifted on labels
- * with hyphens (strict slugify drops them; a test id carries them).
+ * Production's own category label → term slug, so `getProcessCategories`
+ * resolves a config category to the term this helper creates. A hand-rolled
+ * copy drifted on labels with hyphens (strict slugify drops them; a test id
+ * carries them).
  */
-export function categoryTermUri(label: string): string {
-  return slugify(label.trim(), { lower: true, strict: true, trim: true });
-}
+export { categoryTermUri };
 
 export interface EnsuredCategoryTerm {
   label: string;

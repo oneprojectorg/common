@@ -2646,7 +2646,6 @@
       "chooseError": "Nem sikerült menteni a választásodat. Próbáld újra.",
       "attestationFallback": "Megerősítem, hogy jogosult vagyok részt venni ebben a szavazásban.",
       "finishAction": "Regisztráció befejezése",
-      "startError": "Nem sikerült elindítani a regisztrációdat. Próbáld újra.",
       "finishError": "Nem sikerült befejezni a regisztrációdat. Próbáld újra.",
       "successTitle": "Regisztráltál a szavazásra.",
       "successWithTerm": "A(z) <bdi>{termLabel}</bdi> szavazólapod készen áll. Személyenként egy szavazólap, és a szavazatod soha nem nyilvános.",

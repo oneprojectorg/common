@@ -64,8 +64,10 @@ The web ballot runs the same steps as SMS, through
 `decision.getVoterEnrolment`, `resolveVoterAddress`,
 `chooseVoterCategory` and `affirmVoterAttestation`. A voter picks a term
 only from `getProcessCategories`, so the row never points outside the
-decision. The step the dialog opens on derives from the row the same
-way status does.
+decision. The web opens the row with the voter's first write rather than
+a start step of its own. The step the dialog opens on derives from the
+row, or from its absence, the same way status does; SMS reads the same
+derivation, with the category step as its address step.
 
 The code and the copy name the grouping a category, never a district: a
 decision's own categories carry whatever noun the organisers chose, and

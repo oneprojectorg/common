@@ -2646,7 +2646,6 @@
       "chooseError": "No pudimos guardar tu elección. Inténtalo de nuevo.",
       "attestationFallback": "Confirmo que cumplo los requisitos para participar en esta votación.",
       "finishAction": "Terminar el registro",
-      "startError": "No pudimos iniciar tu registro. Inténtalo de nuevo.",
       "finishError": "No pudimos terminar tu registro. Inténtalo de nuevo.",
       "successTitle": "Ya estás registrado para votar.",
       "successWithTerm": "Tu papeleta para <bdi>{termLabel}</bdi> está lista. Una papeleta por persona, y tu voto nunca es público.",

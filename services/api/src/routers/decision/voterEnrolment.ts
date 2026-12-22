@@ -3,7 +3,6 @@ import {
   chooseVoterCategory,
   getVoterEnrolmentState,
   resolveVoterAddress,
-  startVoterEnrolment,
 } from '@op/common';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
@@ -26,7 +25,7 @@ const voterEnrolmentRuleEncoder = z.object({
   chooseCategory: z.boolean(),
 });
 
-export const voterEnrolmentStepEncoder = z.enum([
+const voterEnrolmentStepEncoder = z.enum([
   'awaiting_category',
   'awaiting_attestation',
   'enrolled',
@@ -39,12 +38,12 @@ const voterEnrolmentEncoder = z.object({
   enrolledAt: z.date().nullable(),
 });
 
-export const voterEnrolmentStateEncoder = z.object({
+const voterEnrolmentStateEncoder = z.object({
   rule: voterEnrolmentRuleEncoder.nullable(),
   enrolment: voterEnrolmentEncoder.nullable(),
 });
 
-export const addressResolutionEncoder = z.discriminatedUnion('status', [
+const addressResolutionEncoder = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('resolved'),
     boundary: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -62,7 +61,7 @@ const voterEnrolmentRowEncoder = z.object({
 /**
  * The web half of ADR 0008. Reads are open so a logged-out voter sees the rule
  * and the "Start voting" bar; writes need a confirmed identity, since the
- * enrolment is one ballot per person.
+ * enrolment is one ballot per person. The first write opens the voter's row.
  */
 export const voterEnrolmentRouter = router({
   getVoterEnrolment: openProcedure()
@@ -72,16 +71,6 @@ export const voterEnrolmentRouter = router({
       getVoterEnrolmentState({
         processInstanceId: input.processInstanceId,
         user: ctx.user,
-      }),
-    ),
-
-  startVoterEnrolment: authenticatedConfirmedProcedure()
-    .input(instanceInput)
-    .output(voterEnrolmentRowEncoder)
-    .mutation(({ ctx, input }) =>
-      startVoterEnrolment({
-        processInstanceId: input.processInstanceId,
-        authUserId: ctx.user.id,
       }),
     ),
 
