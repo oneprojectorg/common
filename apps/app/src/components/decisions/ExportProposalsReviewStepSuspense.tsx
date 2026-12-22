@@ -39,7 +39,6 @@ interface ExportProposalsReviewStepSuspenseProps {
   chosenFieldKeys: ReadonlySet<string>;
   /** Translated names of the extras the file carries. Omit when the dialog offers none. */
   includedExtraLabels?: readonly string[];
-  /** Shown above the footer. Omit for none. */
   notice?: ReactNode;
   onBack: () => void;
   primaryAction: ReactNode;

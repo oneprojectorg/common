@@ -49,9 +49,7 @@ interface ExportProposalsDialogFlowProps {
   /** Translated names of the extras the file carries. Omit when the dialog offers none. */
   includedExtraLabels?: readonly string[];
   format?: ProposalExportFormat;
-  /** Omit to offer CSV only. */
   onFormatChange?: (format: ProposalExportFormat) => void;
-  /** Shown above the footer of the options and review steps. Omit for none. */
   notice?: ReactNode;
   /** The options step's controls. They may suspend. */
   children: ReactNode;

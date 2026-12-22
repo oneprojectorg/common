@@ -29,11 +29,6 @@ export type ListProposalsWithContentInput = z.infer<
   typeof listProposalsWithContentInputSchema
 >;
 
-/**
- * The proposals an export scope covers, each with its body as HTML and its
- * attachments, for an admin to read in full. The scope reads the same
- * proposals as the CSV export.
- */
 export const listProposalsWithContent = async ({
   input,
   user,
@@ -57,16 +52,13 @@ export const listProposalsWithContent = async ({
     permissions: [{ decisions: permission.ADMIN }],
   });
 
-  // The `process` scope reads at most as many ids as a CSV export, and the
-  // cursor then pages through them.
   const { phaseId, proposalIds } = await getProposalExportScopeFilter({
     processInstanceId: input.processInstanceId,
     scope: input.scope,
     limit: EXPORT_MAX_ROWS,
   });
 
-  // The admin check above stands in for the list's own, so the list covers
-  // the same proposals as the CSV export.
+  // The admin check above replaces the list's own access check.
   const page = await listProposals({
     input: {
       processInstanceId: input.processInstanceId,
@@ -107,8 +99,7 @@ function getProposalHtmlContent(
   return undefined;
 }
 
-// Without signed URLs: a printed page shows each file's name and size, and a
-// download link in a saved PDF would expire.
+// No signed URLs: a download link in a saved PDF would expire.
 async function getAttachmentsByProposalId(proposalIds: string[]) {
   const attachmentsByProposalId = new Map<string, ProposalAttachment[]>();
 

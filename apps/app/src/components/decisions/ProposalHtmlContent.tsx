@@ -39,7 +39,6 @@ export function ProposalHtmlContent({ html }: { html: string }) {
     <div dir="auto" className={viewerProseStyles}>
       {segments.map((segment, i) => {
         if (segment.type === 'embed') {
-          // A printed page gets the address: an embedded player does not print.
           return isPrintLayout ? (
             <p key={i} dir="ltr">
               {segment.url}

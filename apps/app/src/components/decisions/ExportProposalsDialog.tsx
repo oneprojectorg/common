@@ -68,11 +68,8 @@ interface ExportProposalsOptionsStepProps {
   proposalCount?: number;
   proposalScope: ProposalExportScope;
   onProposalScopeChoiceChange: (choice: ProposalExportScopeChoice) => void;
-  /** Absent: CSV. */
   format?: ProposalExportFormat;
-  /** Omit to offer CSV only. */
   onFormatChange?: (format: ProposalExportFormat) => void;
-  /** Shown above the footer. Omit for none. */
   notice?: ReactNode;
   /** The footer's primary control: the run's action, or a step forward. */
   primaryAction: ReactNode;

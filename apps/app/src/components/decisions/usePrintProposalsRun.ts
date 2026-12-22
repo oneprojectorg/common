@@ -16,27 +16,18 @@ import type {
 
 interface PrintProposalsRun {
   run: ExportProposalsRunState;
-  /** The proposals to lay out for print. Null when no print is under way. */
   proposals: Proposal[] | null;
-  /** Opens the browser's print dialog; call it when the proposals are laid out. */
   handlePrintReady: () => void;
-  /** Ends the run with an error; call it when the proposals cannot be laid out. */
   handlePrintError: (error: unknown) => void;
 }
 
-/**
- * The PDF export as a run of the export dialog: it loads the proposals in
- * full, and the browser prints them, where the admin can save a PDF.
- */
 export function usePrintProposalsRun({
   processInstanceId,
   scope,
   isOverLimit,
 }: {
   processInstanceId: string;
-  /** The same scope as the CSV export of the dialog. */
   scope: ExportProposalsRunInput['scope'];
-  /** The scope holds more proposals than a PDF prints, so the run cannot start. */
   isOverLimit: boolean;
 }): PrintProposalsRun {
   const t = useTranslations();
@@ -79,8 +70,7 @@ export function usePrintProposalsRun({
   };
 
   const handlePrintReady = () => {
-    // Not all browsers block on `print()`, so the proposals stay until the
-    // dialog closes.
+    // Not all browsers block on `print()`, so clean up on `afterprint`.
     window.addEventListener('afterprint', finishPrint, { once: true });
     window.print();
   };
