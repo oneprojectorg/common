@@ -116,6 +116,7 @@ export const PhaseProposalsExportAction = ({
       {print.proposals ? (
         <ProposalsPrint
           proposals={print.proposals}
+          reviewPhases={print.reviewPhases}
           onReady={print.handlePrintReady}
           onError={print.handlePrintError}
         />

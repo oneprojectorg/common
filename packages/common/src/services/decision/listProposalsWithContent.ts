@@ -6,11 +6,14 @@ import { permission } from 'access-zones';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../utils';
-import { type Paginated, paginationInput } from '../../utils/pagination';
+import { paginationInput } from '../../utils/pagination';
 import { assertProfileAccess } from '../assert';
 import { getProposalExportScopeFilter } from './exports/getProposalExportScopeFilter';
 import { generateProposalHtml } from './generateProposalHtml';
-import { getReviewFormPhases } from './getReviewFormPhases';
+import {
+  type ReviewFormPhase,
+  getReviewFormPhases,
+} from './getReviewFormPhases';
 import { getSourcesByDevelopedProposal } from './getSourcesByDevelopedProposal';
 import { listProposals } from './listProposals';
 import { parseProposalData } from './proposalDataSchema';
@@ -18,7 +21,10 @@ import {
   type ProposalAttachment,
   proposalAttachmentSchema,
 } from './schemas/proposal';
-import type { ProposalWithSources } from './schemas/proposalWithSources';
+import type {
+  ProposalWithSources,
+  ProposalWithSourcesList,
+} from './schemas/proposalWithSources';
 import { proposalReviewSchema } from './schemas/reviews';
 
 export const listProposalsWithContentInputSchema = z
@@ -44,7 +50,7 @@ export const listProposalsWithContent = async ({
 }: {
   input: ListProposalsWithContentInput;
   user: User;
-}): Promise<Paginated<ProposalWithSources>> => {
+}): Promise<ProposalWithSourcesList> => {
   const [instance] = await db
     .select({
       id: processInstances.id,
@@ -111,7 +117,7 @@ export const listProposalsWithContent = async ({
     ),
   ];
 
-  const [attachmentsByProposalId, sourceProposals, reviewsByProposalId] =
+  const [attachmentsByProposalId, sourceProposals, sourceReviews] =
     await Promise.all([
       getAttachmentsByProposalId([...pageProposalIds, ...sourceIds]),
       listSourceProposals({
@@ -120,7 +126,7 @@ export const listProposalsWithContent = async ({
         user,
       }),
       input.includeReviews
-        ? getSubmittedReviewsByProposalId({ instance, proposalIds: sourceIds })
+        ? getSourceReviews({ instance, proposalIds: sourceIds })
         : undefined,
     ]);
 
@@ -143,8 +149,8 @@ export const listProposalsWithContent = async ({
       return [
         {
           proposal: withContent(sourceProposal),
-          reviews: reviewsByProposalId
-            ? (reviewsByProposalId.get(source.id) ?? [])
+          reviews: sourceReviews
+            ? (sourceReviews.reviewsByProposalId.get(source.id) ?? [])
             : undefined,
         },
       ];
@@ -157,6 +163,7 @@ export const listProposalsWithContent = async ({
         : withContent(proposal),
     ),
     next: page.next,
+    ...(sourceReviews ? { reviewPhases: sourceReviews.reviewPhases } : {}),
   };
 };
 
@@ -191,21 +198,24 @@ type SourceReview = NonNullable<
 >[number];
 
 // Without the reviewer: a printed page can travel further than the admin view.
-async function getSubmittedReviewsByProposalId({
+async function getSourceReviews({
   instance,
   proposalIds,
 }: {
   instance: { id: string; instanceData: unknown };
   proposalIds: string[];
-}): Promise<Map<string, SourceReview[]>> {
+}): Promise<{
+  reviewPhases: ReviewFormPhase[];
+  reviewsByProposalId: Map<string, SourceReview[]>;
+}> {
   const reviewsByProposalId = new Map<string, SourceReview[]>();
   if (proposalIds.length === 0) {
-    return reviewsByProposalId;
+    return { reviewPhases: [], reviewsByProposalId };
   }
 
-  const phases = await getReviewFormPhases({ instance });
-  if (phases.length === 0) {
-    return reviewsByProposalId;
+  const reviewPhases = await getReviewFormPhases({ instance });
+  if (reviewPhases.length === 0) {
+    return { reviewPhases, reviewsByProposalId };
   }
 
   const rows = await db.query.proposalReviews.findMany({
@@ -213,7 +223,7 @@ async function getSubmittedReviewsByProposalId({
       state: ProposalReviewState.SUBMITTED,
       assignment: {
         processInstanceId: instance.id,
-        phaseId: { in: phases.map((phase) => phase.phaseId) },
+        phaseId: { in: reviewPhases.map((phase) => phase.phaseId) },
         proposalId: { in: proposalIds },
       },
     },
@@ -222,22 +232,15 @@ async function getSubmittedReviewsByProposalId({
   });
 
   for (const row of rows) {
-    const phase = phases.find(
-      ({ phaseId }) => phaseId === row.assignment.phaseId,
-    );
-    if (!phase) {
-      continue;
-    }
     const reviews = reviewsByProposalId.get(row.assignment.proposalId) ?? [];
     reviews.push({
-      phaseName: phase.name,
-      reviewFormSchema: phase.reviewFormSchema,
+      phaseId: row.assignment.phaseId,
       review: proposalReviewSchema.parse(row),
     });
     reviewsByProposalId.set(row.assignment.proposalId, reviews);
   }
 
-  return reviewsByProposalId;
+  return { reviewPhases, reviewsByProposalId };
 }
 
 // No signed URLs: a download link in a saved PDF would expire.

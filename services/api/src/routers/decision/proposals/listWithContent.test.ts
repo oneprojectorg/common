@@ -197,7 +197,7 @@ describe.concurrent('listProposalsWithContent', () => {
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
-  it('gives a developed proposal its sources with content, and each source its submitted reviews with their form, only when asked', async ({
+  it('gives a developed proposal its sources with content, and each source its submitted reviews, with each review form sent once, only when asked', async ({
     task,
     onTestFinished,
   }) => {
@@ -267,10 +267,13 @@ describe.concurrent('listProposalsWithContent', () => {
       },
     ]);
 
+    expect(withSources.reviewPhases).toBeUndefined();
+    expect(withReviews.reviewPhases).toEqual([
+      { phaseId: 'review', name: 'Review & Shortlist', reviewFormSchema },
+    ]);
     expect(withReviews.items[0]?.sources?.[0]?.reviews).toEqual([
       {
-        phaseName: 'Review & Shortlist',
-        reviewFormSchema,
+        phaseId: 'review',
         review: expect.objectContaining({
           id: review.id,
           reviewData: {

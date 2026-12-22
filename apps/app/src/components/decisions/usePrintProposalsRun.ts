@@ -1,7 +1,11 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { ProposalWithSources } from '@op/common/client';
+import type {
+  ProposalWithSources,
+  ProposalWithSourcesList,
+  ReviewPhase,
+} from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useState } from 'react';
@@ -19,6 +23,7 @@ export type ProposalExportFormat = 'csv' | 'pdf';
 interface PrintProposalsRun {
   run: ExportProposalsRunState;
   proposals: ProposalWithSources[] | null;
+  reviewPhases: ReviewPhase[];
   handlePrintReady: () => void;
   handlePrintError: (error: unknown) => void;
 }
@@ -41,12 +46,11 @@ export function usePrintProposalsRun({
   const t = useTranslations();
   const utils = trpc.useUtils();
   const [isPrinting, setIsPrinting] = useState(false);
-  const [proposals, setProposals] = useState<ProposalWithSources[] | null>(
-    null,
-  );
+  const [printedList, setPrintedList] =
+    useState<ProposalWithSourcesList | null>(null);
 
   const finishPrint = () => {
-    setProposals(null);
+    setPrintedList(null);
     setIsPrinting(false);
   };
 
@@ -73,7 +77,7 @@ export function usePrintProposalsRun({
         return;
       }
 
-      setProposals(page.items);
+      setPrintedList(page);
     } catch (error) {
       logger.error('Failed to load proposals to print', { error });
       toast.error(t('decisions.proposals.exportPrintError'));
@@ -101,7 +105,13 @@ export function usePrintProposalsRun({
         start: isOverLimit ? undefined : () => void startPrint(),
       };
 
-  return { run, proposals, handlePrintReady, handlePrintError };
+  return {
+    run,
+    proposals: printedList?.items ?? null,
+    reviewPhases: printedList?.reviewPhases ?? [],
+    handlePrintReady,
+    handlePrintError,
+  };
 }
 
 /** An unknown count is not over the limit; the server's page then decides. */

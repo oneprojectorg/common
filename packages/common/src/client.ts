@@ -239,8 +239,10 @@ export {
   type ContributingProposalList,
 } from './services/decision/schemas/contributingProposals';
 export {
-  proposalWithSourcesSchema,
+  proposalWithSourcesListSchema,
   type ProposalWithSources,
+  type ProposalWithSourcesList,
+  type ReviewPhase,
 } from './services/decision/schemas/proposalWithSources';
 export {
   profileUserSchema,
