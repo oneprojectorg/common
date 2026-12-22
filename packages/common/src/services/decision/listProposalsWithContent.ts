@@ -10,7 +10,6 @@ import { type Paginated, paginationInput } from '../../utils/pagination';
 import { assertProfileAccess } from '../assert';
 import { getProposalExportScopeFilter } from './exports/getProposalExportScopeFilter';
 import { generateProposalHtml } from './generateProposalHtml';
-import type { ProposalDocumentContent } from './getProposalDocumentsContent';
 import { listProposals } from './listProposals';
 import {
   type Proposal,
@@ -79,25 +78,15 @@ export const listProposalsWithContent = async ({
   return {
     items: page.items.map(({ documentContent, ...proposal }) => ({
       ...proposal,
-      htmlContent: getProposalHtmlContent(documentContent),
+      htmlContent:
+        documentContent?.type === 'json'
+          ? generateProposalHtml(documentContent.fragments)
+          : undefined,
       attachments: attachmentsByProposalId.get(proposal.id) ?? [],
     })),
     next: page.next,
   };
 };
-
-function getProposalHtmlContent(
-  documentContent: ProposalDocumentContent | undefined,
-): Record<string, string> | undefined {
-  if (documentContent?.type === 'json') {
-    return generateProposalHtml(documentContent.fragments);
-  }
-  if (documentContent?.type === 'html') {
-    // Legacy proposals keep their HTML under one key; the client renders it as is.
-    return { default: documentContent.content };
-  }
-  return undefined;
-}
 
 // No signed URLs: a download link in a saved PDF would expire.
 async function getAttachmentsByProposalId(proposalIds: string[]) {

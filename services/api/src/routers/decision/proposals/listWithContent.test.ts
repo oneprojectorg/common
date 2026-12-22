@@ -1,3 +1,5 @@
+import { mockCollab, textFragment } from '@op/collab/testing';
+import { parseProposalData } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { ProposalStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -21,16 +23,23 @@ describe.concurrent('listProposalsWithContent', () => {
         testData.createProposal({
           userEmail: setup.userEmail,
           processInstanceId,
-          proposalData: {
-            title: `${name} ${task.id}`,
-            description: `<p>The ${name} body</p>`,
-          },
+          proposalData: { title: `${name} ${task.id}` },
           status: ProposalStatus.SUBMITTED,
         }),
       ),
     );
     if (!first || !second) {
       throw new Error('Proposals were not created');
+    }
+    for (const { proposal, body } of [
+      { proposal: first, body: 'The first body' },
+      { proposal: second, body: 'The second body' },
+    ]) {
+      const { collaborationDocId } = parseProposalData(proposal.proposalData);
+      if (!collaborationDocId) {
+        throw new Error('Proposal has no collaboration document');
+      }
+      mockCollab.setDocResponse(collaborationDocId, textFragment(body));
     }
     const caller = await createAuthenticatedCaller(setup.userEmail);
     await uploadProposalAttachmentForTest({
