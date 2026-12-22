@@ -16,7 +16,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
-  VoteOutsideDistrictError,
+  VoteOutsideCategoryError,
   VoterNotEnrolledError,
 } from '../../utils';
 import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
@@ -382,7 +382,9 @@ export const submitVote = async ({
       throw new NotFoundError('Decision profile', data.processInstanceId);
     }
 
-    // Check user permissions
+    // Admins and holders of VOTE: members, and anyone at all when the
+    // decision's Public role grants it (the caller's grants are unioned with
+    // the public sentinel's in `getProfileAccessRoles`).
     await assertProfileAccess({
       user: { id: authUserId },
       profileId: processInstance.profileId,
@@ -418,7 +420,7 @@ export const submitVote = async ({
         throw new VoterNotEnrolledError();
       }
 
-      await assertSelectionsInDistrict({
+      await assertSelectionsInCategory({
         taxonomyTermId: enrolment?.taxonomyTermId ?? null,
         selectedProposalIds: data.selectedProposalIds,
       });
@@ -684,7 +686,7 @@ export const getVotingStatus = async ({
   }
 };
 
-async function assertSelectionsInDistrict({
+async function assertSelectionsInCategory({
   taxonomyTermId,
   selectedProposalIds,
 }: {
@@ -702,9 +704,9 @@ async function assertSelectionsInDistrict({
     },
     columns: { proposalId: true },
   });
-  const inDistrict = new Set(tagged.map((row) => row.proposalId));
+  const inCategory = new Set(tagged.map((row) => row.proposalId));
 
-  if (selectedProposalIds.some((id) => !inDistrict.has(id))) {
-    throw new VoteOutsideDistrictError();
+  if (selectedProposalIds.some((id) => !inCategory.has(id))) {
+    throw new VoteOutsideCategoryError();
   }
 }

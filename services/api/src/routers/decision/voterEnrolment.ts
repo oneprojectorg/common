@@ -115,7 +115,7 @@ export const voterEnrolmentRouter = router({
     .mutation(async ({ ctx, input }) => {
       const row = await chooseVoterCategory({
         processInstanceId: input.processInstanceId,
-        user: ctx.user,
+        authUserId: ctx.user.id,
         taxonomyTermId: input.taxonomyTermId,
       });
       waitUntil(

@@ -13,7 +13,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
-  VoteOutsideDistrictError,
+  VoteOutsideCategoryError,
   VoterNotEnrolledError,
 } from '../../../utils';
 import { getIndividualProfileId } from '../../access';
@@ -586,7 +586,7 @@ export async function submitSmsBallot({
     if (error instanceof VoterNotEnrolledError) {
       return { status: 'not_enrolled' };
     }
-    if (error instanceof VoteOutsideDistrictError) {
+    if (error instanceof VoteOutsideCategoryError) {
       return { status: 'outside_scope' };
     }
     if (error instanceof ValidationError) {

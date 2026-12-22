@@ -16,10 +16,10 @@ import type { DecisionSchemaDefinition } from './schemas/types';
 import { submitProposal } from './submitProposal';
 
 const votingSchema: DecisionSchemaDefinition = {
-  id: 'district-ballot',
+  id: 'category-ballot',
   version: '1.0.0',
-  name: 'District ballot',
-  description: 'A voting phase whose ballot is scoped by district',
+  name: 'Category ballot',
+  description: 'A voting phase whose ballot is scoped by category',
   phases: [
     {
       id: 'submission',
@@ -71,7 +71,7 @@ const readInstance = async (instanceId: string) => {
 const INSIDE_FIVE = { lat: 40.5, lng: -73.5 };
 const INSIDE_SEVEN = { lat: 10.5, lng: 10.5 };
 
-const seedDistrictDecision = async (
+const seedCategoryDecision = async (
   testData: TestDecisionsDataManager,
   label: string,
   onTestFinished: (fn: () => Promise<void>) => void,
@@ -88,13 +88,13 @@ const seedDistrictDecision = async (
   if (!instanceProfileId) {
     throw new Error('Instance has no profile');
   }
-  const districts = {
-    five: `District 5 ${label}`,
-    seven: `District 7 ${label}`,
+  const terms = {
+    five: `Area 5 ${label}`,
+    seven: `Area 7 ${label}`,
   };
   const [termFive, termSeven] = await ensureProposalCategoryTerms([
-    districts.five,
-    districts.seven,
+    terms.five,
+    terms.seven,
   ]);
   onTestFinished(async () => {
     await db
@@ -108,12 +108,12 @@ const seedDistrictDecision = async (
   });
   const five = await createDecisionBoundary({
     profileId: instanceProfileId,
-    name: districts.five,
+    name: terms.five,
     taxonomyTermId: termFive!.taxonomyTermId,
   });
   const seven = await createDecisionBoundary({
     profileId: instanceProfileId,
-    name: districts.seven,
+    name: terms.seven,
     taxonomyTermId: termSeven!.taxonomyTermId,
     ring: [
       [10, 10],
@@ -172,13 +172,13 @@ const seedDistrictDecision = async (
   };
 };
 
-describe.concurrent('the district-scoped ballot', () => {
-  it('given two District 5 proposals and one District 7 proposal, when the ballot is listed for the District 5 boundary, then only the District 5 proposals are on it and the count agrees', async ({
+describe.concurrent('the category-scoped ballot', () => {
+  it('given two Area 5 proposals and one Area 7 proposal, when the ballot is listed for the Area 5 boundary, then only the Area 5 proposals are on it and the count agrees', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instance, boundaries } = await seedDistrictDecision(
+    const { instance, boundaries } = await seedCategoryDecision(
       testData,
       task.id,
       onTestFinished,
@@ -206,7 +206,7 @@ describe.concurrent('the district-scoped ballot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instance } = await seedDistrictDecision(
+    const { instance } = await seedCategoryDecision(
       testData,
       task.id,
       onTestFinished,
@@ -223,7 +223,7 @@ describe.concurrent('the district-scoped ballot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instance, boundaries } = await seedDistrictDecision(
+    const { instance, boundaries } = await seedCategoryDecision(
       testData,
       task.id,
       onTestFinished,
@@ -238,12 +238,12 @@ describe.concurrent('the district-scoped ballot', () => {
     ).resolves.toBe(3);
   });
 
-  it('given a District 7 proposal, when its code is looked up for the District 5 boundary, then nothing comes back', async ({
+  it('given an Area 7 proposal, when its code is looked up for the Area 5 boundary, then nothing comes back', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instance, boundaries, proposals } = await seedDistrictDecision(
+    const { instance, boundaries, proposals } = await seedCategoryDecision(
       testData,
       task.id,
       onTestFinished,
