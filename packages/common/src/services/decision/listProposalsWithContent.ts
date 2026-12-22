@@ -11,6 +11,7 @@ import { assertProfileAccess } from '../assert';
 import { getProposalExportScopeFilter } from './exports/getProposalExportScopeFilter';
 import { generateProposalHtml } from './generateProposalHtml';
 import { listProposals } from './listProposals';
+import { parseProposalData } from './proposalDataSchema';
 import {
   type Proposal,
   type ProposalAttachment,
@@ -70,6 +71,19 @@ export const listProposalsWithContent = async ({
     },
     user,
   });
+
+  const proposalWithUnloadedDocument = page.items.find(
+    (proposal) =>
+      parseProposalData(proposal.proposalData).collaborationDocId &&
+      !proposal.documentContent,
+  );
+  if (proposalWithUnloadedDocument) {
+    throw new NotFoundError(
+      'Proposal document',
+      proposalWithUnloadedDocument.id,
+      `The document of proposal '${proposalWithUnloadedDocument.id}' did not load.`,
+    );
+  }
 
   const attachmentsByProposalId = await getAttachmentsByProposalId(
     page.items.map((proposal) => proposal.id),

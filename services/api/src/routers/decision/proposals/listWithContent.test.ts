@@ -97,6 +97,7 @@ describe.concurrent('listProposalsWithContent', () => {
           processInstanceId,
           proposalData: { title: `${status} ${task.id}` },
           status,
+          seedCollabDoc: true,
         }),
       ),
     );
@@ -112,6 +113,37 @@ describe.concurrent('listProposalsWithContent', () => {
 
     expect(page.items.map(({ id }) => id)).toEqual([submitted.id]);
     expect(page.next).toBeNull();
+  });
+
+  it('fails when the document of a proposal does not load', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId,
+      proposalData: { title: `Unloaded ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const { collaborationDocId } = parseProposalData(proposal.proposalData);
+    if (!collaborationDocId) {
+      throw new Error('Proposal has no collaboration document');
+    }
+    mockCollab.setDocError(collaborationDocId, new Error('503 Unavailable'));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.listProposalsWithContent({
+        processInstanceId,
+        scope: { type: 'proposals', proposalIds: [proposal.id] },
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 
   it('rejects a member of the decision who is not an admin', async ({
