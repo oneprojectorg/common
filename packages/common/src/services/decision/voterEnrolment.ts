@@ -43,6 +43,13 @@ interface EnrolmentKey {
 
 type EnrolmentRule = Required<VoterEnrolmentRule>;
 
+/**
+ * Where the voter enrols from. The web offers a choice of category where the
+ * rule allows one; SMS places a ballot by address alone, so a category binds
+ * an SMS voter only when a boundary can resolve one.
+ */
+export type EnrolmentChannel = 'web' | 'sms';
+
 interface EnrolmentInstance {
   id: string;
   profileId: string | null;
@@ -254,10 +261,22 @@ export async function resolveVoterAddress({
     return { status: 'outside' };
   }
 
-  await db
+  // Checked again at the write: an affirmation that landed while the address
+  // was being looked up fixed the category the voter held then.
+  const [updated] = await db
     .update(decisionVoterEnrolments)
     .set({ taxonomyTermId: boundary?.taxonomyTermId ?? null })
-    .where(rowFilter(processInstanceId, profileId));
+    .where(
+      and(
+        rowFilter(processInstanceId, profileId),
+        sql`${decisionVoterEnrolments.enrolledAt} IS NULL`,
+      ),
+    )
+    .returning({ id: decisionVoterEnrolments.id });
+
+  if (!updated) {
+    throw new ValidationError('You are already enrolled in this decision');
+  }
 
   return {
     status: 'resolved',
@@ -272,7 +291,10 @@ export async function resolveVoterAddress({
 export async function affirmVoterAttestation({
   processInstanceId,
   authUserId,
-}: EnrolmentKey): Promise<DecisionVoterEnrolment> {
+  channel = 'web',
+}: EnrolmentKey & {
+  channel?: EnrolmentChannel;
+}): Promise<DecisionVoterEnrolment> {
   const { profileId, instance, rule } = await loadEnrolmentContext({
     processInstanceId,
     authUserId,
@@ -285,7 +307,12 @@ export async function affirmVoterAttestation({
 
   if (
     !row?.taxonomyTermId &&
-    (await isCategoryRequired({ instance, rule, user: { id: authUserId } }))
+    (await isCategoryRequired({
+      instance,
+      rule,
+      user: { id: authUserId },
+      channel,
+    }))
   ) {
     throw new ValidationError('Give an address or a category before affirming');
   }
@@ -348,25 +375,30 @@ export async function findPendingVoterEnrolment({
     : null;
 }
 
+interface CategorySourceInput {
+  instance: EnrolmentInstance;
+  rule: EnrolmentRule;
+  user: AccessUser;
+  channel: EnrolmentChannel;
+}
+
 /**
- * The ways this decision can give a voter a category: a boundary that links
- * one (an address resolves to it), and the process's own categories (the
- * voter picks one, where the rule allows). Both read in one round trip.
+ * The ways this decision can give the voter a category on their channel: a
+ * boundary that links one (an address resolves to it), and, on the web, the
+ * process's own categories (the voter picks one, where the rule allows).
+ * Both read in one round trip.
  */
 const getCategorySources = async ({
   instance,
   rule,
   user,
-}: {
-  instance: EnrolmentInstance;
-  rule: EnrolmentRule;
-  user: AccessUser;
-}): Promise<{ linked: boolean; choosable: boolean }> => {
+  channel,
+}: CategorySourceInput): Promise<{ linked: boolean; choosable: boolean }> => {
   const [linked, categories] = await Promise.all([
     rule.boundary && instance.profileId
       ? hasLinkedDecisionBoundaries({ profileId: instance.profileId })
       : false,
-    rule.chooseCategory
+    channel === 'web' && rule.chooseCategory
       ? getProcessCategories({ processInstanceId: instance.id, user })
       : [],
   ]);
@@ -377,26 +409,16 @@ const getCategorySources = async ({
 /**
  * Whether the voter must hold a category before they affirm. `boundary` is the
  * switch that makes a category required; it binds only when the voter has a
- * way to get one, from a boundary that links a category or from the process's
- * categories. Otherwise they enrol with no category, as before.
+ * way to get one on their channel. Otherwise they enrol with no category, as
+ * before: a choice without `boundary` is offered, never demanded.
  */
-async function isCategoryRequired({
-  instance,
-  rule,
-  user,
-}: {
-  instance: EnrolmentInstance;
-  rule: EnrolmentRule;
-  user: AccessUser;
-}): Promise<boolean> {
-  if (!rule.boundary) {
+async function isCategoryRequired(
+  input: CategorySourceInput,
+): Promise<boolean> {
+  if (!input.rule.boundary) {
     return false;
   }
-  const { linked, choosable } = await getCategorySources({
-    instance,
-    rule,
-    user,
-  });
+  const { linked, choosable } = await getCategorySources(input);
   return linked || choosable;
 }
 
@@ -409,19 +431,14 @@ export type VoterEnrolmentWebStep =
 /**
  * The voter's next step, from their row (or none, which is where an empty
  * row would be) and the rule. Without a category, the category step comes
- * first when the voter must hold one (see {@link isCategoryRequired}) or may
- * pick one; otherwise the attestation.
+ * first only when the voter must hold one (see {@link isCategoryRequired});
+ * an optional choice is offered on the attestation step instead.
  */
 const deriveEnrolmentStep = async ({
   row,
-  instance,
-  rule,
-  user,
-}: {
+  ...input
+}: CategorySourceInput & {
   row: Pick<DecisionVoterEnrolment, 'taxonomyTermId' | 'enrolledAt'> | null;
-  instance: EnrolmentInstance;
-  rule: EnrolmentRule;
-  user: AccessUser;
 }): Promise<VoterEnrolmentWebStep> => {
   if (isVoterEnrolled(row)) {
     return 'enrolled';
@@ -429,12 +446,7 @@ const deriveEnrolmentStep = async ({
   if (row?.taxonomyTermId) {
     return 'awaiting_attestation';
   }
-  const { linked, choosable } = await getCategorySources({
-    instance,
-    rule,
-    user,
-  });
-  return (rule.boundary && linked) || choosable
+  return (await isCategoryRequired(input))
     ? 'awaiting_category'
     : 'awaiting_attestation';
 };
@@ -465,6 +477,7 @@ export async function pendingEnrolmentStep({
     instance,
     rule,
     user: { id: authUserId },
+    channel: 'sms',
   });
 
   return step === 'awaiting_category' ? 'awaiting_address' : 'awaiting_agree';
@@ -553,7 +566,13 @@ export async function getVoterEnrolmentState({
       where: { processInstanceId, profileId },
       with: { taxonomyTerm: { columns: { label: true } } },
     })) ?? null;
-  const step = await deriveEnrolmentStep({ row, instance, rule, user });
+  const step = await deriveEnrolmentStep({
+    row,
+    instance,
+    rule,
+    user,
+    channel: 'web',
+  });
 
   return {
     rule,
