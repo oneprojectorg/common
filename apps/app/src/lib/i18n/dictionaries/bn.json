@@ -3203,6 +3203,7 @@
     },
     "phases": {
       "addAction": "একটি ধাপ যোগ করুন",
+      "maxPhasesHint": "একটি পথে সর্বোচ্চ {count}টি ধাপ থাকে।",
       "colorLabel": "{name}-এর রং বদলান",
       "colorHint": "রং বদলান",
       "colorsLabel": "রং",

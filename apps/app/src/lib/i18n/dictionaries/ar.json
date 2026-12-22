@@ -3203,6 +3203,7 @@
     },
     "phases": {
       "addAction": "إضافة مرحلة",
+      "maxPhasesHint": "يضم المسار {count} مراحل على الأكثر.",
       "colorLabel": "تغيير لون {name}",
       "colorHint": "تغيير اللون",
       "colorsLabel": "اللون",

@@ -2,6 +2,7 @@
 
 import { isTRPCClientError, trpc } from '@op/api/client';
 import {
+  PROJECT_PHASES_MAX_COUNT,
   PROJECT_PHASE_COLORS,
   PROJECT_PHASE_LABEL_MAX_LENGTH,
   type ProjectPhaseColor,
@@ -26,11 +27,11 @@ import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { StatusDot } from '@op/sense/StatusDot';
 import { toast } from '@op/sense/Toast';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
-import { cn } from '@op/sense/lib/utils';
 import {
   type FormEvent,
   type ReactNode,
   type RefObject,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -41,6 +42,7 @@ import { useTranslations } from '@/lib/i18n';
 import { PendingIcon } from '../ProjectPage/PendingIcon';
 import {
   PROJECT_STATUS_LABEL_KEYS,
+  type ProjectStatusDot,
   getProjectStatusDot,
   useProjectStatusLabel,
 } from '../projectStatus';
@@ -164,6 +166,8 @@ const ProjectPhasesForm = ({
   const utils = trpc.useUtils();
   const updatePhases = trpc.projects.updatePhases.useMutation();
   const defaultPhases = getDefaultProjectPhases(getKindLabel);
+  const canAdd = canAddProjectPhase(phases);
+  const maxPhasesHintId = useId();
 
   const nameOf = (id: string) =>
     phases.find((phase) => phase.id === id)?.label.trim() || t('unnamedPhase');
@@ -330,17 +334,26 @@ const ProjectPhasesForm = ({
               </li>
             ))}
           </ul>
-          <div className="px-3 py-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={!canAddProjectPhase(phases)}
+              disabled={!canAdd}
+              // Focusable while disabled, so the limit below is read with it.
+              focusableWhenDisabled
+              aria-describedby={canAdd ? undefined : maxPhasesHintId}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               onClick={addPhase}
             >
               <LuPlus aria-hidden data-icon="inline-start" />
               {t('addAction')}
             </Button>
+            {canAdd ? null : (
+              <p id={maxPhasesHintId} className="text-sm text-muted-foreground">
+                {t('maxPhasesHint', { count: PROJECT_PHASES_MAX_COUNT })}
+              </p>
+            )}
           </div>
           <div className="flex items-start gap-2 border-t bg-muted p-3 text-sm text-muted-foreground">
             <StatusDot
@@ -390,6 +403,22 @@ const ProjectPhaseColorPicker = ({
 }) => {
   const t = useTranslations('projects.phases');
   const [isOpen, setIsOpen] = useState(false);
+  const swatches: Array<{
+    value: string;
+    label: string;
+    dot: ProjectStatusDot;
+  }> = [
+    {
+      value: DEFAULT_COLOR,
+      label: t('defaultColorOption'),
+      dot: getProjectStatusDot({ status: { kind, color: null } }),
+    },
+    ...PROJECT_PHASE_COLORS.map((option) => ({
+      value: option,
+      label: t(COLOR_LABEL_KEYS[option]),
+      dot: getProjectStatusDot({ status: { kind, color: option } }),
+    })),
+  ];
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -421,27 +450,30 @@ const ProjectPhaseColorPicker = ({
         <RadioGroup
           aria-label={t('colorsLabel')}
           value={color ?? DEFAULT_COLOR}
-          onValueChange={(value) =>
-            onChange(
-              PROJECT_PHASE_COLORS.find((option) => option === value) ?? null,
-            )
-          }
+          onValueChange={(value) => onChange(toPhaseColor(value))}
           className="flex flex-wrap gap-3"
         >
-          <RadioGroupItem
-            value={DEFAULT_COLOR}
-            aria-label={t('defaultColorOption')}
-            className={cn(SWATCH_CLASS, DEFAULT_SWATCH_CLASSES[kind])}
-            onClick={() => setIsOpen(false)}
-          />
-          {PROJECT_PHASE_COLORS.map((option) => (
+          {swatches.map((swatch) => (
             <RadioGroupItem
-              key={option}
-              value={option}
-              aria-label={t(COLOR_LABEL_KEYS[option])}
-              className={cn(SWATCH_CLASS, COLOR_SWATCH_CLASSES[option])}
+              key={swatch.value}
+              value={swatch.value}
+              aria-label={swatch.label}
+              className={SWATCH_CLASS}
+              // Arrow keys move the pick and keep the swatches open; a click,
+              // Space or Enter picks and closes. The radio keeps Enter from
+              // doing anything, so it is handled here.
               onClick={() => setIsOpen(false)}
-            />
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  onChange(toPhaseColor(swatch.value));
+                  setIsOpen(false);
+                }
+              }}
+            >
+              <StatusDot {...swatch.dot} size="lg">
+                {null}
+              </StatusDot>
+            </RadioGroupItem>
           ))}
         </RadioGroup>
       </PopoverContent>
@@ -506,28 +538,13 @@ const ProjectPhaseRemoveButton = ({
   );
 };
 
-/** A swatch: a dot with no radio mark, ringed when it is picked. */
+/** A swatch: the item shows its dot in place of the radio mark, ringed when it is picked. */
 const SWATCH_CLASS =
-  'size-5 border-0 *:hidden data-checked:outline-2 data-checked:outline-offset-2 data-checked:outline-solid data-checked:outline-foreground';
+  'size-7 items-center justify-center border-0 bg-transparent data-checked:bg-transparent *:data-[slot=radio-group-indicator]:hidden data-checked:outline-2 data-checked:outline-offset-1 data-checked:outline-solid data-checked:outline-foreground';
 
-const DEFAULT_SWATCH_CLASSES: Record<ProjectPhaseKind, string> = {
-  not_started:
-    'border-2 border-input bg-background data-checked:border-input data-checked:bg-background',
-  in_progress: 'bg-primary data-checked:bg-primary',
-  complete: 'bg-success data-checked:bg-success',
-};
-
-// The same tokens as the StatusDot swatches.
-const COLOR_SWATCH_CLASSES: Record<ProjectPhaseColor, string> = {
-  red: 'bg-destructive data-checked:bg-destructive',
-  orange: 'bg-warning data-checked:bg-warning',
-  yellow: 'bg-yellow-600 data-checked:bg-yellow-600',
-  green: 'bg-success data-checked:bg-success',
-  teal: 'bg-primary data-checked:bg-primary',
-  blue: 'bg-blue-400 data-checked:bg-blue-400',
-  purple: 'bg-purple-500 data-checked:bg-purple-500',
-  gray: 'bg-muted-foreground data-checked:bg-muted-foreground',
-};
+/** The color of a swatch value. Null for Default. */
+const toPhaseColor = (value: unknown): ProjectPhaseColor | null =>
+  PROJECT_PHASE_COLORS.find((option) => option === value) ?? null;
 
 /** Why the server refused the list, when it refused it for a project in a phase. */
 const getProjectPhasesConflict = (

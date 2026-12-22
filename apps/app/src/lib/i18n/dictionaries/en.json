@@ -3203,6 +3203,7 @@
     },
     "phases": {
       "addAction": "Add a phase",
+      "maxPhasesHint": "A path has at most {count} phases.",
       "colorLabel": "Change color of {name}",
       "colorHint": "Change color",
       "colorsLabel": "Color",

@@ -330,4 +330,96 @@ describe('ProjectPhasesDialog', () => {
       '1 project is at In progress. Move them first, then change which phase is first or last.',
     );
   });
+
+  it('offers Reset to default only while the list differs, and puts the default back', async () => {
+    renderDialog();
+    const user = userEvent.setup();
+    expect(
+      screen.queryByRole('button', { name: 'Reset to default' }),
+    ).toBeNull();
+
+    const [first] = screen.getAllByRole('textbox', { name: 'Phase name' });
+    if (!first) {
+      throw new Error('No first phase');
+    }
+    await user.type(first, ' soon');
+    await user.click(
+      screen.getByRole('button', { name: 'Change color of Not started soon' }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('radiogroup', { name: 'Color' }),
+      ).getByRole('radio', { name: 'Red' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
+
+    expect(getNames()).toEqual(['Not started', 'In progress', 'Complete']);
+    expect(
+      screen.queryByRole('button', { name: 'Reset to default' }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(getSavedInput()).toMatchObject({
+      phases: [
+        { id: 'not_started', label: null, color: null },
+        { id: 'in_progress', label: null, color: null },
+        { id: 'complete', label: null, color: null },
+      ],
+    });
+  });
+
+  it('turns Add off at ten phases and says why', async () => {
+    renderDialog(fourPhases);
+    const user = userEvent.setup();
+    const add = screen.getByRole('button', { name: 'Add a phase' });
+
+    for (let count = 4; count < 10; count += 1) {
+      await user.click(add);
+      await user.keyboard(`Phase ${count}`);
+    }
+
+    expect(getNames()).toHaveLength(10);
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(add.getAttribute('aria-describedby')).toBeTruthy();
+    expect(
+      document.getElementById(add.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe('A path has at most 10 phases.');
+
+    await user.click(add);
+    expect(getNames()).toHaveLength(10);
+  });
+
+  it('moves the color with the arrow keys and keeps the swatches open, and picks and closes with Enter or Space', async () => {
+    renderDialog(fourPhases);
+    const user = userEvent.setup();
+    const dot = screen.getByRole('button', { name: 'Change color of Design' });
+
+    await user.click(dot);
+    const colors = await screen.findByRole('radiogroup', { name: 'Color' });
+    within(colors).getByRole('radio', { name: 'Default' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(
+      within(colors)
+        .getByRole('radio', { name: 'Red' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(dot.getAttribute('aria-expanded')).toBe('true');
+
+    await user.keyboard('{ArrowRight}{Enter}');
+    expect(dot.getAttribute('aria-expanded')).toBe('false');
+
+    await user.click(dot);
+    const reopened = await screen.findByRole('radiogroup', { name: 'Color' });
+    within(reopened).getByRole('radio', { name: 'Orange' }).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.keyboard(' ');
+    expect(dot.getAttribute('aria-expanded')).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(getSavedInput()).toMatchObject({
+      phases: expect.arrayContaining([
+        { id: 'a1b2c3d4', label: 'Design', color: 'yellow' },
+      ]),
+    });
+  });
 });

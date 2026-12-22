@@ -3203,6 +3203,7 @@
     },
     "phases": {
       "addAction": "Ajouter une phase",
+      "maxPhasesHint": "Un parcours compte au plus {count} phases.",
       "colorLabel": "Changer la couleur de {name}",
       "colorHint": "Changer la couleur",
       "colorsLabel": "Couleur",

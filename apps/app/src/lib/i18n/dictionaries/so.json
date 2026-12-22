@@ -3203,6 +3203,7 @@
     },
     "phases": {
       "addAction": "Ku dar marxalad",
+      "maxPhasesHint": "Waddo waxay leedahay ugu badnaan {count} marxaladood.",
       "colorLabel": "Beddel midabka {name}",
       "colorHint": "Beddel midabka",
       "colorsLabel": "Midab",

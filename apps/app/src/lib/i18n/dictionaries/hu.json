@@ -3203,6 +3203,7 @@
     },
     "phases": {
       "addAction": "Szakasz hozzáadása",
+      "maxPhasesHint": "Egy útvonalnak legfeljebb {count} szakasza lehet.",
       "colorLabel": "{name} színének módosítása",
       "colorHint": "Szín módosítása",
       "colorsLabel": "Szín",
