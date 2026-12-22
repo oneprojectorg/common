@@ -60,8 +60,7 @@ export function LocationMapView({ value }: LocationMapViewProps) {
         width={STATIC_MAP_WIDTH}
         height={STATIC_MAP_HEIGHT}
         className="h-80 w-full border-b border-border object-cover"
-        // Synchronous, so the print that follows the failed load shows the
-        // address alone and not a broken image.
+        // Synchronous, so the print after a failed load shows no broken image.
         onError={() => flushSync(() => setHasStaticMapFailed(true))}
       />
     );
@@ -84,7 +83,6 @@ export function LocationMapView({ value }: LocationMapViewProps) {
   );
 }
 
-// The interactive map's default zoom; MapTiler's static zoom uses the same 512 px tiles.
 const MAP_ZOOM = 14;
 const STATIC_MAP_WIDTH = 640;
 const STATIC_MAP_HEIGHT = 320;

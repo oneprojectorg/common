@@ -80,12 +80,7 @@ export function useMapStyleUrl(): string {
   return styleUrl;
 }
 
-/**
- * A MapTiler Static Maps image of the same basemap, centered on `center` with a
- * marker there, at twice the pixel size for print. `null` without a MapTiler
- * key. MapTiler serves static maps on paid plans only, so the caller handles a
- * failed load.
- */
+/** Static maps need a paid MapTiler plan, so the caller handles a failed load. */
 export function getStaticMapImageUrl({
   center,
   zoom,
