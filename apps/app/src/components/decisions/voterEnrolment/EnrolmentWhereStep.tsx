@@ -1,6 +1,6 @@
 'use client';
 
-import { type RouterOutput, trpc } from '@op/api/client';
+import { type RouterOutput, getMutationKey, trpc } from '@op/api/client';
 import { Alert, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
+import { useIsMutating } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { LuCheck, LuCircleAlert } from 'react-icons/lu';
 
@@ -83,7 +84,19 @@ export const EnrolmentWhereStep = ({
     chooseCategory: false,
   };
   const needsCategory = enrolment?.step === 'awaiting_category';
-  const canFinish = !needsCategory && isAttested && !affirm.isPending;
+  // Finishing freezes the row, and a category or address write still on
+  // its way would then be refused and the voter's choice lost. Finish waits
+  // for them, even an optional choice the step doesn't ask for.
+  const isPlacing =
+    useIsMutating({
+      mutationKey: getMutationKey(trpc.decision.chooseVoterCategory),
+    }) +
+      useIsMutating({
+        mutationKey: getMutationKey(trpc.decision.resolveVoterAddress),
+      }) >
+    0;
+  const canFinish =
+    !needsCategory && isAttested && !isPlacing && !affirm.isPending;
 
   let description = t('whereAttestDescription');
   if (activeRule.boundary) {
