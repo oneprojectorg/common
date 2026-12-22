@@ -1,48 +1,49 @@
 import {
   PROJECT_PHASES_MAX_COUNT,
-  PROJECT_PHASES_MIN_COUNT,
   PROJECT_PHASE_KINDS,
   type ProjectPhase,
   type ProjectPhaseKind,
 } from '@op/common/client';
 
-/** What stops a save before it reaches the server. */
-export type ProjectPhasesProblem = 'emptyName' | 'onlyDroppedPhases';
-
 /** A phase as the editor shows it: every label is text in the reader's language. */
 export type ProjectPhaseDraft = Omit<ProjectPhase, 'label'> & { label: string };
 
-/** A new phase: an in-progress phase with a short generated id. */
+/** Why a phase cannot be removed: every list keeps its first and last phase. */
+export type ProjectPhaseLock = 'first' | 'last';
+
+/** A new phase: no name yet, the color of its place, and a short generated id. */
 export const createProjectPhase = (): ProjectPhaseDraft => ({
   id: crypto.randomUUID().slice(0, 8),
   label: '',
-  kind: 'in_progress',
+  color: null,
 });
 
-/**
- * Adds a phase before the phases that end the list, the complete and
- * dropped phases at its end, so it lands among the phases of the work.
- */
+/** Adds a phase before the last one, so the last phase still means done. */
 export const addProjectPhase = ({
   phases,
   phase,
 }: {
   phases: ProjectPhaseDraft[];
   phase: ProjectPhaseDraft;
-}): ProjectPhaseDraft[] => {
-  let index = phases.length;
-  while (index > 0 && isEndingKind(phases[index - 1]?.kind)) {
-    index -= 1;
-  }
-
-  return [...phases.slice(0, index), phase, ...phases.slice(index)];
-};
+}): ProjectPhaseDraft[] => [...phases.slice(0, -1), phase, ...phases.slice(-1)];
 
 export const canAddProjectPhase = (phases: ProjectPhaseDraft[]) =>
   phases.length < PROJECT_PHASES_MAX_COUNT;
 
-export const canRemoveProjectPhase = (phases: ProjectPhaseDraft[]) =>
-  phases.length > PROJECT_PHASES_MIN_COUNT;
+/** Whether the phase at `index` is the first or the last. Null when it can be removed. */
+export const getProjectPhaseLock = ({
+  index,
+  phaseCount,
+}: {
+  index: number;
+  phaseCount: number;
+}): ProjectPhaseLock | null => {
+  if (index === 0) {
+    return 'first';
+  }
+
+  return index === phaseCount - 1 ? 'last' : null;
+};
 
 /** The default list, with its labels translated for the editor. */
 export const getDefaultProjectPhases = (
@@ -51,7 +52,7 @@ export const getDefaultProjectPhases = (
   PROJECT_PHASE_KINDS.map((kind) => ({
     id: kind,
     label: getKindLabel(kind),
-    kind,
+    color: null,
   }));
 
 export const isSameProjectPhases = (
@@ -65,25 +66,15 @@ export const isSameProjectPhases = (
       other !== undefined &&
       phase.id === other.id &&
       phase.label.trim() === other.label &&
-      phase.kind === other.kind
+      phase.color === other.color
     );
   });
 
-/** The first problem of the list, and the phase it is on, or null. */
-export const getProjectPhasesProblem = (
+/** The first phase with no name, which stops a save. Undefined when every phase has one. */
+export const getUnnamedProjectPhase = (
   phases: ProjectPhaseDraft[],
-): { problem: ProjectPhasesProblem; phaseId?: string } | null => {
-  const unnamed = phases.find(({ label }) => label.trim() === '');
-  if (unnamed) {
-    return { problem: 'emptyName', phaseId: unnamed.id };
-  }
-
-  if (phases.every(({ kind }) => kind === 'dropped')) {
-    return { problem: 'onlyDroppedPhases' };
-  }
-
-  return null;
-};
+): ProjectPhaseDraft | undefined =>
+  phases.find(({ label }) => label.trim() === '');
 
 /**
  * The list to save. A default phase that still shows its translated label is
@@ -96,7 +87,7 @@ export const toSavedProjectPhases = ({
   phases: ProjectPhaseDraft[];
   getKindLabel: (kind: ProjectPhaseKind) => string;
 }): ProjectPhase[] =>
-  phases.map(({ id, label, kind }) => {
+  phases.map(({ id, label, color }) => {
     const defaultKind = PROJECT_PHASE_KINDS.find(
       (phaseKind) => phaseKind === id,
     );
@@ -106,9 +97,6 @@ export const toSavedProjectPhases = ({
       id,
       label:
         defaultKind && trimmed === getKindLabel(defaultKind) ? null : trimmed,
-      kind,
+      color,
     };
   });
-
-const isEndingKind = (kind?: ProjectPhaseKind) =>
-  kind === 'complete' || kind === 'dropped';

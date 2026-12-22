@@ -1,5 +1,6 @@
+import type { ProjectPhaseStatus } from '@op/common/client';
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +19,12 @@ const { updatePhases, toast, ConflictResponse } = vi.hoisted(() => ({
   updatePhases: vi.fn<(input: unknown, options: MutateOptions) => void>(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
   ConflictResponse: class extends Error {
-    data = { httpStatus: 409, details: { projectCount: 2 } };
+    data: { httpStatus: number; details: Record<string, unknown> };
+
+    constructor(details: Record<string, unknown>) {
+      super('Conflict');
+      this.data = { httpStatus: 409, details };
+    }
   },
 }));
 
@@ -46,7 +52,7 @@ vi.mock('@op/logging/client', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-const renderDialog = () => {
+const renderDialog = (phases: ProjectPhaseStatus[] = defaultPhasesFixture) => {
   const onOpenChange = vi.fn();
 
   render(
@@ -54,7 +60,7 @@ const renderDialog = () => {
       <ProjectPhasesDialog
         processInstanceId="process-1"
         processName="Neighbourhood budget"
-        phases={defaultPhasesFixture}
+        phases={phases}
         isOpen
         onOpenChange={onOpenChange}
       />
@@ -82,6 +88,13 @@ const getOptions = (): MutateOptions => {
   return options;
 };
 
+const fourPhases: ProjectPhaseStatus[] = [
+  { id: 'not_started', label: null, kind: 'not_started', color: null },
+  { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress', color: null },
+  { id: 'in_progress', label: null, kind: 'in_progress', color: 'blue' },
+  { id: 'complete', label: null, kind: 'complete', color: null },
+];
+
 describe('ProjectPhasesDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -102,12 +115,7 @@ describe('ProjectPhasesDialog', () => {
           'The phases a project in Neighbourhood budget moves through, in order. The list, each project page and the composer use them.',
       }),
     ).toBeTruthy();
-    expect(getNames()).toEqual([
-      'Not started',
-      'In progress',
-      'Complete',
-      'Dropped',
-    ]);
+    expect(getNames()).toEqual(['Not started', 'In progress', 'Complete']);
     expect(screen.queryByRole('button', { name: 'Reset to default' })).toBe(
       null,
     );
@@ -125,10 +133,9 @@ describe('ProjectPhasesDialog', () => {
     expect(getSavedInput()).toEqual({
       processInstanceId: 'process-1',
       phases: [
-        { id: 'not_started', label: null, kind: 'not_started' },
-        { id: 'in_progress', label: 'Construction', kind: 'in_progress' },
-        { id: 'complete', label: null, kind: 'complete' },
-        { id: 'dropped', label: null, kind: 'dropped' },
+        { id: 'not_started', label: null, color: null },
+        { id: 'in_progress', label: 'Construction', color: null },
+        { id: 'complete', label: null, color: null },
       ],
     });
 
@@ -139,7 +146,23 @@ describe('ProjectPhasesDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('adds a phase before the complete and dropped phases, and focuses its name', async () => {
+  it('has no menu for what a phase means, and says what the first and last phase mean', () => {
+    renderDialog();
+
+    expect(screen.queryByRole('button', { name: /means/ })).toBeNull();
+    expect(
+      screen.getByText(
+        'The steps a project moves through, first to last. Name them the way the work goes, like Design, Procurement or Construction. A new phase goes in before the last one. Click the dot beside a phase to change its color. The first phase means not started and the last means done; a project in the last phase owes no more updates.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'On hold and Dropped are not phases. A project can be put on hold or dropped at any phase, with the update that explains it.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('adds a phase before the last one, and focuses its name', async () => {
     renderDialog();
     const user = userEvent.setup();
 
@@ -151,14 +174,83 @@ describe('ProjectPhasesDialog', () => {
       'In progress',
       'Procurement',
       'Complete',
-      'Dropped',
     ]);
     expect(
       screen.getByRole('button', { name: 'Reset to default' }),
     ).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Reset to default' }));
+    expect(getNames()).toEqual(['Not started', 'In progress', 'Complete']);
+  });
+
+  it('keeps the first and the last phase, and removes a phase between', async () => {
+    renderDialog(fourPhases);
+    const user = userEvent.setup();
+
+    const first = screen.getByRole('button', {
+      name: 'Every path keeps its first phase',
+    });
+    const last = screen.getByRole('button', {
+      name: 'Every path keeps its last phase',
+    });
+    expect(first.getAttribute('aria-disabled')).toBe('true');
+    expect(last.getAttribute('aria-disabled')).toBe('true');
+
+    await user.click(first);
     expect(getNames()).toHaveLength(4);
+
+    await user.click(screen.getByRole('button', { name: 'Remove Design' }));
+    expect(getNames()).toEqual(['Not started', 'In progress', 'Complete']);
+  });
+
+  it('picks a color from the dot of a phase, and clears it with Default', async () => {
+    renderDialog(fourPhases);
+    const user = userEvent.setup();
+
+    const dot = screen.getByRole('button', {
+      name: 'Change color of Design',
+    });
+    expect(dot.getAttribute('aria-expanded')).toBe('false');
+    await user.click(dot);
+    expect(dot.getAttribute('aria-expanded')).toBe('true');
+
+    const colors = await screen.findByRole('radiogroup', { name: 'Color' });
+    expect(
+      within(colors)
+        .getAllByRole('radio')
+        .map((radio) => radio.getAttribute('aria-label')),
+    ).toEqual([
+      'Default',
+      'Red',
+      'Orange',
+      'Yellow',
+      'Green',
+      'Teal',
+      'Blue',
+      'Purple',
+      'Gray',
+    ]);
+    await user.click(within(colors).getByRole('radio', { name: 'Purple' }));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Change color of In progress' }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('radiogroup', { name: 'Color' }),
+      ).getByRole('radio', { name: 'Default' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(getSavedInput()).toEqual({
+      processInstanceId: 'process-1',
+      phases: [
+        { id: 'not_started', label: null, color: null },
+        { id: 'a1b2c3d4', label: 'Design', color: 'purple' },
+        { id: 'in_progress', label: null, color: null },
+        { id: 'complete', label: null, color: null },
+      ],
+    });
   });
 
   it('refuses an empty name before it saves', async () => {
@@ -178,43 +270,16 @@ describe('ProjectPhasesDialog', () => {
     expect(document.activeElement).toBe(first);
   });
 
-  it('sets what a phase means from its dot', async () => {
-    renderDialog();
-    const user = userEvent.setup();
-
-    await user.click(
-      screen.getByRole('button', {
-        name: 'What In progress means: In progress',
-      }),
-    );
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: 'Complete' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(getSavedInput()).toMatchObject({
-      phases: expect.arrayContaining([
-        { id: 'in_progress', label: null, kind: 'complete' },
-      ]),
-    });
-  });
-
   it('keeps the stored text of a phase that does not match the translated default', async () => {
-    const onOpenChange = vi.fn();
-    render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ProjectPhasesDialog
-          processInstanceId="process-1"
-          processName="Neighbourhood budget"
-          phases={[
-            { id: 'not_started', label: 'Nicht begonnen', kind: 'not_started' },
-            { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
-          ]}
-          isOpen
-          onOpenChange={onOpenChange}
-        />
-      </NextIntlClientProvider>,
-    );
+    renderDialog([
+      {
+        id: 'not_started',
+        label: 'Nicht begonnen',
+        kind: 'not_started',
+        color: null,
+      },
+      { id: 'a1b2c3d4', label: 'Design', kind: 'complete', color: 'teal' },
+    ]);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -222,21 +287,22 @@ describe('ProjectPhasesDialog', () => {
     expect(getSavedInput()).toEqual({
       processInstanceId: 'process-1',
       phases: [
-        { id: 'not_started', label: 'Nicht begonnen', kind: 'not_started' },
-        { id: 'a1b2c3d4', label: 'Design', kind: 'in_progress' },
+        { id: 'not_started', label: 'Nicht begonnen', color: null },
+        { id: 'a1b2c3d4', label: 'Design', color: 'teal' },
       ],
     });
   });
 
-  it('removes a phase, and says why when the server keeps it', async () => {
-    renderDialog();
+  it('says why the server keeps a removed phase', async () => {
+    renderDialog(fourPhases);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Remove Dropped' }));
-    expect(getNames()).toEqual(['Not started', 'In progress', 'Complete']);
+    await user.click(screen.getByRole('button', { name: 'Remove Design' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    getOptions().onError?.(new ConflictResponse('In use'));
+    getOptions().onError?.(
+      new ConflictResponse({ reason: 'phase_in_use', projectCount: 2 }),
+    );
 
     expect(
       await screen.findByText(
@@ -245,17 +311,23 @@ describe('ProjectPhasesDialog', () => {
     ).toBeTruthy();
   });
 
-  it('keeps the remove buttons off at two phases', async () => {
-    renderDialog();
+  it('says which phase holds the projects when the server refuses a change of the first or last phase', async () => {
+    renderDialog(fourPhases);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Remove Dropped' }));
-    await user.click(screen.getByRole('button', { name: 'Remove Complete' }));
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(
-      screen
-        .getAllByRole('button', { name: /^Remove / })
-        .every((button) => button.hasAttribute('disabled')),
-    ).toBe(true);
+    getOptions().onError?.(
+      new ConflictResponse({
+        reason: 'phase_kind_in_use',
+        projectCount: 1,
+        phaseId: 'in_progress',
+      }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '1 project is at In progress. Move them first, then change which phase is first or last.',
+    );
   });
 });

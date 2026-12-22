@@ -2,10 +2,12 @@
 
 import { isTRPCClientError, trpc } from '@op/api/client';
 import {
-  PROJECT_PHASE_KINDS,
+  PROJECT_PHASE_COLORS,
   PROJECT_PHASE_LABEL_MAX_LENGTH,
+  type ProjectPhaseColor,
   type ProjectPhaseKind,
   type ProjectPhaseStatus,
+  getProjectPhaseKind,
 } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
@@ -18,37 +20,39 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@op/sense/Dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@op/sense/DropdownMenu';
 import { Input } from '@op/sense/Input';
-import { type Announcements, DragHandle, Sortable } from '@op/sense/Sortable';
+import { Popover, PopoverContent, PopoverTrigger } from '@op/sense/Popover';
+import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { StatusDot } from '@op/sense/StatusDot';
 import { toast } from '@op/sense/Toast';
-import { type FormEvent, type RefObject, useRef, useState } from 'react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
+import { cn } from '@op/sense/lib/utils';
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useRef,
+  useState,
+} from 'react';
 import { LuPlus, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { PendingIcon } from '../ProjectPage/PendingIcon';
 import {
-  PROJECT_STATUS_INTENTS,
   PROJECT_STATUS_LABEL_KEYS,
+  getProjectStatusDot,
   useProjectStatusLabel,
 } from '../projectStatus';
 import {
   type ProjectPhaseDraft,
-  type ProjectPhasesProblem,
+  type ProjectPhaseLock,
   addProjectPhase,
   canAddProjectPhase,
-  canRemoveProjectPhase,
   createProjectPhase,
   getDefaultProjectPhases,
-  getProjectPhasesProblem,
+  getProjectPhaseLock,
+  getUnnamedProjectPhase,
   isSameProjectPhases,
   toSavedProjectPhases,
 } from './projectPhasesEditor';
@@ -64,10 +68,30 @@ interface ProjectPhasesDialogProps {
   finalFocus?: RefObject<HTMLButtonElement | null>;
 }
 
+/** Why the server refused the list. */
+type ProjectPhasesConflict =
+  | { reason: 'phase_in_use'; projectCount: number }
+  | { reason: 'phase_kind_in_use'; projectCount: number; phaseId: string };
+
+const COLOR_LABEL_KEYS = {
+  red: 'redColorOption',
+  orange: 'orangeColorOption',
+  yellow: 'yellowColorOption',
+  green: 'greenColorOption',
+  teal: 'tealColorOption',
+  blue: 'blueColorOption',
+  purple: 'purpleColorOption',
+  gray: 'grayColorOption',
+} as const satisfies Record<ProjectPhaseColor, string>;
+
+/** The value of the swatch that clears a phase's color. Never a color name. */
+const DEFAULT_COLOR = 'default';
+
 /**
- * The phases every project of a process moves through: add, rename, reorder
- * (drag, or the handle with the keyboard), set what each means, and remove.
- * The server refuses to remove a phase that a project has or had.
+ * The phases every project of a process moves through: add, rename, recolor
+ * and remove. The first and the last phase stay, so a list always says where
+ * a project starts and when it is done. The server refuses to remove a phase
+ * that a project has or had.
  */
 export const ProjectPhasesDialog = ({
   isOpen,
@@ -130,48 +154,19 @@ const ProjectPhasesForm = ({
     savedPhases.map((phase) => ({
       id: phase.id,
       label: getStatusLabel(phase),
-      kind: phase.kind,
+      color: phase.color,
     })),
   );
   const [invalidPhaseId, setInvalidPhaseId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const inputs = useRef(new Map<string, HTMLInputElement>());
   const newPhaseId = useRef<string | null>(null);
   const utils = trpc.useUtils();
   const updatePhases = trpc.projects.updatePhases.useMutation();
   const defaultPhases = getDefaultProjectPhases(getKindLabel);
 
-  const nameOf = (id: string | number) =>
-    phases.find((phase) => phase.id === String(id))?.label.trim() ||
-    t('unnamedPhase');
-  const positionOf = (id: string | number) =>
-    phases.findIndex((phase) => phase.id === String(id)) + 1;
-
-  const announcements: Announcements = {
-    onDragStart: ({ active }) =>
-      t('pickedUp', {
-        name: nameOf(active.id),
-        position: positionOf(active.id),
-        total: phases.length,
-      }),
-    onDragOver: ({ active, over }) =>
-      over
-        ? t('movedOver', {
-            name: nameOf(active.id),
-            position: positionOf(over.id),
-            total: phases.length,
-          })
-        : undefined,
-    onDragEnd: ({ active, over }) =>
-      over
-        ? t('droppedAt', {
-            name: nameOf(active.id),
-            position: positionOf(over.id),
-            total: phases.length,
-          })
-        : t('cancelled', { name: nameOf(active.id) }),
-    onDragCancel: ({ active }) => t('cancelled', { name: nameOf(active.id) }),
-  };
+  const nameOf = (id: string) =>
+    phases.find((phase) => phase.id === id)?.label.trim() || t('unnamedPhase');
 
   const changePhases = (nextPhases: ProjectPhaseDraft[]) => {
     setPhases(nextPhases);
@@ -191,21 +186,20 @@ const ProjectPhasesForm = ({
     changePhases(addProjectPhase({ phases, phase }));
   };
 
-  const showProblem = ({
-    problem,
-    phaseId,
-  }: {
-    problem: ProjectPhasesProblem;
-    phaseId?: string;
-  }) => {
-    if (problem === 'emptyName' && phaseId) {
-      setInvalidPhaseId(phaseId);
-      inputs.current.get(phaseId)?.focus();
-      toast.error(t('nameRequired'));
+  const showConflict = (conflict: ProjectPhasesConflict) => {
+    if (conflict.reason === 'phase_in_use') {
+      setError(t('phaseInUseError', { count: conflict.projectCount }));
       return;
     }
 
-    setError(t('onlyDroppedPhasesError'));
+    const phase = savedPhases.find(({ id }) => id === conflict.phaseId);
+    setError(
+      t.rich('phaseKindInUseError', {
+        count: conflict.projectCount,
+        phase: phase ? getStatusLabel(phase) : conflict.phaseId,
+        bdi: (chunks) => <bdi>{chunks}</bdi>,
+      }),
+    );
   };
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -217,9 +211,11 @@ const ProjectPhasesForm = ({
       return;
     }
 
-    const problem = getProjectPhasesProblem(phases);
-    if (problem) {
-      showProblem(problem);
+    const unnamed = getUnnamedProjectPhase(phases);
+    if (unnamed) {
+      setInvalidPhaseId(unnamed.id);
+      inputs.current.get(unnamed.id)?.focus();
+      toast.error(t('nameRequired'));
       return;
     }
 
@@ -239,9 +235,9 @@ const ProjectPhasesForm = ({
           onSaved();
         },
         onError: (mutationError) => {
-          const projectCount = getRemovedPhaseProjectCount(mutationError);
-          if (projectCount !== undefined) {
-            setError(t('phaseInUseError', { count: projectCount }));
+          const conflict = getProjectPhasesConflict(mutationError);
+          if (conflict) {
+            showConflict(conflict);
             return;
           }
 
@@ -258,8 +254,11 @@ const ProjectPhasesForm = ({
   return (
     <form noValidate onSubmit={handleFormSubmit} className="flex grow flex-col">
       <div className="flex flex-col gap-3 px-6 pt-6 pb-8">
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-sm font-strong text-muted-foreground">
+        <div className="flex items-center justify-between gap-4 px-3">
+          <span
+            aria-hidden
+            className="text-sm font-strong text-muted-foreground"
+          >
             {t('phaseColumn')}
           </span>
           {isSameProjectPhases(phases, defaultPhases) ? null : (
@@ -274,29 +273,20 @@ const ProjectPhasesForm = ({
           )}
         </div>
         <div className="overflow-hidden rounded-lg border shadow-2xs">
-          <Sortable
-            items={phases}
-            onChange={(reordered) => changePhases(reordered)}
-            dragTrigger="handle"
-            getItemLabel={(phase) => nameOf(phase.id)}
-            aria-label={t('listLabel')}
-            accessibility={{
-              announcements,
-              screenReaderInstructions: { draggable: t('reorderInstructions') },
-            }}
-            itemClassName="border-b"
-          >
-            {(phase, { dragHandleProps }) => (
-              <div className="flex items-center gap-2 bg-background px-3 py-2">
-                <DragHandle
-                  {...dragHandleProps}
-                  aria-label={t('moveLabel', { name: nameOf(phase.id) })}
-                />
-                <ProjectPhaseKindMenu
+          <ul className="flex flex-col">
+            {phases.map((phase, index) => (
+              <li
+                key={phase.id}
+                className="flex items-center gap-2 border-b bg-background px-3 py-2"
+              >
+                <ProjectPhaseColorPicker
                   phaseName={nameOf(phase.id)}
-                  kind={phase.kind}
-                  getKindLabel={getKindLabel}
-                  onChange={(kind) => updatePhase(phase.id, { kind })}
+                  kind={getProjectPhaseKind({
+                    index,
+                    phaseCount: phases.length,
+                  })}
+                  color={phase.color}
+                  onChange={(color) => updatePhase(phase.id, { color })}
                 />
                 <Input
                   ref={(node) => {
@@ -327,22 +317,19 @@ const ProjectPhasesForm = ({
                     }
                   }}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-muted-foreground"
-                  disabled={!canRemoveProjectPhase(phases)}
-                  aria-label={t('removeLabel', { name: nameOf(phase.id) })}
-                  onClick={() =>
+                <ProjectPhaseRemoveButton
+                  phaseName={nameOf(phase.id)}
+                  lock={getProjectPhaseLock({
+                    index,
+                    phaseCount: phases.length,
+                  })}
+                  onRemove={() =>
                     changePhases(phases.filter(({ id }) => id !== phase.id))
                   }
-                >
-                  <LuX aria-hidden />
-                </Button>
-              </div>
-            )}
-          </Sortable>
+                />
+              </li>
+            ))}
+          </ul>
           <div className="px-3 py-2">
             <Button
               type="button"
@@ -354,6 +341,17 @@ const ProjectPhasesForm = ({
               <LuPlus aria-hidden data-icon="inline-start" />
               {t('addAction')}
             </Button>
+          </div>
+          <div className="flex items-start gap-2 border-t bg-muted p-3 text-sm text-muted-foreground">
+            <StatusDot
+              {...getProjectStatusDot({
+                status: { kind: 'dropped', color: null },
+              })}
+              className="mt-1.5"
+            >
+              {null}
+            </StatusDot>
+            <p>{t('reservedStatusesNote')}</p>
           </div>
         </div>
         <p className="text-sm text-muted-foreground">{t('help')}</p>
@@ -374,75 +372,202 @@ const ProjectPhasesForm = ({
   );
 };
 
-/** The dot of a phase, which opens the choice of what the phase means. */
-const ProjectPhaseKindMenu = ({
+/**
+ * The dot of a phase, which opens the swatches: Default, the dot of the
+ * phase's place, then each color.
+ */
+const ProjectPhaseColorPicker = ({
   phaseName,
   kind,
-  getKindLabel,
+  color,
   onChange,
 }: {
   phaseName: string;
+  /** The kind the phase's place gives it, which sets its default dot. */
   kind: ProjectPhaseKind;
-  getKindLabel: (kind: ProjectPhaseKind) => string;
-  onChange: (kind: ProjectPhaseKind) => void;
+  color: ProjectPhaseColor | null;
+  onChange: (color: ProjectPhaseColor | null) => void;
+}) => {
+  const t = useTranslations('projects.phases');
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('colorLabel', { name: phaseName })}
+                />
+              }
+            />
+          }
+        >
+          <StatusDot
+            {...getProjectStatusDot({ status: { kind, color } })}
+            size="md"
+          >
+            {null}
+          </StatusDot>
+        </TooltipTrigger>
+        <TooltipContent>{t('colorHint')}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="start" className="w-auto p-3">
+        <RadioGroup
+          aria-label={t('colorsLabel')}
+          value={color ?? DEFAULT_COLOR}
+          onValueChange={(value) =>
+            onChange(
+              PROJECT_PHASE_COLORS.find((option) => option === value) ?? null,
+            )
+          }
+          className="flex flex-wrap gap-3"
+        >
+          <RadioGroupItem
+            value={DEFAULT_COLOR}
+            aria-label={t('defaultColorOption')}
+            className={cn(SWATCH_CLASS, DEFAULT_SWATCH_CLASSES[kind])}
+            onClick={() => setIsOpen(false)}
+          />
+          {PROJECT_PHASE_COLORS.map((option) => (
+            <RadioGroupItem
+              key={option}
+              value={option}
+              aria-label={t(COLOR_LABEL_KEYS[option])}
+              className={cn(SWATCH_CLASS, COLOR_SWATCH_CLASSES[option])}
+              onClick={() => setIsOpen(false)}
+            />
+          ))}
+        </RadioGroup>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+/** Removes a phase. The first and the last phase stay, and say why. */
+const ProjectPhaseRemoveButton = ({
+  phaseName,
+  lock,
+  onRemove,
+}: {
+  phaseName: string;
+  lock: ProjectPhaseLock | null;
+  onRemove: () => void;
 }) => {
   const t = useTranslations('projects.phases');
 
+  if (lock === null) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground"
+        aria-label={t('removeLabel', { name: phaseName })}
+        onClick={onRemove}
+      >
+        <LuX aria-hidden />
+      </Button>
+    );
+  }
+
+  // Focusable while disabled, so the tooltip that says why reaches keyboard
+  // users too.
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Tooltip>
+      <TooltipTrigger
         render={
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={t('kindLabel', {
-              name: phaseName,
-              kind: getKindLabel(kind),
-            })}
+            disabled
+            focusableWhenDisabled
+            className="text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            aria-label={t(
+              lock === 'first'
+                ? 'firstPhaseLockedLabel'
+                : 'lastPhaseLockedLabel',
+            )}
           />
         }
       >
-        <StatusDot intent={PROJECT_STATUS_INTENTS[kind]} size="md">
-          {null}
-        </StatusDot>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
-        <DropdownMenuRadioGroup
-          value={kind}
-          onValueChange={(value) => {
-            const nextKind = PROJECT_PHASE_KINDS.find((item) => item === value);
-            if (nextKind) {
-              onChange(nextKind);
-            }
-          }}
-        >
-          {PROJECT_PHASE_KINDS.map((phaseKind) => (
-            <DropdownMenuRadioItem key={phaseKind} value={phaseKind}>
-              <StatusDot intent={PROJECT_STATUS_INTENTS[phaseKind]}>
-                {getKindLabel(phaseKind)}
-              </StatusDot>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <LuX aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>
+        {t(lock === 'first' ? 'firstPhaseLockedHint' : 'lastPhaseLockedHint')}
+      </TooltipContent>
+    </Tooltip>
   );
 };
 
-/** The number of projects in a removed phase, when the save was refused for it. */
-const getRemovedPhaseProjectCount = (error: unknown): number | undefined => {
+/** A swatch: a dot with no radio mark, ringed when it is picked. */
+const SWATCH_CLASS =
+  'size-5 border-0 *:hidden data-checked:outline-2 data-checked:outline-offset-2 data-checked:outline-solid data-checked:outline-foreground';
+
+const DEFAULT_SWATCH_CLASSES: Record<ProjectPhaseKind, string> = {
+  not_started:
+    'border-2 border-input bg-background data-checked:border-input data-checked:bg-background',
+  in_progress: 'bg-primary data-checked:bg-primary',
+  complete: 'bg-success data-checked:bg-success',
+};
+
+// The same tokens as the StatusDot swatches.
+const COLOR_SWATCH_CLASSES: Record<ProjectPhaseColor, string> = {
+  red: 'bg-destructive data-checked:bg-destructive',
+  orange: 'bg-warning data-checked:bg-warning',
+  yellow: 'bg-yellow-600 data-checked:bg-yellow-600',
+  green: 'bg-success data-checked:bg-success',
+  teal: 'bg-primary data-checked:bg-primary',
+  blue: 'bg-blue-400 data-checked:bg-blue-400',
+  purple: 'bg-purple-500 data-checked:bg-purple-500',
+  gray: 'bg-muted-foreground data-checked:bg-muted-foreground',
+};
+
+/** Why the server refused the list, when it refused it for a project in a phase. */
+const getProjectPhasesConflict = (
+  error: unknown,
+): ProjectPhasesConflict | undefined => {
   if (
     !isTRPCClientError(error) ||
     !error.data ||
     !('details' in error.data) ||
     typeof error.data.details !== 'object' ||
-    error.data.details === null ||
-    !('projectCount' in error.data.details)
+    error.data.details === null
   ) {
     return undefined;
   }
-  const { projectCount } = error.data.details;
+  const { details } = error.data;
+  const projectCount =
+    'projectCount' in details && typeof details.projectCount === 'number'
+      ? details.projectCount
+      : undefined;
 
-  return typeof projectCount === 'number' ? projectCount : undefined;
+  if (projectCount === undefined) {
+    return undefined;
+  }
+
+  if (
+    'reason' in details &&
+    details.reason === 'phase_kind_in_use' &&
+    'phaseId' in details &&
+    typeof details.phaseId === 'string'
+  ) {
+    return {
+      reason: 'phase_kind_in_use',
+      projectCount,
+      phaseId: details.phaseId,
+    };
+  }
+
+  if ('reason' in details && details.reason === 'phase_in_use') {
+    return { reason: 'phase_in_use', projectCount };
+  }
+
+  return undefined;
 };
