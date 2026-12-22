@@ -17,7 +17,7 @@ import {
 import { and, db, eq, sql } from '@op/db/test';
 import { randomUUID } from 'node:crypto';
 
-import { categoryTermUri } from '../../src/services/decision/proposalTaxonomy';
+import { categoryTermUri } from '../../src/services/decision/categoryTermUri';
 import { type CreateProposalResult, createProposal } from './decision-data';
 
 export interface ReviewSettings {

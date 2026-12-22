@@ -1,21 +1,11 @@
 import { db, eq } from '@op/db/client';
 import { taxonomies, taxonomyTerms } from '@op/db/schema';
-import slugify from 'slugify';
 
 import { CommonError } from '../../utils';
+import { categoryTermUri } from './categoryTermUri';
 import { linkBoundaryToCategoryTerm } from './linkBoundaryToCategory';
 
-/**
- * Canonical label → `taxonomyTerms.termUri` slug. This is the single join key
- * between a config category label and its global taxonomy term, so term
- * creation ({@link ensureProposalTaxonomyTerms}) and every lookup
- * ({@link getProcessCategories}, rename reconciliation) MUST derive the slug
- * the same way — otherwise a term can exist but resolve to nothing (e.g.
- * "Café" folds to "cafe" here, but a hand-rolled regex would strip it to
- * "caf").
- */
-export const categoryTermUri = (label: string): string =>
-  slugify(label.trim(), { lower: true, strict: true, trim: true });
+export { categoryTermUri };
 
 /**
  * Ensures the proposal taxonomy exists and that each category label has a
