@@ -43,7 +43,6 @@ import {
   getAllocatedAmount,
 } from './BudgetDisplay';
 import { DocumentNotAvailable } from './DocumentNotAvailable';
-import { useIsPrintLayout } from './PrintLayoutProvider';
 import { ProposalAttachmentViewList } from './ProposalAttachmentViewList';
 import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
 import { ProposalContentRenderer } from './ProposalContentRenderer';
@@ -117,7 +116,6 @@ export function ProposalPreview({
 }: ProposalPreviewProps) {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
-  const isPrintLayout = useIsPrintLayout();
 
   const formSchema = proposal.formSchema ?? null;
 
@@ -275,13 +273,11 @@ export function ProposalPreview({
             )}
           </div>
 
-          {isPrintLayout ? null : (
-            <EngagementRow
-              proposal={proposal}
-              engagement={engagement}
-              onCommentsLinkClick={onCommentsLinkClick}
-            />
-          )}
+          <EngagementRow
+            proposal={proposal}
+            engagement={engagement}
+            onCommentsLinkClick={onCommentsLinkClick}
+          />
         </div>
 
         {headerBanner}
@@ -349,7 +345,7 @@ function EngagementRow({
       : t('decisions.proposals.commentsHeading');
 
   return (
-    <div className="flex items-center gap-2 border-t border-b py-2 text-sm text-muted-foreground">
+    <div className="flex items-center gap-2 border-t border-b py-2 text-sm text-muted-foreground print:hidden">
       <EngagementToggle
         icon={LuHeart}
         count={likesCount}
