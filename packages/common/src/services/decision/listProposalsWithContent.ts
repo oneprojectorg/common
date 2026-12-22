@@ -91,18 +91,7 @@ export const listProposalsWithContent = async ({
     user,
   });
 
-  const proposalWithUnloadedDocument = page.items.find(
-    (proposal) =>
-      parseProposalData(proposal.proposalData).collaborationDocId &&
-      !proposal.documentContent,
-  );
-  if (proposalWithUnloadedDocument) {
-    throw new NotFoundError(
-      'Proposal document',
-      proposalWithUnloadedDocument.id,
-      `The document of proposal '${proposalWithUnloadedDocument.id}' did not load.`,
-    );
-  }
+  assertDocumentsLoaded(page.items);
 
   const pageProposalIds = page.items.map((proposal) => proposal.id);
   const sourcesByProposalId = input.includeSources
@@ -129,6 +118,7 @@ export const listProposalsWithContent = async ({
         ? getSourceReviews({ instance, proposalIds: sourceIds })
         : undefined,
     ]);
+  assertDocumentsLoaded([...sourceProposals.values()]);
 
   const withContent = ({ documentContent, ...proposal }: ListedProposal) => ({
     ...proposal,
@@ -166,6 +156,21 @@ export const listProposalsWithContent = async ({
     ...(sourceReviews ? { reviewPhases: sourceReviews.reviewPhases } : {}),
   };
 };
+
+function assertDocumentsLoaded(proposals: ListedProposal[]) {
+  const proposalWithUnloadedDocument = proposals.find(
+    (proposal) =>
+      parseProposalData(proposal.proposalData).collaborationDocId &&
+      !proposal.documentContent,
+  );
+  if (proposalWithUnloadedDocument) {
+    throw new NotFoundError(
+      'Proposal document',
+      proposalWithUnloadedDocument.id,
+      `The document of proposal '${proposalWithUnloadedDocument.id}' did not load.`,
+    );
+  }
+}
 
 // Reads by id, so a source from an earlier phase is included.
 async function listSourceProposals({

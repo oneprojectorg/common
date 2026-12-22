@@ -215,6 +215,13 @@ describe.concurrent('listProposalsWithContent', () => {
         testData.createReviewAssignment({ context, title: 'Developed' }),
         testData.createReviewAssignment({ context, title: 'Source' }),
       ]);
+    for (const proposal of [developed, source]) {
+      const { collaborationDocId } = parseProposalData(proposal.proposalData);
+      if (!collaborationDocId) {
+        throw new Error('Proposal has no collaboration document');
+      }
+      mockCollab.setDocResponse(collaborationDocId, textFragment('Body'));
+    }
     const review = await createProposalReview({
       assignmentId: assignment.id,
       state: ProposalReviewState.SUBMITTED,
@@ -284,5 +291,45 @@ describe.concurrent('listProposalsWithContent', () => {
         }),
       },
     ]);
+  });
+
+  it('fails when the document of a source does not load', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const context = await testData.createContext();
+    const processInstanceId = context.instance.instance.id;
+    const [{ proposal: developed }, { proposal: source }] = await Promise.all([
+      testData.createReviewAssignment({ context, title: 'Developed' }),
+      testData.createReviewAssignment({ context, title: 'Source' }),
+    ]);
+    const developedDocId = parseProposalData(
+      developed.proposalData,
+    ).collaborationDocId;
+    const sourceDocId = parseProposalData(
+      source.proposalData,
+    ).collaborationDocId;
+    if (!developedDocId || !sourceDocId) {
+      throw new Error('Proposal has no collaboration document');
+    }
+    mockCollab.setDocResponse(developedDocId, textFragment('Developed body'));
+    mockCollab.setDocError(sourceDocId, new Error('503 Unavailable'));
+    await testData.createDevelopedEdge({
+      context,
+      sourceProposalId: source.id,
+      targetProposalId: developed.id,
+    });
+    const caller = await createAuthenticatedCaller(
+      context.defaultReviewer.email,
+    );
+
+    await expect(
+      caller.decision.listProposalsWithContent({
+        processInstanceId,
+        scope: { type: 'proposals', proposalIds: [developed.id] },
+        includeSources: true,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 });
