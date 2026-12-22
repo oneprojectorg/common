@@ -2,11 +2,10 @@ import { cache } from '@op/cache';
 import { and, asc, db, eq, inArray, or } from '@op/db/client';
 import { formSchemas, proposals } from '@op/db/schema';
 import { logger } from '@op/logging';
-import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { ConflictError, UnauthorizedError } from '../../utils';
-import { assertInstanceProfileAccess } from '../access';
+import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { categoryTermUri } from './proposalTaxonomy';
@@ -19,7 +18,7 @@ export const getProcessCategories = async ({
   user,
 }: {
   processInstanceId: string;
-  user: User | undefined;
+  user: AccessUser | undefined;
 }): Promise<ProcessCategory[]> => {
   try {
     // The DB load is viewer-independent, so cache it under `[id, 'categories:v2']`.

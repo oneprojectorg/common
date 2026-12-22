@@ -130,8 +130,8 @@ export class VoterNotEnrolledError extends ValidationError {
   }
 }
 
-export class VoteOutsideDistrictError extends ValidationError {
-  constructor(message = 'A selected proposal is outside your district') {
+export class VoteOutsideCategoryError extends ValidationError {
+  constructor(message = 'A selected proposal is outside your category') {
     super(message);
   }
 }

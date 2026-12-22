@@ -5,10 +5,14 @@ import {
 } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
+import { type AccessZonePermissionInput, permission } from 'access-zones';
 
-import { NotFoundError, ValidationError } from '../../utils';
-import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
+import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
+import {
+  type AccessUser,
+  assertInstanceProfileAccess,
+  getIndividualProfileId,
+} from '../access';
 import { forwardGeocode } from './forwardGeocode';
 import { getProcessCategories } from './getProcessCategories';
 import { resolvePhases } from './instancePhases';
@@ -17,6 +21,7 @@ import {
   hasLinkedDecisionBoundaries,
   resolveBoundary,
 } from './resolveBoundary';
+import type { VoterEnrolmentRule } from './schemas/types';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getVoterEnrolment } from './utils/phaseSettings';
 
@@ -37,6 +42,28 @@ interface EnrolmentKey {
 
 const defaultGeocode: Geocode = (address) => forwardGeocode({ query: address });
 
+// Who may enrol, and read their enrolment: anyone who can read the decision,
+// directly, through the owning organization, or through its Public role. The
+// vote permission is asserted where the ballot is cast (`submitVote`).
+const ENROLMENT_READ: AccessZonePermissionInput = [
+  { decisions: permission.ADMIN },
+  { decisions: permission.READ },
+];
+
+const assertCanReadDecision = ({
+  user,
+  instance,
+}: {
+  user: AccessUser | undefined;
+  instance: { profileId: string | null; ownerProfileId: string | null };
+}) =>
+  assertInstanceProfileAccess({
+    user,
+    instance,
+    profilePermissions: ENROLMENT_READ,
+    orgFallbackPermissions: ENROLMENT_READ,
+  });
+
 const loadEnrolmentContext = async ({
   processInstanceId,
   authUserId,
@@ -48,6 +75,7 @@ const loadEnrolmentContext = async ({
       columns: {
         id: true,
         profileId: true,
+        ownerProfileId: true,
         instanceData: true,
         currentStateId: true,
       },
@@ -57,6 +85,8 @@ const loadEnrolmentContext = async ({
   if (!instance) {
     throw new NotFoundError('Process instance', processInstanceId);
   }
+
+  await assertCanReadDecision({ user: { id: authUserId }, instance });
 
   const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
   const rule = phase ? getVoterEnrolment(phase) : undefined;
@@ -150,6 +180,10 @@ export async function resolveVoterAddress({
     .values({ processInstanceId, profileId })
     .onConflictDoNothing();
 
+  if (isVoterEnrolled(await findRow(processInstanceId, profileId))) {
+    throw new ValidationError('You are already enrolled in this decision');
+  }
+
   let point: Awaited<ReturnType<Geocode>>[number] | undefined;
   try {
     [point] = await geocode(address);
@@ -210,13 +244,11 @@ export async function affirmVoterAttestation({
     return row;
   }
 
-  if (rule.boundary && !row.taxonomyTermId) {
-    const linkedConfigured = instance.profileId
-      ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
-      : false;
-    if (linkedConfigured) {
-      throw new ValidationError('Give an address before affirming');
-    }
+  if (
+    !row.taxonomyTermId &&
+    (await isCategoryRequired({ instance, rule, user: { id: authUserId } }))
+  ) {
+    throw new ValidationError('Give an address or a category before affirming');
   }
 
   const [enrolled] = await db
@@ -299,22 +331,62 @@ export async function pendingEnrolmentStep({
 }
 
 /**
+ * Whether the voter can pick a category from the process's categories: the
+ * rule allows it and the process has at least one.
+ */
+const canChooseCategory = async ({
+  processInstanceId,
+  rule,
+  user,
+}: {
+  processInstanceId: string;
+  rule: Required<VoterEnrolmentRule>;
+  user: AccessUser;
+}): Promise<boolean> =>
+  rule.chooseCategory &&
+  (await getProcessCategories({ processInstanceId, user })).length > 0;
+
+/**
+ * Whether the voter must hold a category before they affirm. `boundary` is the
+ * switch that makes a category required; it binds only when the voter has a
+ * way to get one, from a boundary that links a category or from the process's
+ * categories. Otherwise they enrol with no category, as before.
+ */
+async function isCategoryRequired({
+  instance,
+  rule,
+  user,
+}: {
+  instance: { id: string; profileId: string | null };
+  rule: Required<VoterEnrolmentRule>;
+  user: AccessUser;
+}): Promise<boolean> {
+  if (!rule.boundary) {
+    return false;
+  }
+  const linkedConfigured = instance.profileId
+    ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
+    : false;
+  return (
+    linkedConfigured ||
+    canChooseCategory({ processInstanceId: instance.id, rule, user })
+  );
+}
+
+/**
  * The voter picks their category from the process's categories, where the
  * phase rule allows it. Sets the enrolment's term the way `resolveVoterAddress`
- * does from an address; the attestation still follows.
+ * does from an address; the attestation still follows. Refused once the voter
+ * has affirmed, since the attestation covered the category they held then.
  */
 export async function chooseVoterCategory({
   processInstanceId,
-  user,
+  authUserId,
   taxonomyTermId,
-}: {
-  processInstanceId: string;
-  user: User;
-  taxonomyTermId: string;
-}): Promise<DecisionVoterEnrolment> {
+}: EnrolmentKey & { taxonomyTermId: string }): Promise<DecisionVoterEnrolment> {
   const { profileId, rule } = await loadEnrolmentContext({
     processInstanceId,
-    authUserId: user.id,
+    authUserId,
   });
 
   if (!rule.chooseCategory) {
@@ -323,10 +395,19 @@ export async function chooseVoterCategory({
     );
   }
 
-  const categories = await getProcessCategories({ processInstanceId, user });
+  const categories = await getProcessCategories({
+    processInstanceId,
+    user: { id: authUserId },
+  });
 
   if (!categories.some((category) => category.id === taxonomyTermId)) {
     throw new ValidationError('That category is not part of this decision');
+  }
+
+  const existing = await findRow(processInstanceId, profileId);
+
+  if (isVoterEnrolled(existing)) {
+    throw new ValidationError('You are already enrolled in this decision');
   }
 
   await db
@@ -337,12 +418,22 @@ export async function chooseVoterCategory({
         decisionVoterEnrolments.processInstanceId,
         decisionVoterEnrolments.profileId,
       ],
-      set: { taxonomyTermId },
+      set: {
+        taxonomyTermId,
+        updatedAt: sql`(now() AT TIME ZONE 'utc'::text)`,
+      },
+      // A concurrent affirmation between the read above and this write keeps
+      // its category.
+      setWhere: sql`${decisionVoterEnrolments.enrolledAt} IS NULL`,
     });
   const row = await findRow(processInstanceId, profileId);
 
   if (!row) {
     throw new NotFoundError('Voter enrolment', processInstanceId);
+  }
+
+  if (row.taxonomyTermId !== taxonomyTermId) {
+    throw new ValidationError('You are already enrolled in this decision');
   }
 
   return row;
@@ -356,11 +447,7 @@ export type VoterEnrolmentWebStep =
 
 export interface VoterEnrolmentState {
   /** Null when the current phase has no enrolment step. */
-  rule: {
-    attestation: string;
-    boundary: boolean;
-    chooseCategory: boolean;
-  } | null;
+  rule: Required<VoterEnrolmentRule> | null;
   /** Null when the caller has no session, no individual profile, or has not started. */
   enrolment: {
     step: VoterEnrolmentWebStep;
@@ -373,7 +460,11 @@ export interface VoterEnrolmentState {
 /**
  * The enrolment rule of the current phase and the caller's progress through
  * it, for the voting page. Readable by anyone who can read the decision; a
- * caller with no session gets the rule alone.
+ * caller with no session gets the rule alone. Only ever the caller's own row.
+ *
+ * Without a category the dialog opens on the category step when the voter
+ * must hold one (see {@link isCategoryRequired}) or may pick one; otherwise on
+ * the attestation, as `pendingEnrolmentStep` does for SMS.
  */
 export async function getVoterEnrolmentState({
   processInstanceId,
@@ -397,12 +488,7 @@ export async function getVoterEnrolmentState({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  await assertInstanceProfileAccess({
-    user,
-    instance,
-    profilePermissions: { decisions: permission.READ },
-    orgFallbackPermissions: [{ decisions: permission.READ }],
-  });
+  await assertCanReadDecision({ user, instance });
 
   const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
   const rule = (phase && getVoterEnrolment(phase)) ?? null;
@@ -414,9 +500,12 @@ export async function getVoterEnrolmentState({
   let profileId: string;
   try {
     profileId = await getIndividualProfileId(user.id);
-  } catch {
-    // Anonymous and other sessions without an individual profile have no row.
-    return { rule, enrolment: null };
+  } catch (error) {
+    // A session without an individual profile has no row.
+    if (error instanceof UnauthorizedError) {
+      return { rule, enrolment: null };
+    }
+    throw error;
   }
 
   const row = await db.query.decisionVoterEnrolments.findFirst({
@@ -431,20 +520,14 @@ export async function getVoterEnrolmentState({
   let step: VoterEnrolmentWebStep;
   if (isVoterEnrolled(row)) {
     step = 'enrolled';
-  } else if (row.taxonomyTermId || !(rule.boundary || rule.chooseCategory)) {
+  } else if (row.taxonomyTermId) {
     step = 'awaiting_attestation';
-  } else if (rule.chooseCategory) {
-    step = 'awaiting_category';
   } else {
-    const pending = await pendingEnrolmentStep({
-      processInstanceId,
-      taxonomyTermId: row.taxonomyTermId,
-      rule,
-    });
-    step =
-      pending === 'awaiting_address'
-        ? 'awaiting_category'
-        : 'awaiting_attestation';
+    const [required, choosable] = await Promise.all([
+      isCategoryRequired({ instance, rule, user }),
+      canChooseCategory({ processInstanceId, rule, user }),
+    ]);
+    step = required || choosable ? 'awaiting_category' : 'awaiting_attestation';
   }
 
   return {

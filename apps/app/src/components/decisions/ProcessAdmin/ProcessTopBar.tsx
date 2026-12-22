@@ -124,7 +124,9 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
           ) : null}
           <SupportLink />
           <VisitorLocaleChooser />
-          <JoinOrUserMenu canJoin={access?.submitProposals === true} />
+          <JoinOrUserMenu
+            canJoin={access?.submitProposals === true || access?.vote === true}
+          />
         </div>
       </div>
     </header>

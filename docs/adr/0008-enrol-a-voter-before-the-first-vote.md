@@ -53,7 +53,12 @@ enrolment step. `boundary: true` requires the address to fall inside
 one of the decision's boundaries. `chooseCategory: true` lets the voter
 pick the term from the decision's categories instead of giving an
 address; with both set the address comes first and the choice is the
-fallback.
+fallback. A voter must hold a category before they affirm when
+`boundary` is set and they have a way to get one: a boundary that links
+a category, or a process category to choose. Otherwise they enrol with
+a null term. Once enrolled, the category is fixed: a later address or
+choice is refused, since the attestation covered the category held when
+it was affirmed.
 
 The web ballot runs the same steps as SMS, through
 `decision.getVoterEnrolment`, `resolveVoterAddress`,
@@ -75,7 +80,10 @@ rather than a word for the kind of term.
   not the network allow-list: a public decision's voter claims an
   account by email or phone and is a confirmed identity, which is what
   one ballot per person needs. The service still asserts the vote
-  permission, which the decision's Public role grants.
+  permission, which the decision's Public role grants. The enrolment
+  services assert only that the caller can read the decision, the bar
+  the SMS channel already applies, so a reader without the vote
+  permission can enrol and is refused at the ballot.
 - Deleting a decision deletes its enrolments. Deleting the category
   term keeps the enrolment and clears its district.
 - The address passes through the webhook and the Inngest event payload

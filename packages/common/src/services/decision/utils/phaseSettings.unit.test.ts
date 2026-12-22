@@ -832,7 +832,11 @@ describe('getVoterEnrolment', () => {
           },
         },
       }),
-    ).toEqual({ attestation: 'I affirm.', boundary: true });
+    ).toEqual({
+      attestation: 'I affirm.',
+      boundary: true,
+      chooseCategory: false,
+    });
   });
 
   it('treats a rule without the boundary flag as not requiring a boundary', () => {
@@ -840,7 +844,27 @@ describe('getVoterEnrolment', () => {
       getVoterEnrolment({
         rules: { voting: { enrolment: { attestation: 'I affirm.' } } },
       }),
-    ).toEqual({ attestation: 'I affirm.', boundary: false });
+    ).toEqual({
+      attestation: 'I affirm.',
+      boundary: false,
+      chooseCategory: false,
+    });
+  });
+
+  it('returns the choose-category flag when the rule lets voters pick their category', () => {
+    expect(
+      getVoterEnrolment({
+        rules: {
+          voting: {
+            enrolment: { attestation: 'I affirm.', chooseCategory: true },
+          },
+        },
+      }),
+    ).toEqual({
+      attestation: 'I affirm.',
+      boundary: false,
+      chooseCategory: true,
+    });
   });
 
   it('returns undefined when the rule is absent, so no enrolment step applies', () => {
