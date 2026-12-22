@@ -154,7 +154,10 @@ function DecisionHeaderContent(props: StandardDecisionHeaderProps) {
   return (
     <DecisionHeaderView
       {...props}
-      canJoin={instance.access?.submitProposals === true}
+      canJoin={
+        instance.access?.submitProposals === true ||
+        instance.access?.vote === true
+      }
       title={
         props.profileName ||
         instance.name ||
@@ -180,7 +183,10 @@ function DecisionHeaderFromProps(
   return (
     <DecisionHeaderView
       {...props}
-      canJoin={instance.access?.submitProposals === true}
+      canJoin={
+        instance.access?.submitProposals === true ||
+        instance.access?.vote === true
+      }
       title={
         props.profileName ||
         instance.name ||

@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
+import { isJoinEligible } from '@/utils/isJoinEligible';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
@@ -33,11 +34,15 @@ import {
   CustomFormModal,
   type CustomFormValues,
 } from './proposalEditor/CustomFormModal';
+import { VoterEnrolmentGate } from './voterEnrolment/VoterEnrolmentGate';
+import { useVoterEnrolmentStatus } from './voterEnrolment/useVoterEnrolmentStatus';
 
 interface VotingBallot {
   canManageProposals: boolean;
-  /** The voter has voted or may not vote: the cards show the ballot as cast. */
+  /** The voter has voted or may not vote (yet): the cards show the ballot as cast. */
   isReadOnly: boolean;
+  /** A bar is fixed to the bottom of the screen: the submit bar or the register bar. */
+  hasBottomBar: boolean;
   ranked: boolean;
   /** A submitted ballot keeps its ranks after the ranked phase closes. */
   isBallotRanked: boolean;
@@ -111,9 +116,21 @@ export const VotingBallotProvider = ({
 
   const utils = trpc.useUtils();
 
+  // A phase can ask voters to register before they vote. Until the viewer
+  // has, the ballot is read-only and the register bar stands in for the
+  // submit bar. Visitors without an account may not vote yet, but registering
+  // starts with making one.
+  const enrolmentStatus = useVoterEnrolmentStatus(instanceId);
+  const mayEnrol = canVote || isJoinEligible(user);
+
   // Determine voting state
   const hasVoted = voteStatus?.hasVoted || false;
-  const isReadOnly = hasVoted || !canVote;
+  const hasEnrolmentGate =
+    mayEnrol && !hasVoted && enrolmentStatus.rule !== null;
+  const needsEnrolment = hasEnrolmentGate && enrolmentStatus.needsEnrolment;
+  // Read-only while the enrolment loads, so no card turns selectable and then back.
+  const isReadOnly =
+    hasVoted || !canVote || needsEnrolment || enrolmentStatus.isPending;
   const votingConfiguration = voteStatus?.votingConfiguration;
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
   const ranked = votingConfiguration?.ranked ?? false;
@@ -235,6 +252,7 @@ export const VotingBallotProvider = ({
       value={{
         canManageProposals,
         isReadOnly,
+        hasBottomBar: !isReadOnly || needsEnrolment,
         ranked,
         isBallotRanked,
         votedProposalIds,
@@ -246,7 +264,7 @@ export const VotingBallotProvider = ({
     >
       {children}
 
-      {isReadOnly ? (
+      {needsEnrolment ? null : isReadOnly ? (
         aboveBar
       ) : (
         // The bar's height changes when it wraps, so the control above rides
@@ -318,6 +336,14 @@ export const VotingBallotProvider = ({
         </div>
       )}
 
+      {hasEnrolmentGate && (
+        <VoterEnrolmentGate
+          instanceId={instanceId}
+          showBar={needsEnrolment}
+          aboveBar={needsEnrolment ? aboveBar : undefined}
+        />
+      )}
+
       {!isReadOnly && (
         <VotingIntroDialog
           instanceId={instanceId}
@@ -356,9 +382,9 @@ export const useVotingBallot = (): VotingBallot => {
   return ballot;
 };
 
-/** Room under the last card for the fixed submit bar, taller once it wraps. */
+/** Room under the last card for the fixed bottom bar, taller once it wraps. */
 export const VotingBallotBarSpacer = () => {
-  const { isReadOnly } = useVotingBallot();
+  const { hasBottomBar } = useVotingBallot();
 
-  return isReadOnly ? null : <div aria-hidden className="h-16 md:h-8" />;
+  return hasBottomBar ? <div aria-hidden className="h-16 md:h-8" /> : null;
 };

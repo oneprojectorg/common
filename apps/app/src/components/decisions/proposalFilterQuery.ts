@@ -9,6 +9,7 @@ export interface ProposalFilterItem {
 }
 
 const TAB_BAR_FILTERS: readonly ProposalFilter[] = [
+  ProposalFilter.MY_CATEGORY,
   ProposalFilter.ALL,
   ProposalFilter.MY_PROPOSALS,
   ProposalFilter.MY_BALLOT,
@@ -49,6 +50,7 @@ export const resolveFilters = ({
   filterParam,
   initialFilter,
   hasVoted,
+  hasEnrolledTerm,
   statusParam,
   availableStatuses,
 }: {
@@ -58,6 +60,8 @@ export const resolveFilters = ({
   filterParam: ProposalFilter | null;
   initialFilter: ProposalFilter | undefined;
   hasVoted: boolean;
+  /** The voter finished enrolment with a taxonomy term. */
+  hasEnrolledTerm: boolean;
   statusParam: ProposalStatusFilter | null;
   /** Statuses the reader can pick; Liked needs a profile. */
   availableStatuses: readonly ProposalStatusFilter[];
@@ -66,9 +70,15 @@ export const resolveFilters = ({
     ? everyFilter.filter((filter) => TAB_BAR_FILTERS.includes(filter.id))
     : everyFilter;
 
+  // A cast ballot outranks the term: once a voter has voted, what they chose
+  // is what they came back to see, and every pick on it already lies in their
+  // term. Before voting, an enrolled voter starts on their term's proposals,
+  // the only ones their ballot can hold. An explicit `?filter=` beats both.
   const defaultFilter = hasVoted
     ? ProposalFilter.MY_BALLOT
-    : ProposalFilter.ALL;
+    : hasEnrolledTerm
+      ? ProposalFilter.MY_CATEGORY
+      : ProposalFilter.ALL;
   const requested =
     pinnedFilter ?? filterParam ?? initialFilter ?? defaultFilter;
 
@@ -113,6 +123,8 @@ interface QueryParamsInput {
   instanceId: string;
   phase: 'results' | undefined;
   currentProfileId: string | undefined;
+  /** The voter's enrolled taxonomy term, for `MY_CATEGORY`. */
+  enrolledTermId?: string;
   categories: string[];
   search: string;
   sortOrder: string;
@@ -124,6 +136,7 @@ export const buildQueryParams = ({
   instanceId,
   phase,
   currentProfileId,
+  enrolledTermId,
   categories,
   search,
   sortOrder,
@@ -137,7 +150,12 @@ export const buildQueryParams = ({
     phase,
   };
 
-  if (categories.length > 0) {
+  // The term tab replaces any `?category=` pick rather than ANDing with it:
+  // the category sheet is hidden on that tab, so a stale pick there would
+  // narrow the list with no visible control to undo it.
+  if (filter === ProposalFilter.MY_CATEGORY && enrolledTermId) {
+    params.categoryIds = [enrolledTermId];
+  } else if (categories.length > 0) {
     params.categoryIds = categories;
   }
 

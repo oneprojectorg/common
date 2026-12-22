@@ -2,7 +2,8 @@
 
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { ProposalFilter } from '@op/api/encoders';
+import { type InstancePhaseData, ProposalFilter } from '@op/api/encoders';
+import { isVotingPhase } from '@op/common/client';
 import {
   parseAsArrayOf,
   parseAsString,
@@ -24,6 +25,7 @@ import {
   useProposalStatusItems,
 } from './useProposalFilterItems';
 import { useSearchParam } from './useSearchParam';
+import { getEnrolledTerm } from './useVoterEnrolment';
 
 const PROPOSAL_FILTER_VALUES = Object.values(ProposalFilter);
 const NO_CATEGORIES: string[] = [];
@@ -35,6 +37,8 @@ interface ProposalFilterOptions {
   initialFilter?: ProposalFilter;
   showFilterTabs?: boolean;
   pinnedFilter?: ProposalFilter;
+  /** The term tab exists only on a voting phase. */
+  currentPhase?: InstancePhaseData;
 }
 
 // Complexity here is the hook calls; the branching lives in
@@ -46,15 +50,23 @@ export const useProposalFilters = ({
   initialFilter,
   showFilterTabs,
   pinnedFilter,
+  currentPhase,
 }: ProposalFilterOptions) => {
   const { user } = useUser();
   const currentProfileId = user?.currentProfile?.id;
 
-  const [[voteStatus, { items: categories }]] = trpc.useSuspenseQueries((t) => [
-    t.decision.getVotingStatus({ processInstanceId: instanceId }),
-    t.decision.getCategories({ processInstanceId: instanceId }),
-  ]);
+  // Batched with the others rather than `useVoterEnrolment`, which would
+  // suspend on its own and fetch after these land.
+  const [[voteStatus, { items: categories }, voterEnrolment]] =
+    trpc.useSuspenseQueries((t) => [
+      t.decision.getVotingStatus({ processInstanceId: instanceId }),
+      t.decision.getCategories({ processInstanceId: instanceId }),
+      t.decision.getVoterEnrolment({ processInstanceId: instanceId }),
+    ]);
   const hasVoted = voteStatus?.hasVoted ?? false;
+  const isBallot =
+    phase !== 'results' && !!currentPhase && isVotingPhase(currentPhase);
+  const enrolledTerm = isBallot ? getEnrolledTerm(voterEnrolment) : null;
 
   const [categoryParam, setSelectedCategories] = useQueryState(
     'category',
@@ -91,12 +103,17 @@ export const useProposalFilters = ({
   const statusItems = useProposalStatusItems({ currentProfileId });
 
   const { availableFilters, proposalFilter, proposalStatus } = resolveFilters({
-    everyFilter: useProposalFilterItems({ hasVoted, currentProfileId }),
+    everyFilter: useProposalFilterItems({
+      hasVoted,
+      currentProfileId,
+      enrolledTerm,
+    }),
     tabsOwnAudience,
     pinnedFilter,
     filterParam,
     initialFilter,
     hasVoted,
+    hasEnrolledTerm: enrolledTerm !== null,
     statusParam,
     availableStatuses: statusItems.map((item) => item.id),
   });
@@ -122,6 +139,7 @@ export const useProposalFilters = ({
         instanceId,
         phase,
         currentProfileId,
+        enrolledTermId: enrolledTerm?.id,
         categories: appliedCategoryKey
           ? appliedCategoryKey.split(CATEGORY_KEY_SEPARATOR)
           : NO_CATEGORIES,
@@ -134,6 +152,7 @@ export const useProposalFilters = ({
       instanceId,
       phase,
       currentProfileId,
+      enrolledTerm?.id,
       appliedCategoryKey,
       appliedSearch,
       appliedSortOrder,
@@ -168,8 +187,12 @@ export const useProposalFilters = ({
   const isLeadingFilterActive =
     proposalStatus !== 'all' ||
     (!tabsOwnAudience && proposalFilter !== ProposalFilter.ALL);
+  // The term tab hides the category picks and the query ignores them, so they
+  // count for nothing there.
+  const isCategoryPickHidden = proposalFilter === ProposalFilter.MY_CATEGORY;
   const activeFilterCount =
-    Number(isLeadingFilterActive) + selectedCategories.length;
+    Number(isLeadingFilterActive) +
+    (isCategoryPickHidden ? 0 : selectedCategories.length);
 
   const clearSheetFilters = useCallback(() => {
     setSelectedCategories(null);
@@ -184,9 +207,16 @@ export const useProposalFilters = ({
     setProposalFilter,
   ]);
 
+  // Follows the applied filter, not the live tab, so the count line and the
+  // empty state name the term only once its results are the ones on screen.
+  const appliedTerm =
+    appliedFilter === ProposalFilter.MY_CATEGORY ? enrolledTerm : null;
+
   return {
     queryParams,
     voteStatus,
+    appliedTerm,
+    isCategoryPickHidden,
     availableFilters,
     statusItems,
     tabsOwnAudience,

@@ -30,6 +30,13 @@ const items = (hasVoted: boolean, profileId?: string): ProposalFilterItem[] => [
   { id: ProposalFilter.REJECTED, label: 'Not advanced' },
 ];
 
+const TERM_ID = 'term-1';
+
+const withTerm = (hasVoted: boolean): ProposalFilterItem[] => [
+  { id: ProposalFilter.MY_CATEGORY, label: 'Proposals in Ward 5' },
+  ...items(hasVoted, MY_PROFILE),
+];
+
 const resolve = (
   overrides: Partial<Parameters<typeof resolveFilters>[0]> = {},
 ) =>
@@ -40,6 +47,7 @@ const resolve = (
     filterParam: null,
     initialFilter: undefined,
     hasVoted: false,
+    hasEnrolledTerm: false,
     statusParam: null,
     availableStatuses: ['all', 'not-advanced', 'liked'],
     ...overrides,
@@ -142,6 +150,57 @@ describe('resolveFilters', () => {
         .proposalFilter,
     ).toBe(ProposalFilter.MY_BALLOT);
   });
+
+  it('puts the term tab first where tabs own the audience', () => {
+    expect(
+      resolve({ everyFilter: withTerm(false), hasEnrolledTerm: true })
+        .availableFilters[0]?.id,
+    ).toBe(ProposalFilter.MY_CATEGORY);
+  });
+
+  it('defaults an enrolled voter who has not voted to their term', () => {
+    expect(
+      resolve({ everyFilter: withTerm(false), hasEnrolledTerm: true })
+        .proposalFilter,
+    ).toBe(ProposalFilter.MY_CATEGORY);
+  });
+
+  it('keeps the ballot as the default once an enrolled voter has voted', () => {
+    expect(
+      resolve({
+        everyFilter: withTerm(true),
+        hasEnrolledTerm: true,
+        hasVoted: true,
+      }).proposalFilter,
+    ).toBe(ProposalFilter.MY_BALLOT);
+  });
+
+  it('lets ?filter= override the term default', () => {
+    expect(
+      resolve({
+        everyFilter: withTerm(false),
+        hasEnrolledTerm: true,
+        filterParam: ProposalFilter.ALL,
+      }).proposalFilter,
+    ).toBe(ProposalFilter.ALL);
+  });
+
+  it('round-trips ?filter=my-category for an enrolled voter', () => {
+    expect(
+      resolve({
+        everyFilter: withTerm(true),
+        hasEnrolledTerm: true,
+        hasVoted: true,
+        filterParam: ProposalFilter.MY_CATEGORY,
+      }).proposalFilter,
+    ).toBe(ProposalFilter.MY_CATEGORY);
+  });
+
+  it('falls back to all for a term link from someone not enrolled', () => {
+    expect(
+      resolve({ filterParam: ProposalFilter.MY_CATEGORY }).proposalFilter,
+    ).toBe(ProposalFilter.ALL);
+  });
 });
 
 const build = (
@@ -160,6 +219,30 @@ const build = (
   });
 
 describe('buildQueryParams', () => {
+  it('scopes the term tab to the enrolled term', () => {
+    expect(
+      build({ filter: ProposalFilter.MY_CATEGORY, enrolledTermId: TERM_ID })
+        .categoryIds,
+    ).toEqual([TERM_ID]);
+  });
+
+  it('ignores category picks on the term tab', () => {
+    expect(
+      build({
+        filter: ProposalFilter.MY_CATEGORY,
+        enrolledTermId: TERM_ID,
+        categories: ['other-term'],
+      }).categoryIds,
+    ).toEqual([TERM_ID]);
+  });
+
+  it('keeps category picks on every other tab', () => {
+    expect(
+      build({ enrolledTermId: TERM_ID, categories: ['other-term'] })
+        .categoryIds,
+    ).toEqual(['other-term']);
+  });
+
   it('applies both axes at once', () => {
     const params = build({
       filter: ProposalFilter.MY_PROPOSALS,

@@ -25,9 +25,9 @@ export const DecisionOverlays = ({
   children: ReactNode;
 }) => {
   const access = processInstance.access;
-  // A viewer who can submit proposals without an account is on a public
-  // process, where Join (account claim) replaces Log in.
-  const canJoin = access?.submitProposals === true;
+  // A viewer who can submit proposals or vote without an account is on a
+  // public process, where Join (account claim) replaces Log in.
+  const canJoin = access?.submitProposals === true || access?.vote === true;
 
   return (
     <DecisionTranslationProvider
