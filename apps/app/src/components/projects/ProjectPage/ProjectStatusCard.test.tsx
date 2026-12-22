@@ -1,4 +1,5 @@
 import type { ProjectPhaseStatus } from '@op/common/client';
+import { getStatusDotColorClasses } from '@op/sense/StatusDot';
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -121,8 +122,12 @@ describe('ProjectStatusCard', () => {
       ...container.querySelectorAll('li > span[aria-hidden] > span.size-5'),
     ];
 
-    expect(marks[0]?.className).toContain('bg-purple-500');
-    expect(marks[1]?.className).toContain('border-blue-400');
+    expect(marks[0]?.className).toContain(
+      getStatusDotColorClasses({ swatch: 'purple' }).fill,
+    );
+    expect(marks[1]?.className).toContain(
+      getStatusDotColorClasses({ swatch: 'blue' }).border,
+    );
     expect(marks[2]?.className).toContain('border-input');
   });
 

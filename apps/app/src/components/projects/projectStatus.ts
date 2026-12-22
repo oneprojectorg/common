@@ -1,5 +1,4 @@
 import {
-  type ProjectPhaseColor,
   type ProjectStatus,
   type ProjectStatusKind,
   isProjectStatusKind,
@@ -50,25 +49,6 @@ export const getProjectStatusDot = ({
   return status.color
     ? { swatch: status.color }
     : PROJECT_STATUS_DOTS[status.kind];
-};
-
-/**
- * The classes that paint a phase in a color on the phase track. Yellow, blue
- * and purple have no semantic token, so they use the palette steps that
- * StatusDot uses.
- */
-export const PROJECT_PHASE_COLOR_CLASSES: Record<
-  ProjectPhaseColor,
-  { border: string; fill: string }
-> = {
-  red: { border: 'border-destructive', fill: 'bg-destructive' },
-  orange: { border: 'border-warning', fill: 'bg-warning' },
-  yellow: { border: 'border-yellow-600', fill: 'bg-yellow-600' },
-  green: { border: 'border-success', fill: 'bg-success' },
-  teal: { border: 'border-primary', fill: 'bg-primary' },
-  blue: { border: 'border-blue-400', fill: 'bg-blue-400' },
-  purple: { border: 'border-purple-500', fill: 'bg-purple-500' },
-  gray: { border: 'border-muted-foreground', fill: 'bg-muted-foreground' },
 };
 
 /**

@@ -4,7 +4,7 @@ import type {
   ProjectPhaseStatus,
   ProjectStatus,
 } from '@op/common/client';
-import { StatusDot } from '@op/sense/StatusDot';
+import { StatusDot, getStatusDotColorClasses } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
 import { LuCheck, LuClock, LuX } from 'react-icons/lu';
 
@@ -13,11 +13,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ProjectStatusText } from '../ProjectStatusText';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { useProjectDates } from '../projectDates';
-import {
-  PROJECT_PHASE_COLOR_CLASSES,
-  getProjectStatusDot,
-  useProjectStatusLabel,
-} from '../projectStatus';
+import { getProjectStatusDot, useProjectStatusLabel } from '../projectStatus';
 import {
   ProjectSideAction,
   ProjectSideCard,
@@ -257,11 +253,6 @@ const ProjectTrackConnector = ({ line }: { line: ProjectTrackLine }) => (
 const getLineState = (state?: ProjectPhaseState): ProjectTrackLine =>
   state === 'ahead' ? 'ahead' : 'reached';
 
-const DEFAULT_PHASE_COLOR_CLASSES = {
-  border: 'border-primary',
-  fill: 'bg-primary',
-};
-
 /** The mark of a step. A phase's color paints a done or current mark. */
 const ProjectPhaseMark = ({
   state,
@@ -270,9 +261,10 @@ const ProjectPhaseMark = ({
   state: ProjectPhaseState;
   color: ProjectPhaseColor | null;
 }) => {
-  const { border, fill } = color
-    ? PROJECT_PHASE_COLOR_CLASSES[color]
-    : DEFAULT_PHASE_COLOR_CLASSES;
+  const { border, fill } = getStatusDotColorClasses({
+    intent: 'primary',
+    swatch: color ?? undefined,
+  });
 
   if (state === 'done') {
     return (
