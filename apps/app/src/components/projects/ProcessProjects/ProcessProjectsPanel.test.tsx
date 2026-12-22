@@ -45,6 +45,8 @@ const {
     /** The projects made from two proposals. */
     combinedNames: [] as string[],
     total: 1,
+    /** How many projects the status counts call dropped. */
+    droppedCount: 0,
   },
   /** The projects `projects.get` serves, by slug; the steward mutations write them like the server. */
   projectStore: {
@@ -241,8 +243,8 @@ vi.mock('@op/api/client', () => ({
         useSuspenseQuery: () => [
           {
             phases: [
-              { id: 'plan', label: 'Plan', kind: 'not_started' },
-              { id: 'build', label: 'Build', kind: 'in_progress' },
+              { id: 'plan', label: 'Plan', kind: 'not_started', color: null },
+              { id: 'build', label: 'Build', kind: 'in_progress', color: null },
             ],
           },
         ],
@@ -255,6 +257,15 @@ vi.mock('@op/api/client', () => ({
               items: [
                 { status: 'build', projectCount: 3, onHoldProjectCount: 1 },
                 { status: 'archived', projectCount: 1, onHoldProjectCount: 0 },
+                ...(probe.droppedCount > 0
+                  ? [
+                      {
+                        status: 'dropped',
+                        projectCount: probe.droppedCount,
+                        onHoldProjectCount: 0,
+                      },
+                    ]
+                  : []),
               ],
             },
           ];
@@ -320,7 +331,7 @@ const makeProject = (name: string, index: number): ListedProject => ({
       }
     : null,
   stewards: [],
-  status: { id: 'build', label: 'Build', kind: 'in_progress' },
+  status: { id: 'build', label: 'Build', kind: 'in_progress', color: null },
   onHold: false,
   statusUpdatedAt: null,
   createdAt: null,
@@ -360,6 +371,7 @@ afterEach(() => {
   probe.locatedNames = [];
   probe.combinedNames = [];
   probe.total = 1;
+  probe.droppedCount = 0;
   projectStore.projects.clear();
   projectStore.creatableProfileIds.clear();
   projectStore.searchable.length = 0;
@@ -376,6 +388,20 @@ describe('ProcessProjectsPanel', () => {
         .map((button) => button.textContent),
     ).toEqual(['0 Plan', '3 Build', '1 Archived']);
     expect(rollup.textContent).toContain('1 on hold');
+    expect(rollup.textContent).not.toContain('dropped');
+  });
+
+  it('counts dropped projects beside on hold, since dropped is not a phase', () => {
+    probe.droppedCount = 2;
+    renderPanel();
+    const rollup = screen.getByRole('group', { name: t.rollupLabel });
+
+    expect(rollup.textContent).toContain('2 dropped');
+    expect(
+      within(rollup)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['0 Plan', '3 Build', '1 Archived']);
   });
 
   it('shows how many proposals a combined project was made from under its name, and no line for one proposal', () => {

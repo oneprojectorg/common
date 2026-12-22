@@ -3136,6 +3136,7 @@
       "emptyDescription": "Choisissez des propositions dans l’onglet {tab} et créez-en des projets. Ils apparaissent ici avec leur statut, leur dernière mise à jour et la prochaine mise à jour attendue.",
       "noMatchDescription": "Retirez un filtre pour voir les autres.",
       "onHoldCount": "<strong>{count}</strong> en pause",
+      "droppedCount": "{count, plural, one {<strong>#</strong> abandonné} other {<strong>#</strong> abandonnés}}",
       "mapLabel": "Carte des projets de {process}",
       "noLocationSet": "Aucun lieu défini",
       "openFullPageAction": "Ouvrir la page complète",

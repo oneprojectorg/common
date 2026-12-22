@@ -6,16 +6,22 @@ import {
   type ProjectStatusKind,
 } from '@op/common/client';
 
-/** A status of the default phase list, or archived, as the API returns it. */
+/** A status of the default phase list, dropped or archived, as the API returns it. */
 export const statusFixture = (id: ProjectStatusKind): ProjectStatus => ({
   id,
   label: null,
   kind: id,
+  color: null,
 });
 
 /** The default phase list, as the API returns it. */
 export const defaultPhasesFixture: ProjectPhaseStatus[] =
-  PROJECT_PHASE_KINDS.map((kind) => ({ id: kind, label: null, kind }));
+  PROJECT_PHASE_KINDS.map((kind) => ({
+    id: kind,
+    label: null,
+    kind,
+    color: null,
+  }));
 
 /** A project from scratch that the viewer can update and delete. */
 export const editableProject: ProjectWithAccess = {

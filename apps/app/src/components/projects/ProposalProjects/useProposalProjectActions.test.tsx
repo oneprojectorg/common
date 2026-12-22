@@ -188,7 +188,7 @@ const converted: {
   projectId: 'project-1',
   slug: 'safer-crossing',
   name: 'Safer crossing',
-  status: { id: 'in_progress', label: null, kind: 'in_progress' },
+  status: { id: 'in_progress', label: null, kind: 'in_progress', color: null },
 };
 
 const bar = () => screen.getByRole('region', { name: 'Create projects' });
@@ -240,7 +240,12 @@ describe('useProposalProjectActions', () => {
       items: [
         {
           ...converted,
-          status: { id: 'archived', label: null, kind: 'archived' },
+          status: {
+            id: 'archived',
+            label: null,
+            kind: 'archived',
+            color: null,
+          },
         },
       ],
       canCreateProjects: false,

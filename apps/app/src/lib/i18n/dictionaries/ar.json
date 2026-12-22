@@ -3136,6 +3136,7 @@
       "emptyDescription": "اختر مقترحات في تبويب {tab} وأنشئ منها مشاريع. تظهر هنا مع حالتها وآخر تحديث والتحديث التالي المستحق.",
       "noMatchDescription": "أزل عامل تصفية لترى البقية.",
       "onHoldCount": "<strong>{count}</strong> معلّق",
+      "droppedCount": "<strong>{count}</strong> متوقف",
       "mapLabel": "خريطة مشاريع {process}",
       "noLocationSet": "لم يُحدَّد موقع",
       "openFullPageAction": "فتح الصفحة كاملة",

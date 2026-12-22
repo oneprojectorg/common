@@ -4,6 +4,7 @@ import { trpc } from '@op/api/client';
 import type { ListedProject } from '@op/api/encoders';
 import {
   ARCHIVED_PROJECT_STATUS,
+  DROPPED_PROJECT_STATUS,
   PAGE_LIMIT,
   type ProjectListOrder,
   type ProjectPhaseStatus,
@@ -67,10 +68,7 @@ import { ProjectStatusFilter } from '../ProjectsList/ProjectStatusFilter';
 import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
 import { getProjectPath, getProjectUpdatesPath } from '../paths';
 import { useProjectDates } from '../projectDates';
-import {
-  PROJECT_STATUS_INTENTS,
-  useProjectStatusLabel,
-} from '../projectStatus';
+import { getProjectStatusDot, useProjectStatusLabel } from '../projectStatus';
 import { ProcessProjectStewards } from './ProcessProjectStewards';
 import { ProcessProjectStewardsDialog } from './ProcessProjectStewardsDialog';
 import { ProcessProjectsMap } from './ProcessProjectsMap';
@@ -126,6 +124,14 @@ const ARCHIVED_STATUS: ProjectStatus = {
   id: ARCHIVED_PROJECT_STATUS,
   label: null,
   kind: ARCHIVED_PROJECT_STATUS,
+  color: null,
+};
+
+const DROPPED_STATUS: ProjectStatus = {
+  id: DROPPED_PROJECT_STATUS,
+  label: null,
+  kind: DROPPED_PROJECT_STATUS,
+  color: null,
 };
 
 /**
@@ -156,9 +162,19 @@ export const ProcessProjectsPanel = ({
   const countsByStatus = new Map(
     statusCounts.map((statusCount) => [statusCount.status, statusCount]),
   );
-  const statuses: ProjectStatus[] = countsByStatus.has(ARCHIVED_STATUS.id)
-    ? [...phases, ARCHIVED_STATUS]
-    : phases;
+  // Dropped and archived are filters only while a project has them. The
+  // rollup counts dropped beside on hold, since neither is a phase.
+  const archivedStatuses = countsByStatus.has(ARCHIVED_STATUS.id)
+    ? [ARCHIVED_STATUS]
+    : [];
+  const droppedStatuses = countsByStatus.has(DROPPED_STATUS.id)
+    ? [DROPPED_STATUS]
+    : [];
+  const statuses: ProjectStatus[] = [
+    ...phases,
+    ...droppedStatuses,
+    ...archivedStatuses,
+  ];
   // A phase the editor removed is no longer a filter.
   const status = statuses.find(({ id }) => id === statusId) ?? null;
 
@@ -191,7 +207,7 @@ export const ProcessProjectsPanel = ({
         instanceId={instanceId}
         processName={processName}
         phases={phases}
-        statuses={statuses}
+        statuses={[...phases, ...archivedStatuses]}
         countsByStatus={countsByStatus}
         status={status}
         onStatusChange={filters.onStatusChange}
@@ -360,8 +376,8 @@ const ProcessProjectsResultsView = ({
 
 /**
  * One filter per status of the process with how many projects have it, how
- * many are on hold, and, for an admin, the phases editor. The overdue total
- * is not built yet.
+ * many are on hold and how many are dropped, and, for an admin, the phases
+ * editor. The overdue total is not built yet.
  */
 const ProcessProjectsRollup = ({
   instanceId,
@@ -390,6 +406,7 @@ const ProcessProjectsRollup = ({
     (total, { onHoldProjectCount }) => total + onHoldProjectCount,
     0,
   );
+  const droppedCount = countsByStatus.get(DROPPED_STATUS.id)?.projectCount ?? 0;
 
   return (
     <div
@@ -410,7 +427,7 @@ const ProcessProjectsRollup = ({
             )
           }
         >
-          <StatusDot intent={PROJECT_STATUS_INTENTS[rollupStatus.kind]}>
+          <StatusDot {...getProjectStatusDot({ status: rollupStatus })}>
             {t.rich('statusCount', {
               count: countsByStatus.get(rollupStatus.id)?.projectCount ?? 0,
               label: getStatusLabel(rollupStatus),
@@ -429,6 +446,19 @@ const ProcessProjectsRollup = ({
         >
           {t.rich('onHoldCount', {
             count: onHoldCount,
+            strong: (chunks) => (
+              <span className="font-strong text-foreground">{chunks}</span>
+            ),
+          })}
+        </StatusDot>
+      ) : null}
+      {droppedCount > 0 ? (
+        <StatusDot
+          {...getProjectStatusDot({ status: DROPPED_STATUS })}
+          className="px-3 text-sm text-muted-foreground"
+        >
+          {t.rich('droppedCount', {
+            count: droppedCount,
             strong: (chunks) => (
               <span className="font-strong text-foreground">{chunks}</span>
             ),

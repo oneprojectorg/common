@@ -9,10 +9,7 @@ import { Suspense, useRef, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  PROJECT_STATUS_INTENTS,
-  useProjectStatusLabel,
-} from '../projectStatus';
+import { getProjectStatusDot, useProjectStatusLabel } from '../projectStatus';
 import { ProjectPhasesDialog } from './ProjectPhasesDialog';
 
 interface ProjectPhasesGroupProps {
@@ -71,7 +68,7 @@ const ProjectPhasesGroupContent = ({
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           {phases.map((phase) => (
             <li key={phase.id} className="whitespace-nowrap">
-              <StatusDot intent={PROJECT_STATUS_INTENTS[phase.kind]}>
+              <StatusDot {...getProjectStatusDot({ status: phase })}>
                 <bdi>{getStatusLabel(phase)}</bdi>
               </StatusDot>
             </li>

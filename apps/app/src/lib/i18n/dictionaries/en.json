@@ -3136,6 +3136,7 @@
       "emptyDescription": "Pick proposals on the {tab} tab and create projects from them. They show here with their status, last update and next update due.",
       "noMatchDescription": "Clear a filter to see the rest.",
       "onHoldCount": "<strong>{count}</strong> on hold",
+      "droppedCount": "<strong>{count}</strong> dropped",
       "mapLabel": "Map of the projects in {process}",
       "noLocationSet": "No location set",
       "openFullPageAction": "Open full page",
