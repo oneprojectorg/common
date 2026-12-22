@@ -10,8 +10,8 @@ import { type Paginated, paginationInput } from '../../utils/pagination';
 import { assertProfileAccess } from '../assert';
 import { getProposalExportScopeFilter } from './exports/getProposalExportScopeFilter';
 import { generateProposalHtml } from './generateProposalHtml';
+import { getReviewFormPhases } from './getReviewFormPhases';
 import { getSourcesByDevelopedProposal } from './getSourcesByDevelopedProposal';
-import { getPhases } from './instancePhases';
 import { listProposals } from './listProposals';
 import { parseProposalData } from './proposalDataSchema';
 import {
@@ -20,7 +20,6 @@ import {
 } from './schemas/proposal';
 import type { ProposalWithSources } from './schemas/proposalWithSources';
 import { proposalReviewSchema } from './schemas/reviews';
-import { getPhaseReviewFormSchema } from './utils/phaseTemplates';
 
 export const listProposalsWithContentInputSchema = z
   .object({
@@ -204,22 +203,7 @@ async function getSubmittedReviewsByProposalId({
     return reviewsByProposalId;
   }
 
-  const instancePhases = await getPhases({ instance });
-  const phases = instancePhases.flatMap((phase) => {
-    const reviewFormSchema = getPhaseReviewFormSchema(
-      { phases: instancePhases },
-      phase.phaseId,
-    );
-    return reviewFormSchema
-      ? [
-          {
-            phaseId: phase.phaseId,
-            name: phase.name || phase.phaseId,
-            reviewFormSchema,
-          },
-        ]
-      : [];
-  });
+  const phases = await getReviewFormPhases({ instance });
   if (phases.length === 0) {
     return reviewsByProposalId;
   }
