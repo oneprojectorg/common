@@ -17,7 +17,6 @@ type ProposalSource = NonNullable<ProposalWithSources['sources']>[number];
 
 interface ProposalsPrintProps {
   proposals: ProposalWithSources[];
-  /** The export field keys each proposal prints, as the CSV export takes them. Omit to print every field. */
   proposalFields?: readonly string[];
   onReady: () => void;
   onError: (error: unknown) => void;

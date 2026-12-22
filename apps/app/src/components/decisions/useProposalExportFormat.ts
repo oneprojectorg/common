@@ -13,7 +13,6 @@ import {
   usePrintProposalsRun,
 } from './usePrintProposalsRun';
 
-/** The format choice of an export dialog that offers a PDF next to the CSV. */
 export function useProposalExportFormat({
   processInstanceId,
   csvRun,
@@ -26,13 +25,9 @@ export function useProposalExportFormat({
   processInstanceId: string;
   csvRun: ExportProposalsRunState;
   proposalScope: ProposalExportScope;
-  /** The scope input of the CSV export, which the PDF prints too. */
   scope: ExportProposalsRunInput['scope'];
-  /** The PDF prints the sources of each proposal, as the CSV holds them. */
   includeSources?: boolean;
-  /** The PDF prints the reviews of each source, as the CSV holds them. */
   includeReviews?: boolean;
-  /** The proposals of the `all` choice. Omit while unknown. */
   proposalCount?: number;
 }) {
   const [format, setFormat] = useState<ProposalExportFormat>('csv');

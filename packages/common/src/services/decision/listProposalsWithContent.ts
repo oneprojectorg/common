@@ -26,9 +26,7 @@ export const listProposalsWithContentInputSchema = z
   .object({
     processInstanceId: z.uuid(),
     scope: proposalExportScopeSchema,
-    /** Each proposal carries the proposals it was developed from. */
     includeSources: z.boolean().optional(),
-    /** Each source carries its submitted reviews. Read only with `includeSources`. */
     includeReviews: z.boolean().optional(),
   })
   .extend(paginationInput('lg').shape);
@@ -137,8 +135,7 @@ export const listProposalsWithContent = async ({
   });
 
   const getSources = (proposalId: string) =>
-    // A source merged into another proposal is left out of every proposal
-    // list, so the read by id does not return it.
+    // A source merged into another proposal is not listed, so it is skipped.
     (sourcesByProposalId.get(proposalId) ?? []).flatMap((source) => {
       const sourceProposal = sourceProposals.get(source.id);
       if (!sourceProposal) {
@@ -195,7 +192,6 @@ type SourceReview = NonNullable<
 >[number];
 
 // Without the reviewer: a printed page can travel further than the admin view.
-// A review is shown with its phase's current form, as the admin view does.
 async function getSubmittedReviewsByProposalId({
   instance,
   proposalIds,

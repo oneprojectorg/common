@@ -103,7 +103,6 @@ export type ProposalPreviewProps = {
    * don't track document loading (e.g. the review pane) are unaffected.
    */
   documentState?: 'ready' | 'pending' | 'error';
-  /** Export field keys of the parts to show, as an export chooses them. Omit to show every part. */
   shownFieldKeys?: ReadonlySet<string>;
 };
 

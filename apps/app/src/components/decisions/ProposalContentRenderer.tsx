@@ -27,7 +27,6 @@ interface ProposalContentRendererProps {
     fieldTitles: Record<string, string>;
     fieldDescriptions: Record<string, string>;
   } | null;
-  /** Export field keys of the fields to show. Omit to show every field. */
   shownFieldKeys?: ReadonlySet<string>;
 }
 

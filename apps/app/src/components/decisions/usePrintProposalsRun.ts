@@ -34,9 +34,7 @@ export function usePrintProposalsRun({
 }: {
   processInstanceId: string;
   scope: ExportProposalsRunInput['scope'];
-  /** Under each proposal, the proposals it was developed from. */
   includeSources?: boolean;
-  /** Under each source, its submitted reviews. */
   includeReviews?: boolean;
   isOverLimit: boolean;
 }): PrintProposalsRun {

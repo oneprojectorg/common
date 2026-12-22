@@ -91,7 +91,6 @@ export function getExportedProposalFieldKeys({
   return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
 }
 
-/** Whether a proposal view shows the part that an export field names. Without keys, it shows every part. */
 export function isProposalExportFieldShown({
   shownFieldKeys,
   key,
@@ -102,10 +101,7 @@ export function isProposalExportFieldShown({
   return !shownFieldKeys || shownFieldKeys.has(key);
 }
 
-/**
- * Whether a proposal view shows a template field. As in the file, the Address
- * columns hold a location and Description holds the text of each text field.
- */
+/** As in the CSV: Address holds a location, Description every text field. */
 export function isTemplateFieldShown({
   shownFieldKeys,
   field,
