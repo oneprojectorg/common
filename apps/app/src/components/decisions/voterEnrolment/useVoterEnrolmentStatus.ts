@@ -3,20 +3,17 @@
 import { trpc } from '@op/api/client';
 
 /**
- * The viewer's enrolment for the decision's current phase. A non-suspense
- * read, so the ballot can stay read-only while it loads rather than suspend
- * the whole proposal list.
+ * The viewer's enrolment for the decision's current phase. Suspends, like
+ * the proposal list's own read of it (`useProposalFilters`), which has
+ * already put it in the cache by the time the ballot mounts.
  */
 export const useVoterEnrolmentStatus = (instanceId: string) => {
-  const { data, isPending } = trpc.decision.getVoterEnrolment.useQuery({
-    processInstanceId: instanceId,
-  });
-
-  const rule = data?.rule ?? null;
-  const enrolment = data?.enrolment ?? null;
+  const [{ rule, enrolment }] =
+    trpc.decision.getVoterEnrolment.useSuspenseQuery({
+      processInstanceId: instanceId,
+    });
 
   return {
-    isPending,
     rule,
     enrolment,
     /** The phase asks voters to register, and this viewer has not finished. */

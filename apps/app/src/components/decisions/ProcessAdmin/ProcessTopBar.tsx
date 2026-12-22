@@ -16,6 +16,7 @@ import { SupportLink } from '@/components/SupportLink';
 
 import { DecisionUpdatesToggle } from '../DecisionUpdatesToggle';
 import { JoinOrUserMenu } from '../JoinAccountModal';
+import { canJoinDecision } from '../canJoinDecision';
 import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { getProcessAdminStatus } from './processAdminStatus';
 
@@ -124,9 +125,7 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
           ) : null}
           <SupportLink />
           <VisitorLocaleChooser />
-          <JoinOrUserMenu
-            canJoin={access?.submitProposals === true || access?.vote === true}
-          />
+          <JoinOrUserMenu canJoin={canJoinDecision(access)} />
         </div>
       </div>
     </header>

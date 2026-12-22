@@ -25,10 +25,7 @@ vi.mock('@op/api/client', () => ({
       getInstance: { useQuery: () => ({ data: undefined }) },
       // No registration rule: the ballot behaves as it always has.
       getVoterEnrolment: {
-        useQuery: () => ({
-          data: { rule: null, enrolment: null },
-          isPending: false,
-        }),
+        useSuspenseQuery: () => [{ rule: null, enrolment: null }],
       },
     },
     customForm: {

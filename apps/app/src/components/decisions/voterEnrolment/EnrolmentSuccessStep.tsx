@@ -8,11 +8,11 @@ import { LuCheck } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { VoterEnrolmentStep } from './voterEnrolmentAnalytics';
+import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 
 interface EnrolmentSuccessStepProps {
   instanceId: string;
-  onStepViewed: (step: VoterEnrolmentStep) => void;
+  onStepViewed: (step: EnrolmentScreen) => void;
   /** "Start voting": closes the dialog onto the voter's ballot. */
   onDone: () => void;
 }

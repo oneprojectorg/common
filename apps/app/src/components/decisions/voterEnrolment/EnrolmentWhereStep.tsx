@@ -1,6 +1,6 @@
 'use client';
 
-import { trpc } from '@op/api/client';
+import { type RouterOutput, trpc } from '@op/api/client';
 import { Alert, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
@@ -27,19 +27,15 @@ import { LuCheck, LuCircleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { VoterEnrolmentStep } from './voterEnrolmentAnalytics';
+import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 
 interface EnrolmentWhereStepProps {
   instanceId: string;
-  onStepViewed: (step: VoterEnrolmentStep) => void;
+  onStepViewed: (step: EnrolmentScreen) => void;
   onRegistered: () => void;
 }
 
-interface EnrolmentRule {
-  attestation: string;
-  boundary: boolean;
-  chooseCategory: boolean;
-}
+type AddressResolution = RouterOutput['decision']['resolveVoterAddress'];
 
 /**
  * The last step for a signed-in voter: place the ballot (from a home address,
@@ -69,13 +65,6 @@ export const EnrolmentWhereStep = ({
       processInstanceId: instanceId,
     });
 
-  const { mutate: startEnrolment, isError: isStartError } =
-    trpc.decision.startVoterEnrolment.useMutation({
-      onSuccess: () => {
-        void refreshEnrolment();
-      },
-    });
-
   // Deliberately not invalidated on success: the enrolment turning "enrolled"
   // would unmount the bar and this dialog before the confirmation shows. The
   // gate refreshes it when the voter closes the confirmation.
@@ -87,24 +76,14 @@ export const EnrolmentWhereStep = ({
     onStepViewed('where');
   }, [onStepViewed]);
 
-  // A voter arriving here has no enrolment row yet: open one, so the rest of
-  // the step has something to write to.
-  const hasRule = rule !== null;
-  const hasEnrolment = enrolment !== null;
-  useEffect(() => {
-    if (hasRule && !hasEnrolment) {
-      startEnrolment({ processInstanceId: instanceId });
-    }
-  }, [hasRule, hasEnrolment, instanceId, startEnrolment]);
-
-  const activeRule: EnrolmentRule = rule ?? {
+  // The gate mounts this only for a phase with a rule.
+  const activeRule = rule ?? {
     attestation: '',
     boundary: false,
     chooseCategory: false,
   };
   const needsCategory = enrolment?.step === 'awaiting_category';
-  const canFinish =
-    hasEnrolment && !needsCategory && isAttested && !affirm.isPending;
+  const canFinish = !needsCategory && isAttested && !affirm.isPending;
 
   let description = t('whereAttestDescription');
   if (activeRule.boundary) {
@@ -127,15 +106,6 @@ export const EnrolmentWhereStep = ({
       </DialogHeader>
 
       <div className="flex flex-col gap-4 px-6 py-4">
-        <div aria-live="polite">
-          {isStartError ? (
-            <Alert variant="destructive">
-              <LuCircleAlert />
-              <AlertTitle>{t('startError')}</AlertTitle>
-            </Alert>
-          ) : null}
-        </div>
-
         {activeRule.boundary ? (
           <AddressField
             instanceId={instanceId}
@@ -394,7 +364,7 @@ type AddressFailure =
   | 'addressOutside';
 
 const getFailure = (
-  status: 'resolved' | 'not_found' | 'lookup_failed' | 'outside' | undefined,
+  status: AddressResolution['status'] | undefined,
   isError: boolean,
 ): AddressFailure | null => {
   if (isError || status === 'lookup_failed') {

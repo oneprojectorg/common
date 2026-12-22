@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 export type VoterEnrolmentTrigger = 'bar' | 'auto' | 'url';
 
 /** The screens of the enrolment dialog, in the order a new voter meets them. */
-export type VoterEnrolmentStep = 'welcome' | 'code' | 'where' | 'success';
+export type EnrolmentScreen = 'welcome' | 'code' | 'where' | 'success';
 
 /**
  * Client-side enrolment events: the server tracks every write
@@ -32,9 +32,9 @@ export const useVoterEnrolmentAnalytics = (instanceId: string) => {
     return {
       opened: (trigger: VoterEnrolmentTrigger) =>
         capture('voter_enrolment_opened', { trigger }),
-      dismissed: (step: VoterEnrolmentStep) =>
+      dismissed: (step: EnrolmentScreen) =>
         capture('voter_enrolment_dismissed', { step }),
-      stepViewed: (step: VoterEnrolmentStep) =>
+      stepViewed: (step: EnrolmentScreen) =>
         capture('voter_enrolment_step_viewed', { step }),
     };
   }, [posthog, instanceId]);

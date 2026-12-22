@@ -1,7 +1,6 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
-import { isJoinEligible } from '@/utils/isJoinEligible';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
@@ -19,6 +18,7 @@ import { type ReactNode, createContext, useContext, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { BallotBottomBar } from './BallotBottomBar';
 import { BallotBudgetMeter } from './BallotBudgetMeter';
 import { BallotPopover } from './BallotPopover';
 import { VoteSubmissionModal } from './VoteSubmissionModal';
@@ -118,19 +118,16 @@ export const VotingBallotProvider = ({
 
   // A phase can ask voters to register before they vote. Until the viewer
   // has, the ballot is read-only and the register bar stands in for the
-  // submit bar. Visitors without an account may not vote yet, but registering
-  // starts with making one.
+  // submit bar. A visitor without an account holds the vote through the
+  // decision's Public role, and registering starts with making one.
   const enrolmentStatus = useVoterEnrolmentStatus(instanceId);
-  const mayEnrol = canVote || isJoinEligible(user);
 
   // Determine voting state
   const hasVoted = voteStatus?.hasVoted || false;
   const hasEnrolmentGate =
-    mayEnrol && !hasVoted && enrolmentStatus.rule !== null;
+    canVote && !hasVoted && enrolmentStatus.rule !== null;
   const needsEnrolment = hasEnrolmentGate && enrolmentStatus.needsEnrolment;
-  // Read-only while the enrolment loads, so no card turns selectable and then back.
-  const isReadOnly =
-    hasVoted || !canVote || needsEnrolment || enrolmentStatus.isPending;
+  const isReadOnly = hasVoted || !canVote || needsEnrolment;
   const votingConfiguration = voteStatus?.votingConfiguration;
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
   const ranked = votingConfiguration?.ranked ?? false;
@@ -267,10 +264,7 @@ export const VotingBallotProvider = ({
       {needsEnrolment ? null : isReadOnly ? (
         aboveBar
       ) : (
-        // The bar's height changes when it wraps, so the control above rides
-        // on it instead of keeping its own offset from the screen edge.
-        <div className="fixed inset-x-0 bottom-0 z-50 [&>[data-slot=mobile-view-switch]]:static [&>[data-slot=mobile-view-switch]]:pb-4">
-          {aboveBar}
+        <BallotBottomBar aboveBar={aboveBar}>
           <FooterBar
             position="static"
             // On mobile the bar wraps: count and submit share a row, the budget
@@ -333,7 +327,7 @@ export const VotingBallotProvider = ({
               </Dialog>
             </FooterBarEnd>
           </FooterBar>
-        </div>
+        </BallotBottomBar>
       )}
 
       {hasEnrolmentGate && (

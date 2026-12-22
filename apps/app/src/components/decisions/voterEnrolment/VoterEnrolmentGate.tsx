@@ -16,6 +16,7 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
+import { BallotBottomBar } from '../BallotBottomBar';
 import { VoterEnrolmentDialogContent } from './VoterEnrolmentDialogContent';
 import { ENROL_PARAM } from './enrolParam';
 import {
@@ -24,7 +25,7 @@ import {
 } from './enrolmentDismissal';
 import { useVoterEnrolmentStatus } from './useVoterEnrolmentStatus';
 import {
-  type VoterEnrolmentStep,
+  type EnrolmentScreen,
   type VoterEnrolmentTrigger,
   useVoterEnrolmentAnalytics,
 } from './voterEnrolmentAnalytics';
@@ -47,9 +48,10 @@ interface VoterEnrolmentGateProps {
  * dialog that takes them through it. Never names the kind of term a ballot is
  * placed in; only the term's own label shows.
  *
- * The dialog opens from the bar, from `?enrol=1` (the redirect back from
- * account onboarding), or by itself for a signed-in voter who has not
- * finished. Closing it keeps it closed for the rest of the session.
+ * The dialog opens from the bar, or by itself for a signed-in voter who has
+ * not finished. Closing it keeps it closed for the rest of the session, except
+ * for the redirect back from account onboarding (`?enrol=1`), which reopens it
+ * where the voter left off.
  *
  * Reads `?enrol` through nuqs, so it must sit under a Suspense boundary.
  */
@@ -62,7 +64,7 @@ export const VoterEnrolmentGate = ({
   const { user } = useUser();
   const utils = trpc.useUtils();
   const analytics = useVoterEnrolmentAnalytics(instanceId);
-  const { rule, enrolment } = useVoterEnrolmentStatus(instanceId);
+  const { needsEnrolment } = useVoterEnrolmentStatus(instanceId);
   const [enrolParam, setEnrolParam] = useQueryState(ENROL_PARAM);
 
   const [isOpenedFromBar, setIsOpenedFromBar] = useState(false);
@@ -70,18 +72,20 @@ export const VoterEnrolmentGate = ({
     readEnrolmentDismissal(instanceId),
   );
   const [isRegistered, setIsRegistered] = useState(false);
-  const stepRef = useRef<VoterEnrolmentStep>('welcome');
-  const pendingTriggerRef = useRef<VoterEnrolmentTrigger | null>(null);
+  const screenRef = useRef<EnrolmentScreen>('welcome');
   const isOpenTrackedRef = useRef(false);
 
   const isConfirmed = !!user && !user.isAnonymous;
-  const shouldAutoOpen =
-    isConfirmed &&
-    rule !== null &&
-    enrolment?.step !== 'enrolled' &&
-    !isDismissed;
+  const isFromUrl = enrolParam === '1';
   const isOpen =
-    isOpenedFromBar || (!isDismissed && enrolParam === '1') || shouldAutoOpen;
+    isOpenedFromBar ||
+    isFromUrl ||
+    (isConfirmed && needsEnrolment && !isDismissed);
+  const trigger: VoterEnrolmentTrigger = isOpenedFromBar
+    ? 'bar'
+    : isFromUrl
+      ? 'url'
+      : 'auto';
 
   useEffect(() => {
     if (!isOpen) {
@@ -92,16 +96,8 @@ export const VoterEnrolmentGate = ({
       return;
     }
     isOpenTrackedRef.current = true;
-    analytics.opened(
-      pendingTriggerRef.current ?? (enrolParam === '1' ? 'url' : 'auto'),
-    );
-    pendingTriggerRef.current = null;
-  }, [isOpen, enrolParam, analytics]);
-
-  const openFromBar = () => {
-    pendingTriggerRef.current = 'bar';
-    setIsOpenedFromBar(true);
-  };
+    analytics.opened(trigger);
+  }, [isOpen, trigger, analytics]);
 
   const close = () => {
     setIsOpenedFromBar(false);
@@ -121,25 +117,22 @@ export const VoterEnrolmentGate = ({
     }
 
     writeEnrolmentDismissal(instanceId);
-    analytics.dismissed(stepRef.current);
+    analytics.dismissed(screenRef.current);
   };
 
-  // Stable, since each step reports itself from an effect.
-  const viewStep = useCallback(
-    (step: VoterEnrolmentStep) => {
-      stepRef.current = step;
-      analytics.stepViewed(step);
+  // Stable, since each screen reports itself from an effect.
+  const viewScreen = useCallback(
+    (screen: EnrolmentScreen) => {
+      screenRef.current = screen;
+      analytics.stepViewed(screen);
     },
     [analytics],
   );
 
   return (
     <>
-      {/* Same frame as the submit bar it replaces, so the view switch above
-          rides on it the same way. */}
       {showBar ? (
-        <div className="fixed inset-x-0 bottom-0 z-50 [&>[data-slot=mobile-view-switch]]:static [&>[data-slot=mobile-view-switch]]:pb-4">
-          {aboveBar}
+        <BallotBottomBar aboveBar={aboveBar}>
           <FooterBar
             position="static"
             className="bg-muted/95 max-md:*:gap-x-3 max-md:*:px-4 max-md:*:py-3"
@@ -151,14 +144,14 @@ export const VoterEnrolmentGate = ({
             </FooterBarStart>
             <FooterBarEnd>
               <Button
-                onClick={openFromBar}
+                onClick={() => setIsOpenedFromBar(true)}
                 className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
               >
                 {t('startVotingAction')}
               </Button>
             </FooterBarEnd>
           </FooterBar>
-        </div>
+        </BallotBottomBar>
       ) : null}
 
       <Dialog
@@ -174,7 +167,7 @@ export const VoterEnrolmentGate = ({
             instanceId={instanceId}
             isRegistered={isRegistered}
             onRegistered={() => setIsRegistered(true)}
-            onStepViewed={viewStep}
+            onStepViewed={viewScreen}
             onClose={close}
           />
         </DialogContent>
