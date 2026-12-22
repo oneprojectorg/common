@@ -4,8 +4,12 @@ import {
   defaultProjectStatus,
 } from '@op/common/testing';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
-import { db, eq } from '@op/db/client';
-import { projects } from '@op/db/schema';
+import { db, eq, sql } from '@op/db/client';
+import {
+  processInstances,
+  profileStatusUpdates,
+  projects,
+} from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -361,6 +365,60 @@ describe.concurrent('project phases of a process', () => {
         { id: 'f9e8d7c6', label: 'Handed over', color: null },
         open,
       ],
+    });
+  });
+
+  it('treats a project at a dropped phase of an old list as dropped: no hold, no second drop, and a move takes it back up', async (context) => {
+    const { instanceId, project, stewardAdmin } =
+      await createProcessProject(context);
+    await db
+      .update(processInstances)
+      .set({
+        instanceData: sql`jsonb_set(coalesce(${processInstances.instanceData}, '{}'::jsonb), '{config}', coalesce(${processInstances.instanceData} -> 'config', '{}'::jsonb) || ${JSON.stringify(
+          {
+            projectPhases: [
+              { id: 'design', label: 'Design', kind: 'not_started' },
+              { id: 'build', label: 'Build', kind: 'in_progress' },
+              { id: 'stopped', label: 'Stopped', kind: 'dropped' },
+              { id: 'open', label: 'Open', kind: 'complete' },
+            ],
+          },
+        )}::jsonb)`,
+      })
+      .where(eq(processInstances.id, instanceId));
+    await db
+      .insert(profileStatusUpdates)
+      .values({ profileId: project.profileId, status: 'stopped' });
+    const update = await stewardAdmin.posts.createPost({
+      content: 'Still stopped.',
+      profileId: project.profileId,
+    });
+
+    expect(
+      (await stewardAdmin.projects.get({ slug: project.slug })).status,
+    ).toEqual(defaultProjectStatus('dropped'));
+    for (const status of ['on_hold', 'dropped']) {
+      await expect(
+        stewardAdmin.projects.setStatus({
+          projectId: project.id,
+          status,
+          postId: update.id,
+        }),
+      ).rejects.toMatchObject({ cause: { statusCode: 409 } });
+    }
+    expect(
+      (
+        await stewardAdmin.projects.setStatus({
+          projectId: project.id,
+          status: 'build',
+          postId: update.id,
+        })
+      ).status,
+    ).toEqual({
+      id: 'build',
+      label: 'Build',
+      kind: 'in_progress',
+      color: null,
     });
   });
 

@@ -14,7 +14,11 @@ import {
   getUpdateAuthorProfileIds,
   resolveProjectStewardAuthor,
 } from './projectAuth';
-import { getFirstProjectPhaseId, resolveProjectState } from './projectPhases';
+import {
+  getFirstProjectPhaseId,
+  resolveProjectState,
+  resolveProjectStatus,
+} from './projectPhases';
 import {
   getLatestProjectPhases,
   getLatestProjectStatuses,
@@ -135,11 +139,17 @@ export const setProjectStatus = async ({
         throw new ConflictError('The project is already on hold');
       }
 
-      if (isHold && current === DROPPED_PROJECT_STATUS) {
+      // An old list's dropped phase is dropped too.
+      const isDropped =
+        current !== ON_HOLD_PROJECT_STATUS &&
+        resolveProjectStatus({ phases, statusId: current }).kind ===
+          DROPPED_PROJECT_STATUS;
+
+      if (isHold && isDropped) {
         throw new ConflictError('A dropped project cannot be put on hold');
       }
 
-      if (isDrop && current === DROPPED_PROJECT_STATUS) {
+      if (isDrop && isDropped) {
         throw new ConflictError('The project is already dropped');
       }
 
