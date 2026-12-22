@@ -15,11 +15,7 @@ interface PrintPageSize {
 
 // No `ref`: the document needs its own to know when the content is mounted.
 interface PrintDocumentProps extends Omit<ComponentProps<'div'>, 'ref'> {
-  /**
-   * The paper size of every page, for example 816 by 1056 for US Letter. Omit
-   * it for content that flows over pages: the reader then picks the paper in
-   * the print dialog.
-   */
+  /** The paper size of every page, for example 816 by 1056 for US Letter. */
   pageSize?: PrintPageSize;
   /** The margin of every page, as a CSS length such as `'16mm'`. */
   pageMargin?: string;
@@ -71,9 +67,6 @@ const PRINT_UNITS_PER_INCH = 96;
  * the screen the reader looks at, such as a ballot or a receipt. It sets the
  * page while it is mounted and does not open the print dialog; the caller
  * does, after `onReady`.
- *
- * Fill it with `PrintPage`s for fixed sheets, or with `PrintSection`s for
- * content that flows over pages.
  *
  * The children must be present when the document mounts. Put a `Suspense`
  * boundary around the document, not inside it, or `onReady` fires before the
@@ -167,11 +160,7 @@ function PrintPage({ size, className, style, ...props }: PrintPageProps) {
   );
 }
 
-/**
- * A part of a `PrintDocument` whose content flows over as many pages as it
- * needs. Each section after the first starts on a new page, and the section
- * prints its background colours.
- */
+/** Flows over pages; each section after the first starts a new page. */
 function PrintSection({ className, ...props }: PrintSectionProps) {
   return <section className={cn('print-section', className)} {...props} />;
 }
@@ -264,7 +253,6 @@ const REGISTRATION_MARK_CORNERS = [
   { id: 'bottom-end', block: 'bottom', inline: 'insetInlineEnd' },
 ] as const;
 
-/** Without a size, the browser uses the paper the reader picks. */
 function getPageRule({
   size,
   margin,

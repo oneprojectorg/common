@@ -93,8 +93,6 @@ const ARTICLES = ['Street trees', 'Bike lanes', 'Library hours'];
 const PARAGRAPH =
   'The text of a section flows over as many pages as it needs, on the paper the reader picks in the print dialog. ';
 
-// Flowing content: no page size, a margin on every page, and each section
-// from a new page.
 const FlowingPrintDemo = () => {
   const [isPrinting, setIsPrinting] = useState(false);
 
