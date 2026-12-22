@@ -503,6 +503,13 @@ describe.concurrent('which pending registration a reply belongs to', () => {
       onTestFinished,
     });
     const authUserId = older.authUserId;
+    // The same voter must be able to read both decisions to enrol in both.
+    await testData.grantProfileAccess(
+      newer.setup.instance.instance.profileId,
+      authUserId,
+      older.setup.userEmail,
+      false,
+    );
     await startVoterEnrolment({
       processInstanceId: older.instanceId,
       authUserId,
