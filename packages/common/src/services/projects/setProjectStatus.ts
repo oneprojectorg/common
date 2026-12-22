@@ -21,9 +21,11 @@ import {
 } from './projectStatus';
 import {
   ARCHIVED_PROJECT_STATUS,
+  DROPPED_PROJECT_STATUS,
   ON_HOLD_PROJECT_STATUS,
   type ProjectPhaseStatus,
   type ProjectStatus,
+  RESERVED_PROJECT_STATUSES,
   type RestoreProjectInput,
   type SetProjectStatusInput,
 } from './schemas';
@@ -31,11 +33,11 @@ import {
 type ProjectStatusChange = {
   id: string;
   profileId: string;
-  /** The phase, or `archived`. */
+  /** The phase, `dropped` or `archived`. */
   status: ProjectStatus;
   onHold: boolean;
   statusUpdatedAt: string | null;
-  /** The status id of the latest row after the change: a phase id, `archived` or `on_hold`. */
+  /** The status id of the latest row after the change: a phase id, `archived`, `on_hold` or `dropped`. */
   statusId: string;
   /** The status id of the latest row before the change. */
   previousStatusId: string;
@@ -48,10 +50,11 @@ const ARCHIVE_PERMISSIONS = { profile: permission.DELETE };
 
 /**
  * Sets a project's status by adding a row to `profile_status_updates`. When
- * the project already has the status, it writes nothing. `archived` and
- * `on_hold` need the update that says why; an archived project takes no other
- * status until it is restored. A phase id ends a hold: the current phase
- * resumes the project, another phase moves it.
+ * the project already has the status, it writes nothing. `archived`,
+ * `on_hold` and `dropped` need the update that says why; an archived project
+ * takes no other status until it is restored. A phase id ends a hold or a
+ * drop: the current phase resumes the project, another phase moves it. A
+ * dropped project cannot be put on hold.
  */
 export const setProjectStatus = async ({
   user,
@@ -62,6 +65,7 @@ export const setProjectStatus = async ({
 }: SetProjectStatusInput & { user: User }): Promise<ProjectStatusChange> => {
   const isArchive = status === ARCHIVED_PROJECT_STATUS;
   const isHold = status === ON_HOLD_PROJECT_STATUS;
+  const isDrop = status === DROPPED_PROJECT_STATUS;
   const { profileId, processInstanceId } = await assertProjectAccess({
     user,
     projectId,
@@ -79,6 +83,12 @@ export const setProjectStatus = async ({
   if (isHold && !postId) {
     throw new ValidationError('A hold needs the update that says why', {
       postId: 'Required to put a project on hold',
+    });
+  }
+
+  if (isDrop && !postId) {
+    throw new ValidationError('A drop needs the update that says why', {
+      postId: 'Required to drop a project',
     });
   }
 
@@ -106,7 +116,12 @@ export const setProjectStatus = async ({
     postId,
     createdByProfileId,
     resolveStatus: ({ current, phases }) => {
-      if (!isArchive && !isHold && !phases.some(({ id }) => id === status)) {
+      if (
+        !isArchive &&
+        !isHold &&
+        !isDrop &&
+        !phases.some(({ id }) => id === status)
+      ) {
         throw new ValidationError(`Unknown project phase: ${status}`, {
           status: "Must be a phase of the project's list",
         });
@@ -118,6 +133,14 @@ export const setProjectStatus = async ({
 
       if (isHold && current === ON_HOLD_PROJECT_STATUS) {
         throw new ConflictError('The project is already on hold');
+      }
+
+      if (isHold && current === DROPPED_PROJECT_STATUS) {
+        throw new ConflictError('A dropped project cannot be put on hold');
+      }
+
+      if (isDrop && current === DROPPED_PROJECT_STATUS) {
+        throw new ConflictError('The project is already dropped');
       }
 
       return status;
@@ -243,8 +266,7 @@ const recordProjectStatus = async ({
       });
     }
 
-    const isPhase =
-      status !== ARCHIVED_PROJECT_STATUS && status !== ON_HOLD_PROJECT_STATUS;
+    const isPhase = !RESERVED_PROJECT_STATUSES.includes(status);
 
     return {
       id: projectId,

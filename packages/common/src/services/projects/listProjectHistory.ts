@@ -38,6 +38,7 @@ import {
   ON_HOLD_PROJECT_STATUS,
   type ProjectHistoryEventType,
   type ProjectStatus,
+  RESERVED_PROJECT_STATUSES,
 } from './schemas';
 import { isCreationStewardLink } from './stewardLinks';
 
@@ -365,10 +366,7 @@ const getProjectHistoryEvents = ({
       and(
         eq(earlierPhaseRow.profileId, statusRow.profileId),
         sql`(${earlierPhaseRow.createdAt}, ${earlierPhaseRow.id}) < (${statusRow.createdAt}, ${statusRow.id})`,
-        notInArray(earlierPhaseRow.status, [
-          ARCHIVED_PROJECT_STATUS,
-          ON_HOLD_PROJECT_STATUS,
-        ]),
+        notInArray(earlierPhaseRow.status, RESERVED_PROJECT_STATUSES),
       ),
     )
     .orderBy(desc(earlierPhaseRow.createdAt), desc(earlierPhaseRow.id))

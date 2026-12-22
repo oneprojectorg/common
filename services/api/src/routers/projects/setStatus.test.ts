@@ -266,16 +266,126 @@ describe.concurrent('projects.setStatus', () => {
       projectId: project.id,
       status: 'in_progress',
     });
-    const dropped = await caller.projects.setStatus({
+    const complete = await caller.projects.setStatus({
       projectId: project.id,
-      status: 'dropped',
+      status: 'complete',
     });
 
     expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
-      status: defaultProjectStatus('dropped'),
-      statusUpdatedAt: dropped.statusUpdatedAt,
-      phase: defaultProjectStatus('dropped'),
+      status: defaultProjectStatus('complete'),
+      statusUpdatedAt: complete.statusUpdatedAt,
+      phase: defaultProjectStatus('complete'),
       previousPhase: defaultProjectStatus('in_progress'),
+    });
+  });
+
+  it('drops a project with the update that says why, keeps the phase it was dropped in, and takes it back up on a move to a phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    const postUpdate = (content: string) =>
+      caller.posts.createPost({ content, profileId: project.profileId });
+
+    await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+    });
+    await expect(
+      caller.projects.setStatus({ projectId: project.id, status: 'dropped' }),
+    ).rejects.toMatchObject({ cause: { statusCode: 400 } });
+
+    const reason = await postUpdate('The site was sold. We stop here.');
+    const dropped = await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'dropped',
+      postId: reason.id,
+    });
+
+    expect(dropped).toEqual({
+      id: project.id,
+      status: defaultProjectStatus('dropped'),
+      onHold: false,
+      statusUpdatedAt: expect.any(String),
+    });
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      status: defaultProjectStatus('dropped'),
+      onHold: false,
+      phase: defaultProjectStatus('in_progress'),
+      statusReason: 'The site was sold.',
+    });
+    const { items: droppedItems } = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+      statusKinds: ['dropped'],
+    });
+    expect(droppedItems.map(({ id }) => id)).toEqual([project.id]);
+
+    const again = await postUpdate('Still stopped.');
+    await expect(
+      caller.projects.setStatus({
+        projectId: project.id,
+        status: 'dropped',
+        postId: again.id,
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 409 } });
+    await expect(
+      caller.projects.setStatus({
+        projectId: project.id,
+        status: 'on_hold',
+        postId: again.id,
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 409 } });
+
+    const restart = await postUpdate('A new site was found.');
+    const moved = await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'complete',
+      postId: restart.id,
+    });
+
+    expect(moved).toMatchObject({
+      status: defaultProjectStatus('complete'),
+      onHold: false,
+    });
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      status: defaultProjectStatus('complete'),
+      phase: defaultProjectStatus('complete'),
+      previousPhase: defaultProjectStatus('in_progress'),
+    });
+  });
+
+  it('drops a project on hold, which ends the hold', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    const setWithUpdate = async (status: string) => {
+      const post = await caller.posts.createPost({
+        content: `Now ${status}.`,
+        profileId: project.profileId,
+      });
+      return caller.projects.setStatus({
+        projectId: project.id,
+        status,
+        postId: post.id,
+      });
+    };
+
+    await setWithUpdate('on_hold');
+    const dropped = await setWithUpdate('dropped');
+
+    expect(dropped).toMatchObject({
+      status: defaultProjectStatus('dropped'),
+      onHold: false,
+    });
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      status: defaultProjectStatus('dropped'),
+      onHold: false,
+      phase: defaultProjectStatus('not_started'),
     });
   });
 

@@ -31,6 +31,7 @@ import {
   ON_HOLD_PROJECT_STATUS,
   type ProjectPhaseStatus,
   type ProjectStatus,
+  RESERVED_PROJECT_STATUSES,
 } from './schemas';
 
 /**
@@ -117,7 +118,7 @@ export const listProjectStatusUpdates = async ({
       ),
       phaseWhenPosted: sql<
         string | null
-      >`(${latestStatus(and(eq(profileStatusUpdates.profileId, profileId), lte(profileStatusUpdates.createdAt, posts.createdAt), notInArray(profileStatusUpdates.status, [ARCHIVED_PROJECT_STATUS, ON_HOLD_PROJECT_STATUS])))})`.as(
+      >`(${latestStatus(and(eq(profileStatusUpdates.profileId, profileId), lte(profileStatusUpdates.createdAt, posts.createdAt), notInArray(profileStatusUpdates.status, RESERVED_PROJECT_STATUSES)))})`.as(
         'phase_when_posted',
       ),
       createdByProfileId: sql<string | null>`null::uuid`.as(
