@@ -528,6 +528,133 @@ describe('listProjects', () => {
     );
   });
 
+  it('reads a list of two phases as not started then complete, and orders dropped after the last phase and archived after dropped', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { user, instances } = await decisions.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const processInstanceId = instances[0]?.instance.id;
+    if (!processInstanceId) {
+      throw new Error('Expected a process instance');
+    }
+    await setProcessPhases(processInstanceId, [
+      { id: 'plan', label: 'Plan' },
+      { id: 'done', label: 'Done' },
+    ]);
+
+    const { project: archived, steward } = await testData.createProject();
+    const created = await createProjects({ testData, steward, count: 3 });
+    const [dropped, done, inPlan] = created.map(({ project }) => project);
+    if (!dropped || !done || !inPlan) {
+      throw new Error('Expected three more projects');
+    }
+    await Promise.all(
+      [archived, dropped, done, inPlan].map((project) =>
+        setProcessInstance(project.id, processInstanceId),
+      ),
+    );
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: done.id,
+      status: 'done',
+    });
+    await db.insert(profileStatusUpdates).values([
+      { profileId: dropped.profileId, status: 'dropped' },
+      { profileId: archived.profileId, status: 'archived' },
+    ]);
+
+    const { items } = await listProjects({
+      user,
+      cursor: null,
+      limit: 10,
+      orderBy: 'status',
+      processInstanceIds: [processInstanceId],
+    });
+    expect(items.map(({ id, status }) => [id, status.kind])).toEqual([
+      [inPlan.id, 'not_started'],
+      [done.id, 'complete'],
+      [dropped.id, 'dropped'],
+      [archived.id, 'archived'],
+    ]);
+
+    const listKind = async (statusKind: 'not_started' | 'complete') =>
+      (
+        await listProjects({
+          user,
+          cursor: null,
+          limit: 10,
+          statusKinds: [statusKind],
+          processInstanceIds: [processInstanceId],
+        })
+      ).items.map(({ id }) => id);
+    expect(await listKind('not_started')).toEqual([inPlan.id]);
+    expect(await listKind('complete')).toEqual([done.id]);
+  });
+
+  it('reads the default list for an old list left with fewer than two phases', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { user, instances } = await decisions.createDecisionSetup({
+      instanceCount: 1,
+    });
+    const processInstanceId = instances[0]?.instance.id;
+    if (!processInstanceId) {
+      throw new Error('Expected a process instance');
+    }
+    await setProcessPhases(processInstanceId, [
+      { id: 'build', label: 'Build', kind: 'in_progress' },
+      { id: 'dropped', label: null, kind: 'dropped' },
+    ]);
+
+    const { project: notStarted, steward } = await testData.createProject();
+    const { project: inProgress } = await testData.createProject({ steward });
+    await Promise.all(
+      [notStarted, inProgress].map((project) =>
+        setProcessInstance(project.id, processInstanceId),
+      ),
+    );
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: inProgress.id,
+      status: 'in_progress',
+    });
+
+    const { items } = await listProjects({
+      user,
+      cursor: null,
+      limit: 10,
+      orderBy: 'status',
+      processInstanceIds: [processInstanceId],
+    });
+    expect(items.map(({ id, status }) => ({ id, status }))).toEqual([
+      {
+        id: notStarted.id,
+        status: {
+          id: 'not_started',
+          label: null,
+          kind: 'not_started',
+          color: null,
+        },
+      },
+      {
+        id: inProgress.id,
+        status: {
+          id: 'in_progress',
+          label: null,
+          kind: 'in_progress',
+          color: null,
+        },
+      },
+    ]);
+  });
+
   it('orders A to Z whatever the case, ties by id, across pages', async ({
     task,
     onTestFinished,
