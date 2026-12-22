@@ -14,6 +14,7 @@ import {
 import { db, eq, inArray } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
+import { injectInstanceCategories } from '../../test/helpers/categoryTestUtils';
 import { createGatingCallers } from '../../test/helpers/gating/callers';
 import type { GatingCaller } from '../../test/helpers/gating/callers';
 import {
@@ -115,28 +116,14 @@ async function seedEnrolmentDecision(
   });
 
   // Before anything reads the categories, which are cached per instance.
-  const stored = await db.query.processInstances.findFirst({
-    where: { id: instanceId },
-    columns: { instanceData: true },
-  });
-  const storedData = stored?.instanceData;
-  const instanceData = isRecord(storedData) ? storedData : {};
-  await db
-    .update(processInstances)
-    .set({
-      instanceData: {
-        ...instanceData,
-        config: {
-          ...(isRecord(instanceData.config) ? instanceData.config : {}),
-          categories: [labels.a, labels.b].map((categoryLabel) => ({
-            id: categoryLabel,
-            label: categoryLabel,
-            description: '',
-          })),
-        },
-      },
-    })
-    .where(eq(processInstances.id, instanceId));
+  await injectInstanceCategories(
+    instanceId,
+    [labels.a, labels.b].map((categoryLabel) => ({
+      id: categoryLabel,
+      label: categoryLabel,
+      description: '',
+    })),
+  );
 
   const [proposalA, proposalB] = await Promise.all(
     ['Proposal in A', 'Proposal in B'].map((title) =>
@@ -173,6 +160,8 @@ async function seedEnrolmentDecision(
     taxonomyTermId: termB.taxonomyTermId,
   });
 
+  // A raw move, not `advancePhase`: the transition would decide which
+  // proposals advance, and this file wants both on the ballot as seeded.
   await db
     .update(processInstances)
     .set({ currentStateId: phase })
@@ -327,7 +316,7 @@ describeDecisionAccessTierGating('getVoterEnrolment', {
   ),
 
   networkJwtNonPublic: accessTierGatingCell(
-    "returns the rule to the decision's member",
+    "returns the rule and the first step to the decision's member",
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const { setup, instanceId } = await seedEnrolmentDecision(testData, {
@@ -344,15 +333,16 @@ describeDecisionAccessTierGating('getVoterEnrolment', {
           boundary: true,
           chooseCategory: true,
         },
-        enrolment: null,
+        enrolment: {
+          step: 'awaiting_category',
+          taxonomyTermId: null,
+          termLabel: null,
+          enrolledAt: null,
+        },
       });
     },
   ),
 });
-
-describeEnrolmentWriteGating('startVoterEnrolment', (caller, { instanceId }) =>
-  caller.decision.startVoterEnrolment({ processInstanceId: instanceId }),
-);
 
 describeEnrolmentWriteGating(
   'resolveVoterAddress',
@@ -439,7 +429,25 @@ describe.concurrent('getVoterEnrolment', () => {
 
     await expect(
       voter.decision.getVoterEnrolment({ processInstanceId: instanceId }),
-    ).resolves.toMatchObject({ enrolment: null });
+    ).resolves.toMatchObject({
+      enrolment: { taxonomyTermId: null, enrolledAt: null },
+    });
+  });
+
+  it('given a decision that is not public, when a confirmed account outside it reads the state, then the read is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEnrolmentDecision(testData, {
+      label: task.id,
+      onTestFinished,
+    });
+    const outsider = await createGatingCallers(onTestFinished).userJwt();
+
+    await expect(
+      outsider.decision.getVoterEnrolment({ processInstanceId: instanceId }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 });
 
@@ -458,7 +466,6 @@ describe.concurrent('enrolling by choosing a category', () => {
     const voter = await createGatingCallers(onTestFinished).userJwt();
     const input = { processInstanceId: instanceId };
 
-    await voter.decision.startVoterEnrolment(input);
     await expect(
       voter.decision.getVoterEnrolment(input),
     ).resolves.toMatchObject({
@@ -537,7 +544,6 @@ describe.concurrent('enrolling by choosing a category', () => {
     });
     const voter = await createGatingCallers(onTestFinished).userJwt();
     const input = { processInstanceId: instanceId };
-    await voter.decision.startVoterEnrolment(input);
 
     await expect(
       voter.decision.chooseVoterCategory({

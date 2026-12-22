@@ -7,6 +7,7 @@ import { db, eq, inArray } from '@op/db/client';
 import { ProcessStatus, processInstances, taxonomyTerms } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { isRecord } from '../../utils/isRecord';
 import type { DecisionSchemaDefinition } from './schemas/types';
 import { updateDecisionInstance } from './updateDecisionInstance';
 import {
@@ -130,9 +131,6 @@ const seedVotingDecision = async (
  * what `getProcessCategories` returns. Runs before any read of the categories,
  * which are cached per instance.
  */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const seedProcessCategories = async ({
   instanceId,
   labels,
@@ -366,7 +364,7 @@ describe.concurrent('affirmVoterAttestation', () => {
     });
   });
 
-  it('given no enrolment row yet, when the voter affirms, then the affirmation is refused', async ({
+  it('given no enrolment row yet and no category required, when the voter affirms, then the row is opened and enrolled in one write', async ({
     task,
     onTestFinished,
   }) => {
@@ -378,12 +376,16 @@ describe.concurrent('affirmVoterAttestation', () => {
       onTestFinished,
     });
 
-    await expect(
-      affirmVoterAttestation({ processInstanceId: instanceId, authUserId }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
+    const enrolled = await affirmVoterAttestation({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+
+    expect(isVoterEnrolled(enrolled)).toBe(true);
+    expect(enrolled.taxonomyTermId).toBeNull();
     await expect(
       findVoterEnrolment({ processInstanceId: instanceId, authUserId }),
-    ).resolves.toBeNull();
+    ).resolves.toMatchObject({ id: enrolled.id });
   });
 
   it('given a decision that requires a category, when the voter affirms before their address resolved, then the affirmation is refused', async ({
@@ -871,7 +873,9 @@ describe.concurrent('getVoterEnrolmentState', () => {
         processInstanceId: instanceId,
         user: other.user,
       }),
-    ).resolves.toMatchObject({ enrolment: null });
+    ).resolves.toMatchObject({
+      enrolment: { taxonomyTermId: null, enrolledAt: null },
+    });
   });
 
   it.for([
@@ -977,7 +981,9 @@ describe.concurrent('getVoterEnrolmentState', () => {
         user: setup.user,
       });
 
-    await expect(read()).resolves.toMatchObject({ enrolment: null });
+    await expect(read()).resolves.toMatchObject({
+      enrolment: { step: 'awaiting_category', taxonomyTermId: null },
+    });
     await expect(affirmVoterAttestation(key)).rejects.toMatchObject({
       name: 'ValidationError',
     });
