@@ -1,13 +1,12 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
-import { getLoginHref } from '@/utils/getLoginHref';
 import { isJoinEligible } from '@/utils/isJoinEligible';
 import { Button } from '@op/sense/Button';
 import { Dialog, DialogContent } from '@op/sense/Dialog';
 import { usePathname } from 'next/navigation';
 import { useQueryState } from 'nuqs';
-import { type ReactNode, Suspense } from 'react';
+import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -116,9 +115,6 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
   // next/navigation (not the i18n router): the locale prefix must stay — the
   // promote-onboarding redirect and the locale-less /login route both need it.
   const pathname = usePathname();
-  // Native anchor: /login is outside the [locale] tree, so a RAC link 404s at
-  // /en/login (same as HeaderUserMenu).
-  const loginHref = getLoginHref({ attempted: pathname });
 
   return (
     <ClaimAccountDialogBody
@@ -127,17 +123,6 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
       returnPath={pathname}
       title={t('decisions.joinPromptTitle')}
       description={t('decisions.joinPromptDescription')}
-      afterContactFields={
-        <p className="text-muted-foreground">
-          {t.rich('auth.haveAccountPrompt', {
-            login: (chunks: ReactNode) => (
-              <a href={loginHref} className="underline">
-                {chunks}
-              </a>
-            ),
-          })}
-        </p>
-      }
       onBrowse={close}
     />
   );
