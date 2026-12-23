@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type {
-  ExternalBallotBatchSummary,
+  ExternalBallotBatchListItem,
   ExternalBallotOptions,
 } from '@op/api/encoders';
 import {
@@ -24,6 +24,12 @@ import {
   printOptions,
   printedBatch,
 } from './paperBallotTestData';
+
+// Sheets 000001 to 000200, 37 of them counted.
+const countedBatch: ExternalBallotBatchListItem = {
+  ...printedBatch,
+  countedCount: 37,
+};
 
 const { api, flags, dialog } = vi.hoisted(() => {
   const api: {
@@ -89,8 +95,9 @@ vi.mock('./PrintBallotsDialog', () => ({
   },
 }));
 
-const singleSheetBatch: ExternalBallotBatchSummary = {
+const singleSheetBatch: ExternalBallotBatchListItem = {
   ...printedBatch,
+  countedCount: 0,
   id: 'a7c9e1b3-4d6f-4082-b1c3-8e0a2c4f6d95',
   firstBallotNumber: 201,
   lastBallotNumber: 201,
@@ -120,11 +127,11 @@ const TabState = () => {
 const renderPaperBallots = ({
   // Sheets 000001 to 000201 are printed.
   options = { ...printOptions, nextBallotNumber: 202 },
-  batches = [singleSheetBatch, printedBatch],
+  batches = [singleSheetBatch, countedBatch],
   children,
 }: {
   options?: ExternalBallotOptions;
-  batches?: ExternalBallotBatchSummary[];
+  batches?: ExternalBallotBatchListItem[];
   children: ReactNode;
 }) => {
   api.options = options;
@@ -304,10 +311,18 @@ describe('PrintedBallotBatches', () => {
     ).toEqual([]);
   });
 
-  it('offers no second print of a batch and no count of returned ballots', () => {
+  it('shows how many sheets of each batch are counted', () => {
+    renderPaperBallots({ children: <PrintedBallotBatches /> });
+
+    const [single, printed] = screen.getAllByRole('listitem');
+
+    expect(within(single!).getByText('0 of 1 counted')).toBeTruthy();
+    expect(within(printed!).getByText('37 of 200 counted')).toBeTruthy();
+  });
+
+  it('offers no second print of a batch', () => {
     renderPaperBallots({ children: <PrintedBallotBatches /> });
 
     expect(screen.queryByText(/Print again/)).toBeNull();
-    expect(screen.queryByText(/counted/i)).toBeNull();
   });
 });
