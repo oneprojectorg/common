@@ -445,6 +445,11 @@ test.describe('Decision Manual Selection — full flow', () => {
       .getByRole('button', { name: 'View public results page' })
       .click();
     await expect(successDialog).not.toBeVisible({ timeout: 15_000 });
+    // The dialog closes before its `router.replace` lands; reloading in between
+    // keeps the param and reopens it over the results.
+    await expect(authenticatedPage).not.toHaveURL(/resultsLive=/, {
+      timeout: 15_000,
+    });
 
     // Append-only: post-advance hook writes the initial row (selectedCount=0);
     // submitManualSelection writes a second row (selectedCount=2) inline.
