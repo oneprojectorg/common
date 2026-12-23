@@ -1,10 +1,10 @@
 import { EXPORT_MAX_ROWS, type ProposalExportScope } from '@op/core/decisions';
 import { logger } from '@op/logging';
 
-import { listAllProposalIds } from '../listAllProposals';
 import { listProposals } from '../listProposals';
 import { EXPORT_PAGE_SIZE } from './constants';
 import type { ProposalForExport } from './generateProposalsCsv';
+import { getProposalExportScopeFilter } from './getProposalExportScopeFilter';
 
 export interface ProposalsForExport {
   /** Rows to write, in the query's own `createdAt desc` order. */
@@ -34,34 +34,26 @@ export const listProposalsForExport = async ({
   /** Auth-user id of the admin who requested the export. */
   userId: string;
 }): Promise<ProposalsForExport> => {
-  if (scope.type === 'phase') {
-    return readProposalPages({
-      processInstanceId,
-      phaseId: scope.phaseId,
-      userId,
-    });
-  }
-  if (scope.type === 'proposals') {
-    return readProposalPages({
-      processInstanceId,
-      proposalIds: scope.proposalIds,
-      userId,
-    });
-  }
-
-  // `listProposals` cannot list across phases, so read the ids with the
-  // "All proposals" filter, then load those rows.
-  const { proposalIds, total } = await listAllProposalIds({
+  const { total: scopeTotal, ...filter } = await getProposalExportScopeFilter({
     processInstanceId,
+    scope,
     limit: EXPORT_MAX_ROWS,
   });
-  const { proposals } = await readProposalPages({
+  const result = await readProposalPages({
     processInstanceId,
-    proposalIds,
+    ...filter,
     userId,
   });
 
-  return { proposals, total, truncated: total > proposalIds.length };
+  if (scopeTotal === undefined) {
+    return result;
+  }
+
+  return {
+    proposals: result.proposals,
+    total: scopeTotal,
+    truncated: scopeTotal > (filter.proposalIds?.length ?? 0),
+  };
 };
 
 /**

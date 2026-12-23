@@ -7,6 +7,7 @@ import {
 } from '@op/common/client';
 
 import { type FieldType, getFieldType } from './proposalFormSchema';
+import type { ProposalExportFormat } from './usePrintProposalsRun';
 
 export type ProposalExportFieldType = FieldType | ProposalExportFixedFieldType;
 
@@ -85,6 +86,16 @@ export function getExportedProposalFieldKeys({
     return field?.listed ? [key, ...(field.companions ?? [])] : [];
   });
   return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
+}
+
+export function isChoosingProposalExportFields({
+  format,
+  proposalFieldsChoice,
+}: {
+  format: ProposalExportFormat;
+  proposalFieldsChoice: ProposalExportFieldsChoice;
+}): boolean {
+  return format === 'csv' && proposalFieldsChoice === 'chosen';
 }
 
 function getTemplateFieldType({

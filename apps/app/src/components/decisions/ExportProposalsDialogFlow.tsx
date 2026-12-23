@@ -25,6 +25,7 @@ import {
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
+import type { ProposalExportFormat } from './usePrintProposalsRun';
 
 interface ExportProposalsDialogFlowProps {
   processInstanceId: string;
@@ -47,6 +48,9 @@ interface ExportProposalsDialogFlowProps {
   isChoosingFields: boolean;
   /** Translated names of the extras the file carries. Omit when the dialog offers none. */
   includedExtraLabels?: readonly string[];
+  format?: ProposalExportFormat;
+  onFormatChange?: (format: ProposalExportFormat) => void;
+  notice?: ReactNode;
   /** The options step's controls. They may suspend. */
   children: ReactNode;
 }
@@ -66,6 +70,9 @@ export const ExportProposalsDialogFlow = ({
   onChosenFieldKeysChange,
   isChoosingFields,
   includedExtraLabels,
+  format,
+  onFormatChange,
+  notice,
   children,
 }: ExportProposalsDialogFlowProps) => {
   const t = useTranslations();
@@ -106,6 +113,9 @@ export const ExportProposalsDialogFlow = ({
               proposalCount={proposalCount}
               proposalScope={proposalScope}
               onProposalScopeChoiceChange={steps.handleScopeChoiceChange}
+              format={format}
+              onFormatChange={onFormatChange}
+              notice={notice}
               primaryAction={primaryAction}
             >
               {children}
@@ -149,6 +159,7 @@ export const ExportProposalsDialogFlow = ({
               isChoosingFields={isChoosingFields}
               chosenFieldKeys={chosenFieldKeys}
               includedExtraLabels={includedExtraLabels}
+              notice={notice}
               onBack={steps.goBack}
               primaryAction={primaryAction}
             />

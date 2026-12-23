@@ -45,6 +45,7 @@ import {
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
+import type { ProposalExportFormat } from './usePrintProposalsRun';
 
 interface ExportProposalsDialogProps {
   open: boolean;
@@ -67,6 +68,9 @@ interface ExportProposalsOptionsStepProps {
   proposalCount?: number;
   proposalScope: ProposalExportScope;
   onProposalScopeChoiceChange: (choice: ProposalExportScopeChoice) => void;
+  format?: ProposalExportFormat;
+  onFormatChange?: (format: ProposalExportFormat) => void;
+  notice?: ReactNode;
   /** The footer's primary control: the run's action, or a step forward. */
   primaryAction: ReactNode;
   children: ReactNode;
@@ -117,6 +121,9 @@ export const ExportProposalsOptionsStep = ({
   proposalCount,
   proposalScope,
   onProposalScopeChoiceChange,
+  format,
+  onFormatChange,
+  notice,
   primaryAction,
   children,
 }: ExportProposalsOptionsStepProps) => {
@@ -141,8 +148,13 @@ export const ExportProposalsOptionsStep = ({
         onChoiceChange={onProposalScopeChoiceChange}
         disabled={isInProgress}
       />
-      <ExportFormatField disabled={isInProgress} />
+      <ExportFormatField
+        format={format}
+        onFormatChange={onFormatChange}
+        disabled={isInProgress}
+      />
       {children}
+      {notice}
       <ExportRunTruncationNotice run={run} />
       <DialogFooter className="border-t-0 bg-popover p-0">
         <DialogClose render={<Button variant="ghost" />}>
@@ -288,22 +300,44 @@ const ExportScopeField = ({
   );
 };
 
-/** The file format. One option until the export writes another. */
-const ExportFormatField = ({ disabled }: { disabled: boolean }) => {
+const ExportFormatField = ({
+  format = 'csv',
+  onFormatChange,
+  disabled,
+}: {
+  format?: ProposalExportFormat;
+  onFormatChange?: (format: ProposalExportFormat) => void;
+  disabled: boolean;
+}) => {
   const t = useTranslations();
   const id = useId();
   const triggerId = `${id}-format`;
   const hintId = `${id}-format-hint`;
-  const formatItems = [
+  const formatItems: { value: ProposalExportFormat; label: string }[] = [
     { value: 'csv', label: t('decisions.proposals.exportCsvFormatOption') },
   ];
+  if (onFormatChange) {
+    formatItems.push({
+      value: 'pdf',
+      label: t('decisions.proposals.exportPdfFormatOption'),
+    });
+  }
 
   return (
     <Field className="gap-1.5">
       <FieldLabel htmlFor={triggerId} className="text-sm">
         {t('decisions.proposals.exportFormatLabel')}
       </FieldLabel>
-      <Select items={formatItems} defaultValue="csv" disabled={disabled}>
+      <Select
+        items={formatItems}
+        value={format}
+        onValueChange={(next) => {
+          if (next === 'csv' || next === 'pdf') {
+            onFormatChange?.(next);
+          }
+        }}
+        disabled={disabled}
+      >
         <SelectTrigger
           id={triggerId}
           aria-describedby={hintId}
@@ -320,7 +354,9 @@ const ExportFormatField = ({ disabled }: { disabled: boolean }) => {
         </SelectContent>
       </Select>
       <FieldDescription id={hintId}>
-        {t('decisions.proposals.exportFormatHint')}
+        {format === 'pdf'
+          ? t('decisions.proposals.exportPdfFormatHint')
+          : t('decisions.proposals.exportFormatHint')}
       </FieldDescription>
     </Field>
   );

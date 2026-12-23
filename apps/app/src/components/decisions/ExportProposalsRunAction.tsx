@@ -88,7 +88,7 @@ const StartExportButton = ({
       </span>
       <Button
         // Not `loading` while running: the spinner would hide the progress label.
-        disabled={isRunning}
+        disabled={isRunning || !start}
         loading={run.isStarting}
         aria-busy={isRunning}
         onClick={() => start?.()}

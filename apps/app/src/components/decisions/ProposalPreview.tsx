@@ -345,7 +345,7 @@ function EngagementRow({
       : t('decisions.proposals.commentsHeading');
 
   return (
-    <div className="flex items-center gap-2 border-t border-b py-2 text-sm text-muted-foreground">
+    <div className="flex items-center gap-2 border-t border-b py-2 text-sm text-muted-foreground print:hidden">
       <EngagementToggle
         icon={LuHeart}
         count={likesCount}
