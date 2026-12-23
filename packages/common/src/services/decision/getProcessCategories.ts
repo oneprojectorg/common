@@ -5,7 +5,12 @@ import { logger } from '@op/logging';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { ConflictError, UnauthorizedError } from '../../utils';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
@@ -21,6 +26,7 @@ export const getProcessCategories = async ({
   processInstanceId: string;
   user: User | undefined;
 }): Promise<ProcessCategory[]> => {
+  let phaseLoadError: NotFoundError | ValidationError | undefined;
   try {
     // The DB load is viewer-independent, so cache it under `[id, 'categories:v2']`.
     // The access check stays outside the cache, so a hit can never bypass
@@ -35,7 +41,19 @@ export const getProcessCategories = async ({
         if (!instance) {
           return undefined;
         }
-        const phases = await getPhases({ instance });
+        let phases: Awaited<ReturnType<typeof getPhases>>;
+        try {
+          phases = await getPhases({ instance });
+        } catch (error) {
+          // A broken form link must show, after the access check like the conflict below.
+          if (
+            error instanceof NotFoundError ||
+            error instanceof ValidationError
+          ) {
+            return { instance, phaseLoadError: error };
+          }
+          throw error;
+        }
         // A deleted phase leaves its form row behind, so read only the forms a phase or proposal still uses.
         let phaseFormIds: string[];
         try {
@@ -81,7 +99,8 @@ export const getProcessCategories = async ({
       options: {
         // An app write cannot fix the broken links, and a fix by hand does not invalidate the cache.
         skipCacheWrite: (result) =>
-          result !== undefined && 'conflictMessage' in result,
+          result !== undefined &&
+          ('conflictMessage' in result || 'phaseLoadError' in result),
       },
     });
 
@@ -109,6 +128,10 @@ export const getProcessCategories = async ({
       }),
     ]);
 
+    if ('phaseLoadError' in loaded) {
+      phaseLoadError = loaded.phaseLoadError;
+      throw phaseLoadError;
+    }
     if ('conflictMessage' in loaded) {
       throw new ConflictError(loaded.conflictMessage);
     }
@@ -165,7 +188,11 @@ export const getProcessCategories = async ({
 
     return categories;
   } catch (error) {
-    if (error instanceof UnauthorizedError || error instanceof ConflictError) {
+    if (
+      error instanceof UnauthorizedError ||
+      error instanceof ConflictError ||
+      error === phaseLoadError
+    ) {
       throw error;
     }
     logger.error('Error getting process categories', { error });

@@ -4,10 +4,15 @@ import {
   type DecisionSchemaDefinition,
   type PhaseDefinition,
   type FormJsonSchema,
+  createDecisionInstance,
+  resolveInstanceCreator,
   simpleVoting,
 } from '@op/common';
 import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestReviewsDataManager,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { decisionProcesses, users } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -23,6 +28,7 @@ import {
   expectNothingNamed,
   expectRowsMatchPhases,
   loadInstanceData,
+  loadInstancePhases,
   loadPhaseRows,
 } from '../../../test/helpers/phaseTestUtils';
 import {
@@ -211,6 +217,61 @@ describe.concurrent('createInstanceFromTemplate', () => {
     expect(rows[0]?.name).toBe(firstName);
   });
 
+  it('stores none of the loaded form keys of a loaded phase passed to instance creation, and gives its rubric a new review form', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    const sourceId = setup.instance.instance.id;
+    const rubric: FormJsonSchema = {
+      type: 'object',
+      properties: { impact: { type: 'integer', title: 'Impact' } },
+    };
+    await reviewsData.setPhaseRubricForm(sourceId, 'initial', rubric);
+    const loaded = (await loadInstancePhases(sourceId)).map((phase) => ({
+      ...phase,
+      reviewFormSchema: rubric,
+    }));
+    expect(loaded[0]?.formSchemas).toHaveLength(1);
+
+    const profile = await createDecisionInstance({
+      ...(await resolveInstanceCreator(setup.user)),
+      processId: null,
+      name: `Loaded Phases ${task.id}`,
+      // @ts-expect-error A loaded phase is not stored phase data.
+      instanceData: { phases: loaded },
+    });
+    testData.trackProfileForCleanup(profile.id);
+    const instanceId = profile.processInstance?.id;
+    if (!instanceId) {
+      throw new Error('No instance was created');
+    }
+
+    const [{ instanceData }, rows] = await Promise.all([
+      loadInstanceData(instanceId),
+      loadPhaseRows(instanceId),
+    ]);
+    const stored = [...instanceData.phases, ...rows.map(({ data }) => data)];
+    expect(stored).toHaveLength(loaded.length * 2);
+    for (const phase of stored) {
+      expect(phase).not.toHaveProperty('formSchemas');
+      expect(phase).not.toHaveProperty('reviewFormSchema');
+    }
+
+    const sourceRubricId = loaded[0]?.formSchemas?.[0]?.formSchemaId;
+    const reviewLinks = rows.map(({ formSchemas }) => formSchemas);
+    expect(reviewLinks).toEqual(
+      rows.map(() => [
+        { type: 'review', formSchemaId: expect.any(String), schema: rubric },
+      ]),
+    );
+    expect(
+      reviewLinks.flat().map(({ formSchemaId }) => formSchemaId),
+    ).not.toContain(sourceRubricId);
+  });
+
   it("gives a phase's own template rubric a review form, and a phase without one none", async ({
     task,
     onTestFinished,
@@ -242,7 +303,7 @@ describe.concurrent('createInstanceFromTemplate', () => {
         phaseId: row.data.phaseId,
         reviewLinks: row.formSchemas.filter(({ type }) => type === 'review')
           .length,
-        rubric: row.data.reviewFormSchema,
+        rubric: row.formSchemas.find(({ type }) => type === 'review')?.schema,
       })),
     ).toEqual([
       { phaseId: 'submission', reviewLinks: 0, rubric: undefined },
@@ -298,16 +359,15 @@ describe.concurrent('createInstanceFromTemplate', () => {
     const reviewLinkIds = rows.map((row) =>
       row.formSchemas
         .filter(({ type }) => type === 'review')
-        .map(({ id }) => id),
+        .map(({ formSchemaId }) => formSchemaId),
     );
     expect(reviewLinkIds.map((ids) => ids.length)).toEqual([0, 1, 1, 0]);
     expect(reviewLinkIds[1]?.[0]).not.toBe(reviewLinkIds[2]?.[0]);
-    expect(rows.map((row) => row.data.reviewFormSchema)).toEqual([
-      undefined,
-      TEMPLATE_RUBRIC,
-      TEMPLATE_RUBRIC,
-      undefined,
-    ]);
+    expect(
+      rows.map(
+        (row) => row.formSchemas.find(({ type }) => type === 'review')?.schema,
+      ),
+    ).toEqual([undefined, TEMPLATE_RUBRIC, TEMPLATE_RUBRIC, undefined]);
     expect(
       await caller.decision.getPhaseFormSchemas({
         processInstanceId,

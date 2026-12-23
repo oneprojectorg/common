@@ -1,3 +1,6 @@
+import type { InstancePhaseData } from '@op/api/encoders';
+import { getPhaseFormSchema } from '@op/common/client';
+
 import { type FormJsonSchema, getCriterionOrder } from '../reviewFormSchema';
 
 /** The parts of a listed decision that say where its review forms are. */
@@ -7,11 +10,7 @@ export interface RubricSourceDecision {
     id: string;
     access?: { admin: boolean };
     instanceData: {
-      phases?: {
-        phaseId: string;
-        name?: string;
-        reviewFormSchema?: FormJsonSchema;
-      }[];
+      phases?: Pick<InstancePhaseData, 'phaseId' | 'name' | 'formSchemas'>[];
     };
   };
 }
@@ -40,16 +39,22 @@ export function getRubricSources({
     if (!access?.admin || id === currentProcessInstanceId) {
       return [];
     }
-    return (instanceData.phases ?? []).flatMap((phase) =>
-      phase.reviewFormSchema
+    const phases = instanceData.phases ?? [];
+    return phases.flatMap((phase) => {
+      const rubric = getPhaseFormSchema({
+        phases,
+        phaseId: phase.phaseId,
+        type: 'review',
+      });
+      return rubric
         ? toSource({
             key: `${id}:${phase.phaseId}`,
             processName: decision.name,
             phaseName: phase.name ?? phase.phaseId,
-            rubric: phase.reviewFormSchema,
+            rubric,
           })
-        : [],
-    );
+        : [];
+    });
   });
 }
 

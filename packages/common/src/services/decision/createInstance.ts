@@ -13,7 +13,7 @@ import {
 } from './createInstanceFromTemplate';
 import type { CreateInstanceInput } from './schemas/createInstance';
 import {
-  type DecisionInstanceData,
+  type NewDecisionInstanceData,
   createInstanceDataFromTemplate,
 } from './schemas/instanceData';
 
@@ -65,7 +65,9 @@ export const createInstance = async ({
 };
 
 // The composed phases leave out the develop steps, so the phase at the first develop step's index is the one it goes in front of.
-function composeInstanceData(draft: CreateInstanceInput): DecisionInstanceData {
+function composeInstanceData(
+  draft: CreateInstanceInput,
+): NewDecisionInstanceData {
   const template = composeInstanceTemplate(draft);
   const instanceData = createInstanceDataFromTemplate({ template });
   const developStepIndex = draft.phases.findIndex(

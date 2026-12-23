@@ -1,7 +1,8 @@
 import { TestDecisionsDataManager, emptyBlobPhases } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
-import { processPhases, profiles } from '@op/db/schema';
+import { processInstances, processPhases, profiles } from '@op/db/schema';
 import { logger } from '@op/logging';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -11,7 +12,9 @@ import {
   resolvePhasesForAll,
 } from './instancePhases';
 import { insertPhase } from './phaseHelpers';
+import { resolvePhaseProposalFormSchema } from './resolveProposalFormSchema';
 import { getInstancePhases } from './schemas/instanceData';
+import type { FormJsonSchema } from './types';
 
 const expectNoRowsMessage = (processInstanceIds: string[]) =>
   expect(logger.debug).toHaveBeenCalledWith(
@@ -172,6 +175,56 @@ describe('instancePhases', () => {
     expect(second?.instanceData).toBe(instances[1]?.instanceData);
     expect(logger.debug).toHaveBeenCalledTimes(1);
     expectNoRowsMessage([withoutRows]);
+  });
+
+  it('ignores the stored pointer of a blob phase and reads its proposal form from the instance template', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 2 });
+    const [healthy, withPointer] = setup.instances.map(
+      ({ instance }) => instance.id,
+    );
+    if (!healthy || !withPointer) {
+      throw new Error('Expected two instances');
+    }
+    await testData.removePhaseRows(withPointer);
+    const instanceFormSchema: FormJsonSchema = {
+      type: 'object',
+      properties: { title: { type: 'string', title: 'Instance' } },
+    };
+    await db
+      .update(processInstances)
+      .set({
+        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases,0,formSchemaId}', ${JSON.stringify(randomUUID())}::jsonb) || ${JSON.stringify({ proposalTemplate: instanceFormSchema })}::jsonb`,
+      })
+      .where(eq(processInstances.id, withPointer));
+    const instance = await loadInstance(withPointer);
+
+    const resolved = await resolvePhases({ instance });
+    const [first, second] = await resolvePhasesForAll({
+      instances: [await loadInstance(healthy), instance],
+    });
+
+    expect(resolved.phases[0]?.phaseId).toBe('initial');
+    expect(resolved.phases[0]).not.toHaveProperty('formSchemaId');
+    expect(resolved.phases[0]?.formSchemas ?? []).toEqual([]);
+    expect(first?.phases.map(({ phaseId }) => phaseId)).toEqual([
+      'initial',
+      'final',
+    ]);
+    expect(second?.phases).toEqual(resolved.phases);
+    await expect(
+      resolvePhaseProposalFormSchema({
+        instance: { ...resolved, processId: null },
+        phaseId: 'initial',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: null,
+      formSchemaName: null,
+      schema: instanceFormSchema,
+    });
   });
 
   it('attaches the rows as phases and never touches instanceData', async ({

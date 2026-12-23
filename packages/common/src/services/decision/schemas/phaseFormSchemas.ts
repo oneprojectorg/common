@@ -136,3 +136,17 @@ export const phaseFormSchemaInputSchema = z.discriminatedUnion('type', [
 ]);
 
 export type PhaseFormSchemaInput = z.infer<typeof phaseFormSchemaInputSchema>;
+
+const formSchemaLinkFields = { formSchemaId: formSchemaRowSchema.shape.id };
+
+/** A link of a phase to a form row, with the form the row holds. */
+export const phaseFormSchemaLinkSchema = z.discriminatedUnion('type', [
+  proposalFormEntrySchema
+    .pick({ type: true, schema: true })
+    .extend(formSchemaLinkFields),
+  reviewFormEntrySchema
+    .pick({ type: true, schema: true })
+    .extend(formSchemaLinkFields),
+]);
+
+export type PhaseFormSchemaLink = z.infer<typeof phaseFormSchemaLinkSchema>;

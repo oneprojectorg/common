@@ -99,7 +99,13 @@ describe.concurrent('resolveEffectiveProposalFormSchema', () => {
           { phaseId: 'review' },
           {
             phaseId: 'results',
-            formSchemas: [{ id: randomUUID(), type: 'proposal' }],
+            formSchemas: [
+              {
+                type: 'proposal',
+                formSchemaId: randomUUID(),
+                schema: template('Unread'),
+              },
+            ],
           },
         ],
         phaseId: 'review',
@@ -145,7 +151,13 @@ describe.concurrent('resolveEffectiveProposalFormSchema', () => {
           { phaseId: 'submission' },
           {
             phaseId: 'develop',
-            formSchemas: [{ id: form.id, type: 'proposal' }],
+            formSchemas: [
+              {
+                type: 'proposal',
+                formSchemaId: form.id,
+                schema: linkedTemplate,
+              },
+            ],
           },
           { phaseId: 'review' },
         ],
@@ -182,7 +194,13 @@ describe.concurrent('resolveEffectiveProposalFormSchema', () => {
         phases: [
           {
             phaseId: 'submission',
-            formSchemas: [{ id: form.id, type: 'proposal' }],
+            formSchemas: [
+              {
+                type: 'proposal',
+                formSchemaId: form.id,
+                schema: linkedTemplate,
+              },
+            ],
           },
           storedNearerPhase,
           { phaseId: 'review' },
@@ -198,8 +216,16 @@ describe.concurrent('resolveEffectiveProposalFormSchema', () => {
 
   it('throws a conflict when the phase it picks has two proposal forms', async () => {
     const twoProposalForms: PhaseInstanceData['formSchemas'] = [
-      { id: randomUUID(), type: 'proposal' },
-      { id: randomUUID(), type: 'proposal' },
+      {
+        type: 'proposal',
+        formSchemaId: randomUUID(),
+        schema: template('Unread'),
+      },
+      {
+        type: 'proposal',
+        formSchemaId: randomUUID(),
+        schema: template('Unread'),
+      },
     ];
 
     await expect(

@@ -5,11 +5,12 @@ import type { JSONContent } from '@tiptap/core';
 import type { JSONSchema7 } from 'json-schema';
 import { z } from 'zod';
 
-import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
+import type { SchemaMapping } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
 import type { FormJsonSchema } from '../types';
+import type { PhaseFormSchemaLink } from './phaseFormSchemas';
 import type { UiSchema } from './types';
 import type {
   DecisionSchemaDefinition,
@@ -56,20 +57,37 @@ type BlobPhase = PhaseInstanceData & {
 };
 
 /**
- * A blob phase has no row, so no link: its pointer becomes its `formSchemas`.
- * A rubric it stores is dropped, as only a review link gives one.
+ * A blob phase has no row, so no link: its stored pointer, rubric and form
+ * keys are dropped, as only links give a phase its forms.
  */
 export const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
   getInstancePhases(instanceData).map(
     ({
-      formSchemaId,
+      formSchemaId: _storedPointer,
       rubricTemplate: _storedRubric,
       ...phase
-    }: BlobPhase): PhaseInstanceData =>
-      formSchemaId
-        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
-        : phase,
+    }: BlobPhase): PhaseInstanceData => toStoredPhase(phase),
   );
+
+// The loader sets `formSchemas`; a new phase carries its rubric as `reviewFormSchema` until it is a form row.
+type UnstoredPhaseKey = 'formSchemas' | 'reviewFormSchema';
+
+/** A phase as phase data stores it: the keys that are never stored are absent. */
+export type StoredPhaseInstanceData = Omit<PhaseInstanceData, 'formSchemas'> & {
+  [Key in UnstoredPhaseKey]?: never;
+};
+
+/** The phase without the keys only the loader sets, nor a new phase's rubric, so it can be stored. */
+export const toStoredPhase = <
+  T extends {
+    formSchemas?: unknown;
+    reviewFormSchema?: unknown;
+  },
+>({
+  formSchemas: _formSchemas,
+  reviewFormSchema: _reviewFormSchema,
+  ...phase
+}: T): Omit<T, UnstoredPhaseKey> => phase;
 
 export type PhaseSettingsSchema = JSONSchema7 & { ui?: UiSchema };
 
@@ -93,8 +111,6 @@ export const assertSettingsMatchSchema = ({
   }
 };
 
-export type PhaseFormSchemaLink = { id: string; type: SchemaRef['type'] };
-
 export interface PhaseInstanceData {
   phaseId: string;
   name?: string;
@@ -108,14 +124,9 @@ export interface PhaseInstanceData {
   endDate?: string;
   settings?: Record<string, unknown>;
   /**
-   * The form of the phase's review link. The phase loader sets it; it is never
-   * stored in phase data. Resolve via `getPhaseFormSchema`.
-   */
-  reviewFormSchema?: FormJsonSchema;
-  /**
    * The forms new data can be created under in this phase, from the link
    * table. The phase loader sets it; it is never stored in phase data. Read
-   * it through `getPhaseFormSchemaId`.
+   * it through `getPhaseFormSchema` and `getPhaseFormSchemaId`.
    */
   formSchemas?: PhaseFormSchemaLink[];
   /**
@@ -183,6 +194,19 @@ export interface DecisionInstanceData {
   developPlaceholder?: DevelopPlaceholder;
 }
 
+/** A phase about to be created. Its `reviewFormSchema` becomes a review form row and is never stored. */
+export type NewPhaseInstanceData = Omit<
+  StoredPhaseInstanceData,
+  'reviewFormSchema'
+> & {
+  reviewFormSchema?: FormJsonSchema;
+};
+
+/** Instance data about to be created, with the rubrics of its new phases. */
+export type NewDecisionInstanceData = Omit<DecisionInstanceData, 'phases'> & {
+  phases: NewPhaseInstanceData[];
+};
+
 export interface PhaseOverride {
   phaseId: string;
   name?: string;
@@ -207,7 +231,7 @@ export interface PhaseOverride {
 export function createInstanceDataFromTemplate(input: {
   template: DecisionSchemaDefinition;
   phaseOverrides?: PhaseOverride[];
-}): DecisionInstanceData {
+}): NewDecisionInstanceData {
   const { template, phaseOverrides } = input;
 
   const firstPhase = template.phases[0];

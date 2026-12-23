@@ -175,6 +175,36 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
     }
   });
 
+  it('shows the review form of a phase as reviewFormSchema in instanceData', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const reviewsData = new TestReviewsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const rubric = {
+      type: 'object' as const,
+      properties: { impact: { type: 'integer' as const, title: 'Impact' } },
+    };
+    await reviewsData.setPhaseRubricForm(instanceId, 'initial', rubric);
+
+    const phases = await getAdminInstanceDataPhases({
+      userEmail: setup.userEmail,
+      instanceId,
+    });
+
+    expect(phases[0]).toMatchObject({
+      phaseId: 'initial',
+      reviewFormSchema: rubric,
+    });
+    expect(phases[1]).not.toHaveProperty('reviewFormSchema');
+    expectNoLoadedKeys(phases);
+  });
+
   it('reports a rubric only once a phase has a review form, not for one stored in the instance data', async ({
     task,
     onTestFinished,
@@ -221,3 +251,26 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
     ).rejects.toThrow();
   });
 });
+
+const getAdminInstanceDataPhases = async ({
+  userEmail,
+  instanceId,
+}: {
+  userEmail: string;
+  instanceId: string;
+}) => {
+  const { session } = await createIsolatedSession(userEmail);
+  const caller = createCallerFactory(platformAdminRouter)(
+    await createTestContextWithSession(session),
+  );
+  const detail = await caller.getDecisionInstance({ instanceId });
+  return z
+    .object({ phases: z.array(z.looseObject({ phaseId: z.string() })) })
+    .parse(detail.instanceData).phases;
+};
+
+const expectNoLoadedKeys = (phases: Record<string, unknown>[]) => {
+  for (const phase of phases) {
+    expect(phase).not.toHaveProperty('formSchemas');
+  }
+};

@@ -1,9 +1,11 @@
 import {
   NotFoundError,
   type PhaseInstanceData,
+  getPhaseFormSchema,
   getPhaseFormSchemaId,
   isDecisionPublic,
   resolvePhases,
+  toStoredPhase,
 } from '@op/common';
 import {
   adminDecisionInstanceDetailSchema,
@@ -166,7 +168,7 @@ export const getDecisionInstanceRouter = router({
           hideBudget: instanceData.config?.hideBudget ?? false,
           hasProposalTemplate: instanceData.proposalTemplate != null,
           hasRubric: resolved.phases.some(
-            (phase) => phase.reviewFormSchema !== undefined,
+            (phase) => getPhaseFormSchemaId({ phase, type: 'review' }) !== null,
           ),
           // Unset resolves to on (getPhaseReviewSettings); display must match.
           reviewsAllowRevisions:
@@ -217,13 +219,16 @@ export const getDecisionInstanceRouter = router({
 });
 
 // The admin screen shows instanceData as JSON; keep the phase shape it had before the form link table.
-const toAdminInstanceDataPhase = ({
-  formSchemas,
-  ...phase
-}: PhaseInstanceData) => {
-  const formSchemaId = getPhaseFormSchemaId({
-    phase: { formSchemas },
-    type: 'proposal',
+const toAdminInstanceDataPhase = (phase: PhaseInstanceData) => {
+  const formSchemaId = getPhaseFormSchemaId({ phase, type: 'proposal' });
+  const reviewFormSchema = getPhaseFormSchema({
+    phases: [phase],
+    phaseId: phase.phaseId,
+    type: 'review',
   });
-  return formSchemaId ? { ...phase, formSchemaId } : phase;
+  return {
+    ...toStoredPhase(phase),
+    ...(reviewFormSchema && { reviewFormSchema }),
+    ...(formSchemaId && { formSchemaId }),
+  };
 };
