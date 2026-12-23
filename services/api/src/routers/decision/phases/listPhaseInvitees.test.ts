@@ -233,7 +233,7 @@ describe.concurrent('listPhaseInvitees', () => {
     ).toEqual([...emails].sort());
   });
 
-  it('lists a person with two membership rows on the decision once', async ({
+  it('refuses a second membership row for a person, so the person is listed once', async ({
     task,
     onTestFinished,
   }) => {
@@ -246,19 +246,15 @@ describe.concurrent('listPhaseInvitees', () => {
     if (!membership) {
       throw new Error('The member has no membership row');
     }
-    const [second] = await db
-      .insert(profileUsers)
-      .values({
+    await expect(
+      db.insert(profileUsers).values({
         authUserId: membership.authUserId,
         profileId: decisionProfileId,
         email,
         name: membership.name,
-      })
-      .returning({ id: profileUsers.id });
-    onTestFinished(async () => {
-      if (second) {
-        await db.delete(profileUsers).where(eq(profileUsers.id, second.id));
-      }
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint_name: 'profile_users_profile_auth_user_uniq' },
     });
     const {
       items: [before],

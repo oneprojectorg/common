@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "profile_users_profile_auth_user_uniq" ON "profile_users" ("profile_id","auth_user_id");

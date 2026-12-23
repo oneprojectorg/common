@@ -753,57 +753,19 @@ describe.concurrent('profile.acceptInvite accepts at once', () => {
   }) => {
     const testData = new TestProfileUserDataManager(task.id, onTestFinished);
     const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await decisionData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
+    const {
+      decisionProfileId,
+      proposalProfileId,
+      inviteIds,
+      proposalResult,
+      decisionResult,
+      acceptProposalInvite,
+      acceptDecisionInvite,
+      readMemberships,
+    } = await acceptProposalAndDecisionInvitesAtOnce({
+      testData,
+      decisionData,
     });
-    const decisionProfileId = setup.instance.profileId;
-    const proposal = await decisionData.createProposal({
-      userEmail: setup.userEmail,
-      processInstanceId: setup.instance.instance.id,
-      proposalData: { title: 'Test Proposal' },
-    });
-    const invitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(invitee.email, decisionProfileId);
-    testData.trackProfileInvite(invitee.email, proposal.profileId);
-    const [decisionInvite, proposalInvite] = await db
-      .insert(profileInvites)
-      .values([
-        {
-          email: invitee.email,
-          profileId: decisionProfileId,
-          profileEntityType: EntityType.DECISION,
-          accessRoleId: ROLES.ADMIN.id,
-          invitedBy: setup.organization.profileId,
-        },
-        {
-          email: invitee.email,
-          profileId: proposal.profileId,
-          profileEntityType: EntityType.PROPOSAL,
-          accessRoleId: ROLES.MEMBER.id,
-          invitedBy: setup.organization.profileId,
-        },
-      ])
-      .returning();
-    if (!decisionInvite || !proposalInvite) {
-      throw new Error('Failed to create invites');
-    }
-
-    const caller = await createAuthenticatedCaller(invitee.email);
-    const acceptProposalInvite = () =>
-      caller.decision.acceptProposalInvite({ profileId: proposal.profileId });
-    const acceptDecisionInvite = () =>
-      caller.profile.acceptInvite({ inviteId: decisionInvite.id });
-    const readMemberships = (profileId: string) =>
-      db.query.profileUsers.findMany({
-        where: { profileId, authUserId: invitee.authUserId },
-        with: { roles: true },
-      });
-
-    const [proposalResult, decisionResult] = await Promise.allSettled([
-      acceptProposalInvite(),
-      acceptDecisionInvite(),
-    ]);
 
     const decisionMemberships = await readMemberships(decisionProfileId);
     expect(decisionMemberships).toHaveLength(1);
@@ -824,10 +786,118 @@ describe.concurrent('profile.acceptInvite accepts at once', () => {
     }
 
     expect(await readMemberships(decisionProfileId)).toHaveLength(1);
-    expect(await readMemberships(proposal.profileId)).toHaveLength(1);
+    expect(await readMemberships(proposalProfileId)).toHaveLength(1);
     const invites = await db.query.profileInvites.findMany({
-      where: { id: { in: [decisionInvite.id, proposalInvite.id] } },
+      where: { id: { in: inviteIds } },
     });
     expect(invites.map((invite) => invite.acceptedOn)).not.toContain(null);
   });
+
+  it(
+    'adds one decision membership in every race of a proposal accept and a decision accept',
+    { timeout: 120_000 },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+      const decisionData = new TestDecisionsDataManager(
+        task.id,
+        onTestFinished,
+      );
+
+      const decisionMembershipCounts: number[] = [];
+      for (let wave = 0; wave < RACE_WAVES; wave++) {
+        const races = await Promise.all(
+          Array.from({ length: RACES_PER_WAVE }, () =>
+            acceptProposalAndDecisionInvitesAtOnce({ testData, decisionData }),
+          ),
+        );
+        for (const race of races) {
+          const memberships = await race.readMemberships(
+            race.decisionProfileId,
+          );
+          decisionMembershipCounts.push(memberships.length);
+        }
+      }
+
+      expect(decisionMembershipCounts).toEqual(
+        Array.from({ length: RACE_WAVES * RACES_PER_WAVE }, () => 1),
+      );
+    },
+  );
 });
+
+// One race hits the failing order only some of the time. More races at once
+// share the worker's 4 connections and overlap less, so the test runs small
+// waves to keep each race likely to overlap.
+const RACE_WAVES = 8;
+const RACES_PER_WAVE = 5;
+
+const acceptProposalAndDecisionInvitesAtOnce = async ({
+  testData,
+  decisionData,
+}: {
+  testData: TestProfileUserDataManager;
+  decisionData: TestDecisionsDataManager;
+}) => {
+  const setup = await decisionData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const decisionProfileId = setup.instance.profileId;
+  const proposal = await decisionData.createProposal({
+    userEmail: setup.userEmail,
+    processInstanceId: setup.instance.instance.id,
+    proposalData: { title: 'Test Proposal' },
+  });
+  const invitee = await testData.createStandaloneUser();
+  testData.trackProfileInvite(invitee.email, decisionProfileId);
+  testData.trackProfileInvite(invitee.email, proposal.profileId);
+  const [decisionInvite, proposalInvite] = await db
+    .insert(profileInvites)
+    .values([
+      {
+        email: invitee.email,
+        profileId: decisionProfileId,
+        profileEntityType: EntityType.DECISION,
+        accessRoleId: ROLES.ADMIN.id,
+        invitedBy: setup.organization.profileId,
+      },
+      {
+        email: invitee.email,
+        profileId: proposal.profileId,
+        profileEntityType: EntityType.PROPOSAL,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: setup.organization.profileId,
+      },
+    ])
+    .returning();
+  if (!decisionInvite || !proposalInvite) {
+    throw new Error('Failed to create invites');
+  }
+
+  const caller = await createAuthenticatedCaller(invitee.email);
+  const acceptProposalInvite = () =>
+    caller.decision.acceptProposalInvite({ profileId: proposal.profileId });
+  const acceptDecisionInvite = () =>
+    caller.profile.acceptInvite({ inviteId: decisionInvite.id });
+  const readMemberships = (profileId: string) =>
+    db.query.profileUsers.findMany({
+      where: { profileId, authUserId: invitee.authUserId },
+      with: { roles: true },
+    });
+
+  const [proposalResult, decisionResult] = await Promise.allSettled([
+    acceptProposalInvite(),
+    acceptDecisionInvite(),
+  ]);
+
+  return {
+    decisionProfileId,
+    proposalProfileId: proposal.profileId,
+    inviteIds: [decisionInvite.id, proposalInvite.id],
+    proposalResult,
+    decisionResult,
+    acceptProposalInvite,
+    acceptDecisionInvite,
+    readMemberships,
+  };
+};
