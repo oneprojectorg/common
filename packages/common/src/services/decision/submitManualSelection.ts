@@ -1,3 +1,4 @@
+import { trackResultsPublished } from '@op/analytics';
 import { and, db, desc, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
@@ -7,6 +8,7 @@ import {
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
+import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
 import {
@@ -22,7 +24,7 @@ import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
 import { isLegacyInstanceData } from './isLegacyInstance';
 import { lockProcessInstance } from './lockProcessInstance';
-import { processResults } from './processResults';
+import { type ProcessResultsOutcome, processResults } from './processResults';
 import {
   RESULT_NOTIFICATION_MESSAGE_MAX_LENGTH,
   type ResultNotificationMessages,
@@ -132,13 +134,12 @@ export async function submitManualSelection({
   const now = new Date().toISOString();
   const byProfileId = dbUser.profileId;
   let previousPhaseId: string | null = null;
-  let processResultId: string | undefined;
   let transitionHistoryId: string | null = null;
   let reviewAssignmentInput:
     | Parameters<typeof runGenerateReviewAssignments>[0]
     | null = null;
 
-  await db.transaction(async (tx) => {
+  const resultsOutcome = await db.transaction(async (tx) => {
     // Lock the instance row so a concurrent advancePhase can't move the
     // phase out from under us, then re-verify state inside the lock.
     const lockedInstance = await lockProcessInstance({
@@ -328,8 +329,9 @@ export async function submitManualSelection({
 
     // On the final phase, fold results processing into this transaction so
     // the new result row is atomic with the attachment write.
+    let outcome: ProcessResultsOutcome | undefined;
     if (publishesResults) {
-      processResultId = await processResults({
+      outcome = await processResults({
         processInstanceId,
         tx,
         allocations: allocatedByProposalId,
@@ -343,6 +345,7 @@ export async function submitManualSelection({
 
     previousPhaseId = lockedPreviousPhaseId;
     transitionHistoryId = latestRow.id;
+    return outcome;
   });
 
   // Runs after commit so generateReviewAssignments sees the attached proposals
@@ -350,6 +353,19 @@ export async function submitManualSelection({
   // are logged, not thrown.
   if (reviewAssignmentInput) {
     await runGenerateReviewAssignments(reviewAssignmentInput);
+  }
+
+  const processResultId = resultsOutcome?.resultId;
+  if (resultsOutcome) {
+    waitUntil(
+      trackResultsPublished({
+        processId: processInstanceId,
+        publishedByUserId: user.id,
+        path: 'selection_confirmed',
+        winnerCount: resultsOutcome.selectedCount,
+        isRepublish: resultsOutcome.isRepublish,
+      }),
+    );
   }
 
   if (previousPhaseId) {
