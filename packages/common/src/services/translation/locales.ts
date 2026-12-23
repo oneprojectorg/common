@@ -8,6 +8,15 @@ export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 export const isSupportedLocale = (locale: string): locale is SupportedLocale =>
   SUPPORTED_LOCALES.some((supported) => supported === locale);
 
+/** The locales written right to left. A printed ballot mirrors its layout for them. */
+const RTL_LOCALES: ReadonlySet<SupportedLocale> = new Set<SupportedLocale>([
+  'ar',
+]);
+
+/** The text direction of a locale; an unknown locale reads left to right. */
+export const getLocaleDirection = (locale: string): 'ltr' | 'rtl' =>
+  isSupportedLocale(locale) && RTL_LOCALES.has(locale) ? 'rtl' : 'ltr';
+
 /**
  * Maps platform locale codes to DeepL target language codes.
  * DeepL requires regional variants for some languages (e.g. EN-US, PT-BR).

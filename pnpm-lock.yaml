@@ -210,6 +210,9 @@ settings:
 
 catalogs:
   default:
+    '@techstark/opencv-js':
+      specifier: 5.0.0-release.1
+      version: 5.0.0-release.1
     '@tiptap/core':
       specifier: ^3.30.5
       version: 3.35.0
@@ -285,6 +288,9 @@ catalogs:
     fast-check:
       specifier: ^4.11.0
       version: 4.11.0
+    mupdf:
+      specifier: 1.28.6
+      version: 1.28.6
     next:
       specifier: 16.4.6
       version: 16.4.6
@@ -490,12 +496,18 @@ importers:
       '@op/workflows':
         specifier: workspace:*
         version: link:../../services/workflows
+      '@techstark/opencv-js':
+        specifier: 'catalog:'
+        version: 5.0.0-release.1
       '@trpc/server':
         specifier: 11.29.11
         version: 11.29.11(@types/aws-lambda@8.10.161)(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@24.13.3)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.1(react@19.2.1))(react@19.2.1))(typescript@7.0.2)
       dotenv:
         specifier: ^16.4.7
         version: 16.4.7
+      mupdf:
+        specifier: 'catalog:'
+        version: 1.28.6
       next:
         specifier: 'catalog:'
         version: 16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@24.13.3)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
@@ -847,6 +859,52 @@ importers:
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.13.3)(vite@6.4.6(@types/node@24.13.3)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))(vitest@5.1.2)
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-istanbul@5.1.2)(happy-dom@21.0.4)(jsdom@27.1.0(supports-color@8.1.1))(vite@6.4.6(@types/node@24.13.3)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))
+
+  packages/ballot-reader:
+    dependencies:
+      '@op/types':
+        specifier: workspace:*
+        version: link:../types
+      '@techstark/opencv-js':
+        specifier: 'catalog:'
+        version: 5.0.0-release.1
+      jsqr:
+        specifier: ^1.4.0
+        version: 1.4.0
+    devDependencies:
+      '@op/typescript-config':
+        specifier: workspace:*
+        version: link:../../configs/typescript-config
+      '@op/vitest-config':
+        specifier: workspace:*
+        version: link:../../configs/vitest-config
+      '@types/node':
+        specifier: ^24.13.3
+        version: 24.13.3
+      '@types/pngjs':
+        specifier: ^6.0.5
+        version: 6.0.5
+      '@vitest/coverage-istanbul':
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.13.3)(vite@6.4.6(@types/node@24.13.3)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))(vitest@5.1.2)
+      esbuild:
+        specifier: 0.28.1
+        version: 0.28.1
+      playwright-core:
+        specifier: ^1.58.2
+        version: 1.58.2
+      pngjs:
+        specifier: ^7.0.0
+        version: 7.0.0
+      tsx:
+        specifier: ^4.19.3
+        version: 4.19.3
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1318,12 +1376,21 @@ importers:
       '@op/typescript-config':
         specifier: workspace:*
         version: link:../../configs/typescript-config
+      '@op/vitest-config':
+        specifier: workspace:*
+        version: link:../../configs/vitest-config
       '@types/node':
         specifier: ^24.13.3
         version: 24.13.3
+      '@vitest/coverage-istanbul':
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.13.3)(vite@6.4.6(@types/node@24.13.3)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))(vitest@5.1.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-istanbul@5.1.2)(happy-dom@21.0.4)(jsdom@27.1.0(supports-color@8.1.1))(vite@6.4.6(@types/node@24.13.3)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))
 
   services/api:
     dependencies:
@@ -1750,6 +1817,9 @@ importers:
       '@op/analytics':
         specifier: workspace:*
         version: link:../../packages/analytics
+      '@op/ballot-reader':
+        specifier: workspace:*
+        version: link:../../packages/ballot-reader
       '@op/common':
         specifier: workspace:*
         version: link:../../packages/common
@@ -1783,6 +1853,12 @@ importers:
       inngest-cli:
         specifier: ^1.53.0
         version: 1.53.0(supports-color@8.1.1)
+      mupdf:
+        specifier: 'catalog:'
+        version: 1.28.6
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@24.13.3)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -5489,6 +5565,9 @@ packages:
   '@tanstack/store@0.7.0':
     resolution: {integrity: sha512-CNIhdoUsmD2NolYuaIs8VfWM467RK6oIBAW4nPEKZhg1smZ+/CwtCdpURgp7nxSqOaV9oKkzdWD80+bC66F/Jg==}
 
+  '@techstark/opencv-js@5.0.0-release.1':
+    resolution: {integrity: sha512-PIm+eB0MFtieXoNC2GRao0dv/02sehG+Nv2nSW5D6pQm6J/4WqvDHm0RyoqOmGYQm67jdGiaOdIeTShCY3PIUg==}
+
   '@tediousjs/connection-string@0.5.0':
     resolution: {integrity: sha512-7qSgZbincDDDFyRweCIEvZULFAw5iz/DeunhvuxpL31nfntX3P4Yd4HkHBRg9H8CdqY1e5WFN1PZIz/REL9MVQ==}
 
@@ -5989,6 +6068,9 @@ packages:
 
   '@types/phoenix@1.6.6':
     resolution: {integrity: sha512-PIzZZlEppgrpoT2QgbnDU+MMzuR6BbCjllj0bM70lWoejMeNJAxCchxnv7J3XFkI8MpygtRpzXrIlmWUBclP5A==}
+
+  '@types/pngjs@6.0.5':
+    resolution: {integrity: sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==}
 
   '@types/react-dom@19.0.4':
     resolution: {integrity: sha512-4fSQ8vWFkg+TGhePfUzVmat3eC14TXYSsiiDSLI0dVLsrm9gZFABjPy/Qu6TKgl1tq1Bu1yDsuQgY3A3DOjCcg==}
@@ -7850,6 +7932,9 @@ packages:
     resolution: {integrity: sha512-MT/xP0CrubFRNLNKvxJ2BYfy53Zkm++5bX9dtuPbqAeQpTVe0MQTFhao8+Cp//EmJp244xt6Drw/GVEGCUj40g==}
     engines: {node: '>=12', npm: '>=6'}
 
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
+
   jwa@1.4.2:
     resolution: {integrity: sha512-eeH5JO+21J78qMvTIDdBXidBd6nG2kZjg5Ohz/1fpa28Z4CcsWUzJ1ZZyFq/3z3N17aZy+ZuBoHljASbL1WfOw==}
 
@@ -8331,6 +8416,9 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  mupdf@1.28.6:
+    resolution: {integrity: sha512-LsNqk3a9TNJGjJKWVOUK1YMlWJNxFh8bIf+SSxGI+A+WXDlkwc4R2PW/n1qINb4YpqZfOazjPdRqw95WpmCrfw==}
+
   murmurhash-js@1.0.0:
     resolution: {integrity: sha512-TvmkNhkv8yct0SVBSy+o8wYzXjE4Zz3PCesbfs8HiCXXdcTuocApFv11UWlNFWKYsP2okqrhb7JNlSm9InBhIw==}
 
@@ -8653,6 +8741,10 @@ packages:
     resolution: {integrity: sha512-vA30H8Nvkq/cPBnNw4Q8TWz1EJyqgpuinBcHET0YVJVFldr8JDNiU9LaWAE1KqSkRYazuaBhTpB5ZzShOezQ6A==}
     engines: {node: '>=18'}
     hasBin: true
+
+  pngjs@7.0.0:
+    resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
+    engines: {node: '>=14.19.0'}
 
   po-parser@2.1.1:
     resolution: {integrity: sha512-ECF4zHLbUItpUgE3OTtLKlPjeBN+fKEczj2zYjDfCGOzicNs0GK3Vg2IoAYwx7LH/XYw43fZQP6xnZ4TkNxSLQ==}
@@ -13343,6 +13435,8 @@ snapshots:
 
   '@tanstack/store@0.7.0': {}
 
+  '@techstark/opencv-js@5.0.0-release.1': {}
+
   '@tediousjs/connection-string@0.5.0': {}
 
   '@testing-library/dom@10.4.1':
@@ -13808,7 +13902,7 @@ snapshots:
 
   '@types/mssql@9.1.9(supports-color@8.1.1)':
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       tarn: 3.1.2
       tedious: 20.0.0(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -13844,11 +13938,15 @@ snapshots:
 
   '@types/pg@8.11.11':
     dependencies:
-      '@types/node': 22.13.14
+      '@types/node': 24.13.3
       pg-protocol: 1.10.0
       pg-types: 4.0.2
 
   '@types/phoenix@1.6.6': {}
+
+  '@types/pngjs@6.0.5':
+    dependencies:
+      '@types/node': 24.13.3
 
   '@types/react-dom@19.0.4(@types/react@19.0.10)':
     dependencies:
@@ -13860,7 +13958,7 @@ snapshots:
 
   '@types/readable-stream@4.0.24':
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
 
   '@types/resolve@1.20.6': {}
 
@@ -14709,7 +14807,7 @@ snapshots:
 
   deepl-node@1.24.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
-      '@types/node': 22.13.14
+      '@types/node': 24.13.3
       adm-zip: 0.5.16
       axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       form-data: 3.0.4
@@ -15562,7 +15660,7 @@ snapshots:
 
   jest-worker@27.5.1:
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
@@ -15671,6 +15769,8 @@ snapshots:
       lodash.once: 4.1.1
       ms: 2.1.3
       semver: 7.8.5
+
+  jsqr@1.4.0: {}
 
   jwa@1.4.2:
     dependencies:
@@ -16242,6 +16342,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  mupdf@1.28.6: {}
+
   murmurhash-js@1.0.0: {}
 
   n-gram@2.0.2: {}
@@ -16618,6 +16720,8 @@ snapshots:
       playwright-core: 1.58.2
     optionalDependencies:
       fsevents: 2.3.2
+
+  pngjs@7.0.0: {}
 
   po-parser@2.1.1: {}
 
@@ -17551,7 +17655,7 @@ snapshots:
       '@azure/identity': 4.13.2(supports-color@8.1.1)
       '@azure/keyvault-keys': 4.10.2(supports-color@8.1.1)
       '@js-joda/core': 6.1.0
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       bl: 6.1.6
       iconv-lite: 0.7.3
       js-md4: 0.3.2

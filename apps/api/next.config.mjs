@@ -26,7 +26,14 @@ dotenv.config({
 
 /** @type {import('next').NextConfig} */
 const config = {
-  serverExternalPackages: ['sharp', 'onnxruntime-node'],
+  serverExternalPackages: [
+    'sharp',
+    'onnxruntime-node',
+    // The ballot reader's WASM: MuPDF reads its .wasm from beside its own
+    // module, and OpenCV is a 10 MB script; neither belongs in the bundle.
+    'mupdf',
+    '@techstark/opencv-js',
+  ],
   turbopack: {
     resolveAlias: {
       // In e2e mode, swap external services for in-process mocks so the API

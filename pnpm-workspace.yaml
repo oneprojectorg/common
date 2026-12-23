@@ -72,6 +72,10 @@ catalog:
   turbo: ^2.9.1
   typescript: 7.0.2
   zustand: ^5.0.3
+  # The ballot reader's WASM libraries. apps/api lists them too, so its
+  # serverExternalPackages resolve them from the project; same version there.
+  '@techstark/opencv-js': 5.0.0-release.1
+  mupdf: 1.28.6
 overrides:
   '@opentelemetry/sdk-metrics': ^2.2.0
   '@supabase/ssr': 'catalog:'
