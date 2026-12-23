@@ -14,7 +14,7 @@ import { VotingProposalCard } from './VotingProposalCard';
 const voteStatus = vi.hoisted(() => ({
   current: {
     hasVoted: false,
-    votingConfiguration: { allowDecisions: true },
+    votingConfiguration: { allowDecisions: true, isReadOnly: false },
   },
 }));
 
@@ -113,7 +113,7 @@ afterEach(() => {
   cleanup();
   voteStatus.current = {
     hasVoted: false,
-    votingConfiguration: { allowDecisions: true },
+    votingConfiguration: { allowDecisions: true, isReadOnly: false },
   };
 });
 
@@ -185,6 +185,23 @@ describe('VotingBallotProvider', () => {
         .getByRole('button', { name: 'Garden' })
         .getAttribute('aria-pressed'),
     ).toBe('false');
+  });
+
+  it('offers no ballot when the server marks the voting read-only', () => {
+    voteStatus.current = {
+      ...voteStatus.current,
+      votingConfiguration: { allowDecisions: true, isReadOnly: true },
+    };
+    render(
+      <Ballot>
+        <Cards />
+      </Ballot>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Garden' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Submit my votes' }),
+    ).toBeNull();
   });
 
   it('offers no ballot to a voter who has voted', () => {
