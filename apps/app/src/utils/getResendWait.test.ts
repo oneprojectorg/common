@@ -69,7 +69,7 @@ describe('getResendWait', () => {
     it('ignores Twilio max-attempts, which has no wait to count down', () => {
       expect(
         getResendWait({
-          status: 500,
+          status: 422,
           code: 'sms_send_failed',
           message:
             'Error sending confirmation OTP to provider: Max send attempts reached (60203)',

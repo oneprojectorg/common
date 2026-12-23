@@ -1,8 +1,13 @@
 'use client';
 
+import type { PhoneCodeResult } from '@/hooks/phoneAuth/types';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { usePhoneLoginFlow } from '@/hooks/usePhoneLoginFlow';
-import { getResendWait } from '@/utils/getResendWait';
+import {
+  RESEND_COOLDOWN_SECONDS,
+  useResendCooldown,
+} from '@/hooks/useResendCooldown';
+import { getRefusedSendMessage, getResendWait } from '@/utils/getResendWait';
 import { trpc } from '@op/api/client';
 import { getSafeRedirectPath } from '@op/common/client';
 import { APP_NAME, OPURLConfig } from '@op/core';
@@ -156,6 +161,8 @@ export const LoginPanel = () => {
     enabled: false,
   });
 
+  const resendCooldown = useResendCooldown();
+
   const login = trpc.account.login.useQuery(
     {
       email,
@@ -170,20 +177,38 @@ export const LoginPanel = () => {
 
   const refusedSend = getResendWait(login.error);
   const loginError = refusedSend ? null : login.error;
-  const emailSendError = refusedSend
-    ? refusedSend.retryAfterSeconds
-      ? t('auth.resendTooSoonError')
-      : t('auth.codeSendLimitError')
-    : undefined;
+  const isWaitOver =
+    !!refusedSend?.retryAfterSeconds && resendCooldown.secondsLeft === 0;
+  const emailSendError = isWaitOver
+    ? undefined
+    : getRefusedSendMessage({ failure: login.error, t });
 
   const combinedError = (loginError?.message || error) ?? undefined;
 
   const emailIsValid = isValidEmail(email);
 
   const requestEmailCode = () => {
-    void login.refetch().then(({ data, isSuccess }) => {
+    void login.refetch().then(({ data, isSuccess, error: sendFailure }) => {
       if (isSuccess && data) {
         setLoginSuccess(true);
+        resendCooldown.start(RESEND_COOLDOWN_SECONDS.email);
+        return;
+      }
+      const wait = getResendWait(sendFailure)?.retryAfterSeconds;
+      if (wait) {
+        resendCooldown.start(wait);
+      }
+    });
+  };
+
+  const requestPhoneCode = (
+    send: () => Promise<PhoneCodeResult | undefined>,
+  ) => {
+    void send().then((result) => {
+      if (result?.ok) {
+        resendCooldown.start(RESEND_COOLDOWN_SECONDS.phone);
+      } else if (result?.retryAfterSeconds) {
+        resendCooldown.start(result.retryAfterSeconds);
       }
     });
   };
@@ -247,7 +272,7 @@ export const LoginPanel = () => {
 
   const resendCode = () => {
     if (isPhone) {
-      void phoneFlow.resend();
+      requestPhoneCode(phoneFlow.resend);
     } else {
       setToken(undefined);
       setTokenError(undefined);
@@ -256,6 +281,7 @@ export const LoginPanel = () => {
   };
 
   const backToContact = () => {
+    resendCooldown.reset();
     if (isPhone) {
       phoneFlow.changeNumber();
     } else {
@@ -266,6 +292,7 @@ export const LoginPanel = () => {
   };
 
   const switchChannel = (next: AuthChannel) => {
+    resendCooldown.reset();
     if (isPhone) {
       phoneFlow.changeNumber();
     } else {
@@ -379,7 +406,7 @@ export const LoginPanel = () => {
                 error: sendError,
                 onChange: setPhone,
                 onSubmit: () => {
-                  void phoneFlow.requestCode();
+                  requestPhoneCode(phoneFlow.requestCode);
                 },
               }}
             />
@@ -416,6 +443,7 @@ export const LoginPanel = () => {
                 }
                 isLoading={isLoading}
                 canSwitchChannel={smsLoginEnabled}
+                resendSecondsLeft={resendCooldown.secondsLeft}
                 onVerify={() => {
                   void verifyCode();
                 }}
@@ -432,7 +460,7 @@ export const LoginPanel = () => {
               }
               onSubmit={() => {
                 if (isPhone) {
-                  void phoneFlow.requestCode();
+                  requestPhoneCode(phoneFlow.requestCode);
                 } else {
                   requestEmailCode();
                 }
