@@ -50,7 +50,7 @@ import { isVoterEnrolled } from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
-interface PhaseConfig {
+export interface PhaseConfig {
   allowProposals: boolean;
   allowDecisions: boolean;
   maxVotesPerMember: number | undefined;
@@ -62,7 +62,7 @@ interface PhaseConfig {
 }
 
 /** Extract voting/proposal rules for the current phase. */
-function getCurrentPhaseConfig(processInstance: {
+export function getCurrentPhaseConfig(processInstance: {
   phases: readonly PhaseInstanceData[];
   currentStateId: string | null;
 }): PhaseConfig | undefined {
@@ -95,7 +95,7 @@ function getCurrentPhaseConfig(processInstance: {
   };
 }
 
-type VotingInstance = InstanceWithPhases<{
+export type VotingInstance = InstanceWithPhases<{
   instanceData: unknown;
   processId: string | null;
 }>;
@@ -196,7 +196,7 @@ async function getBallotPricing({
   };
 }
 
-async function getVotingInstance(processInstanceId: string) {
+export async function getVotingInstance(processInstanceId: string) {
   const processInstance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
     columns: {
@@ -217,13 +217,18 @@ async function getVotingInstance(processInstanceId: string) {
   return resolvePhases({ instance: processInstance });
 }
 
-// Runs both caps so the voter sees every problem at once.
-async function getValidatedBallot({
+/**
+ * Checks a ballot against the phase's rules with the validators every channel
+ * shares, and prices it. Returns the problems instead of throwing, so a caller
+ * can tell a selection problem from a budget one.
+ */
+export async function checkBallot({
   selectedProposalIds,
   phaseConfig,
   processInstance,
   eligibleProposals,
 }: {
+  /** In rank order when the phase is ranked. */
   selectedProposalIds: string[];
   phaseConfig: PhaseConfig;
   processInstance: VotingInstance & { id: string };
@@ -233,6 +238,8 @@ async function getValidatedBallot({
     formSchemaId: string | null;
   }>;
 }): Promise<{
+  selectionErrors: string[];
+  budgetErrors: string[];
   pricing: PricedBallot | undefined;
   selections: BallotSelections;
   totalCost: number;
@@ -252,22 +259,77 @@ async function getValidatedBallot({
 
   const budget = validateVoteBudget(selectedProposalIds, pricing);
 
-  const errors = [...selection.errors, ...budget.errors];
-
-  if (errors.length > 0) {
-    throw new ValidationError(`Invalid vote selection: ${errors.join(', ')}`);
-  }
-
   const selections = selectedProposalIds.map((proposalId, index) => ({
     proposalId,
     cost: pricing?.costs.get(proposalId) ?? null,
     ...(phaseConfig.ranked && { rank: index + 1 }),
   }));
 
-  return { pricing, selections, totalCost: budget.totalCost };
+  return {
+    selectionErrors: selection.errors,
+    budgetErrors: budget.errors,
+    pricing,
+    selections,
+    totalCost: budget.totalCost,
+  };
 }
 
-function buildVotingSchemaResult(phaseConfig: PhaseConfig) {
+// Runs both caps so the voter sees every problem at once.
+async function getValidatedBallot(
+  input: Parameters<typeof checkBallot>[0],
+): Promise<{
+  pricing: PricedBallot | undefined;
+  selections: BallotSelections;
+  totalCost: number;
+}> {
+  const { selectionErrors, budgetErrors, pricing, selections, totalCost } =
+    await checkBallot(input);
+  const errors = [...selectionErrors, ...budgetErrors];
+
+  if (errors.length > 0) {
+    throw new ValidationError(`Invalid vote selection: ${errors.join(', ')}`);
+  }
+
+  return { pricing, selections, totalCost };
+}
+
+/** The stored `vote_data` of a checked ballot, whichever channel cast it. */
+export function buildVoteData({
+  schemaVersion,
+  schemaType,
+  submissionMetadata,
+  signerId,
+  selectedProposalIds,
+  pricing,
+  selections,
+  totalCost,
+}: {
+  schemaVersion: string;
+  schemaType: string;
+  submissionMetadata: Omit<VoteData['submissionMetadata'], 'timestamp'>;
+  /** Who the signature binds the ballot to: the voter, or the scan it was read from. */
+  signerId: string;
+  selectedProposalIds: string[];
+} & Awaited<ReturnType<typeof getValidatedBallot>>): VoteData {
+  return {
+    schemaVersion,
+    schemaType,
+    submissionMetadata: {
+      timestamp: new Date().toISOString(),
+      ...submissionMetadata,
+    },
+    validationSignature: createVoteSignature(selectedProposalIds, signerId),
+    selections,
+    ...(pricing && {
+      voterBudget: pricing.voterBudget,
+      voterCostField: pricing.voterCostField,
+      costUnit: pricing.unit,
+      totalCost,
+    }),
+  };
+}
+
+export function buildVotingSchemaResult(phaseConfig: PhaseConfig) {
   const result = processDecisionProcessSchema({
     allowProposals: phaseConfig.allowProposals,
     allowDecisions: phaseConfig.allowDecisions,
@@ -474,25 +536,16 @@ export const submitVote = async ({
     });
 
     // Create vote submission record
-    const voteData: VoteData = {
+    const voteData = buildVoteData({
       schemaVersion: data.schemaVersion || '1.0.0',
       schemaType: schemaResult.schemaType,
-      submissionMetadata: {
-        timestamp: new Date().toISOString(),
-        userAgent: 'unknown',
-      },
-      validationSignature: createVoteSignature(
-        data.selectedProposalIds,
-        profileId,
-      ),
+      submissionMetadata: { userAgent: 'unknown' },
+      signerId: profileId,
+      selectedProposalIds: data.selectedProposalIds,
+      pricing,
       selections,
-      ...(pricing && {
-        voterBudget: pricing.voterBudget,
-        voterCostField: pricing.voterCostField,
-        costUnit: pricing.unit,
-        totalCost,
-      }),
-    };
+      totalCost,
+    });
 
     // Use transaction to create vote submission and join table entries
     const result = await db.transaction(async (tx) => {
