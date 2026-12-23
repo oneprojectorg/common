@@ -1,5 +1,6 @@
 'use client';
 
+import { isSearchQueryLongEnough } from '@/utils/isSearchQueryLongEnough';
 import { trpc } from '@op/api/client';
 import { useCursorPagination, useDebounce } from '@op/hooks';
 import { logger } from '@op/logging/client';
@@ -49,6 +50,7 @@ import {
   FilterBarStart,
 } from '@/components/decisions/FilterBar';
 
+import { PendingInvitesTable } from './PendingInvitesTable';
 import { UsersRowCells } from './UsersRow';
 
 /** Anonymous-account filter options for the users list */
@@ -90,6 +92,7 @@ export const UsersTable = () => {
   const utils = trpc.useUtils();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebounce(searchQuery, 200);
+  const trimmedQuery = debouncedQuery.trim();
   const [anonFilter, setAnonFilter] = useState<AnonFilter>('exclude');
   const includeAnonymous = anonFilter === 'include';
   const [isExporting, startExportTransition] = useTransition();
@@ -197,6 +200,9 @@ export const UsersTable = () => {
           includeAnonymous={includeAnonymous}
         />
       </Suspense>
+      {isSearchQueryLongEnough(trimmedQuery) ? (
+        <PendingInvitesTable searchQuery={trimmedQuery} />
+      ) : null}
     </div>
   );
 };
