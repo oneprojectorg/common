@@ -111,11 +111,12 @@ jobs:
         run: pnpm w:db migrate:test
 
       # No workspace depends on `apps/app` or `tests/e2e`, and no suite outside
-      # the app reads them or the docs, so a PR confined to those paths can only
-      # change the app's own results. Anything else runs every suite, as does the
-      # push to dev after the merge. Diffed against dev as well as the PR's base:
-      # GitHub starts no new run when a stacked PR is retargeted to dev, so this
-      # one has to stand for everything the head adds to it.
+      # the app reads them or the docs, except the `@op/api` proposal tests, which
+      # import the CreateDecisionProcessModal schemas. A PR confined to the other
+      # paths can only change the app's own results. Anything else runs every
+      # suite, as does the push to dev after the merge. Diffed against dev as well
+      # as the PR's base: GitHub starts no new run when a stacked PR is retargeted
+      # to dev, so this one has to stand for everything the head adds to it.
       - name: Check whether only the app can be affected
         if: github.event_name == 'pull_request_target'
         id: scope
@@ -125,7 +126,7 @@ jobs:
             from_dev=$(git diff --name-only --no-renames origin/dev...HEAD) &&
             [ -n "$from_base" ] && [ -n "$from_dev" ] &&
             ! printf '%s\n' "$from_base" "$from_dev" |
-              grep -qvE '^(apps/app/|tests/e2e/|docs/|[^/]+\.md$)'; then
+              grep -qvP '^(apps/app/(?!src/components/Profile/CreateDecisionProcessModal/schemas/)|tests/e2e/|docs/|[^/]+\.md$)'; then
             app_only=true
           fi
           echo "app-only=$app_only" | tee -a "$GITHUB_OUTPUT"
