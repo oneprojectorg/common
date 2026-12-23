@@ -119,16 +119,19 @@ async function getEligibleVoterProfileIds({
   });
 }
 
-// One row per voter: submissions are unique per instance and profile.
+// One row per voter: submissions are unique per instance and profile. An
+// imported paper ballot has no voter profile, so it is not a participant.
 async function getVoterProfileIds({
   processInstanceId,
 }: {
   processInstanceId: string;
 }): Promise<string[]> {
   const submissions = await db.query.decisionsVoteSubmissions.findMany({
-    where: { processInstanceId },
+    where: { processInstanceId, submittedByProfileId: { isNotNull: true } },
     columns: { submittedByProfileId: true },
   });
 
-  return submissions.map((submission) => submission.submittedByProfileId);
+  return submissions.flatMap(({ submittedByProfileId }) =>
+    submittedByProfileId ? [submittedByProfileId] : [],
+  );
 }

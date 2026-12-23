@@ -2,6 +2,7 @@ import { trackUserVoted } from '@op/analytics';
 import { db, sql } from '@op/db/client';
 import {
   type VoteData,
+  type VoteSource,
   decisionsVoteProposals,
   decisionsVoteSubmissions,
 } from '@op/db/schema';
@@ -365,9 +366,12 @@ const createVoteSignature = (proposalIds: string[], userId: string): string => {
 export const submitVote = async ({
   data,
   authUserId,
+  source = 'web',
 }: {
   data: SubmitVoteInput;
   authUserId: string;
+  /** The channel the voter cast the ballot on. */
+  source?: Extract<VoteSource, 'web' | 'sms'>;
 }): Promise<VoteSubmissionResult> => {
   if (!authUserId) {
     throw new UnauthorizedError('User must be authenticated');
@@ -503,6 +507,7 @@ export const submitVote = async ({
         .values({
           processInstanceId: data.processInstanceId,
           submittedByProfileId: profileId,
+          source,
           voteData,
           customData: data.customData,
           signature: voteData.validationSignature,
@@ -543,7 +548,7 @@ export const submitVote = async ({
     return {
       id: result.voteSubmission.id,
       processInstanceId: result.voteSubmission.processInstanceId,
-      submittedByProfileId: result.voteSubmission.submittedByProfileId,
+      submittedByProfileId: profileId,
       selectedProposalIds: result.selectedProposalIds,
       ranked: phaseConfig.ranked,
       createdAt: new Date(result.voteSubmission.createdAt!),
@@ -645,21 +650,23 @@ export const getVotingStatus = async ({
 
     return {
       hasVoted: !!voteSubmission,
-      voteSubmission: voteSubmission
-        ? {
-            id: voteSubmission.id,
-            processInstanceId: voteSubmission.processInstanceId,
-            submittedByProfileId: voteSubmission.submittedByProfileId,
-            selectedProposalIds,
-            ranked: voteSubmission.voteProposals.some(
-              ({ rank }) => rank != null,
-            ),
-            createdAt: new Date(voteSubmission.createdAt!),
-            signature: voteSubmission.signature,
-            schemaVersion: voteSubmission.voteData.schemaVersion,
-            schemaType: voteSubmission.voteData.schemaType,
-          }
-        : null,
+      // Found by `profileId`, so the row is this voter's.
+      voteSubmission:
+        voteSubmission && profileId
+          ? {
+              id: voteSubmission.id,
+              processInstanceId: voteSubmission.processInstanceId,
+              submittedByProfileId: profileId,
+              selectedProposalIds,
+              ranked: voteSubmission.voteProposals.some(
+                ({ rank }) => rank != null,
+              ),
+              createdAt: new Date(voteSubmission.createdAt!),
+              signature: voteSubmission.signature,
+              schemaVersion: voteSubmission.voteData.schemaVersion,
+              schemaType: voteSubmission.voteData.schemaType,
+            }
+          : null,
       selectedProposals,
       votingConfiguration: {
         allowDecisions: votingConfig.allowDecisions,

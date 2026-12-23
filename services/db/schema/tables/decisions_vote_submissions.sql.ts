@@ -1,12 +1,30 @@
 import type { AmountUnit } from '@op/types/amountUnit';
-import type { InferModel } from 'drizzle-orm';
+import { type InferModel, sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm/_relations';
-import { index, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  type AnyPgColumn,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
-import { autoId, serviceRolePolicies, timestamps } from '../../helpers';
+import {
+  autoId,
+  serviceRolePolicies,
+  sqlInList,
+  timestamps,
+} from '../../helpers';
+import { decisionExternalBallotScans } from './decisionExternalBallotScans.sql';
 import { decisionsVoteProposals } from './decisions_vote_proposals.sql';
 import { processInstances } from './processInstances.sql';
 import { profiles } from './profiles.sql';
+
+export const VOTE_SOURCES = ['web', 'sms', 'paper'] as const;
+export type VoteSource = (typeof VOTE_SOURCES)[number];
 
 export interface VoteData extends Record<string, unknown> {
   schemaVersion: string;
@@ -14,6 +32,9 @@ export interface VoteData extends Record<string, unknown> {
   submissionMetadata: {
     timestamp: string;
     userAgent?: string;
+    channel?: VoteSource;
+    /** The sheet number of a counted paper ballot. */
+    ballotNumber?: number;
     [key: string]: unknown;
   };
   validationSignature: string;
@@ -43,12 +64,31 @@ export const decisionsVoteSubmissions = pgTable(
         onDelete: 'cascade',
       }),
 
-    submittedByProfileId: uuid('submitted_by_profile_id')
-      .notNull()
-      .references(() => profiles.id, {
+    /** The voter. Null for a ballot imported from outside Common. */
+    submittedByProfileId: uuid('submitted_by_profile_id').references(
+      () => profiles.id,
+      {
         onUpdate: 'cascade',
         onDelete: 'cascade',
+      },
+    ),
+
+    /** The scan an imported ballot was counted from. */
+    externalBallotScanId: uuid('external_ballot_scan_id')
+      .unique()
+      // Restrict: a counted vote must not silently lose the scan it came from.
+      .references((): AnyPgColumn => decisionExternalBallotScans.id, {
+        onUpdate: 'cascade',
+        onDelete: 'restrict',
       }),
+
+    /** Who entered the vote when it was not the voter, e.g. the admin who counted a paper ballot. */
+    castByProfileId: uuid('cast_by_profile_id').references(() => profiles.id, {
+      onUpdate: 'cascade',
+      onDelete: 'set null',
+    }),
+
+    source: text().$type<VoteSource>().notNull().default('web'),
 
     voteData: jsonb('vote_data').$type<VoteData>().notNull(),
 
@@ -68,8 +108,18 @@ export const decisionsVoteSubmissions = pgTable(
     index('vote_submissions_instance_id_idx')
       .on(table.processInstanceId, table.id)
       .concurrently(),
-    // Ensure one vote submission per person per process instance
-    unique().on(table.processInstanceId, table.submittedByProfileId),
+    // One vote submission per voter per process instance
+    uniqueIndex('decisions_vote_submissions_instance_voter_uniq')
+      .on(table.processInstanceId, table.submittedByProfileId)
+      .where(sql`submitted_by_profile_id IS NOT NULL`),
+    check(
+      'decisions_vote_submissions_voter_or_scan_chk',
+      sql`(${table.submittedByProfileId} IS NOT NULL) <> (${table.externalBallotScanId} IS NOT NULL)`,
+    ),
+    check(
+      'decisions_vote_submissions_source_chk',
+      sql`${table.source} IN (${sqlInList(VOTE_SOURCES)})`,
+    ),
   ],
 );
 

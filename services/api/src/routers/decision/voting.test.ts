@@ -28,7 +28,7 @@ import {
   stateTransitionHistory,
   taxonomyTerms,
 } from '@op/db/schema';
-import { db, desc, eq, inArray } from '@op/db/test';
+import { db, desc, eq, inArray, sql } from '@op/db/test';
 import type { AmountUnit } from '@op/types/amountUnit';
 import { describe, expect, it } from 'vitest';
 
@@ -401,6 +401,75 @@ async function attachToVotingPhase(instanceId: string, proposalIds: string[]) {
 
   return transition;
 }
+
+describe.concurrent('submitVote source', () => {
+  it('records a web ballot with its voter, source web and no scan', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.submitVote({
+      processInstanceId: instance.instance.id,
+      selectedProposalIds: [proposals[0]!.id],
+    });
+
+    const row = await db.query.decisionsVoteSubmissions.findFirst({
+      where: { id: result.id },
+    });
+    expect(row).toMatchObject({
+      submittedByProfileId: result.submittedByProfileId,
+      source: 'web',
+      externalBallotScanId: null,
+      castByProfileId: null,
+    });
+  });
+
+  it('given a vote row, planted with raw SQL because no service writes one, when it has both a voter and a scan or neither, then the check constraint refuses it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    const instanceId = instance.instance.id;
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const vote = await caller.decision.submitVote({
+      processInstanceId: instanceId,
+      selectedProposalIds: [proposals[0]!.id],
+    });
+
+    // The decision's delete cascades to the import and its scan.
+    const scans = await db.execute<{ id: string }>(sql`
+      with created_import as (
+        insert into decision_external_ballot_imports (process_instance_id, file_count)
+        values (${instanceId}, 1)
+        returning id
+      )
+      insert into decision_external_ballot_scans (import_id, process_instance_id, storage_path, status)
+      select id, ${instanceId}, ${`${task.id}/scan.png`}, 'ready' from created_import
+      returning id
+    `);
+    const scanId = scans[0]!.id;
+
+    await expect(
+      db.execute(
+        sql`update decisions_vote_submissions set external_ballot_scan_id = ${scanId} where id = ${vote.id}`,
+      ),
+    ).rejects.toMatchObject({ cause: { code: '23514' } });
+    await expect(
+      db.execute(
+        sql`insert into decisions_vote_submissions (process_instance_id, vote_data) values (${instanceId}, '{}'::jsonb)`,
+      ),
+    ).rejects.toMatchObject({ cause: { code: '23514' } });
+  });
+});
 
 describe.concurrent('submitVote ballot scope', () => {
   it('rejects a vote for a proposal that did not advance to the voting phase', async ({

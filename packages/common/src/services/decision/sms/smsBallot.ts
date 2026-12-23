@@ -580,6 +580,7 @@ export async function submitSmsBallot({
         authUserId,
       },
       authUserId,
+      source: 'sms',
     });
     return { status: 'submitted', voteSubmissionId: result.id };
   } catch (error) {

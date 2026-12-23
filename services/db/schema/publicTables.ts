@@ -245,6 +245,24 @@ export type { DecisionChatSession } from './tables/decisionChatSessions.sql';
 export { decisionVoterEnrolments } from './tables/decisionVoterEnrolments.sql';
 export type { DecisionVoterEnrolment } from './tables/decisionVoterEnrolments.sql';
 export { decisionExternalBallotBatches } from './tables/decisionExternalBallotBatches.sql';
+export { decisionExternalBallotImports } from './tables/decisionExternalBallotImports.sql';
+export type {
+  ExternalBallotImport,
+  NewExternalBallotImport,
+} from './tables/decisionExternalBallotImports.sql';
+export {
+  EXTERNAL_BALLOT_ASIDE_REASONS,
+  EXTERNAL_BALLOT_SCAN_STATUSES,
+  decisionExternalBallotScans,
+} from './tables/decisionExternalBallotScans.sql';
+export type {
+  ExternalBallotAsideReason,
+  ExternalBallotReading,
+  ExternalBallotReview,
+  ExternalBallotScan,
+  ExternalBallotScanStatus,
+  NewExternalBallotScan,
+} from './tables/decisionExternalBallotScans.sql';
 export type {
   ExternalBallotBatch,
   ExternalBallotBatchSnapshot,
@@ -255,12 +273,14 @@ export { decisionsVoteDraftProposals } from './tables/decisions_vote_draft_propo
 export type { DecisionsVoteDraftProposal } from './tables/decisions_vote_draft_proposals.sql';
 
 export {
+  VOTE_SOURCES,
   decisionsVoteSubmissions,
   decisionsVoteSubmissionsRelations,
 } from './tables/decisions_vote_submissions.sql';
 export type {
   DecisionVoteSubmission,
   VoteData,
+  VoteSource,
 } from './tables/decisions_vote_submissions.sql';
 
 export {
