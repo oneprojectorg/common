@@ -28,13 +28,14 @@ import { LuArrowRight, LuExternalLink } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
-import { ButtonLink } from '@/components/ButtonLink';
+import { ExternalLinkButton } from '@/components/ButtonLink/ExternalLinkButton';
 import { DialogCloseButton } from '@/components/DialogCloseButton';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
 import { WIZARD_PAST_INTRO_PATH } from '../CreateProcessWizard/entry';
 import { IntroBackdrop } from '../CreateProcessWizard/steps/IntroStep';
 import { saveWizardOrigin } from '../CreateProcessWizard/wizardProgress';
+import { PROCESS_DEMO_URL } from '../FirstProcess/links';
 import { STAGES } from './illustrations';
 
 interface ProcessAnnouncementDialogProps {
@@ -55,8 +56,6 @@ const SLIDE_COUNT = STAGES.length + 2;
 const STEP_COUNT = SLIDE_COUNT - 1;
 
 const EDGE_SWIPE_THRESHOLD_PX = 40;
-
-const PROCESS_DEMO_URL = 'https://www.youtube.com/watch?v=ORqXkFwQ4lY';
 
 /** Slides stay mounted to cross-fade, so only the one on screen may name the dialog. */
 const IsShown = createContext(true);
@@ -531,27 +530,6 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         {t('supportAction')}
       </ExternalLinkButton>
     </div>
-  );
-}
-
-function ExternalLinkButton({
-  href,
-  children,
-  ...props
-}: Pick<
-  ComponentProps<typeof Button>,
-  'variant' | 'size' | 'className' | 'onClick'
-> & {
-  href: string;
-  children: ReactNode;
-}) {
-  const t = useTranslations();
-
-  return (
-    <ButtonLink {...props} href={href} target="_blank" rel="noreferrer">
-      {children}
-      <span className="sr-only"> {t('shell.newTabHint')}</span>
-    </ButtonLink>
   );
 }
 

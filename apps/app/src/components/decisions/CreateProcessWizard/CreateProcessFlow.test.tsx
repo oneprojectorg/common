@@ -89,6 +89,22 @@ describe('CreateProcessFlow', () => {
 
   afterEach(cleanup);
 
+  it('opens past the type question when a link picked the type', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <CreateProcessFlow linkedType="pb" />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'What do people submit first?',
+      }),
+    ).not.toBeNull();
+  });
+
   it('does not create a process while the name is empty', async () => {
     const input = await renderFlow();
 
