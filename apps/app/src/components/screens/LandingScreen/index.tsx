@@ -11,6 +11,7 @@ import { NewlyJoinedModal } from '@/components/NewlyJoinedModal';
 import { PendingDecisionInvites } from '@/components/PendingDecisionInvites';
 import { PendingRelationships } from '@/components/PendingRelationships';
 import { RevisionRequestNotifications } from '@/components/RevisionRequestNotifications';
+import { FirstProcessHero } from '@/components/decisions/FirstProcess/FirstProcessHero';
 import { ListPageLayout } from '@/components/layout/ListPageLayout';
 
 import { ActiveProcesses } from './ActiveProcesses';
@@ -26,6 +27,7 @@ export const LandingScreen = () => {
       <Suspense fallback={null}>
         <UserContent />
       </Suspense>
+      <FirstProcessHero />
       <ActiveProcesses />
       <NewlyJoinedModal />
     </HomeColumn>
