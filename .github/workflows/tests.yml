@@ -110,9 +110,28 @@ jobs:
       - name: Wait for Supabase to be ready and run migrations
         run: pnpm w:db migrate:test
 
+      # A PR runs only the packages its diff can reach, so a change to the app
+      # alone skips the database suites. A dev push runs every package, since
+      # it saves the score of every file that PRs compare against. Turbo maps
+      # no package to the Node version, the root manifests or the Supabase
+      # config, so a PR that changes one, or whose base git cannot read, runs
+      # every package too. This spells out `pnpm test:coverage` because the
+      # script comes from the PR's own package.json.
       - name: Run tests with coverage
         id: tests
-        run: pnpm test:coverage
+        env:
+          TURBO_SCM_BASE: ${{ env.BASE_REF }}
+          TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          affected=
+          if [ "$GITHUB_EVENT_NAME" = pull_request_target ] &&
+            git diff --quiet "$BASE_REF...HEAD" -- .nvmrc package.json pnpm-workspace.yaml supabase; then
+            affected=--affected
+          fi
+          status=0
+          pnpm exec turbo test:coverage --continue $affected || status=$?
+          node ./scripts/merge-coverage.mjs || true
+          exit $status
 
       - name: Record every file's CRAP score for PRs to diff against
         if: github.event_name == 'push'
