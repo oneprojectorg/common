@@ -1,5 +1,12 @@
 import { db } from '@op/db/client';
-import { activities, posts, proposals } from '@op/db/schema';
+import {
+  EntityType,
+  activities,
+  posts,
+  postsToProfiles,
+  profiles,
+  proposals,
+} from '@op/db/schema';
 import {
   type Column,
   type SQL,
@@ -7,6 +14,7 @@ import {
   eq,
   exists,
   isNull,
+  notExists,
   sql,
 } from 'drizzle-orm';
 
@@ -14,8 +22,37 @@ import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 
 type VisibilityRule = (id: Column) => SQL;
 
+const liveProposal = (profileId: Column): SQL =>
+  exists(
+    db
+      .select({ id: proposals.id })
+      .from(proposals)
+      .where(
+        and(
+          eq(proposals.profileId, profileId),
+          isNull(proposals.deletedAt),
+          isNull(proposals.moderationDetachedAt),
+        ),
+      ),
+  );
+
+const notInRemovedProposalThread: VisibilityRule = (id) =>
+  notExists(
+    db
+      .select({ profileId: postsToProfiles.profileId })
+      .from(postsToProfiles)
+      .innerJoin(profiles, eq(profiles.id, postsToProfiles.profileId))
+      .where(
+        and(
+          eq(postsToProfiles.postId, id),
+          eq(profiles.type, EntityType.PROPOSAL),
+          sql`not ${liveProposal(profiles.id)}`,
+        ),
+      ),
+  );
+
 const visiblePost: VisibilityRule = (id) =>
-  sql`(${exists(db.select({ id: posts.id }).from(posts).where(eq(posts.id, id)))} and ${noActiveModerationFlag('post', id)})`;
+  sql`(${exists(db.select({ id: posts.id }).from(posts).where(eq(posts.id, id)))} and ${noActiveModerationFlag('post', id)} and ${notInRemovedProposalThread(id)})`;
 
 const objectRules: Record<string, VisibilityRule> = {
   post: visiblePost,
