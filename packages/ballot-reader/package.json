@@ -1,0 +1,37 @@
+{
+  "name": "@op/ballot-reader",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "fixtures": "tsx scripts/generateFixtures.ts",
+    "format:check": "oxfmt --check",
+    "templates": "tsx scripts/generateMicrTemplates.ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@op/types": "workspace:*",
+    "@techstark/opencv-js": "5.0.0-release.1",
+    "jsqr": "^1.4.0"
+  },
+  "devDependencies": {
+    "@op/typescript-config": "workspace:*",
+    "@op/vitest-config": "workspace:*",
+    "@types/node": "^24.13.3",
+    "@types/pngjs": "^6.0.5",
+    "@vitest/coverage-istanbul": "catalog:",
+    "esbuild": "0.28.1",
+    "playwright-core": "^1.58.2",
+    "pngjs": "^7.0.0",
+    "tsx": "catalog:",
+    "typescript": "7.0.2",
+    "vitest": "catalog:"
+  }
+}
