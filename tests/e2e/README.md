@@ -128,4 +128,4 @@ test('authenticated test', async ({ authenticatedPage }) => {
 - `baseURL`: `http://localhost:4100`
 - `timeout`: 60s per test
 - `retries`: 2 in CI, 0 locally
-- `workers`: 2 in CI, 4 locally
+- `workers`: 3 in CI, 4 locally
