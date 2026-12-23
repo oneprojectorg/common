@@ -54,6 +54,7 @@ export function ProcessAdminFrame({
   return (
     <SidebarProvider
       defaultOpen={false}
+      data-scroll-gutter="background"
       style={SIDEBAR_NAV_STYLE}
       inert={isBusy}
       aria-busy={isBusy || undefined}
