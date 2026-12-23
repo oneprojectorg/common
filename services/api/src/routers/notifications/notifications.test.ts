@@ -25,6 +25,7 @@ import {
   posts,
 } from '@op/db/schema';
 import { Events } from '@op/events';
+import { realtime } from '@op/realtime/server';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +37,7 @@ import {
   expectPassesAccessTierGate,
 } from '../../test/helpers/gating';
 import {
+  createChannelRecordingCaller,
   createIsolatedSession,
   createTestContextWithSession,
 } from '../../test/supabase-utils';
@@ -429,6 +431,87 @@ describe('getNotificationChannelsForSource', () => {
   });
 });
 
+describe('bell refresh on deletion', () => {
+  it('keeps the parent author’s bell out of the reply author’s delete response', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { setup, member, replyId } = await seedReplyNotification(
+      task,
+      onTestFinished,
+    );
+    const [parentAuthorBell] = getNotificationChannels({
+      authUserIds: [setup.user.id],
+    });
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      member.email,
+    );
+    const publishMany = vi.spyOn(realtime, 'publishMany');
+    onTestFinished(() => {
+      publishMany.mockRestore();
+    });
+
+    await caller.organization.deletePost({ id: replyId });
+
+    expect(mutationChannels).not.toContain(parentAuthorBell);
+    expect(publishMany).toHaveBeenCalledWith(
+      expect.arrayContaining([parentAuthorBell]),
+      { mutationId: 'test-request-id' },
+    );
+  });
+
+  it('keeps other recipients’ bells out of the proposal author’s delete response', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { setup, proposal, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+      [STAMPS[0]],
+    );
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const otherRecipient = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const [seeded] = await db
+      .select({ activityId: notifications.activityId })
+      .from(notifications)
+      .where(eq(notifications.id, notificationIds[0]!));
+    await fanOutNotifications({
+      activityId: seeded!.activityId,
+      authUserIds: [otherRecipient.authUserId],
+      category: 'proposalsAndComments',
+    });
+    const [otherRecipientBell] = getNotificationChannels({
+      authUserIds: [otherRecipient.authUserId],
+    });
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      setup.userEmail,
+    );
+    const publishMany = vi.spyOn(realtime, 'publishMany');
+    onTestFinished(() => {
+      publishMany.mockRestore();
+    });
+
+    await caller.decision.deleteProposal({ proposalId: proposal.id });
+
+    expect(mutationChannels).not.toContain(otherRecipientBell);
+    expect(publishMany).toHaveBeenCalledWith(
+      expect.arrayContaining([otherRecipientBell]),
+      { mutationId: 'test-request-id' },
+    );
+  });
+});
+
 async function seedReplyNotification(
   task: { id: string },
   onFinished: (fn: () => void | Promise<void>) => void,
@@ -493,7 +576,13 @@ async function seedReplyNotification(
     category: 'proposalsAndComments',
   });
 
-  return { setup, proposal, parentPostId: parent.id };
+  return {
+    setup,
+    proposal,
+    member,
+    replyId: reply.id,
+    parentPostId: parent.id,
+  };
 }
 
 describe('notifications for replies', () => {
