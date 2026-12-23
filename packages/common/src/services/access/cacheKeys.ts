@@ -56,14 +56,30 @@ export const orgUserCacheKey = ({
 
 /**
  * Cache key for the durable `profileUser` cache. Shared by the write site and
- * every invalidator so the key shape can't drift — the resolved id set (own ∪
- * public) is part of the identity, so a stale `[profileId, user.id]` key would
- * miss and serve removed/demoted members their old roles until TTL.
+ * every invalidator so the key shape can't drift. Each entry holds the grants
+ * of one principal: the caller's own, or the public sentinel's. A caller's
+ * entry never holds the public grant, so dropping the sentinel's entry
+ * revokes public access for every caller.
  */
-export const profileUserCacheKey = ({
+export const mergedProfileUserCacheKey = ({
   user,
   profileId,
 }: {
   user?: AccessUser;
   profileId: string;
 }): [string, string] => [profileId, resolveAccessUserIds(user).join(':')];
+
+export const profilePublicAccessCacheKey = (profileId: string): [string] => [
+  profileId,
+];
+
+export const profileUserCacheKey = ({
+  user,
+  profileId,
+}: {
+  user?: AccessUser;
+  profileId: string;
+}): [string, string] => [
+  profileId,
+  resolveAccountUserId(user) ?? GLOBAL_USER_PUBLIC,
+];
