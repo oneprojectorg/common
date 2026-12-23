@@ -121,28 +121,40 @@ const AllDecisionsTabs = () => {
   const t = useTranslations('decisions');
   const [tab, setTab] = useQueryState('tab');
 
-  const [[{ items: drafts }, { items: active }, { items: completed }]] =
-    trpc.useSuspenseQueries((q) => [
-      q.decision.listDecisionProfiles({
-        limit: 1,
-        status: [ProcessStatus.DRAFT],
-      }),
-      q.decision.listDecisionProfiles({
-        limit: 1,
-        status: [ProcessStatus.PUBLISHED],
-      }),
-      q.decision.listDecisionProfiles({
-        limit: 1,
-        status: [ProcessStatus.COMPLETED],
-      }),
-    ]);
+  const [
+    [
+      { items: drafts },
+      { items: active },
+      { items: completed },
+      firstProcessPrompt,
+    ],
+  ] = trpc.useSuspenseQueries((q) => [
+    q.decision.listDecisionProfiles({
+      limit: 1,
+      status: [ProcessStatus.DRAFT],
+    }),
+    q.decision.listDecisionProfiles({
+      limit: 1,
+      status: [ProcessStatus.PUBLISHED],
+    }),
+    q.decision.listDecisionProfiles({
+      limit: 1,
+      status: [ProcessStatus.COMPLETED],
+    }),
+    q.decision.getFirstProcessPrompt(),
+  ]);
 
+  const hasDrafts = drafts.length > 0;
+  const showsFirstProcess = !hasDrafts && firstProcessPrompt.isEligible;
+  const hasDraftsTab = hasDrafts || showsFirstProcess;
   const defaultTab =
-    active.length === 0 && completed.length === 0 ? 'drafts' : 'active';
+    hasDraftsTab && active.length === 0 && completed.length === 0
+      ? 'drafts'
+      : 'active';
   const selectedTab = match(tab, {
     active: 'active',
     completed: 'completed',
-    drafts: 'drafts',
+    drafts: () => (hasDraftsTab ? 'drafts' : defaultTab),
     _: defaultTab,
   });
 
@@ -160,7 +172,9 @@ const AllDecisionsTabs = () => {
           <TabsTrigger value="completed">
             {t('review.statusCompleted')}
           </TabsTrigger>
-          <TabsTrigger value="drafts">{t('draftsFilter')}</TabsTrigger>
+          {hasDraftsTab && (
+            <TabsTrigger value="drafts">{t('draftsFilter')}</TabsTrigger>
+          )}
         </TabsList>
       </div>
       <TabsContent value="active">
@@ -189,15 +203,17 @@ const AllDecisionsTabs = () => {
           />
         </Suspense>
       </TabsContent>
-      <TabsContent value="drafts" className="pt-2">
-        {drafts.length === 0 ? (
-          <FirstProcessCard />
-        ) : (
-          <Suspense fallback={<DecisionsListSkeleton />}>
-            <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
-          </Suspense>
-        )}
-      </TabsContent>
+      {hasDraftsTab && (
+        <TabsContent value="drafts" className="pt-2">
+          {showsFirstProcess ? (
+            <FirstProcessCard />
+          ) : (
+            <Suspense fallback={<DecisionsListSkeleton />}>
+              <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
+            </Suspense>
+          )}
+        </TabsContent>
+      )}
     </Tabs>
   );
 };
