@@ -468,6 +468,8 @@ export {
   type ExternalBallotBlocker,
 } from './services/decision/externalBallotBatches/schemas';
 export { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './services/decision/externalBallotBatches/constants';
+export * from './services/decision/externalBallotImports/schemas';
+export * from './services/decision/externalBallotImports/constants';
 
 // Translation constants (no server dependencies)
 import { SUPPORTED_LOCALES } from './services/translation/locales';

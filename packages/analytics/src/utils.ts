@@ -765,3 +765,94 @@ export async function trackOrganizationSetupComplete({
     source,
   });
 }
+
+/**
+ * Track an admin adding photos or scans of paper ballots to a decision.
+ * `source` is where the files came from, as the client reports it.
+ */
+export async function trackPaperBallotImportCreated({
+  userId,
+  processInstanceId,
+  importId,
+  fileCount,
+  source,
+}: {
+  userId: string;
+  processInstanceId: string;
+  importId: string;
+  fileCount: number;
+  source: 'camera' | 'library';
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'paper_ballot_import_created',
+    getDecisionCommonProperties({
+      decisionInstanceId: processInstanceId,
+      additionalProps: {
+        import_id: importId,
+        file_count: fileCount,
+        source,
+      },
+    }),
+  );
+}
+
+/** Track an admin counting paper ballots; `reviewedCount` of them were corrected first. */
+export async function trackPaperBallotScanCounted({
+  userId,
+  processInstanceId,
+  scanCount,
+  reviewedCount,
+}: {
+  userId: string;
+  processInstanceId: string;
+  scanCount: number;
+  reviewedCount: number;
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'paper_ballot_scan_counted',
+    getDecisionCommonProperties({
+      decisionInstanceId: processInstanceId,
+      additionalProps: {
+        scan_count: scanCount,
+        reviewed_count: reviewedCount,
+      },
+    }),
+  );
+}
+
+/** Track an admin setting a paper ballot aside, with the reason code they chose. */
+export async function trackPaperBallotScanSetAside({
+  userId,
+  processInstanceId,
+  reason,
+}: {
+  userId: string;
+  processInstanceId: string;
+  reason: string;
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'paper_ballot_scan_set_aside',
+    getDecisionCommonProperties({
+      decisionInstanceId: processInstanceId,
+      additionalProps: { reason },
+    }),
+  );
+}
+
+/** Track an admin correcting what was read from a paper ballot. */
+export async function trackPaperBallotScanReviewed({
+  userId,
+  processInstanceId,
+}: {
+  userId: string;
+  processInstanceId: string;
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'paper_ballot_scan_reviewed',
+    getDecisionCommonProperties({ decisionInstanceId: processInstanceId }),
+  );
+}
