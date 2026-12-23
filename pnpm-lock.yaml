@@ -210,6 +210,9 @@ settings:
 
 catalogs:
   default:
+    '@techstark/opencv-js':
+      specifier: 5.0.0-release.1
+      version: 5.0.0-release.1
     '@tiptap/core':
       specifier: ^3.30.5
       version: 3.35.0
@@ -285,6 +288,9 @@ catalogs:
     fast-check:
       specifier: ^4.11.0
       version: 4.11.0
+    mupdf:
+      specifier: 1.28.6
+      version: 1.28.6
     next:
       specifier: 16.4.6
       version: 16.4.6
@@ -490,12 +496,18 @@ importers:
       '@op/workflows':
         specifier: workspace:*
         version: link:../../services/workflows
+      '@techstark/opencv-js':
+        specifier: 'catalog:'
+        version: 5.0.0-release.1
       '@trpc/server':
         specifier: 11.29.11
         version: 11.29.11(@types/aws-lambda@8.10.161)(@types/ws@8.18.2)(next@16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@24.13.3)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.1(react@19.2.1))(react@19.2.1))(typescript@7.0.2)
       dotenv:
         specifier: ^16.4.7
         version: 16.4.7
+      mupdf:
+        specifier: 'catalog:'
+        version: 1.28.6
       next:
         specifier: 'catalog:'
         version: 16.4.6(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@24.13.3)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
@@ -860,7 +872,7 @@ importers:
         specifier: workspace:*
         version: link:../types
       '@techstark/opencv-js':
-        specifier: 5.0.0-release.1
+        specifier: 'catalog:'
         version: 5.0.0-release.1
       jsqr:
         specifier: ^1.4.0
@@ -1805,6 +1817,9 @@ importers:
       '@op/analytics':
         specifier: workspace:*
         version: link:../../packages/analytics
+      '@op/ballot-reader':
+        specifier: workspace:*
+        version: link:../../packages/ballot-reader
       '@op/common':
         specifier: workspace:*
         version: link:../../packages/common
@@ -1838,6 +1853,12 @@ importers:
       inngest-cli:
         specifier: ^1.53.0
         version: 1.53.0(supports-color@8.1.1)
+      mupdf:
+        specifier: 'catalog:'
+        version: 1.28.6
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@24.13.3)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -8395,6 +8416,9 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  mupdf@1.28.6:
+    resolution: {integrity: sha512-LsNqk3a9TNJGjJKWVOUK1YMlWJNxFh8bIf+SSxGI+A+WXDlkwc4R2PW/n1qINb4YpqZfOazjPdRqw95WpmCrfw==}
+
   murmurhash-js@1.0.0:
     resolution: {integrity: sha512-TvmkNhkv8yct0SVBSy+o8wYzXjE4Zz3PCesbfs8HiCXXdcTuocApFv11UWlNFWKYsP2okqrhb7JNlSm9InBhIw==}
 
@@ -13878,7 +13902,7 @@ snapshots:
 
   '@types/mssql@9.1.9(supports-color@8.1.1)':
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       tarn: 3.1.2
       tedious: 20.0.0(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -13934,7 +13958,7 @@ snapshots:
 
   '@types/readable-stream@4.0.24':
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
 
   '@types/resolve@1.20.6': {}
 
@@ -15636,7 +15660,7 @@ snapshots:
 
   jest-worker@27.5.1:
     dependencies:
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
@@ -16317,6 +16341,8 @@ snapshots:
       tedious: 18.6.2(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  mupdf@1.28.6: {}
 
   murmurhash-js@1.0.0: {}
 
@@ -17629,7 +17655,7 @@ snapshots:
       '@azure/identity': 4.13.2(supports-color@8.1.1)
       '@azure/keyvault-keys': 4.10.2(supports-color@8.1.1)
       '@js-joda/core': 6.1.0
-      '@types/node': 24.13.3
+      '@types/node': 26.5.0
       bl: 6.1.6
       iconv-lite: 0.7.3
       js-md4: 0.3.2

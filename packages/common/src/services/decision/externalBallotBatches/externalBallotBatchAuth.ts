@@ -37,7 +37,13 @@ export async function assertExternalBallotBatchAccess({
   return {
     instance,
     profileId,
-    /** Absolute link to the decision's page; an external ballot can carry it. */
-    decisionUrl: `${OPURLConfig('APP').ENV_URL}/decisions/${profile.slug}`,
+    decisionUrl: getExternalBallotDecisionUrl(profile.slug),
   };
 }
+
+/**
+ * Absolute link to the decision's page: the QR code of every sheet printed
+ * for it holds this, and the reader matches a scan's QR code against it.
+ */
+export const getExternalBallotDecisionUrl = (decisionSlug: string) =>
+  `${OPURLConfig('APP').ENV_URL}/decisions/${decisionSlug}`;

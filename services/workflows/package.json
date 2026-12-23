@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@op/analytics": "workspace:*",
+    "@op/ballot-reader": "workspace:*",
     "@op/common": "workspace:*",
     "@op/core": "workspace:*",
     "@op/db": "workspace:*",
@@ -28,6 +29,8 @@
     "drizzle-orm": "catalog:",
     "inngest": "3.54.0",
     "inngest-cli": "^1.53.0",
+    "mupdf": "catalog:",
+    "sharp": "0.35.5",
     "zod": "catalog:"
   },
   "devDependencies": {

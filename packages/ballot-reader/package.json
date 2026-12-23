@@ -5,7 +5,9 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./test/fixtureSpecs.ts",
+    "./fixtures/*": "./test/fixtures/*"
   },
   "types": "./src/index.ts",
   "scripts": {
@@ -18,7 +20,7 @@
   },
   "dependencies": {
     "@op/types": "workspace:*",
-    "@techstark/opencv-js": "5.0.0-release.1",
+    "@techstark/opencv-js": "catalog:",
     "jsqr": "^1.4.0"
   },
   "devDependencies": {
