@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PROPOSAL_FORM,
+  createDefaultProposalForm,
   type DecisionInstanceData,
   simpleVoting,
 } from '@op/common';
@@ -551,7 +551,7 @@ describe.concurrent('duplicateInstance', () => {
       const copyForm = await db.query.formSchemas.findFirst({
         where: { id: row?.formSchemas[0]?.id },
       });
-      expect(copyForm?.schema).toEqual(DEFAULT_PROPOSAL_FORM);
+      expect(copyForm?.schema).toEqual(createDefaultProposalForm());
     });
 
     it('gives no row to a decision made from a template, nor to its copy', async ({
