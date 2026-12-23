@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "Új szavazólapok nyomtatása",
     "batchSummary": "{language}, nyomtatva: {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}",
+    "batchCountedCount": "{count} lapból {counted} megszámolva",
     "phaseSettingLabel": "Papír szavazólapok",
     "phaseSettingHint": "Az adminisztrátorok ebben a szakaszban papír szavazólapokat nyomtathatnak.",
     "addPaperBallotsAction": "Papír szavazólapok hozzáadása",

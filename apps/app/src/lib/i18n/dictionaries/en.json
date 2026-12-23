@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "Print new ballots",
     "batchSummary": "{language}, printed {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, printed {date}",
+    "batchCountedCount": "{counted} of {count} counted",
     "phaseSettingLabel": "Paper ballots",
     "phaseSettingHint": "Admins can print paper ballots during this phase.",
     "addPaperBallotsAction": "Add paper ballots",

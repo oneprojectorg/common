@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "Daabac warqado cusub",
     "batchSummary": "{language}, la daabacay {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}",
+    "batchCountedCount": "{counted} ka mid ah {count} ayaa la tiriyey",
     "phaseSettingLabel": "Warqadaha codbixinta",
     "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta marxaladdaan.",
     "addPaperBallotsAction": "Ku dar warqado codbixin",

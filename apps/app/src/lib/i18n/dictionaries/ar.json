@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "طباعة بطاقات اقتراع جديدة",
     "batchSummary": "{language}، طُبعت في {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>، {language}، طُبعت في {date}",
+    "batchCountedCount": "احتُسبت {counted} من {count}",
     "phaseSettingLabel": "بطاقات الاقتراع الورقية",
     "phaseSettingHint": "يمكن للمشرفين طباعة بطاقات الاقتراع الورقية خلال هذه المرحلة.",
     "addPaperBallotsAction": "إضافة بطاقات اقتراع ورقية",

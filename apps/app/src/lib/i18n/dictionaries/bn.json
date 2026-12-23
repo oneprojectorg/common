@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "নতুন ব্যালট প্রিন্ট করুন",
     "batchSummary": "{language}, {date} তারিখে প্রিন্ট করা",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, {date} তারিখে প্রিন্ট করা",
+    "batchCountedCount": "{count}টির মধ্যে {counted}টি গণনা হয়েছে",
     "phaseSettingLabel": "কাগজের ব্যালট",
     "phaseSettingHint": "অ্যাডমিনরা এই পর্যায়ে কাগজের ব্যালট প্রিন্ট করতে পারেন।",
     "addPaperBallotsAction": "কাগজের ব্যালট যোগ করুন",

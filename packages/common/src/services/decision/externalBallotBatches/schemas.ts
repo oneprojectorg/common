@@ -83,6 +83,14 @@ export type ExternalBallotBatchSummary = z.infer<
   typeof externalBallotBatchSummarySchema
 >;
 
+/** A batch in the decision's list, with how many of its sheets are counted. */
+export const externalBallotBatchListItemSchema =
+  externalBallotBatchSummarySchema.extend({ countedCount: z.int() });
+
+export type ExternalBallotBatchListItem = z.infer<
+  typeof externalBallotBatchListItemSchema
+>;
+
 export const createdExternalBallotBatchSchema = z.object({
   batch: externalBallotBatchSummarySchema,
   snapshot: externalBallotBatchSnapshotSchema,

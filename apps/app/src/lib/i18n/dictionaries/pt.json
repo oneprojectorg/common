@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "Imprimir novas cédulas",
     "batchSummary": "{language}, impressas em {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impressas em {date}",
+    "batchCountedCount": "{counted} de {count} contadas",
     "phaseSettingLabel": "Cédulas em papel",
     "phaseSettingHint": "Os administradores podem imprimir cédulas em papel durante esta fase.",
     "addPaperBallotsAction": "Adicionar cédulas de papel",

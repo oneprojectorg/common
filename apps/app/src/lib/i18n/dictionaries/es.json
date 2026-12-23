@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "Imprimir boletas nuevas",
     "batchSummary": "{language}, impresas el {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impresas el {date}",
+    "batchCountedCount": "{counted} de {count} contadas",
     "phaseSettingLabel": "Boletas en papel",
     "phaseSettingHint": "Los administradores pueden imprimir boletas en papel durante esta fase.",
     "addPaperBallotsAction": "Agregar boletas en papel",

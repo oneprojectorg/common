@@ -30,6 +30,8 @@ export const listSelectionCandidatesRouter = router({
       ctx.registerQueryChannels([
         Channels.decisionInstance(input.processInstanceId),
         Channels.decisionProposals(input.processInstanceId),
+        // Vote counts: a counted paper ballot is a vote.
+        Channels.decisionExternalBallotScans(input.processInstanceId),
       ]);
 
       return listSelectionCandidates({

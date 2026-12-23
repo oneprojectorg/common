@@ -1,4 +1,5 @@
 import {
+  externalBallotBatchListItemSchema,
   externalBallotBatchSummarySchema,
   externalBallotOptionsSchema,
   createdExternalBallotBatchSchema,
@@ -19,6 +20,13 @@ export const externalBallotBatchSummaryEncoder =
 
 export type ExternalBallotBatchSummary = z.infer<
   typeof externalBallotBatchSummaryEncoder
+>;
+
+export const externalBallotBatchListItemEncoder =
+  externalBallotBatchListItemSchema;
+
+export type ExternalBallotBatchListItem = z.infer<
+  typeof externalBallotBatchListItemEncoder
 >;
 
 export const externalBallotOptionsEncoder = externalBallotOptionsSchema;

@@ -2778,6 +2778,7 @@
     "printNewBallotsAction": "Imprimer de nouveaux bulletins",
     "batchSummary": "{language}, imprimés le {date}",
     "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, imprimés le {date}",
+    "batchCountedCount": "{counted} sur {count} comptés",
     "phaseSettingLabel": "Bulletins papier",
     "phaseSettingHint": "Les administrateurs peuvent imprimer des bulletins papier pendant cette phase.",
     "addPaperBallotsAction": "Ajouter des bulletins papier",
