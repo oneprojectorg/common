@@ -1,29 +1,44 @@
 import { EXPORT_MAX_ROWS, proposalExportScopeSchema } from '@op/core/decisions';
 import { db, eq } from '@op/db/client';
-import { processInstances } from '@op/db/schema';
+import { ProposalReviewState, processInstances } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../utils';
-import { type Paginated, paginationInput } from '../../utils/pagination';
+import { paginationInput } from '../../utils/pagination';
 import { assertProfileAccess } from '../assert';
 import { getProposalExportScopeFilter } from './exports/getProposalExportScopeFilter';
 import { generateProposalHtml } from './generateProposalHtml';
+import {
+  type ReviewFormPhase,
+  getReviewFormPhases,
+} from './getReviewFormPhases';
+import { getSourcesByDevelopedProposal } from './getSourcesByDevelopedProposal';
 import { listProposals } from './listProposals';
 import { parseProposalData } from './proposalDataSchema';
 import {
-  type Proposal,
   type ProposalAttachment,
   proposalAttachmentSchema,
 } from './schemas/proposal';
+import type {
+  ProposalWithSources,
+  ProposalWithSourcesList,
+} from './schemas/proposalWithSources';
+import { proposalReviewSchema } from './schemas/reviews';
 
 export const listProposalsWithContentInputSchema = z
   .object({
     processInstanceId: z.uuid(),
     scope: proposalExportScopeSchema,
+    includeSources: z.boolean().optional(),
+    includeReviews: z.boolean().optional(),
   })
   .extend(paginationInput('lg').shape);
+
+type ListedProposal = Awaited<
+  ReturnType<typeof listProposals>
+>['items'][number];
 
 export type ListProposalsWithContentInput = z.infer<
   typeof listProposalsWithContentInputSchema
@@ -35,9 +50,13 @@ export const listProposalsWithContent = async ({
 }: {
   input: ListProposalsWithContentInput;
   user: User;
-}): Promise<Paginated<Proposal>> => {
+}): Promise<ProposalWithSourcesList> => {
   const [instance] = await db
-    .select({ profileId: processInstances.profileId })
+    .select({
+      id: processInstances.id,
+      profileId: processInstances.profileId,
+      instanceData: processInstances.instanceData,
+    })
     .from(processInstances)
     .where(eq(processInstances.id, input.processInstanceId))
     .limit(1);
@@ -72,7 +91,74 @@ export const listProposalsWithContent = async ({
     user,
   });
 
-  const proposalWithUnloadedDocument = page.items.find(
+  assertDocumentsLoaded(page.items);
+
+  const pageProposalIds = page.items.map((proposal) => proposal.id);
+  const sourcesByProposalId = input.includeSources
+    ? await getSourcesByDevelopedProposal({
+        processInstanceId: input.processInstanceId,
+        developedProposalIds: pageProposalIds,
+      })
+    : new Map<string, { id: string }[]>();
+  const sourceIds = [
+    ...new Set(
+      [...sourcesByProposalId.values()].flat().map((source) => source.id),
+    ),
+  ];
+
+  const [attachmentsByProposalId, sourceProposals, sourceReviews] =
+    await Promise.all([
+      getAttachmentsByProposalId([...pageProposalIds, ...sourceIds]),
+      listSourceProposals({
+        processInstanceId: input.processInstanceId,
+        sourceIds,
+        user,
+      }),
+      input.includeReviews
+        ? getSourceReviews({ instance, proposalIds: sourceIds })
+        : undefined,
+    ]);
+  assertDocumentsLoaded([...sourceProposals.values()]);
+
+  const withContent = ({ documentContent, ...proposal }: ListedProposal) => ({
+    ...proposal,
+    htmlContent:
+      documentContent?.type === 'json'
+        ? generateProposalHtml(documentContent.fragments)
+        : undefined,
+    attachments: attachmentsByProposalId.get(proposal.id) ?? [],
+  });
+
+  const getSources = (proposalId: string) =>
+    // A source merged into another proposal is not listed, so it is skipped.
+    (sourcesByProposalId.get(proposalId) ?? []).flatMap((source) => {
+      const sourceProposal = sourceProposals.get(source.id);
+      if (!sourceProposal) {
+        return [];
+      }
+      return [
+        {
+          proposal: withContent(sourceProposal),
+          reviews: sourceReviews
+            ? (sourceReviews.reviewsByProposalId.get(source.id) ?? [])
+            : undefined,
+        },
+      ];
+    });
+
+  return {
+    items: page.items.map((proposal) =>
+      input.includeSources
+        ? { ...withContent(proposal), sources: getSources(proposal.id) }
+        : withContent(proposal),
+    ),
+    next: page.next,
+    ...(sourceReviews ? { reviewPhases: sourceReviews.reviewPhases } : {}),
+  };
+};
+
+function assertDocumentsLoaded(proposals: ListedProposal[]) {
+  const proposalWithUnloadedDocument = proposals.find(
     (proposal) =>
       parseProposalData(proposal.proposalData).collaborationDocId &&
       !proposal.documentContent,
@@ -84,23 +170,83 @@ export const listProposalsWithContent = async ({
       `The document of proposal '${proposalWithUnloadedDocument.id}' did not load.`,
     );
   }
+}
 
-  const attachmentsByProposalId = await getAttachmentsByProposalId(
-    page.items.map((proposal) => proposal.id),
-  );
+// Reads by id, so a source from an earlier phase is included.
+async function listSourceProposals({
+  processInstanceId,
+  sourceIds,
+  user,
+}: {
+  processInstanceId: string;
+  sourceIds: string[];
+  user: User;
+}): Promise<Map<string, ListedProposal>> {
+  if (sourceIds.length === 0) {
+    return new Map();
+  }
+  const { items } = await listProposals({
+    input: {
+      processInstanceId,
+      proposalIds: sourceIds,
+      limit: sourceIds.length,
+      skipAccessCheck: true,
+      includeDocumentContent: true,
+    },
+    user,
+  });
+  return new Map(items.map((proposal) => [proposal.id, proposal]));
+}
 
-  return {
-    items: page.items.map(({ documentContent, ...proposal }) => ({
-      ...proposal,
-      htmlContent:
-        documentContent?.type === 'json'
-          ? generateProposalHtml(documentContent.fragments)
-          : undefined,
-      attachments: attachmentsByProposalId.get(proposal.id) ?? [],
-    })),
-    next: page.next,
-  };
-};
+type SourceReview = NonNullable<
+  NonNullable<ProposalWithSources['sources']>[number]['reviews']
+>[number];
+
+// Without the reviewer: a printed page can travel further than the admin view.
+async function getSourceReviews({
+  instance,
+  proposalIds,
+}: {
+  instance: { id: string; instanceData: unknown };
+  proposalIds: string[];
+}): Promise<{
+  reviewPhases: ReviewFormPhase[];
+  reviewsByProposalId: Map<string, SourceReview[]>;
+}> {
+  const reviewsByProposalId = new Map<string, SourceReview[]>();
+  if (proposalIds.length === 0) {
+    return { reviewPhases: [], reviewsByProposalId };
+  }
+
+  const reviewPhases = await getReviewFormPhases({ instance });
+  if (reviewPhases.length === 0) {
+    return { reviewPhases, reviewsByProposalId };
+  }
+
+  const rows = await db.query.proposalReviews.findMany({
+    where: {
+      state: ProposalReviewState.SUBMITTED,
+      assignment: {
+        processInstanceId: instance.id,
+        phaseId: { in: reviewPhases.map((phase) => phase.phaseId) },
+        proposalId: { in: proposalIds },
+      },
+    },
+    with: { assignment: { columns: { proposalId: true, phaseId: true } } },
+    orderBy: { submittedAt: 'asc', id: 'asc' },
+  });
+
+  for (const row of rows) {
+    const reviews = reviewsByProposalId.get(row.assignment.proposalId) ?? [];
+    reviews.push({
+      phaseId: row.assignment.phaseId,
+      review: proposalReviewSchema.parse(row),
+    });
+    reviewsByProposalId.set(row.assignment.proposalId, reviews);
+  }
+
+  return { reviewPhases, reviewsByProposalId };
+}
 
 // No signed URLs: a download link in a saved PDF would expire.
 async function getAttachmentsByProposalId(proposalIds: string[]) {

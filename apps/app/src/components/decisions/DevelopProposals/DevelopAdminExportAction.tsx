@@ -12,10 +12,15 @@ import { ExportIncludeField, ExportIncludeOption } from '../ExportIncludeField';
 import { ExportProposalDetailsFieldSuspense } from '../ExportProposalDetailsFieldSuspense';
 import { ExportProposalsDialogFlow } from '../ExportProposalsDialogFlow';
 import { FilterBarActions } from '../FilterBar';
+import { PdfExportLimitNotice } from '../PdfExportLimitNotice';
+import { ProposalsPrint } from '../ProposalsPrint';
+import { isChoosingProposalExportFields } from '../proposalExportFields';
+import { getProposalScopeInput } from '../proposals/proposalExportScope';
 import {
   isExportRunInProgress,
   useExportProposalsRun,
 } from '../useExportProposalsRun';
+import { useProposalExportFormat } from '../useProposalExportFormat';
 import {
   DEFAULT_DEVELOP_EXPORT_SELECTION,
   type DevelopExportSelection,
@@ -42,15 +47,34 @@ export function DevelopAdminExportAction({
     },
     { enabled: exportEnabled },
   );
-  // Above the flag check for the rules of hooks; it reads nothing until a run starts.
-  const run = useExportProposalsRun({
+  // Above the flag check for the rules of hooks; they read nothing until a run starts.
+  const csvRun = useExportProposalsRun({
     processInstanceId,
     input: getDevelopExportInput({ selection, phaseId }),
   });
+  const { format, setFormat, isPdf, run, isPdfOverLimit, print } =
+    useProposalExportFormat({
+      processInstanceId,
+      csvRun,
+      proposalScope: selection.proposalScope,
+      scope: getProposalScopeInput({ scope: selection.proposalScope, phaseId })
+        .scope,
+      includeSources: selection.includeSources,
+      includeReviews: selection.includeReviews,
+      proposalCount: proposalsCount?.total,
+    });
   const isRunInProgress = isExportRunInProgress(run);
 
   if (!exportEnabled) {
     return null;
+  }
+
+  const includedExtraLabels: string[] = [];
+  if (selection.includeSources) {
+    includedExtraLabels.push(t('decisions.develop.exportSourcesLabel'));
+  }
+  if (selection.includeReviews) {
+    includedExtraLabels.push(t('decisions.proposals.exportReviewsLabel'));
   }
 
   return (
@@ -69,33 +93,43 @@ export function DevelopAdminExportAction({
         onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
-        isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
-        includedExtraLabels={[
-          ...(selection.includeSources
-            ? [t('decisions.develop.exportSourcesLabel')]
-            : []),
-          ...(selection.includeReviews
-            ? [t('decisions.proposals.exportReviewsLabel')]
-            : []),
-        ]}
+        isChoosingFields={isChoosingProposalExportFields({
+          format,
+          proposalFieldsChoice: selection.proposalFieldsChoice,
+        })}
+        includedExtraLabels={includedExtraLabels}
+        format={format}
+        onFormatChange={setFormat}
+        notice={isPdfOverLimit ? <PdfExportLimitNotice /> : null}
       >
         <DevelopExportIncludeFields
           selection={selection}
           onSelectionChange={setSelection}
           disabled={isRunInProgress}
         />
-        <ExportProposalDetailsFieldSuspense
-          processInstanceId={processInstanceId}
-          phaseId={phaseId}
-          value={selection.proposalFieldsChoice}
-          onValueChange={(proposalFieldsChoice) =>
-            setSelection({ ...selection, proposalFieldsChoice })
-          }
-          chosenKeys={selection.chosenProposalFieldKeys}
-          hint={t('decisions.proposals.exportProposalFieldsHint')}
-          disabled={isRunInProgress}
-        />
+        {/* A PDF prints each proposal in full. */}
+        {isPdf ? null : (
+          <ExportProposalDetailsFieldSuspense
+            processInstanceId={processInstanceId}
+            phaseId={phaseId}
+            value={selection.proposalFieldsChoice}
+            onValueChange={(proposalFieldsChoice) =>
+              setSelection({ ...selection, proposalFieldsChoice })
+            }
+            chosenKeys={selection.chosenProposalFieldKeys}
+            hint={t('decisions.proposals.exportProposalFieldsHint')}
+            disabled={isRunInProgress}
+          />
+        )}
       </ExportProposalsDialogFlow>
+      {print.proposals ? (
+        <ProposalsPrint
+          proposals={print.proposals}
+          reviewPhases={print.reviewPhases}
+          onReady={print.handlePrintReady}
+          onError={print.handlePrintError}
+        />
+      ) : null}
     </FilterBarActions>
   );
 }

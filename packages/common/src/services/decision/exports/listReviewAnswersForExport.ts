@@ -3,19 +3,17 @@ import { ProposalReviewState } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../../utils';
 import { getFormSchemaFieldOrder } from '../getFormSchemaFieldOrder';
-import { getPhases } from '../instancePhases';
+import {
+  type ReviewFormPhase,
+  getReviewFormPhases,
+} from '../getReviewFormPhases';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import {
   type RubricReviewData,
   rubricReviewDataSchema,
 } from '../schemas/reviews';
-import type { FormJsonSchema } from '../types';
-import { getPhaseFormSchema } from '../utils/getPhaseFormSchema';
 
-export interface ReviewPhaseForExport {
-  phaseId: string;
-  name: string;
-  reviewFormSchema: FormJsonSchema;
+export interface ReviewPhaseForExport extends ReviewFormPhase {
   /** The requested fields this phase's rubric has, in rubric field order. */
   fieldKeys: string[];
 }
@@ -68,38 +66,27 @@ export const listReviewAnswersForExport = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const phases = await getPhases({ instance });
+  const reviewFormPhases = await getReviewFormPhases({ instance });
 
-  const rubricPhases = phases.flatMap((phase): ReviewPhaseForExport[] => {
-    const phaseReviewFormSchema = getPhaseFormSchema({
-      phases,
-      phaseId: phase.phaseId,
-      type: 'review',
-    });
-    if (!phaseReviewFormSchema) {
-      return [];
-    }
-    const fieldKeys = getFormSchemaFieldOrder(phaseReviewFormSchema).all.filter(
-      (fieldKey) =>
-        !reviewFields ||
-        reviewFields.some(
-          (field) =>
-            field.key === fieldKey &&
-            (field.phaseId === undefined || field.phaseId === phase.phaseId),
-        ),
-    );
-    if (fieldKeys.length === 0) {
-      return [];
-    }
-    return [
-      {
-        phaseId: phase.phaseId,
-        name: phase.name || phase.phaseId,
-        reviewFormSchema: phaseReviewFormSchema,
-        fieldKeys,
-      },
-    ];
-  });
+  const rubricPhases = reviewFormPhases.flatMap(
+    (phase): ReviewPhaseForExport[] => {
+      const fieldKeys = getFormSchemaFieldOrder(
+        phase.reviewFormSchema,
+      ).all.filter(
+        (fieldKey) =>
+          !reviewFields ||
+          reviewFields.some(
+            (field) =>
+              field.key === fieldKey &&
+              (field.phaseId === undefined || field.phaseId === phase.phaseId),
+          ),
+      );
+      if (fieldKeys.length === 0) {
+        return [];
+      }
+      return [{ ...phase, fieldKeys }];
+    },
+  );
 
   if (rubricPhases.length === 0) {
     return {
