@@ -1,6 +1,7 @@
 import { aliasedTable, db, eq, getTableColumns, sql } from '@op/db/client';
 import { objectsInStorage, organizations, profiles } from '@op/db/schema';
 
+import { prefixSearchQueries } from '../../utils/db';
 import { PAGE_LIMIT } from '../../utils/pagination';
 
 export const searchOrganizations = async ({
@@ -16,22 +17,7 @@ export const searchOrganizations = async ({
     return [];
   }
 
-  const searchQueries = db.$with('search_queries').as(
-    db
-      .select({
-        englishQuery:
-          // concatenating to support prefix matches
-          sql`to_tsquery('english', (websearch_to_tsquery('english', ${query})::text || ':*'))`.as(
-            'english_query',
-          ),
-        simpleQuery:
-          // concatenating to support prefix matches
-          sql`to_tsquery('simple', (websearch_to_tsquery('english', ${query})::text || ':*'))`.as(
-            'simple_query',
-          ),
-      })
-      .from(sql`(SELECT 1) as dummy`),
-  );
+  const searchQueries = prefixSearchQueries({ db, query });
 
   const avatarObjectsInStorage = aliasedTable(
     objectsInStorage,
