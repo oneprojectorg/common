@@ -411,6 +411,14 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.processInstances.id,
       to: r.decisionExternalBallotBatches.processInstanceId,
     }),
+    externalBallotImports: r.many.decisionExternalBallotImports({
+      from: r.processInstances.id,
+      to: r.decisionExternalBallotImports.processInstanceId,
+    }),
+    externalBallotScans: r.many.decisionExternalBallotScans({
+      from: r.processInstances.id,
+      to: r.decisionExternalBallotScans.processInstanceId,
+    }),
     chatSessions: r.many.decisionChatSessions({
       from: r.processInstances.id,
       to: r.decisionChatSessions.processInstanceId,
@@ -527,11 +535,24 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.processInstances.id,
       optional: false,
     }),
+    // Null for a ballot imported from outside Common.
     submittedBy: r.one.profiles({
       from: r.decisionsVoteSubmissions.submittedByProfileId,
       to: r.profiles.id,
       alias: 'decisionsVoteSubmission_submittedBy',
-      optional: false,
+      optional: true,
+    }),
+    castBy: r.one.profiles({
+      from: r.decisionsVoteSubmissions.castByProfileId,
+      to: r.profiles.id,
+      alias: 'decisionsVoteSubmission_castBy',
+      optional: true,
+    }),
+    externalBallotScan: r.one.decisionExternalBallotScans({
+      from: r.decisionsVoteSubmissions.externalBallotScanId,
+      to: r.decisionExternalBallotScans.id,
+      alias: 'decisionsVoteSubmission_externalBallotScan',
+      optional: true,
     }),
     voteProposals: r.many.decisionsVoteProposals({
       from: r.decisionsVoteSubmissions.id,
@@ -737,6 +758,54 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.decisionExternalBallotBatches.issuedByProfileId,
       to: r.profiles.id,
       alias: 'decisionExternalBallotBatch_issuedBy',
+      optional: true,
+    }),
+  },
+
+  decisionExternalBallotImports: {
+    processInstance: r.one.processInstances({
+      from: r.decisionExternalBallotImports.processInstanceId,
+      to: r.processInstances.id,
+      optional: false,
+    }),
+    uploadedBy: r.one.profiles({
+      from: r.decisionExternalBallotImports.uploadedByProfileId,
+      to: r.profiles.id,
+      alias: 'decisionExternalBallotImport_uploadedBy',
+      optional: true,
+    }),
+    scans: r.many.decisionExternalBallotScans({
+      from: r.decisionExternalBallotImports.id,
+      to: r.decisionExternalBallotScans.importId,
+    }),
+  },
+
+  decisionExternalBallotScans: {
+    import: r.one.decisionExternalBallotImports({
+      from: r.decisionExternalBallotScans.importId,
+      to: r.decisionExternalBallotImports.id,
+      optional: false,
+    }),
+    processInstance: r.one.processInstances({
+      from: r.decisionExternalBallotScans.processInstanceId,
+      to: r.processInstances.id,
+      optional: false,
+    }),
+    batch: r.one.decisionExternalBallotBatches({
+      from: r.decisionExternalBallotScans.batchId,
+      to: r.decisionExternalBallotBatches.id,
+      optional: true,
+    }),
+    voteSubmission: r.one.decisionsVoteSubmissions({
+      from: r.decisionExternalBallotScans.voteSubmissionId,
+      to: r.decisionsVoteSubmissions.id,
+      alias: 'decisionExternalBallotScan_voteSubmission',
+      optional: true,
+    }),
+    reviewedBy: r.one.profiles({
+      from: r.decisionExternalBallotScans.reviewedByProfileId,
+      to: r.profiles.id,
+      alias: 'decisionExternalBallotScan_reviewedBy',
       optional: true,
     }),
   },

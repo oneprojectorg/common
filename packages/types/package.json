@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./amountUnit": "./src/amountUnit.ts",
     "./externalBallotBatch": "./src/externalBallotBatch.ts",
+    "./externalBallotScan": "./src/externalBallotScan.ts",
     "./relationships": "./src/relationships.ts"
   },
   "types": "./src/index.ts",

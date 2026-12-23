@@ -162,6 +162,16 @@ export const Events = {
       previousPhaseId: z.string().min(1),
     }),
   },
+  // One per "Add paper ballots" action, after its rows commit. Carries ids
+  // only: the reading workflow reads each scan's current state itself.
+  externalBallotImportCreated: {
+    name: 'decision/external-ballot-import-created' as const,
+    schema: z.object({
+      processInstanceId: z.string().uuid(),
+      importId: z.string().uuid(),
+      scanIds: z.array(z.string().uuid()).min(1),
+    }),
+  },
   voteSubmitted: {
     name: 'vote/submitted' as const,
     schema: z.object({
