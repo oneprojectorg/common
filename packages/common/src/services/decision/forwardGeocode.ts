@@ -128,10 +128,20 @@ const searchPlaces = async ({
 export async function forwardGeocode({
   query,
   bias,
+  cached = true,
 }: {
   query: string;
   bias?: GeoPoint;
+  /**
+   * False looks the query up without reading or writing the cache: a voter's
+   * address must not be kept, even keyed by its text (ADR 0008).
+   */
+  cached?: boolean;
 }): Promise<GeoName[]> {
+  if (!cached) {
+    return searchPlaces({ query, bias });
+  }
+
   const roundedLat = bias ? roundCenterCoord(bias.lat) : undefined;
   const roundedLng = bias ? roundCenterCoord(bias.lng) : undefined;
 

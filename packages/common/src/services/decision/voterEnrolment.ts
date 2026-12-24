@@ -55,7 +55,9 @@ interface EnrolmentInstance {
   profileId: string | null;
 }
 
-const defaultGeocode: Geocode = (address) => forwardGeocode({ query: address });
+// Uncached: the address is never stored, not even as a lookup's key.
+const defaultGeocode: Geocode = (address) =>
+  forwardGeocode({ query: address, cached: false });
 
 const nowUtc = () => sql`(now() AT TIME ZONE 'utc'::text)`;
 
@@ -428,31 +430,57 @@ export type VoterEnrolmentWebStep =
   | 'awaiting_attestation'
   | 'enrolled';
 
+type EnrolmentStepRow = Pick<
+  DecisionVoterEnrolment,
+  'taxonomyTermId' | 'enrolledAt'
+> | null;
+
 /**
  * The voter's next step, from their row (or none, which is where an empty
- * row would be) and the rule. Without a category, the category step comes
- * first only when the voter must hold one (see {@link isCategoryRequired});
- * an optional choice is offered on the attestation step instead.
+ * row would be) and whether they must hold a category. Without a category,
+ * the category step comes first only when the voter must hold one (see
+ * {@link isCategoryRequired}); an optional choice is offered on the
+ * attestation step instead.
  */
-const deriveEnrolmentStep = async ({
+export const enrolmentStepFor = ({
   row,
-  ...input
-}: CategorySourceInput & {
-  row: Pick<DecisionVoterEnrolment, 'taxonomyTermId' | 'enrolledAt'> | null;
-}): Promise<VoterEnrolmentWebStep> => {
+  categoryRequired,
+}: {
+  row: EnrolmentStepRow;
+  categoryRequired: boolean;
+}): VoterEnrolmentWebStep => {
   if (isVoterEnrolled(row)) {
     return 'enrolled';
   }
   if (row?.taxonomyTermId) {
     return 'awaiting_attestation';
   }
-  return (await isCategoryRequired(input))
-    ? 'awaiting_category'
-    : 'awaiting_attestation';
+  return categoryRequired ? 'awaiting_category' : 'awaiting_attestation';
 };
+
+// The DB read is skipped once the row alone settles the step.
+const deriveEnrolmentStep = async ({
+  row,
+  ...input
+}: CategorySourceInput & {
+  row: EnrolmentStepRow;
+}): Promise<VoterEnrolmentWebStep> =>
+  enrolmentStepFor({
+    row,
+    categoryRequired:
+      !isVoterEnrolled(row) &&
+      !row?.taxonomyTermId &&
+      (await isCategoryRequired(input)),
+  });
 
 /** The SMS steps: an address is the only way SMS places a ballot. */
 export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
+
+/** The web step's SMS counterpart: SMS gets its category from an address. */
+export const smsEnrolmentStepFor = (
+  step: VoterEnrolmentWebStep,
+): VoterEnrolmentStep =>
+  step === 'awaiting_category' ? 'awaiting_address' : 'awaiting_agree';
 
 export async function pendingEnrolmentStep({
   processInstanceId,
@@ -480,7 +508,7 @@ export async function pendingEnrolmentStep({
     channel: 'sms',
   });
 
-  return step === 'awaiting_category' ? 'awaiting_address' : 'awaiting_agree';
+  return smsEnrolmentStepFor(step);
 }
 
 /**

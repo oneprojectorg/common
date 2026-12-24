@@ -111,8 +111,9 @@ export function getOnboardingPath(
 ): string {
   const safeDest = dest && isSafeRedirectPath(dest) ? dest : '/';
   // A safe path isn't necessarily locale-prefixed (e.g. /info/tos), so
-  // validate the first segment before building the /start URL from it.
-  const firstSegment = safeDest.split('/')[1] ?? '';
+  // validate the first segment before building the /start URL from it. The
+  // segment ends at the next slash, query or fragment.
+  const firstSegment = safeDest.split(/[/?#]/)[1] ?? '';
   const locale = SUPPORTED_LOCALES.some((l) => l === firstSegment)
     ? firstSegment
     : i18nConfig.defaultLocale;

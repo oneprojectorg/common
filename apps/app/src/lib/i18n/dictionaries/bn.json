@@ -1672,6 +1672,7 @@
       "deselectRankedProposalLabel": "{rank} নম্বরে থাকা প্রস্তাবটি অনির্বাচন করুন",
       "votedRankedProposalLabel": "আপনার {rank} নম্বর পছন্দ",
       "overBudgetHint": "এই প্রস্তাবের খরচ আপনার বাকি {remaining}-এর চেয়ে বেশি। জায়গা করতে একটি বাছাই সরান।",
+      "outsideCategoryHint": "আপনার ব্যালট {term}-এর জন্য। এই প্রস্তাবটি এর বাইরে।",
       "budgetAllocatedLabel": "বরাদ্দকৃত বাজেট",
       "budgetAllocatedSummary": "{budget}-এর মধ্যে {allocated} বরাদ্দ করা হয়েছে",
       "budgetAllocatedOfTotal": "{budget}-এর মধ্যে <highlight>{allocated}</highlight> বরাদ্দ করা হয়েছে",

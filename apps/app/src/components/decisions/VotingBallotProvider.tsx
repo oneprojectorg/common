@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
+import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
@@ -35,6 +36,10 @@ import {
   type CustomFormValues,
 } from './proposalEditor/CustomFormModal';
 import { VoterEnrolmentGate } from './voterEnrolment/VoterEnrolmentGate';
+import {
+  getEnrolledTerm,
+  isOutsideEnrolledTerm,
+} from './voterEnrolment/enrolledTerm';
 import { useVoterEnrolmentStatus } from './voterEnrolment/useVoterEnrolmentStatus';
 
 interface VotingBallot {
@@ -51,6 +56,9 @@ interface VotingBallot {
   /** Shown on hover over an unaffordable card, and when one is pressed. */
   overBudgetHint?: string;
   isOverBudget: (proposal: Proposal) => boolean;
+  /** Shown on a card outside the voter's category, and when one is pressed. */
+  outsideCategoryHint?: string;
+  isOutsideCategory: (proposal: Proposal) => boolean;
   toggleProposal: (proposal: Proposal) => void;
 }
 
@@ -127,6 +135,11 @@ export const VotingBallotProvider = ({
   const hasEnrolmentGate =
     canVote && !hasVoted && enrolmentStatus.rule !== null;
   const needsEnrolment = hasEnrolmentGate && enrolmentStatus.needsEnrolment;
+  // The server refuses a ballot with a pick outside the voter's term
+  // (`submitVote`), so the ballot refuses the pick first.
+  const enrolledTerm = hasEnrolmentGate
+    ? getEnrolledTerm(enrolmentStatus)
+    : null;
   const isReadOnly = hasVoted || !canVote || needsEnrolment;
   const votingConfiguration = voteStatus?.votingConfiguration;
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
@@ -152,9 +165,23 @@ export const VotingBallotProvider = ({
     !selectedIds.includes(proposal.id) &&
     !canAffordProposal({ proposal, remaining, budget });
 
+  const outsideCategoryHint = enrolledTerm
+    ? t('decisions.proposals.outsideCategoryHint', {
+        term: isolateBidi(enrolledTerm.label),
+      })
+    : undefined;
+
+  const isOutsideCategory = (proposal: Proposal) =>
+    isOutsideEnrolledTerm({ proposal, term: enrolledTerm });
+
   const toggleProposal = (proposal: Proposal) => {
     // The ballot limits are unknown until the voting status loads.
     if (!votingConfiguration) {
+      return;
+    }
+
+    if (outsideCategoryHint && isOutsideCategory(proposal)) {
+      toast.info(outsideCategoryHint);
       return;
     }
 
@@ -256,6 +283,8 @@ export const VotingBallotProvider = ({
         selectedIds,
         overBudgetHint,
         isOverBudget,
+        outsideCategoryHint,
+        isOutsideCategory,
         toggleProposal,
       }}
     >

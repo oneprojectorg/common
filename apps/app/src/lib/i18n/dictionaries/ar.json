@@ -1672,6 +1672,7 @@
       "deselectRankedProposalLabel": "إلغاء تحديد المقترح في المرتبة {rank}",
       "votedRankedProposalLabel": "اختيارك رقم {rank}",
       "overBudgetHint": "تكلفة هذا المقترح أكبر من المبلغ المتبقي لك {remaining}. أزل أحد اختياراتك لإفساح المجال.",
+      "outsideCategoryHint": "بطاقة اقتراعك مخصصة لـ {term}. هذا المقترح خارجها.",
       "budgetAllocatedLabel": "الميزانية المخصصة",
       "budgetAllocatedSummary": "تم تخصيص {allocated} من {budget}",
       "budgetAllocatedOfTotal": "تم تخصيص <highlight>{allocated}</highlight> من {budget}",

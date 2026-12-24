@@ -1,4 +1,5 @@
 import { ProposalFilter, ProposalStatus } from '@op/api/encoders';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,7 +7,10 @@ import {
   isFilterActive,
   resolveFilters,
 } from './proposalFilterQuery';
-import type { ProposalFilterItem } from './proposalFilterQuery';
+import {
+  PROPOSAL_STATUS_VALUES,
+  type ProposalFilterItem,
+} from './proposalFilterQuery';
 
 const MY_PROFILE = 'profile-1';
 
@@ -371,5 +375,102 @@ describe('isFilterActive with a pinned audience', () => {
     });
 
     expect(isFilterActive(params, { ignoreAudience: true })).toBe(true);
+  });
+});
+
+describe('buildQueryParams properties', () => {
+  const idArbitrary = fc.constantFrom('term-1', 'term-2', 'cat-a', 'cat-b');
+
+  const inputArbitrary = fc.record({
+    instanceId: fc.uuid(),
+    phase: fc.constantFrom<'results' | undefined>('results', undefined),
+    currentProfileId: fc.option(fc.constant(MY_PROFILE), { nil: undefined }),
+    categories: fc.uniqueArray(idArbitrary, { maxLength: 3 }),
+    search: fc.constantFrom('', 'park', 'زراعة'),
+    sortOrder: fc.constantFrom('newest', 'oldest'),
+    status: fc.constantFrom(...PROPOSAL_STATUS_VALUES),
+  });
+
+  const otherFilterArbitrary = fc.constantFrom(
+    ...Object.values(ProposalFilter).filter(
+      (filter) => filter !== ProposalFilter.MY_CATEGORY,
+    ),
+  );
+
+  // An empty id is how an unenrolled voter reaches the builder, as is none.
+  const noTermArbitrary = fc.constantFrom<string | undefined>(undefined, '');
+
+  it('given the term tab and an enrolled term, then the query is scoped to exactly that term whatever categories are picked', () => {
+    fc.assert(
+      fc.property(inputArbitrary, idArbitrary, (input, enrolledTermId) => {
+        expect(
+          buildQueryParams({
+            ...input,
+            filter: ProposalFilter.MY_CATEGORY,
+            enrolledTermId,
+          }).categoryIds,
+        ).toEqual([enrolledTermId]);
+      }),
+    );
+  });
+
+  it('given the term tab and no enrolled term, then the query carries the picked categories, and none when nothing is picked', () => {
+    fc.assert(
+      fc.property(inputArbitrary, noTermArbitrary, (input, enrolledTermId) => {
+        expect(
+          buildQueryParams({
+            ...input,
+            filter: ProposalFilter.MY_CATEGORY,
+            enrolledTermId,
+          }).categoryIds,
+        ).toEqual(input.categories.length > 0 ? input.categories : undefined);
+      }),
+    );
+  });
+
+  it('given any other filter, then the query carries the picked categories whatever the enrolled term, and none when nothing is picked', () => {
+    fc.assert(
+      fc.property(
+        inputArbitrary,
+        otherFilterArbitrary,
+        fc.oneof(noTermArbitrary, idArbitrary),
+        (input, filter, enrolledTermId) => {
+          const params = buildQueryParams({ ...input, filter, enrolledTermId });
+
+          expect(params.categoryIds).toEqual(
+            input.categories.length > 0 ? input.categories : undefined,
+          );
+          expect('categoryIds' in params).toBe(input.categories.length > 0);
+        },
+      ),
+    );
+  });
+
+  it('given any filter, then the enrolled term and the category picks change nothing but categoryIds', () => {
+    fc.assert(
+      fc.property(
+        inputArbitrary,
+        fc.constantFrom(...Object.values(ProposalFilter)),
+        fc.oneof(noTermArbitrary, idArbitrary),
+        (input, filter, enrolledTermId) => {
+          const withTerm = buildQueryParams({
+            ...input,
+            filter,
+            enrolledTermId,
+          });
+          const without = buildQueryParams({
+            ...input,
+            categories: [],
+            filter,
+          });
+
+          // `toEqual` treats an undefined key as absent.
+          expect({ ...withTerm, categoryIds: undefined }).toEqual({
+            ...without,
+            categoryIds: undefined,
+          });
+        },
+      ),
+    );
   });
 });

@@ -1672,6 +1672,7 @@
       "deselectRankedProposalLabel": "A(z) {rank}. helyre rangsorolt javaslat kijelölésének megszüntetése",
       "votedRankedProposalLabel": "A(z) {rank}. választásod",
       "overBudgetHint": "Ez a javaslat többe kerül, mint a fennmaradó {remaining}. Távolíts el egy választást, hogy helyet csinálj.",
+      "outsideCategoryHint": "A szavazólapod {term} területére szól. Ez a javaslat kívül esik rajta.",
       "budgetAllocatedLabel": "Kiosztott költségkeret",
       "budgetAllocatedSummary": "{budget} összegből {allocated} kiosztva",
       "budgetAllocatedOfTotal": "{budget} összegből <highlight>{allocated}</highlight> kiosztva",

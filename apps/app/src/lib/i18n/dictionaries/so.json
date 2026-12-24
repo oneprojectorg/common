@@ -1672,6 +1672,7 @@
       "deselectRankedProposalLabel": "Ka saar doorashada soo jeedinta kaalinta {rank}",
       "votedRankedProposalLabel": "Doorashadaada lambarka {rank}",
       "overBudgetHint": "Soo jeedintani waxay ka qiimo badan tahay {remaining} ee kuu hadhay. Ka saar mid ka mid ah doorashooyinkaaga si meel loo banneeyo.",
+      "outsideCategoryHint": "Codkaagu wuxuu u yaal {term}. Soo jeedintani waa ka baxsan tahay.",
       "budgetAllocatedLabel": "Miisaaniyadda la qoondeeyay",
       "budgetAllocatedSummary": "{allocated} oo ka mid ah {budget} ayaa la qoondeeyay",
       "budgetAllocatedOfTotal": "<highlight>{allocated}</highlight> oo ka mid ah {budget} ayaa la qoondeeyay",

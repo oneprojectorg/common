@@ -1672,6 +1672,7 @@
       "deselectRankedProposalLabel": "Deselect proposal ranked {rank}",
       "votedRankedProposalLabel": "Your choice number {rank}",
       "overBudgetHint": "This proposal costs more than your remaining {remaining}. Remove a pick to make room.",
+      "outsideCategoryHint": "Your ballot is for {term}. This proposal is outside it.",
       "budgetAllocatedLabel": "Budget allocated",
       "budgetAllocatedSummary": "{allocated} of {budget} allocated",
       "budgetAllocatedOfTotal": "<highlight>{allocated}</highlight> of {budget} allocated",

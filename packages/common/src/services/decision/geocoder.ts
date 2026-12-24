@@ -18,5 +18,5 @@ export const getGeocoder = (): Geocode => {
   const stub = parseStubPoint(process.env.SMS_GEOCODE_STUB);
   return stub
     ? async () => [stub]
-    : (address) => forwardGeocode({ query: address });
+    : (address) => forwardGeocode({ query: address, cached: false });
 };
