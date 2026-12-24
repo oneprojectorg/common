@@ -29,10 +29,5 @@ export const getGeocoder = (): Geocode => {
   const stub = parseStubPoint(process.env.SMS_GEOCODE_STUB);
   return stub
     ? async () => [stub]
-    : async (address) =>
-        (await forwardGeocode({ query: address }))
-          .filter((place) =>
-            place.types.some((type) => STREET_LEVEL_TYPES.has(type)),
-          )
-          .slice(0, 1);
+    : (address) => forwardGeocode({ query: address, cached: false });
 };

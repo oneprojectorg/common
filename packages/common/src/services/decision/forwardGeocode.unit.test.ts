@@ -2,9 +2,9 @@ import { cache } from '@op/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { forwardGeocode } from './forwardGeocode';
-import { getGeocoder } from './geocoder';
 
-// Runs `fetch()` directly so a test sees whether a lookup went through it.
+// `cache` wraps the lookup; stubbed to run `fetch()` so the test sees whether
+// a lookup went through it at all.
 vi.mock('@op/cache', () => ({
   cache: vi.fn(
     async ({ fetch }: { fetch: () => Promise<unknown> }) => await fetch(),
@@ -24,27 +24,18 @@ const place = {
     { types: ['country'], shortText: 'US', longText: 'United States' },
   ],
   location: { latitude: 39.9612, longitude: -82.9988 },
-  types: ['city_hall', 'point_of_interest', 'establishment'],
 };
-
-const city = {
-  id: 'place-2',
-  displayName: { text: 'Columbus' },
-  formattedAddress: 'Columbus, OH, USA',
-  location: { latitude: 39.9625, longitude: -83.0032 },
-  types: ['locality', 'political'],
-};
-
-const answerWith = (places: unknown[]) =>
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({ ok: true, json: async () => ({ places }) }),
-  );
 
 describe('forwardGeocode', () => {
   beforeEach(() => {
     vi.stubEnv('GOOGLE_MAPS_API_KEY', 'test-key');
-    answerWith([place]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ places: [place] }),
+      }),
+    );
   });
 
   afterEach(() => {
@@ -64,28 +55,14 @@ describe('forwardGeocode', () => {
     });
   });
 
-  it("given a voter's address, then the geocoder reads it through the same cache", async () => {
-    const point = await getGeocoder()('90 W Broad St');
-
-    expect(point).toMatchObject([{ lat: 39.9612, lng: -82.9988 }]);
-    expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
-      type: 'geonames',
-      params: ['90%20W%20Broad%20St', undefined, undefined],
+  it("given a voter's address (cached: false), then the query never reaches the cache", async () => {
+    const result = await forwardGeocode({
+      query: '90 W Broad St',
+      cached: false,
     });
-  });
 
-  it('given only a city, then the geocoder finds nothing', async () => {
-    answerWith([city]);
-
-    expect(await getGeocoder()('Columbus, Ohio')).toEqual([]);
-  });
-
-  it('given a city ahead of a street-level place, then the geocoder takes the street-level one', async () => {
-    answerWith([city, place]);
-
-    expect(await getGeocoder()('Columbus City Hall')).toMatchObject([
-      { placeId: 'place-1' },
-    ]);
+    expect(result.map((point) => point.placeId)).toEqual(['place-1']);
+    expect(mockCache).not.toHaveBeenCalled();
   });
 
   it('given a query holding a slash or a colon, then its key keeps the whole text', async () => {
