@@ -765,3 +765,55 @@ export async function trackOrganizationSetupComplete({
     source,
   });
 }
+
+export type VoterCategoryResolutionMethod = 'address' | 'choice';
+export type VoterCategoryResolutionOutcome =
+  | 'resolved'
+  | 'not_found'
+  | 'lookup_failed'
+  | 'outside';
+
+/**
+ * A voter's address or direct choice was matched against the decision's
+ * categories during enrolment. The address itself is never sent.
+ */
+export async function trackVoterCategoryResolved({
+  userId,
+  processId,
+  method,
+  outcome,
+}: {
+  userId: string;
+  processId: string;
+  method: VoterCategoryResolutionMethod;
+  outcome: VoterCategoryResolutionOutcome;
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'voter_category_resolved',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps: { method, outcome },
+    }),
+  );
+}
+
+/** A voter affirmed the attestation and can now cast a ballot. */
+export async function trackVoterEnrolled({
+  userId,
+  processId,
+  hasCategory,
+}: {
+  userId: string;
+  processId: string;
+  hasCategory: boolean;
+}): Promise<void> {
+  await trackEventWithContext(
+    userId,
+    'voter_enrolled',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps: { has_category: hasCategory },
+    }),
+  );
+}

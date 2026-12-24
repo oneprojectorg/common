@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
+import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
@@ -18,6 +19,7 @@ import { type ReactNode, createContext, useContext, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { BallotBottomBar } from './BallotBottomBar';
 import { BallotBudgetMeter } from './BallotBudgetMeter';
 import { BallotPopover } from './BallotPopover';
 import { VoteSubmissionModal } from './VoteSubmissionModal';
@@ -33,11 +35,19 @@ import {
   CustomFormModal,
   type CustomFormValues,
 } from './proposalEditor/CustomFormModal';
+import { VoterEnrolmentGate } from './voterEnrolment/VoterEnrolmentGate';
+import {
+  getEnrolledTerm,
+  isOutsideEnrolledTerm,
+} from './voterEnrolment/enrolledTerm';
+import { useVoterEnrolmentStatus } from './voterEnrolment/useVoterEnrolmentStatus';
 
 interface VotingBallot {
   canManageProposals: boolean;
-  /** The voter has voted or may not vote: the cards show the ballot as cast. */
+  /** The voter has voted or may not vote (yet): the cards show the ballot as cast. */
   isReadOnly: boolean;
+  /** A bar is fixed to the bottom of the screen: the submit bar or the register bar. */
+  hasBottomBar: boolean;
   ranked: boolean;
   /** A submitted ballot keeps its ranks after the ranked phase closes. */
   isBallotRanked: boolean;
@@ -46,6 +56,9 @@ interface VotingBallot {
   /** Shown on hover over an unaffordable card, and when one is pressed. */
   overBudgetHint?: string;
   isOverBudget: (proposal: Proposal) => boolean;
+  /** Shown on a card outside the voter's category, and when one is pressed. */
+  outsideCategoryHint?: string;
+  isOutsideCategory: (proposal: Proposal) => boolean;
   toggleProposal: (proposal: Proposal) => void;
 }
 
@@ -111,9 +124,23 @@ export const VotingBallotProvider = ({
 
   const utils = trpc.useUtils();
 
+  // A phase can ask voters to register before they vote. Until the viewer
+  // has, the ballot is read-only and the register bar stands in for the
+  // submit bar. A visitor without an account holds the vote through the
+  // decision's Public role, and registering starts with making one.
+  const enrolmentStatus = useVoterEnrolmentStatus(instanceId);
+
   // Determine voting state
   const hasVoted = voteStatus?.hasVoted || false;
-  const isReadOnly = hasVoted || !canVote;
+  const hasEnrolmentGate =
+    canVote && !hasVoted && enrolmentStatus.rule !== null;
+  const needsEnrolment = hasEnrolmentGate && enrolmentStatus.needsEnrolment;
+  // The server refuses a ballot with a pick outside the voter's term
+  // (`submitVote`), so the ballot refuses the pick first.
+  const enrolledTerm = hasEnrolmentGate
+    ? getEnrolledTerm(enrolmentStatus)
+    : null;
+  const isReadOnly = hasVoted || !canVote || needsEnrolment;
   const votingConfiguration = voteStatus?.votingConfiguration;
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
   const ranked = votingConfiguration?.ranked ?? false;
@@ -138,9 +165,23 @@ export const VotingBallotProvider = ({
     !selectedIds.includes(proposal.id) &&
     !canAffordProposal({ proposal, remaining, budget });
 
+  const outsideCategoryHint = enrolledTerm
+    ? t('decisions.proposals.outsideCategoryHint', {
+        term: isolateBidi(enrolledTerm.label),
+      })
+    : undefined;
+
+  const isOutsideCategory = (proposal: Proposal) =>
+    isOutsideEnrolledTerm({ proposal, term: enrolledTerm });
+
   const toggleProposal = (proposal: Proposal) => {
     // The ballot limits are unknown until the voting status loads.
     if (!votingConfiguration) {
+      return;
+    }
+
+    if (outsideCategoryHint && isOutsideCategory(proposal)) {
+      toast.info(outsideCategoryHint);
       return;
     }
 
@@ -235,24 +276,24 @@ export const VotingBallotProvider = ({
       value={{
         canManageProposals,
         isReadOnly,
+        hasBottomBar: !isReadOnly || needsEnrolment,
         ranked,
         isBallotRanked,
         votedProposalIds,
         selectedIds,
         overBudgetHint,
         isOverBudget,
+        outsideCategoryHint,
+        isOutsideCategory,
         toggleProposal,
       }}
     >
       {children}
 
-      {isReadOnly ? (
+      {needsEnrolment ? null : isReadOnly ? (
         aboveBar
       ) : (
-        // The bar's height changes when it wraps, so the control above rides
-        // on it instead of keeping its own offset from the screen edge.
-        <div className="fixed inset-x-0 bottom-0 z-50 [&>[data-slot=mobile-view-switch]]:static [&>[data-slot=mobile-view-switch]]:pb-4">
-          {aboveBar}
+        <BallotBottomBar aboveBar={aboveBar}>
           <FooterBar
             position="static"
             // On mobile the bar wraps: count and submit share a row, the budget
@@ -315,7 +356,15 @@ export const VotingBallotProvider = ({
               </Dialog>
             </FooterBarEnd>
           </FooterBar>
-        </div>
+        </BallotBottomBar>
+      )}
+
+      {hasEnrolmentGate && (
+        <VoterEnrolmentGate
+          instanceId={instanceId}
+          showBar={needsEnrolment}
+          aboveBar={needsEnrolment ? aboveBar : undefined}
+        />
       )}
 
       {!isReadOnly && (
@@ -356,9 +405,9 @@ export const useVotingBallot = (): VotingBallot => {
   return ballot;
 };
 
-/** Room under the last card for the fixed submit bar, taller once it wraps. */
+/** Room under the last card for the fixed bottom bar, taller once it wraps. */
 export const VotingBallotBarSpacer = () => {
-  const { isReadOnly } = useVotingBallot();
+  const { hasBottomBar } = useVotingBallot();
 
-  return isReadOnly ? null : <div aria-hidden className="h-16 md:h-8" />;
+  return hasBottomBar ? <div aria-hidden className="h-16 md:h-8" /> : null;
 };

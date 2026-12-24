@@ -33,7 +33,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import type { DecisionSchemaDefinition, FormJsonSchema } from '../../src';
+import type {
+  DecisionSchemaDefinition,
+  FormJsonSchema,
+  ProcessConfig,
+} from '../../src';
 import {
   addUserToOrganization,
   createOrganization,
@@ -347,6 +351,8 @@ export interface CreateDecisionInstanceOptions {
    * admin reorders and deletes stored phases only.
    */
   storePhaseRows?: boolean;
+  /** The legacy builder's `config.categories`; a term of each label must exist (see ensureProposalCategoryTerms). */
+  categories?: ProcessConfig['categories'];
 }
 
 export interface CreateDecisionInstanceResult {
@@ -384,6 +390,7 @@ export async function createDecisionInstance(
     reviewFormSchema,
     phaseSettings,
     storePhaseRows = false,
+    categories,
   } = opts;
 
   const instanceSlug = slug ?? `test-instance-${randomUUID()}`;
@@ -405,6 +412,7 @@ export async function createDecisionInstance(
 
   // 2. Create the process instance with proper instanceData structure
   const instanceData = {
+    ...(categories ? { config: { categories } } : {}),
     templateId: schema.id,
     templateVersion: schema.version,
     templateName: schema.name,

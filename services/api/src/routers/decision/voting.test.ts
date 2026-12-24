@@ -6,6 +6,7 @@ import {
 } from '@op/common';
 import type { BudgetData, VoterEnrolmentRule } from '@op/common/client';
 import {
+  TEST_PERMISSION_BITS,
   TestDecisionsDataManager,
   completeDecisionDuring,
 } from '@op/common/testing';
@@ -33,6 +34,7 @@ import type { AmountUnit } from '@op/types/amountUnit';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
+import { createGatingCallers } from '../../test/helpers/gating/callers';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -159,7 +161,7 @@ async function setupVotingInstance(
     votingEnabled?: boolean;
     /** Per-proposal priced values; `budget` is money, `cost` a dot count. */
     proposalPrices?: Array<{ budget?: BudgetData; cost?: number } | undefined>;
-    /** Per-proposal pin, so the boundary tags the proposal with its district. */
+    /** Per-proposal pin, so the boundary tags the proposal with its category. */
     proposalLocations?: Array<{ lat: number; lng: number } | undefined>;
     /** Runs after the decision exists and before its proposals, e.g. to import boundaries. */
     beforeProposals?: (setup: {
@@ -1405,7 +1407,7 @@ describeDecisionAccessTierGating('submitVote', {
   ),
 
   userJwtNonPublic: accessTierGatingCell(
-    'rejects user-JWT caller on non-public instance',
+    'admits user-JWT caller past the tier gate, then the service refuses a non-member of a non-public instance',
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const { instance, proposals } = await setupVotingInstance(testData, {
@@ -1413,14 +1415,20 @@ describeDecisionAccessTierGating('submitVote', {
       });
 
       const caller = await callers.userJwt();
+      const submitting = caller.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      });
 
-      await expectFailsAccessTierGate(
-        caller.decision.submitVote({
-          processInstanceId: instance.instance.id,
-          selectedProposalIds: [proposals[0]!.id],
+      await expectPassesAccessTierGate(submitting);
+      await expect(submitting).rejects.toMatchObject({
+        cause: { name: 'UnauthorizedError' },
+      });
+      await expect(
+        db.query.decisionsVoteSubmissions.findFirst({
+          where: { processInstanceId: instance.instance.id },
         }),
-        'user',
-      );
+      ).resolves.toBeUndefined();
     },
   ),
 
@@ -1637,15 +1645,15 @@ describe.concurrent('submitVote with an enrolment rule', () => {
   });
 });
 
-describe.concurrent('submitVote scoped to the voter district', () => {
+describe.concurrent("submitVote scoped to the voter's category", () => {
   const ATTESTATION = 'I affirm that I live in the city.';
 
-  const enrolInDistrictFive = async (
+  const enrolInAreaFive = async (
     testData: TestDecisionsDataManager,
     label: string,
     onTestFinished: (fn: () => Promise<void>) => void,
   ) => {
-    const five = `District 5 ${label}`;
+    const five = `Area 5 ${label}`;
     const { setup, instance, proposals } = await setupVotingInstance(testData, {
       proposalCount: 2,
       enrolment: { attestation: ATTESTATION, boundary: true },
@@ -1673,19 +1681,19 @@ describe.concurrent('submitVote scoped to the voter district', () => {
     };
     await resolveVoterAddress({
       ...key,
-      address: 'inside district five',
+      address: 'inside area five',
       geocode: async () => [{ lat: 40.5, lng: -73.5 }],
     });
     await affirmVoterAttestation(key);
     return { setup, instance, proposals };
   };
 
-  it('given a District 5 voter picks a District 7 proposal, then the vote is refused as outside their district and nothing is written', async ({
+  it('given an Area 5 voter picks a proposal outside Area 5, then the vote is refused as outside their category and nothing is written', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { setup, instance, proposals } = await enrolInDistrictFive(
+    const { setup, instance, proposals } = await enrolInAreaFive(
       testData,
       task.id,
       onTestFinished,
@@ -1697,7 +1705,7 @@ describe.concurrent('submitVote scoped to the voter district', () => {
         processInstanceId: instance.instance.id,
         selectedProposalIds: [proposals[1]!.id],
       }),
-    ).rejects.toMatchObject({ cause: { name: 'VoteOutsideDistrictError' } });
+    ).rejects.toMatchObject({ cause: { name: 'VoteOutsideCategoryError' } });
     await expect(
       db.query.decisionsVoteSubmissions.findFirst({
         where: { processInstanceId: instance.instance.id },
@@ -1705,12 +1713,12 @@ describe.concurrent('submitVote scoped to the voter district', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('given a District 5 voter picks a District 5 proposal, then the vote is written', async ({
+  it('given an Area 5 voter picks an Area 5 proposal, then the vote is written', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { setup, instance, proposals } = await enrolInDistrictFive(
+    const { setup, instance, proposals } = await enrolInAreaFive(
       testData,
       task.id,
       onTestFinished,
@@ -1728,5 +1736,131 @@ describe.concurrent('submitVote scoped to the voter district', () => {
         columns: { id: true },
       }),
     ).resolves.toEqual({ id: result.id });
+  });
+});
+
+describe.concurrent('submitVote on a decision that is not public', () => {
+  it('given a decision with no Public role, when a confirmed account outside the decision votes, then the vote is refused and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    const outsider = await createGatingCallers(onTestFinished).userJwt();
+
+    await expect(
+      outsider.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('given a decision with no Public role, when an account in the network but outside the decision votes, then the vote is refused and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    const outsider = await createGatingCallers(onTestFinished).networkJwt();
+
+    await expect(
+      outsider.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe.concurrent('submitVote on a public decision', () => {
+  it('given a decision whose Public role grants the vote, when an anonymous session votes, then the vote is refused at the tier gate and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    await testData.makeDecisionPublic(instance.profileId);
+    const anonymous = await createGatingCallers(onTestFinished).anonJwt();
+
+    await expectFailsAccessTierGate(
+      anonymous.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+      'anon',
+    );
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('given a decision whose Public role grants the vote, when a confirmed account outside the network and the decision votes, then the submission is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    await testData.makeDecisionPublic(instance.profileId);
+    const caller = await createGatingCallers(onTestFinished).userJwt();
+
+    const result = await caller.decision.submitVote({
+      processInstanceId: instance.instance.id,
+      selectedProposalIds: [proposals[0]!.id],
+    });
+
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { id: result.id },
+        columns: { processInstanceId: true },
+      }),
+    ).resolves.toEqual({ processInstanceId: instance.instance.id });
+  });
+
+  it('given a decision whose Public role grants reading only, when a confirmed account outside the decision votes, then the vote is refused and nothing is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+    await testData.makeDecisionPublic(
+      instance.profileId,
+      TEST_PERMISSION_BITS.READ,
+    );
+    const caller = await createGatingCallers(onTestFinished).userJwt();
+
+    await expect(
+      caller.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
   });
 });

@@ -3,16 +3,16 @@
 import { useUser } from '@/utils/UserProvider';
 import { getLoginHref } from '@/utils/getLoginHref';
 import { Button } from '@op/sense/Button';
-import { Checkbox } from '@op/sense/Checkbox';
 import { Dialog, DialogContent } from '@op/sense/Dialog';
-import { Field, FieldLabel } from '@op/sense/Field';
 import { Header2 } from '@op/sense/Header';
 import { CheckIcon } from '@op/sense/icons';
 import { useQueryState } from 'nuqs';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { LuUserRoundMinus, LuUserRoundPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
+
+import { PolicyConsentField } from '../PolicyConsent';
 
 /**
  * Promote an anonymous visitor to a full account. Shown when `?promote=1` is on
@@ -104,25 +104,7 @@ const PromoteAccountModalContent = ({
           {/* TODO(anon-upgrade): this checkbox only gates the button; ToS/privacy
               acceptance isn't persisted for the anon account. Pending team
               decision on what accepting terms means for an anonymous user. */}
-          <Field orientation="horizontal">
-            <Checkbox
-              id="promote-tos"
-              checked={agreed}
-              onCheckedChange={setAgreed}
-            />
-            <FieldLabel htmlFor="promote-tos">
-              <span className="text-sm">
-                {t.rich('auth.policyConsentShort', {
-                  tos: (chunks: ReactNode) => (
-                    <PolicyLink href="/info/tos">{chunks}</PolicyLink>
-                  ),
-                  privacy: (chunks: ReactNode) => (
-                    <PolicyLink href="/info/privacy">{chunks}</PolicyLink>
-                  ),
-                })}
-              </span>
-            </FieldLabel>
-          </Field>
+          <PolicyConsentField checked={agreed} onCheckedChange={setAgreed} />
           <Button
             variant="outline"
             className="w-full"
@@ -152,24 +134,3 @@ const PromoteAccountModalContent = ({
     </div>
   );
 };
-
-// Opens a policy page in a new tab without toggling the consent checkbox it
-// sits inside (stop the click from reaching the surrounding Checkbox).
-const PolicyLink = ({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) => (
-  <a
-    href={href}
-    target="_blank"
-    rel="noreferrer"
-    className="text-primary underline"
-    onClick={(e) => e.stopPropagation()}
-    onPointerDown={(e) => e.stopPropagation()}
-  >
-    {children}
-  </a>
-);

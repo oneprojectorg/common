@@ -4,7 +4,7 @@ import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
 import {
-  networkAuthenticatedProcedure,
+  authenticatedConfirmedProcedure,
   openProcedure,
   router,
 } from '../../trpcFactory';
@@ -21,8 +21,11 @@ const submitVoteInput = z.object({
 });
 
 export const votingRouter = router({
-  // Submit user's vote (validates against current schema)
-  submitVote: networkAuthenticatedProcedure({
+  // Submit user's vote (validates against current schema). Confirmed tier, not
+  // the network allow-list: a public decision's voter is a confirmed account
+  // that is not in the network. The service asserts the vote permission, which
+  // members and the decision's Public role hold (ADR 0008).
+  submitVote: authenticatedConfirmedProcedure({
     rateLimit: { windowSize: 10, maxRequests: 5 },
   })
     .input(submitVoteInput)

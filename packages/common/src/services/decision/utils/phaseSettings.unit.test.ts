@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { getPresetRules } from '../getPresetRules';
@@ -832,7 +833,11 @@ describe('getVoterEnrolment', () => {
           },
         },
       }),
-    ).toEqual({ attestation: 'I affirm.', boundary: true });
+    ).toEqual({
+      attestation: 'I affirm.',
+      boundary: true,
+      chooseCategory: false,
+    });
   });
 
   it('treats a rule without the boundary flag as not requiring a boundary', () => {
@@ -840,7 +845,27 @@ describe('getVoterEnrolment', () => {
       getVoterEnrolment({
         rules: { voting: { enrolment: { attestation: 'I affirm.' } } },
       }),
-    ).toEqual({ attestation: 'I affirm.', boundary: false });
+    ).toEqual({
+      attestation: 'I affirm.',
+      boundary: false,
+      chooseCategory: false,
+    });
+  });
+
+  it('returns the choose-category flag when the rule lets voters pick their category', () => {
+    expect(
+      getVoterEnrolment({
+        rules: {
+          voting: {
+            enrolment: { attestation: 'I affirm.', chooseCategory: true },
+          },
+        },
+      }),
+    ).toEqual({
+      attestation: 'I affirm.',
+      boundary: false,
+      chooseCategory: true,
+    });
   });
 
   it('returns undefined when the rule is absent, so no enrolment step applies', () => {
@@ -858,5 +883,83 @@ describe('getVoterEnrolment', () => {
         },
       }),
     ).toBe(undefined);
+  });
+});
+
+describe('getVoterEnrolment properties', () => {
+  type EnrolmentPhase = Parameters<typeof getVoterEnrolment>[0];
+
+  // Whitespace-only, padded and plain texts, so both branches are common.
+  const attestationArbitrary = fc.oneof(
+    fc.stringMatching(/^[ \t\n\r\u00a0\u2003]*$/),
+    fc
+      .tuple(
+        fc.stringMatching(/^[ \t\n]{0,3}$/),
+        fc.string({ minLength: 1, unit: 'grapheme' }),
+        fc.stringMatching(/^[ \t\n]{0,3}$/),
+      )
+      .map(([before, text, after]) => `${before}${text}${after}`),
+  );
+
+  // A flag of any JSON type, with `true`, `false` and "true" made common.
+  const flagArbitrary = fc.oneof(
+    fc.constantFrom(true, false, 'true', 1, null),
+    fc.jsonValue(),
+  );
+
+  const enrolmentArbitrary = fc.record(
+    {
+      attestation: attestationArbitrary,
+      boundary: flagArbitrary,
+      chooseCategory: flagArbitrary,
+    },
+    { requiredKeys: ['attestation'] },
+  );
+
+  // Rules come from a jsonb column, where a hand-edited flag can hold any JSON
+  // type; parsing is how such a value reaches the reader.
+  const phaseFrom = (enrolment: unknown): EnrolmentPhase =>
+    JSON.parse(JSON.stringify({ rules: { voting: { enrolment } } }));
+
+  it('given any enrolment rule, then it is undefined iff the trimmed attestation is empty', () => {
+    fc.assert(
+      fc.property(enrolmentArbitrary, (enrolment) => {
+        expect(getVoterEnrolment(phaseFrom(enrolment)) === undefined).toBe(
+          enrolment.attestation.trim() === '',
+        );
+      }),
+    );
+  });
+
+  it('given a rule with a non-blank attestation, then the attestation is trimmed and each flag is set only by a literal true', () => {
+    fc.assert(
+      fc.property(enrolmentArbitrary, (enrolment) => {
+        const result = getVoterEnrolment(phaseFrom(enrolment));
+        if (enrolment.attestation.trim() === '') {
+          return;
+        }
+        expect(result).toEqual({
+          attestation: enrolment.attestation.trim(),
+          boundary: enrolment.boundary === true,
+          chooseCategory: enrolment.chooseCategory === true,
+        });
+      }),
+    );
+  });
+
+  it('given a phase with no enrolment rule, then there is no enrolment step', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<EnrolmentPhase>(
+          {},
+          { rules: {} },
+          { rules: { voting: {} } },
+          { rules: { voting: { submit: true } } },
+        ),
+        (phase) => {
+          expect(getVoterEnrolment(phase)).toBeUndefined();
+        },
+      ),
+    );
   });
 });

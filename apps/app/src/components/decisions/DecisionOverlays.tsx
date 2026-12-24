@@ -6,6 +6,7 @@ import { DecisionTranslationProvider } from './DecisionTranslationContext';
 import { JoinAccountModal } from './JoinAccountModal';
 import { PhaseEntryCustomForm } from './PhaseEntryCustomForm';
 import { PromoteAccountModal } from './PromoteAccountModal';
+import { canJoinDecision } from './canJoinDecision';
 import { getDecisionDetectionText } from './translationDetectionText';
 
 /**
@@ -25,9 +26,7 @@ export const DecisionOverlays = ({
   children: ReactNode;
 }) => {
   const access = processInstance.access;
-  // A viewer who can submit proposals without an account is on a public
-  // process, where Join (account claim) replaces Log in.
-  const canJoin = access?.submitProposals === true;
+  const canJoin = canJoinDecision(access);
 
   return (
     <DecisionTranslationProvider

@@ -3,10 +3,11 @@
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
-import type {
-  DecisionAccess,
-  InstancePhaseData,
+import {
+  type DecisionAccess,
+  type InstancePhaseData,
   ProposalFilter,
 } from '@op/api/encoders';
 import {
@@ -18,6 +19,7 @@ import {
 } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { cn } from '@op/sense/lib/utils';
+import { usePostHog } from 'posthog-js/react';
 import {
   type ReactNode,
   type RefCallback,
@@ -32,6 +34,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { FilterBarEnd, type FilterBarSelectControl } from './FilterBar';
 import { MobileViewSwitch } from './MobileViewSwitch';
+import { NoProposalsInTerm } from './NoProposalsInTerm';
 import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
@@ -318,6 +321,8 @@ const ProposalsListContent = ({
   const {
     queryParams,
     voteStatus,
+    appliedTerm,
+    isCategoryPickHidden,
     availableFilters,
     statusItems,
     tabsOwnAudience,
@@ -342,6 +347,25 @@ const ProposalsListContent = ({
   const isInReviewPhase = !!currentPhase && isReviewPhase(currentPhase);
   const isInVotingPhase = !!currentPhase && isVotingPhase(currentPhase);
   const t = useTranslations();
+  const posthog = usePostHog();
+
+  // A reader's own pick only; the default tab a page lands on is not one.
+  // Ballot-only: elsewhere the tabs are the long-standing browse filter.
+  const changeFilterTab = useCallback(
+    (next: ProposalFilter) => {
+      setProposalFilter(next);
+      if (isInVotingPhase && phase !== 'results') {
+        posthog?.capture(
+          'ballot_filter_tab_viewed',
+          getDecisionCommonProperties({
+            decisionInstanceId: instanceId,
+            additionalProps: { filter: next },
+          }),
+        );
+      }
+    },
+    [setProposalFilter, isInVotingPhase, phase, posthog, instanceId],
+  );
 
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -499,7 +523,9 @@ const ProposalsListContent = ({
     setSelectedCategories,
     sortOrder,
     setSortOrder,
-    categories,
+    // The term tab is itself the category scope: offering picks there would
+    // read as narrowing it, while the query ignores them.
+    categories: isCategoryPickHidden ? [] : categories,
   };
 
   const {
@@ -539,6 +565,17 @@ const ProposalsListContent = ({
   // One value the whole render branches on, so the view, its sentinel and its
   // empty state can't disagree about which one is showing.
   const browseView = isEmptyUnfiltered ? 'grid' : effectiveView;
+
+  // The term holds nothing yet. A search or status pick on top of it keeps the
+  // generic empty state, which names the search and offers to clear it.
+  const emptyTerm =
+    allProposals.length === 0 &&
+    !queryParams.search &&
+    !queryParams.status &&
+    !queryParams.notAdvanced &&
+    !queryParams.likedByProfileId
+      ? appliedTerm
+      : null;
 
   // One renderer per view, so a view the toggle can offer always has something
   // to draw — adding to `PROPOSAL_VIEWS` fails to compile until it does.
@@ -669,7 +706,11 @@ const ProposalsListContent = ({
         tabs={tabs}
         header={
           customHeader ?? (
-            <ProposalsListHeader count={total} total={totalProposalCount} />
+            <ProposalsListHeader
+              count={total}
+              total={totalProposalCount}
+              term={appliedTerm?.label}
+            />
           )
         }
         controls={controls}
@@ -699,6 +740,15 @@ const ProposalsListContent = ({
       </ProposalsListToolbar>
     );
 
+  const browseContent = emptyTerm ? (
+    <NoProposalsInTerm
+      term={emptyTerm.label}
+      onShowAll={() => changeFilterTab(ProposalFilter.ALL)}
+    />
+  ) : (
+    browseViews[browseView]
+  );
+
   const listViews = (
     <>
       {isVotingEnabled ? (
@@ -708,10 +758,10 @@ const ProposalsListContent = ({
           votedProposalIds={selectedProposalIds}
           aboveBar={mobileViewSwitch}
         >
-          {browseViews[browseView]}
+          {browseContent}
         </VotingBallotProvider>
       ) : (
-        browseViews[browseView]
+        browseContent
       )}
 
       {/* Grid mode: the load-more skeletons render inside the masonry (see
@@ -741,7 +791,7 @@ const ProposalsListContent = ({
         <ProposalFilterTabs
           items={availableFilters}
           value={proposalFilter}
-          onValueChange={setProposalFilter}
+          onValueChange={changeFilterTab}
           extraTab={extraTab}
           renderBar={renderBar}
         >

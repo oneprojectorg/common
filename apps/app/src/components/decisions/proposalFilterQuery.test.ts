@@ -1,4 +1,5 @@
 import { ProposalFilter, ProposalStatus } from '@op/api/encoders';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,7 +7,10 @@ import {
   isFilterActive,
   resolveFilters,
 } from './proposalFilterQuery';
-import type { ProposalFilterItem } from './proposalFilterQuery';
+import {
+  PROPOSAL_STATUS_VALUES,
+  type ProposalFilterItem,
+} from './proposalFilterQuery';
 
 const MY_PROFILE = 'profile-1';
 
@@ -30,6 +34,13 @@ const items = (hasVoted: boolean, profileId?: string): ProposalFilterItem[] => [
   { id: ProposalFilter.REJECTED, label: 'Not advanced' },
 ];
 
+const TERM_ID = 'term-1';
+
+const withTerm = (hasVoted: boolean): ProposalFilterItem[] => [
+  { id: ProposalFilter.MY_CATEGORY, label: 'Proposals in Ward 5' },
+  ...items(hasVoted, MY_PROFILE),
+];
+
 const resolve = (
   overrides: Partial<Parameters<typeof resolveFilters>[0]> = {},
 ) =>
@@ -40,6 +51,7 @@ const resolve = (
     filterParam: null,
     initialFilter: undefined,
     hasVoted: false,
+    hasEnrolledTerm: false,
     statusParam: null,
     availableStatuses: ['all', 'not-advanced', 'liked'],
     ...overrides,
@@ -142,6 +154,57 @@ describe('resolveFilters', () => {
         .proposalFilter,
     ).toBe(ProposalFilter.MY_BALLOT);
   });
+
+  it('puts the term tab first where tabs own the audience', () => {
+    expect(
+      resolve({ everyFilter: withTerm(false), hasEnrolledTerm: true })
+        .availableFilters[0]?.id,
+    ).toBe(ProposalFilter.MY_CATEGORY);
+  });
+
+  it('defaults an enrolled voter who has not voted to their term', () => {
+    expect(
+      resolve({ everyFilter: withTerm(false), hasEnrolledTerm: true })
+        .proposalFilter,
+    ).toBe(ProposalFilter.MY_CATEGORY);
+  });
+
+  it('keeps the ballot as the default once an enrolled voter has voted', () => {
+    expect(
+      resolve({
+        everyFilter: withTerm(true),
+        hasEnrolledTerm: true,
+        hasVoted: true,
+      }).proposalFilter,
+    ).toBe(ProposalFilter.MY_BALLOT);
+  });
+
+  it('lets ?filter= override the term default', () => {
+    expect(
+      resolve({
+        everyFilter: withTerm(false),
+        hasEnrolledTerm: true,
+        filterParam: ProposalFilter.ALL,
+      }).proposalFilter,
+    ).toBe(ProposalFilter.ALL);
+  });
+
+  it('round-trips ?filter=my-category for an enrolled voter', () => {
+    expect(
+      resolve({
+        everyFilter: withTerm(true),
+        hasEnrolledTerm: true,
+        hasVoted: true,
+        filterParam: ProposalFilter.MY_CATEGORY,
+      }).proposalFilter,
+    ).toBe(ProposalFilter.MY_CATEGORY);
+  });
+
+  it('falls back to all for a term link from someone not enrolled', () => {
+    expect(
+      resolve({ filterParam: ProposalFilter.MY_CATEGORY }).proposalFilter,
+    ).toBe(ProposalFilter.ALL);
+  });
 });
 
 const build = (
@@ -160,6 +223,30 @@ const build = (
   });
 
 describe('buildQueryParams', () => {
+  it('scopes the term tab to the enrolled term', () => {
+    expect(
+      build({ filter: ProposalFilter.MY_CATEGORY, enrolledTermId: TERM_ID })
+        .categoryIds,
+    ).toEqual([TERM_ID]);
+  });
+
+  it('ignores category picks on the term tab', () => {
+    expect(
+      build({
+        filter: ProposalFilter.MY_CATEGORY,
+        enrolledTermId: TERM_ID,
+        categories: ['other-term'],
+      }).categoryIds,
+    ).toEqual([TERM_ID]);
+  });
+
+  it('keeps category picks on every other tab', () => {
+    expect(
+      build({ enrolledTermId: TERM_ID, categories: ['other-term'] })
+        .categoryIds,
+    ).toEqual(['other-term']);
+  });
+
   it('applies both axes at once', () => {
     const params = build({
       filter: ProposalFilter.MY_PROPOSALS,
@@ -288,5 +375,102 @@ describe('isFilterActive with a pinned audience', () => {
     });
 
     expect(isFilterActive(params, { ignoreAudience: true })).toBe(true);
+  });
+});
+
+describe('buildQueryParams properties', () => {
+  const idArbitrary = fc.constantFrom('term-1', 'term-2', 'cat-a', 'cat-b');
+
+  const inputArbitrary = fc.record({
+    instanceId: fc.uuid(),
+    phase: fc.constantFrom<'results' | undefined>('results', undefined),
+    currentProfileId: fc.option(fc.constant(MY_PROFILE), { nil: undefined }),
+    categories: fc.uniqueArray(idArbitrary, { maxLength: 3 }),
+    search: fc.constantFrom('', 'park', 'زراعة'),
+    sortOrder: fc.constantFrom('newest', 'oldest'),
+    status: fc.constantFrom(...PROPOSAL_STATUS_VALUES),
+  });
+
+  const otherFilterArbitrary = fc.constantFrom(
+    ...Object.values(ProposalFilter).filter(
+      (filter) => filter !== ProposalFilter.MY_CATEGORY,
+    ),
+  );
+
+  // An empty id is how an unenrolled voter reaches the builder, as is none.
+  const noTermArbitrary = fc.constantFrom<string | undefined>(undefined, '');
+
+  it('given the term tab and an enrolled term, then the query is scoped to exactly that term whatever categories are picked', () => {
+    fc.assert(
+      fc.property(inputArbitrary, idArbitrary, (input, enrolledTermId) => {
+        expect(
+          buildQueryParams({
+            ...input,
+            filter: ProposalFilter.MY_CATEGORY,
+            enrolledTermId,
+          }).categoryIds,
+        ).toEqual([enrolledTermId]);
+      }),
+    );
+  });
+
+  it('given the term tab and no enrolled term, then the query carries the picked categories, and none when nothing is picked', () => {
+    fc.assert(
+      fc.property(inputArbitrary, noTermArbitrary, (input, enrolledTermId) => {
+        expect(
+          buildQueryParams({
+            ...input,
+            filter: ProposalFilter.MY_CATEGORY,
+            enrolledTermId,
+          }).categoryIds,
+        ).toEqual(input.categories.length > 0 ? input.categories : undefined);
+      }),
+    );
+  });
+
+  it('given any other filter, then the query carries the picked categories whatever the enrolled term, and none when nothing is picked', () => {
+    fc.assert(
+      fc.property(
+        inputArbitrary,
+        otherFilterArbitrary,
+        fc.oneof(noTermArbitrary, idArbitrary),
+        (input, filter, enrolledTermId) => {
+          const params = buildQueryParams({ ...input, filter, enrolledTermId });
+
+          expect(params.categoryIds).toEqual(
+            input.categories.length > 0 ? input.categories : undefined,
+          );
+          expect('categoryIds' in params).toBe(input.categories.length > 0);
+        },
+      ),
+    );
+  });
+
+  it('given any filter, then the enrolled term and the category picks change nothing but categoryIds', () => {
+    fc.assert(
+      fc.property(
+        inputArbitrary,
+        fc.constantFrom(...Object.values(ProposalFilter)),
+        fc.oneof(noTermArbitrary, idArbitrary),
+        (input, filter, enrolledTermId) => {
+          const withTerm = buildQueryParams({
+            ...input,
+            filter,
+            enrolledTermId,
+          });
+          const without = buildQueryParams({
+            ...input,
+            categories: [],
+            filter,
+          });
+
+          // `toEqual` treats an undefined key as absent.
+          expect({ ...withTerm, categoryIds: undefined }).toEqual({
+            ...without,
+            categoryIds: undefined,
+          });
+        },
+      ),
+    );
   });
 });

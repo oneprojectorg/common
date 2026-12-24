@@ -1,0 +1,67 @@
+import { cache } from '@op/cache';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { forwardGeocode } from './forwardGeocode';
+
+// `cache` wraps the lookup; stubbed to run `fetch()` so the test sees whether
+// a lookup went through it at all.
+vi.mock('@op/cache', () => ({
+  cache: vi.fn(
+    async ({ fetch }: { fetch: () => Promise<unknown> }) => await fetch(),
+  ),
+}));
+vi.mock('@op/logging', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+}));
+
+const mockCache = vi.mocked(cache);
+
+const place = {
+  id: 'place-1',
+  displayName: { text: 'City Hall' },
+  formattedAddress: '90 W Broad St, Columbus, OH, USA',
+  addressComponents: [
+    { types: ['country'], shortText: 'US', longText: 'United States' },
+  ],
+  location: { latitude: 39.9612, longitude: -82.9988 },
+};
+
+describe('forwardGeocode', () => {
+  beforeEach(() => {
+    vi.stubEnv('GOOGLE_MAPS_API_KEY', 'test-key');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ places: [place] }),
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    mockCache.mockClear();
+  });
+
+  it('given a lookup, then it reads and writes the cache keyed by the query', async () => {
+    const result = await forwardGeocode({ query: '90 W Broad St' });
+
+    expect(result.map((point) => point.placeId)).toEqual(['place-1']);
+    expect(mockCache).toHaveBeenCalledTimes(1);
+    expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
+      type: 'geonames',
+      params: ['90 W Broad St', undefined, undefined],
+    });
+  });
+
+  it("given a voter's address (cached: false), then the query never reaches the cache", async () => {
+    const result = await forwardGeocode({
+      query: '90 W Broad St',
+      cached: false,
+    });
+
+    expect(result.map((point) => point.placeId)).toEqual(['place-1']);
+    expect(mockCache).not.toHaveBeenCalled();
+  });
+});

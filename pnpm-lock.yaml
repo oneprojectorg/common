@@ -774,6 +774,9 @@ importers:
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.13.3)(vite@6.4.6(@types/node@24.13.3)(jiti@2.6.1)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.19.3)(yaml@2.9.1))(vitest@5.1.2)
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
       jsdom:
         specifier: 27.1.0
         version: 27.1.0(supports-color@8.1.1)

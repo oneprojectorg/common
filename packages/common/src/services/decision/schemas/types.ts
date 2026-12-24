@@ -18,6 +18,8 @@ export interface VoterEnrolmentRule {
   attestation: string;
   /** The voter's address must resolve to one of the decision's boundaries. */
   boundary?: boolean;
+  /** The voter may pick their category from the process's categories instead of giving an address. */
+  chooseCategory?: boolean;
 }
 
 export interface PhaseRules {
