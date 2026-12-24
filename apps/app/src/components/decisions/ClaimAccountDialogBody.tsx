@@ -8,12 +8,15 @@ import {
   goToOnboarding,
   useClaimAccount,
 } from '@/hooks/useClaimAccount';
+import { useCompleteOnboarding } from '@/hooks/useCompleteOnboarding';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { getLoginHref } from '@/utils/getLoginHref';
 import {
+  isSafeRedirectPath,
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
 } from '@op/common/client';
+import { logger } from '@op/logging/client';
 import { Alert, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import {
@@ -40,11 +43,25 @@ import {
   codeSentToLabel,
   isValidOtpLength,
 } from '../AuthPanel';
+import { PolicyConsentField } from '../PolicyConsent';
 import { isValidEmail } from './emailUtils';
 
+/**
+ * What follows a successful claim. `onboarding` goes through the promote
+ * onboarding at /start (personal details, then the policies) and back to
+ * `returnPath`. `return` completes the account here, with the policies
+ * agreed to on this screen, and goes straight back: the profile keeps its
+ * generated name. Google always goes through onboarding, since its redirect
+ * cannot complete the account in this page; with `return` that onboarding is
+ * the policies alone.
+ */
+type AfterClaim = 'onboarding' | 'return';
+
 interface ClaimAccountDialogBodyProps {
-  /** Where onboarding sends the voter once their account is claimed. */
+  /** Where the voter lands once their account is claimed. */
   returnPath: string;
+  /** Defaults to `onboarding`. */
+  afterClaim?: AfterClaim;
   /** The first screen's title; the code screen names the channel instead. */
   title: ReactNode;
   /** The first screen's description; the code screen says where the code went. */
@@ -64,13 +81,14 @@ interface ClaimAccountDialogBodyProps {
  */
 export const ClaimAccountDialogBody = ({
   returnPath,
+  afterClaim = 'onboarding',
   title,
   description,
   onBrowse,
   onScreenChange,
 }: ClaimAccountDialogBodyProps) => {
   const t = useTranslations();
-  const flow = useClaimAccountFlow({ returnPath, onScreenChange });
+  const flow = useClaimAccountFlow({ returnPath, afterClaim, onScreenChange });
   const { otpSent, isPhone, isSubmitting, activeChannel, smsEnabled } = flow;
   // The claim flow is for a visitor with no account: it refuses a contact
   // that already has one. A returning voter signs in instead, and comes
@@ -145,6 +163,13 @@ export const ClaimAccountDialogBody = ({
               }}
               isTriggersDisabled={isSubmitting}
             />
+            {flow.needsConsent ? (
+              <PolicyConsentField
+                checked={flow.hasAgreed}
+                disabled={isSubmitting}
+                onCheckedChange={flow.setHasAgreed}
+              />
+            ) : null}
             <p className="text-muted-foreground">
               {t.rich('auth.haveAccountPrompt', {
                 login: (chunks: ReactNode) => (
@@ -175,7 +200,7 @@ export const ClaimAccountDialogBody = ({
             <AuthSendCodeButton
               isPhone={isPhone}
               isLoading={isSubmitting}
-              isDisabled={isSubmitting || !flow.contactIsValid}
+              isDisabled={!flow.canSendCode}
               onSubmit={() => {
                 void flow.submitContact();
               }}
@@ -190,11 +215,14 @@ export const ClaimAccountDialogBody = ({
   );
 };
 
-/** The claim flow's state and transitions: contact, then code, then onboarding. */
+/** The claim flow's state and transitions: contact, then code, then what follows the claim. */
 const useClaimAccountFlow = ({
   returnPath,
+  afterClaim,
   onScreenChange,
-}: Pick<ClaimAccountDialogBodyProps, 'returnPath' | 'onScreenChange'>) => {
+}: Pick<ClaimAccountDialogBodyProps, 'returnPath' | 'onScreenChange'> & {
+  afterClaim: AfterClaim;
+}) => {
   const t = useTranslations();
   const supabase = createSBBrowserClient();
   const {
@@ -203,6 +231,7 @@ const useClaimAccountFlow = ({
     requestPhoneCode,
     verifyPhoneCode,
   } = useClaimAccount();
+  const completeOnboarding = useCompleteOnboarding();
   // Same flag the login screen gates its phone channel on, so the two agree
   // about whether SMS exists at all.
   const smsEnabled = useFeatureFlag('sms-login') ?? false;
@@ -215,6 +244,10 @@ const useClaimAccountFlow = ({
   const [contactError, setContactError] = useState<string | undefined>();
   const [codeError, setCodeError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasAgreed, setHasAgreed] = useState(false);
+  // Onboarding collects the policies on its own screen; a claim that returns
+  // here agrees to them before the code is sent.
+  const needsConsent = afterClaim === 'return';
 
   const setOtpSent = (sent: boolean) => {
     setOtpSentState(sent);
@@ -230,6 +263,7 @@ const useClaimAccountFlow = ({
   const contactIsValid = isPhone
     ? isValidTypedPhoneNumber(phone)
     : isValidEmail(email);
+  const canSendCode = contactIsValid && (!needsConsent || hasAgreed);
 
   // Google is a redirect flow, not an in-page OTP exchange, so the
   // destination has to travel as the callback's own `redirect` param.
@@ -243,15 +277,40 @@ const useClaimAccountFlow = ({
   // equivalent (linkIdentity) before this is correct for public processes.
   const continueWithGoogle = async () => {
     const callbackUrl = new URL('/api/auth/callback', window.location.origin);
-    callbackUrl.searchParams.set('redirect', getOnboardingPath(returnPath));
+    callbackUrl.searchParams.set(
+      'redirect',
+      getOnboardingPath(returnPath, {
+        personalDetails: afterClaim === 'onboarding',
+      }),
+    );
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: callbackUrl.toString() },
     });
   };
 
+  // The account is claimed: finish as `afterClaim` says. Both ends leave the
+  // page, so `isSubmitting` stays on; a failure to complete the account
+  // reports where the voter is and lets them try again.
+  const finishClaim = async (setError: (message: string) => void) => {
+    if (afterClaim === 'onboarding') {
+      goToOnboarding(returnPath);
+      return;
+    }
+    try {
+      await completeOnboarding();
+    } catch (error) {
+      logger.error('claim: completing the account failed', { error });
+      setError(t("That didn't work"));
+      setIsSubmitting(false);
+      return;
+    }
+    window.location.assign(isSafeRedirectPath(returnPath) ? returnPath : '/');
+  };
+
   const submitContact = async () => {
-    if (isSubmitting || !contactIsValid) {
+    // Enter in the contact field lands here too, so the gate is the flow's.
+    if (isSubmitting || !canSendCode) {
       return;
     }
 
@@ -274,7 +333,7 @@ const useClaimAccountFlow = ({
         return;
       }
       if (!result.needsOtp) {
-        goToOnboarding(returnPath);
+        await finishClaim(setContactError);
         return;
       }
       setOtpSent(true);
@@ -303,7 +362,7 @@ const useClaimAccountFlow = ({
         ? await verifyPhoneCode({ phone, token })
         : await verifyEmailCode({ email, token });
       if (result.ok) {
-        goToOnboarding(returnPath);
+        await finishClaim(setCodeError);
         return;
       }
       setCodeError(codeFailureMessage(result.reason, t));
@@ -351,13 +410,16 @@ const useClaimAccountFlow = ({
     contactError,
     codeError,
     isSubmitting,
+    hasAgreed,
     smsEnabled,
     activeChannel,
     isPhone,
-    contactIsValid,
+    needsConsent,
+    canSendCode,
     sentTo,
     setEmail,
     setPhone,
+    setHasAgreed,
     continueWithGoogle,
     submitContact,
     submitToken,

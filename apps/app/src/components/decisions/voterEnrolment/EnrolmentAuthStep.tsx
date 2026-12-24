@@ -20,7 +20,8 @@ interface EnrolmentAuthStepProps {
 
 /**
  * Welcome and sign-in: the public Join flow with the decision's own welcome.
- * Onboarding brings the voter back to this page with `?enrol=1`, where the
+ * The claim completes the account here, with no personal-details screen in
+ * between, and brings the voter back to this page with `?enrol=1`, where the
  * dialog reopens at the next step.
  */
 export const EnrolmentAuthStep = ({
@@ -49,6 +50,7 @@ export const EnrolmentAuthStep = ({
   return (
     <ClaimAccountDialogBody
       returnPath={`${pathname}?${ENROL_PARAM}=1`}
+      afterClaim="return"
       title={t.rich('welcomeTitle', {
         processName,
         bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi>,

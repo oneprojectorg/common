@@ -3,6 +3,7 @@ export {
   expect,
   ANALYTICS_CONSENT_KEY_PREFIX,
   TEST_USER_DEFAULT_PASSWORD,
+  anonymousStorageState,
   authenticateAsUser,
   authenticateAnonymously,
   createSignedInStorageState,

@@ -5,6 +5,7 @@ import en from '../lib/i18n/dictionaries/en.json';
 import {
   getClaimEmailErrorMessage,
   getClaimPhoneErrorMessage,
+  getOnboardingPath,
 } from './useClaimAccount';
 
 const t = createTranslator({ locale: 'en', messages: en });
@@ -46,5 +47,27 @@ describe('getClaimEmailErrorMessage', () => {
     expect(taken).toBe(other);
     expect(taken).toBe(t('onboarding.emailCodeNotSentError'));
     expect(taken).not.toMatch(/exists/i);
+  });
+});
+
+describe('getOnboardingPath', () => {
+  it('given a localized destination, then onboarding asks for personal details and returns there', () => {
+    expect(getOnboardingPath('/es/decisions/pb/current')).toBe(
+      '/es/start?promote=1&redirect=%2Fes%2Fdecisions%2Fpb%2Fcurrent',
+    );
+  });
+
+  it('given personal details are not wanted, then the path says so', () => {
+    expect(
+      getOnboardingPath('/en/decisions/pb/current', { personalDetails: false }),
+    ).toBe(
+      '/en/start?promote=1&details=0&redirect=%2Fen%2Fdecisions%2Fpb%2Fcurrent',
+    );
+  });
+
+  it('given an unsafe destination, then onboarding returns to the default locale root', () => {
+    expect(getOnboardingPath('https://evil.example')).toBe(
+      '/en/start?promote=1&redirect=%2F',
+    );
   });
 });

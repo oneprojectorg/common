@@ -301,6 +301,22 @@ export async function authenticateAnonymously(page: Page) {
 }
 
 /**
+ * A visitor with no session, and the analytics consent prompt answered (see
+ * createSignedInStorageState) so it does not sit over the page.
+ */
+export function anonymousStorageState(): StorageState {
+  return {
+    cookies: [],
+    origins: [
+      {
+        origin: 'http://localhost:4100',
+        localStorage: analyticsConsentAnswered(),
+      },
+    ],
+  };
+}
+
+/**
  * Sign the user in through a new Supabase session and return a storage state
  * that carries it. Each call makes a session of its own.
  */
