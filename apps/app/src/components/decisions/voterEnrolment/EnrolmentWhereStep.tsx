@@ -364,7 +364,12 @@ const CategoryField = ({
         }}
       >
         <SelectTrigger id={triggerId} className="w-full">
-          <SelectValue placeholder={t('choosePlaceholder')} />
+          {/* The chosen label is admin-authored and clamps: isolate it as EnumSelectField does. */}
+          <SelectValue
+            placeholder={t('choosePlaceholder')}
+            dir="auto"
+            className="ltr:text-left rtl:text-right"
+          />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>

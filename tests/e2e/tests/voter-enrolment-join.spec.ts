@@ -1,10 +1,19 @@
 import {
+  addProposalToCategory,
   createDecisionInstance,
+  createProposal,
   ensureProposalCategoryTerms,
   getSeededTemplate,
   makeDecisionPublic,
 } from '@op/common/testing/data';
-import type { Page } from '@playwright/test';
+import {
+  ProposalStatus,
+  decisionVoterEnrolments,
+  decisionsVoteProposals,
+  decisionsVoteSubmissions,
+} from '@op/db/schema';
+import { db, eq } from '@op/db/test';
+import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -29,12 +38,13 @@ test.describe('Voter enrolment from a public ballot', () => {
   async function seedPublicVotingDecision({ boundary = false } = {}) {
     const label = randomUUID().slice(0, 6);
     const north = `North ${label}`;
-    const categories = [north, `South ${label}`].map((categoryLabel) => ({
+    const south = `South ${label}`;
+    const categories = [north, south].map((categoryLabel) => ({
       id: categoryLabel,
       label: categoryLabel,
       description: '',
     }));
-    const [org, template] = await Promise.all([
+    const [org, template, terms] = await Promise.all([
       createOrganization({
         testId: `enrol-${label}`,
         supabaseAdmin: admin,
@@ -86,7 +96,66 @@ test.describe('Voter enrolment from a public ballot', () => {
       currentStateId: 'voting',
     });
     await makeDecisionPublic({ profileId: instance.profileId });
-    return { slug: instance.slug, label, north };
+
+    const termId = (categoryLabel: string) => {
+      const term = terms.find((t) => t.label === categoryLabel);
+      if (!term) {
+        throw new Error(`Expected a taxonomy term for ${categoryLabel}`);
+      }
+      return term.taxonomyTermId;
+    };
+
+    // One proposal per category. The card reads the label from
+    // proposalData; the server filters and validates by the junction row,
+    // so both are written.
+    const [northProposal, southProposal] = await Promise.all(
+      [north, south].map(async (categoryLabel) => {
+        const title = `${categoryLabel} community garden`;
+        const proposal = await createProposal({
+          processInstanceId: instance.instance.id,
+          submittedByProfileId: org.organizationProfile.id,
+          status: ProposalStatus.SUBMITTED,
+          proposalData: {
+            title,
+            description: `<p>${title} details.</p>`,
+            category: categoryLabel,
+          },
+        });
+        await addProposalToCategory({
+          proposalId: proposal.id,
+          taxonomyTermId: termId(categoryLabel),
+        });
+        return { id: proposal.id, title };
+      }),
+    );
+    if (!northProposal || !southProposal) {
+      throw new Error('Expected a proposal in each category');
+    }
+
+    return {
+      slug: instance.slug,
+      instanceId: instance.instance.id,
+      label,
+      north,
+      northTermId: termId(north),
+      northProposal,
+      southProposal,
+    };
+  }
+
+  /** Registers the voter for a category and opens the ballot. */
+  async function registerFor(page: Page, dialog: Locator, category: string) {
+    await dialog.getByRole('combobox', { name: 'Choose yours' }).click();
+    await page.getByRole('option', { name: category }).click();
+    await dialog
+      .getByRole('checkbox', { name: 'I confirm that I live in the area.' })
+      .check({ force: true });
+    await dialog.getByRole('button', { name: 'Finish registering' }).click();
+
+    await expect(
+      dialog.getByRole('heading', { name: "You're registered to vote." }),
+    ).toBeVisible({ timeout: 15000 });
+    await dialog.getByRole('button', { name: 'Start voting' }).click();
   }
 
   /** From the ballot, through the welcome dialog, to the claimed account's return. */
@@ -134,18 +203,7 @@ test.describe('Voter enrolment from a public ballot', () => {
   }) => {
     const { slug, label, north } = await seedPublicVotingDecision();
     const dialog = await signUpFromBallot(page, { slug, label });
-
-    await dialog.getByRole('combobox', { name: 'Choose yours' }).click();
-    await page.getByRole('option', { name: north }).click();
-    await dialog
-      .getByRole('checkbox', { name: 'I confirm that I live in the area.' })
-      .check({ force: true });
-    await dialog.getByRole('button', { name: 'Finish registering' }).click();
-
-    await expect(
-      dialog.getByRole('heading', { name: "You're registered to vote." }),
-    ).toBeVisible({ timeout: 15000 });
-    await dialog.getByRole('button', { name: 'Start voting' }).click();
+    await registerFor(page, dialog, north);
 
     // The ballot opens on the voter's own category. The label is isolated
     // for bidi, so match it rather than the whole name.
@@ -153,6 +211,113 @@ test.describe('Voter enrolment from a public ballot', () => {
     await expect(ownTab).toBeVisible({ timeout: 15000 });
     await expect(ownTab).toContainText('Proposals in');
     await expect(ownTab).toContainText(north);
+  });
+
+  test('a registered voter casts a ballot within their category', async ({
+    page,
+  }) => {
+    const {
+      slug,
+      instanceId,
+      label,
+      north,
+      northTermId,
+      northProposal,
+      southProposal,
+    } = await seedPublicVotingDecision();
+    const dialog = await signUpFromBallot(page, { slug, label });
+    await registerFor(page, dialog, north);
+
+    const ownTab = page.getByRole('tab', { selected: true });
+    await expect(ownTab).toContainText(north, { timeout: 15000 });
+
+    const card = (title: string) =>
+      page
+        .getByRole('button', { name: /select proposal/i })
+        .filter({ hasText: title });
+    const toggle = (title: string) => card(title).getByRole('checkbox');
+
+    // The voter's own tab lists only their category.
+    await expect(card(northProposal.title)).toBeVisible({ timeout: 15000 });
+    await expect(card(southProposal.title)).toHaveCount(0);
+    await toggle(northProposal.title).click();
+    await expect(toggle(northProposal.title)).toBeChecked();
+    await expect(page.getByText('1 proposal selected')).toBeVisible();
+
+    // Every proposal shows on the full list, but one outside the voter's
+    // category cannot go on the ballot: the server would refuse it.
+    await page.getByRole('tab', { name: 'All proposals' }).click();
+    await expect(card(southProposal.title)).toHaveAttribute(
+      'aria-disabled',
+      'true',
+      { timeout: 15000 },
+    );
+    // aria-disabled, not disabled, so a press can explain itself; Playwright
+    // treats it as disabled and would wait forever without force.
+    await toggle(southProposal.title).click({ force: true });
+    const hint = page.locator('[data-slot="toast"]').filter({
+      hasText: 'Your ballot is for',
+    });
+    await expect(hint).toContainText(north);
+    await expect(hint).toContainText('This proposal is outside it.');
+    await expect(toggle(southProposal.title)).not.toBeChecked();
+    await expect(page.getByText('1 proposal selected')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Submit my votes' }).click();
+    const review = page.getByRole('dialog', { name: 'Review your votes' });
+    await expect(
+      review
+        .getByRole('list', { name: 'Selected proposals' })
+        .getByRole('heading', { level: 3 }),
+    ).toHaveText([northProposal.title]);
+    await review.getByRole('button', { name: 'Submit votes' }).click();
+    await expect(review).toBeHidden({ timeout: 15000 });
+
+    const [submission] = await db
+      .select({ id: decisionsVoteSubmissions.id })
+      .from(decisionsVoteSubmissions)
+      .where(eq(decisionsVoteSubmissions.processInstanceId, instanceId));
+    if (!submission) {
+      throw new Error('Expected the ballot to be recorded');
+    }
+    const votes = await db
+      .select({ proposalId: decisionsVoteProposals.proposalId })
+      .from(decisionsVoteProposals)
+      .where(eq(decisionsVoteProposals.voteSubmissionId, submission.id));
+    expect(votes.map((vote) => vote.proposalId)).toEqual([northProposal.id]);
+
+    const [enrolment] = await db
+      .select({
+        enrolledAt: decisionVoterEnrolments.enrolledAt,
+        taxonomyTermId: decisionVoterEnrolments.taxonomyTermId,
+      })
+      .from(decisionVoterEnrolments)
+      .where(eq(decisionVoterEnrolments.processInstanceId, instanceId));
+    if (!enrolment) {
+      throw new Error('Expected the voter to be enrolled');
+    }
+    expect(enrolment.enrolledAt).not.toBeNull();
+    expect(enrolment.taxonomyTermId).toBe(northTermId);
+
+    // The sign-up link carries ?enrol=1; following it again once registered
+    // must not reopen registration.
+    await page.goto(`/en/decisions/${slug}/current?enrol=1`);
+    // The own-category tab needs the enrolment loaded, which is what the gate
+    // decides on; checking for no dialog before that would pass vacuously.
+    // A cast ballot opens on "My ballot", so look for the tab, not the
+    // selection.
+    await expect(
+      page.getByRole('tab').filter({ hasText: 'Proposals in' }),
+    ).toContainText(north, { timeout: 15000 });
+    await expect(
+      page.getByRole('heading', { name: 'Your ballot is in.' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('dialog').and(page.locator(':not([data-slot="toast"])')),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Submit my votes' }),
+    ).toHaveCount(0);
   });
 
   test('a visitor who must give an address comes back to a clean address step', async ({

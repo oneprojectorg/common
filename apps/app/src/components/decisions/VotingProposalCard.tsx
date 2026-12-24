@@ -38,6 +38,8 @@ export const VotingProposalCard = ({
     selectedIds,
     overBudgetHint,
     isOverBudget,
+    outsideCategoryHint,
+    isOutsideCategory,
     toggleProposal,
   } = useVotingBallot();
 
@@ -107,7 +109,14 @@ export const VotingProposalCard = ({
   const rank = ranked
     ? getBallotRank({ ballotIds: selectedIds, id: proposal.id })
     : undefined;
-  const isUnaffordable = isOverBudget(proposal);
+  // A press still explains why: the ballot says which. The category comes
+  // first, since it never changes with the picks.
+  const unselectableHint = isOutsideCategory(proposal)
+    ? outsideCategoryHint
+    : isOverBudget(proposal)
+      ? overBudgetHint
+      : undefined;
+  const isUnselectable = unselectableHint !== undefined;
   let toggleLabel = t('decisions.proposals.selectProposalLabel');
   if (rank !== undefined) {
     toggleLabel = t('decisions.proposals.deselectRankedProposalLabel', {
@@ -132,11 +141,11 @@ export const VotingProposalCard = ({
       showTranslateLink={false}
       role="button"
       aria-pressed={isSelected}
-      aria-disabled={isUnaffordable || undefined}
+      aria-disabled={isUnselectable || undefined}
       aria-label={toggleLabel}
       onClick={() => toggleProposal(proposal)}
       className={cn(
-        isUnaffordable
+        isUnselectable
           ? 'cursor-default opacity-50 hover:shadow-none'
           : 'cursor-pointer',
         className,
@@ -158,9 +167,9 @@ export const VotingProposalCard = ({
                   ranked={ranked}
                   checked={isSelected}
                   // Not `disabled`: a press still explains the budget.
-                  aria-disabled={isUnaffordable || undefined}
+                  aria-disabled={isUnselectable || undefined}
                   className={
-                    isUnaffordable
+                    isUnselectable
                       ? 'opacity-0 focus-visible:opacity-100'
                       : undefined
                   }
@@ -178,14 +187,14 @@ export const VotingProposalCard = ({
     />
   );
 
-  if (!isUnaffordable || !overBudgetHint) {
+  if (!unselectableHint) {
     return card;
   }
 
   return (
     <Tooltip>
       <TooltipTrigger render={card} />
-      <TooltipContent>{overBudgetHint}</TooltipContent>
+      <TooltipContent>{unselectableHint}</TooltipContent>
     </Tooltip>
   );
 };

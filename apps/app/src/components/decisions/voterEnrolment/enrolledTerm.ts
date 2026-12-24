@@ -1,4 +1,5 @@
 import type { RouterOutput } from '@op/api/client';
+import type { Proposal } from '@op/common/client';
 
 export type VoterEnrolmentState = RouterOutput['decision']['getVoterEnrolment'];
 
@@ -29,3 +30,19 @@ export const getEnrolledTerm = (
 
   return { id: enrolment.taxonomyTermId, label: enrolment.termLabel };
 };
+
+/**
+ * Whether the ballot refuses this proposal: the voter holds a term, and the
+ * proposal is not in that category. `submitVote` refuses a ballot with such
+ * a pick, so the card must not take it. Proposals carry their category
+ * labels, and a term is linked from the same label (see
+ * `linkProposalCategories`), so the label is the join.
+ */
+export const isOutsideEnrolledTerm = ({
+  proposal,
+  term,
+}: {
+  proposal: Pick<Proposal, 'proposalData'>;
+  term: EnrolledTerm | null;
+}): boolean =>
+  term !== null && !proposal.proposalData.category.includes(term.label);

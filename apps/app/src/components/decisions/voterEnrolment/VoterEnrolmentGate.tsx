@@ -77,10 +77,14 @@ export const VoterEnrolmentGate = ({
 
   const isConfirmed = !!user && !user.isAnonymous;
   const isFromUrl = enrolParam === '1';
+  // A voter who has finished has nothing to do here: `?enrol=1` can come
+  // back with an enrolled voter who signed in through the dialog's own
+  // login link. `isRegistered` outlives `needsEnrolment`: the confirmation
+  // shows until it is closed, and the queries refresh then.
   const isOpen =
-    isOpenedFromBar ||
-    isFromUrl ||
-    (isConfirmed && needsEnrolment && !isDismissed);
+    isRegistered ||
+    (needsEnrolment &&
+      (isOpenedFromBar || isFromUrl || (isConfirmed && !isDismissed)));
   const trigger: VoterEnrolmentTrigger = isOpenedFromBar
     ? 'bar'
     : isFromUrl
