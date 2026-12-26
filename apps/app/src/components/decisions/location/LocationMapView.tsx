@@ -6,6 +6,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { useIsPrintLayout } from '../PrintLayoutProvider';
 import { MapCanvas } from './dynamicMap';
+import { getLocationLabel } from './getLocationLabel';
 import { useMapStyleUrl } from './mapConfig';
 
 interface LocationMapViewProps {
@@ -41,9 +42,7 @@ export function LocationMapView({ value }: LocationMapViewProps) {
         />
       )}
       <div className="flex flex-col gap-0.5 p-4">
-        <span dir="auto">
-          {value.address ?? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`}
-        </span>
+        <span dir="auto">{getLocationLabel(value)}</span>
         {value.note && (
           <span className="text-sm text-muted-foreground">
             <bdi>{value.note}</bdi>

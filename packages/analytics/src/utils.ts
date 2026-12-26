@@ -765,3 +765,258 @@ export async function trackOrganizationSetupComplete({
     source,
   });
 }
+
+type ProjectEventParams = {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  /** The process the project came from. Omit for a project from scratch. */
+  processInstanceId?: string;
+  hasLocation: boolean;
+  hasWebsite: boolean;
+};
+
+const getProjectEventProperties = ({
+  projectId,
+  profileId,
+  processInstanceId,
+  hasLocation,
+  hasWebsite,
+}: ProjectEventParams) => ({
+  project_id: projectId,
+  profile_id: profileId,
+  process_instance_id: processInstanceId,
+  has_location: hasLocation,
+  has_website: hasWebsite,
+});
+
+/**
+ * Track when a user creates a project
+ */
+export async function trackProjectCreated({
+  stewardProfileIds,
+  proposalCount,
+  ...params
+}: ProjectEventParams & {
+  /** The profiles of the organizations that steward the new project. */
+  stewardProfileIds: string[];
+  /** How many proposals the project was made from. 0 from scratch. */
+  proposalCount: number;
+}): Promise<void> {
+  await trackEventWithContext(params.userId, 'project_created', {
+    ...getProjectEventProperties(params),
+    steward_profile_ids: stewardProfileIds,
+    proposal_count: proposalCount,
+  });
+}
+
+/**
+ * Track when a user updates a project
+ */
+export async function trackProjectUpdated(
+  params: ProjectEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_updated',
+    getProjectEventProperties(params),
+  );
+}
+
+/**
+ * Track when a user deletes a project
+ */
+export async function trackProjectDeleted({
+  userId,
+  projectId,
+  profileId,
+}: {
+  userId: string;
+  projectId: string;
+  profileId: string;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_deleted', {
+    project_id: projectId,
+    profile_id: profileId,
+  });
+}
+
+type ProjectStewardsEventParams = {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  /** The profiles of the organizations that the change is about. */
+  stewardProfileIds: string[];
+};
+
+const getProjectStewardsEventProperties = ({
+  projectId,
+  profileId,
+  stewardProfileIds,
+}: ProjectStewardsEventParams) => ({
+  project_id: projectId,
+  profile_id: profileId,
+  steward_profile_ids: stewardProfileIds,
+});
+
+/**
+ * Track when a project Admin asks organizations to steward a project
+ */
+export async function trackProjectStewardsAdded({
+  pendingCount,
+  ...params
+}: ProjectStewardsEventParams & {
+  /** How many of the new links wait for the organization to accept. */
+  pendingCount: number;
+}): Promise<void> {
+  await trackEventWithContext(params.userId, 'project_stewards_added', {
+    ...getProjectStewardsEventProperties(params),
+    pending_count: pendingCount,
+  });
+}
+
+/**
+ * Track when steward links of a project are removed, declined or left
+ */
+export async function trackProjectStewardsRemoved(
+  params: ProjectStewardsEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_stewards_removed',
+    getProjectStewardsEventProperties(params),
+  );
+}
+
+/**
+ * Track when organizations accept to steward a project
+ */
+export async function trackProjectStewardshipsAccepted(
+  params: ProjectStewardsEventParams,
+): Promise<void> {
+  await trackEventWithContext(
+    params.userId,
+    'project_stewardships_accepted',
+    getProjectStewardsEventProperties(params),
+  );
+}
+
+type ProjectFollowEventParams = {
+  userId: string;
+  projectId: string;
+  profileId: string;
+};
+
+/**
+ * Track when a user follows a project
+ */
+export async function trackProjectFollowed({
+  userId,
+  projectId,
+  profileId,
+}: ProjectFollowEventParams): Promise<void> {
+  await trackEventWithContext(userId, 'project_followed', {
+    project_id: projectId,
+    profile_id: profileId,
+  });
+}
+
+/**
+ * Track when a user stops following a project
+ */
+export async function trackProjectUnfollowed({
+  userId,
+  projectId,
+  profileId,
+}: ProjectFollowEventParams): Promise<void> {
+  await trackEventWithContext(userId, 'project_unfollowed', {
+    project_id: projectId,
+    profile_id: profileId,
+  });
+}
+
+/**
+ * Track when a user posts a top-level update on a project
+ */
+export async function trackProjectUpdatePosted({
+  userId,
+  projectId,
+  profileId,
+  postId,
+  authorProfileId,
+  attachmentCount,
+}: {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  postId: string;
+  /** The steward organization the update was posted as. */
+  authorProfileId: string;
+  attachmentCount: number;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_update_posted', {
+    project_id: projectId,
+    profile_id: profileId,
+    post_id: postId,
+    author_profile_id: authorProfileId,
+    attachment_count: attachmentCount,
+  });
+}
+
+/**
+ * Track when a process admin changes the phases of the process's projects
+ */
+export async function trackProjectPhasesChanged({
+  userId,
+  processInstanceId,
+  phaseCount,
+  addedCount,
+  removedCount,
+  renamedCount,
+  recoloredCount,
+}: {
+  userId: string;
+  processInstanceId: string;
+  phaseCount: number;
+  addedCount: number;
+  removedCount: number;
+  renamedCount: number;
+  recoloredCount: number;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_phases_changed', {
+    process_instance_id: processInstanceId,
+    phase_count: phaseCount,
+    added_count: addedCount,
+    removed_count: removedCount,
+    renamed_count: renamedCount,
+    recolored_count: recoloredCount,
+  });
+}
+
+/**
+ * Track when a user changes the status of a project
+ */
+export async function trackProjectStatusChanged({
+  userId,
+  projectId,
+  profileId,
+  status,
+  previousStatus,
+  hasPost,
+}: {
+  userId: string;
+  projectId: string;
+  profileId: string;
+  status: string;
+  previousStatus: string;
+  /** Whether an update announced the change. */
+  hasPost: boolean;
+}): Promise<void> {
+  await trackEventWithContext(userId, 'project_status_changed', {
+    project_id: projectId,
+    profile_id: profileId,
+    status,
+    previous_status: previousStatus,
+    has_post: hasPost,
+  });
+}

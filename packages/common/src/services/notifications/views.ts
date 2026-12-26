@@ -5,6 +5,11 @@ import { z } from 'zod';
 
 export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
 export const COMMENT_POSTED = 'comment/posted';
+export const PROJECT_UPDATE_POSTED = 'projectUpdate/posted';
+export const PROJECT_STEWARD_ASKED = 'projectSteward/asked';
+export const PROJECT_STEWARD_ACCEPTED = 'projectSteward/accepted';
+export const PROJECT_STEWARD_DECLINED = 'projectSteward/declined';
+export const PROJECT_ARCHIVED = 'project/archived';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -50,10 +55,58 @@ export const postCommentSnapshotSchema = z.object({
   decisionSlug: z.string().nullable(),
   // Rows recorded before replies carried the proposal have no such field.
   proposalProfileId: z.string().nullish(),
+  // Set on a reply to a project update; older rows have no such fields.
+  projectName: z.string().nullish(),
+  projectSlug: z.string().nullish(),
   threadPostId: z.string(),
 });
 
 export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
+
+export const getProjectPath = ({ projectSlug }: { projectSlug: string }) =>
+  `/projects/${projectSlug}`;
+
+export const projectUpdateSnapshotSchema = z.object({
+  authorName: z.string(),
+  projectName: z.string(),
+  projectSlug: z.string(),
+  updateExcerpt: z.string(),
+});
+
+export type ProjectUpdateSnapshot = z.infer<typeof projectUpdateSnapshotSchema>;
+
+export const projectStewardAskedSnapshotSchema = z.object({
+  askerName: z.string(),
+  organizationName: z.string(),
+  projectName: z.string(),
+  projectSlug: z.string(),
+});
+
+export type ProjectStewardAskedSnapshot = z.infer<
+  typeof projectStewardAskedSnapshotSchema
+>;
+
+/** An asked organization's answer: it accepted or declined. */
+export const projectStewardAnswerSnapshotSchema = z.object({
+  organizationName: z.string(),
+  projectName: z.string(),
+  projectSlug: z.string(),
+});
+
+export type ProjectStewardAnswerSnapshot = z.infer<
+  typeof projectStewardAnswerSnapshotSchema
+>;
+
+export const projectArchivedSnapshotSchema = z.object({
+  projectName: z.string(),
+  projectSlug: z.string(),
+  /** The reason the archive gave. */
+  noteExcerpt: z.string(),
+});
+
+export type ProjectArchivedSnapshot = z.infer<
+  typeof projectArchivedSnapshotSchema
+>;
 
 export interface NotificationView {
   read: (
@@ -83,7 +136,16 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [COMMENT_POSTED]: defineView(
     postCommentSnapshotSchema,
-    ({ organizationSlug, decisionSlug, proposalProfileId, threadPostId }) => {
+    ({
+      organizationSlug,
+      decisionSlug,
+      proposalProfileId,
+      projectSlug,
+      threadPostId,
+    }) => {
+      if (projectSlug) {
+        return getProjectPath({ projectSlug });
+      }
       if (organizationSlug) {
         return getPostPath({ organizationSlug, postId: threadPostId });
       }
@@ -94,6 +156,26 @@ const notificationViews: Record<string, NotificationView> = {
         ? getProposalPath({ decisionSlug, proposalProfileId })
         : getDecisionUpdatesPath({ decisionSlug });
     },
+  ),
+  [PROJECT_UPDATE_POSTED]: defineView(
+    projectUpdateSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_STEWARD_ASKED]: defineView(
+    projectStewardAskedSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_STEWARD_ACCEPTED]: defineView(
+    projectStewardAnswerSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_STEWARD_DECLINED]: defineView(
+    projectStewardAnswerSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_ARCHIVED]: defineView(
+    projectArchivedSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
   ),
 };
 

@@ -6,6 +6,7 @@ import {
 } from '@op/sense/Field';
 import { Label } from '@op/sense/Label';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
+import { StatusDot, type StatusDotSwatch } from '@op/sense/StatusDot';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 const meta: Meta<typeof RadioGroup> = {
@@ -88,6 +89,41 @@ export const Invalid: Story = {
           />
           <Label htmlFor={`radio-invalid-${value}`}>{title}</Label>
         </div>
+      ))}
+    </RadioGroup>
+  ),
+};
+
+const swatches: StatusDotSwatch[] = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'gray',
+];
+
+/** An item shows its value through `children`: here a color swatch, ringed when it is picked. Each item is named by `aria-label`. */
+export const Swatches: Story = {
+  render: () => (
+    <RadioGroup
+      defaultValue="teal"
+      aria-label="Color"
+      className="flex flex-wrap gap-3"
+    >
+      {swatches.map((swatch) => (
+        <RadioGroupItem
+          key={swatch}
+          value={swatch}
+          aria-label={swatch}
+          className="size-7 items-center justify-center border-0 bg-transparent data-checked:bg-transparent data-checked:outline-2 data-checked:outline-offset-1 data-checked:outline-foreground data-checked:outline-solid *:data-[slot=radio-group-indicator]:hidden"
+        >
+          <StatusDot swatch={swatch} size="lg">
+            {null}
+          </StatusDot>
+        </RadioGroupItem>
       ))}
     </RadioGroup>
   ),

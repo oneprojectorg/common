@@ -27,6 +27,10 @@ import {
   FollowersTabPanel,
 } from '@/components/Profile/ProfileContent/IndividualTabs';
 import { ProfileDecisionsSuspense } from '@/components/Profile/ProfileDecisions';
+import {
+  OrganizationProjectsTabPanel,
+  OrganizationProjectsTabTrigger,
+} from '@/components/projects/OrganizationProjects/OrganizationProjectsTab';
 
 import { ProfileFollowers } from '../ProfileFollowers';
 import { ProfileFollowing } from '../ProfileFollowing';
@@ -71,6 +75,7 @@ export const ProfileTabsRenderer = ({
           <FollowersTab />
           <MembersTab profileId={profile.id} />
           <DecisionsTab profileId={profile.id} />
+          <OrganizationProjectsTabTrigger />
         </ProfileTabList>
         <TabsContent value="home" className="flex grow flex-col sm:p-0">
           <OrganizationProfileGrid profile={organization} />
@@ -90,6 +95,10 @@ export const ProfileTabsRenderer = ({
           <ProfileDecisionsSuspense profileId={profile.id} />
         </DecisionsTabPanel>
         <MembersTabPanel profileId={profile.id} className="px-0 sm:px-0" />
+        <OrganizationProjectsTabPanel
+          profileId={profile.id}
+          organizationName={profile.name}
+        />
       </ProfileColumn>
     </ProfileTabs>
   );

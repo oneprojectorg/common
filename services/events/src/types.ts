@@ -224,6 +224,8 @@ export const Events = {
       postId: z.string().uuid(),
       parentPostId: z.string().uuid(),
       authorProfileId: z.string().uuid(),
+      /** The account that posted the reply for its author. */
+      posterAuthUserId: z.string().uuid().optional(),
     }),
   },
   proposalCommentPosted: {
@@ -240,6 +242,86 @@ export const Events = {
       postId: z.string().uuid(),
       proposalId: z.string().uuid(),
       authorProfileId: z.string().uuid(),
+    }),
+  },
+  projectUpdatePosted: {
+    name: 'projectUpdate/posted' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+      /** The account that posted the update for its author. Absent on events from before it was added. */
+      posterAuthUserId: z.string().uuid().optional(),
+    }),
+  },
+  projectUpdateNotified: {
+    name: 'projectUpdate/notified' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+      /** The account that posted the update for its author. Absent on events from before it was added. */
+      posterAuthUserId: z.string().uuid().optional(),
+    }),
+  },
+  // One per organization asked; the asker's accounts never hear about it.
+  projectStewardAsked: {
+    name: 'projectSteward/asked' as const,
+    schema: z.object({
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
+  // The email for one steward ask, after its in-app notifications exist.
+  projectStewardAskNotified: {
+    name: 'projectStewardAsk/notified' as const,
+    schema: z.object({
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+      /** The id of the `projectSteward/asked` event, which keys its activity. */
+      askEventId: z.string(),
+    }),
+  },
+  // Read by the link row: a declined link stays as history, and an
+  // organization asked again gets a new row.
+  projectStewardAccepted: {
+    name: 'projectSteward/accepted' as const,
+    schema: z.object({
+      stewardLinkId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
+  projectStewardDeclined: {
+    name: 'projectSteward/declined' as const,
+    schema: z.object({
+      stewardLinkId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      stewardProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
+  // Read by the status row: a project restored before the fan-out notifies nobody.
+  projectArchived: {
+    name: 'project/archived' as const,
+    schema: z.object({
+      statusUpdateId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+    }),
+  },
+  // The email for one archive, after its in-app notifications exist.
+  projectArchiveNotified: {
+    name: 'projectArchive/notified' as const,
+    schema: z.object({
+      statusUpdateId: z.string().uuid(),
+      projectProfileId: z.string().uuid(),
+      actorAuthUserId: z.string().uuid(),
+      /** The id of the `project/archived` event, which keys its activity. */
+      archiveEventId: z.string(),
     }),
   },
   // Keyed on the edge, not the proposal pair: the edge soft-deletes on unmerge,

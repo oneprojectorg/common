@@ -44,6 +44,36 @@ export const listUndeliveredNotifications = async ({
   return rows.map((row) => row.notification);
 };
 
+/** The notifications of one activity, by its idempotency key, with no delivery on the channel yet. */
+export const listUndeliveredActivityNotifications = async ({
+  channel,
+  idempotencyKey,
+}: {
+  channel: string;
+  idempotencyKey: string;
+}): Promise<Notification[]> => {
+  const rows = await db
+    .select({ notification: notifications })
+    .from(notifications)
+    .innerJoin(activities, eq(activities.id, notifications.activityId))
+    .leftJoin(
+      notificationDeliveries,
+      and(
+        eq(notificationDeliveries.notificationId, notifications.id),
+        eq(notificationDeliveries.channel, channel),
+      ),
+    )
+    .where(
+      and(
+        eq(activities.idempotencyKey, idempotencyKey),
+        isNull(notificationDeliveries.id),
+      ),
+    )
+    .orderBy(asc(notifications.id));
+
+  return rows.map((row) => row.notification);
+};
+
 export interface NotificationDeliveryRecord {
   notificationId: string;
   channel: string;

@@ -22,11 +22,20 @@ export const projects = pgTable(
         onUpdate: 'cascade',
       },
     ),
+    /**
+     * The acting profile of the person who created the project. A record
+     * only: no access check reads it. Null when that profile is gone.
+     */
+    createdByProfileId: uuid('created_by_profile_id').references(
+      () => profiles.id,
+      { onDelete: 'set null' },
+    ),
     ...timestamps,
   },
   (table) => [
     ...serviceRolePolicies,
     index().on(table.id).concurrently(),
     index().on(table.processInstanceId),
+    index().on(table.createdByProfileId),
   ],
 );

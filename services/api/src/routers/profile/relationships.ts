@@ -16,9 +16,12 @@ import {
   router,
 } from '../../trpcFactory';
 import {
+  trackProjectFollowed,
+  trackProjectUnfollowed,
   trackProposalFollowed,
   trackProposalLiked,
 } from '../../utils/analytics';
+import { getProjectIdByProfileId } from '../../utils/getProjectIdByProfileId';
 
 type ProposalInfo = {
   proposalId: string;
@@ -41,6 +44,21 @@ async function getProposalInfo(
     .limit(1);
 
   return proposal ?? null;
+}
+
+// The project whose profile is followed, for the follow analytics events.
+async function getFollowedProjectId({
+  targetProfileId,
+  relationshipType,
+}: {
+  targetProfileId: string;
+  relationshipType: ProfileRelationshipType;
+}): Promise<string | null> {
+  if (relationshipType !== ProfileRelationshipType.FOLLOWING) {
+    return null;
+  }
+
+  return getProjectIdByProfileId({ profileId: targetProfileId });
 }
 
 // Channels the proposal detail query subscribes to: the liked proposal, plus
@@ -130,6 +148,20 @@ export const profileRelationshipRouter = router({
           })(),
         );
       }
+
+      const projectId = await getFollowedProjectId({
+        targetProfileId,
+        relationshipType,
+      });
+      if (projectId) {
+        waitUntil(
+          trackProjectFollowed({
+            ctx,
+            projectId,
+            profileId: targetProfileId,
+          }),
+        );
+      }
     }),
 
   removeRelationship: relationshipProcedure
@@ -147,6 +179,20 @@ export const profileRelationshipRouter = router({
       if (proposalInfo) {
         ctx.registerMutationChannels(
           proposalRelationshipChannels(proposalInfo),
+        );
+      }
+
+      const projectId = await getFollowedProjectId({
+        targetProfileId,
+        relationshipType,
+      });
+      if (projectId) {
+        waitUntil(
+          trackProjectUnfollowed({
+            ctx,
+            projectId,
+            profileId: targetProfileId,
+          }),
         );
       }
     }),

@@ -17,6 +17,7 @@ const profileResultSchema = z.object({
     EntityType.ORG,
     EntityType.PROPOSAL,
     EntityType.DECISION,
+    EntityType.PROJECT,
   ]),
   name: z.string(),
   slug: z.string(),

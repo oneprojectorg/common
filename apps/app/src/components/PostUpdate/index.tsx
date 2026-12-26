@@ -32,13 +32,50 @@ import { LinkPreview } from '@/components/LinkPreview';
 
 import { OrganizationAvatar } from '../OrganizationAvatar';
 
-const TextCounter = ({ text, max }: { text: string; max: number }) => {
+interface PostUpdateOptions {
+  /** The accessible name of the text field. Omit to use the placeholder only. */
+  fieldLabel?: string;
+  /** The toast an empty submit shows; the field then gets focus. Omit to disable the submit button while the field is empty. */
+  emptyPostError?: string;
+  /** The toast text when the server rejects the post. Omit to show the server message. */
+  createErrorMessage?: string;
+  /** Controls shown in the bar after the media button. */
+  toolbarActions?: ReactNode;
+  /** The tooltip on the text field, for example "Posting as Ada". Omit for none. */
+  fieldTitle?: string;
+  /** The author's avatar. Omit for the avatar of the current profile. */
+  avatar?: ReactNode;
+  /** The profile the post is authored as. Omit to let the server choose it. */
+  authorProfileId?: string;
+  /** The size of the buttons in the bar. Omit for `md`. */
+  buttonSize?: 'sm' | 'md';
+  /** The most characters the field accepts. Omit to let the person type past the character limit. */
+  maxLength?: number;
+  /** Classes for the parts of the composer. */
+  classNames?: {
+    field?: string;
+    mediaButton?: string;
+    toolbar?: string;
+    counter?: string;
+  };
+}
+
+const TextCounter = ({
+  text,
+  max,
+  className,
+}: {
+  text: string;
+  max: number;
+  className?: string;
+}) => {
   return (
     <span
       aria-live="polite"
       className={cn(
         'text-sm text-muted-foreground',
         text.length > max && 'text-destructive',
+        className,
       )}
     >
       {text.length}/{max}
@@ -57,20 +94,32 @@ const PostUpdateWithUser = ({
   proposalId,
   processInstanceId,
   characterLimit = 240,
+  fieldLabel,
+  emptyPostError,
+  createErrorMessage,
+  toolbarActions,
+  fieldTitle,
+  avatar,
+  authorProfileId,
+  buttonSize = 'md',
+  maxLength,
+  classNames,
 }: {
   organization?: Organization | null;
   className?: string;
   parentPostId?: string; // If provided, this becomes a comment
   profileId?: string; // Profile ID to associate the post with (can be any profile type)
   placeholder?: string;
-  onSuccess?: () => void;
+  /** Called after a post is created, with the post when the profile path made it. */
+  onSuccess?: (createdPost?: { id: string }) => void;
   label: ReactNode;
   proposalId?: string; // If provided, this is a proposal comment
   processInstanceId?: string; // Process instance ID for proposal comments
   characterLimit?: number;
-}) => {
+} & PostUpdateOptions) => {
   const { user } = useUser();
   const [content, setContent] = useState('');
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [detectedUrls, setDetectedUrls] = useState<string[]>([]);
   const [lastFailedPost, setLastFailedPost] = useState<{
     content: string;
@@ -288,9 +337,12 @@ const PostUpdateWithUser = ({
           attachmentIds: fileUpload.getUploadedAttachmentIds(),
         });
 
-        toast.error(errorInfo.message + ' Use the retry button to try again.');
+        toast.error(
+          createErrorMessage ??
+            errorInfo.message + ' Use the retry button to try again.',
+        );
       } else {
-        toast.error(errorInfo.message);
+        toast.error(createErrorMessage ?? errorInfo.message);
       }
 
       logger.error('Failed to create post', {
@@ -399,7 +451,7 @@ const PostUpdateWithUser = ({
 
       // Call onSuccess callback if provided
       if (onSuccess) {
-        onSuccess();
+        onSuccess(data);
       }
     },
     onSettled: (_data, error, variables) => {
@@ -476,6 +528,9 @@ const PostUpdateWithUser = ({
       if (profileId) {
         mutationData.profileId = profileId;
       }
+      if (authorProfileId) {
+        mutationData.authorProfileId = authorProfileId;
+      }
 
       // Add proposal context for analytics
       if (proposalId) {
@@ -537,6 +592,9 @@ const PostUpdateWithUser = ({
       if (profileId) {
         mutationData.profileId = profileId;
       }
+      if (authorProfileId) {
+        mutationData.authorProfileId = authorProfileId;
+      }
 
       // Add proposal context for analytics
       if (proposalId) {
@@ -547,6 +605,12 @@ const PostUpdateWithUser = ({
       }
 
       createPost.mutate(mutationData);
+      return;
+    }
+
+    if (emptyPostError) {
+      toast(emptyPostError);
+      fieldRef.current?.focus();
     }
   };
 
@@ -580,24 +644,32 @@ const PostUpdateWithUser = ({
           align="inline-start"
           className="cursor-default items-start p-0"
         >
-          {organization ? (
-            <OrganizationAvatar
-              profile={organization.profile}
-              className="size-8 bg-white"
-            />
-          ) : user.currentProfile ? (
-            <OrganizationAvatar
-              profile={user.currentProfile}
-              className="size-8 bg-white"
-            />
-          ) : (
-            <div className="size-8 rounded-full bg-secondary" />
-          )}
+          {avatar ??
+            (organization ? (
+              <OrganizationAvatar
+                profile={organization.profile}
+                className="size-8 bg-background"
+              />
+            ) : user.currentProfile ? (
+              <OrganizationAvatar
+                profile={user.currentProfile}
+                className="size-8 bg-background"
+              />
+            ) : (
+              <div className="size-8 rounded-full bg-secondary" />
+            ))}
         </InputGroupAddon>
         <div className="flex min-w-0 flex-1 flex-col">
           <InputGroupTextarea
+            ref={fieldRef}
+            aria-label={fieldLabel}
+            title={fieldTitle}
+            maxLength={maxLength}
             rows={1}
-            className="min-h-0 overflow-y-hidden ps-1 pt-1"
+            className={cn(
+              'min-h-0 overflow-y-hidden ps-1 pt-1',
+              classNames?.field,
+            )}
             placeholder={placeholder || t('composerPlaceholder')}
             value={content}
             onChange={(e) => handleContentChange(e.target.value ?? '')}
@@ -661,13 +733,14 @@ const PostUpdateWithUser = ({
           <InputGroupAddon
             align="block-end"
             className={cn(
-              'justify-between border-t p-0',
+              'flex-wrap justify-between border-t p-0',
               content ? 'border-border' : 'border-transparent',
+              classNames?.toolbar,
             )}
           >
             <InputGroupButton
-              size="md"
-              className="-ms-3 text-primary"
+              size={buttonSize}
+              className={cn('-ms-3 text-primary', classNames?.mediaButton)}
               onClick={() => {
                 const input = document.createElement('input');
                 input.type = 'file';
@@ -690,11 +763,16 @@ const PostUpdateWithUser = ({
             >
               <LuImage /> {t('mediaAction')}
             </InputGroupButton>
-            <div className="flex items-center gap-2">
-              <TextCounter text={content} max={characterLimit} />
+            {toolbarActions}
+            <div className="ms-auto flex items-center gap-2">
+              <TextCounter
+                text={content}
+                max={characterLimit}
+                className={classNames?.counter}
+              />
               {lastFailedPost && (
                 <InputGroupButton
-                  size="md"
+                  size={buttonSize}
                   variant="outline"
                   onClick={retryFailedPost}
                   disabled={
@@ -708,10 +786,11 @@ const PostUpdateWithUser = ({
               )}
               <InputGroupButton
                 type="submit"
-                size="md"
+                size={buttonSize}
                 variant="default"
                 disabled={
-                  !(content.length > 0 || fileUpload.hasUploadedFiles()) ||
+                  (!emptyPostError &&
+                    !(content.length > 0 || fileUpload.hasUploadedFiles())) ||
                   content.length > characterLimit ||
                   !isOnline
                 }
@@ -739,17 +818,22 @@ export const PostUpdate = ({
   label,
   proposalId,
   processInstanceId,
+  characterLimit,
+  ...options
 }: {
   organization?: Organization;
   className?: string;
   parentPostId?: string;
   profileId?: string;
   placeholder?: string;
-  onSuccess?: () => void;
+  /** Called after a post is created, with the post when the profile path made it. */
+  onSuccess?: (createdPost?: { id: string }) => void;
   label: ReactNode;
   proposalId?: string;
   processInstanceId?: string;
-}) => {
+  /** The most characters a post can hold. Omit for 1500 on a profile post and 240 otherwise. */
+  characterLimit?: number;
+} & PostUpdateOptions) => {
   const { user } = useUser();
   const currentProfileId = user?.currentProfileId;
 
@@ -766,7 +850,8 @@ export const PostUpdate = ({
         label={label}
         proposalId={proposalId}
         processInstanceId={processInstanceId}
-        characterLimit={1500}
+        characterLimit={characterLimit ?? 1500}
+        {...options}
       />
     );
   }
@@ -798,6 +883,8 @@ export const PostUpdate = ({
       placeholder={placeholder}
       onSuccess={onSuccess}
       label={label}
+      characterLimit={characterLimit}
+      {...options}
     />
   );
 };

@@ -17,6 +17,7 @@ import { Suspense } from 'react';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { OrganizationAvatar } from '@/components/OrganizationAvatar';
+import { OrganizationProjectsHeroLink } from '@/components/projects/OrganizationProjects/OrganizationProjectsHeroLink';
 
 import { ProfileColumn } from '../ProfileContent';
 import { ProfileInteractions } from '../ProfileDetails';
@@ -137,6 +138,11 @@ const ProfileHeroCountsSuspense = ({
       >
         {t('heroFollowerCount', { count: followers.following?.length ?? 0 })}
       </Link>
+      <OrganizationProjectsHeroLink
+        profileId={profile.id}
+        slug={profile.slug}
+        className={linkClassName}
+      />
     </p>
   );
 };

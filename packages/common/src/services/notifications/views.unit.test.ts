@@ -6,6 +6,11 @@ import {
   getNotificationView,
   getPostPath,
   getProposalPath,
+  PROJECT_STEWARD_ACCEPTED,
+  PROJECT_STEWARD_ASKED,
+  PROJECT_STEWARD_DECLINED,
+  PROJECT_ARCHIVED,
+  PROJECT_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
 
@@ -115,6 +120,19 @@ describe('reply notification view', () => {
     );
   });
 
+  it('links a reply on a project update to the project page', () => {
+    const snapshot = {
+      ...replySnapshot,
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+    };
+
+    expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)).toEqual({
+      snapshot,
+      href: '/projects/shade-trees',
+    });
+  });
+
   it('reads a reply snapshot recorded before it carried the proposal', () => {
     const snapshot = { ...replySnapshot, decisionSlug: 'neighbourhood-fund' };
 
@@ -127,5 +145,89 @@ describe('reply notification view', () => {
     expect(
       getNotificationView(COMMENT_POSTED)?.read(replySnapshot)?.href,
     ).toBeNull();
+  });
+});
+
+describe('project update notification view', () => {
+  const projectUpdateSnapshot = {
+    authorName: 'Ada',
+    projectName: 'Shade trees',
+    projectSlug: 'shade-trees',
+    updateExcerpt: 'We planted the first ten trees',
+  };
+
+  it('keys the project update view on the event name the pipeline records', () => {
+    expect(PROJECT_UPDATE_POSTED).toBe(Events.projectUpdatePosted.name);
+  });
+
+  it('reads a project update snapshot and links to the project page', () => {
+    expect(
+      getNotificationView(PROJECT_UPDATE_POSTED)?.read(projectUpdateSnapshot),
+    ).toEqual({
+      snapshot: projectUpdateSnapshot,
+      href: '/projects/shade-trees',
+    });
+  });
+
+  it('rejects a project update snapshot without the project slug', () => {
+    const { projectSlug: _projectSlug, ...withoutSlug } = projectUpdateSnapshot;
+
+    expect(
+      getNotificationView(PROJECT_UPDATE_POSTED)?.read(withoutSlug),
+    ).toBeNull();
+  });
+
+  it('keys the steward ask view on the event name the pipeline records', () => {
+    expect(PROJECT_STEWARD_ASKED).toBe(Events.projectStewardAsked.name);
+  });
+
+  it('reads a steward ask snapshot and links to the project page', () => {
+    const stewardAskedSnapshot = {
+      askerName: 'Ada',
+      organizationName: 'Tool Library',
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+    };
+
+    expect(
+      getNotificationView(PROJECT_STEWARD_ASKED)?.read(stewardAskedSnapshot),
+    ).toEqual({
+      snapshot: stewardAskedSnapshot,
+      href: '/projects/shade-trees',
+    });
+  });
+
+  it('keys the steward answer views on the event names the pipeline records', () => {
+    expect(PROJECT_STEWARD_ACCEPTED).toBe(Events.projectStewardAccepted.name);
+    expect(PROJECT_STEWARD_DECLINED).toBe(Events.projectStewardDeclined.name);
+  });
+
+  it.each([PROJECT_STEWARD_ACCEPTED, PROJECT_STEWARD_DECLINED])(
+    'reads a %s snapshot and links to the project page',
+    (verb) => {
+      const answerSnapshot = {
+        organizationName: 'Tool Library',
+        projectName: 'Shade trees',
+        projectSlug: 'shade-trees',
+      };
+
+      expect(getNotificationView(verb)?.read(answerSnapshot)).toEqual({
+        snapshot: answerSnapshot,
+        href: '/projects/shade-trees',
+      });
+    },
+  );
+
+  it('reads a project/archived snapshot and links to the project page', () => {
+    const archivedSnapshot = {
+      projectName: 'Shade trees',
+      projectSlug: 'shade-trees',
+      noteExcerpt: 'The site closed.',
+    };
+
+    expect(PROJECT_ARCHIVED).toBe(Events.projectArchived.name);
+    expect(
+      getNotificationView(PROJECT_ARCHIVED)?.read(archivedSnapshot),
+    ).toEqual({ snapshot: archivedSnapshot, href: '/projects/shade-trees' });
   });
 });

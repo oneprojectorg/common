@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import {
@@ -33,6 +34,13 @@ import { PostFeedSkeleton } from '@/components/PostFeed';
 import { PostUpdate } from '@/components/PostUpdate';
 import { ProfileDecisionListItem } from '@/components/decisions/DecisionListItem';
 import { getScrollParent } from '@/components/decisions/StickyFilterBar';
+import { OrganizationProjectsCard } from '@/components/projects/OrganizationProjects/OrganizationProjectsCard';
+import {
+  ORGANIZATION_PROJECTS_TAB,
+  OrganizationProjectsTabPanel,
+  OrganizationProjectsTabTrigger,
+} from '@/components/projects/OrganizationProjects/OrganizationProjectsTab';
+import { PROJECTS_FEATURE_FLAG } from '@/components/projects/featureFlag';
 
 import {
   ProfileFeedCards,
@@ -331,6 +339,10 @@ export const OrganizationProfileGrid = ({
         </Suspense>
       </section>
       <div className="flex flex-col gap-10 lg:w-90 lg:shrink-0 xl:w-104">
+        <OrganizationProjectsCard
+          profileId={profile.profile.id}
+          slug={profile.profile.slug}
+        />
         <Suspense fallback={null}>
           <ProfileDecisions profile={profile.profile} />
         </Suspense>
@@ -383,6 +395,7 @@ export const ProfileTabs = ({
   initialTab?: string;
   profileType?: 'org' | 'individual';
 }) => {
+  const isProjectsEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
   // Determine valid tabs and default tab based on profile type
   const validTabs = [
     'home',
@@ -393,6 +406,7 @@ export const ProfileTabs = ({
     'followers',
     'decisions',
     'members',
+    ...(isProjectsEnabled ? [ORGANIZATION_PROJECTS_TAB] : []),
   ];
   const defaultTab = profileType === 'individual' ? 'about' : 'home';
 
@@ -426,6 +440,7 @@ export const ProfileTabsMobile = ({
   const t = useTranslations();
   const sentinelRef = useRef<HTMLDivElement>(null);
   const isIndividual = profile.orgType === null || profile.orgType === '';
+  const isProjectsEnabled = useFeatureFlag(PROJECTS_FEATURE_FLAG);
 
   // Determine valid tabs and default tab based on profile type
   const validTabs = [
@@ -437,6 +452,7 @@ export const ProfileTabsMobile = ({
     'followers',
     'decisions',
     'members',
+    ...(isProjectsEnabled ? [ORGANIZATION_PROJECTS_TAB] : []),
   ];
   const defaultTab = isIndividual ? 'about' : 'home';
   const isTabBarPinned = useIsPinned(sentinelRef);
@@ -475,6 +491,7 @@ export const ProfileTabsMobile = ({
               <FollowersTab />
               <MembersTab profileId={profile.profile.id} />
               <DecisionsTab profileId={profile.profile.id} />
+              <OrganizationProjectsTabTrigger />
             </>
           ) : (
             <>
@@ -492,6 +509,10 @@ export const ProfileTabsMobile = ({
       {!isIndividual && (
         <>
           <TabsContent value="home" className="flex flex-col gap-6 px-4">
+            <OrganizationProjectsCard
+              profileId={profile.profile.id}
+              slug={profile.profile.slug}
+            />
             <Suspense fallback={null}>
               <ProfileDecisions profile={profile.profile} />
             </Suspense>
@@ -550,6 +571,10 @@ export const ProfileTabsMobile = ({
         <>
           <FollowersTabPanel>{followersContent}</FollowersTabPanel>
           <MembersTabPanel profileId={profile.profile.id} />
+          <OrganizationProjectsTabPanel
+            profileId={profile.profile.id}
+            organizationName={profile.profile.name}
+          />
         </>
       )}
       <DecisionsTabPanel>{decisionsContent}</DecisionsTabPanel>

@@ -26,6 +26,8 @@ export interface PostCommentPayload {
   postId: string;
   parentPostId: string;
   authorProfileId: string;
+  /** The account that posted the reply for its author. */
+  posterAuthUserId?: string;
 }
 
 const profileRefSchema = z.object({ id: z.string(), type: z.string() });
@@ -40,6 +42,11 @@ const postCommentContextSchema = z.object({
     .nullable(),
   decisionSlug: z.string().nullable(),
   proposalProfileId: z.string().nullable().default(null),
+  /** The project whose update the reply is on. */
+  project: z
+    .object({ name: z.string(), slug: z.string() })
+    .nullable()
+    .default(null),
   threadPostId: z.string(),
 });
 
@@ -75,6 +82,7 @@ export const getPostCommentContext = async ({
           rootProfileId: rootProfiles.id,
           rootProfileType: rootProfiles.type,
           rootProfileSlug: rootProfiles.slug,
+          rootProfileName: rootProfiles.name,
         })
         .from(posts)
         .leftJoin(profiles, eq(profiles.id, posts.profileId))
@@ -140,6 +148,12 @@ export const getPostCommentContext = async ({
         ? parent.rootProfileSlug
         : null,
     proposalProfileId: proposal?.profileId ?? null,
+    project:
+      parent.rootProfileType === EntityType.PROJECT &&
+      parent.rootProfileName &&
+      parent.rootProfileSlug
+        ? { name: parent.rootProfileName, slug: parent.rootProfileSlug }
+        : null,
     threadPostId: parent.rootPostId ?? parentPostId,
   };
 };
@@ -162,6 +176,8 @@ export const postCommentPostedVerb = defineVerb({
       organizationSlug: context.parentOrganization?.slug ?? null,
       decisionSlug: context.decisionSlug,
       proposalProfileId: context.proposalProfileId,
+      projectName: context.project?.name ?? null,
+      projectSlug: context.project?.slug ?? null,
       threadPostId: context.threadPostId,
     } satisfies PostCommentSnapshot,
   }),
@@ -170,11 +186,10 @@ export const postCommentPostedVerb = defineVerb({
       ? 'Commenter wrote the parent post; no notification'
       : null,
   isSuppressed: ({ postId }) => hasActiveModerationFlag('post', postId),
-  resolveRecipients: async ({
-    commenter,
-    parentAuthor,
-    parentOrganization,
-  }) => {
+  resolveRecipients: async (
+    { commenter, parentAuthor, parentOrganization },
+    { posterAuthUserId },
+  ) => {
     const [candidates, commenterRecipients] = await Promise.all([
       parentAuthor
         ? listProfileRecipients(parentAuthor)
@@ -186,6 +201,9 @@ export const postCommentPostedVerb = defineVerb({
     const commenterIds = new Set(
       commenterRecipients.map(({ authUserId }) => authUserId),
     );
+    if (posterAuthUserId) {
+      commenterIds.add(posterAuthUserId);
+    }
 
     return candidates
       .filter(({ authUserId }) => !commenterIds.has(authUserId))

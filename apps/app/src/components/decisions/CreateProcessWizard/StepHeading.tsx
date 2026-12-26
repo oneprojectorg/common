@@ -9,27 +9,41 @@ export function StepHeading({
   title,
   description,
   size = 'headline',
+  align = 'center',
   className,
 }: {
   title: string;
   description?: string;
   size?: 'display' | 'headline';
+  /** Text alignment of the heading and description. Omit to centre them. */
+  align?: 'center' | 'start';
   className?: string;
 }) {
   return (
-    <div className={cn('text-center', className)}>
+    <div
+      className={cn(
+        align === 'center' ? 'text-center' : 'text-start',
+        className,
+      )}
+    >
       <Header1
         id={STEP_HEADING_ID}
         tabIndex={-1}
         className={cn(
-          'text-balance outline-none',
+          'outline-none',
+          align === 'center' ? 'text-balance' : 'text-pretty',
           size === 'headline' && 'text-headline',
         )}
       >
         {title}
       </Header1>
       {description ? (
-        <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">
+        <p
+          className={cn(
+            'mt-2 text-base text-muted-foreground',
+            align === 'center' ? 'mx-auto max-w-md' : 'text-pretty',
+          )}
+        >
           {description}
         </p>
       ) : null}
