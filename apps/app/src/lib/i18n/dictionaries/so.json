@@ -1747,6 +1747,7 @@
       "noLocationSelected": "Lama dooran goob",
       "locationMapLabel": "Khariidadda goobta mashruuca",
       "locationSearchLabel": "Raadi goob",
+      "locationSearchError": "Goobaha lama raadin karin. Fadlan isku day mar kale.",
       "locationOutOfBoundsError": "Cinwaankan wuxuu ka baxsan yahay aagga soo jeedinta la oggol yahay.",
       "useMyLocationAction": "Isticmaal goobtayda",
       "locationNoteLabel": "Qoraal ku saabsan goobta (aan qasab aheyn)",
