@@ -107,7 +107,8 @@ describe('CreateMenu', () => {
     });
   });
 
-  it('opens the project wizard and remembers where from', async () => {
+  it('opens the project wizard and remembers where from, with the tab', async () => {
+    window.history.replaceState(null, '', '/org/acme?tab=projects');
     renderMenu();
     await openMenu();
     await userEvent.click(
@@ -115,7 +116,8 @@ describe('CreateMenu', () => {
     );
 
     expect(push).toHaveBeenCalledWith('/en/projects/new');
-    expect(saveWizardOrigin).toHaveBeenCalledWith('/org/acme');
+    expect(saveWizardOrigin).toHaveBeenCalledWith('/org/acme?tab=projects');
+    window.history.replaceState(null, '', '/');
     expect(capture).toHaveBeenCalledWith('create_menu_item_selected', {
       item: 'project',
     });
