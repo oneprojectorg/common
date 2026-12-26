@@ -250,6 +250,46 @@ describe.concurrent('archive and restore a project', () => {
     ).resolves.toMatchObject({ profileId: expect.any(String) });
   });
 
+  it('puts back the date and the reason of the status on a restore, and leaves the last update as it was', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+    const update = await caller.posts.createPost({
+      content: 'Work has started. The volunteers met on Saturday.',
+      profileId: project.profileId,
+    });
+    const started = await caller.projects.setStatus({
+      projectId: project.id,
+      status: 'in_progress',
+      postId: update.id,
+    });
+    const listed = async () =>
+      (
+        await caller.projects.list({ stewardProfileId: steward.profileId })
+      ).items.find(({ id }) => id === project.id);
+    const lastUpdatedAt = (await listed())?.lastUpdatedAt;
+
+    await archive({ caller, project });
+    expect((await listed())?.lastUpdatedAt).toBe(lastUpdatedAt);
+
+    await caller.projects.restore({ projectId: project.id });
+
+    expect(await caller.projects.get({ slug: project.slug })).toMatchObject({
+      status: defaultProjectStatus('in_progress'),
+      statusUpdatedAt: started.statusUpdatedAt,
+      phaseUpdatedAt: started.statusUpdatedAt,
+      phaseReachedDates: { in_progress: started.statusUpdatedAt },
+      statusReason: 'Work has started.',
+    });
+    expect(await listed()).toMatchObject({
+      statusUpdatedAt: started.statusUpdatedAt,
+      lastUpdatedAt,
+    });
+  });
+
   it('restores a project archived with no phase set to not started', async ({
     task,
     onTestFinished,

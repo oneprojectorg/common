@@ -11,6 +11,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  notExists,
   or,
   sql,
 } from '@op/db/client';
@@ -21,6 +22,7 @@ import {
   posts,
   postsToProfiles,
   profileRelationships,
+  profileStatusUpdates,
   profiles,
   profileStewards,
   projectProposals,
@@ -42,6 +44,7 @@ import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 import { type Project, projectReadShape, toProject } from './projectRead';
 import { currentProjectStatus, projectPhasePosition } from './projectStatus';
 import {
+  ARCHIVED_PROJECT_STATUS,
   type ListProjectsInput,
   PROJECT_LIST_ORDERS,
   type ProjectFilters,
@@ -389,8 +392,9 @@ const isFollowedBy = ({
 
 /**
  * When the newest top-level post on the project's profile was made, in SQL.
- * A reply is not an update, and a post with an active moderation flag is
- * hidden from the feed.
+ * A reply is not an update, a post with an active moderation flag is
+ * hidden from the feed, and the reason of an archive shows as the archive
+ * line, not as an update.
  */
 const projectLastUpdatedAt = (profileId: AnyColumn): SQL<string | null> =>
   sql<string | null>`(${db
@@ -402,6 +406,17 @@ const projectLastUpdatedAt = (profileId: AnyColumn): SQL<string | null> =>
         eq(postsToProfiles.profileId, profileId),
         isNull(posts.parentPostId),
         noActiveModerationFlag('post', posts.id),
+        notExists(
+          db
+            .select({ id: profileStatusUpdates.id })
+            .from(profileStatusUpdates)
+            .where(
+              and(
+                eq(profileStatusUpdates.postId, posts.id),
+                eq(profileStatusUpdates.status, ARCHIVED_PROJECT_STATUS),
+              ),
+            ),
+        ),
       ),
     )
     .orderBy(desc(posts.createdAt))
