@@ -204,6 +204,7 @@ describe('useProposalProjectActions', () => {
     prefill.submitterOrganizations = [];
     for (const item of proposals) {
       item.proposalData = proposal(item.id, item.profile.name).proposalData;
+      delete item.submittedBy;
     }
   });
 
@@ -390,6 +391,41 @@ describe('useProposalProjectActions', () => {
       expect.stringMatching(/\/decisions\/a-decision\?tab=projects$/),
     );
     expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('shows the submitting organization under a proposal in the setup, else its category, never the person', async () => {
+    const shadeTrees = proposals[1];
+    if (!shadeTrees) {
+      throw new Error('Missing fixture');
+    }
+    shadeTrees.submittedBy = {
+      id: 'person',
+      slug: 'maya',
+      name: 'Maya Person',
+    };
+    prefill.submitterOrganizations = [
+      {
+        proposalId: 'other',
+        organization: { id: 'office', name: 'City Office', avatarImage: null },
+      },
+    ];
+    renderHarness();
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Select all 2' }),
+    );
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Combine into one project' }),
+    );
+
+    const table = within(
+      await screen.findByRole('dialog', {
+        name: 'Combine 2 proposals into one project',
+      }),
+    ).getByRole('table');
+    const [, shadeRow, bikeRow] = within(table).getAllByRole('row');
+    expect(shadeRow?.textContent).toBe('Shade treesParks');
+    expect(bikeRow?.textContent).toBe('Bike racksCity Office');
   });
 
   it('makes one combined project only once it has a name', async () => {

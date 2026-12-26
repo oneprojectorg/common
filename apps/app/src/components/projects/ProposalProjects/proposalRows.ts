@@ -16,7 +16,7 @@ export type ProjectSourceProposal = ProposalSystemFieldSource &
 export type ProposalRow = {
   id: string;
   title: string;
-  /** Who submitted it, else its categories. Empty when it has neither. */
+  /** The organization that submitted it, else its categories. Empty when it has neither. */
   description: string;
   /** Null when the proposal asks for no amount. */
   amount: string | null;
@@ -36,15 +36,18 @@ export const getProposalTitle = ({
 
 export const getProposalRow = ({
   proposal,
+  submitterOrganizationName,
   untitled,
 }: {
   proposal: ProjectSourceProposal;
+  /** Omit when a person submitted the proposal. */
+  submitterOrganizationName?: string;
   untitled: string;
 }): ProposalRow => {
   const { budget, category } = resolveProposalSystemFields(proposal);
   const submitter = proposal.submittedBy?.isAnonymous
-    ? null
-    : proposal.submittedBy?.name;
+    ? undefined
+    : submitterOrganizationName;
 
   return {
     id: proposal.id,

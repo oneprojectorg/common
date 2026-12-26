@@ -151,10 +151,23 @@ function SetupContent({
   const showNotBuiltYet = useNotBuiltYet();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  // The steward and the process are the same for every picked proposal. The
+  // read takes them all, for the followers and the submitting organizations.
+  const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
+    processInstanceId: instanceId,
+    proposalIds: proposals.map(({ id }) => id),
+  });
   const count = proposals.length;
+  const submitterOrganizationNames = new Map(
+    prefill.submitterOrganizations.map(({ proposalId, organization }) => [
+      proposalId,
+      organization.name,
+    ]),
+  );
   const rows = proposals.map((proposal) =>
     getProposalRow({
       proposal,
+      submitterOrganizationName: submitterOrganizationNames.get(proposal.id),
       untitled: tShared('decisions.proposals.untitledProposal'),
     }),
   );
@@ -177,12 +190,6 @@ function SetupContent({
       ? elsewhereLocation
       : (places.find(({ key }) => key === locationChoice)?.location ?? null);
 
-  // The steward and the process are the same for every picked proposal. The
-  // read takes them all, for the followers and the submitting organizations.
-  const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
-    processInstanceId: instanceId,
-    proposalIds: proposals.map(({ id }) => id),
-  });
   const { user } = useRequiredUser();
   const processSteward = prefill.steward
     ? getProjectSteward(prefill.steward)

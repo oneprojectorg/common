@@ -32,7 +32,8 @@ export const useOpenCreateProject = ({
       return;
     }
 
-    saveWizardOrigin(pathname);
+    // With the query, so Exit returns to the tab the person was on.
+    saveWizardOrigin(`${pathname}${window.location.search}`);
     router.push(
       stewardProfileId
         ? getNewProjectForStewardPath(stewardProfileId)
