@@ -2832,6 +2832,9 @@
     },
     "page": {
       "kindLabel": "Mashruuc",
+      "missingTitle": "Mashruuc halkan ma jiro",
+      "missingDescription": "Waa la saaray, ama weli kuma jiro muuqaalkan.",
+      "missingProjectsAction": "Mashaariicda",
       "stewardedBy": "Waxaa maamula <names></names>",
       "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {1 raacaye} other {# raacayaal}}",
@@ -2993,6 +2996,7 @@
     },
     "edit": {
       "nameLabel": "Magaca mashruuca",
+      "renameTitle": "Magac beddel",
       "namePlaceholder": "Cinwaan la'aan",
       "coverMenuAction": "Sawirka daboolka",
       "addCoverAction": "Ku dar sawir dabool",

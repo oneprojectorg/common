@@ -6,7 +6,7 @@ import type {
 } from '@op/common/client';
 import { StatusDot, getStatusDotColorClasses } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
-import { LuCheck, LuClock, LuX } from 'react-icons/lu';
+import { LuCheck, LuClock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -287,9 +287,9 @@ const ProjectPhaseMark = ({
     return (
       <span
         aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground text-muted-foreground"
+        className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground"
       >
-        <LuX className="size-3" strokeWidth={3} />
+        <span className="size-2.5 rounded-full bg-muted-foreground" />
       </span>
     );
   }

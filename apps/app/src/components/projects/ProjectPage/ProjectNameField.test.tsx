@@ -19,6 +19,7 @@ const renderField = () => {
         onChange={onChange}
         onDone={onDone}
         onCancel={onCancel}
+        hasCover={false}
       />
     </NextIntlClientProvider>,
   );

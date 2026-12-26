@@ -2832,6 +2832,9 @@
     },
     "page": {
       "kindLabel": "Projekt",
+      "missingTitle": "Itt nincs projekt",
+      "missingDescription": "Eltávolították, vagy még nem létezik ebben a jelenetben.",
+      "missingProjectsAction": "Projektek",
       "stewardedBy": "Gondozza: <names></names>",
       "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {1 követő} other {# követő}}",
@@ -2993,6 +2996,7 @@
     },
     "edit": {
       "nameLabel": "Projekt neve",
+      "renameTitle": "Átnevezés",
       "namePlaceholder": "Névtelen",
       "coverMenuAction": "Borítókép",
       "addCoverAction": "Borítókép hozzáadása",

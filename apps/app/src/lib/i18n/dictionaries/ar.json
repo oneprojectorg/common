@@ -2832,6 +2832,9 @@
     },
     "page": {
       "kindLabel": "مشروع",
+      "missingTitle": "لا يوجد مشروع هنا",
+      "missingDescription": "تمت إزالته، أو أنه غير موجود بعد في هذا المشهد.",
+      "missingProjectsAction": "المشاريع",
       "stewardedBy": "بإشراف <names></names>",
       "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =0 {لا يوجد متابعون} one {متابع واحد} two {متابعان} few {# متابعين} many {# متابعًا} other {# متابع}}",
@@ -2993,6 +2996,7 @@
     },
     "edit": {
       "nameLabel": "اسم المشروع",
+      "renameTitle": "إعادة التسمية",
       "namePlaceholder": "بدون عنوان",
       "coverMenuAction": "الغلاف",
       "addCoverAction": "إضافة غلاف",

@@ -41,8 +41,8 @@ interface PostUpdateOptions {
   createErrorMessage?: string;
   /** Controls shown in the bar after the media button. */
   toolbarActions?: ReactNode;
-  /** The tooltip on the author's avatar, for example "Posting as Ada". Omit for none. */
-  avatarTitle?: string;
+  /** The tooltip on the text field, for example "Posting as Ada". Omit for none. */
+  fieldTitle?: string;
   /** The author's avatar. Omit for the avatar of the current profile. */
   avatar?: ReactNode;
   /** The profile the post is authored as. Omit to let the server choose it. */
@@ -98,7 +98,7 @@ const PostUpdateWithUser = ({
   emptyPostError,
   createErrorMessage,
   toolbarActions,
-  avatarTitle,
+  fieldTitle,
   avatar,
   authorProfileId,
   buttonSize = 'md',
@@ -642,7 +642,6 @@ const PostUpdateWithUser = ({
       >
         <InputGroupAddon
           align="inline-start"
-          title={avatarTitle}
           className="cursor-default items-start p-0"
         >
           {avatar ??
@@ -664,6 +663,7 @@ const PostUpdateWithUser = ({
           <InputGroupTextarea
             ref={fieldRef}
             aria-label={fieldLabel}
+            title={fieldTitle}
             maxLength={maxLength}
             rows={1}
             className={cn(

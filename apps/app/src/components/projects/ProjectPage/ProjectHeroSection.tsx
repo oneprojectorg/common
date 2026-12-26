@@ -3,6 +3,7 @@ import type { ProjectWithAccess } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header1 } from '@op/sense/Header';
 import { NativeSelect, NativeSelectOption } from '@op/sense/NativeSelect';
+import { cn } from '@op/sense/lib/utils';
 import { useRef, useState } from 'react';
 import { LuMapPin, LuPencil } from 'react-icons/lu';
 
@@ -127,7 +128,19 @@ export const ProjectHeroSection = ({
     <>
       <ProjectHero
         coverUrl={coverUrl}
-        heading={<Header1>{project.name}</Header1>}
+        heading={
+          canUpdate && canStartEditing ? (
+            <Header1>
+              <ProjectRenameButton
+                name={project.name}
+                hasCover={hasCover}
+                onClick={() => onEditingChange(true)}
+              />
+            </Header1>
+          ) : (
+            <Header1>{project.name}</Header1>
+          )
+        }
         meta={meta}
         actions={
           <>
@@ -230,6 +243,7 @@ const ProjectHeroEditor = ({
             onChange={setName}
             onDone={handleDone}
             onCancel={handleCancel}
+            hasCover={Boolean(coverUrl)}
           />
         </Header1>
       }
@@ -251,6 +265,33 @@ const ProjectHeroEditor = ({
         </>
       }
     />
+  );
+};
+
+/** The name in the h1 for a viewer who can update it: a click starts a rename. */
+const ProjectRenameButton = ({
+  name,
+  hasCover,
+  onClick,
+}: {
+  name: string;
+  hasCover: boolean;
+  onClick: () => void;
+}) => {
+  const t = useTranslations('projects.edit');
+
+  return (
+    <Button
+      variant="bare"
+      title={t('renameTitle')}
+      className={cn(
+        '-mx-2 max-w-full cursor-text rounded-md px-2 text-start whitespace-normal',
+        hasCover ? 'hover:bg-hero-foreground/10' : 'hover:bg-foreground/5',
+      )}
+      onClick={onClick}
+    >
+      {name}
+    </Button>
   );
 };
 

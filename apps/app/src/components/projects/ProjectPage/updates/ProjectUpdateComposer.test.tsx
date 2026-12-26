@@ -152,7 +152,7 @@ describe('ProjectUpdateComposer', () => {
     const field = screen.getByRole('textbox', { name: 'Post an update' });
     expect(field.getAttribute('maxlength')).toBe('480');
     expect(screen.getByText('0/480')).toBeTruthy();
-    expect(screen.getByTitle('Posting as Garden Club')).toBeTruthy();
+    expect(field.getAttribute('title')).toBe('Posting as Garden Club');
   });
 
   it('shows no organization select when the person may post as one organization, and posts as it', async () => {
@@ -183,7 +183,11 @@ describe('ProjectUpdateComposer', () => {
     expect(select).toHaveProperty('value', 'organization-profile-1');
 
     await userEvent.selectOptions(select, 'organization-profile-2');
-    expect(screen.getByTitle('Posting as Seed Library')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('textbox', { name: 'Post an update' })
+        .getAttribute('title'),
+    ).toBe('Posting as Seed Library');
 
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Post an update' }),
