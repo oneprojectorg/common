@@ -203,6 +203,7 @@ class VisibleIntersectionObserver {
 const renderUpdates = (
   createdAt?: string,
   creators?: ComponentProps<typeof ProjectUpdates>['creators'],
+  origin?: ComponentProps<typeof ProjectUpdates>['origin'],
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
@@ -224,6 +225,7 @@ const renderUpdates = (
             canModerate={false}
             createdAt={createdAt}
             creators={creators}
+            origin={origin}
           />
         </NextIntlClientProvider>
       </QueryClientProvider>
@@ -339,6 +341,62 @@ describe('the project updates feed', () => {
 
     expect(await screen.findByText('Third update')).toBeTruthy();
     expect(server.requests.first).toBe(2);
+  });
+
+  it('ends a project from a proposal with the started, outcome and submitted rows', async () => {
+    renderUpdates(
+      CREATED_AT,
+      [{ id: 'org-1', name: 'Garden Club', slug: 'garden-club', type: 'org' }],
+      {
+        process: {
+          id: 'process-1',
+          name: 'Park Grants',
+          slug: 'park-grants',
+          isRunByOrganization: true,
+        },
+        proposals: [
+          {
+            id: 'proposal-1',
+            profileId: 'proposal-profile-1',
+            title: 'Shade Sails',
+            submittedAt: '2026-10-01T10:00:00.000Z',
+            submittedBy: {
+              id: 'person-1',
+              name: 'Maya Okafor',
+              slug: 'maya',
+              type: 'individual',
+              isAnonymous: false,
+            },
+            selectedAt: '2026-11-16T10:00:00.000Z',
+            voteCount: 12,
+          },
+        ],
+      },
+    );
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('listitem')
+          .slice(-3)
+          .map((row) => row.textContent),
+      ).toEqual([
+        expect.stringContaining(
+          'Garden Club turned the proposal into a project',
+        ),
+        expect.stringContaining('Selected with 12 votes'),
+        expect.stringContaining(
+          'Maya Okafor submitted this as an idea to Park Grants',
+        ),
+      ]),
+    );
+    expect(screen.queryByText(/created this project/)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Maya Okafor' }).getAttribute('href'),
+    ).toBe('/profile/maya');
+    expect(
+      screen.getByRole('link', { name: 'Park Grants' }).getAttribute('href'),
+    ).toBe('/decisions/park-grants');
   });
 
   it('says there is nothing yet when there are no posts and no created date', async () => {

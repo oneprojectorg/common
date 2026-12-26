@@ -16,7 +16,7 @@ import { ProjectColumn } from './ProjectColumn';
 import { ProjectFollowerCountBadge } from './ProjectFollowerCount';
 import { ProjectFollowersList } from './ProjectFollowersList';
 import { ProjectHeroSection } from './ProjectHeroSection';
-import { ProjectHistoryCard } from './ProjectHistoryCard';
+import { type ProjectOrigin, ProjectHistoryCard } from './ProjectHistoryCard';
 import { ProjectLocationSection } from './ProjectLocationSection';
 import { ProjectPageSkeleton } from './ProjectPageSkeleton';
 import { ProjectStatusCard } from './ProjectStatusCard';
@@ -156,6 +156,10 @@ const ProjectOverview = ({
   const updatesHeadingId = useId();
   const canUpdate = project.access.update;
   const createdAt = project.createdAt ?? undefined;
+  const origin: ProjectOrigin | undefined =
+    project.process && project.proposals.length > 0
+      ? { process: project.process, proposals: project.proposals }
+      : undefined;
 
   return (
     <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-8 xl:gap-12">
@@ -179,6 +183,7 @@ const ProjectOverview = ({
           canModerate={project.access.admin}
           createdAt={createdAt}
           creators={project.creators}
+          origin={origin}
         />
       </section>
 
@@ -202,11 +207,7 @@ const ProjectOverview = ({
         <ProjectHistoryCard
           projectId={project.id}
           isFromScratch={isFromScratch(project)}
-          origin={
-            project.process && project.proposals.length > 0
-              ? { process: project.process, proposals: project.proposals }
-              : undefined
-          }
+          origin={origin}
         />
       </aside>
     </div>

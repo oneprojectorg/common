@@ -39,6 +39,10 @@ import {
 import { type AccessUser, getCurrentProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
 import { noActiveModerationFlag } from '../moderation/moderationVisibility';
+import {
+  type ProjectProposalSummary,
+  getProjectProposalSummaries,
+} from './projectProposalSummaries';
 import { type Project, projectReadShape, toProject } from './projectRead';
 import { currentProjectStatus, projectPhasePosition } from './projectStatus';
 import {
@@ -54,7 +58,7 @@ type ListedProject = Project & {
   lastUpdatedAt: string | null;
   /** How many proposals the project was made from. 0 from scratch. */
   proposalCount: number;
-};
+} & ProjectProposalSummary;
 
 const projectCursorSchema = z.object({
   orderBy: z.enum(PROJECT_LIST_ORDERS),
@@ -133,6 +137,11 @@ export const listProjects = async ({
   ]);
 
   const items = rows.slice(0, limit);
+  const summaries = await getProjectProposalSummaries({
+    projectIds: items
+      .filter(({ proposalCount }) => proposalCount > 0)
+      .map(({ id }) => id),
+  });
   const lastItem = items.at(-1);
   const next =
     rows.length > limit && lastItem && lastItem.orderValue != null
@@ -148,6 +157,8 @@ export const listProjects = async ({
       ...toProject(row),
       lastUpdatedAt: row.lastUpdatedAt,
       proposalCount: row.proposalCount,
+      amount: summaries.get(row.id)?.amount ?? null,
+      categories: summaries.get(row.id)?.categories ?? [],
     })),
     next,
     total: countRow?.total ?? 0,

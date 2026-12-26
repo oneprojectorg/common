@@ -9,6 +9,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { PostFeedSkeleton } from '@/components/PostFeed';
 
+import type { ProjectOrigin } from './ProjectHistoryCard';
 import type { ProjectSteward } from './ProjectStewardLink';
 import { ProjectUpdateComposer } from './updates/ProjectUpdateComposer';
 import { ProjectUpdatesFeedSuspense } from './updates/ProjectUpdatesFeed';
@@ -26,6 +27,7 @@ export const ProjectUpdates = ({
   canModerate,
   createdAt,
   creators,
+  origin,
 }: {
   projectId: string;
   /** The project's profile, which the updates feed reads. */
@@ -45,6 +47,8 @@ export const ProjectUpdates = ({
   createdAt?: string;
   /** Who the created row names. Omit for no name. */
   creators?: ProjectWithAccess['creators'];
+  /** The proposals the project came from. Omit for none. */
+  origin?: ProjectOrigin;
 }) => {
   // A steward replies as the organization it last chose in "Post as" (D25).
   const { author: replyAuthor } = useProjectUpdateAuthor({
@@ -86,6 +90,7 @@ export const ProjectUpdates = ({
                 canModerate={canModerate}
                 createdAt={createdAt}
                 creators={creators}
+                origin={origin}
                 replyAuthor={replyAuthor}
               />
             </Suspense>

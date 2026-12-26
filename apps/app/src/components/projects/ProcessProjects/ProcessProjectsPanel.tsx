@@ -83,6 +83,7 @@ import {
   type ProcessProjectsView,
   useProcessProjectsView,
 } from './processProjectsView';
+import { useProjectProposalSummary } from './useProjectProposalSummary';
 
 interface ProcessProjectsPanelProps {
   instanceId: string;
@@ -739,11 +740,7 @@ const ProcessProjectRow = ({
         >
           {project.name}
         </Link>
-        {project.proposalCount > 1 ? (
-          <span className="block truncate text-sm text-muted-foreground">
-            {t('proposalCount', { count: project.proposalCount })}
-          </span>
-        ) : null}
+        <ProcessProjectRowDetail project={project} />
       </TableCell>
       <TableCell className="max-w-0 max-sm:hidden sm:w-3/10">
         <ProcessProjectStewards stewards={project.stewards} />
@@ -772,6 +769,23 @@ const ProcessProjectRow = ({
       ) : null}
     </TableRow>
   );
+};
+
+/** Under the title: the proposal count of a combined project, else "{category} · {amount}". */
+const ProcessProjectRowDetail = ({ project }: { project: ListedProject }) => {
+  const t = useTranslations('projects.list');
+  const summary = useProjectProposalSummary(project);
+  let detail: string | null = null;
+
+  if (project.proposalCount > 1) {
+    detail = t('proposalCount', { count: project.proposalCount });
+  } else if (summary.length > 0) {
+    detail = summary.join(' · ');
+  }
+
+  return detail ? (
+    <bdi className="block truncate text-sm text-muted-foreground">{detail}</bdi>
+  ) : null;
 };
 
 /**

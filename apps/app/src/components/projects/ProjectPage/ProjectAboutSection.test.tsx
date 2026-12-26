@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ProjectWithAccess } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -25,13 +26,17 @@ vi.mock('@op/logging/client', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const Harness = () => {
+const Harness = ({
+  project = editableProject,
+}: {
+  project?: ProjectWithAccess;
+}) => {
   const [isEditing, setIsEditing] = useState(false);
 
   return (
     <NextIntlClientProvider locale="en" messages={en}>
       <ProjectAboutSection
-        project={editableProject}
+        project={project}
         isEditing={isEditing}
         canStartEditing={!isEditing}
         onEditingChange={setIsEditing}
@@ -50,6 +55,22 @@ describe('ProjectAboutSection', () => {
   });
 
   afterEach(cleanup);
+
+  it('shows the amount and the categories of the proposal the project came from', () => {
+    render(
+      <Harness
+        project={{
+          ...editableProject,
+          amount: { amount: 22000, currency: 'USD' },
+          categories: ['Parks'],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Amount')).toBeTruthy();
+    expect(screen.getByText('$22,000')).toBeTruthy();
+    expect(screen.getByText('Parks')).toBeTruthy();
+  });
 
   it('blocks Done on an invalid link and shows the error at the field', async () => {
     render(<Harness />);

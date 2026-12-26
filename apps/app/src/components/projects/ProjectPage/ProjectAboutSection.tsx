@@ -16,6 +16,8 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { formatBudget } from '@/components/decisions/BudgetDisplay';
+
 import { ProjectAboutCard } from './ProjectAboutCard';
 import {
   ProjectSideAction,
@@ -50,6 +52,8 @@ export const ProjectAboutSection = ({
     <ProjectAboutCard
       description={project.description}
       website={project.website}
+      amount={formatBudget(project.amount) ?? undefined}
+      categories={project.categories}
       canEdit={canEdit}
       action={
         canEdit && canStartEditing ? (
