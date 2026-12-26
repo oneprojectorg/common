@@ -3,6 +3,7 @@
 import { ResourceErrorBoundary } from '@/utils/ResourceErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { ProjectWithAccess } from '@op/api/encoders';
+import { APP_NAME } from '@op/core';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { Suspense, useEffect, useId, useState } from 'react';
@@ -86,6 +87,11 @@ const ProjectPageSuspense = ({
     onEditingChange: (isEditing: boolean) =>
       setEditingSection(isEditing ? section : null),
   });
+
+  // The server sets the tab title once; a rename on the page changes it here.
+  useEffect(() => {
+    document.title = `${project.name} | ${APP_NAME}`;
+  }, [project.name]);
 
   const handleTabChange = (value: unknown) => {
     if (isProjectTab(value)) {
