@@ -21,8 +21,10 @@ import { PostFeedSkeleton, usePostFeedActions } from '@/components/PostFeed';
 
 import { ProjectInlineStatus } from '../../ProjectInlineStatus';
 import { useProjectStatusLabel } from '../../projectStatus';
+import type { ProjectOrigin } from '../ProjectHistoryCard';
 import type { ProjectSteward } from '../ProjectStewardLink';
 import { ProjectStewardNames } from '../ProjectStewardNames';
+import { ProjectOriginTimelineRows } from './ProjectOriginTimelineRows';
 import { ProjectStatusTimelineRow } from './ProjectStatusTimelineRow';
 import { ProjectTimelineSystemRow } from './ProjectTimelineSystemRow';
 import { ProjectUpdatePost } from './ProjectUpdatePost';
@@ -49,8 +51,8 @@ type ProjectUpdatesPageProps = {
 
 /**
  * The project timeline, newest first: the posts on the project's profile, the
- * archive and restore lines in their place, then the created row once the
- * last page has loaded. Each update shows the status it moved the project to,
+ * archive and restore lines in their place, then the created row, or the
+ * rows of the proposals the project came from, once the last page has loaded. Each update shows the status it moved the project to,
  * or the status the project had when it was posted.
  */
 export const ProjectUpdatesFeedSuspense = ({
@@ -59,6 +61,7 @@ export const ProjectUpdatesFeedSuspense = ({
   canModerate,
   createdAt,
   creators = [],
+  origin,
   replyAuthor,
 }: {
   projectId: string;
@@ -71,6 +74,8 @@ export const ProjectUpdatesFeedSuspense = ({
   createdAt?: string;
   /** Who the created row names. Omit or leave empty for no name. */
   creators?: ProjectWithAccess['creators'];
+  /** The proposals a project came from, whose rows replace the created row. Omit for none. */
+  origin?: ProjectOrigin;
 }) => {
   const t = useTranslations('projects.updates');
   const tRoot = useTranslations();
@@ -99,7 +104,8 @@ export const ProjectUpdatesFeedSuspense = ({
   const { handleLikeClick } = usePostFeedActions();
 
   const isCreatedRowShown = Boolean(createdAt) && !hasNextPage;
-  const isEmpty = posts.length === 0 && !isCreatedRowShown && !hasNextPage;
+  const isEmpty =
+    posts.length === 0 && !isCreatedRowShown && !origin && !hasNextPage;
 
   return (
     <div>
@@ -127,7 +133,14 @@ export const ProjectUpdatesFeedSuspense = ({
               replyAuthor={replyAuthor}
             />
           ))}
-          {isCreatedRowShown && createdAt ? (
+          {origin && !hasNextPage ? (
+            <ProjectOriginTimelineRows
+              origin={origin}
+              createdAt={createdAt}
+              creators={creators}
+            />
+          ) : null}
+          {!origin && isCreatedRowShown && createdAt ? (
             <li>
               <ProjectTimelineSystemRow
                 icon={<LuFolder className="size-5" />}

@@ -10,6 +10,7 @@ import {
 } from '@op/db/schema';
 import { checkPermission, permission } from 'access-zones';
 
+import type { MoneyAmount } from '../../money';
 import { NotFoundError } from '../../utils';
 import { type AccessUser, getCurrentProfileId } from '../access';
 import { postModerationFilter } from '../posts/listPosts';
@@ -20,10 +21,15 @@ import {
   getUpdateAuthorProfileIds,
 } from './projectAuth';
 import { getFirstProjectPhaseId, resolveProjectStatus } from './projectPhases';
+import { getProjectProposalReadContext } from './projectProposalAccess';
 import {
   type ProjectProposal,
   getProjectProposals,
 } from './projectProposalLinks';
+import {
+  type ProjectProposalSummary,
+  getProjectProposalSummaries,
+} from './projectProposalSummaries';
 import {
   type Project,
   type ProjectSteward,
@@ -94,6 +100,10 @@ export const getProject = async ({
     updateAuthorProfileIds: string[];
     process: ProjectProcess | null;
     proposals: ProjectProposal[];
+    /** The amount of a project made from one proposal. Null for none, or from scratch. */
+    amount: MoneyAmount | null;
+    /** The categories every proposal of the project has. Empty from scratch. */
+    categories: string[];
     /** The top-level updates the caller can see in the project's timeline. */
     updateCount: number;
     /** The stewards linked when the project was created, else the profile that created it. Empty when neither is known. */
@@ -121,7 +131,7 @@ export const getProject = async ({
     answerableStewardProfileIds,
     updateAuthorProfileIds,
     process,
-    proposals,
+    proposalsOfCaller,
   ] = await Promise.all([
     rolesPromise,
     rolesPromise.then((projectRoles) =>
@@ -145,7 +155,7 @@ export const getProject = async ({
     project.processInstanceId
       ? getProjectProcess({ processInstanceId: project.processInstanceId })
       : null,
-    getProjectProposals({ projectId: project.id }),
+    getProjectProposalsOfCaller({ user, project }),
   ]);
 
   return {
@@ -170,7 +180,9 @@ export const getProject = async ({
         updateAuthorProfileIds.has(stewardProfileId),
       ),
     process,
-    proposals,
+    proposals: proposalsOfCaller.list,
+    amount: proposalsOfCaller.summary?.amount ?? null,
+    categories: proposalsOfCaller.summary?.categories ?? [],
     updateCount,
     creators,
     access: {
@@ -299,6 +311,31 @@ const getAnswerableStewardProfileIds = async ({
   return pendingProfileIds.filter((profileId) =>
     answerableProfileIds.has(profileId),
   );
+};
+
+/** The proposals of the project as the caller may read them, and what the project shows of them. */
+const getProjectProposalsOfCaller = async ({
+  user,
+  project,
+}: {
+  user: AccessUser;
+  project: Project;
+}): Promise<{
+  list: ProjectProposal[];
+  summary: ProjectProposalSummary | undefined;
+}> => {
+  const readContext = project.processInstanceId
+    ? await getProjectProposalReadContext({
+        user,
+        processInstanceId: project.processInstanceId,
+      })
+    : null;
+  const [list, summaries] = await Promise.all([
+    getProjectProposals({ projectId: project.id, readContext }),
+    getProjectProposalSummaries({ projectIds: [project.id] }),
+  ]);
+
+  return { list, summary: summaries.get(project.id) };
 };
 
 const getProjectProcess = async ({

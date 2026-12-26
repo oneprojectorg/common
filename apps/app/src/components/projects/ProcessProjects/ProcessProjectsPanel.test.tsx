@@ -44,6 +44,8 @@ const {
     locatedNames: [] as string[],
     /** The projects made from two proposals. */
     combinedNames: [] as string[],
+    /** The projects whose proposal has a category and an amount. */
+    summarizedNames: [] as string[],
     total: 1,
     /** How many projects the status counts call dropped. */
     droppedCount: 0,
@@ -338,6 +340,10 @@ const makeProject = (name: string, index: number): ListedProject => ({
   updatedAt: null,
   lastUpdatedAt: null,
   proposalCount: probe.combinedNames.includes(name) ? 2 : 1,
+  amount: probe.summarizedNames.includes(name)
+    ? { amount: 22000, currency: 'USD' }
+    : null,
+  categories: probe.summarizedNames.includes(name) ? ['Parks'] : [],
 });
 
 const renderPanel = ({
@@ -370,6 +376,7 @@ afterEach(() => {
   probe.projectNames = ['First project'];
   probe.locatedNames = [];
   probe.combinedNames = [];
+  probe.summarizedNames = [];
   probe.total = 1;
   probe.droppedCount = 0;
   projectStore.projects.clear();
@@ -413,6 +420,14 @@ describe('ProcessProjectsPanel', () => {
     const [, firstRow, secondRow] = screen.getAllByRole('row');
     expect(firstRow?.textContent).not.toContain('proposal');
     expect(secondRow?.textContent).toContain('2 proposals');
+  });
+
+  it('shows the category and the amount of the proposal under the name', () => {
+    probe.summarizedNames = ['First project'];
+    renderPanel();
+
+    const [, firstRow] = screen.getAllByRole('row');
+    expect(firstRow?.textContent).toContain('Parks · $22,000');
   });
 
   it('filters the list by the status of a pressed count', async () => {
@@ -486,6 +501,7 @@ describe('ProcessProjectsPanel', () => {
       const onUrlUpdate = vi.fn();
       probe.projectNames = ['First project', 'Second project'];
       probe.locatedNames = ['First project'];
+      probe.summarizedNames = ['Second project'];
       probe.total = 2;
       renderPanel({ onUrlUpdate });
       const user = userEvent.setup();
@@ -513,7 +529,9 @@ describe('ProcessProjectsPanel', () => {
           .map((pin) => pin.textContent),
       ).toEqual(['First project']);
       expect(screen.getByText('0 Main Street')).toBeTruthy();
-      expect(screen.getByText(t.noLocationSet)).toBeTruthy();
+      expect(screen.getByText(t.noLocationSet).parentElement?.textContent).toBe(
+        `${t.noLocationSet} · Parks · $22,000`,
+      );
       expect(screen.queryByRole('table')).toBe(null);
     });
 

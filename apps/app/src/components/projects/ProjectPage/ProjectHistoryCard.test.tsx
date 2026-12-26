@@ -84,12 +84,20 @@ const proposalA = {
   id: '00000000-0000-4000-8000-00000000000a',
   profileId: '00000000-0000-4000-8000-0000000000aa',
   title: 'Fix the bridge',
+  submittedAt: '2026-03-01T00:00:00.000Z',
+  submittedBy: null,
+  selectedAt: null,
+  voteCount: 0,
 };
 
 const proposalB = {
   id: '00000000-0000-4000-8000-00000000000b',
   profileId: '00000000-0000-4000-8000-0000000000bb',
   title: 'Clean the river',
+  submittedAt: '2026-03-01T00:00:00.000Z',
+  submittedBy: null,
+  selectedAt: null,
+  voteCount: 0,
 };
 
 const person = {

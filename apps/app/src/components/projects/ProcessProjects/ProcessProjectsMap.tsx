@@ -9,7 +9,7 @@ import { Item, ItemContent, ItemMedia } from '@op/sense/Item';
 import type { MapMarkerTone } from '@op/sense/Map';
 import { cn } from '@op/sense/lib/utils';
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { LuFolder } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -26,6 +26,7 @@ import { ProcessProjectSheet } from './ProcessProjectSheet';
 import type { ProjectMapPin } from './ProjectsMapCanvas';
 import { ProjectsMapCanvas } from './dynamicProjectsMap';
 import { trackProcessProjectPanelOpened } from './processProjectsAnalytics';
+import { useProjectProposalSummary } from './useProjectProposalSummary';
 
 interface ProcessProjectsMapProps {
   instanceId: string;
@@ -227,7 +228,7 @@ const ProcessProjectMapCard = ({
             <bdi>{project.name}</bdi>
           </span>
         </Button>
-        <ProcessProjectPlace location={project.location} />
+        <ProcessProjectMeta project={project} />
         <ProjectStewardsLine stewards={project.stewards} />
         <div className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
           <ProjectStatusLabel status={project.status} onHold={project.onHold} />
@@ -239,21 +240,22 @@ const ProcessProjectMapCard = ({
   );
 };
 
-/** Where the project is, or that it has no place. */
-const ProcessProjectPlace = ({
-  location,
-}: {
-  location: ListedProject['location'];
-}) => {
+/** Where the project is, or that it has no place, then its category and amount. */
+const ProcessProjectMeta = ({ project }: { project: ListedProject }) => {
   const t = useTranslations('projects.processTab');
+  const summary = useProjectProposalSummary(project);
+  const { location } = project;
+  let place: string | null = null;
 
   if (!location) {
-    return (
-      <p className="text-sm text-muted-foreground">{t('noLocationSet')}</p>
-    );
+    place = t('noLocationSet');
+  } else if (location.address) {
+    place = location.address;
   }
 
-  if (!location.address) {
+  const parts = [...(place ? [place] : []), ...summary];
+
+  if (parts.length === 0) {
     return null;
   }
 
@@ -262,7 +264,12 @@ const ProcessProjectPlace = ({
       dir="auto"
       className="truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
     >
-      {location.address}
+      {parts.map((part, index) => (
+        <Fragment key={part}>
+          {index > 0 ? ' · ' : null}
+          <bdi>{part}</bdi>
+        </Fragment>
+      ))}
     </p>
   );
 };

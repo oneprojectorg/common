@@ -35,6 +35,8 @@ const project: ListedProject = {
   statusUpdatedAt: null,
   lastUpdatedAt: null,
   proposalCount: 0,
+  amount: null,
+  categories: [],
 };
 
 const steward = (

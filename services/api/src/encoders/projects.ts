@@ -63,6 +63,10 @@ export const listedProjectEncoder = projectEncoder.extend({
   lastUpdatedAt: z.string().nullable(),
   /** How many proposals the project was made from. 0 from scratch. */
   proposalCount: z.number().int(),
+  /** The amount of a project made from one proposal. Null for none. */
+  amount: moneyAmountSchema.nullable(),
+  /** The categories every proposal of the project has. */
+  categories: z.array(z.string()),
 });
 
 export type ListedProject = z.infer<typeof listedProjectEncoder>;
@@ -137,6 +141,15 @@ const projectProposalEncoder = z.object({
   /** The proposal's profile, which its page is addressed by. */
   profileId: z.uuid(),
   title: z.string(),
+  submittedAt: z.string(),
+  /** Null when unknown, gone, or the caller cannot read the proposal. */
+  submittedBy: baseProfileEncoder
+    .pick({ id: true, name: true, slug: true, type: true })
+    .extend({ isAnonymous: z.boolean() })
+    .nullable(),
+  /** When a successful results run first selected it. Null when none did. */
+  selectedAt: z.string().nullable(),
+  voteCount: z.number().int(),
 });
 
 export const projectWithAccessEncoder = projectEncoder.extend({
@@ -163,6 +176,10 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   process: projectProcessEncoder.nullable(),
   /** The proposals the project was made from. Empty from scratch. */
   proposals: z.array(projectProposalEncoder),
+  /** The amount of a project made from one proposal. Null for none, or from scratch. */
+  amount: moneyAmountSchema.nullable(),
+  /** The categories every proposal of the project has. Empty from scratch. */
+  categories: z.array(z.string()),
   /** The top-level updates the caller can see in the project's timeline. */
   updateCount: z.number().int().nonnegative(),
   /** The stewards linked when the project was created, else the profile that created it. Empty when neither is known. */

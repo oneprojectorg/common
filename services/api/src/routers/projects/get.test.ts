@@ -1,4 +1,15 @@
-import { TestProjectsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProjectsDataManager,
+} from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import {
+  ProposalStatus,
+  decisionProcessResultSelections,
+  decisionProcessResults,
+  processInstances,
+  proposals,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -177,6 +188,178 @@ describe.concurrent('projects.get', () => {
 
     expect(creators).toEqual([
       expect.objectContaining({ id: steward.profileId, type: 'org' }),
+    ]);
+  });
+});
+
+const SUBMITTED_AT = '2026-01-05T10:00:00.000Z';
+const SELECTED_AT = '2026-02-10T10:00:00.000Z';
+
+/**
+ * A process its organization runs, with proposals that a successful results
+ * run selected, each with an amount and the categories given. The setup user
+ * makes the projects.
+ */
+const createSelectedProposals = async (
+  {
+    task,
+    onTestFinished,
+  }: {
+    task: { id: string };
+    onTestFinished: (fn: () => Promise<void> | void) => void;
+  },
+  categoriesOfEach: string[][],
+) => {
+  const decisions = new TestDecisionsDataManager(task.id, onTestFinished);
+  const projects = new TestProjectsDataManager(task.id, onTestFinished);
+  const setup = await decisions.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const instanceId = setup.instance.instance.id;
+  await db
+    .update(processInstances)
+    .set({ stewardProfileId: setup.organization.profileId })
+    .where(eq(processInstances.id, instanceId));
+
+  const selected = await Promise.all(
+    categoriesOfEach.map(async (category, index) => {
+      const proposal = await decisions.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId: instanceId,
+        proposalData: { title: `Selected ${index} ${task.id}` },
+        status: ProposalStatus.SUBMITTED,
+      });
+      const row = await db.query.proposals.findFirst({
+        where: { id: proposal.id },
+        columns: { proposalData: true },
+      });
+      const proposalData =
+        typeof row?.proposalData === 'object' && row.proposalData !== null
+          ? row.proposalData
+          : {};
+      await db
+        .update(proposals)
+        .set({
+          createdAt: SUBMITTED_AT,
+          proposalData: {
+            ...proposalData,
+            budget: { amount: 22000 + index, currency: 'USD' },
+            category,
+          },
+        })
+        .where(eq(proposals.id, proposal.id));
+      return proposal;
+    }),
+  );
+
+  const [result] = await db
+    .insert(decisionProcessResults)
+    .values({
+      processInstanceId: instanceId,
+      success: true,
+      executedAt: SELECTED_AT,
+      selectedCount: selected.length,
+      voterCount: 0,
+    })
+    .returning();
+  if (!result) {
+    throw new Error('Failed to insert a result');
+  }
+  await db.insert(decisionProcessResultSelections).values(
+    selected.map((proposal, index) => ({
+      processResultId: result.id,
+      proposalId: proposal.id,
+      selectionRank: index + 1,
+    })),
+  );
+
+  const caller = await createAuthenticatedCaller(setup.userEmail);
+  const createProject = async (proposalIds: string[]) => {
+    const { items } = await caller.projects.createFromProposals({
+      processInstanceId: instanceId,
+      projects: [{ proposalIds }],
+    });
+    const [project] = items;
+    if (!project) {
+      throw new Error('No project made');
+    }
+    projects.trackProject(project);
+    return project;
+  };
+
+  return { caller, instanceId, selected, createProject };
+};
+
+describe.concurrent('projects.get for a project made from proposals', () => {
+  it('returns the amount and categories of its proposal, and when it was submitted and selected', async (context) => {
+    const { caller, selected, createProject } = await createSelectedProposals(
+      context,
+      [['Parks', 'Youth']],
+    );
+    const [proposal] = selected;
+    if (!proposal) {
+      throw new Error('Seed failed: no proposal');
+    }
+    const project = await createProject([proposal.id]);
+
+    const result = await caller.projects.get({ slug: project.slug });
+
+    expect(result.amount).toEqual({ amount: 22000, currency: 'USD' });
+    expect(result.categories).toEqual(['Parks', 'Youth']);
+    expect(result.proposals).toEqual([
+      expect.objectContaining({
+        id: proposal.id,
+        submittedBy: expect.objectContaining({ isAnonymous: false }),
+        selectedAt: expect.any(String),
+        voteCount: 0,
+      }),
+    ]);
+    const [origin] = result.proposals;
+    expect(new Date(origin?.submittedAt ?? '').toISOString()).toBe(
+      SUBMITTED_AT,
+    );
+    expect(new Date(origin?.selectedAt ?? '').toISOString()).toBe(SELECTED_AT);
+  });
+
+  it('gives a combined project no amount, and only the categories its proposals share', async (context) => {
+    const { caller, selected, createProject } = await createSelectedProposals(
+      context,
+      [
+        ['Parks', 'Youth'],
+        ['Youth', 'Arts'],
+      ],
+    );
+    const project = await createProject(selected.map(({ id }) => id));
+
+    const result = await caller.projects.get({ slug: project.slug });
+
+    expect(result.amount).toBeNull();
+    expect(result.categories).toEqual(['Youth']);
+    expect(result.proposals.map(({ id }) => id)).toEqual(
+      selected.map(({ id }) => id),
+    );
+  });
+
+  it('lists the amount and categories on the process list', async (context) => {
+    const { caller, instanceId, selected, createProject } =
+      await createSelectedProposals(context, [['Parks']]);
+    const [proposal] = selected;
+    if (!proposal) {
+      throw new Error('Seed failed: no proposal');
+    }
+    await createProject([proposal.id]);
+
+    const { items } = await caller.projects.list({
+      processInstanceIds: [instanceId],
+      limit: 10,
+    });
+
+    expect(items).toEqual([
+      expect.objectContaining({
+        amount: { amount: 22000, currency: 'USD' },
+        categories: ['Parks'],
+      }),
     ]);
   });
 });

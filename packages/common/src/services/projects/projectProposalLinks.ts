@@ -1,6 +1,7 @@
 import {
   type TransactionType,
   and,
+  asc,
   count,
   db,
   eq,
@@ -14,11 +15,14 @@ import {
   decisionProcessResults,
   decisionsVoteProposals,
   decisionsVoteSubmissions,
+  type Profile,
+  profiles,
   projectProposals,
   proposals,
 } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 
+import { isAnonymousAuthor } from '../decision/proposalAuthor';
 import {
   type ProposalReadContext,
   isProposalReadable,
@@ -26,12 +30,28 @@ import {
 import { type Project, projectReadShape } from './projectRead';
 import { parseProjectStatus } from './projectStatus';
 
+/** The submitter of a proposal, as a project's origin names it. */
+type ProjectProposalSubmitter = {
+  id: string;
+  name: string;
+  slug: string;
+  type: Profile['type'];
+  /** An anonymous account is shown by name, with no link to its profile. */
+  isAnonymous: boolean;
+};
+
 /** A proposal that a project was made from, as the project page links it. */
 export type ProjectProposal = {
   id: string;
   /** The proposal's profile, which its page is addressed by. */
   profileId: string;
   title: string;
+  submittedAt: string;
+  /** Null when it is not known, is gone, or the caller cannot read the proposal. */
+  submittedBy: ProjectProposalSubmitter | null;
+  /** When a successful results run first selected it. Null when none did. */
+  selectedAt: string | null;
+  voteCount: number;
 };
 
 /** A project that a proposal is in. */
@@ -121,28 +141,66 @@ export const getProposalProjects = async ({
   }));
 };
 
-/** The proposals a project was made from, in the order they were linked. */
+/**
+ * The proposals a project was made from, in the order they were linked, with
+ * when each was submitted and selected. As in the History, the submitter is
+ * null where `readContext` cannot read the proposal.
+ */
 export const getProjectProposals = async ({
   projectId,
+  readContext,
 }: {
   projectId: string;
+  /** Null when the caller cannot read the process, or there is none. */
+  readContext: ProposalReadContext | null;
 }): Promise<ProjectProposal[]> => {
-  const links = await db.query.projectProposals.findMany({
-    where: { projectId, deletedAt: { isNull: true } },
-    columns: {},
-    with: {
-      proposal: {
-        columns: { id: true, profileId: true },
-        with: { profile: { columns: { name: true } } },
-      },
-    },
-    orderBy: { createdAt: 'asc', id: 'asc' },
-  });
+  const origins = getProjectProposalOriginsQuery({ projectId, readContext });
+  const rows = await db
+    .select({
+      id: origins.proposalId,
+      profileId: proposals.profileId,
+      title: profiles.name,
+      submittedAt: origins.submittedAt,
+      submitterProfileId: origins.submitterProfileId,
+      selectedAt: origins.selectedAt,
+      voteCount: origins.voteCount,
+    })
+    .from(origins)
+    .innerJoin(proposals, eq(proposals.id, origins.proposalId))
+    .innerJoin(profiles, eq(profiles.id, proposals.profileId))
+    .orderBy(asc(origins.linkCreatedAt), asc(origins.linkId));
 
-  return links.map(({ proposal }) => ({
-    id: proposal.id,
-    profileId: proposal.profileId,
-    title: proposal.profile.name,
+  const submitterIds = [
+    ...new Set(
+      rows.flatMap(({ submitterProfileId }) =>
+        submitterProfileId ? [submitterProfileId] : [],
+      ),
+    ),
+  ];
+  const submitters =
+    submitterIds.length > 0
+      ? await db.query.profiles.findMany({
+          where: { id: { in: submitterIds } },
+          columns: { id: true, name: true, slug: true, type: true },
+          with: {
+            profileUsers: {
+              columns: {},
+              with: { authUser: { columns: { isAnonymous: true } } },
+            },
+          },
+        })
+      : [];
+  const submittersById = new Map(
+    submitters.map(({ profileUsers, ...submitter }) => [
+      submitter.id,
+      { ...submitter, isAnonymous: isAnonymousAuthor(profileUsers) },
+    ]),
+  );
+
+  return rows.map(({ submitterProfileId, ...row }) => ({
+    ...row,
+    submittedBy:
+      (submitterProfileId && submittersById.get(submitterProfileId)) || null,
   }));
 };
 
@@ -220,6 +278,9 @@ export const getProjectProposalOriginsQuery = ({
   return db
     .select({
       linkId: sql<string>`${projectProposals.id}`.as('link_id'),
+      linkCreatedAt: sql<string>`${projectProposals.createdAt}`.as(
+        'link_created_at',
+      ),
       proposalId: sql<string>`${proposals.id}`.as('proposal_id'),
       submittedAt: sql<string>`${proposals.createdAt}`.as('submitted_at'),
       submitterProfileId: submitterProfileId.as('submitter_profile_id'),
