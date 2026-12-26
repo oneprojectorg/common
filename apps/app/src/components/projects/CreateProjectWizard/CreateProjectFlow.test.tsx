@@ -1054,6 +1054,35 @@ describe('CreateProjectFlow', () => {
     });
   });
 
+  it('names the source choices by the step question, on step 1 of 3', () => {
+    renderFlow();
+
+    expect(
+      screen.getByRole('radiogroup', {
+        name: 'Where does this project come from?',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('progressbar').getAttribute('aria-valuetext'),
+    ).toBe('Step 1 of 3');
+  });
+
+  it('clears the organization search on Escape before it exits', async () => {
+    await renderAtDetails();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add an organization' }),
+    );
+    const search = screen.getByRole('combobox', {
+      name: 'Search organizations',
+    });
+    await userEvent.type(search, 'zzqx');
+    await userEvent.keyboard('{Escape}');
+
+    expect(search).toHaveProperty('value', '');
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('clears the location search on Escape before it exits', async () => {
     await renderAtDetails();
 

@@ -65,7 +65,7 @@ export type ProposalPrefill = Pick<
 >;
 
 /**
- * From scratch is two steps; a proposal picked in the wizard, three; a
+ * From scratch is two steps; a proposal, or no source picked yet, three; a
  * wizard opened on a selected proposal, the details alone.
  */
 export function getTotalSteps({ entry, source }: WizardState): number {
@@ -73,7 +73,7 @@ export function getTotalSteps({ entry, source }: WizardState): number {
     return 1;
   }
 
-  return source === 'proposal' ? 3 : 2;
+  return source === 'scratch' ? 2 : 3;
 }
 
 /**

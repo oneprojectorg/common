@@ -92,8 +92,13 @@ describe('getAvailableStewardProfileIds', () => {
 });
 
 describe('progressPercent', () => {
-  it('shows half on step 1 and all on step 2', () => {
-    expect(progressPercent(INITIAL_STATE)).toBe(50);
+  it('shows a third on step 1 until from scratch is picked, then half, and all on step 2', () => {
+    expect(progressPercent(INITIAL_STATE)).toBe(33);
+    expect(
+      progressPercent(
+        wizardReducer(INITIAL_STATE, { type: 'chooseSource', source: 'scratch' }),
+      ),
+    ).toBe(50);
     expect(
       progressPercent({
         ...INITIAL_STATE,
