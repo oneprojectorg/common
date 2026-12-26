@@ -3244,6 +3244,7 @@
       "phaseInUseError": "{count, plural, one {# mashruuc ayaa ku jira marxalad aad ka saartay, ama hore ugu jiray.} other {# mashruuc ayaa ku jira marxalad aad ka saartay, ama hore ugu jiray.}} Hay marxaladdaas. Waad u bixin kartaa magac kale.",
       "phaseKindInUseError": "{count, plural, one {# mashruuc ayaa ku jira <bdi>{phase}</bdi>.} other {# mashruuc ayaa ku jira <bdi>{phase}</bdi>.}} Marka hore dhaqaaji, kadibna beddel marxaladda ugu horreysa ama ugu dambeysa.",
       "removeLabel": "Ka saar {name}",
+      "removeInUseLabel": "{count, plural, one {Ka saar {name}, # mashruuc ayaa ku jira} other {Ka saar {name}, # mashruuc ayaa ku jira}}",
       "firstPhaseLockedLabel": "Waddo kastaa waxay haysaa marxaladdeeda ugu horreysa",
       "lastPhaseLockedLabel": "Waddo kastaa waxay haysaa marxaladdeeda ugu dambeysa",
       "firstPhaseLockedHint": "Waddo kastaa waxay haysaa marxaladdeeda ugu horreysa. Waad u bixin kartaa magac kale.",
@@ -3265,7 +3266,8 @@
       "seeAllAction": "Arag dhammaan mashruucyada",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Soo jeedin la doortay u beddel mashruuc, ama mid eber ka bilow.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> weli ma maamusho mashruuc."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> weli ma maamusho mashruuc.",
+      "noMatchDescription": "Ka saar shaandhada si aad u aragto inta kale."
     },
     "home": {
       "needsActionHeading": "Waxay u baahan tahay talaabadaada",

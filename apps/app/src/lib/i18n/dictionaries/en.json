@@ -3244,6 +3244,7 @@
       "phaseInUseError": "{count, plural, one {# project is in a phase you removed, or was in it before.} other {# projects are in a phase you removed, or were in it before.}} Keep that phase. You can rename it.",
       "phaseKindInUseError": "{count, plural, one {# project is at <bdi>{phase}</bdi>.} other {# projects are at <bdi>{phase}</bdi>.}} Move them first, then change which phase is first or last.",
       "removeLabel": "Remove {name}",
+      "removeInUseLabel": "{count, plural, one {Remove {name}, # project at it} other {Remove {name}, # projects at it}}",
       "firstPhaseLockedLabel": "Every path keeps its first phase",
       "lastPhaseLockedLabel": "Every path keeps its last phase",
       "firstPhaseLockedHint": "Every path keeps its first phase. You can rename it.",
@@ -3265,7 +3266,8 @@
       "seeAllAction": "See all projects",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Turn a selected proposal into a project, or start one from scratch.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> does not steward a project yet."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> does not steward a project yet.",
+      "noMatchDescription": "Clear the filter to see the rest."
     },
     "home": {
       "needsActionHeading": "Needs your action",

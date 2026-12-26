@@ -79,7 +79,7 @@ const ask: StewardshipAsk = {
   id: 'ask-1',
   project: { id: 'project-1', name: 'Shade Trees', slug: 'shade-trees' },
   stewardProfile: profile('Tool Library'),
-  askedByProfile: profile('Parks Group'),
+  askerOrganization: profile('Parks Group'),
   askedAt: new Date().toISOString(),
 };
 
@@ -136,7 +136,9 @@ describe('HomeNeedsAction', () => {
     expect(
       screen.getByRole('heading', { name: 'Needs your action' }),
     ).toBeTruthy();
-    expect(screen.getByText('Spring Budget')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Spring Budget' }).getAttribute('href'),
+    ).toContain('/decisions/spring-budget/current');
     expect(
       screen.getByText('3 selected proposals have no project yet'),
     ).toBeTruthy();

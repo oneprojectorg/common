@@ -357,8 +357,8 @@ export const stewardshipAsksEncoder = paginated(
     project: z.object({ id: z.uuid(), name: z.string(), slug: z.string() }),
     /** The organization that is asked to steward the project. */
     stewardProfile: stewardshipAskProfileEncoder,
-    /** The profile the asker acted as. Null when that profile is gone. */
-    askedByProfile: stewardshipAskProfileEncoder.nullable(),
+    /** The project's first accepted steward, else the process organization. */
+    askerOrganization: stewardshipAskProfileEncoder.nullable(),
     askedAt: z.string().nullable(),
   }),
 );

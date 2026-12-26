@@ -1,4 +1,3 @@
-import { getCurrentProfileId } from '@op/common';
 import { TestProjectsDataManager } from '@op/common/testing';
 import type { User } from '@op/supabase/lib';
 import { describe, expect, it } from 'vitest';
@@ -86,8 +85,8 @@ describe.concurrent('projects.listStewardshipAsks', () => {
           id: expect.any(String),
           project: { id: project.id, name: project.name, slug: project.slug },
           stewardProfile: expect.objectContaining({ id: asked.profileId }),
-          askedByProfile: expect.objectContaining({
-            id: await getCurrentProfileId(steward.admin.id),
+          askerOrganization: expect.objectContaining({
+            id: steward.profileId,
           }),
           askedAt: expect.any(String),
         },

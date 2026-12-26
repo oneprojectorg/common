@@ -14,12 +14,19 @@ import {
   nextCursor,
 } from '@op/common/client';
 import { Button } from '@op/sense/Button';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@op/sense/Empty';
 import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { TabsContent, TabsTrigger } from '@op/sense/Tabs';
 import { cn } from '@op/sense/lib/utils';
 import { Suspense, useState } from 'react';
-import { LuPlus } from 'react-icons/lu';
+import { LuFolder, LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -31,7 +38,6 @@ import {
 } from '../ProjectsList';
 import { ProjectStatusFilter } from '../ProjectsList/ProjectStatusFilter';
 import { ProjectsEmptyState } from '../ProjectsList/ProjectsEmptyState';
-import { ProjectsNoMatchEmptyState } from '../ProjectsList/ProjectsNoMatchEmptyState';
 import { PROJECTS_FEATURE_FLAG } from '../featureFlag';
 import { PROJECT_STATUS_LABEL_KEYS } from '../projectStatus';
 import { useOpenCreateProject } from '../useOpenCreateProject';
@@ -194,17 +200,30 @@ const OrganizationProjectsSuspense = ({
       <Suspense fallback={<ProjectCardsSkeleton />}>
         <ProjectsTabSuspense
           input={listInput}
-          emptyState={
-            status ? (
-              <ProjectsNoMatchEmptyState
-                statusLabel={getStatusKindLabel(status)}
-                onClearFilter={() => setStatus(null)}
-              />
-            ) : null
-          }
+          emptyState={status ? <OrganizationProjectsNoMatchEmptyState /> : null}
         />
       </Suspense>
     </div>
+  );
+};
+
+/** The status filter hides every project of the organization. */
+const OrganizationProjectsNoMatchEmptyState = () => {
+  const tList = useTranslations('projects.list');
+  const tOrganization = useTranslations('projects.organization');
+
+  return (
+    <Empty className="pt-8">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <LuFolder aria-hidden />
+        </EmptyMedia>
+        <EmptyTitle render={<h2 />}>{tList('noMatchTitle')}</EmptyTitle>
+        <EmptyDescription>
+          {tOrganization('noMatchDescription')}
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 };
 

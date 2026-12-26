@@ -120,6 +120,13 @@ const ProcessSetupRow = ({
 }) => {
   const t = useTranslations('projects.home');
   const coverUrl = getPublicUrl(process.heroImage);
+  const setupPath = `/decisions/${process.slug}/current`;
+  const trackSetupSelected = () =>
+    trackProcessProjectsSetupSelected({
+      processInstanceId: process.processInstanceId,
+      unconvertedProposalCount: process.unconvertedProposalCount,
+      source: 'home',
+    });
 
   return (
     <NeedsActionRow
@@ -133,25 +140,20 @@ const ProcessSetupRow = ({
         </ItemMedia>
       }
       actions={
-        <ButtonLink
-          href={`/decisions/${process.slug}/current`}
-          size="sm"
-          onClick={() =>
-            trackProcessProjectsSetupSelected({
-              processInstanceId: process.processInstanceId,
-              unconvertedProposalCount: process.unconvertedProposalCount,
-              source: 'home',
-            })
-          }
-        >
+        <ButtonLink href={setupPath} size="sm" onClick={trackSetupSelected}>
           {t('setUpProjects')}
         </ButtonLink>
       }
     >
       <ItemTitle className="w-full">
-        <bdi className="truncate" dir="auto">
+        <Link
+          href={setupPath}
+          className="truncate hover:underline"
+          dir="auto"
+          onClick={trackSetupSelected}
+        >
           {process.name}
-        </bdi>
+        </Link>
       </ItemTitle>
       <ItemDescription className="text-sm">
         {t('unconvertedProposals', {
@@ -175,7 +177,7 @@ const StewardshipAskRow = ({
   const tRoot = useTranslations();
   const { acceptStewardships, removeStewards } =
     useStewardshipAnswerMutations();
-  const asker = ask.askedByProfile ?? ask.stewardProfile;
+  const asker = ask.askerOrganization ?? ask.stewardProfile;
   const variables = {
     projectId: ask.project.id,
     stewardProfileIds: [ask.stewardProfile.id],

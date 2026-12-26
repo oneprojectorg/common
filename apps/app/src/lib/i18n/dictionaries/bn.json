@@ -3244,6 +3244,7 @@
       "phaseInUseError": "{count, plural, one {#টি প্রকল্প আপনার সরানো একটি ধাপে আছে, বা আগে ছিল।} other {#টি প্রকল্প আপনার সরানো একটি ধাপে আছে, বা আগে ছিল।}} ধাপটি রাখুন। আপনি এর নাম বদলাতে পারেন।",
       "phaseKindInUseError": "{count, plural, one {#টি প্রকল্প <bdi>{phase}</bdi> ধাপে আছে।} other {#টি প্রকল্প <bdi>{phase}</bdi> ধাপে আছে।}} আগে সেগুলো সরান, তারপর কোন ধাপ প্রথম বা শেষ তা বদলান।",
       "removeLabel": "{name} সরিয়ে দিন",
+      "removeInUseLabel": "{count, plural, one {{name} সরিয়ে দিন, এতে #টি প্রকল্প আছে} other {{name} সরিয়ে দিন, এতে #টি প্রকল্প আছে}}",
       "firstPhaseLockedLabel": "প্রতিটি পথে প্রথম ধাপটি থাকে",
       "lastPhaseLockedLabel": "প্রতিটি পথে শেষ ধাপটি থাকে",
       "firstPhaseLockedHint": "প্রতিটি পথে প্রথম ধাপটি থাকে। আপনি এর নাম বদলাতে পারেন।",
@@ -3265,7 +3266,8 @@
       "seeAllAction": "সব প্রকল্প দেখুন",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "একটি নির্বাচিত প্রস্তাবকে প্রকল্পে পরিণত করুন, অথবা শুরু থেকে একটি শুরু করুন।",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> এখনো কোনো প্রকল্প পরিচালনা করে না।"
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> এখনো কোনো প্রকল্প পরিচালনা করে না।",
+      "noMatchDescription": "বাকিগুলো দেখতে ফিল্টারটি সরান।"
     },
     "home": {
       "needsActionHeading": "আপনার পদক্ষেপ প্রয়োজন",

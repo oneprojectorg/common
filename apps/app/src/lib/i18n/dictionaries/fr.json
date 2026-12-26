@@ -3244,6 +3244,7 @@
       "phaseInUseError": "{count, plural, one {# projet est dans une phase que vous avez retirée, ou y a été.} other {# projets sont dans une phase que vous avez retirée, ou y ont été.}} Gardez cette phase. Vous pouvez la renommer.",
       "phaseKindInUseError": "{count, plural, one {# projet est à <bdi>{phase}</bdi>.} other {# projets sont à <bdi>{phase}</bdi>.}} Déplacez-les d’abord, puis changez la phase qui vient en premier ou en dernier.",
       "removeLabel": "Retirer {name}",
+      "removeInUseLabel": "{count, plural, one {Retirer {name}, # projet à cette phase} other {Retirer {name}, # projets à cette phase}}",
       "firstPhaseLockedLabel": "Chaque parcours garde sa première phase",
       "lastPhaseLockedLabel": "Chaque parcours garde sa dernière phase",
       "firstPhaseLockedHint": "Chaque parcours garde sa première phase. Vous pouvez la renommer.",
@@ -3265,7 +3266,8 @@
       "seeAllAction": "Voir tous les projets",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Transformez une proposition retenue en projet, ou partez de zéro.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> ne gère encore aucun projet."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> ne gère encore aucun projet.",
+      "noMatchDescription": "Retirez le filtre pour voir les autres."
     },
     "home": {
       "needsActionHeading": "Action requise",

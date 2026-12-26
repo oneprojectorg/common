@@ -25,8 +25,11 @@ type StewardshipAsk = {
   project: { id: string; name: string; slug: string };
   /** The organization that is asked to steward the project. */
   stewardProfile: StewardshipAskProfile;
-  /** The profile the asker acted as. Null when that profile is gone. */
-  askedByProfile: StewardshipAskProfile | null;
+  /**
+   * The organization that asks: the project's first accepted steward, else the
+   * organization that runs its process. Null when there is neither.
+   */
+  askerOrganization: StewardshipAskProfile | null;
   askedAt: string | null;
 };
 
@@ -112,34 +115,52 @@ const getStewardshipAsks = async (
     with: {
       profile: {
         columns: { name: true, slug: true },
-        with: { project: { columns: { id: true } } },
+        with: {
+          project: {
+            columns: { id: true },
+            with: {
+              stewards: {
+                where: { acceptedAt: { isNotNull: true } },
+                columns: {},
+                with: { stewardProfile: askProfileShape },
+                orderBy: { acceptedAt: 'asc', createdAt: 'asc', id: 'asc' },
+                limit: 1,
+              },
+              processInstance: {
+                columns: {},
+                with: { owner: askProfileShape },
+              },
+            },
+          },
+        },
       },
       stewardProfile: askProfileShape,
-      createdByProfile: askProfileShape,
     },
   });
 
   return new Map(
-    links.flatMap(
-      ({ id, createdAt, profile, stewardProfile, createdByProfile }) =>
-        profile.project
-          ? [
-              [
+    links.flatMap(({ id, createdAt, profile, stewardProfile }) =>
+      profile.project
+        ? [
+            [
+              id,
+              {
                 id,
-                {
-                  id,
-                  project: {
-                    id: profile.project.id,
-                    name: profile.name,
-                    slug: profile.slug,
-                  },
-                  stewardProfile,
-                  askedByProfile: createdByProfile,
-                  askedAt: createdAt,
+                project: {
+                  id: profile.project.id,
+                  name: profile.name,
+                  slug: profile.slug,
                 },
-              ] as const,
-            ]
-          : [],
+                stewardProfile,
+                askerOrganization:
+                  profile.project.stewards[0]?.stewardProfile ??
+                  profile.project.processInstance?.owner ??
+                  null,
+                askedAt: createdAt,
+              },
+            ] as const,
+          ]
+        : [],
     ),
   );
 };

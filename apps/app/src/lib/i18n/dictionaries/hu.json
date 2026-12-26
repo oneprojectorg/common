@@ -3244,6 +3244,7 @@
       "phaseInUseError": "{count, plural, one {# projekt egy eltávolított szakaszban van, vagy korábban benne volt.} other {# projekt egy eltávolított szakaszban van, vagy korábban benne volt.}} Tartsa meg azt a szakaszt. Átnevezheti.",
       "phaseKindInUseError": "{count, plural, one {# projekt a(z) <bdi>{phase}</bdi> szakaszban van.} other {# projekt a(z) <bdi>{phase}</bdi> szakaszban van.}} Előbb helyezze át őket, aztán módosítsa, melyik szakasz az első vagy az utolsó.",
       "removeLabel": "{name} eltávolítása",
+      "removeInUseLabel": "{count, plural, one {{name} eltávolítása, # projekt van benne} other {{name} eltávolítása, # projekt van benne}}",
       "firstPhaseLockedLabel": "Minden útvonal megtartja az első szakaszát",
       "lastPhaseLockedLabel": "Minden útvonal megtartja az utolsó szakaszát",
       "firstPhaseLockedHint": "Minden útvonal megtartja az első szakaszát. Átnevezheti.",
@@ -3265,7 +3266,8 @@
       "seeAllAction": "Az összes projekt",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Alakíts projektté egy kiválasztott javaslatot, vagy kezdj egyet a semmiből.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> még nem gondoz projektet."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> még nem gondoz projektet.",
+      "noMatchDescription": "Töröld a szűrőt a többi megjelenítéséhez."
     },
     "home": {
       "needsActionHeading": "Teendőd van",

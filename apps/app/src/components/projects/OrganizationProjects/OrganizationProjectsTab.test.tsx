@@ -192,7 +192,7 @@ describe('OrganizationProjectsTab', () => {
     });
   });
 
-  it('filters by status, counts only the matching projects, and clears the filter from the no-match state', async () => {
+  it('filters by status, counts only the matching projects, and shows the no-match state with no clear button', async () => {
     const user = userEvent.setup();
     renderTab();
 
@@ -204,12 +204,23 @@ describe('OrganizationProjectsTab', () => {
       expect.objectContaining({ statusKinds: ['dropped'] }),
     );
     expect(
-      screen.getByText('Nothing on this tab has the status Dropped.'),
+      screen.getByRole('heading', { name: en.projects.list.noMatchTitle }),
     ).toBeTruthy();
+    expect(
+      screen.getByText(en.projects.organization.noMatchDescription),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: en.projects.list.clearFilterAction,
+      }),
+    ).toBeNull();
     expect(screen.getByRole('heading', { name: '0 projects' })).toBeTruthy();
 
+    await user.click(screen.getByRole('combobox', { name: 'Status' }));
     await user.click(
-      screen.getByRole('button', { name: en.projects.list.clearFilterAction }),
+      await screen.findByRole('option', {
+        name: en.projects.list.allStatusesOption,
+      }),
     );
 
     expect(listInput).toHaveBeenLastCalledWith(
