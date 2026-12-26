@@ -157,6 +157,7 @@ vi.mock('@op/api/client', () => ({
       getProposalPrefill: { useSuspenseQuery: () => [prefill] },
     },
     useUtils: () => ({
+      projects: { invalidate: vi.fn() },
       client: {
         projects: {
           create: { mutate: create },
@@ -414,6 +415,29 @@ describe('CreateProjectFlow', () => {
     expect(toast.success).toHaveBeenCalledWith('Project created', {
       description: 'It keeps its proposal history.',
     });
+  });
+
+  it('goes back to the results page after a create from a card, with Open project in the toast', async () => {
+    createFromProposals.mockResolvedValue({ items: [project] });
+    saveWizardOrigin('/decisions/budget?tab=selected');
+    renderFlow({
+      proposalSource: {
+        processInstanceId: 'instance-1',
+        proposalId: 'proposal-1',
+      },
+    });
+
+    await userEvent.click(createButton());
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/en/decisions/budget?tab=selected'),
+    );
+    expect(toast.success).toHaveBeenCalledWith('Project created', {
+      description: 'It keeps its proposal history.',
+      action: { label: 'Open project', onClick: expect.any(Function) },
+    });
+    toast.success.mock.lastCall?.[1]?.action?.onClick();
+    expect(push).toHaveBeenCalledWith('/en/projects/community-garden');
   });
 
   it('leaves the followers sentence out when nobody followed the proposal, and reads naturally for one', () => {

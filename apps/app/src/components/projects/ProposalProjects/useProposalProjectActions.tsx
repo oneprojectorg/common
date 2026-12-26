@@ -180,7 +180,7 @@ const CreateProjectFromProposalAction = ({
       variant="outline"
       className="w-full"
       onClick={() => {
-        saveWizardOrigin(pathname);
+        saveWizardOrigin(`${pathname}${window.location.search}`);
         router.push(
           getNewProjectFromProposalPath({
             processInstanceId: instanceId,

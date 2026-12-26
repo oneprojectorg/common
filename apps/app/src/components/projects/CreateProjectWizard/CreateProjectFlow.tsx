@@ -308,6 +308,8 @@ function CreateProjectFromProposalFlowSuspense({
       processInstanceId={processInstanceId}
       onStart={onStart}
       onBackToProposals={onBackToProposals}
+      // Opened from a card, the person goes back to the results to see it change.
+      getReturnPath={onBackToProposals ? undefined : takeWizardOrigin}
       createdDescription={t('createdDescription')}
       createProject={async ({
         stewardProfileIds,
@@ -357,6 +359,7 @@ function CreateProjectFlowForStewards({
   onSourceSubmit,
   proposalStep,
   onBackToProposals,
+  getReturnPath,
   createdDescription,
   createProject: createProjectRequest,
 }: {
@@ -388,11 +391,14 @@ function CreateProjectFlowForStewards({
   proposalStep?: ProposalStep;
   /** Back from the details to the "Which proposal?" step. Omit for none. */
   onBackToProposals?: () => void;
+  /** The page to go back to after the create, the toast then opening the project. Omit to open the project. */
+  getReturnPath?: () => string | null;
   /** The toast line after the create. Omit for the from-scratch line. */
   createdDescription?: string;
   createProject: (input: CreateProjectInput) => Promise<CreatedProject>;
 }) {
   const tWizard = useTranslations('projects.createWizard');
+  const tProposal = useTranslations('projects.fromProposal');
   const format = useFormatter();
   const router = useRouter();
   const showNotBuiltYet = useNotBuiltYet();
@@ -416,9 +422,12 @@ function CreateProjectFlowForStewards({
     },
     // Hook-level, so leaving the page mid-request still lands on the project.
     onSuccess: ({ project, asked, isCoverSaved }) => {
+      const returnPath = getReturnPath?.() ?? null;
+      const projectPath = getProjectPath(project.slug);
       clearWizardOrigin();
+      void utils.projects.invalidate();
       // Not push: Back must not reopen the wizard.
-      router.replace(getProjectPath(project.slug));
+      router.replace(returnPath ?? projectPath);
       const [steward] = project.stewards;
       let description: ReactNode;
       if (!isCoverSaved) {
@@ -451,7 +460,15 @@ function CreateProjectFlowForStewards({
         );
       }
 
-      toast.success(tWizard('createdTitle'), { description });
+      toast.success(tWizard('createdTitle'), {
+        description,
+        action: returnPath
+          ? {
+              label: tProposal('openProjectAction'),
+              onClick: () => router.push(projectPath),
+            }
+          : undefined,
+      });
     },
     onError: (error) => {
       logger.error('Failed to create a project', { error });
