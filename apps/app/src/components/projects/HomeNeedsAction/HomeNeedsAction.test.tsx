@@ -136,7 +136,9 @@ describe('HomeNeedsAction', () => {
     expect(
       screen.getByRole('heading', { name: 'Needs your action' }),
     ).toBeTruthy();
-    expect(screen.getByText('Spring Budget')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Spring Budget' }).getAttribute('href'),
+    ).toContain('/decisions/spring-budget/current');
     expect(
       screen.getByText('3 selected proposals have no project yet'),
     ).toBeTruthy();
