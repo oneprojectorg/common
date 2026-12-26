@@ -20,7 +20,7 @@ import {
   resolveProjectStatus,
 } from './projectPhases';
 import {
-  getLatestProjectPhases,
+  getLatestProjectPhase,
   getLatestProjectStatuses,
 } from './projectStatus';
 import {
@@ -230,7 +230,7 @@ const recordProjectStatus = async ({
     const phases = await lockProjectPhases({ tx, processInstanceId });
 
     const latest = await getLatestProjectStatuses({ db: tx, profileId });
-    const { phase } = await getLatestProjectPhases({ db: tx, profileId });
+    const phase = await getLatestProjectPhase({ db: tx, profileId });
     const current = latest.current ?? getFirstProjectPhaseId(phases);
     const phaseId = phase ?? getFirstProjectPhaseId(phases);
     const status = resolveStatus({

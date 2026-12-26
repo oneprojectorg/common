@@ -147,6 +147,8 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   phase: projectStatusSchema,
   /** When the phase was set. Null while the project has the default status. */
   phaseUpdatedAt: z.string().nullable(),
+  /** When the project last reached each phase, by phase id. A restore reaches none. */
+  phaseReachedDates: z.record(z.string(), z.string()),
   /** The phase before the current one. Null when it had none. */
   previousPhase: projectStatusSchema.nullable(),
   /** Null while the project is not archived. */

@@ -1,4 +1,5 @@
 import { PROJECT_FALLBACK_PLACE_ID_PREFIX } from '../profile/locationPlaceIds';
+import { ARCHIVED_PROJECT_STATUS, RESERVED_PROJECT_STATUSES } from './schemas';
 
 /** The `placeId` of a project location that the geocoder found no place for. */
 export const projectFallbackPlaceId = (profileId: string) =>
@@ -27,6 +28,63 @@ export const getFirstSentence = (text: string): string | null => {
   const wordCut = lastSpaceIndex === -1 ? cut : cut.slice(0, lastSpaceIndex);
 
   return `${wordCut.trimEnd()}…`;
+};
+
+type ProjectStatusRow = {
+  status: string;
+  createdAt: string;
+  postId: string | null;
+  /** The text of the update that set the status. Null when it had none or it is gone. */
+  postContent: string | null;
+};
+
+type ProjectStatusHistory = {
+  /** The latest phase. Null when the project has no phase row. */
+  phase: string | null;
+  phaseSetAt: string | null;
+  /** The phase before the latest one. */
+  previousPhase: string | null;
+  /** When the project last reached each phase, by phase id. */
+  phaseReachedDates: Record<string, string>;
+  /** The first sentence of the update that set the latest status. */
+  statusReason: string | null;
+};
+
+/**
+ * Reads a project's status rows, oldest first. A restore puts back the status
+ * the project had, so a restored archive and its restore drop out: the status
+ * keeps the date and the reason it had before the archive. A restore is the
+ * row with no update right after an archive, as in the project's history.
+ */
+export const resolveProjectStatusHistory = (
+  rows: ProjectStatusRow[],
+): ProjectStatusHistory => {
+  const keptRows = rows.filter((row, index) => {
+    const isRestoredArchive =
+      row.status === ARCHIVED_PROJECT_STATUS && index < rows.length - 1;
+    const isRestore =
+      rows[index - 1]?.status === ARCHIVED_PROJECT_STATUS &&
+      row.postId === null;
+
+    return !isRestoredArchive && !isRestore;
+  });
+  const phaseRows = keptRows.filter(
+    ({ status }) => !RESERVED_PROJECT_STATUSES.includes(status),
+  );
+  const latestPhaseRow = phaseRows.at(-1);
+  const latestRow = keptRows.at(-1);
+
+  return {
+    phase: latestPhaseRow?.status ?? null,
+    phaseSetAt: latestPhaseRow?.createdAt ?? null,
+    previousPhase: phaseRows.at(-2)?.status ?? null,
+    phaseReachedDates: Object.fromEntries(
+      phaseRows.map(({ status, createdAt }) => [status, createdAt]),
+    ),
+    statusReason: latestRow?.postContent
+      ? getFirstSentence(latestRow.postContent)
+      : null,
+  };
 };
 
 const getLastWhitespaceIndex = (text: string): number => {

@@ -53,6 +53,7 @@ export const editableProject: ProjectWithAccess = {
   phases: defaultPhasesFixture,
   phase: statusFixture('not_started'),
   phaseUpdatedAt: null,
+  phaseReachedDates: {},
   previousPhase: null,
   archive: null,
   statusReason: null,

@@ -29,7 +29,7 @@ import {
   RESERVED_PROJECT_STATUSES,
   projectStatusSchema,
 } from './schemas';
-import { getFirstSentence } from './utils';
+import { resolveProjectStatusHistory } from './utils';
 
 /** The statuses that are their own kind when the phase list leaves them out. */
 const OWN_KIND_STATUSES: string[] = [
@@ -182,13 +182,33 @@ const storedProjectPhases = (processInstanceId: AnyColumn): SQL =>
 export const projectIsOnHold = (profileId: AnyColumn): SQL<boolean> =>
   sql<boolean>`coalesce((${latestStatusUpdate({ profileId, column: profileStatusUpdates.status })}) = ${ON_HOLD_PROJECT_STATUS}, false)`;
 
-/** When the project's status was set, in SQL. Null when it has no row. */
+/**
+ * When the project's status was set, in SQL. Null when it has no row. A
+ * restored archive and its restore are left out, as in
+ * `resolveProjectStatusHistory`, so a restore keeps the date of the status.
+ */
 export const projectStatusUpdatedAt = (
   profileId: AnyColumn,
 ): SQL<string | null> =>
-  sql<
-    string | null
-  >`(${latestStatusUpdate({ profileId, column: profileStatusUpdates.createdAt })})`;
+  sql<string | null>`(
+    select status_row.created_at
+    from (
+      select
+        ${profileStatusUpdates.id} as id,
+        ${profileStatusUpdates.status} as status,
+        ${profileStatusUpdates.postId} as post_id,
+        ${profileStatusUpdates.createdAt} as created_at,
+        lag(${profileStatusUpdates.status}) over status_order as previous_status,
+        lead(${profileStatusUpdates.id}) over status_order as next_id
+      from ${profileStatusUpdates}
+      where ${profileStatusUpdates.profileId} = ${profileId}
+      window status_order as (order by ${profileStatusUpdates.createdAt}, ${profileStatusUpdates.id})
+    ) status_row
+    where not (status_row.status = ${ARCHIVED_PROJECT_STATUS} and status_row.next_id is not null)
+      and not (status_row.previous_status = ${ARCHIVED_PROJECT_STATUS} and status_row.post_id is null)
+    order by status_row.created_at desc, status_row.id desc
+    limit 1
+  )`;
 
 /**
  * The status id of the project's latest row, when it was set, and the status
@@ -228,26 +248,19 @@ export const getLatestProjectStatuses = async ({
 
 /**
  * The project's phase: the id of the latest status that is not reserved
- * (`archived`, `on_hold`, `dropped`), when it was set, and the phase before it. `phase` is null
- * when the project has no such row. An archive hides the phase, a hold
- * pauses it and a drop stops it; a restore, a resume or a move returns to it.
+ * (`archived`, `on_hold`, `dropped`). Null when the project has no such row.
+ * An archive hides the phase, a hold pauses it and a drop stops it; a
+ * restore, a resume or a move returns to it.
  */
-export const getLatestProjectPhases = async ({
+export const getLatestProjectPhase = async ({
   db: client = db,
   profileId,
 }: {
   db?: DbClient;
   profileId: string;
-}): Promise<{
-  phase: string | null;
-  phaseSetAt: string | null;
-  previousPhase: string | null;
-}> => {
-  const [phase, previous] = await client
-    .select({
-      status: profileStatusUpdates.status,
-      createdAt: profileStatusUpdates.createdAt,
-    })
+}): Promise<string | null> => {
+  const [phase] = await client
+    .select({ status: profileStatusUpdates.status })
     .from(profileStatusUpdates)
     .where(
       and(
@@ -259,13 +272,9 @@ export const getLatestProjectPhases = async ({
       desc(profileStatusUpdates.createdAt),
       desc(profileStatusUpdates.id),
     )
-    .limit(2);
+    .limit(1);
 
-  return {
-    phase: phase?.status ?? null,
-    phaseSetAt: phase?.createdAt ?? null,
-    previousPhase: previous?.status ?? null,
-  };
+  return phase?.status ?? null;
 };
 
 const latestStatusUpdate = ({
@@ -273,9 +282,7 @@ const latestStatusUpdate = ({
   column,
 }: {
   profileId: AnyColumn;
-  column:
-    | typeof profileStatusUpdates.status
-    | typeof profileStatusUpdates.createdAt;
+  column: typeof profileStatusUpdates.status;
 }) =>
   db
     .select({ value: column })
@@ -352,20 +359,26 @@ export const getProjectArchive = async ({
 };
 
 /**
- * The first sentence of the update that set the project's latest status, or
- * the hold. Null when that status was set without an update.
+ * The project's phase, the date it reached each phase, and the reason of its
+ * status, read from all its status rows. See `resolveProjectStatusHistory`.
  */
-export const getProjectStatusReason = async ({
+export const getProjectStatusHistory = async ({
   profileId,
 }: {
   profileId: string;
-}): Promise<string | null> => {
-  const row = await db.query.profileStatusUpdates.findFirst({
-    where: { profileId },
-    orderBy: { createdAt: 'desc', id: 'desc' },
-    columns: { id: true },
+}): Promise<ReturnType<typeof resolveProjectStatusHistory>> => {
+  const rows = await db.query.profileStatusUpdates.findMany({
+    where: { profileId, createdAt: { isNotNull: true } },
+    orderBy: { createdAt: 'asc', id: 'asc' },
+    columns: { status: true, createdAt: true, postId: true },
     with: { post: { columns: { content: true } } },
   });
 
-  return row?.post ? getFirstSentence(row.post.content) : null;
+  return resolveProjectStatusHistory(
+    rows.flatMap(({ status, createdAt, postId, post }) =>
+      createdAt
+        ? [{ status, createdAt, postId, postContent: post?.content ?? null }]
+        : [],
+    ),
+  );
 };

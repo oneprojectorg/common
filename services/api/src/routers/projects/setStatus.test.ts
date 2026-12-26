@@ -254,7 +254,7 @@ describe.concurrent('projects.setStatus', () => {
     expect(await statusRowsOf(project.profileId)).toHaveLength(1);
   });
 
-  it('reads the latest row as the status, and the row before it as the previous phase', async ({
+  it('reads the latest row as the status, the row before it as the previous phase, and dates each phase reached', async ({
     task,
     onTestFinished,
   }) => {
@@ -262,7 +262,7 @@ describe.concurrent('projects.setStatus', () => {
     const { project, steward } = await testData.createProject();
     const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
 
-    await caller.projects.setStatus({
+    const started = await caller.projects.setStatus({
       projectId: project.id,
       status: 'in_progress',
     });
@@ -276,6 +276,10 @@ describe.concurrent('projects.setStatus', () => {
       statusUpdatedAt: complete.statusUpdatedAt,
       phase: defaultProjectStatus('complete'),
       previousPhase: defaultProjectStatus('in_progress'),
+      phaseReachedDates: {
+        in_progress: started.statusUpdatedAt,
+        complete: complete.statusUpdatedAt,
+      },
     });
   });
 

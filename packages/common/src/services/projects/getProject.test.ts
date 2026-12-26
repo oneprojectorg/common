@@ -30,6 +30,7 @@ describe.concurrent('getProject', () => {
       phases: resolveProjectPhases(null),
       phase: defaultProjectStatus('not_started'),
       phaseUpdatedAt: null,
+      phaseReachedDates: {},
       previousPhase: null,
       archive: null,
       statusReason: null,

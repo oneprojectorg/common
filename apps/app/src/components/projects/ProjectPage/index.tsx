@@ -188,6 +188,7 @@ const ProjectOverview = ({
           status={project.status}
           phase={project.phase}
           phaseUpdatedAt={project.phaseUpdatedAt}
+          phaseReachedDates={project.phaseReachedDates}
           onHold={project.onHold}
           statusUpdatedAt={project.statusUpdatedAt}
           archive={project.archive}

@@ -1,4 +1,4 @@
-import type { ProjectPhaseStatus } from '@op/common/client';
+import type { ProjectPhaseStatus, ProjectStatusKind } from '@op/common/client';
 import { getStatusDotColorClasses } from '@op/sense/StatusDot';
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -18,20 +18,25 @@ const renderCard = ({
   dropped = false,
   statusReason = null,
   phases = defaultPhasesFixture,
+  phaseId = 'in_progress',
+  phaseReachedDates = { in_progress: '2026-03-02T10:00:00.000Z' },
 }: {
   onHold: boolean;
   archived?: boolean;
   dropped?: boolean;
   statusReason?: string | null;
   phases?: ProjectPhaseStatus[];
+  phaseId?: ProjectStatusKind;
+  phaseReachedDates?: Record<string, string>;
 }) =>
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
       <ProjectStatusCard
         phases={phases}
-        status={statusFixture(dropped ? 'dropped' : 'in_progress')}
-        phase={statusFixture('in_progress')}
-        phaseUpdatedAt="2026-03-02T10:00:00.000Z"
+        status={statusFixture(dropped ? 'dropped' : phaseId)}
+        phase={statusFixture(phaseId)}
+        phaseUpdatedAt={phaseReachedDates[phaseId] ?? null}
+        phaseReachedDates={phaseReachedDates}
         onHold={onHold}
         statusUpdatedAt="2026-04-05T10:00:00.000Z"
         archive={
@@ -76,6 +81,27 @@ describe('ProjectStatusCard', () => {
     expect(getStatusRow()).not.toContain('On hold');
     expect(getStatusRow()).toContain('Mar 2');
     expect(getCurrentStep()?.textContent).toContain('In progress · Now');
+  });
+
+  it('dates each phase the project reached, the first one from the creation', () => {
+    renderCard({
+      onHold: false,
+      phaseId: 'complete',
+      phaseReachedDates: {
+        in_progress: '2026-03-02T10:00:00.000Z',
+        complete: '2026-03-09T10:00:00.000Z',
+      },
+    });
+
+    expect(
+      within(screen.getByRole('list', { name: 'Phases' }))
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      expect.stringContaining('Jan 1'),
+      expect.stringContaining('Mar 2'),
+      expect.stringContaining('Mar 9'),
+    ]);
   });
 
   it('shows Archived over a hold', () => {
