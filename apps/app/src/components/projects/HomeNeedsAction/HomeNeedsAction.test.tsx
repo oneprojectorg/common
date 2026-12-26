@@ -79,7 +79,7 @@ const ask: StewardshipAsk = {
   id: 'ask-1',
   project: { id: 'project-1', name: 'Shade Trees', slug: 'shade-trees' },
   stewardProfile: profile('Tool Library'),
-  askedByProfile: profile('Parks Group'),
+  askerOrganization: profile('Parks Group'),
   askedAt: new Date().toISOString(),
 };
 

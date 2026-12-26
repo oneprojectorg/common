@@ -175,7 +175,7 @@ const StewardshipAskRow = ({
   const tRoot = useTranslations();
   const { acceptStewardships, removeStewards } =
     useStewardshipAnswerMutations();
-  const asker = ask.askedByProfile ?? ask.stewardProfile;
+  const asker = ask.askerOrganization ?? ask.stewardProfile;
   const variables = {
     projectId: ask.project.id,
     stewardProfileIds: [ask.stewardProfile.id],
