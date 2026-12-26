@@ -2993,6 +2993,7 @@
     },
     "edit": {
       "nameLabel": "Nome do projeto",
+      "renameTitle": "Renomear",
       "namePlaceholder": "Sem título",
       "coverMenuAction": "Capa",
       "addCoverAction": "Adicionar capa",

@@ -2993,6 +2993,7 @@
     },
     "edit": {
       "nameLabel": "প্রকল্পের নাম",
+      "renameTitle": "নাম পরিবর্তন করুন",
       "namePlaceholder": "শিরোনামহীন",
       "coverMenuAction": "কভার",
       "addCoverAction": "কভার যোগ করুন",

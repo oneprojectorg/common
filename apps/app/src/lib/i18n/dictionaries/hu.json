@@ -2993,6 +2993,7 @@
     },
     "edit": {
       "nameLabel": "Projekt neve",
+      "renameTitle": "Átnevezés",
       "namePlaceholder": "Névtelen",
       "coverMenuAction": "Borítókép",
       "addCoverAction": "Borítókép hozzáadása",

@@ -1,5 +1,6 @@
 import { PROJECT_NAME_MAX_LENGTH } from '@op/common/client';
 import { Textarea } from '@op/sense/Textarea';
+import { cn } from '@op/sense/lib/utils';
 import { useEffect, useRef } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -15,11 +16,14 @@ export const ProjectNameField = ({
   onChange,
   onDone,
   onCancel,
+  hasCover,
 }: {
   value: string;
   onChange: (value: string) => void;
   onDone: () => void;
   onCancel: () => void;
+  /** The band shows a cover photo, so the field's hover and focus fill are light. */
+  hasCover: boolean;
 }) => {
   const t = useTranslations('projects.edit');
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -34,33 +38,41 @@ export const ProjectNameField = ({
     field.setSelectionRange(field.value.length, field.value.length);
   }, []);
 
-  // The field keeps its own light surface and dark text, also on a cover photo.
+  // Edited in place like the h1: no box, only a light fill. The wrapper's
+  // negative margin lets that fill reach past the text column.
   return (
-    <Textarea
-      ref={fieldRef}
-      unstyled
-      rows={1}
-      spellCheck={false}
-      value={value}
-      maxLength={PROJECT_NAME_MAX_LENGTH}
-      aria-label={t('nameLabel')}
-      placeholder={t('namePlaceholder')}
-      className="w-full resize-none rounded-lg border border-input bg-background/90 px-3 py-1 text-foreground transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
-      onChange={(event) => onChange(flattenLineBreaks(event.target.value))}
-      onKeyDown={(event) => {
-        const action = getTitleKeyAction({
-          key: event.key,
-          isComposing: event.nativeEvent.isComposing,
-          keyCode: event.keyCode,
-        });
-        if (action === 'done') {
-          event.preventDefault();
-          onDone();
-        } else if (action === 'cancel') {
-          event.preventDefault();
-          onCancel();
-        }
-      }}
-    />
+    <div className="-mx-2">
+      <Textarea
+        ref={fieldRef}
+        unstyled
+        rows={1}
+        spellCheck={false}
+        value={value}
+        maxLength={PROJECT_NAME_MAX_LENGTH}
+        aria-label={t('nameLabel')}
+        placeholder={t('namePlaceholder')}
+        className={cn(
+          'w-full rounded-md bg-transparent px-2 text-balance text-inherit transition-colors placeholder:text-current placeholder:opacity-50 motion-reduce:transition-none',
+          hasCover
+            ? 'hover:bg-hero-foreground/10 focus:bg-hero-foreground/15'
+            : 'hover:bg-foreground/5 focus:bg-foreground/5',
+        )}
+        onChange={(event) => onChange(flattenLineBreaks(event.target.value))}
+        onKeyDown={(event) => {
+          const action = getTitleKeyAction({
+            key: event.key,
+            isComposing: event.nativeEvent.isComposing,
+            keyCode: event.keyCode,
+          });
+          if (action === 'done') {
+            event.preventDefault();
+            onDone();
+          } else if (action === 'cancel') {
+            event.preventDefault();
+            onCancel();
+          }
+        }}
+      />
+    </div>
   );
 };

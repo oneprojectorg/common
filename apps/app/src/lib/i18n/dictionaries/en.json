@@ -2993,6 +2993,7 @@
     },
     "edit": {
       "nameLabel": "Project name",
+      "renameTitle": "Rename",
       "namePlaceholder": "Untitled",
       "coverMenuAction": "Cover",
       "addCoverAction": "Add cover",

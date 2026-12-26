@@ -2993,6 +2993,7 @@
     },
     "edit": {
       "nameLabel": "اسم المشروع",
+      "renameTitle": "إعادة التسمية",
       "namePlaceholder": "بدون عنوان",
       "coverMenuAction": "الغلاف",
       "addCoverAction": "إضافة غلاف",

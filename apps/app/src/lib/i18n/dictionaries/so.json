@@ -2993,6 +2993,7 @@
     },
     "edit": {
       "nameLabel": "Magaca mashruuca",
+      "renameTitle": "Magac beddel",
       "namePlaceholder": "Cinwaan la'aan",
       "coverMenuAction": "Sawirka daboolka",
       "addCoverAction": "Ku dar sawir dabool",
