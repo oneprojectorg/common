@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getFirstSentence } from './utils';
+import { getFirstSentence, resolveProjectStatusHistory } from './utils';
 
 describe('getFirstSentence', () => {
   it('keeps the text up to the first sentence end', () => {
@@ -25,5 +25,104 @@ describe('getFirstSentence', () => {
 
   it('returns null for empty text', () => {
     expect(getFirstSentence('   ')).toBeNull();
+  });
+});
+
+const statusRow = ({
+  status,
+  day,
+  note = null,
+}: {
+  status: string;
+  day: number;
+  note?: string | null;
+}) => ({
+  status,
+  createdAt: `2026-12-${String(day).padStart(2, '0')}T10:00:00.000Z`,
+  postId: note ? `post-${day}` : null,
+  postContent: note,
+});
+
+describe('resolveProjectStatusHistory', () => {
+  it('keeps the date and the reason of the status after an archive is restored', () => {
+    expect(
+      resolveProjectStatusHistory([
+        statusRow({
+          status: 'in_progress',
+          day: 21,
+          note: 'Work has started. Volunteers met.',
+        }),
+        statusRow({ status: 'archived', day: 24, note: 'The site closed.' }),
+        statusRow({ status: 'in_progress', day: 26 }),
+      ]),
+    ).toEqual({
+      phase: 'in_progress',
+      phaseSetAt: '2026-12-21T10:00:00.000Z',
+      previousPhase: null,
+      phaseReachedDates: { in_progress: '2026-12-21T10:00:00.000Z' },
+      statusReason: 'Work has started.',
+    });
+  });
+
+  it('reads the archive as the latest status while the project is archived', () => {
+    expect(
+      resolveProjectStatusHistory([
+        statusRow({
+          status: 'on_hold',
+          day: 20,
+          note: 'Waiting for the permit.',
+        }),
+        statusRow({ status: 'archived', day: 22, note: 'The site closed.' }),
+      ]),
+    ).toMatchObject({ phase: null, statusReason: 'The site closed.' });
+  });
+
+  it('keeps a hold and its reason across an archive and a restore', () => {
+    expect(
+      resolveProjectStatusHistory([
+        statusRow({ status: 'in_progress', day: 18 }),
+        statusRow({
+          status: 'on_hold',
+          day: 20,
+          note: 'Waiting for the permit.',
+        }),
+        statusRow({ status: 'archived', day: 22, note: 'The site closed.' }),
+        statusRow({ status: 'on_hold', day: 23 }),
+      ]),
+    ).toMatchObject({
+      phase: 'in_progress',
+      phaseSetAt: '2026-12-18T10:00:00.000Z',
+      statusReason: 'Waiting for the permit.',
+    });
+  });
+
+  it('dates each phase by the last time the project reached it', () => {
+    expect(
+      resolveProjectStatusHistory([
+        statusRow({ status: 'in_progress', day: 10 }),
+        statusRow({ status: 'dropped', day: 11, note: 'We stop.' }),
+        statusRow({ status: 'in_progress', day: 12 }),
+        statusRow({ status: 'complete', day: 14, note: 'Done.' }),
+      ]),
+    ).toEqual({
+      phase: 'complete',
+      phaseSetAt: '2026-12-14T10:00:00.000Z',
+      previousPhase: 'in_progress',
+      phaseReachedDates: {
+        in_progress: '2026-12-12T10:00:00.000Z',
+        complete: '2026-12-14T10:00:00.000Z',
+      },
+      statusReason: 'Done.',
+    });
+  });
+
+  it('reads no phase and no reason for a project with no status row', () => {
+    expect(resolveProjectStatusHistory([])).toEqual({
+      phase: null,
+      phaseSetAt: null,
+      previousPhase: null,
+      phaseReachedDates: {},
+      statusReason: null,
+    });
   });
 });

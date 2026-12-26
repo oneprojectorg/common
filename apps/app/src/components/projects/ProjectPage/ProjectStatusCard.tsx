@@ -49,6 +49,7 @@ export const ProjectStatusCard = ({
   status: projectStatus,
   phase,
   phaseUpdatedAt,
+  phaseReachedDates,
   onHold,
   statusUpdatedAt,
   archive,
@@ -65,6 +66,8 @@ export const ProjectStatusCard = ({
   phase: ProjectStatus;
   /** When the phase was set. Null while the project has the default status. */
   phaseUpdatedAt: string | null;
+  /** When the project last reached each phase, by phase id. */
+  phaseReachedDates: Record<string, string>;
   /** Whether the project is on hold in its phase. */
   onHold: boolean;
   /** When the status or the hold was set. Null while the project has the default status. */
@@ -101,7 +104,7 @@ export const ProjectStatusCard = ({
   const trackPhases = getTrackPhases({
     phases: projectPhases,
     phase,
-    phaseUpdatedAt,
+    phaseReachedDates,
     stopReason,
     isOnHold,
     createdAt,
@@ -345,19 +348,20 @@ const getPhaseNoteKey = ({
 /**
  * The phases on the track. A dropped or archived project stops on the phase
  * it was in. A project on hold holds on its phase. The last phase is done.
- * The first phase is reached when the project is created.
+ * The first phase is reached when the project is created, unless the project
+ * is back in it.
  */
 const getTrackPhases = ({
   phases,
   phase,
-  phaseUpdatedAt,
+  phaseReachedDates,
   stopReason,
   isOnHold,
   createdAt,
 }: {
   phases: ProjectPhaseStatus[];
   phase: ProjectStatus;
-  phaseUpdatedAt: string | null;
+  phaseReachedDates: Record<string, string>;
   /** Why the project stopped. Omit while it goes on. */
   stopReason?: ProjectStopReason;
   isOnHold: boolean;
@@ -382,9 +386,9 @@ const getTrackPhases = ({
       });
     }
 
-    let reachedAt = index === 0 ? createdAt : undefined;
-    if (index === reachedIndex && phaseUpdatedAt) {
-      reachedAt = phaseUpdatedAt;
+    let reachedAt = phaseReachedDates[trackPhase.id];
+    if (index === 0 && (index !== reachedIndex || !reachedAt)) {
+      reachedAt = createdAt;
     }
 
     return {

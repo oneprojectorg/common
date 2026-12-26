@@ -31,9 +31,8 @@ import {
 } from './projectRead';
 import {
   type ProjectArchive,
-  getLatestProjectPhases,
   getProjectArchive,
-  getProjectStatusReason,
+  getProjectStatusHistory,
 } from './projectStatus';
 import {
   ARCHIVED_PROJECT_STATUS,
@@ -84,6 +83,8 @@ export const getProject = async ({
     phases: ProjectPhaseStatus[];
     phase: ProjectStatus;
     phaseUpdatedAt: string | null;
+    /** When the project last reached each phase, by phase id. A restore reaches none. */
+    phaseReachedDates: Record<string, string>;
     previousPhase: ProjectStatus | null;
     archive: ProjectArchive | null;
     /** The first sentence of the update that set the status. Null when archived or set without an update. */
@@ -115,9 +116,8 @@ export const getProject = async ({
     updateCount,
     creators,
     phases,
-    { phase, phaseSetAt, previousPhase },
+    { phase, phaseSetAt, previousPhase, phaseReachedDates, statusReason },
     archive,
-    statusReason,
     answerableStewardProfileIds,
     updateAuthorProfileIds,
     process,
@@ -136,13 +136,10 @@ export const getProject = async ({
     ),
     getProjectCreators({ projectId: project.id }),
     getProjectPhases({ processInstanceId: project.processInstanceId }),
-    getLatestProjectPhases({ profileId: project.profileId }),
+    getProjectStatusHistory({ profileId: project.profileId }),
     project.status.id === ARCHIVED_PROJECT_STATUS
       ? getProjectArchive({ profileId: project.profileId })
       : null,
-    project.status.id === ARCHIVED_PROJECT_STATUS
-      ? null
-      : getProjectStatusReason({ profileId: project.profileId }),
     getAnswerableStewardProfileIds({ user, stewards: project.stewards }),
     getUpdateAuthorProfileIds({ user, profileId: project.profileId }),
     project.processInstanceId
@@ -159,11 +156,13 @@ export const getProject = async ({
       statusId: phase ?? getFirstProjectPhaseId(phases),
     }),
     phaseUpdatedAt: phaseSetAt,
+    phaseReachedDates,
     previousPhase: previousPhase
       ? resolveProjectStatus({ phases, statusId: previousPhase })
       : null,
     archive,
-    statusReason,
+    statusReason:
+      project.status.id === ARCHIVED_PROJECT_STATUS ? null : statusReason,
     answerableStewardProfileIds,
     updateAuthorProfileIds: project.stewards
       .map(({ id }) => id)
