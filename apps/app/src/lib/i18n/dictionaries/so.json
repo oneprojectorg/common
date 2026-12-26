@@ -3251,7 +3251,8 @@
       "seeAllAction": "Arag dhammaan mashruucyada",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Soo jeedin la doortay u beddel mashruuc, ama mid eber ka bilow.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> weli ma maamusho mashruuc."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> weli ma maamusho mashruuc.",
+      "noMatchDescription": "Ka saar shaandhada si aad u aragto inta kale."
     },
     "home": {
       "needsActionHeading": "Waxay u baahan tahay talaabadaada",

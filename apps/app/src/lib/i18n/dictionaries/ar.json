@@ -3251,7 +3251,8 @@
       "seeAllAction": "عرض كل المشاريع",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "حوِّل مقترحًا مختارًا إلى مشروع، أو ابدأ مشروعًا من الصفر.",
-      "visitorEmptyDescription": "لا تتولى <bdi>{organization}</bdi> الإشراف على أي مشروع بعد."
+      "visitorEmptyDescription": "لا تتولى <bdi>{organization}</bdi> الإشراف على أي مشروع بعد.",
+      "noMatchDescription": "أزل عامل التصفية لترى البقية."
     },
     "home": {
       "needsActionHeading": "بحاجة إلى إجراء منك",

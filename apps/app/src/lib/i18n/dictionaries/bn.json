@@ -3251,7 +3251,8 @@
       "seeAllAction": "সব প্রকল্প দেখুন",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "একটি নির্বাচিত প্রস্তাবকে প্রকল্পে পরিণত করুন, অথবা শুরু থেকে একটি শুরু করুন।",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> এখনো কোনো প্রকল্প পরিচালনা করে না।"
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> এখনো কোনো প্রকল্প পরিচালনা করে না।",
+      "noMatchDescription": "বাকিগুলো দেখতে ফিল্টারটি সরান।"
     },
     "home": {
       "needsActionHeading": "আপনার পদক্ষেপ প্রয়োজন",

@@ -3251,7 +3251,8 @@
       "seeAllAction": "Voir tous les projets",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Transformez une proposition retenue en projet, ou partez de zéro.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> ne gère encore aucun projet."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> ne gère encore aucun projet.",
+      "noMatchDescription": "Retirez le filtre pour voir les autres."
     },
     "home": {
       "needsActionHeading": "Action requise",

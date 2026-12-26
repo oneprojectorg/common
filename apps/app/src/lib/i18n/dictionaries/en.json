@@ -3251,7 +3251,8 @@
       "seeAllAction": "See all projects",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Turn a selected proposal into a project, or start one from scratch.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> does not steward a project yet."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> does not steward a project yet.",
+      "noMatchDescription": "Clear the filter to see the rest."
     },
     "home": {
       "needsActionHeading": "Needs your action",

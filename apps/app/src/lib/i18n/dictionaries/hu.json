@@ -3251,7 +3251,8 @@
       "seeAllAction": "Az összes projekt",
       "statusOnDate": "{status} {date}",
       "stewardEmptyDescription": "Alakíts projektté egy kiválasztott javaslatot, vagy kezdj egyet a semmiből.",
-      "visitorEmptyDescription": "<bdi>{organization}</bdi> még nem gondoz projektet."
+      "visitorEmptyDescription": "<bdi>{organization}</bdi> még nem gondoz projektet.",
+      "noMatchDescription": "Töröld a szűrőt a többi megjelenítéséhez."
     },
     "home": {
       "needsActionHeading": "Teendőd van",
