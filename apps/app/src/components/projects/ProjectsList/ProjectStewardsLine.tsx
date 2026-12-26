@@ -28,14 +28,15 @@ export const ProjectStewardsLine = ({
   }).formatToParts(stewards.map((steward) => steward.name));
 
   return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+    <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
       <ProfileAvatar
         name={firstSteward.name}
         src={getPublicUrl(firstSteward.avatarImage?.name)}
         alt=""
         size="sm"
+        className="shrink-0"
       />
-      <span>
+      <span className="min-w-0 truncate">
         {t.rich('stewardedBy', {
           names: () =>
             nameParts.map((part, index) =>
