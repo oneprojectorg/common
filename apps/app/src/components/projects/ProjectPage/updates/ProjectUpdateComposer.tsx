@@ -190,7 +190,7 @@ export const ProjectUpdateComposer = ({
       buttonSize="sm"
       authorProfileId={author.id}
       avatar={<ProjectStewardAvatar steward={author} size="default" />}
-      avatarTitle={t('updates.composerAvatarTitle', { name: author.name })}
+      fieldTitle={t('updates.composerAvatarTitle', { name: author.name })}
       characterLimit={PROJECT_UPDATE_CHARACTER_LIMIT}
       maxLength={PROJECT_UPDATE_CHARACTER_LIMIT}
       placeholder={t('updates.composerPlaceholder')}
