@@ -1747,6 +1747,7 @@
       "noLocationSelected": "No se seleccionó ninguna ubicación",
       "locationMapLabel": "Mapa de ubicación del proyecto",
       "locationSearchLabel": "Buscar una ubicación",
+      "locationSearchError": "No se pudieron buscar lugares. Inténtalo de nuevo.",
       "locationOutOfBoundsError": "Esta dirección está fuera del área permitida para propuestas.",
       "useMyLocationAction": "Usar mi ubicación",
       "locationNoteLabel": "Nota sobre la ubicación (opcional)",

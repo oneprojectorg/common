@@ -3,6 +3,7 @@
 import { trpc } from '@op/api/client';
 import type { LocationData } from '@op/common/client';
 import { useDebounce } from '@op/hooks';
+import { logger } from '@op/logging/client';
 import {
   Combobox,
   ComboboxContent,
@@ -14,7 +15,7 @@ import {
 import { InputGroupAddon } from '@op/sense/InputGroup';
 import type { LngLat } from '@op/sense/Map';
 import { Spinner } from '@op/sense/Spinner';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LuMapPin, LuSearch } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -80,13 +81,20 @@ export function LocationSearchField({
   // keystroke (each call is billable + rate-limited).
   const [debouncedQuery] = useDebounce(query, 300);
 
-  const { data, isFetching } = trpc.taxonomy.getGeoNames.useQuery(
-    { q: debouncedQuery, center },
-    {
-      enabled: debouncedQuery.length >= MIN_QUERY_LENGTH,
-      placeholderData: (prev) => prev,
-    },
-  );
+  const { data, error, isError, isFetching } =
+    trpc.taxonomy.getGeoNames.useQuery(
+      { q: debouncedQuery, center },
+      {
+        enabled: debouncedQuery.length >= MIN_QUERY_LENGTH,
+        placeholderData: (prev) => prev,
+      },
+    );
+
+  useEffect(() => {
+    if (error) {
+      logger.error('Place search failed', { error });
+    }
+  }, [error]);
 
   // A search is in flight whenever the query is enabled and react-query is
   // fetching, OR the user has typed past the min length but the debounce
@@ -96,7 +104,10 @@ export function LocationSearchField({
     query.length >= MIN_QUERY_LENGTH &&
     (isFetching || query !== debouncedQuery);
 
-  const items: GeoOption[] = (data?.items ?? []).map((geoname) => {
+  // `placeholderData` keeps the last results after a failed fetch. Drop them:
+  // Base UI shows `ComboboxEmpty`, which holds the error, only for an empty list.
+  const geonames = isError ? [] : (data?.items ?? []);
+  const items: GeoOption[] = geonames.map((geoname) => {
     const address = geoname.address ?? geoname.name;
     // Hide the name when it just echoes the address (pure street-address
     // results) so we don't render "123 Main St" twice.
@@ -159,9 +170,11 @@ export function LocationSearchField({
         <ComboboxEmpty>
           {isSearching
             ? t('decisions.proposals.searchingProgress')
-            : query.length >= MIN_QUERY_LENGTH
-              ? t('No results')
-              : null}
+            : query.length < MIN_QUERY_LENGTH
+              ? null
+              : isError
+                ? t('decisions.proposals.locationSearchError')
+                : t('No results')}
         </ComboboxEmpty>
         <ComboboxList>
           {(item: GeoOption) =>

@@ -1747,6 +1747,7 @@
       "noLocationSelected": "لم يتم تحديد أي موقع",
       "locationMapLabel": "خريطة موقع المشروع",
       "locationSearchLabel": "ابحث عن موقع",
+      "locationSearchError": "تعذّر البحث عن الأماكن. يُرجى المحاولة مرة أخرى.",
       "locationOutOfBoundsError": "هذا العنوان خارج المنطقة المسموح بها للمقترحات.",
       "useMyLocationAction": "استخدام موقعي",
       "locationNoteLabel": "ملاحظة عن الموقع (اختياري)",

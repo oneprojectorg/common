@@ -1747,6 +1747,7 @@
       "noLocationSelected": "Nincs kiválasztott helyszín",
       "locationMapLabel": "A projekt helyszínének térképe",
       "locationSearchLabel": "Helyszín keresése",
+      "locationSearchError": "Nem sikerült a helyek keresése. Kérjük, próbálja újra.",
       "locationOutOfBoundsError": "Ez a cím a javaslatokhoz engedélyezett területen kívül esik.",
       "useMyLocationAction": "A jelenlegi helyzetem használata",
       "locationNoteLabel": "Megjegyzés a helyszínhez (nem kötelező)",
