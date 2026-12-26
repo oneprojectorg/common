@@ -2832,6 +2832,9 @@
     },
     "page": {
       "kindLabel": "প্রকল্প",
+      "missingTitle": "এখানে কোনো প্রকল্প নেই",
+      "missingDescription": "এটি সরানো হয়েছে, অথবা এই দৃশ্যে এটি এখনও নেই।",
+      "missingProjectsAction": "প্রকল্পসমূহ",
       "stewardedBy": "তত্ত্বাবধানে <names></names>",
       "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, =1 {১ অনুসরণকারী} other {# অনুসরণকারী}}",

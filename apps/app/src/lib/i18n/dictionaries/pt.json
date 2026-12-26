@@ -2832,6 +2832,9 @@
     },
     "page": {
       "kindLabel": "Projeto",
+      "missingTitle": "Nenhum projeto aqui",
+      "missingDescription": "Foi removido ou ainda não existe nesta cena.",
+      "missingProjectsAction": "Projetos",
       "stewardedBy": "Gerido por <names></names>",
       "moreStewardsCount": "+{count, number}",
       "followerCount": "{count, plural, one {# seguidor} other {# seguidores}}",
