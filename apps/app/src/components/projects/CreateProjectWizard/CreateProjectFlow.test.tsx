@@ -1086,9 +1086,9 @@ describe('CreateProjectFlow', () => {
         name: 'Where does this project come from?',
       }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('progressbar').getAttribute('aria-valuetext'),
-    ).toBe('Step 1 of 3');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
+      'Step 1 of 3',
+    );
   });
 
   it('clears the organization search on Escape before it exits', async () => {

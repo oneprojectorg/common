@@ -96,7 +96,10 @@ describe('progressPercent', () => {
     expect(progressPercent(INITIAL_STATE)).toBe(33);
     expect(
       progressPercent(
-        wizardReducer(INITIAL_STATE, { type: 'chooseSource', source: 'scratch' }),
+        wizardReducer(INITIAL_STATE, {
+          type: 'chooseSource',
+          source: 'scratch',
+        }),
       ),
     ).toBe(50);
     expect(
