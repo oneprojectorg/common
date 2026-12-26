@@ -443,7 +443,7 @@ describe('ProcessProjectsPanel', () => {
     expect(listInput).toHaveBeenLastCalledWith(
       expect.objectContaining({ stewardProfileId: OTHER_STEWARD_ID }),
     );
-    expect(countsInput).toHaveBeenLastCalledWith({
+    expect(countsInput).toHaveBeenCalledWith({
       processInstanceIds: [INSTANCE_ID],
       stewardProfileId: OTHER_STEWARD_ID,
     });

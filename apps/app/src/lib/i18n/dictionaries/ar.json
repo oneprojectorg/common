@@ -3230,6 +3230,7 @@
       "phaseInUseError": "{count, plural, zero {لا مشاريع في مرحلة أزلتها.} one {مشروع واحد في مرحلة أزلتها، أو كان فيها من قبل.} two {مشروعان في مرحلة أزلتها، أو كانا فيها من قبل.} few {# مشاريع في مرحلة أزلتها، أو كانت فيها من قبل.} many {# مشروعًا في مرحلة أزلتها، أو كانت فيها من قبل.} other {# مشروع في مرحلة أزلتها، أو كانت فيها من قبل.}} أبقِ تلك المرحلة. يمكنك تغيير اسمها.",
       "phaseKindInUseError": "{count, plural, zero {لا مشاريع في <bdi>{phase}</bdi>.} one {مشروع واحد في <bdi>{phase}</bdi>.} two {مشروعان في <bdi>{phase}</bdi>.} few {# مشاريع في <bdi>{phase}</bdi>.} many {# مشروعًا في <bdi>{phase}</bdi>.} other {# مشروع في <bdi>{phase}</bdi>.}} انقلها أولًا، ثم غيّر المرحلة الأولى أو الأخيرة.",
       "removeLabel": "إزالة {name}",
+      "removeInUseLabel": "{count, plural, zero {إزالة {name}، لا مشاريع فيها} one {إزالة {name}، فيها مشروع واحد} two {إزالة {name}، فيها مشروعان} few {إزالة {name}، فيها # مشاريع} many {إزالة {name}، فيها # مشروعًا} other {إزالة {name}، فيها # مشروع}}",
       "firstPhaseLockedLabel": "يحتفظ كل مسار بمرحلته الأولى",
       "lastPhaseLockedLabel": "يحتفظ كل مسار بمرحلته الأخيرة",
       "firstPhaseLockedHint": "يحتفظ كل مسار بمرحلته الأولى. يمكنك تغيير اسمها.",

@@ -52,7 +52,10 @@ vi.mock('@op/logging/client', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-const renderDialog = (phases: ProjectPhaseStatus[] = defaultPhasesFixture) => {
+const renderDialog = (
+  phases: ProjectPhaseStatus[] = defaultPhasesFixture,
+  projectCountsByPhaseId?: Map<string, number>,
+) => {
   const onOpenChange = vi.fn();
 
   render(
@@ -61,6 +64,7 @@ const renderDialog = (phases: ProjectPhaseStatus[] = defaultPhasesFixture) => {
         processInstanceId="process-1"
         processName="Neighbourhood budget"
         phases={phases}
+        projectCountsByPhaseId={projectCountsByPhaseId}
         isOpen
         onOpenChange={onOpenChange}
       />
@@ -201,6 +205,25 @@ describe('ProjectPhasesDialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove Design' }));
     expect(getNames()).toEqual(['Not started', 'In progress', 'Complete']);
+  });
+
+  it('names the projects at a phase in its remove button', () => {
+    renderDialog(
+      fourPhases,
+      new Map([
+        ['a1b2c3d4', 2],
+        ['in_progress', 1],
+      ]),
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Remove Design, 2 projects at it' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove In progress, 1 project at it',
+      }),
+    ).toBeTruthy();
   });
 
   it('picks a color from the dot of a phase, and clears it with Default', async () => {

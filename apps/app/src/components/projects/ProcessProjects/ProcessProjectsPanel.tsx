@@ -402,6 +402,14 @@ const ProcessProjectsRollup = ({
   const getStatusLabel = useProjectStatusLabel();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
+  // The editor counts every project at a phase, whatever the steward filter.
+  const [{ items: phaseCounts }] =
+    trpc.projects.getStatusCounts.useSuspenseQuery({
+      processInstanceIds: [instanceId],
+    });
+  const projectCountsByPhaseId = new Map(
+    phaseCounts.map(({ status, projectCount }) => [status, projectCount]),
+  );
   const onHoldCount = [...countsByStatus.values()].reduce(
     (total, { onHoldProjectCount }) => total + onHoldProjectCount,
     0,
@@ -481,6 +489,7 @@ const ProcessProjectsRollup = ({
             processInstanceId={instanceId}
             processName={processName}
             phases={phases}
+            projectCountsByPhaseId={projectCountsByPhaseId}
             isOpen={isEditorOpen}
             onOpenChange={setIsEditorOpen}
             finalFocus={editButton}

@@ -3230,6 +3230,7 @@
       "phaseInUseError": "{count, plural, one {# project is in a phase you removed, or was in it before.} other {# projects are in a phase you removed, or were in it before.}} Keep that phase. You can rename it.",
       "phaseKindInUseError": "{count, plural, one {# project is at <bdi>{phase}</bdi>.} other {# projects are at <bdi>{phase}</bdi>.}} Move them first, then change which phase is first or last.",
       "removeLabel": "Remove {name}",
+      "removeInUseLabel": "{count, plural, one {Remove {name}, # project at it} other {Remove {name}, # projects at it}}",
       "firstPhaseLockedLabel": "Every path keeps its first phase",
       "lastPhaseLockedLabel": "Every path keeps its last phase",
       "firstPhaseLockedHint": "Every path keeps its first phase. You can rename it.",

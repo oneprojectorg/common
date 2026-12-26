@@ -64,6 +64,8 @@ interface ProjectPhasesDialogProps {
   processName: string;
   /** The process's phases as they are saved. */
   phases: ProjectPhaseStatus[];
+  /** How many projects are at each saved phase, by phase id. Omit when none can be. */
+  projectCountsByPhaseId?: Map<string, number>;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   /** Where focus goes when the dialog closes. Omit for the control that opened it. */
@@ -142,6 +144,7 @@ export const ProjectPhasesDialog = ({
 const ProjectPhasesForm = ({
   processInstanceId,
   phases: savedPhases,
+  projectCountsByPhaseId,
   onSaved,
 }: Omit<ProjectPhasesDialogProps, 'isOpen' | 'onOpenChange' | 'finalFocus'> & {
   onSaved: () => void;
@@ -331,6 +334,7 @@ const ProjectPhasesForm = ({
                 />
                 <ProjectPhaseRemoveButton
                   phaseName={nameOf(phase.id)}
+                  projectCount={projectCountsByPhaseId?.get(phase.id) ?? 0}
                   lock={getProjectPhaseLock({
                     index,
                     phaseCount: phases.length,
@@ -496,10 +500,12 @@ const ProjectPhaseColorPicker = ({
 /** Removes a phase. The first and the last phase stay, and say why. */
 const ProjectPhaseRemoveButton = ({
   phaseName,
+  projectCount,
   lock,
   onRemove,
 }: {
   phaseName: string;
+  projectCount: number;
   lock: ProjectPhaseLock | null;
   onRemove: () => void;
 }) => {
@@ -512,7 +518,11 @@ const ProjectPhaseRemoveButton = ({
         variant="ghost"
         size="icon-sm"
         className="text-muted-foreground"
-        aria-label={t('removeLabel', { name: phaseName })}
+        aria-label={
+          projectCount > 0
+            ? t('removeInUseLabel', { name: phaseName, count: projectCount })
+            : t('removeLabel', { name: phaseName })
+        }
         onClick={onRemove}
       >
         <LuX aria-hidden />
