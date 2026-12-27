@@ -2,7 +2,7 @@
 
 import { trpc } from '@op/api/client';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -36,11 +36,18 @@ export const EnrolmentAuthStep = ({
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({
     instanceId,
   });
-  const [screen, setScreen] = useState<EnrolmentScreen>('welcome');
+  const screenRef = useRef<EnrolmentScreen>('welcome');
 
   useEffect(() => {
-    onStepViewed(screen);
-  }, [screen, onStepViewed]);
+    onStepViewed(screenRef.current);
+  }, [onStepViewed]);
+  // Reported as it changes; a resent code keeps the voter on the same screen.
+  const changeScreen = (next: EnrolmentScreen) => {
+    if (next !== screenRef.current) {
+      screenRef.current = next;
+      onStepViewed(next);
+    }
+  };
 
   const processName = translation?.name ?? instance.name;
   const processDescription =
@@ -63,7 +70,9 @@ export const EnrolmentAuthStep = ({
         )
       }
       onBrowse={onBrowse}
-      onScreenChange={(next) => setScreen(next === 'code' ? 'code' : 'welcome')}
+      onScreenChange={(next) =>
+        changeScreen(next === 'code' ? 'code' : 'welcome')
+      }
     />
   );
 };

@@ -5,6 +5,7 @@ import { trpc } from '@op/api/client';
 import { Button } from '@op/sense/Button';
 import { Dialog, DialogContent } from '@op/sense/Dialog';
 import { FooterBar, FooterBarEnd, FooterBarStart } from '@op/sense/FooterBar';
+import dynamic from 'next/dynamic';
 import { useQueryState } from 'nuqs';
 import {
   type ReactNode,
@@ -17,7 +18,7 @@ import {
 import { useTranslations } from '@/lib/i18n';
 
 import { BallotBottomBar } from '../BallotBottomBar';
-import { VoterEnrolmentDialogContent } from './VoterEnrolmentDialogContent';
+import { EnrolmentLoading } from './EnrolmentLoading';
 import { ENROL_PARAM } from './enrolParam';
 import {
   readEnrolmentDismissal,
@@ -29,6 +30,15 @@ import {
   type VoterEnrolmentTrigger,
   useVoterEnrolmentAnalytics,
 } from './voterEnrolmentAnalytics';
+
+// Most ballots never open the dialog, so its steps load when it does.
+const VoterEnrolmentDialogContent = dynamic(
+  () =>
+    import('./VoterEnrolmentDialogContent').then(
+      (module) => module.VoterEnrolmentDialogContent,
+    ),
+  { loading: () => <EnrolmentLoading /> },
+);
 
 interface VoterEnrolmentGateProps {
   instanceId: string;

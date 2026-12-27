@@ -10,12 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@op/sense/Dialog';
-import { Spinner } from '@op/sense/Spinner';
 import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { EnrolmentAuthStep } from './EnrolmentAuthStep';
+import { EnrolmentLoading } from './EnrolmentLoading';
 import { EnrolmentSuccessStep } from './EnrolmentSuccessStep';
 import { EnrolmentWhereStep } from './EnrolmentWhereStep';
 import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
@@ -86,17 +86,6 @@ const EnrolmentSteps = ({
       onStepViewed={onStepViewed}
       onRegistered={onRegistered}
     />
-  );
-};
-
-const EnrolmentLoading = () => {
-  const t = useTranslations('decisions.voterEnrolment');
-
-  return (
-    <div className="flex flex-col items-center gap-4 px-6 py-12">
-      <DialogTitle className="sr-only">{t('loadingTitle')}</DialogTitle>
-      <Spinner aria-hidden className="size-6 text-muted-foreground" />
-    </div>
   );
 };
 

@@ -29,6 +29,10 @@ import {
 } from './ToSAcceptanceScreen';
 import { useOnboardingFormStore } from './useOnboardingFormStore';
 
+// Stable, since MultiStepForm re-validates every step when `schemas` changes.
+const FULL_SCHEMAS = [PersonalDetailsFormValidator, ToSStepValidator];
+const POLICY_SCHEMAS = [ToSStepValidator];
+
 const ProgressInPortal = (props: ProgressComponentProps) => (
   <Portal id="top-slot">
     <StepperProgressIndicator {...props} />
@@ -125,6 +129,10 @@ export const PromoteOnboardingFlow = ({
     );
     return Step;
   }, [handleComplete, isSubmitting]);
+  const steps = useMemo(
+    () => (askPersonalDetails ? [PersonalDetailsForm, ToSStep] : [ToSStep]),
+    [askPersonalDetails, ToSStep],
+  );
 
   if (isSubmitting) {
     return <Spinner className="size-6" />;
@@ -132,12 +140,8 @@ export const PromoteOnboardingFlow = ({
 
   return (
     <MultiStepForm
-      steps={askPersonalDetails ? [PersonalDetailsForm, ToSStep] : [ToSStep]}
-      schemas={
-        askPersonalDetails
-          ? [PersonalDetailsFormValidator, ToSStepValidator]
-          : [ToSStepValidator]
-      }
+      steps={steps}
+      schemas={askPersonalDetails ? FULL_SCHEMAS : POLICY_SCHEMAS}
       ProgressComponent={ProgressInPortal}
       getStepValues={getStepValues}
       hasHydrated={hasHydrated}

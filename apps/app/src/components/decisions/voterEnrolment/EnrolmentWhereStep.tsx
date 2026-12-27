@@ -86,7 +86,8 @@ export const EnrolmentWhereStep = ({
   const needsCategory = enrolment?.step === 'awaiting_category';
   // Finishing freezes the row, and a category or address write still on
   // its way would then be refused and the voter's choice lost. Finish waits
-  // for them, even an optional choice the step doesn't ask for.
+  // for them, even an optional choice the step doesn't ask for: each write
+  // stays pending until the enrolment has been read back.
   const isPlacing =
     useIsMutating({
       mutationKey: getMutationKey(trpc.decision.chooseVoterCategory),
@@ -124,9 +125,7 @@ export const EnrolmentWhereStep = ({
             instanceId={instanceId}
             isRequired={!activeRule.chooseCategory}
             canChooseInstead={activeRule.chooseCategory}
-            onResolved={() => {
-              void refreshEnrolment();
-            }}
+            onResolved={refreshEnrolment}
           />
         ) : null}
 
@@ -136,9 +135,7 @@ export const EnrolmentWhereStep = ({
             selectedId={enrolment?.taxonomyTermId ?? null}
             isAlternative={activeRule.boundary}
             isRequired={needsCategory}
-            onChosen={() => {
-              void refreshEnrolment();
-            }}
+            onChosen={refreshEnrolment}
           />
         ) : null}
 
@@ -195,7 +192,8 @@ const AddressField = ({
   isRequired: boolean;
   /** The voter may pick from the list below when the address doesn't place them. */
   canChooseInstead: boolean;
-  onResolved: () => void;
+  /** Awaited, so the lookup stays pending until the enrolment is read back. */
+  onResolved: () => Promise<unknown>;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const inputId = useId();
@@ -205,11 +203,8 @@ const AddressField = ({
   const [lookedUp, setLookedUp] = useState<string | null>(null);
 
   const resolve = trpc.decision.resolveVoterAddress.useMutation({
-    onSuccess: (result) => {
-      if (result.status === 'resolved') {
-        onResolved();
-      }
-    },
+    onSuccess: (result) =>
+      result.status === 'resolved' ? onResolved() : undefined,
   });
 
   // Leaving the field looks the address up once; "Find" also tries again
@@ -325,7 +320,8 @@ const CategoryField = ({
   isAlternative: boolean;
   /** The voter cannot finish without one; otherwise the choice is offered. */
   isRequired: boolean;
-  onChosen: () => void;
+  /** Awaited, so the choice stays pending until the enrolment is read back. */
+  onChosen: () => Promise<unknown>;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const triggerId = useId();

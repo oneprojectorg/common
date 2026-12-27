@@ -204,13 +204,13 @@ export function useClaimAccount() {
       phone: string,
       { mintAnonSession = false }: { mintAnonSession?: boolean } = {},
     ): Promise<ClaimEmailResult> => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session && !sessionData.session.user.is_anonymous) {
-        return { ok: false, alreadySignedIn: true };
-      }
       const parsed = safeParsePhoneNumber(normalizePhoneNumber(phone));
       if (!parsed.success) {
         return { ok: false, message: parsed.error.message };
+      }
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session && !sessionData.session.user.is_anonymous) {
+        return { ok: false, alreadySignedIn: true };
       }
       if (!sessionData.session && mintAnonSession) {
         const { error } = await supabase.auth.signInAnonymously();
