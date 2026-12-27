@@ -3,9 +3,11 @@ import { db, eq } from '@op/db/client';
 import { posts } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { getNextCadenceDate } from '../cadence';
 import { createPost } from '../posts/createPost';
 import { getProjectPhases } from './getProjectPhases';
 import { setProjectStatus } from './setProjectStatus';
+import { setProjectUpdateCadence } from './setProjectUpdateCadence';
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -147,5 +149,75 @@ describe.concurrent('project update due', () => {
       postId: await postUpdate('We stopped.'),
     });
     expect(await getNextUpdateDueOn(project.id)).toBeNull();
+  });
+
+  it('asks from today, not for a past date, when the cadence changes and when the project moves back from the last phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject({
+      data: { updateCadence: { kind: 'interval', months: 6 } },
+    });
+    const update = await createPost({
+      content: 'Planted.',
+      attachmentIds: [],
+      profileId: project.profileId,
+      authUserId: steward.admin.id,
+    });
+    await db
+      .update(posts)
+      .set({
+        createdAt: new Date(
+          Date.now() - 120 * MILLISECONDS_PER_DAY,
+        ).toISOString(),
+      })
+      .where(eq(posts.id, update.id));
+    const phases = await getProjectPhases({ processInstanceId: null });
+    const firstPhase = phases.at(0);
+    const lastPhase = phases.at(-1);
+
+    if (!firstPhase || !lastPhase) {
+      throw new Error('The default phase list is empty');
+    }
+
+    const oneMonthAfterToday = getNextCadenceDate({
+      cadence: { kind: 'interval', months: 1 },
+      after: getUtcDayFromToday(0),
+    });
+
+    await setProjectUpdateCadence({
+      user: steward.admin,
+      projectId: project.id,
+      updateCadence: { kind: 'interval', months: 1 },
+    });
+    expect(await getNextUpdateDueOn(project.id)).toBe(oneMonthAfterToday);
+
+    await setProjectUpdateCadence({
+      user: steward.admin,
+      projectId: project.id,
+      updateCadence: {
+        kind: 'dates',
+        dates: [getUtcDayFromToday(-30), getUtcDayFromToday(20)],
+      },
+    });
+    expect(await getNextUpdateDueOn(project.id)).toBe(getUtcDayFromToday(20));
+
+    await setProjectUpdateCadence({
+      user: steward.admin,
+      projectId: project.id,
+      updateCadence: { kind: 'interval', months: 1 },
+    });
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: project.id,
+      status: lastPhase.id,
+    });
+    await setProjectStatus({
+      user: steward.admin,
+      projectId: project.id,
+      status: firstPhase.id,
+    });
+    expect(await getNextUpdateDueOn(project.id)).toBe(oneMonthAfterToday);
   });
 });

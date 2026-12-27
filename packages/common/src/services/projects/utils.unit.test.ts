@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getFirstSentence,
   resolveProjectStatusHistory,
+  resolveProjectUpdateDueOn,
   toStoredUpdateCadence,
 } from './utils';
 
@@ -147,5 +148,53 @@ describe('toStoredUpdateCadence', () => {
       months: 3,
     });
     expect(toStoredUpdateCadence(null)).toBeNull();
+  });
+});
+
+describe('resolveProjectUpdateDueOn', () => {
+  it('asks one interval after the last update, or one interval after today when that date is past', () => {
+    expect(
+      resolveProjectUpdateDueOn({
+        cadence: { kind: 'interval', months: 6 },
+        lastUpdatedOn: '2027-01-10',
+        today: '2027-05-10',
+      }),
+    ).toBe('2027-07-10');
+    expect(
+      resolveProjectUpdateDueOn({
+        cadence: { kind: 'interval', months: 1 },
+        lastUpdatedOn: '2027-01-10',
+        today: '2027-05-10',
+      }),
+    ).toBe('2027-06-10');
+  });
+
+  it('asks for the first listed date after the last update, or the first after today when that date is past', () => {
+    const cadence = {
+      kind: 'dates' as const,
+      dates: ['2027-02-01', '2027-05-10', '2027-08-01'],
+    };
+
+    expect(
+      resolveProjectUpdateDueOn({
+        cadence,
+        lastUpdatedOn: '2027-01-10',
+        today: '2027-02-01',
+      }),
+    ).toBe('2027-02-01');
+    expect(
+      resolveProjectUpdateDueOn({
+        cadence,
+        lastUpdatedOn: '2027-01-10',
+        today: '2027-05-10',
+      }),
+    ).toBe('2027-08-01');
+    expect(
+      resolveProjectUpdateDueOn({
+        cadence,
+        lastUpdatedOn: '2027-01-10',
+        today: '2027-09-01',
+      }),
+    ).toBeNull();
   });
 });

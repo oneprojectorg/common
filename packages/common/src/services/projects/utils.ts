@@ -1,5 +1,6 @@
 import type { Cadence } from '@op/types/cadence';
 
+import { getNextCadenceDate } from '../cadence';
 import { PROJECT_FALLBACK_PLACE_ID_PREFIX } from '../profile/locationPlaceIds';
 import {
   ARCHIVED_PROJECT_STATUS,
@@ -108,6 +109,28 @@ const getLastWhitespaceIndex = (text: string): number => {
 /** The UTC day of `date`, as `YYYY-MM-DD`. */
 export const getUtcDay = (date: Date): string =>
   date.toISOString().slice(0, 10);
+
+/**
+ * The next update the cadence asks for: one cadence after the last update,
+ * or one cadence after `today` when that date is already past.
+ */
+export const resolveProjectUpdateDueOn = ({
+  cadence,
+  lastUpdatedOn,
+  today,
+}: {
+  cadence: Cadence;
+  lastUpdatedOn: string;
+  today: string;
+}): string | null => {
+  const dueOn = getNextCadenceDate({ cadence, after: lastUpdatedOn });
+
+  if (dueOn !== null && dueOn < today) {
+    return getNextCadenceDate({ cadence, after: today });
+  }
+
+  return dueOn;
+};
 
 /** Whether a project with a status of this kind still owes updates. */
 export const isProjectOwingUpdates = (kind: ProjectStatusKind): boolean =>

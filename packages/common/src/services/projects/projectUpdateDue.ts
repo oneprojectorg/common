@@ -4,7 +4,7 @@ import type { Cadence } from '@op/types/cadence';
 
 import { getNextCadenceDate } from '../cadence';
 import { projectLastUpdatedAt } from './listProjects';
-import { getUtcDay } from './utils';
+import { getUtcDay, resolveProjectUpdateDueOn } from './utils';
 
 /**
  * Moves the project's next update due to one cadence after today, for an
@@ -46,8 +46,8 @@ export const advanceProjectUpdateDue = async ({
 
 /**
  * The next update the cadence asks for: one cadence after the project's last
- * update, or after the day it was created when it has none. Null for no set
- * cadence.
+ * update, or after the day it was created when it has none, and never before
+ * today. Null for no set cadence.
  */
 export const getProjectUpdateDueOn = async ({
   tx,
@@ -70,9 +70,10 @@ export const getProjectUpdateDueOn = async ({
     .where(eq(projects.id, projectId));
 
   return project
-    ? getNextCadenceDate({
+    ? resolveProjectUpdateDueOn({
         cadence: updateCadence,
-        after: project.lastUpdatedOn,
+        lastUpdatedOn: project.lastUpdatedOn,
+        today: getUtcDay(new Date()),
       })
     : null;
 };

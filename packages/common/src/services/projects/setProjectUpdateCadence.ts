@@ -13,8 +13,8 @@ import { isProjectOwingUpdates, toStoredUpdateCadence } from './utils';
 
 /**
  * Sets how often the stewards post an update, and the update it asks for:
- * one cadence after the last update, or after the project was created. That
- * date can already be past. A project that is done, dropped or archived keeps
+ * one cadence after the last update, or after the project was created, or
+ * one cadence after today when that date is already past. A project that is done, dropped or archived keeps
  * the cadence but owes no update. Null clears both.
  */
 export const setProjectUpdateCadence = async ({
