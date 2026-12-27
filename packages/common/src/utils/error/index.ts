@@ -130,6 +130,12 @@ export class VoterNotEnrolledError extends ValidationError {
   }
 }
 
+export class AlreadyEnrolledError extends ValidationError {
+  constructor(message = 'You are already enrolled in this decision') {
+    super(message);
+  }
+}
+
 export class VoteOutsideCategoryError extends ValidationError {
   constructor(message = 'A selected proposal is outside your category') {
     super(message);

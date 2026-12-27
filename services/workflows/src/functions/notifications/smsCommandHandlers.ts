@@ -269,7 +269,6 @@ export const vote: SmsCommandHandler = async (context) => {
     if (pending) {
       const waitingOn = await pendingEnrolmentStep({
         processInstanceId: decision.instanceId,
-        authUserId: account.authUserId,
         taxonomyTermId: pending.taxonomyTermId,
         rule,
       });
@@ -313,7 +312,6 @@ export const vote: SmsCommandHandler = async (context) => {
       }),
       waitingOn: await pendingEnrolmentStep({
         processInstanceId: decision.instanceId,
-        authUserId: account.authUserId,
         taxonomyTermId: started.taxonomyTermId,
         rule,
       }),
@@ -455,7 +453,6 @@ export const agree: SmsCommandHandler = async (context) => {
     }
     const waitingOn = await pendingEnrolmentStep({
       processInstanceId: pending.processInstanceId,
-      authUserId: account.authUserId,
       taxonomyTermId: pending.taxonomyTermId,
       rule,
     });

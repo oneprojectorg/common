@@ -5,8 +5,6 @@ import { CommonError } from '../../utils';
 import { categoryTermUri } from './categoryTermUri';
 import { linkBoundaryToCategoryTerm } from './linkBoundaryToCategory';
 
-export { categoryTermUri };
-
 /**
  * Ensures the proposal taxonomy exists and that each category label has a
  * matching taxonomy term.

@@ -6,9 +6,9 @@ import { permission } from 'access-zones';
 
 import { ConflictError, UnauthorizedError } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
+import { categoryTermUri } from './categoryTermUri';
 import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
-import { categoryTermUri } from './proposalTaxonomy';
 import { isFormJsonSchema } from './readFormJsonSchema';
 import type { DecisionInstanceData, ProcessCategory } from './schemas';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';

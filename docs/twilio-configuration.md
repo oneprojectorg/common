@@ -261,7 +261,8 @@ back. `pnpm w:workflows dev` starts the Inngest dev server on
 `-u http://localhost:3101/api/v1/workflows`. The address step calls Google
 Places and throws without `GOOGLE_MAPS_API_KEY` in `.env.local`; set
 `SMS_GEOCODE_STUB=<lat>,<lng>` instead to resolve every address to one
-point outside production.
+point outside production. The web ballot's address step uses the same
+geocoder, so the stub covers it too.
 
 1. Tunnel the API: `ngrok http <api port>`. Copy the `https://…ngrok…` host.
 2. In the Twilio Console, on the Messaging Service, set "A message comes in"

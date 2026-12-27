@@ -1,12 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  type VoterEnrolmentWebStep,
-  enrolmentStepFor,
-  isVoterEnrolled,
-  smsEnrolmentStepFor,
-} from './voterEnrolment';
+import { enrolmentStepFor, isVoterEnrolled } from './voterEnrolment';
 
 // The functions under test are pure; the module only needs the client to load.
 vi.mock('@op/db/client', () => ({
@@ -22,12 +17,6 @@ const timestampArbitrary = fc.oneof(
 );
 
 const termIdArbitrary = fc.option(fc.uuid(), { nil: null });
-
-const webStepArbitrary = fc.constantFrom<VoterEnrolmentWebStep>(
-  'awaiting_category',
-  'awaiting_attestation',
-  'enrolled',
-);
 
 describe('isVoterEnrolled', () => {
   it('given a row with any Date or string timestamp, then the voter is enrolled', () => {
@@ -116,18 +105,6 @@ describe('enrolmentStepFor', () => {
           expect(step === 'enrolled').toBe(isVoterEnrolled(row));
         },
       ),
-    );
-  });
-});
-
-describe('smsEnrolmentStepFor', () => {
-  it('given any web step, then SMS asks for an address iff the web step is awaiting_category, and to agree otherwise', () => {
-    fc.assert(
-      fc.property(webStepArbitrary, (step) => {
-        expect(smsEnrolmentStepFor(step)).toBe(
-          step === 'awaiting_category' ? 'awaiting_address' : 'awaiting_agree',
-        );
-      }),
     );
   });
 });

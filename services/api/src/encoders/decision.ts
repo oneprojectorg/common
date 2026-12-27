@@ -76,6 +76,13 @@ export type ProcessPhase = z.infer<typeof processPhaseSchema>;
 // ============================================================================
 
 /** Phase behavior rules  */
+/** The voting phase's enrolment rule (ADR 0008); the flags default to false. */
+export const voterEnrolmentRuleEncoder = z.object({
+  attestation: z.string().trim().min(1),
+  boundary: z.boolean().optional(),
+  chooseCategory: z.boolean().optional(),
+});
+
 const phaseRulesEncoder = z.object({
   proposals: z
     .object({
@@ -99,13 +106,7 @@ const phaseRulesEncoder = z.object({
       voterCostField: z.string().trim().min(1).optional(),
       ranked: z.boolean().optional(),
       externalBallots: z.boolean().optional(),
-      enrolment: z
-        .object({
-          attestation: z.string().trim().min(1),
-          boundary: z.boolean().optional(),
-          chooseCategory: z.boolean().optional(),
-        })
-        .optional(),
+      enrolment: voterEnrolmentRuleEncoder.optional(),
     })
     .optional(),
   comments: z.object({ submit: z.boolean().optional() }).optional(),
@@ -144,13 +145,7 @@ const phaseRulesPatchEncoder = z.object({
       voterCostField: removable(z.string().trim().min(1)),
       ranked: removable(z.boolean()),
       externalBallots: removable(z.boolean()),
-      enrolment: removable(
-        z.object({
-          attestation: z.string().trim().min(1),
-          boundary: z.boolean().optional(),
-          chooseCategory: z.boolean().optional(),
-        }),
-      ),
+      enrolment: removable(voterEnrolmentRuleEncoder),
     }),
   ),
   comments: removable(z.object({ submit: removable(z.boolean()) })),

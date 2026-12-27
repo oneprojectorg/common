@@ -1,4 +1,4 @@
-import { forwardGeocode } from './forwardGeocode';
+import { searchPlaces } from './forwardGeocode';
 import type { Geocode } from './voterEnrolment';
 
 // A city, ZIP or street alone can span districts, so it places no voter.
@@ -25,9 +25,14 @@ const parseStubPoint = (raw: string | undefined) => {
     : null;
 };
 
+/**
+ * The voter geocoder, for SMS and the web alike. Uncached: the address is
+ * never stored, not even as a lookup's key (ADR 0008). Outside production
+ * `SMS_GEOCODE_STUB` ("lat,lng") stands in for the Maps API.
+ */
 export const getGeocoder = (): Geocode => {
   const stub = parseStubPoint(process.env.SMS_GEOCODE_STUB);
   return stub
     ? async () => [stub]
-    : (address) => forwardGeocode({ query: address, cached: false });
+    : (address) => searchPlaces({ query: address });
 };

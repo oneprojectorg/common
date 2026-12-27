@@ -237,7 +237,7 @@ describe.concurrent('resolveVoterAddress', () => {
           return [INSIDE];
         },
       }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
+    ).rejects.toMatchObject({ name: 'AlreadyEnrolledError' });
     await expect(findVoterEnrolment(key)).resolves.toMatchObject({
       taxonomyTermId: seededBoundary!.taxonomyTermId,
     });
@@ -600,7 +600,7 @@ describe.concurrent('which pending registration a reply belongs to', () => {
     const authUserId = older.authUserId;
     // The same voter must be able to read both decisions to enrol in both.
     await testData.grantProfileAccess(
-      newer.setup.instance.instance.profileId,
+      newer.setup.instance.profileId,
       authUserId,
       older.setup.userEmail,
       false,
@@ -646,7 +646,7 @@ describe.concurrent('category gating follows linked boundaries', () => {
     });
     const instanceId = setup.instance.instance.id;
     await createDecisionBoundary({
-      profileId: setup.instance.instance.profileId!,
+      profileId: setup.instance.profileId,
       name: `Unlinked ${task.id}`,
     });
     await testData.advancePhase({
@@ -833,14 +833,14 @@ describe.concurrent('chooseVoterCategory', () => {
 
     await expect(
       chooseVoterCategory({ ...key, taxonomyTermId: second!.taxonomyTermId }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
+    ).rejects.toMatchObject({ name: 'AlreadyEnrolledError' });
     await expect(
       resolveVoterAddress({
         ...key,
         address: 'inside the linked boundary',
         geocode: geocodeTo([INSIDE]),
       }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
+    ).rejects.toMatchObject({ name: 'AlreadyEnrolledError' });
     await expect(findVoterEnrolment(key)).resolves.toMatchObject({
       taxonomyTermId: first!.taxonomyTermId,
     });

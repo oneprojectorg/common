@@ -2,6 +2,7 @@ import { cache } from '@op/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { forwardGeocode } from './forwardGeocode';
+import { getGeocoder } from './geocoder';
 
 // `cache` wraps the lookup; stubbed to run `fetch()` so the test sees whether
 // a lookup went through it at all.
@@ -55,13 +56,10 @@ describe('forwardGeocode', () => {
     });
   });
 
-  it("given a voter's address (cached: false), then the query never reaches the cache", async () => {
-    const result = await forwardGeocode({
-      query: '90 W Broad St',
-      cached: false,
-    });
+  it("given a voter's address through the geocoder, then the query never reaches the cache", async () => {
+    const result = await getGeocoder()('90 W Broad St');
 
-    expect(result.map((point) => point.placeId)).toEqual(['place-1']);
+    expect(result).toMatchObject([{ lat: 39.9612, lng: -82.9988 }]);
     expect(mockCache).not.toHaveBeenCalled();
   });
 

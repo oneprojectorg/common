@@ -1,4 +1,5 @@
 import {
+  VOTER_ENROLMENT_WEB_STEPS,
   affirmVoterAttestation,
   chooseVoterCategory,
   getVoterEnrolmentState,
@@ -7,6 +8,7 @@ import {
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
+import { voterEnrolmentRuleEncoder } from '../../encoders/decision';
 import {
   authenticatedConfirmedProcedure,
   openProcedure,
@@ -19,27 +21,15 @@ import {
 
 const instanceInput = z.object({ processInstanceId: z.uuid() });
 
-const voterEnrolmentRuleEncoder = z.object({
-  attestation: z.string(),
-  boundary: z.boolean(),
-  chooseCategory: z.boolean(),
-});
-
-const voterEnrolmentStepEncoder = z.enum([
-  'awaiting_category',
-  'awaiting_attestation',
-  'enrolled',
-]);
-
 const voterEnrolmentEncoder = z.object({
-  step: voterEnrolmentStepEncoder,
+  step: z.enum(VOTER_ENROLMENT_WEB_STEPS),
   taxonomyTermId: z.string().nullable(),
   termLabel: z.string().nullable(),
   enrolledAt: z.date().nullable(),
 });
 
 const voterEnrolmentStateEncoder = z.object({
-  rule: voterEnrolmentRuleEncoder.nullable(),
+  rule: voterEnrolmentRuleEncoder.required().nullable(),
   enrolment: voterEnrolmentEncoder.nullable(),
 });
 
@@ -48,9 +38,7 @@ const addressResolutionEncoder = z.discriminatedUnion('status', [
     status: z.literal('resolved'),
     boundary: z.object({ id: z.string(), name: z.string() }).nullable(),
   }),
-  z.object({ status: z.literal('not_found') }),
-  z.object({ status: z.literal('lookup_failed') }),
-  z.object({ status: z.literal('outside') }),
+  z.object({ status: z.enum(['not_found', 'lookup_failed', 'outside']) }),
 ]);
 
 const voterEnrolmentRowEncoder = z.object({
