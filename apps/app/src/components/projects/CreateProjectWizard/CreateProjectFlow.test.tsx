@@ -1159,6 +1159,30 @@ describe('CreateProjectFlow', () => {
     });
   });
 
+  it('offers Add a photo with no cover, then Change photo and Remove', async () => {
+    await renderAtDetails();
+
+    expect(screen.getByRole('button', { name: /Add a photo/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change photo' })).toBeNull();
+
+    const fileInput =
+      document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!fileInput) {
+      throw new Error('No cover file input');
+    }
+    await userEvent.upload(
+      fileInput,
+      new File(['image'], 'cover.png', { type: 'image/png' }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Change photo' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add a photo/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(screen.getByRole('button', { name: /Add a photo/ })).toBeTruthy();
+  });
+
   it('starts a project from scratch once the person continues with it', async () => {
     renderFlow();
 
