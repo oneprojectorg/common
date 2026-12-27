@@ -39,7 +39,6 @@ interface ProcessProjectsMapProps {
   onFocusedProjectChange: (slug: string | null) => void;
 }
 
-/** The pin colour of each status kind. On hold keeps its phase's colour. */
 const PIN_TONES: Record<ProjectStatusKind, MapMarkerTone> = {
   not_started: 'outline',
   in_progress: 'primary',
@@ -151,7 +150,7 @@ export const getProjectMapPins = (projects: ListedProject[]): ProjectMapPin[] =>
             label: project.name,
             lng: project.location.lng,
             lat: project.location.lat,
-            tone: PIN_TONES[project.status.kind],
+            tone: project.onHold ? 'warning' : PIN_TONES[project.status.kind],
           },
         ]
       : [],

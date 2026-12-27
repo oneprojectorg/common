@@ -37,7 +37,7 @@ const FOCUS_ZOOM = 14;
 
 /**
  * The map of a process's projects: one pin per located project, in the colour
- * of its phase. Load it through `dynamicProjectsMap`, which keeps
+ * of its status. Load it through `dynamicProjectsMap`, which keeps
  * `maplibre-gl` out of the server bundle.
  */
 export default function ProjectsMapCanvas({
