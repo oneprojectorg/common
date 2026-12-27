@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { NextIntlClientProvider } from 'next-intl';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../lib/i18n/dictionaries/en.json';
@@ -147,6 +148,7 @@ const renderReplies = (
   commentCount: number,
   canModerate = false,
   replyAuthor?: typeof STEWARD,
+  searchParams = '',
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
@@ -166,6 +168,7 @@ const renderReplies = (
         </NextIntlClientProvider>
       </QueryClientProvider>
     </trpc.Provider>,
+    { wrapper: withNuqsTestingAdapter({ searchParams }) },
   );
 };
 
@@ -204,6 +207,31 @@ describe('ProjectUpdateReplies', () => {
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('Great news.')).toBeNull();
+  });
+
+  it('opens the thread and scrolls to it when the link names the update', async () => {
+    // jsdom does not lay out, so it has no scrollIntoView.
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderReplies(2, false, undefined, `?update=${POST_ID}`);
+
+    expect(
+      screen
+        .getByRole('button', { name: '2 replies' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(await screen.findByText('Great news.')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the thread closed when the link names another update', () => {
+    renderReplies(2, false, undefined, '?update=another-update');
+
+    expect(
+      screen
+        .getByRole('button', { name: '2 replies' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
   });
 
   it('opens the thread and focuses the reply field on Reply', async () => {

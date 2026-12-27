@@ -120,7 +120,7 @@ describe('reply notification view', () => {
     );
   });
 
-  it('links a reply on a project update to the project page', () => {
+  it('links a reply on a project update to the thread of that update on the project page', () => {
     const snapshot = {
       ...replySnapshot,
       projectName: 'Shade trees',
@@ -129,7 +129,7 @@ describe('reply notification view', () => {
 
     expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)).toEqual({
       snapshot,
-      href: '/projects/shade-trees',
+      href: '/projects/shade-trees?update=post-0',
     });
   });
 

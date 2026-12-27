@@ -6,11 +6,13 @@ import { createCommentsQueryKey } from '@/utils/queryKeys';
 import { userCanInteract } from '@/utils/userCanInteract';
 import { trpc } from '@op/api/client';
 import type { Post } from '@op/api/encoders';
+import { PROJECT_UPDATE_THREAD_PARAM } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Input } from '@op/sense/Input';
 import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
+import { useQueryState } from 'nuqs';
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { LuMessageCircle, LuReply } from 'react-icons/lu';
@@ -44,9 +46,12 @@ export const ProjectUpdateReplies = ({
 }) => {
   const t = useTranslations('projects.updates');
   const { user } = useUser();
-  const [isOpen, setIsOpen] = useState(false);
+  const [linkedUpdateId] = useQueryState(PROJECT_UPDATE_THREAD_PARAM);
+  const isLinkedThread = linkedUpdateId === post.id;
+  const [isOpen, setIsOpen] = useState(isLinkedThread);
   const [focusRequest, setFocusRequest] = useState(0);
   const replyFieldRef = useRef<HTMLInputElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   const threadId = useId();
   const canReply = userCanInteract(user);
   const replyCount = post.commentCount ?? 0;
@@ -56,6 +61,12 @@ export const ProjectUpdateReplies = ({
       replyFieldRef.current?.focus();
     }
   }, [focusRequest]);
+
+  useEffect(() => {
+    if (isLinkedThread) {
+      threadRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [isLinkedThread]);
 
   return (
     <>
@@ -89,7 +100,7 @@ export const ProjectUpdateReplies = ({
       </div>
 
       {isOpen ? (
-        <div id={threadId} className="flex flex-col gap-4">
+        <div ref={threadRef} id={threadId} className="flex flex-col gap-4">
           <div aria-live="polite" className="flex flex-col gap-4">
             <QueryErrorResetBoundary>
               {({ reset }) => (

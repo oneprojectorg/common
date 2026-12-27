@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { NextIntlClientProvider } from 'next-intl';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -230,6 +231,7 @@ const renderUpdates = (
         </NextIntlClientProvider>
       </QueryClientProvider>
     </trpc.Provider>,
+    { wrapper: withNuqsTestingAdapter() },
   );
 };
 

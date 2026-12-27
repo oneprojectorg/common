@@ -68,6 +68,19 @@ export type PostCommentSnapshot = z.infer<typeof postCommentSnapshotSchema>;
 export const getProjectPath = ({ projectSlug }: { projectSlug: string }) =>
   `/projects/${projectSlug}`;
 
+export const PROJECT_UPDATE_THREAD_PARAM = 'update';
+
+export const getProjectUpdateThreadPath = ({
+  projectSlug,
+  updateId,
+}: {
+  projectSlug: string;
+  updateId: string;
+}) =>
+  `${getProjectPath({ projectSlug })}?${new URLSearchParams({
+    [PROJECT_UPDATE_THREAD_PARAM]: updateId,
+  }).toString()}`;
+
 export const projectUpdateSnapshotSchema = z.object({
   authorName: z.string(),
   projectName: z.string(),
@@ -159,7 +172,10 @@ const notificationViews: Record<string, NotificationView> = {
       threadPostId,
     }) => {
       if (projectSlug) {
-        return getProjectPath({ projectSlug });
+        return getProjectUpdateThreadPath({
+          projectSlug,
+          updateId: threadPostId,
+        });
       }
       if (organizationSlug) {
         return getPostPath({ organizationSlug, postId: threadPostId });
