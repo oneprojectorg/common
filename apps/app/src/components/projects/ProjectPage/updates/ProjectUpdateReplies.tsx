@@ -20,11 +20,11 @@ import { useTranslations } from '@/lib/i18n';
 import { OrganizationAvatar } from '@/components/OrganizationAvatar';
 import { PostMenu } from '@/components/PostFeed';
 
-import { useProjectDates } from '../../projectDates';
 import {
   type ProjectSteward,
   ProjectStewardAvatar,
 } from '../ProjectStewardLink';
+import { ProjectUpdateTime } from './ProjectUpdateTime';
 
 /**
  * The foot of a project update: a toggle that opens the replies in place and a
@@ -138,7 +138,6 @@ const ReplyListSuspense = ({
   const [replies] = trpc.posts.getPosts.useSuspenseQuery(
     createCommentsQueryKey(postId),
   );
-  const { formatDate } = useProjectDates();
   const { user } = useUser();
 
   return replies.items.map((reply) => (
@@ -151,12 +150,10 @@ const ReplyListSuspense = ({
         <p className="text-base">
           <bdi className="font-strong">{reply.profile?.name}</bdi>
           {reply.createdAt ? (
-            <time
-              dateTime={reply.createdAt}
+            <ProjectUpdateTime
+              date={reply.createdAt}
               className="ms-1 text-sm text-muted-foreground"
-            >
-              {formatDate(reply.createdAt)}
-            </time>
+            />
           ) : null}
         </p>
         <p dir="auto" className="mt-1 text-base whitespace-pre-wrap">

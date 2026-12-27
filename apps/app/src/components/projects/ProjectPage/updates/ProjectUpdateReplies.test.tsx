@@ -198,12 +198,7 @@ describe('ProjectUpdateReplies', () => {
     expect(await screen.findByText('Great news.')).toBeTruthy();
     expect(screen.getByText('Can I help on Saturday?')).toBeTruthy();
     expect(screen.getByText('Author of reply-1')).toBeTruthy();
-    const today = new Intl.DateTimeFormat('en', {
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date());
-    expect(screen.getAllByText(today)).toHaveLength(2);
+    expect(screen.getAllByText('Today')).toHaveLength(2);
 
     await userEvent.click(toggle);
 
