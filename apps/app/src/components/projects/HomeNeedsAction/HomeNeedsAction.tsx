@@ -321,7 +321,7 @@ const NeedsActionRow = ({
 );
 
 const RowTime = ({ at }: { at: string }) => {
-  const relativeTime = useRelativeTime(at);
+  const relativeTime = useRelativeTime(at, { style: 'long' });
 
   return (
     <time dateTime={at} className="text-sm text-muted-foreground">

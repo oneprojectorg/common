@@ -160,6 +160,22 @@ describe('HomeNeedsAction', () => {
     );
   });
 
+  it('says how long ago a row came in, in words', () => {
+    const MILLISECONDS_PER_DAY = 86_400_000;
+    mocks.processes = [
+      {
+        ...process,
+        selectedAt: new Date(
+          Date.now() - 35 * MILLISECONDS_PER_DAY,
+        ).toISOString(),
+      },
+    ];
+
+    renderSection();
+
+    expect(screen.getByText('1 month ago')).toBeTruthy();
+  });
+
   it('accepts an ask, confirms it in the row, then drops the row', () => {
     vi.useFakeTimers();
     mocks.asks = [ask];
