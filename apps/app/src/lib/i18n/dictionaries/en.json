@@ -3060,7 +3060,7 @@
       "inviteOrganizationAction": "Invite an organization by email",
       "removeLabel": "Remove {name}",
       "addLabel": "Add a steward",
-      "addHint": "An organization you add is asked to co-steward and has to accept. An organization in which you can create projects joins at once.",
+      "addHint": "An organization you add is asked to co-steward and has to accept.",
       "maxReached": "A project can have up to {count, number} stewards.",
       "addedStatus": "{name} stewards this project now.",
       "askedStatus": "{name} was asked to co-steward.",

@@ -3060,7 +3060,7 @@
       "inviteOrganizationAction": "Invitar a una organización por correo electrónico",
       "removeLabel": "Quitar {name}",
       "addLabel": "Añadir un gestor",
-      "addHint": "A la organización que añades se le pide que cogestione el proyecto, y tiene que aceptar. Una organización en la que puedes crear proyectos se une al momento.",
+      "addHint": "A la organización que añades se le pide que cogestione el proyecto, y tiene que aceptar.",
       "maxReached": "Un proyecto puede tener como máximo {count, number} gestores.",
       "addedStatus": "{name} gestiona ahora este proyecto.",
       "askedStatus": "Se pidió a {name} que cogestione el proyecto.",

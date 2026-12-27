@@ -3060,7 +3060,7 @@
       "inviteOrganizationAction": "Ku casuum urur iimayl",
       "removeLabel": "Ka saar {name}",
       "addLabel": "Ku dar maamule",
-      "addHint": "Ururka aad ku darto waxaa laga codsadaa inuu wada maamulo, waana inuu aqbalaa. Urur aad mashaariic ku abuuri karto isla markiiba wuu ku biiraa.",
+      "addHint": "Ururka aad ku darto waxaa laga codsadaa inuu wada maamulo, waana inuu aqbalaa.",
       "maxReached": "Mashruuc wuxuu yeelan karaa ugu badnaan {count, number} maamule.",
       "addedStatus": "{name} hadda ayuu maamulaa mashruucan.",
       "askedStatus": "{name} waxaa laga codsaday inuu wada maamulo.",

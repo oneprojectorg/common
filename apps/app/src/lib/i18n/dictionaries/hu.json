@@ -3060,7 +3060,7 @@
       "inviteOrganizationAction": "Szervezet meghívása e-mailben",
       "removeLabel": "{name} eltávolítása",
       "addLabel": "Gondozó hozzáadása",
-      "addHint": "Az általad hozzáadott szervezetet felkérjük a közös gondozásra, és el kell fogadnia. Az a szervezet, amelyben projektet hozhatsz létre, azonnal csatlakozik.",
+      "addHint": "Az általad hozzáadott szervezetet felkérjük a közös gondozásra, és el kell fogadnia.",
       "maxReached": "Egy projektnek legfeljebb {count, number} gondozója lehet.",
       "addedStatus": "{name} most már gondozza ezt a projektet.",
       "askedStatus": "{name} felkérést kapott a közös gondozásra.",

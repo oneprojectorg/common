@@ -3060,7 +3060,7 @@
       "inviteOrganizationAction": "Convidar uma organização por e-mail",
       "removeLabel": "Remover {name}",
       "addLabel": "Adicionar um gestor",
-      "addHint": "A organização que você adiciona é convidada a cogerir o projeto e precisa aceitar. Uma organização em que você pode criar projetos entra na hora.",
+      "addHint": "A organização que você adiciona é convidada a cogerir o projeto e precisa aceitar.",
       "maxReached": "Um projeto pode ter no máximo {count, number} gestores.",
       "addedStatus": "{name} agora gere este projeto.",
       "askedStatus": "{name} foi convidada a cogerir o projeto.",

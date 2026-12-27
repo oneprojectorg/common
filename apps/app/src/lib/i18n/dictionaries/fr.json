@@ -3060,7 +3060,7 @@
       "inviteOrganizationAction": "Inviter une organisation par e-mail",
       "removeLabel": "Retirer {name}",
       "addLabel": "Ajouter un porteur",
-      "addHint": "Une organisation que vous ajoutez est invitée à co-porter le projet et doit accepter. Une organisation dans laquelle vous pouvez créer des projets le rejoint tout de suite.",
+      "addHint": "Une organisation que vous ajoutez est invitée à co-porter le projet et doit accepter.",
       "maxReached": "Un projet peut avoir au plus {count, number} porteurs.",
       "addedStatus": "{name} porte maintenant ce projet.",
       "askedStatus": "{name} a été invitée à co-porter le projet.",
