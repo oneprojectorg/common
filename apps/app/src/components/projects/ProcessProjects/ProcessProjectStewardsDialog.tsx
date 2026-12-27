@@ -52,7 +52,7 @@ export const ProcessProjectStewardsDialog = ({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>{t('changeStewardsAction')}</DialogTitle>
+          <DialogTitle>{t('stewardsDialogTitle')}</DialogTitle>
           <DialogDescription>
             <bdi>{project.name}</bdi>
           </DialogDescription>
@@ -89,10 +89,14 @@ const ProcessProjectStewardsEditor = ({
   slug: string;
   onDone: () => void;
 }) => {
+  const t = useTranslations('projects.processTab');
   const tRoot = useTranslations();
   const showNotBuiltYet = useNotBuiltYet();
   const [project] = trpc.projects.get.useSuspenseQuery({ slug });
   const mutations = useProjectStewardsMutations(project);
+  const processRunnerProfileId = useProcessRunnerProfileId(
+    project.processInstanceId,
+  );
 
   return (
     <>
@@ -102,6 +106,11 @@ const ProcessProjectStewardsEditor = ({
           mutations={mutations}
           onInvite={() =>
             showNotBuiltYet('process_projects_steward_invite_email')
+          }
+          getAcceptedStewardDetail={(steward) =>
+            steward.id === processRunnerProfileId
+              ? t('processRunnerStewardStatus')
+              : t('stewardStatus')
           }
         />
       </div>
@@ -113,6 +122,16 @@ const ProcessProjectStewardsEditor = ({
       </DialogFooter>
     </>
   );
+};
+
+/** The profile that runs the process: its steward, else its owner. */
+const useProcessRunnerProfileId = (processInstanceId: string | null) => {
+  const { data: instance } = trpc.decision.getInstance.useQuery(
+    { instanceId: processInstanceId ?? '' },
+    { enabled: processInstanceId !== null },
+  );
+
+  return instance?.steward?.id ?? instance?.owner?.id ?? null;
 };
 
 const StewardsLoadError = () => {

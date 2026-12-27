@@ -29,11 +29,14 @@ export const ProjectStewardsEditorFields = ({
   mutations,
   onInvite,
   pickerRef,
+  getAcceptedStewardDetail = (steward) => steward.bio ?? undefined,
 }: {
   project: ProjectWithAccess;
   mutations: ProjectStewardsMutations;
   /** Called when the person picks the invite-by-email row. */
   onInvite: () => void;
+  /** The line under an accepted steward's name. Omit for the organization's bio. */
+  getAcceptedStewardDetail?: (steward: ProjectSteward) => string | undefined;
   /** The block around the search, so a parent can tell keys pressed in it. */
   pickerRef?: Ref<HTMLDivElement>;
 }) => {
@@ -111,7 +114,7 @@ export const ProjectStewardsEditorFields = ({
           <ProjectStewardRow
             key={steward.id}
             steward={steward}
-            detail={steward.bio ?? undefined}
+            detail={getAcceptedStewardDetail(steward)}
             // The last accepted steward stays: a project needs one.
             action={accepted.length > 1 ? renderRemoveButton(steward) : null}
           />

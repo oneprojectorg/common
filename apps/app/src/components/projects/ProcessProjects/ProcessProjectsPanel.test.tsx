@@ -24,6 +24,7 @@ import { ProcessProjectsPanel } from './ProcessProjectsPanel';
 const INSTANCE_ID = '00000000-0000-4000-8000-000000000010';
 const STEWARD_ID = '00000000-0000-4000-8000-000000000020';
 const OTHER_STEWARD_ID = '00000000-0000-4000-8000-000000000021';
+const PROCESS_RUNNER_ID = editableProject.stewards[0]?.id;
 
 const {
   capture,
@@ -177,6 +178,16 @@ vi.mock('@op/api/client', () => ({
         listHistory: { invalidate: invalidated.listHistory },
       },
     }),
+    decision: {
+      getInstance: {
+        useQuery: ({ instanceId }: { instanceId: string }) => ({
+          data:
+            instanceId === INSTANCE_ID
+              ? { steward: null, owner: { id: PROCESS_RUNNER_ID } }
+              : undefined,
+        }),
+      },
+    },
     profile: {
       search: {
         useQuery: ({ q }: { q: string }) => ({
@@ -635,6 +646,7 @@ describe('ProcessProjectsPanel', () => {
       projectStore.projects.set(FIRST_PROJECT_SLUG, {
         ...editableProject,
         id: makeProject('First project', 0).id,
+        processInstanceId: INSTANCE_ID,
         slug: FIRST_PROJECT_SLUG,
         name: 'First project',
         access,
@@ -649,7 +661,7 @@ describe('ProcessProjectsPanel', () => {
       await user.click(
         await screen.findByRole('menuitem', { name: t.changeStewardsAction }),
       );
-      return screen.findByRole('dialog', { name: t.changeStewardsAction });
+      return screen.findByRole('dialog', { name: t.stewardsDialogTitle });
     };
 
     const addOrganization = async (
@@ -679,6 +691,9 @@ describe('ProcessProjectsPanel', () => {
 
       expect(within(dialog).getByText('First project')).toBeTruthy();
       expect(within(dialog).getByText('Garden Club')).toBeTruthy();
+      expect(
+        within(dialog).getByText(t.processRunnerStewardStatus),
+      ).toBeTruthy();
       expect(capture).toHaveBeenCalledWith('process_project_stewards_opened', {
         process_instance_id: INSTANCE_ID,
         project_id: makeProject('First project', 0).id,
