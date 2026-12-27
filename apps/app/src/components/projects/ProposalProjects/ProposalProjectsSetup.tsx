@@ -98,7 +98,9 @@ type ProposalProjectsSetupProps = {
  * results page: one each, or one combined project.
  */
 export function ProposalProjectsSetup(props: ProposalProjectsSetupProps) {
+  const t = useTranslations('projects.bulkCreate');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const count = props.proposals.length;
 
   return (
     <Dialog
@@ -111,6 +113,11 @@ export function ProposalProjectsSetup(props: ProposalProjectsSetupProps) {
     >
       <DialogContent
         showCloseButton={false}
+        aria-label={
+          props.mode === 'combined'
+            ? t('combineTitle', { count })
+            : t('title', { count })
+        }
         className="bg-muted sm:inset-0 sm:max-h-none sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:border-0"
       >
         <APIErrorBoundary
