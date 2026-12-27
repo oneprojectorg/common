@@ -331,6 +331,7 @@ describe('CreateProjectFlow', () => {
       description: undefined,
       website: undefined,
       location: undefined,
+      updateCadence: { kind: 'interval', months: 3 },
     });
     expect(uploadProjectCover).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('Project created', {
@@ -400,6 +401,7 @@ describe('CreateProjectFlow', () => {
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: 'instance-1',
         stewardProfileIds: ['city-profile'],
+        updateCadence: { kind: 'interval', months: 3 },
         projects: [
           {
             proposalIds: ['proposal-1'],
@@ -1361,6 +1363,7 @@ describe('CreateProjectFlow', () => {
         expect(createFromProposals).toHaveBeenCalledWith({
           processInstanceId: 'instance-1',
           stewardProfileIds: ['city-profile'],
+          updateCadence: { kind: 'interval', months: 3 },
           projects: [
             {
               proposalIds: ['proposal-1'],

@@ -49,7 +49,6 @@ import {
   type ProjectSteward,
   ProjectStewardsField,
 } from '../CreateProjectWizard/ProjectStewardsField';
-import { ProjectUpdateCadenceField } from '../CreateProjectWizard/ProjectUpdateCadenceField';
 import { ProjectVisibilityField } from '../CreateProjectWizard/ProjectVisibilityField';
 import {
   getDefaultStewardOrganization,
@@ -59,6 +58,12 @@ import {
 import { trackProjectCreateStewardAdded } from '../CreateProjectWizard/projectAnalytics';
 import { PROCESS_PROJECTS_TAB } from '../ProcessProjects/processProjectsView';
 import { ProjectPhasesGroup } from '../ProjectPhases/ProjectPhasesGroup';
+import { UpdateCadenceField } from '../UpdateCadence/UpdateCadenceField';
+import {
+  DEFAULT_UPDATE_CADENCE_STATE,
+  getUpdateCadenceInput,
+} from '../UpdateCadence/updateCadence';
+import { trackUpdateCadencePickerOpened } from '../UpdateCadence/updateCadenceAnalytics';
 import { useNotBuiltYet } from '../notBuiltYet';
 import { getProjectPath } from '../paths';
 import {
@@ -74,7 +79,6 @@ import {
 } from './proposalRows';
 
 const HTTP_STATUS_FORBIDDEN = 403;
-const DEFAULT_CADENCE_MONTHS = 3;
 const COMBINED_NAME_INPUT_ID = 'combined-project-name';
 const COMBINED_DESCRIPTION_INPUT_ID = 'combined-project-description';
 const LOCATION_GROUP_ID = 'proposal-projects-location';
@@ -151,6 +155,9 @@ function SetupContent({
   const showNotBuiltYet = useNotBuiltYet();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [updateCadence, setUpdateCadence] = useState(
+    DEFAULT_UPDATE_CADENCE_STATE,
+  );
   // The steward and the process are the same for every picked proposal. The
   // read takes them all, for the followers and the submitting organizations.
   const [prefill] = trpc.projects.getProposalPrefill.useSuspenseQuery({
@@ -240,6 +247,7 @@ function SetupContent({
       const { items } = await utils.client.projects.createFromProposals.mutate({
         processInstanceId: instanceId,
         stewardProfileIds: sharedStewardProfileIds,
+        updateCadence: getUpdateCadenceInput(updateCadence),
         projects: isCombined
           ? [
               {
@@ -533,9 +541,17 @@ function SetupContent({
           id="proposal-projects-updates"
           title={tWizard('updatesGroupTitle')}
         >
-          <ProjectUpdateCadenceField
-            cadenceMonths={DEFAULT_CADENCE_MONTHS}
-            onChangeRequest={() => showNotBuiltYet('wizard_cadence')}
+          <UpdateCadenceField
+            value={updateCadence}
+            onChange={setUpdateCadence}
+            today={new Date().toISOString().slice(0, 10)}
+            idPrefix="proposal-projects"
+            onOpen={() =>
+              trackUpdateCadencePickerOpened({
+                surface: isCombined ? 'combine' : 'bulk_create',
+                processInstanceId: instanceId,
+              })
+            }
             disabled={isSubmitting}
           />
         </SetupGroup>

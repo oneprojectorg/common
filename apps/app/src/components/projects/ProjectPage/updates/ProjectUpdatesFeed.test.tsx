@@ -353,6 +353,7 @@ describe('the project updates feed', () => {
           name: 'Park Grants',
           slug: 'park-grants',
           isRunByOrganization: true,
+          organizationName: 'Garden Club',
         },
         proposals: [
           {

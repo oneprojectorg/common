@@ -59,6 +59,7 @@ import {
   LuList,
   LuMap,
   LuPencil,
+  LuTriangleAlert,
 } from 'react-icons/lu';
 
 import { Link, useRouter, useTranslations } from '@/lib/i18n';
@@ -92,6 +93,7 @@ interface ProcessProjectsPanelProps {
 
 /** The orders the tab offers, first the default. */
 const PROCESS_PROJECTS_ORDERS = [
+  'nextUpdateDue',
   'lastUpdated',
   'status',
   'name',
@@ -100,6 +102,7 @@ const PROCESS_PROJECTS_ORDERS = [
 type ProcessProjectsOrder = (typeof PROCESS_PROJECTS_ORDERS)[number];
 
 const SORT_LABEL_KEYS = {
+  nextUpdateDue: 'sortNextUpdateOption',
   lastUpdated: 'sortLastUpdatedOption',
   status: 'sortStatusOption',
   name: 'sortNameOption',
@@ -119,6 +122,7 @@ type ProcessProjectsFilters = {
 type ProjectStatusCount = {
   projectCount: number;
   onHoldProjectCount: number;
+  overdueProjectCount: number;
 };
 
 const ARCHIVED_STATUS: ProjectStatus = {
@@ -416,6 +420,10 @@ const ProcessProjectsRollup = ({
     0,
   );
   const droppedCount = countsByStatus.get(DROPPED_STATUS.id)?.projectCount ?? 0;
+  const overdueCount = [...countsByStatus.values()].reduce(
+    (total, { overdueProjectCount }) => total + overdueProjectCount,
+    0,
+  );
 
   return (
     <div
@@ -473,6 +481,19 @@ const ProcessProjectsRollup = ({
             ),
           })}
         </StatusDot>
+      ) : null}
+      {overdueCount > 0 ? (
+        <span className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground">
+          <LuTriangleAlert aria-hidden className="size-4 text-destructive" />
+          <span>
+            {t.rich('overdueCount', {
+              count: overdueCount,
+              strong: (chunks) => (
+                <span className="font-strong text-foreground">{chunks}</span>
+              ),
+            })}
+          </span>
+        </span>
       ) : null}
       {isAdmin ? (
         <>
@@ -765,7 +786,7 @@ const ProcessProjectRow = ({
         )}
       </TableCell>
       <TableCell className="last:pe-0 max-sm:whitespace-normal">
-        <ProcessProjectNextUpdate status={project.status} />
+        <ProcessProjectNextUpdate project={project} />
       </TableCell>
       {isAdmin ? (
         <TableCell className="pe-0 text-end">
@@ -798,29 +819,42 @@ const ProcessProjectRowDetail = ({ project }: { project: ListedProject }) => {
 };
 
 /**
- * When the next update is due. Update cadence is not built yet, so a project
- * that still owes updates has no set cadence.
+ * When the next update is due, or that it is overdue. A project that owes
+ * none says why: done, dropped, archived, or no set cadence.
  */
-const ProcessProjectNextUpdate = ({ status }: { status: ProjectStatus }) => {
+const ProcessProjectNextUpdate = ({ project }: { project: ListedProject }) => {
+  const t = useTranslations('projects.processTab');
   const tPage = useTranslations('projects.page');
   const tCommon = useTranslations();
   const getStatusLabel = useProjectStatusLabel();
-  const owesUpdates =
-    status.kind === 'not_started' || status.kind === 'in_progress';
+  const { formatDay } = useProjectDates();
+  const { status, nextUpdateDueOn } = project;
 
-  if (owesUpdates) {
+  if (nextUpdateDueOn && project.isUpdateOverdue) {
     return (
-      <span className="text-muted-foreground">{tPage('noSetCadence')}</span>
+      <span className="inline-flex items-center gap-1.5 text-destructive">
+        <LuTriangleAlert aria-hidden className="size-4 shrink-0" />
+        <span>
+          {t('nextUpdateOverdue', { date: formatDay(nextUpdateDueOn) })}
+        </span>
+      </span>
     );
+  }
+
+  if (nextUpdateDueOn) {
+    return formatDay(nextUpdateDueOn);
+  }
+
+  let reason = tPage('noSetCadence');
+  if (status.kind === 'complete') {
+    reason = tCommon('Done');
+  } else if (status.kind === 'dropped' || status.kind === 'archived') {
+    reason = getStatusLabel(status);
   }
 
   return (
     <span className="text-muted-foreground">
-      {status.kind === 'complete' ? (
-        tCommon('Done')
-      ) : (
-        <bdi>{getStatusLabel(status)}</bdi>
-      )}
+      <bdi>{reason}</bdi>
     </span>
   );
 };

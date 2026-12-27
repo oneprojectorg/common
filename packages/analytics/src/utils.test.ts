@@ -8,6 +8,7 @@ import {
   trackProjectFollowed,
   trackProjectUnfollowed,
   trackProjectUpdatePosted,
+  trackProjectUpdateCadenceSet,
   trackProjectUpdated,
   trackRelationshipAdded,
   trackUserPost,
@@ -214,6 +215,7 @@ describe('project events', () => {
       hasWebsite: false,
       stewardProfileIds: ['steward-1', 'steward-2'],
       proposalCount: 2,
+      updateCadence: { kind: 'interval', months: 3 },
     });
 
     expect(lastEvent()).toEqual({
@@ -225,8 +227,33 @@ describe('project events', () => {
         process_instance_id: 'instance-1',
         has_location: true,
         has_website: false,
+        update_cadence_kind: 'interval',
+        update_cadence_months: 3,
+        update_cadence_date_count: undefined,
         steward_profile_ids: ['steward-1', 'steward-2'],
         proposal_count: 2,
+      },
+    });
+  });
+
+  it('reports a set update cadence with its kind and how many dates it has', async () => {
+    await trackProjectUpdateCadenceSet({
+      userId: 'user-1',
+      projectId: 'project-1',
+      profileId: 'profile-1',
+      hasLocation: false,
+      hasWebsite: false,
+      updateCadence: { kind: 'dates', dateCount: 2 },
+      hasUpdateDue: true,
+    });
+
+    expect(lastEvent()).toMatchObject({
+      event: 'project_update_cadence_set',
+      properties: {
+        project_id: 'project-1',
+        update_cadence_kind: 'dates',
+        update_cadence_date_count: 2,
+        has_update_due: true,
       },
     });
   });

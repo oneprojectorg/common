@@ -49,7 +49,12 @@ const viewerProject = (
   answerableStewardProfileIds: string[],
 ): ProjectWithAccess => ({
   ...editableProject,
-  access: { update: false, delete: false, admin: false },
+  access: {
+    update: false,
+    delete: false,
+    admin: false,
+    setUpdateCadence: false,
+  },
   stewards: [
     ...editableProject.stewards,
     pendingSteward('Tool Library'),

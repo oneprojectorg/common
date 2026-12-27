@@ -292,12 +292,16 @@ const projectFilterCondition = ({
 /** How each order sorts, and the SQL type of its cursor value. */
 const PROJECT_ORDERS: Record<
   ProjectListOrder,
-  { direction: 'asc' | 'desc'; type: 'timestamptz' | 'int' | 'text' }
+  {
+    direction: 'asc' | 'desc';
+    type: 'timestamptz' | 'int' | 'text' | 'date';
+  }
 > = {
   created: { direction: 'desc', type: 'timestamptz' },
   lastUpdated: { direction: 'desc', type: 'timestamptz' },
   status: { direction: 'asc', type: 'int' },
   name: { direction: 'asc', type: 'text' },
+  nextUpdateDue: { direction: 'asc', type: 'date' },
 };
 
 /** The value the list orders by, in SQL. The id breaks a tie. */
@@ -320,6 +324,9 @@ const projectOrderValue = ({
       return sql`lower((select ${profiles.name} from ${profiles} where ${profiles.id} = ${project.profileId}))`;
     case 'created':
       return project.createdAt;
+    case 'nextUpdateDue':
+      // A project that owes no update sorts after every date.
+      return sql`coalesce(${project.nextUpdateDueOn}, 'infinity'::date)`;
   }
 };
 
@@ -407,7 +414,9 @@ const isFollowedBy = ({
  * hidden from the feed, and the reason of an archive shows as the archive
  * line, not as an update.
  */
-const projectLastUpdatedAt = (profileId: AnyColumn): SQL<string | null> =>
+export const projectLastUpdatedAt = (
+  profileId: AnyColumn,
+): SQL<string | null> =>
   sql<string | null>`(${db
     .select({ createdAt: posts.createdAt })
     .from(postsToProfiles)

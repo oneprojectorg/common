@@ -377,6 +377,7 @@ describe('useProposalProjectActions', () => {
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
         stewardProfileIds: ['office'],
+        updateCadence: { kind: 'interval', months: 3 },
         projects: [{ proposalIds: ['open'] }, { proposalIds: ['other'] }],
       }),
     );
@@ -460,6 +461,7 @@ describe('useProposalProjectActions', () => {
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
         stewardProfileIds: ['office'],
+        updateCadence: { kind: 'interval', months: 3 },
         projects: [
           {
             proposalIds: ['open', 'other'],
@@ -523,6 +525,7 @@ describe('useProposalProjectActions', () => {
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
         stewardProfileIds: ['office'],
+        updateCadence: { kind: 'interval', months: 3 },
         projects: [
           {
             proposalIds: ['open', 'other'],
@@ -626,6 +629,7 @@ describe('useProposalProjectActions', () => {
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
         stewardProfileIds: ['office'],
+        updateCadence: { kind: 'interval', months: 3 },
         projects: [
           { proposalIds: ['open'], stewardProfileIds: ['food-bank'] },
           { proposalIds: ['other'] },
@@ -672,6 +676,7 @@ describe('useProposalProjectActions', () => {
       expect(createFromProposals).toHaveBeenCalledWith({
         processInstanceId: INSTANCE_ID,
         stewardProfileIds: ['office'],
+        updateCadence: { kind: 'interval', months: 3 },
         projects: [{ proposalIds: ['open'] }, { proposalIds: ['other'] }],
       }),
     );

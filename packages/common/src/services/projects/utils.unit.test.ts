@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { getFirstSentence, resolveProjectStatusHistory } from './utils';
+import {
+  getFirstSentence,
+  resolveProjectStatusHistory,
+  toStoredUpdateCadence,
+} from './utils';
 
 describe('getFirstSentence', () => {
   it('keeps the text up to the first sentence end', () => {
@@ -124,5 +128,24 @@ describe('resolveProjectStatusHistory', () => {
       phaseReachedDates: {},
       statusReason: null,
     });
+  });
+});
+
+describe('toStoredUpdateCadence', () => {
+  it('keeps each date once, in order', () => {
+    expect(
+      toStoredUpdateCadence({
+        kind: 'dates',
+        dates: ['2027-03-31', '2027-01-15', '2027-03-31'],
+      }),
+    ).toEqual({ kind: 'dates', dates: ['2027-01-15', '2027-03-31'] });
+  });
+
+  it('keeps an interval and no set cadence as they are', () => {
+    expect(toStoredUpdateCadence({ kind: 'interval', months: 3 })).toEqual({
+      kind: 'interval',
+      months: 3,
+    });
+    expect(toStoredUpdateCadence(null)).toBeNull();
   });
 });

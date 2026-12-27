@@ -14,6 +14,7 @@ import {
   resolveProjectStewardAuthor,
   resolveProjectUpdateAuthor,
 } from '../projects/projectAuth';
+import { advanceProjectUpdateDue } from '../projects/projectUpdateDue';
 import { assertPostWriteAccess } from './access';
 import { resolvePostRoots } from './resolvePostRoots';
 
@@ -184,6 +185,10 @@ export const createPost = async (input: CreatePostServiceInput) => {
     }
 
     if (postKind === 'projectUpdate' && targetProfileId) {
+      await advanceProjectUpdateDue({
+        tx,
+        projectProfileId: targetProfileId,
+      });
       await writeOutboxEvent({
         eventName: Events.projectUpdatePosted.name,
         payload: {

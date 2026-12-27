@@ -546,6 +546,60 @@ describe('projects.list', () => {
     expect(lastUpdatedById.get(oldest.id)).toBeNull();
   });
 
+  it('orders by the next update due across pages, overdue first and the projects that owe none last, and flags the overdue one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const steward = await testData.createStewardOrganization();
+    const createProject = async (nextUpdateDueOn: string | null) => {
+      const { project } = await testData.createProject({ steward });
+      await db
+        .update(projects)
+        .set({ nextUpdateDueOn })
+        .where(eq(projects.id, project.id));
+      return project;
+    };
+    // Made out of order, so the list must sort them.
+    const owesNone = await createProject(null);
+    const dueLater = await createProject('2999-06-01');
+    const overdue = await createProject('2001-01-01');
+    const dueSoon = await createProject('2999-01-01');
+    const caller = await createAuthenticatedCaller(steward.admin.email ?? '');
+
+    const firstPage = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+      orderBy: 'nextUpdateDue',
+      limit: 2,
+    });
+    const secondPage = await caller.projects.list({
+      stewardProfileId: steward.profileId,
+      orderBy: 'nextUpdateDue',
+      limit: 2,
+      cursor: firstPage.next,
+    });
+
+    expect(
+      [...firstPage.items, ...secondPage.items].map(
+        ({ id, nextUpdateDueOn, isUpdateOverdue }) => ({
+          id,
+          nextUpdateDueOn,
+          isUpdateOverdue,
+        }),
+      ),
+    ).toEqual([
+      { id: overdue.id, nextUpdateDueOn: '2001-01-01', isUpdateOverdue: true },
+      { id: dueSoon.id, nextUpdateDueOn: '2999-01-01', isUpdateOverdue: false },
+      {
+        id: dueLater.id,
+        nextUpdateDueOn: '2999-06-01',
+        isUpdateOverdue: false,
+      },
+      { id: owesNone.id, nextUpdateDueOn: null, isUpdateOverdue: false },
+    ]);
+    expect(secondPage.next).toBeNull();
+  });
+
   it('refuses a cursor made for the other order', async ({
     task,
     onTestFinished,

@@ -796,17 +796,57 @@ const getProjectEventProperties = ({
 export async function trackProjectCreated({
   stewardProfileIds,
   proposalCount,
+  updateCadence,
   ...params
 }: ProjectEventParams & {
   /** The profiles of the organizations that steward the new project. */
   stewardProfileIds: string[];
   /** How many proposals the project was made from. 0 from scratch. */
   proposalCount: number;
+  updateCadence: ProjectUpdateCadenceEventParams;
 }): Promise<void> {
   await trackEventWithContext(params.userId, 'project_created', {
     ...getProjectEventProperties(params),
+    ...getUpdateCadenceEventProperties(updateCadence),
     steward_profile_ids: stewardProfileIds,
     proposal_count: proposalCount,
+  });
+}
+
+type ProjectUpdateCadenceEventParams = {
+  kind: 'interval' | 'dates' | 'none';
+  /** The interval in months. Omit unless `kind` is `interval`. */
+  months?: number;
+  /** How many dates the stewards set. Omit unless `kind` is `dates`. */
+  dateCount?: number;
+};
+
+const getUpdateCadenceEventProperties = ({
+  kind,
+  months,
+  dateCount,
+}: ProjectUpdateCadenceEventParams) => ({
+  update_cadence_kind: kind,
+  update_cadence_months: months,
+  update_cadence_date_count: dateCount,
+});
+
+/**
+ * Track when a user sets how often the stewards of a project post an update
+ */
+export async function trackProjectUpdateCadenceSet({
+  updateCadence,
+  hasUpdateDue,
+  ...params
+}: ProjectEventParams & {
+  updateCadence: ProjectUpdateCadenceEventParams;
+  /** Whether the project owes an update after the change. */
+  hasUpdateDue: boolean;
+}): Promise<void> {
+  await trackEventWithContext(params.userId, 'project_update_cadence_set', {
+    ...getProjectEventProperties(params),
+    ...getUpdateCadenceEventProperties(updateCadence),
+    has_update_due: hasUpdateDue,
   });
 }
 

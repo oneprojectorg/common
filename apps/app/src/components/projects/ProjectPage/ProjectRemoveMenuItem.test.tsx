@@ -108,7 +108,12 @@ describe('ProjectRemoveMenuItem', () => {
     renderItem({
       ...editableProject,
       status: statusFixture('archived'),
-      access: { update: true, delete: false, admin: false },
+      access: {
+        update: true,
+        delete: false,
+        admin: false,
+        setUpdateCadence: false,
+      },
     });
 
     expect(screen.queryByRole('menuitem')).toBeNull();

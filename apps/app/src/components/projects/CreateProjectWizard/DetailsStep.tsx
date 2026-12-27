@@ -20,6 +20,8 @@ import { useTranslations } from '@/lib/i18n';
 
 import { StepHeading } from '@/components/decisions/CreateProcessWizard/StepHeading';
 
+import { UpdateCadenceField } from '../UpdateCadence/UpdateCadenceField';
+import { trackUpdateCadencePickerOpened } from '../UpdateCadence/updateCadenceAnalytics';
 import type { NotBuiltYetAction } from '../notBuiltYet';
 import { ProjectCoverField } from './ProjectCoverField';
 import { ProjectDetailsReview } from './ProjectDetailsReview';
@@ -28,7 +30,6 @@ import {
   type ProjectSteward,
   ProjectStewardsField,
 } from './ProjectStewardsField';
-import { ProjectUpdateCadenceField } from './ProjectUpdateCadenceField';
 import { ProjectVisibilityField } from './ProjectVisibilityField';
 import type { DetailsErrors, ProjectDetails, ProjectSource } from './flow';
 import {
@@ -43,7 +44,6 @@ const WEBSITE_HINT_ID = 'project-website-hint';
 const WEBSITE_ERROR_ID = 'project-website-error';
 const LOCATION_HINT_ID = 'project-location-hint';
 const LOCATION_GROUP_ID = 'project-group-location';
-const DEFAULT_CADENCE_MONTHS = 3;
 
 export function DetailsStep({
   details,
@@ -250,9 +250,14 @@ export function DetailsStep({
       </DetailsGroup>
 
       <DetailsGroup id="project-group-updates" title={t('updatesGroupTitle')}>
-        <ProjectUpdateCadenceField
-          cadenceMonths={DEFAULT_CADENCE_MONTHS}
-          onChangeRequest={() => onNotBuilt('wizard_cadence')}
+        <UpdateCadenceField
+          value={details.updateCadence}
+          onChange={(updateCadence) => onEdit({ updateCadence })}
+          today={new Date().toISOString().slice(0, 10)}
+          idPrefix="project"
+          onOpen={() =>
+            trackUpdateCadencePickerOpened({ surface: 'create_project' })
+          }
           disabled={disabled}
         />
       </DetailsGroup>

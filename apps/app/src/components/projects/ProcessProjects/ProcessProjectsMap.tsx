@@ -22,6 +22,7 @@ import {
 import { ProjectLastUpdated } from '../ProjectsList/ProjectLastUpdated';
 import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
 import { ProjectStewardsLine } from '../ProjectsList/ProjectStewardsLine';
+import { ProjectUpdateDueText } from '../UpdateCadence/ProjectUpdateDueText';
 import { ProcessProjectSheet } from './ProcessProjectSheet';
 import type { ProjectMapPin } from './ProjectsMapCanvas';
 import { ProjectsMapCanvas } from './dynamicProjectsMap';
@@ -233,7 +234,11 @@ const ProcessProjectMapCard = ({
         <div className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
           <ProjectStatusLabel status={project.status} onHold={project.onHold} />
           <span aria-hidden>·</span>
-          <ProjectLastUpdated lastUpdatedAt={project.lastUpdatedAt} />
+          {project.nextUpdateDueOn ? (
+            <ProjectUpdateDueText project={project} />
+          ) : (
+            <ProjectLastUpdated lastUpdatedAt={project.lastUpdatedAt} />
+          )}
         </div>
       </ItemContent>
     </Item>

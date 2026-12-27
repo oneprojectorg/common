@@ -23,6 +23,7 @@ import {
   getLatestProjectPhase,
   getLatestProjectStatuses,
 } from './projectStatus';
+import { writeUpdateDueAfterStatusChange } from './projectUpdateDue';
 import {
   ARCHIVED_PROJECT_STATUS,
   DROPPED_PROJECT_STATUS,
@@ -33,6 +34,7 @@ import {
   type RestoreProjectInput,
   type SetProjectStatusInput,
 } from './schemas';
+import { isProjectOwingUpdates } from './utils';
 
 type ProjectStatusChange = {
   id: string;
@@ -277,15 +279,25 @@ const recordProjectStatus = async ({
     }
 
     const isPhase = !RESERVED_PROJECT_STATUSES.includes(status);
+    const state = resolveProjectState({
+      phases,
+      statusId: status,
+      phaseId: isPhase ? status : phaseId,
+    });
+
+    await writeUpdateDueAfterStatusChange({
+      tx,
+      projectId,
+      wasOwingUpdates: isProjectOwingUpdates(
+        resolveProjectState({ phases, statusId: current, phaseId }).status.kind,
+      ),
+      isOwingUpdates: isProjectOwingUpdates(state.status.kind),
+    });
 
     return {
       id: projectId,
       profileId,
-      ...resolveProjectState({
-        phases,
-        statusId: status,
-        phaseId: isPhase ? status : phaseId,
-      }),
+      ...state,
       statusUpdatedAt: row.createdAt,
       statusId: status,
       previousStatusId: current,

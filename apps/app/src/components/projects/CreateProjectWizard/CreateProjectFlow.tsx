@@ -314,6 +314,7 @@ function CreateProjectFromProposalFlowSuspense({
       createProject={async ({
         stewardProfileIds,
         askedStewardProfileIds,
+        updateCadence,
         ...input
       }) => {
         // The server accepts an organization the person may create in and
@@ -324,6 +325,7 @@ function CreateProjectFromProposalFlowSuspense({
             stewardProfileIds: [
               ...new Set([...stewardProfileIds, ...askedStewardProfileIds]),
             ],
+            updateCadence,
             projects: [{ ...input, proposalIds: [proposalId] }],
           });
         const [project] = items;

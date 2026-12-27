@@ -8,6 +8,7 @@ import {
   projectStatusSchema,
   total,
 } from '@op/common/client';
+import { cadenceSchema } from '@op/types/cadence';
 import { z } from 'zod';
 
 import { baseProfileEncoder } from './baseProfile';
@@ -51,6 +52,12 @@ export const projectEncoder = z.object({
   onHold: z.boolean(),
   /** When the status or the hold was set. Null while the project has the default status. */
   statusUpdatedAt: z.string().nullable(),
+  /** How often the stewards post an update. Null for no set cadence. */
+  updateCadence: cadenceSchema.nullable(),
+  /** The earliest update still owed, a UTC day. Null when the project owes none. */
+  nextUpdateDueOn: z.iso.date().nullable(),
+  /** Whether `nextUpdateDueOn` is before today, in UTC. */
+  isUpdateOverdue: z.boolean(),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 });
@@ -92,6 +99,8 @@ export const projectStatusCountsEncoder = list(
     projectCount: z.number().int(),
     /** How many of those projects are on hold in that phase. */
     onHoldProjectCount: z.number().int(),
+    /** How many of those projects are late with an update. */
+    overdueProjectCount: z.number().int(),
   }),
 );
 
@@ -106,6 +115,8 @@ const projectAccessEncoder = z.object({
   update: z.boolean(),
   delete: z.boolean(),
   admin: z.boolean(),
+  /** Whether the caller may set how often the stewards post an update. */
+  setUpdateCadence: z.boolean(),
 });
 
 /** The profile that made a status change. */
@@ -133,6 +144,8 @@ const projectProcessEncoder = z.object({
   slug: z.string().nullable(),
   /** False when a person runs the process. */
   isRunByOrganization: z.boolean(),
+  /** The name of the organization that runs the process. Null when a person runs it. */
+  organizationName: z.string().nullable(),
 });
 
 /** A proposal a project was made from. */
@@ -182,6 +195,8 @@ export const projectWithAccessEncoder = projectEncoder.extend({
   categories: z.array(z.string()),
   /** The top-level updates the caller can see in the project's timeline. */
   updateCount: z.number().int().nonnegative(),
+  /** When the newest update was posted. Null when the project has none. */
+  lastUpdatedAt: z.string().nullable(),
   /** The stewards linked when the project was created, else the profile that created it. Empty when neither is known. */
   creators: z.array(projectStatusActorEncoder),
 });

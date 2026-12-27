@@ -93,6 +93,7 @@ describe.concurrent('projects.acceptStewardships', () => {
       update: false,
       delete: false,
       admin: false,
+      setUpdateCadence: false,
     });
     expect(
       await caller.projects.list({ stewardProfileId: pending.profileId }),

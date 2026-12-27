@@ -9,7 +9,7 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 /**
  * Project dates for display: `formatDate` gives "Mar 4", with the year only
  * when it is not the current year; `formatRelativeDate` also gives "Today" or
- * "Yesterday".
+ * "Yesterday"; `formatDay` formats a `YYYY-MM-DD` day, such as a due date.
  */
 export const useProjectDates = () => {
   const format = useFormatter();
@@ -25,7 +25,36 @@ export const useProjectDates = () => {
         format,
         labels: { today: t('today'), yesterday: t('yesterday') },
       }),
+    formatDay: (day: string) => formatProjectDay({ day, now, format }),
   };
+};
+
+/**
+ * A `YYYY-MM-DD` day as "Mar 4", with the year only when it is not the
+ * current year. A day has no time, so it is read and shown in UTC.
+ */
+export const formatProjectDay = ({
+  day,
+  now,
+  format,
+}: {
+  day: string;
+  now: Date;
+  format: ProjectDateFormat;
+}): string => {
+  const value = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(value.getTime())) {
+    return day;
+  }
+
+  const isCurrentYear = value.getUTCFullYear() === now.getUTCFullYear();
+
+  return format.dateTime(value, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+    ...(isCurrentYear ? {} : { year: 'numeric' }),
+  });
 };
 
 export const formatProjectDate = ({

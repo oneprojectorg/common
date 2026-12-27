@@ -138,7 +138,7 @@ export class TestProjectsDataManager {
     project,
     steward,
   }: {
-    project: Project;
+    project: Pick<Project, 'profileId'>;
     steward?: StewardOrganization;
   }): Promise<StewardOrganization> {
     const projectSteward = steward ?? (await this.createStewardOrganization());

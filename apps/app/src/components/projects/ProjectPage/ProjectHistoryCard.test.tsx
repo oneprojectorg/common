@@ -76,6 +76,7 @@ const origin: ProjectOrigin = {
     name: 'Community Budget',
     slug: 'community-budget',
     isRunByOrganization: true,
+    organizationName: 'City',
   },
   proposals: [],
 };

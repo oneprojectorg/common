@@ -20,5 +20,8 @@ export { getProjectAccessRoles } from './projectAuth';
 export type { Project } from './projectRead';
 export { removeProjectStewards } from './removeProjectStewards';
 export { restoreProject, setProjectStatus } from './setProjectStatus';
+export { setProjectUpdateCadence } from './setProjectUpdateCadence';
 export { updateProject } from './updateProject';
 export { updateProjectPhases } from './updateProjectPhases';
+export { queueProjectUpdateDueReminders } from './queueProjectUpdateDueReminders';
+export { getUtcDay } from './utils';

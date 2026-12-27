@@ -15,7 +15,9 @@ import { NotFoundError } from '../../utils';
 import { type AccessUser, getCurrentProfileId } from '../access';
 import { postModerationFilter } from '../posts/listPosts';
 import { getProjectPhases } from './getProjectPhases';
+import { projectLastUpdatedAt } from './listProjects';
 import {
+  canSetProjectUpdateCadence,
   getActingForStewardProfileIds,
   getProjectAccessRoles,
   getUpdateAuthorProfileIds,
@@ -63,6 +65,8 @@ type ProjectProcess = {
   slug: string | null;
   /** False when a person runs the process. */
   isRunByOrganization: boolean;
+  /** The name of the organization that runs the process. Null when a person runs it. */
+  organizationName: string | null;
 };
 
 /** What the caller may do on the project. For the UI only, not a gate. */
@@ -70,6 +74,7 @@ type ProjectAccess = {
   update: boolean;
   delete: boolean;
   admin: boolean;
+  setUpdateCadence: boolean;
 };
 
 /**
@@ -106,6 +111,8 @@ export const getProject = async ({
     categories: string[];
     /** The top-level updates the caller can see in the project's timeline. */
     updateCount: number;
+    /** When the newest update was posted. Null when the project has none. */
+    lastUpdatedAt: string | null;
     /** The stewards linked when the project was created, else the profile that created it. Empty when neither is known. */
     creators: ProjectCreator[];
   }
@@ -132,6 +139,8 @@ export const getProject = async ({
     updateAuthorProfileIds,
     process,
     proposalsOfCaller,
+    canSetUpdateCadence,
+    lastUpdatedAt,
   ] = await Promise.all([
     rolesPromise,
     rolesPromise.then((projectRoles) =>
@@ -156,6 +165,10 @@ export const getProject = async ({
       ? getProjectProcess({ processInstanceId: project.processInstanceId })
       : null,
     getProjectProposalsOfCaller({ user, project }),
+    rolesPromise.then((projectRoles) =>
+      canSetProjectUpdateCadence({ user, project, roles: projectRoles }),
+    ),
+    getProjectLastUpdatedAt({ projectId: project.id }),
   ]);
 
   return {
@@ -184,11 +197,13 @@ export const getProject = async ({
     amount: proposalsOfCaller.summary?.amount ?? null,
     categories: proposalsOfCaller.summary?.categories ?? [],
     updateCount,
+    lastUpdatedAt,
     creators,
     access: {
       update: checkPermission({ profile: permission.UPDATE }, roles),
       delete: checkPermission({ profile: permission.DELETE }, roles),
       admin: checkPermission({ profile: permission.ADMIN }, roles),
+      setUpdateCadence: canSetUpdateCadence,
     },
   };
 };
@@ -338,6 +353,23 @@ const getProjectProposalsOfCaller = async ({
   return { list, summary: summaries.get(project.id) };
 };
 
+const getProjectLastUpdatedAt = async ({
+  projectId,
+}: {
+  projectId: string;
+}): Promise<string | null> => {
+  const row = await db.query.projects.findFirst({
+    where: { id: projectId },
+    columns: {},
+    extras: {
+      lastUpdatedAt: (table) =>
+        projectLastUpdatedAt(table.profileId).as('last_updated_at'),
+    },
+  });
+
+  return row?.lastUpdatedAt ?? null;
+};
+
 const getProjectProcess = async ({
   processInstanceId,
 }: {
@@ -363,6 +395,7 @@ const getProjectProcess = async ({
       profileId: instance.stewardProfileId ?? instance.ownerProfileId,
     },
     columns: { id: true },
+    with: { profile: { columns: { name: true } } },
   });
 
   return {
@@ -370,5 +403,6 @@ const getProjectProcess = async ({
     name: instance.name,
     slug: instance.profile?.slug ?? null,
     isRunByOrganization: Boolean(runnerOrganization),
+    organizationName: runnerOrganization?.profile.name ?? null,
   };
 };

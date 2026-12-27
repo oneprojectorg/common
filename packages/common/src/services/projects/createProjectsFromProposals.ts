@@ -93,6 +93,7 @@ export const createProjectsFromProposals = async ({
             : input.location,
         processInstanceId,
         createdByProfileId,
+        updateCadence: data.updateCadence,
       });
 
       await insertStewardAsks({

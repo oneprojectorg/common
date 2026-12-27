@@ -1,5 +1,7 @@
-import type { AnyColumn, DbClient } from '@op/db/client';
+import { type AnyColumn, type DbClient, sql } from '@op/db/client';
 import type { Profile } from '@op/db/schema';
+import { logger } from '@op/logging';
+import { type Cadence, cadenceSchema } from '@op/types/cadence';
 
 import {
   currentProjectStatus,
@@ -52,6 +54,12 @@ export type Project = {
   onHold: boolean;
   /** When the status or the hold was set. Null while the project has the default status. */
   statusUpdatedAt: string | null;
+  /** How often the stewards post an update. Null for no set cadence. */
+  updateCadence: Cadence | null;
+  /** The earliest update still owed, a UTC day. Null when the project owes none. */
+  nextUpdateDueOn: string | null;
+  /** Whether `nextUpdateDueOn` is before today, in UTC. */
+  isUpdateOverdue: boolean;
   createdAt: string | null;
   updatedAt: string | null;
 };
@@ -81,6 +89,8 @@ export const projectReadShape = {
     id: true,
     profileId: true,
     processInstanceId: true,
+    updateCadence: true,
+    nextUpdateDueOn: true,
     createdAt: true,
     updatedAt: true,
   },
@@ -119,8 +129,14 @@ export const projectReadShape = {
       projectIsOnHold(table.profileId).as('on_hold'),
     statusUpdatedAt: (table: { profileId: AnyColumn }) =>
       projectStatusUpdatedAt(table.profileId).as('status_updated_at'),
+    isUpdateOverdue: (table: { nextUpdateDueOn: AnyColumn }) =>
+      isProjectUpdateOverdue(table.nextUpdateDueOn).as('is_update_overdue'),
   },
 } as const;
+
+/** Whether the project's next update was due before today, in UTC, in SQL. */
+export const isProjectUpdateOverdue = (nextUpdateDueOn: AnyColumn) =>
+  sql<boolean>`coalesce(${nextUpdateDueOn} < (now() AT TIME ZONE 'utc')::date, false)`;
 
 type ProjectWhere = { id: string } | { profile: { slug: string } };
 
@@ -166,9 +182,38 @@ export const toProject = (row: ProjectRow): Project => {
     status: parseProjectStatus(row.status),
     onHold: row.onHold,
     statusUpdatedAt: row.statusUpdatedAt,
+    updateCadence: parseUpdateCadence({
+      projectId: row.id,
+      value: row.updateCadence,
+    }),
+    nextUpdateDueOn: row.nextUpdateDueOn,
+    isUpdateOverdue: row.isUpdateOverdue,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+};
+
+const parseUpdateCadence = ({
+  projectId,
+  value,
+}: {
+  projectId: string;
+  value: unknown;
+}): Cadence | null => {
+  if (value == null) {
+    return null;
+  }
+
+  const parsed = cadenceSchema.safeParse(value);
+
+  if (!parsed.success) {
+    logger.warn('A project has an update cadence that does not parse', {
+      projectId,
+    });
+    return null;
+  }
+
+  return parsed.data;
 };
 
 /** Reads every live steward link of a project, accepted first, then pending. */

@@ -1,3 +1,4 @@
+import { cadenceSchema } from '@op/types/cadence';
 import { z } from 'zod';
 
 import { PAGE_LIMIT, paginationInput } from '../../utils/pagination';
@@ -93,6 +94,13 @@ export const ON_HOLD_PROJECT_STATUS = 'on_hold';
  * phase it was dropped in, and a move to a phase takes it back up.
  */
 export const DROPPED_PROJECT_STATUS = 'dropped' satisfies ProjectStatusKind;
+
+/** The status kinds of a project that owes no more updates. */
+export const PROJECT_STATUS_KINDS_WITHOUT_UPDATES: ProjectStatusKind[] = [
+  'complete',
+  'dropped',
+  'archived',
+];
 
 /** Status values that a process cannot use as a phase id. */
 export const RESERVED_PROJECT_STATUSES: string[] = [
@@ -214,6 +222,32 @@ export const projectLocationSchema = locationValueSchema
     { message: 'Must be a geocoded place id', path: ['placeId'] },
   );
 
+/** The intervals, in months, that a project's update cadence can have. */
+export const PROJECT_UPDATE_CADENCE_MONTHS = [1, 3, 6] as const;
+
+export const DEFAULT_PROJECT_UPDATE_CADENCE_MONTHS = 3;
+
+/**
+ * How often the stewards post an update: every few months from the day it is
+ * set, or on dates of their own. Null for no set cadence.
+ */
+export const projectUpdateCadenceInputSchema = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('interval'),
+      months: z.literal(PROJECT_UPDATE_CADENCE_MONTHS),
+    }),
+    z.object({
+      kind: z.literal('dates'),
+      dates: cadenceSchema.options[1].shape.dates,
+    }),
+  ])
+  .nullable();
+
+export type ProjectUpdateCadenceInput = z.infer<
+  typeof projectUpdateCadenceInputSchema
+>;
+
 /** The profiles of steward organizations. */
 const stewardProfileIdsSchema = z
   .array(z.uuid())
@@ -227,6 +261,8 @@ export const createProjectInputSchema = z.object({
   description: projectDescriptionSchema.optional(),
   website: projectWebsiteSchema.optional(),
   location: projectLocationSchema,
+  /** Omit for no set cadence. */
+  updateCadence: projectUpdateCadenceInputSchema.optional(),
 });
 
 export type CreateProjectInput = z.infer<typeof createProjectInputSchema>;
@@ -270,6 +306,8 @@ export const createProjectsFromProposalsInputSchema = z.object({
    * at least one that the caller may create in, here or per project.
    */
   stewardProfileIds: stewardProfileIdsSchema.optional(),
+  /** The update cadence of every project. Omit for no set cadence. */
+  updateCadence: projectUpdateCadenceInputSchema.optional(),
   projects: z
     .array(projectFromProposalsSchema)
     .min(1)
@@ -301,6 +339,15 @@ export const updateProjectInputSchema = z.object({
 
 export type UpdateProjectInput = z.infer<typeof updateProjectInputSchema>;
 
+export const setProjectUpdateCadenceInputSchema = z.object({
+  projectId: z.uuid(),
+  updateCadence: projectUpdateCadenceInputSchema,
+});
+
+export type SetProjectUpdateCadenceInput = z.infer<
+  typeof setProjectUpdateCadenceInputSchema
+>;
+
 export const getProjectInputSchema = z.object({
   slug: z.string().min(1),
 });
@@ -320,13 +367,15 @@ export type ProjectStewardsInput = z.infer<typeof projectStewardsInputSchema>;
 /**
  * Orders of the Projects list: newest first by creation, or by the newest
  * update (creation for a project with none); by phase in the order of the
- * project's process, archived last; or by name, A to Z.
+ * project's process, archived last; by name, A to Z; or by the next update
+ * due, soonest first, with the projects that owe none last.
  */
 export const PROJECT_LIST_ORDERS = [
   'created',
   'lastUpdated',
   'status',
   'name',
+  'nextUpdateDue',
 ] as const;
 
 export type ProjectListOrder = (typeof PROJECT_LIST_ORDERS)[number];

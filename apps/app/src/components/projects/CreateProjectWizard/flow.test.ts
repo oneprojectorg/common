@@ -214,6 +214,7 @@ describe('getCreateProjectValues', () => {
       website: 'https://example.org',
       location: undefined,
       coverFile: undefined,
+      updateCadence: { kind: 'interval', months: 3 },
     });
   });
 });

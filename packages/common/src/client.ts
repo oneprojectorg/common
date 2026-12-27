@@ -486,7 +486,14 @@ export {
   type ProjectStatusKind,
   type ProjectStewardsInput,
   type UpdateProjectInput,
+  DEFAULT_PROJECT_UPDATE_CADENCE_MONTHS,
+  PROJECT_UPDATE_CADENCE_MONTHS,
+  projectUpdateCadenceInputSchema,
+  setProjectUpdateCadenceInputSchema,
+  type ProjectUpdateCadenceInput,
 } from './services/projects/schemas';
+
+export { getNextCadenceDate } from './services/cadence';
 
 // Resource constants (no server dependencies)
 export {

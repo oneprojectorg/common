@@ -20,6 +20,7 @@ import { listUnconvertedProposalsRouter } from './listUnconvertedProposals';
 import { removeProjectStewardsRouter } from './removeStewards';
 import { restoreProjectRouter } from './restore';
 import { setProjectStatusRouter } from './setStatus';
+import { setProjectUpdateCadenceRouter } from './setUpdateCadence';
 import { updateProjectRouter } from './update';
 import { updateProjectPhasesRouter } from './updatePhases';
 
@@ -41,6 +42,7 @@ export const projectsRouter = mergeRouters(
   acceptProjectStewardshipsRouter,
   removeProjectStewardsRouter,
   setProjectStatusRouter,
+  setProjectUpdateCadenceRouter,
   restoreProjectRouter,
   listProjectStatusUpdatesRouter,
   listProjectHistoryRouter,

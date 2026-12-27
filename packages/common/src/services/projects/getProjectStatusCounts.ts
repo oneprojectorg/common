@@ -3,6 +3,7 @@ import { projects } from '@op/db/schema';
 
 import type { AccessUser } from '../access';
 import { resolveProjectFilter } from './listProjects';
+import { isProjectUpdateOverdue } from './projectRead';
 import { currentProjectStatus, projectIsOnHold } from './projectStatus';
 import type { ProjectFilters } from './schemas';
 
@@ -12,6 +13,8 @@ type ProjectStatusCount = {
   projectCount: number;
   /** How many of those projects are on hold in that phase. */
   onHoldProjectCount: number;
+  /** How many of those projects are late with an update. */
+  overdueProjectCount: number;
 };
 
 /**
@@ -31,6 +34,7 @@ export const getProjectStatusCounts = async ({
       status: sql<string>`${currentProjectStatus({ profileId: projects.profileId, processInstanceId: projects.processInstanceId })} ->> 'id'`,
       projectCount: count(),
       onHoldProjectCount: sql<number>`(count(*) filter (where ${projectIsOnHold(projects.profileId)}))::int`,
+      overdueProjectCount: sql<number>`(count(*) filter (where ${isProjectUpdateOverdue(projects.nextUpdateDueOn)}))::int`,
     })
     .from(projects)
     .where(matchesFilters(projects))

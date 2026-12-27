@@ -50,6 +50,9 @@ export const editableProject: ProjectWithAccess = {
   status: statusFixture('not_started'),
   onHold: false,
   statusUpdatedAt: null,
+  updateCadence: null,
+  nextUpdateDueOn: null,
+  isUpdateOverdue: false,
   phases: defaultPhasesFixture,
   phase: statusFixture('not_started'),
   phaseUpdatedAt: null,
@@ -64,6 +67,7 @@ export const editableProject: ProjectWithAccess = {
   amount: null,
   categories: [],
   updateCount: 0,
+  lastUpdatedAt: null,
   creators: [
     {
       id: '00000000-0000-4000-8000-000000000003',
@@ -72,5 +76,5 @@ export const editableProject: ProjectWithAccess = {
       type: 'org',
     },
   ],
-  access: { update: true, delete: true, admin: true },
+  access: { update: true, delete: true, admin: true, setUpdateCadence: true },
 };

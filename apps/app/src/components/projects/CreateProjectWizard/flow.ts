@@ -1,5 +1,14 @@
-import { type LocationData, createProjectInputSchema } from '@op/common/client';
+import {
+  type LocationData,
+  type ProjectUpdateCadenceInput,
+  createProjectInputSchema,
+} from '@op/common/client';
 
+import {
+  DEFAULT_UPDATE_CADENCE_STATE,
+  type UpdateCadenceState,
+  getUpdateCadenceInput,
+} from '../UpdateCadence/updateCadence';
 import type { ProjectSteward } from './ProjectStewardsField';
 
 export interface CreateProjectValues {
@@ -11,6 +20,7 @@ export interface CreateProjectValues {
   website?: string;
   location?: LocationData;
   coverFile?: File;
+  updateCadence: ProjectUpdateCadenceInput;
 }
 
 export type ProjectSource = 'proposal' | 'scratch';
@@ -36,6 +46,7 @@ export interface ProjectDetails {
   website: string;
   location: LocationData | null;
   cover: ProjectCover | null;
+  updateCadence: UpdateCadenceState;
 }
 
 export interface WizardState {
@@ -111,6 +122,7 @@ export function getInitialState({
       website: '',
       location: null,
       cover: null,
+      updateCadence: DEFAULT_UPDATE_CADENCE_STATE,
       ...prefill,
     },
   };
@@ -209,5 +221,6 @@ export function getCreateProjectValues(
     website: website || undefined,
     location: details.location ?? undefined,
     coverFile: details.cover?.file,
+    updateCadence: getUpdateCadenceInput(details.updateCadence),
   };
 }

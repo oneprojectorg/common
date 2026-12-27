@@ -313,6 +313,15 @@ export const Events = {
       actorAuthUserId: z.string().uuid(),
     }),
   },
+  // A project's update is due today; the stewards get one reminder for each due date.
+  projectUpdateDue: {
+    name: 'project/update-due' as const,
+    schema: z.object({
+      projectId: z.string().uuid(),
+      /** The UTC day the update is due, `YYYY-MM-DD`. */
+      dueOn: z.string(),
+    }),
+  },
   // The email for one archive, after its in-app notifications exist.
   projectArchiveNotified: {
     name: 'projectArchive/notified' as const,

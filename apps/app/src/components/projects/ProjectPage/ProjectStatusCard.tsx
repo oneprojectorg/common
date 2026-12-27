@@ -6,19 +6,15 @@ import type {
 } from '@op/common/client';
 import { StatusDot, getStatusDotColorClasses } from '@op/sense/StatusDot';
 import { cn } from '@op/sense/lib/utils';
-import { LuCheck, LuClock } from 'react-icons/lu';
+import type { ReactNode } from 'react';
+import { LuCheck } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ProjectStatusText } from '../ProjectStatusText';
-import { useNotBuiltYet } from '../notBuiltYet';
 import { useProjectDates } from '../projectDates';
 import { getProjectStatusDot, useProjectStatusLabel } from '../projectStatus';
-import {
-  ProjectSideAction,
-  ProjectSideCard,
-  ProjectSideSection,
-} from './ProjectSideSection';
+import { ProjectSideCard, ProjectSideSection } from './ProjectSideSection';
 
 type ProjectPhaseState = 'done' | 'current' | 'hold' | 'stopped' | 'ahead';
 
@@ -42,7 +38,7 @@ interface ProjectTrackPhase {
  * first sentence of the update that set it, and the track of phases. A
  * dropped or archived project shows Dropped or Archived, its reason, and a
  * track that stops on the phase it was in. A project on hold shows its phase
- * on hold, from the date of the hold. Cadence is not built yet.
+ * on hold, from the date of the hold.
  */
 export const ProjectStatusCard = ({
   phases: projectPhases,
@@ -55,8 +51,8 @@ export const ProjectStatusCard = ({
   archive,
   statusReason,
   createdAt,
-  nextUpdate,
-  canSetCadence,
+  action,
+  children,
 }: {
   /** The phases the project moves through, in order. */
   phases: ProjectPhaseStatus[];
@@ -78,13 +74,13 @@ export const ProjectStatusCard = ({
   statusReason: string | null;
   /** When the project was created. Omit when it is not known. */
   createdAt?: string;
-  /** The next-update line, for example "No set cadence". Omit for none. */
-  nextUpdate?: string;
-  canSetCadence: boolean;
+  /** Shown at the end of the title row. Omit for none. */
+  action?: ReactNode;
+  /** Shown under the track, for example when the next update is due. */
+  children?: ReactNode;
 }) => {
   const t = useTranslations('projects.page');
   const { formatRelativeDate } = useProjectDates();
-  const showNotBuiltYet = useNotBuiltYet();
   const status: ProjectStatus = archive
     ? { id: 'archived', label: null, kind: 'archived', color: null }
     : projectStatus;
@@ -111,18 +107,7 @@ export const ProjectStatusCard = ({
   });
 
   return (
-    <ProjectSideSection
-      title={t('statusHeading')}
-      action={
-        canSetCadence ? (
-          <ProjectSideAction
-            icon={<LuClock aria-hidden />}
-            label={t('setCadenceAction')}
-            onClick={() => showNotBuiltYet('page_set_cadence')}
-          />
-        ) : null
-      }
-    >
+    <ProjectSideSection title={t('statusHeading')} action={action}>
       <ProjectSideCard>
         <div className="flex flex-col gap-2">
           <div
@@ -165,12 +150,7 @@ export const ProjectStatusCard = ({
               />
             ))}
           </ol>
-          {nextUpdate ? (
-            <p className="flex items-center gap-2 text-base text-muted-foreground">
-              <LuClock aria-hidden className="size-4" />
-              {nextUpdate}
-            </p>
-          ) : null}
+          {children}
         </div>
       </ProjectSideCard>
     </ProjectSideSection>

@@ -20,7 +20,7 @@ import { ProjectHeroSection } from './ProjectHeroSection';
 import { type ProjectOrigin, ProjectHistoryCard } from './ProjectHistoryCard';
 import { ProjectLocationSection } from './ProjectLocationSection';
 import { ProjectPageSkeleton } from './ProjectPageSkeleton';
-import { ProjectStatusCard } from './ProjectStatusCard';
+import { ProjectStatusSection } from './ProjectStatusSection';
 import { ProjectStewardsSection } from './ProjectStewardsSection';
 import { ProjectStewardshipAsks } from './ProjectStewardshipAsks';
 import { ProjectUpdates } from './ProjectUpdates';
@@ -133,6 +133,7 @@ const ProjectPageSuspense = ({
           <TabsContent value={'overview' satisfies ProjectTab}>
             <ProjectOverview
               project={project}
+              statusEditProps={getEditProps('status')}
               locationEditProps={getEditProps('location')}
               aboutEditProps={getEditProps('about')}
               stewardsEditProps={getEditProps('stewards')}
@@ -149,18 +150,18 @@ const ProjectPageSuspense = ({
 
 const ProjectOverview = ({
   project,
+  statusEditProps,
   locationEditProps,
   aboutEditProps,
   stewardsEditProps,
 }: {
   project: ProjectWithAccess;
+  statusEditProps: ProjectEditProps;
   locationEditProps: ProjectEditProps;
   aboutEditProps: ProjectEditProps;
   stewardsEditProps: ProjectEditProps;
 }) => {
-  const t = useTranslations('projects.page');
   const updatesHeadingId = useId();
-  const canUpdate = project.access.update;
   const createdAt = project.createdAt ?? undefined;
   const origin: ProjectOrigin | undefined =
     project.process && project.proposals.length > 0
@@ -194,20 +195,7 @@ const ProjectOverview = ({
       </section>
 
       <aside className="flex flex-col gap-10 lg:w-80 lg:shrink-0 xl:w-104">
-        <ProjectStatusCard
-          phases={project.phases}
-          status={project.status}
-          phase={project.phase}
-          phaseUpdatedAt={project.phaseUpdatedAt}
-          phaseReachedDates={project.phaseReachedDates}
-          onHold={project.onHold}
-          statusUpdatedAt={project.statusUpdatedAt}
-          archive={project.archive}
-          statusReason={project.statusReason}
-          createdAt={createdAt}
-          nextUpdate={canUpdate ? t('noSetCadence') : undefined}
-          canSetCadence={canUpdate}
-        />
+        <ProjectStatusSection project={project} {...statusEditProps} />
         <ProjectLocationSection project={project} {...locationEditProps} />
         <ProjectAboutSection project={project} {...aboutEditProps} />
         <ProjectStewardsSection project={project} {...stewardsEditProps} />

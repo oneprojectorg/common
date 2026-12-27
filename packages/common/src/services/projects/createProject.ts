@@ -48,6 +48,7 @@ export const createProject = async ({
       website: data.website,
       location: data.location,
       createdByProfileId,
+      updateCadence: data.updateCadence,
     }),
   );
 };

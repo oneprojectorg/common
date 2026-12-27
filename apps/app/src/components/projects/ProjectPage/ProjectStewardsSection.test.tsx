@@ -112,7 +112,12 @@ describe('ProjectStewardsSection', () => {
       <Harness
         project={{
           ...editableProject,
-          access: { update: true, delete: true, admin: false },
+          access: {
+            update: true,
+            delete: true,
+            admin: false,
+            setUpdateCadence: false,
+          },
         }}
       />,
     );
@@ -209,7 +214,12 @@ describe('ProjectStewardsSection', () => {
       <Harness
         project={{
           ...editableProject,
-          access: { update: false, delete: false, admin: false },
+          access: {
+            update: false,
+            delete: false,
+            admin: false,
+            setUpdateCadence: false,
+          },
           stewards: [
             ...editableProject.stewards,
             steward('Tool Library', null),

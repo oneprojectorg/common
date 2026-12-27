@@ -7,12 +7,10 @@ import { useTranslations } from '@/lib/i18n';
 
 /** A Projects control that has no backend yet. Extend it as parts are added. */
 export type NotBuiltYetAction =
-  | 'page_set_cadence'
   | 'page_cover_remove'
   | 'page_visibility'
   | 'page_steward_invite_email'
   | 'wizard_visibility'
-  | 'wizard_cadence'
   | 'wizard_steward_invite_email'
   | 'process_projects_steward_invite_email';
 

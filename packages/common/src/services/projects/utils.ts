@@ -1,5 +1,13 @@
+import type { Cadence } from '@op/types/cadence';
+
 import { PROJECT_FALLBACK_PLACE_ID_PREFIX } from '../profile/locationPlaceIds';
-import { ARCHIVED_PROJECT_STATUS, RESERVED_PROJECT_STATUSES } from './schemas';
+import {
+  ARCHIVED_PROJECT_STATUS,
+  PROJECT_STATUS_KINDS_WITHOUT_UPDATES,
+  type ProjectStatusKind,
+  type ProjectUpdateCadenceInput,
+  RESERVED_PROJECT_STATUSES,
+} from './schemas';
 
 /** The `placeId` of a project location that the geocoder found no place for. */
 export const projectFallbackPlaceId = (profileId: string) =>
@@ -95,4 +103,23 @@ const getLastWhitespaceIndex = (text: string): number => {
   }
 
   return -1;
+};
+
+/** The UTC day of `date`, as `YYYY-MM-DD`. */
+export const getUtcDay = (date: Date): string =>
+  date.toISOString().slice(0, 10);
+
+/** Whether a project with a status of this kind still owes updates. */
+export const isProjectOwingUpdates = (kind: ProjectStatusKind): boolean =>
+  !PROJECT_STATUS_KINDS_WITHOUT_UPDATES.includes(kind);
+
+/** The cadence to store: a list of dates keeps each date once, in order. */
+export const toStoredUpdateCadence = (
+  updateCadence: ProjectUpdateCadenceInput,
+): Cadence | null => {
+  if (updateCadence?.kind !== 'dates') {
+    return updateCadence;
+  }
+
+  return { kind: 'dates', dates: [...new Set(updateCadence.dates)].sort() };
 };

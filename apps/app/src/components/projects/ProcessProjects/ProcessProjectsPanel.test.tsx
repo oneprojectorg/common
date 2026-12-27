@@ -336,6 +336,9 @@ const makeProject = (name: string, index: number): ListedProject => ({
   status: { id: 'build', label: 'Build', kind: 'in_progress', color: null },
   onHold: false,
   statusUpdatedAt: null,
+  updateCadence: null,
+  nextUpdateDueOn: null,
+  isUpdateOverdue: false,
   createdAt: null,
   updatedAt: null,
   lastUpdatedAt: null,
@@ -469,19 +472,24 @@ describe('ProcessProjectsPanel', () => {
     });
   });
 
-  it('lists recently updated first, sorts by the chosen order, and records the change', async () => {
+  it('lists the next update due first, sorts by the chosen order, and records the change', async () => {
     const user = userEvent.setup();
     renderPanel();
 
     expect(listInput).toHaveBeenLastCalledWith(
-      expect.objectContaining({ orderBy: 'lastUpdated' }),
+      expect.objectContaining({ orderBy: 'nextUpdateDue' }),
     );
     await user.click(screen.getByRole('combobox', { name: t.sortLabel }));
     expect(
       (await screen.findAllByRole('option')).map(
         (option) => option.textContent,
       ),
-    ).toEqual([t.sortLastUpdatedOption, t.sortStatusOption, t.sortNameOption]);
+    ).toEqual([
+      t.sortNextUpdateOption,
+      t.sortLastUpdatedOption,
+      t.sortStatusOption,
+      t.sortNameOption,
+    ]);
     await user.click(screen.getByRole('option', { name: t.sortNameOption }));
 
     expect(listInput).toHaveBeenLastCalledWith(
@@ -658,7 +666,12 @@ describe('ProcessProjectsPanel', () => {
     };
 
     it('opens from the row menu for a project the caller may change, and records it', async () => {
-      storeProject({ update: true, delete: true, admin: true });
+      storeProject({
+        update: true,
+        delete: true,
+        admin: true,
+        setUpdateCadence: false,
+      });
       const user = userEvent.setup();
       renderPanel({ isAdmin: true });
 
@@ -676,7 +689,12 @@ describe('ProcessProjectsPanel', () => {
     });
 
     it('has no entry for a project the caller does not steward, even as a process admin', async () => {
-      storeProject({ update: false, delete: false, admin: false });
+      storeProject({
+        update: false,
+        delete: false,
+        admin: false,
+        setUpdateCadence: false,
+      });
       const user = userEvent.setup();
       renderPanel({ isAdmin: true });
 
@@ -698,7 +716,12 @@ describe('ProcessProjectsPanel', () => {
     });
 
     it('links Post an update to the composer of a project the caller may post on', async () => {
-      storeProject({ update: true, delete: true, admin: true });
+      storeProject({
+        update: true,
+        delete: true,
+        admin: true,
+        setUpdateCadence: false,
+      });
       const user = userEvent.setup();
       renderPanel({ isAdmin: true });
 
@@ -717,7 +740,12 @@ describe('ProcessProjectsPanel', () => {
     });
 
     it('adds an organization the caller may create in at once, asks another, and refreshes the tab', async () => {
-      storeProject({ update: true, delete: true, admin: true });
+      storeProject({
+        update: true,
+        delete: true,
+        admin: true,
+        setUpdateCadence: false,
+      });
       projectStore.searchable.push(
         { id: 'food-bank-profile', name: 'Food Bank' },
         { id: 'tool-library-profile', name: 'Tool Library' },
@@ -746,7 +774,12 @@ describe('ProcessProjectsPanel', () => {
     });
 
     it('removes an ask and a steward, but never the last accepted steward', async () => {
-      storeProject({ update: true, delete: true, admin: true });
+      storeProject({
+        update: true,
+        delete: true,
+        admin: true,
+        setUpdateCadence: false,
+      });
       projectStore.searchable.push({
         id: 'tool-library-profile',
         name: 'Tool Library',

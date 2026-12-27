@@ -17,6 +17,7 @@ import {
   trackProjectStewardshipsAccepted as trackProjectStewardshipsAcceptedOriginal,
   trackProjectUnfollowed as trackProjectUnfollowedOriginal,
   trackProjectUpdatePosted as trackProjectUpdatePostedOriginal,
+  trackProjectUpdateCadenceSet as trackProjectUpdateCadenceSetOriginal,
   trackProjectUpdated as trackProjectUpdatedOriginal,
   trackProposalSubmitted as trackProposalSubmittedOriginal,
   trackRelationshipAccepted as trackRelationshipAcceptedOriginal,
@@ -216,9 +217,38 @@ export const trackProjectCreated = ({
   trackProjectCreatedOriginal({
     userId: ctx.user.id,
     ...getProjectEventParams(project),
+    updateCadence: getUpdateCadenceEventParams(project),
     stewardProfileIds: project.stewards.map(({ id }) => id),
     proposalCount,
   });
+
+/**
+ * Track a change to how often a project's stewards post an update, with
+ * automatic context injection
+ */
+export const trackProjectUpdateCadenceSet = ({
+  ctx,
+  project,
+}: {
+  ctx: AnalyticsContext;
+  project: Project;
+}) =>
+  trackProjectUpdateCadenceSetOriginal({
+    userId: ctx.user.id,
+    ...getProjectEventParams(project),
+    updateCadence: getUpdateCadenceEventParams(project),
+    hasUpdateDue: project.nextUpdateDueOn !== null,
+  });
+
+const getUpdateCadenceEventParams = ({ updateCadence }: Project) => {
+  if (!updateCadence) {
+    return { kind: 'none' as const };
+  }
+
+  return updateCadence.kind === 'interval'
+    ? { kind: updateCadence.kind, months: updateCadence.months }
+    : { kind: updateCadence.kind, dateCount: updateCadence.dates.length };
+};
 
 /**
  * Track a project update with automatic context injection

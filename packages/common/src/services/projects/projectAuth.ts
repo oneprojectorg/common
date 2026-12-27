@@ -105,6 +105,63 @@ export const getProjectAccess = async ({
 };
 
 /**
+ * Whether the caller may set the project's update cadence: they may update
+ * the project, and, for a project made in a decision process, they administer
+ * that process. The organization that ran the process holds its stewards to
+ * the cadence; the other stewards see it but cannot change it.
+ */
+export const canSetProjectUpdateCadence = async ({
+  user,
+  project,
+  roles,
+}: {
+  user: AccessUser;
+  project: Pick<ProjectIds, 'processInstanceId'>;
+  roles: RoleOrGrant[];
+}): Promise<boolean> => {
+  if (!checkPermission({ profile: permission.UPDATE }, roles)) {
+    return false;
+  }
+
+  if (!project.processInstanceId) {
+    return true;
+  }
+
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: project.processInstanceId },
+    columns: { profileId: true },
+  });
+
+  if (!instance?.profileId) {
+    return false;
+  }
+
+  const processRoles = await getProfileAccessRoles({
+    user,
+    profileId: instance.profileId,
+  });
+
+  return checkPermission({ decisions: permission.ADMIN }, processRoles);
+};
+
+/** Asserts {@link canSetProjectUpdateCadence} and returns the project's ids. */
+export const assertCanSetProjectUpdateCadence = async ({
+  user,
+  projectId,
+}: {
+  user: AccessUser;
+  projectId: string;
+}): Promise<ProjectIds> => {
+  const { project, roles } = await getProjectAccess({ user, projectId });
+
+  if (!(await canSetProjectUpdateCadence({ user, project, roles }))) {
+    throw new UnauthorizedError('Not authorized');
+  }
+
+  return project;
+};
+
+/**
  * The bits a person needs in an organization to make it a steward, or to
  * accept, decline or leave a stewardship for it. Creating a project needs
  * the same bits.

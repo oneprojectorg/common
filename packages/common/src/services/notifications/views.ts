@@ -10,6 +10,8 @@ export const PROJECT_STEWARD_ASKED = 'projectSteward/asked';
 export const PROJECT_STEWARD_ACCEPTED = 'projectSteward/accepted';
 export const PROJECT_STEWARD_DECLINED = 'projectSteward/declined';
 export const PROJECT_ARCHIVED = 'project/archived';
+/** A system verb: no one acted, so the activity has no actor. */
+export const PROJECT_UPDATE_DUE = 'update_due';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -108,6 +110,19 @@ export type ProjectArchivedSnapshot = z.infer<
   typeof projectArchivedSnapshotSchema
 >;
 
+export const projectUpdateDueSnapshotSchema = z.object({
+  projectName: z.string(),
+  projectSlug: z.string(),
+  /** The UTC day the update is due, `YYYY-MM-DD`. */
+  dueOn: z.string(),
+  /** When the stewards last posted an update. Null when they never did. */
+  lastUpdatedAt: z.string().nullable(),
+});
+
+export type ProjectUpdateDueSnapshot = z.infer<
+  typeof projectUpdateDueSnapshotSchema
+>;
+
 export interface NotificationView {
   read: (
     snapshot: unknown,
@@ -175,6 +190,10 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [PROJECT_ARCHIVED]: defineView(
     projectArchivedSnapshotSchema,
+    ({ projectSlug }) => getProjectPath({ projectSlug }),
+  ),
+  [PROJECT_UPDATE_DUE]: defineView(
+    projectUpdateDueSnapshotSchema,
     ({ projectSlug }) => getProjectPath({ projectSlug }),
   ),
 };

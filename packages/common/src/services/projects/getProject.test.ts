@@ -39,10 +39,16 @@ describe.concurrent('getProject', () => {
       process: null,
       proposals: [],
       updateCount: 0,
+      lastUpdatedAt: null,
       creators: [
         expect.objectContaining({ id: steward.profileId, type: 'org' }),
       ],
-      access: { update: true, delete: true, admin: true },
+      access: {
+        update: true,
+        delete: true,
+        admin: true,
+        setUpdateCadence: true,
+      },
     });
     expect(result.stewards).toEqual([
       expect.objectContaining({ id: steward.profileId, type: EntityType.ORG }),
@@ -67,6 +73,7 @@ describe.concurrent('getProject', () => {
         update: false,
         delete: false,
         admin: false,
+        setUpdateCadence: false,
       });
     }
   });

@@ -91,17 +91,24 @@ describe.concurrent('projects.get', () => {
       stewards: [
         { id: steward.profileId, type: 'org', bio: null, avatarImage: null },
       ],
-      access: { update: true, delete: true, admin: true },
+      access: {
+        update: true,
+        delete: true,
+        admin: true,
+        setUpdateCadence: true,
+      },
     });
     expect(asMember.access).toEqual({
       update: false,
       delete: false,
       admin: false,
+      setUpdateCadence: false,
     });
     expect(asOutsider.access).toEqual({
       update: false,
       delete: false,
       admin: false,
+      setUpdateCadence: false,
     });
   });
 

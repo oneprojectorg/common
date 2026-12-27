@@ -9,7 +9,7 @@ import { Card, CardContent } from '@op/sense/Card';
 import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense } from 'react';
-import { LuClock } from 'react-icons/lu';
+import { LuClock, LuTriangleAlert } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -114,7 +114,11 @@ const OrganizationProjectRow = ({ project }: { project: ListedProject }) => (
       <ProjectStatusLabel status={project.status} onHold={project.onHold} />
     </div>
     <p className="flex items-start gap-2 text-muted-foreground">
-      <LuClock className="mt-1 size-4 shrink-0" aria-hidden />
+      {project.isUpdateOverdue ? (
+        <LuTriangleAlert className="mt-1 size-4 shrink-0" aria-hidden />
+      ) : (
+        <LuClock className="mt-1 size-4 shrink-0" aria-hidden />
+      )}
       <ProjectRowMeta project={project} />
     </p>
   </li>
@@ -122,7 +126,7 @@ const OrganizationProjectRow = ({ project }: { project: ListedProject }) => (
 
 const ProjectRowMeta = ({ project }: { project: ListedProject }) => {
   const t = useTranslations('projects');
-  const { formatDate } = useProjectDates();
+  const { formatDate, formatDay } = useProjectDates();
   const getStatusLabel = useProjectStatusLabel();
 
   if (FINISHED_STATUS_KINDS.has(project.status.kind)) {
@@ -140,11 +144,23 @@ const ProjectRowMeta = ({ project }: { project: ListedProject }) => {
     );
   }
 
+  const lastUpdated = project.lastUpdatedAt
+    ? t('list.lastUpdated', { date: formatDate(project.lastUpdatedAt) })
+    : t('list.noUpdatesYet');
+
+  if (!project.nextUpdateDueOn) {
+    return <span>{lastUpdated}</span>;
+  }
+
   return (
     <span>
-      {project.lastUpdatedAt
-        ? t('list.lastUpdated', { date: formatDate(project.lastUpdatedAt) })
-        : t('list.noUpdatesYet')}
+      {lastUpdated}
+      {' · '}
+      {project.isUpdateOverdue
+        ? t('cadence.updateOverdueShort')
+        : t('cadence.nextUpdateDue', {
+            date: formatDay(project.nextUpdateDueOn),
+          })}
     </span>
   );
 };

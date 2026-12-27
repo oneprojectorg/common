@@ -32,7 +32,7 @@ const byStatus = (items: { status: string }[]) =>
   [...items].sort((a, b) => a.status.localeCompare(b.status));
 
 describe('getProjectStatusCounts', () => {
-  it('counts the projects of a process per status, and those on hold, with the steward filter', async ({
+  it('counts the projects of a process per status, those on hold and those overdue, with the steward filter', async ({
     task,
     onTestFinished,
   }) => {
@@ -64,6 +64,10 @@ describe('getProjectStatusCounts', () => {
       db
         .insert(profileStatusUpdates)
         .values({ profileId: onHold.profileId, status: 'on_hold' }),
+      db
+        .update(projects)
+        .set({ nextUpdateDueOn: '2020-01-01' })
+        .where(eq(projects.id, onHold.id)),
     ]);
     await setProjectStatus({
       user: otherSteward.admin,
@@ -76,8 +80,18 @@ describe('getProjectStatusCounts', () => {
       processInstanceIds: [processInstanceId],
     });
     expect(byStatus(items)).toEqual([
-      { status: 'in_progress', projectCount: 1, onHoldProjectCount: 0 },
-      { status: 'not_started', projectCount: 2, onHoldProjectCount: 1 },
+      {
+        status: 'in_progress',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
+      {
+        status: 'not_started',
+        projectCount: 2,
+        onHoldProjectCount: 1,
+        overdueProjectCount: 1,
+      },
     ]);
 
     const stewardCounts = await getProjectStatusCounts({
@@ -86,7 +100,12 @@ describe('getProjectStatusCounts', () => {
       stewardProfileId: otherSteward.profileId,
     });
     expect(stewardCounts.items).toEqual([
-      { status: 'in_progress', projectCount: 1, onHoldProjectCount: 0 },
+      {
+        status: 'in_progress',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
     ]);
   });
 
@@ -144,9 +163,24 @@ describe('getProjectStatusCounts', () => {
       processInstanceIds: [processInstanceId],
     });
     expect(byStatus(items)).toEqual([
-      { status: 'build', projectCount: 1, onHoldProjectCount: 0 },
-      { status: 'design', projectCount: 1, onHoldProjectCount: 0 },
-      { status: 'dropped', projectCount: 3, onHoldProjectCount: 0 },
+      {
+        status: 'build',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
+      {
+        status: 'design',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
+      {
+        status: 'dropped',
+        projectCount: 3,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
     ]);
   });
 
@@ -190,9 +224,24 @@ describe('getProjectStatusCounts', () => {
       processInstanceIds: [processInstanceId],
     });
     expect(byStatus(items)).toEqual([
-      { status: 'done', projectCount: 1, onHoldProjectCount: 0 },
-      { status: 'dropped', projectCount: 1, onHoldProjectCount: 0 },
-      { status: 'plan', projectCount: 1, onHoldProjectCount: 0 },
+      {
+        status: 'done',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
+      {
+        status: 'dropped',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
+      {
+        status: 'plan',
+        projectCount: 1,
+        onHoldProjectCount: 0,
+        overdueProjectCount: 0,
+      },
     ]);
   });
 

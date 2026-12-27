@@ -2,11 +2,17 @@ import { type TransactionType, sql } from '@op/db/client';
 import { EntityType, profileStewards, profiles, projects } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
+import { getNextCadenceDate } from '../cadence';
 import type { LocationData } from '../decision/proposalDataSchema';
 import { syncProfileLocation } from '../profile/syncProfileLocation';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { type Project, getProjectRow } from './projectRead';
-import { projectFallbackPlaceId } from './utils';
+import type { ProjectUpdateCadenceInput } from './schemas';
+import {
+  getUtcDay,
+  projectFallbackPlaceId,
+  toStoredUpdateCadence,
+} from './utils';
 
 /**
  * Writes a new project with its profile, its steward links and its location,
@@ -19,6 +25,8 @@ import { projectFallbackPlaceId } from './utils';
  *   the project. At least one; a repeated id is written once.
  * @param createdByProfileId - The acting profile of the person who creates
  *   the project. A record only; omit when no person acts.
+ * @param updateCadence - How often the stewards post an update. Omit for no
+ *   set cadence.
  */
 export const insertProject = async ({
   tx,
@@ -29,6 +37,7 @@ export const insertProject = async ({
   location,
   processInstanceId,
   createdByProfileId,
+  updateCadence: requestedUpdateCadence = null,
 }: {
   tx: TransactionType;
   stewardProfileIds: string[];
@@ -38,6 +47,7 @@ export const insertProject = async ({
   location?: LocationData | null;
   processInstanceId?: string;
   createdByProfileId?: string;
+  updateCadence?: ProjectUpdateCadenceInput;
 }): Promise<Project> => {
   const uniqueStewardProfileIds = [...new Set(stewardProfileIds)];
 
@@ -62,9 +72,23 @@ export const insertProject = async ({
     throw new CommonError('Failed to create project profile');
   }
 
+  const updateCadence = toStoredUpdateCadence(requestedUpdateCadence);
+
+  // A new project is in its first phase, which owes updates from today.
   const [project] = await tx
     .insert(projects)
-    .values({ profileId: profile.id, processInstanceId, createdByProfileId })
+    .values({
+      profileId: profile.id,
+      processInstanceId,
+      createdByProfileId,
+      updateCadence,
+      nextUpdateDueOn: updateCadence
+        ? getNextCadenceDate({
+            cadence: updateCadence,
+            after: getUtcDay(new Date()),
+          })
+        : null,
+    })
     .returning({ id: projects.id });
 
   if (!project) {

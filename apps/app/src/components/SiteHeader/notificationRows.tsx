@@ -4,6 +4,8 @@ import type { NotificationEncoded } from '@op/api/encoders';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useProjectDates } from '@/components/projects/projectDates';
+
 export const NotificationRowContent = ({
   notification,
 }: {
@@ -35,6 +37,8 @@ export const NotificationRowContent = ({
       );
     case 'project/archived':
       return <ProjectArchivedRow snapshot={notification.snapshot} />;
+    case 'update_due':
+      return <ProjectUpdateDueRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -203,6 +207,34 @@ const ProjectArchivedRow = ({
         })}
       </span>
       <Excerpt text={snapshot.noteExcerpt} />
+    </>
+  );
+};
+
+const ProjectUpdateDueRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<NotificationEncoded, { verb: 'update_due' }>['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+  const { formatDate, formatDay } = useProjectDates();
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('projectUpdateDueSummary', {
+          date: formatDay(snapshot.dueOn),
+          projectName: snapshot.projectName,
+          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <span className="text-label text-muted-foreground">
+        {snapshot.lastUpdatedAt
+          ? t('projectUpdateDueLastHeard', {
+              date: formatDate(snapshot.lastUpdatedAt),
+            })
+          : t('projectUpdateDueNothingPosted')}
+      </span>
     </>
   );
 };

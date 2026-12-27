@@ -50,7 +50,6 @@ const renderCard = ({
         }
         statusReason={statusReason}
         createdAt="2026-01-01T10:00:00.000Z"
-        canSetCadence={false}
       />
     </NextIntlClientProvider>,
   );
