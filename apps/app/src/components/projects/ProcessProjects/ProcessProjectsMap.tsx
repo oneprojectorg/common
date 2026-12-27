@@ -21,7 +21,7 @@ import {
 
 import { ProjectLastUpdated } from '../ProjectsList/ProjectLastUpdated';
 import { ProjectStatusLabel } from '../ProjectsList/ProjectStatusLabel';
-import { ProjectStewardsLine } from '../ProjectsList/ProjectStewardsLine';
+import { ProjectStewardNamesLine } from '../ProjectsList/ProjectStewardsLine';
 import { ProjectUpdateDueText } from '../UpdateCadence/ProjectUpdateDueText';
 import { ProcessProjectSheet } from './ProcessProjectSheet';
 import type { ProjectMapPin } from './ProjectsMapCanvas';
@@ -229,7 +229,7 @@ const ProcessProjectMapCard = ({
           </span>
         </Button>
         <ProcessProjectMeta project={project} />
-        <ProjectStewardsLine stewards={project.stewards} />
+        <ProjectStewardNamesLine stewards={project.stewards} />
         <div className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
           <ProjectStatusLabel status={project.status} onHold={project.onHold} />
           <span aria-hidden>·</span>

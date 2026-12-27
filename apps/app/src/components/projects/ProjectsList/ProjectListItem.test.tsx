@@ -10,7 +10,10 @@ import messages from '../../../lib/i18n/dictionaries/en.json';
 import { statusFixture } from '../ProjectPage/projectFixture';
 import { ProjectLastUpdated } from './ProjectLastUpdated';
 import { ProjectListItem } from './ProjectListItem';
-import { ProjectStewardsLine } from './ProjectStewardsLine';
+import {
+  ProjectStewardNamesLine,
+  ProjectStewardsLine,
+} from './ProjectStewardsLine';
 
 vi.mock('@/lib/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/i18n')>()),
@@ -176,6 +179,20 @@ describe('ProjectStewardsLine', () => {
     expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(1);
     expect(screen.getByText(/Stewarded by/).textContent).toBe(
       'Stewarded by Garden Trust, Food Bank, Tool Library, and Youth Club',
+    );
+  });
+});
+
+describe('ProjectStewardNamesLine', () => {
+  it('names the stewards without a lead-in', () => {
+    renderWithIntl(
+      <ProjectStewardNamesLine
+        stewards={[steward('a', 'Garden Trust'), steward('b', 'Food Bank')]}
+      />,
+    );
+
+    expect(screen.getByText('Garden Trust').parentElement?.textContent).toBe(
+      'Garden Trust and Food Bank',
     );
   });
 });
