@@ -87,6 +87,9 @@ export const ProjectLocationMapCard = ({
           styleUrl={styleUrl}
           center={{ lng: location.lng, lat: location.lat }}
           marker={{ lng: location.lng, lat: location.lat }}
+          markerTone="primary"
+          interactive={false}
+          showZoomControl={false}
           ariaLabel={t('locationMapLabel')}
           className="h-42 sm:h-42"
         />
