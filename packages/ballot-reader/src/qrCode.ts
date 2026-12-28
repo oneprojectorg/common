@@ -73,18 +73,33 @@ export const findQrCode = ({
 /** Whether a decoded URL is the decision's, ignoring a trailing slash and the case of the host. */
 export const isDecisionUrl = (url: string, decisionUrl: string): boolean => {
   const normalize = (value: string) => {
-    const trimmed = value.trim().replace(/\/+$/, '');
+    const trimmed = stripTrailingSlashes(value.trim());
 
     try {
       const parsed = new URL(trimmed);
 
-      return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`;
+      return `${parsed.protocol}//${parsed.host}${stripTrailingSlashes(parsed.pathname)}${parsed.search}`;
     } catch {
       return trimmed;
     }
   };
 
   return normalize(url) === normalize(decisionUrl);
+};
+
+/**
+ * A scan of the string rather than `/\/+$/`: the regex backtracks once per
+ * slash on a run of slashes that does not reach the end, and the value is
+ * whatever the QR code held.
+ */
+const stripTrailingSlashes = (value: string): string => {
+  let end = value.length;
+
+  while (end > 0 && value[end - 1] === '/') {
+    end -= 1;
+  }
+
+  return value.slice(0, end);
 };
 
 const scaleBox = (box: BallotSheetBox, scale: number): BallotSheetBox => ({
