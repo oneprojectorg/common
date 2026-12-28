@@ -369,6 +369,79 @@ describe.concurrent('resolveVoterAddress', () => {
   });
 });
 
+describe.concurrent('resolveVoterAddress with a choice', () => {
+  it('given a rule with an address and a choice but no linked boundary, when the address resolves, then it is outside and the voter is left to choose', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId, setup } = await seedVotingDecision(
+      testData,
+      {
+        boundary: true,
+        withBoundaries: false,
+        chooseCategory: true,
+        categoryLabels: [`Area A ${task.id}`],
+        label: task.id,
+        onTestFinished,
+      },
+    );
+    const key = { processInstanceId: instanceId, authUserId };
+
+    const result = await resolveVoterAddress({
+      ...key,
+      address: 'anywhere',
+      geocode: geocodeTo([INSIDE]),
+    });
+
+    expect(result).toEqual({ status: 'outside' });
+    await expect(
+      getVoterEnrolmentState({
+        processInstanceId: instanceId,
+        user: setup.user,
+      }),
+    ).resolves.toMatchObject({
+      enrolment: { step: 'awaiting_category', taxonomyTermId: null },
+    });
+  });
+
+  it('given a chosen category, when an address that gives no category resolves, then the choice is kept', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId, categoryTerms } = await seedVotingDecision(
+      testData,
+      {
+        boundary: false,
+        withBoundaries: true,
+        chooseCategory: true,
+        categoryLabels: [`Area A ${task.id}`],
+        label: task.id,
+        onTestFinished,
+      },
+    );
+    const key = { processInstanceId: instanceId, authUserId };
+    const chosen = categoryTerms[0]!;
+    await chooseVoterCategory({
+      ...key,
+      taxonomyTermId: chosen.taxonomyTermId,
+    });
+
+    const result = await resolveVoterAddress({
+      ...key,
+      address: 'far away',
+      geocode: geocodeTo([OUTSIDE]),
+    });
+
+    expect(result).toEqual({ status: 'resolved', boundary: null });
+    await expect(findVoterEnrolment(key)).resolves.toMatchObject({
+      taxonomyTermId: chosen.taxonomyTermId,
+      enrolledAt: null,
+    });
+  });
+});
+
 describe.concurrent('affirmVoterAttestation', () => {
   it('given a category the web voter must choose, when an SMS voter who cannot choose affirms, then they enrol without a category rather than being stuck', async ({
     task,

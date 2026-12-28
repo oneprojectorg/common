@@ -248,10 +248,12 @@ export async function resolveVoterAddress({
   processInstanceId,
   authUserId,
   address,
-  geocode = getGeocoder(),
+  geocode = defaultGeocode,
+  channel = 'web',
 }: EnrolmentKey & {
   address: string;
   geocode?: Geocode;
+  channel?: EnrolmentChannel;
 }): Promise<AddressResolution> {
   const { profileId, instance, rule } = await loadEnrolmentContext({
     processInstanceId,
@@ -280,32 +282,38 @@ export async function resolveVoterAddress({
     return { status: 'not_found' };
   }
 
-  const [boundariesConfigured, linkedConfigured] = instance.profileId
-    ? await Promise.all([
-        hasDecisionBoundaries({ profileId: instance.profileId }),
-        hasLinkedDecisionBoundaries({ profileId: instance.profileId }),
-      ])
-    : [false, false];
   const boundary =
-    boundariesConfigured && instance.profileId
+    instance.profileId &&
+    (await hasDecisionBoundaries({ profileId: instance.profileId }))
       ? await resolveBoundary({
           lat: point.lat,
           lng: point.lng,
           profileId: instance.profileId,
         })
       : null;
+  const taxonomyTermId = boundary?.taxonomyTermId ?? null;
 
-  if (rule.boundary && linkedConfigured && !boundary?.taxonomyTermId) {
+  // An address that places the voter in no category is outside the vote
+  // where they must hold one, however the decision gives it: a web voter
+  // who may choose is sent to the choice instead.
+  if (
+    !taxonomyTermId &&
+    (await isCategoryRequired({
+      instance,
+      rule,
+      user: { id: authUserId },
+      channel,
+    }))
+  ) {
     return { status: 'outside' };
   }
 
-  // Refused again at the write: an affirmation that landed during the lookup
-  // fixed the category the voter held then.
-  await setEnrolmentTerm({
-    processInstanceId,
-    profileId,
-    taxonomyTermId: boundary?.taxonomyTermId ?? null,
-  });
+  // A category from the address replaces one chosen before; an address that
+  // gives none keeps it. Refused at the write once an affirmation has landed
+  // during the lookup, since it fixed the category the voter held then.
+  if (taxonomyTermId) {
+    await setEnrolmentTerm({ processInstanceId, profileId, taxonomyTermId });
+  }
 
   return {
     status: 'resolved',

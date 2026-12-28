@@ -559,6 +559,7 @@ const resolveAddress = async (
       authUserId: account.authUserId,
       address,
       geocode,
+      channel: 'sms',
     }),
   );
 
