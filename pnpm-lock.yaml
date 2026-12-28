@@ -1589,6 +1589,9 @@ importers:
       '@op/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@op/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
       '@op/types':
         specifier: workspace:*
         version: link:../../packages/types
