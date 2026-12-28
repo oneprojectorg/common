@@ -160,9 +160,6 @@ test.describe('Review phase custom form', () => {
 
     // First review: the form opens before the review is sent.
     await openReview(first.assignment.id);
-    await page.screenshot({
-      path: test.info().outputPath('01-review-before-submit.png'),
-    });
 
     const conflictsField = formDialog.getByRole('textbox', {
       name: 'Do you have a conflict of interest with any proposal?',
@@ -170,10 +167,6 @@ test.describe('Review phase custom form', () => {
 
     await submitReview.click();
     await expect(conflictsField).toBeVisible();
-    await page.screenshot({
-      path: test.info().outputPath('02-review-phase-form.png'),
-      animations: 'disabled',
-    });
 
     // Closing the form cancels the submit.
     await page.keyboard.press('Escape');
@@ -184,10 +177,6 @@ test.describe('Review phase custom form', () => {
 
     await submitReview.click();
     await conflictsField.fill('No conflicts.');
-    await page.screenshot({
-      path: test.info().outputPath('03-review-phase-form-filled.png'),
-      animations: 'disabled',
-    });
     await formDialog.getByRole('button', { name: 'Submit review' }).click();
 
     await expect(submittedToast).toBeVisible({ timeout: 10_000 });
@@ -196,9 +185,6 @@ test.describe('Review phase custom form', () => {
     });
     await expect(page.getByText('Proposals to review').first()).toBeVisible({
       timeout: 36_000,
-    });
-    await page.screenshot({
-      path: test.info().outputPath('04-first-review-submitted.png'),
     });
 
     const answers = await listAnswers();
@@ -218,9 +204,6 @@ test.describe('Review phase custom form', () => {
     expect(await listAnswers()).toHaveLength(1);
     await expect(page.getByText('Proposals to review').first()).toBeVisible({
       timeout: 36_000,
-    });
-    await page.screenshot({
-      path: test.info().outputPath('05-second-review-no-form.png'),
     });
   });
 });
