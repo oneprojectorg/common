@@ -338,6 +338,8 @@ async function choose(page: Page, label: string) {
 
 async function expectNoAxeViolations(page: Page) {
   await page.evaluate(() => document.fonts.ready);
+  // Not kept: `animations: 'disabled'` runs transitions to their end, so axe
+  // scans a settled page instead of a mid-fade one.
   await page.screenshot({ animations: 'disabled' });
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
