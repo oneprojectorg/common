@@ -6,7 +6,7 @@ import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { cn } from '@op/sense/lib/utils';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -27,6 +27,7 @@ interface ProcessAdminFrameProps {
   launchedFrom?: { slug: string; instance: ProcessInstanceWithPhases };
   /** Holds the page still while it waits to change, e.g. for the launched process to load. */
   isBusy?: boolean;
+  scrollRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }
 
@@ -40,6 +41,7 @@ export function ProcessAdminFrame({
   process,
   launchedFrom,
   isBusy = false,
+  scrollRef,
   children,
 }: ProcessAdminFrameProps) {
   const { user } = useUser();
@@ -58,7 +60,7 @@ export function ProcessAdminFrame({
       inert={isBusy}
       aria-busy={isBusy || undefined}
       className={cn(
-        'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
+        'h-dvh flex-col bg-background [--header-height:--spacing(14)]',
         launchedFrom && 'launch-playing',
       )}
     >
@@ -69,9 +71,14 @@ export function ProcessAdminFrame({
         isDraft={isDraft}
         hasAppMenu={hasAppMenu}
       />
-      <div className="flex flex-1">
+      <div className="flex min-h-0 flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        <div
+          ref={scrollRef}
+          className="flex min-w-0 flex-1 flex-col overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]"
+        >
+          {children}
+        </div>
       </div>
     </SidebarProvider>
   );
@@ -102,7 +109,7 @@ function FrameTopBar({
     return liveTopBar;
   }
   return (
-    <div className="sticky top-0 z-30 bg-background">
+    <div className="relative z-30 bg-background">
       <div data-launch="header-draft" inert>
         <DraftTopBar
           slug={launchedFrom.slug}
@@ -126,7 +133,7 @@ function DraftTopBar({
   const t = useTranslations('decisions.processAdmin');
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-accent">
+    <header className="border-b bg-accent">
       <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-6">
         <div className="flex min-w-0 items-center">
           <ButtonLink href="/decisions" variant="link">

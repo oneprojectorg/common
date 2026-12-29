@@ -45,6 +45,7 @@ import {
   getProcessAdminStatus,
   isProcessOpen,
 } from './processAdminStatus';
+import { useAdminScrollKeep } from './useAdminScrollKeep';
 import { useCanManageProcess } from './useCanManageProcess';
 import { useCreatePhase } from './useCreatePhase';
 import { LaunchHandoffContext, useLaunchPlay } from './useLaunchPlay';
@@ -128,16 +129,20 @@ function ProcessAdminOverviewSuspense({
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
   const mainRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const keepScroll = useAdminScrollKeep(scrollRef);
   const launch = useLaunchPlay({
     slug: draftSlug,
     onFocus: () => mainRef.current?.focus({ preventScroll: true }),
-    onLive: () =>
+    onLive: (liveSlug) => {
+      keepScroll(liveSlug);
       toast.success(
         t.rich('launchLiveToast', {
           name: decisionProfile.name,
           bdi: (chunks) => <bdi>{chunks}</bdi>,
         }),
-      ),
+      );
+    },
   });
   const slug = launch.pageSlug;
   const [decisionProfile] = useProcessAdminDecision(slug);
@@ -168,6 +173,7 @@ function ProcessAdminOverviewSuspense({
             : undefined
         }
         isBusy={launch.isWaiting}
+        scrollRef={scrollRef}
       >
         <main
           ref={mainRef}

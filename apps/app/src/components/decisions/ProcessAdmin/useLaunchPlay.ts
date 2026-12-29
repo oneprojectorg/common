@@ -37,7 +37,7 @@ export function useLaunchPlay({
 }: {
   slug: string;
   /** Says the process is live, once the change has played or the page moves without it. */
-  onLive: () => void;
+  onLive: (liveSlug: string) => void;
   /** Puts focus on the live page: the dialog's trigger, where it went back to, is gone. */
   onFocus: () => void;
 }) {
@@ -71,7 +71,7 @@ export function useLaunchPlay({
     isQueued.current = true;
     setPlay({ phase: 'waiting' });
     const leave = () => {
-      callbacks.current.onLive();
+      callbacks.current.onLive(liveSlug);
       arrivalSlug = liveSlug;
       router.replace(`/decisions/${liveSlug}`, { scroll: false });
     };
