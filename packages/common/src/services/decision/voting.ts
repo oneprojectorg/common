@@ -543,7 +543,7 @@ export const submitVote = async ({
     return {
       id: result.voteSubmission.id,
       processInstanceId: result.voteSubmission.processInstanceId,
-      submittedByProfileId: result.voteSubmission.submittedByProfileId,
+      submittedByProfileId: profileId,
       selectedProposalIds: result.selectedProposalIds,
       ranked: phaseConfig.ranked,
       createdAt: new Date(result.voteSubmission.createdAt!),
@@ -645,21 +645,23 @@ export const getVotingStatus = async ({
 
     return {
       hasVoted: !!voteSubmission,
-      voteSubmission: voteSubmission
-        ? {
-            id: voteSubmission.id,
-            processInstanceId: voteSubmission.processInstanceId,
-            submittedByProfileId: voteSubmission.submittedByProfileId,
-            selectedProposalIds,
-            ranked: voteSubmission.voteProposals.some(
-              ({ rank }) => rank != null,
-            ),
-            createdAt: new Date(voteSubmission.createdAt!),
-            signature: voteSubmission.signature,
-            schemaVersion: voteSubmission.voteData.schemaVersion,
-            schemaType: voteSubmission.voteData.schemaType,
-          }
-        : null,
+      // Found by `profileId`, so the row is this voter's.
+      voteSubmission:
+        voteSubmission && profileId
+          ? {
+              id: voteSubmission.id,
+              processInstanceId: voteSubmission.processInstanceId,
+              submittedByProfileId: profileId,
+              selectedProposalIds,
+              ranked: voteSubmission.voteProposals.some(
+                ({ rank }) => rank != null,
+              ),
+              createdAt: new Date(voteSubmission.createdAt!),
+              signature: voteSubmission.signature,
+              schemaVersion: voteSubmission.voteData.schemaVersion,
+              schemaType: voteSubmission.voteData.schemaType,
+            }
+          : null,
       selectedProposals,
       votingConfiguration: {
         allowDecisions: votingConfig.allowDecisions,
