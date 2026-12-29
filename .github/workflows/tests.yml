@@ -17,11 +17,12 @@ permissions:
 
 # Dev runs exist only to save the scores PRs compare against, one at a time: a
 # run in progress finishes, since its commit is some PR's merge base, and a
-# burst queued behind it collapses to the newest push. PR runs keep a group of
-# their own and are never held up from here.
+# burst queued behind it collapses to the newest push. A PR's new run cancels
+# its older ones: a later push supersedes them, and a stacked PR whose base and
+# head are force-pushed together fires two runs for the same commit.
 concurrency:
-  group: ${{ github.event_name == 'push' && 'tests-dev-crap-scores' || format('tests-{0}', github.run_id) }}
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'push' && 'tests-dev-crap-scores' || format('tests-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
 
 jobs:
   test:

@@ -6,6 +6,13 @@ on:
 permissions:
   contents: read
 
+# A PR's new run cancels its older ones: a later push supersedes them, and a
+# stacked PR whose base and head are force-pushed together fires two runs for
+# the same commit.
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   typecheck:
     name: Typecheck
