@@ -81,22 +81,31 @@ jobs:
       - name: Build E2E
         run: pnpm build:e2e
 
+      # Turbopack links every server-external package (sharp, mupdf, OpenCV)
+      # from .next/node_modules into the pnpm store. upload-artifact follows
+      # symlinks, so a linked package would arrive in the test jobs as a copy
+      # with none of its own dependencies beside it: sharp then fails to load
+      # @img/colour and the workflows route returns 500. A tar keeps the links,
+      # which the test jobs' own pnpm install resolves again.
+      - name: Pack builds
+        run: |
+          tar -cf /tmp/app-build.tar -C apps/app .next
+          tar -cf /tmp/api-build.tar -C apps/api .next
+
       - name: Upload app build
         uses: actions/upload-artifact@v4
         with:
           name: app-build
-          path: apps/app/.next/
+          path: /tmp/app-build.tar
           if-no-files-found: error
-          include-hidden-files: true
           retention-days: 1
 
       - name: Upload api build
         uses: actions/upload-artifact@v4
         with:
           name: api-build
-          path: apps/api/.next/
+          path: /tmp/api-build.tar
           if-no-files-found: error
-          include-hidden-files: true
           retention-days: 1
 
   # ── Test shards: download builds, start production servers, run tests ──
@@ -214,13 +223,20 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: app-build
-          path: apps/app/.next/
+          path: /tmp/builds
 
       - name: Download api build
         uses: actions/download-artifact@v4
         with:
           name: api-build
-          path: apps/api/.next/
+          path: /tmp/builds
+
+      # The builds travel as tars so the symlinks Turbopack writes for
+      # server-external packages survive the artifact hop (see "Pack builds").
+      - name: Unpack builds
+        run: |
+          tar -xf /tmp/builds/app-build.tar -C apps/app
+          tar -xf /tmp/builds/api-build.tar -C apps/api
 
       - name: Get Playwright version
         id: playwright-version
@@ -437,13 +453,20 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: app-build
-          path: apps/app/.next/
+          path: /tmp/builds
 
       - name: Download api build
         uses: actions/download-artifact@v4
         with:
           name: api-build
-          path: apps/api/.next/
+          path: /tmp/builds
+
+      # The builds travel as tars so the symlinks Turbopack writes for
+      # server-external packages survive the artifact hop (see "Pack builds").
+      - name: Unpack builds
+        run: |
+          tar -xf /tmp/builds/app-build.tar -C apps/app
+          tar -xf /tmp/builds/api-build.tar -C apps/api
 
       - name: Get Playwright version
         id: playwright-version
