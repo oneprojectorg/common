@@ -2625,7 +2625,14 @@
       "pbDescription": "Egy csoport dönt egy költségvetés felhasználásáról",
       "otherDescription": "Állítson be másfajta döntéshozatali folyamatot",
       "watchDemoAction": "Bemutató megtekintése",
-      "supportMaterialsAction": "Súgóanyagok megtekintése"
+      "supportMaterialsAction": "Súgóanyagok megtekintése",
+      "homeDescription": "Mostantól részvételi költségvetést, támogatásodaítélést és más típusú döntéshozatali folyamatokat is vezethet a Commonon.",
+      "supportMaterialsShortAction": "Súgóanyagok",
+      "sampleReviewTitle": "Ifjúsági művészeti alap",
+      "sampleCriterionImpact": "Hatás",
+      "sampleCriterionFit": "Illeszkedés",
+      "sampleBudgetUsed": "Felhasznált keret",
+      "sampleBudgetOf": "{used} / {total}"
     },
     "processList": {
       "noActiveTitle": "Nincs aktív folyamat",

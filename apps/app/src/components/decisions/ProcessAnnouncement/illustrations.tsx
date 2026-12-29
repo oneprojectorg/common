@@ -64,7 +64,7 @@ export const STAGES: Stage[] = [
   },
 ];
 
-const SHADE_TREES_BUDGET = 42_000;
+export const SHADE_TREES_BUDGET = 42_000;
 
 function CollectIllustration() {
   const t = useTranslations('decisions.processAnnouncement');
@@ -117,7 +117,7 @@ function CollectIllustration() {
   );
 }
 
-const REVIEWERS = [
+export const REVIEWERS = [
   { initials: 'AL', art: 'bg-primary' },
   { initials: 'BK', art: 'bg-chart-5' },
   { initials: 'CL', art: 'bg-chart-1' },
@@ -298,7 +298,7 @@ function IllustrationCard({
 }
 
 /** A form field's look, without a control: nothing here can be typed in. */
-function SampleField({
+export function SampleField({
   label,
   focus,
   className,

@@ -2625,7 +2625,14 @@
       "pbDescription": "مجموعة تقرّر كيف تُنفق ميزانية",
       "otherDescription": "أعدّ نوعًا مختلفًا من عمليات اتخاذ القرار",
       "watchDemoAction": "شاهد العرض التوضيحي",
-      "supportMaterialsAction": "عرض مواد الدعم"
+      "supportMaterialsAction": "عرض مواد الدعم",
+      "homeDescription": "يمكنك الآن إدارة الموازنة التشاركية ومنح التمويل وأنواع أخرى من عمليات اتخاذ القرار على Common.",
+      "supportMaterialsShortAction": "مواد الدعم",
+      "sampleReviewTitle": "صندوق فنون الشباب",
+      "sampleCriterionImpact": "الأثر",
+      "sampleCriterionFit": "الملاءمة",
+      "sampleBudgetUsed": "الميزانية المستخدمة",
+      "sampleBudgetOf": "{used} من {total}"
     },
     "processList": {
       "noActiveTitle": "لا توجد عمليات نشطة",

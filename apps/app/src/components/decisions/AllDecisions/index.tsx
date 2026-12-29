@@ -6,18 +6,10 @@ import { ProcessStatus } from '@op/api/encoders';
 import { PAGE_LIMIT, nextCursor } from '@op/common/client';
 import { match } from '@op/core';
 import { useInfiniteScroll } from '@op/hooks';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useQueryState } from 'nuqs';
 import { Fragment, type ReactNode, Suspense } from 'react';
-import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -25,6 +17,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 
 import { DecisionListItem } from '../DecisionListItem';
 import { FirstProcessCard } from '../FirstProcess/FirstProcessCard';
+import { ProcessListEmpty } from '../ProcessListEmpty';
 
 const DecisionListItemSkeleton = () => (
   <div className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between sm:rounded-none sm:border-0">
@@ -208,24 +201,6 @@ const AllDecisionsTabs = () => {
     </Tabs>
   );
 };
-
-const ProcessListEmpty = ({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) => (
-  <Empty className="py-12">
-    <EmptyHeader>
-      <EmptyMedia variant="icon">
-        <LuLeaf className="size-6" />
-      </EmptyMedia>
-      <EmptyTitle render={<h2 />}>{title}</EmptyTitle>
-      <EmptyDescription>{description}</EmptyDescription>
-    </EmptyHeader>
-  </Empty>
-);
 
 export const AllDecisions = () => {
   const t = useTranslations();
