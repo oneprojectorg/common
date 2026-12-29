@@ -25,17 +25,22 @@ import {
 } from '../fixtures/index.js';
 
 /**
- * A public voter registers from the ballot: sign up in the enrolment dialog,
- * come back to the decision, choose a category, affirm, and land on a ballot
- * scoped to that category.
+ * One journey, the way a public voter takes it: sign up in the enrolment
+ * dialog, come back to the decision, choose a category, affirm, vote within
+ * that category, and return by the sign-up link once the ballot is in. The
+ * edges (address lookups, refusals, rule combinations) are the service's
+ * property and integration tests, not journeys.
  */
 test.describe('Voter enrolment from a public ballot', () => {
   test.use({ storageState: anonymousStorageState() });
 
   const admin = createSupabaseAdminClient();
 
-  /** A public decision in its voting phase, with two categories to register for. */
-  async function seedPublicVotingDecision({ boundary = false } = {}) {
+  /**
+   * A public decision in its voting phase that asks for an address and offers
+   * the choice instead, with two categories to register for.
+   */
+  async function seedPublicVotingDecision() {
     const label = randomUUID().slice(0, 6);
     const north = `North ${label}`;
     const south = `South ${label}`;
@@ -84,7 +89,7 @@ test.describe('Voter enrolment from a public ballot', () => {
                 submit: true,
                 enrolment: {
                   attestation: 'I confirm that I live in the area.',
-                  boundary,
+                  boundary: true,
                   chooseCategory: true,
                 },
               },
@@ -143,9 +148,11 @@ test.describe('Voter enrolment from a public ballot', () => {
     };
   }
 
-  /** Registers the voter for a category and opens the ballot. */
+  /** Registers the voter for a category, chosen instead of an address, and opens the ballot. */
   async function registerFor(page: Page, dialog: Locator, category: string) {
-    await dialog.getByRole('combobox', { name: 'Choose yours' }).click();
+    await dialog
+      .getByRole('combobox', { name: 'Or choose it yourself' })
+      .click();
     await page.getByRole('option', { name: category }).click();
     await dialog
       .getByRole('checkbox', { name: 'I confirm that I live in the area.' })
@@ -195,25 +202,17 @@ test.describe('Voter enrolment from a public ballot', () => {
     await expect(
       dialog.getByRole('heading', { name: 'Where do you live?' }),
     ).toBeVisible({ timeout: 15000 });
+    // The step the voter comes back to is clean: the address is asked for
+    // and no error from before the sign-up sits over it.
+    await expect(
+      dialog.getByRole('textbox', { name: 'Home address' }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(dialog).not.toContainText("couldn't");
     return dialog;
   }
 
-  test('a visitor signs up from the ballot and registers for a category', async ({
-    page,
-  }) => {
-    const { slug, label, north } = await seedPublicVotingDecision();
-    const dialog = await signUpFromBallot(page, { slug, label });
-    await registerFor(page, dialog, north);
-
-    // The ballot opens on the voter's own category. The label is isolated
-    // for bidi, so match it rather than the whole name.
-    const ownTab = page.getByRole('tab', { selected: true });
-    await expect(ownTab).toBeVisible({ timeout: 15000 });
-    await expect(ownTab).toContainText('Proposals in');
-    await expect(ownTab).toContainText(north);
-  });
-
-  test('a registered voter casts a ballot within their category', async ({
+  test('a visitor signs up from the ballot, registers for a category and casts a ballot within it', async ({
     page,
   }) => {
     const {
@@ -228,8 +227,12 @@ test.describe('Voter enrolment from a public ballot', () => {
     const dialog = await signUpFromBallot(page, { slug, label });
     await registerFor(page, dialog, north);
 
+    // The ballot opens on the voter's own category. The label is isolated
+    // for bidi, so match it rather than the whole name.
     const ownTab = page.getByRole('tab', { selected: true });
-    await expect(ownTab).toContainText(north, { timeout: 15000 });
+    await expect(ownTab).toBeVisible({ timeout: 15000 });
+    await expect(ownTab).toContainText('Proposals in');
+    await expect(ownTab).toContainText(north);
 
     const card = (title: string) =>
       page
@@ -318,18 +321,5 @@ test.describe('Voter enrolment from a public ballot', () => {
     await expect(
       page.getByRole('button', { name: 'Submit my votes' }),
     ).toHaveCount(0);
-  });
-
-  test('a visitor who must give an address comes back to a clean address step', async ({
-    page,
-  }) => {
-    const { slug, label } = await seedPublicVotingDecision({ boundary: true });
-    const dialog = await signUpFromBallot(page, { slug, label });
-
-    await expect(
-      dialog.getByRole('textbox', { name: 'Home address' }),
-    ).toBeVisible();
-    await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await expect(dialog).not.toContainText("couldn't");
   });
 });
