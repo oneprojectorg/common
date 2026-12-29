@@ -110,9 +110,40 @@ jobs:
       - name: Wait for Supabase to be ready and run migrations
         run: pnpm w:db migrate:test
 
+      # No workspace depends on `apps/app` or `tests/e2e`, and no suite outside
+      # the app reads them or the docs, except the `@op/api` proposal tests, which
+      # import the CreateDecisionProcessModal schemas. A PR confined to the other
+      # paths can only change the app's own results. Anything else runs every
+      # suite, as does the push to dev after the merge. Diffed against dev as well
+      # as the PR's base: GitHub starts no new run when a stacked PR is retargeted
+      # to dev, so this one has to stand for everything the head adds to it.
+      - name: Check whether only the app can be affected
+        if: github.event_name == 'pull_request_target'
+        id: scope
+        run: |
+          app_only=false
+          if from_base=$(git diff --name-only --no-renames "$BASE_REF...HEAD") &&
+            from_dev=$(git diff --name-only --no-renames origin/dev...HEAD) &&
+            [ -n "$from_base" ] && [ -n "$from_dev" ] &&
+            ! printf '%s\n' "$from_base" "$from_dev" |
+              grep -qvP '^(apps/app/(?!src/components/Profile/CreateDecisionProcessModal/schemas/)|tests/e2e/|docs/|[^/]+\.md$)'; then
+            app_only=true
+          fi
+          echo "app-only=$app_only" | tee -a "$GITHUB_OUTPUT"
+
       - name: Run tests with coverage
         id: tests
-        run: pnpm test:coverage
+        env:
+          APP_ONLY: ${{ steps.scope.outputs.app-only }}
+        run: |
+          if [ "$APP_ONLY" = true ]; then
+            # What `test:coverage` in package.json does, for one workspace.
+            status=0
+            pnpm exec turbo test:coverage --filter=app || status=$?
+            node ./scripts/merge-coverage.mjs || true
+            exit "$status"
+          fi
+          pnpm test:coverage
 
       - name: Record every file's CRAP score for PRs to diff against
         if: github.event_name == 'push'
@@ -159,9 +190,17 @@ jobs:
       - name: Score CRAP on the changed files
         if: always() && github.event_name == 'pull_request_target'
         continue-on-error: true
+        env:
+          APP_ONLY: ${{ steps.scope.outputs.app-only }}
         run: |
           pnpm --silent health --json --base "$BASE_REF" \
             --base-scores "$RUNNER_TEMP/crap-scores.json" > "$RUNNER_TEMP/crap.json"
+          # The repo-wide totals need every suite's coverage. The app itself is
+          # never scored (`UNMEASURABLE` in scripts/lib/fallow-crap.mjs).
+          if [ "$APP_ONLY" = true ]; then
+            jq 'del(.summary)' "$RUNNER_TEMP/crap.json" > "$RUNNER_TEMP/crap-app.json"
+            mv "$RUNNER_TEMP/crap-app.json" "$RUNNER_TEMP/crap.json"
+          fi
 
       - name: Compose the line, the comment and the report
         if: always() && github.event_name == 'pull_request_target'
