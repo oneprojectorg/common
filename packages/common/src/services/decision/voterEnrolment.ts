@@ -48,13 +48,6 @@ interface EnrolmentKey {
 
 type EnrolmentRule = Required<VoterEnrolmentRule>;
 
-/**
- * Where the voter enrols from. The web offers a choice of category where the
- * rule allows one; SMS places a ballot by address alone, so a category binds
- * an SMS voter only when a boundary can resolve one.
- */
-export type EnrolmentChannel = 'web' | 'sms';
-
 interface EnrolmentInstance {
   id: string;
   profileId: string | null;
@@ -249,11 +242,9 @@ export async function resolveVoterAddress({
   authUserId,
   address,
   geocode = defaultGeocode,
-  channel = 'web',
 }: EnrolmentKey & {
   address: string;
   geocode?: Geocode;
-  channel?: EnrolmentChannel;
 }): Promise<AddressResolution> {
   const { profileId, instance, rule } = await loadEnrolmentContext({
     processInstanceId,
@@ -302,7 +293,6 @@ export async function resolveVoterAddress({
       instance,
       rule,
       user: { id: authUserId },
-      channel,
     }))
   ) {
     return { status: 'outside' };
@@ -328,10 +318,7 @@ export async function resolveVoterAddress({
 export async function affirmVoterAttestation({
   processInstanceId,
   authUserId,
-  channel = 'web',
-}: EnrolmentKey & {
-  channel?: EnrolmentChannel;
-}): Promise<DecisionVoterEnrolment> {
+}: EnrolmentKey): Promise<DecisionVoterEnrolment> {
   const { profileId, instance, rule } = await loadEnrolmentContext({
     processInstanceId,
     authUserId,
@@ -348,7 +335,6 @@ export async function affirmVoterAttestation({
       instance,
       rule,
       user: { id: authUserId },
-      channel,
     }))
   ) {
     throw new ValidationError('Give an address or a category before affirming');
@@ -416,22 +402,22 @@ interface CategorySourceInput {
   instance: EnrolmentInstance;
   rule: EnrolmentRule;
   user: AccessUser;
-  channel: EnrolmentChannel;
 }
 
 /**
  * Whether the voter must hold a category before they affirm. `boundary` is the
- * switch that makes a category required; it binds only when the voter has a
- * way to get one on their channel: a boundary that links a category (an
- * address resolves to it) or, on the web, the process's own categories to
- * choose from, where the rule allows. Otherwise they enrol with no category,
- * as before: a choice without `boundary` is offered, never demanded.
+ * switch that makes a category required; it binds when the decision can give
+ * the voter one: a boundary that links a category (an address resolves to it)
+ * or, where the rule allows the choice, the process's own categories.
+ * Otherwise they enrol with no category, as before: a choice without
+ * `boundary` is offered, never demanded. The same rule holds on every
+ * channel; a decision that requires a category its SMS voters cannot obtain
+ * is misconfigured, and the service does not paper over it.
  */
 async function isCategoryRequired({
   instance,
   rule,
   user,
-  channel,
 }: CategorySourceInput): Promise<boolean> {
   if (!rule.boundary) {
     return false;
@@ -442,7 +428,7 @@ async function isCategoryRequired({
   ) {
     return true;
   }
-  if (channel !== 'web' || !rule.chooseCategory) {
+  if (!rule.chooseCategory) {
     return false;
   }
   const categories = await getProcessCategories({
@@ -609,7 +595,6 @@ export async function getVoterEnrolmentState({
     instance,
     rule,
     user,
-    channel: 'web',
   });
 
   return {

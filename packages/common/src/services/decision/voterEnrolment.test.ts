@@ -443,7 +443,7 @@ describe.concurrent('resolveVoterAddress with a choice', () => {
 });
 
 describe.concurrent('affirmVoterAttestation', () => {
-  it('given a category the web voter must choose, when an SMS voter who cannot choose affirms, then they enrol without a category rather than being stuck', async ({
+  it('given a category the voter must choose, when they affirm without one, then it is refused however they enrol', async ({
     task,
     onTestFinished,
   }) => {
@@ -457,24 +457,14 @@ describe.concurrent('affirmVoterAttestation', () => {
       onTestFinished,
     });
     const key = { processInstanceId: instanceId, authUserId };
-    const rule = {
-      attestation: ATTESTATION,
-      boundary: true,
-      chooseCategory: true,
-    };
     await startVoterEnrolment(key);
 
-    await expect(
-      pendingEnrolmentStep({ ...key, taxonomyTermId: null, rule }),
-    ).resolves.toBe('awaiting_agree');
     await expect(affirmVoterAttestation(key)).rejects.toMatchObject({
       name: 'ValidationError',
     });
-
-    const enrolled = await affirmVoterAttestation({ ...key, channel: 'sms' });
-
-    expect(isVoterEnrolled(enrolled)).toBe(true);
-    expect(enrolled.taxonomyTermId).toBeNull();
+    await expect(findVoterEnrolment(key)).resolves.toMatchObject({
+      enrolledAt: null,
+    });
   });
 
   it('given a category from linked boundaries, when an SMS voter has none, then SMS still waits for the address', async ({
@@ -498,9 +488,9 @@ describe.concurrent('affirmVoterAttestation', () => {
     await expect(
       pendingEnrolmentStep({ ...key, taxonomyTermId: null, rule }),
     ).resolves.toBe('awaiting_address');
-    await expect(
-      affirmVoterAttestation({ ...key, channel: 'sms' }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
+    await expect(affirmVoterAttestation(key)).rejects.toMatchObject({
+      name: 'ValidationError',
+    });
   });
 
   it('given the voter has given an address, when they affirm, then the row is enrolled with the time and a second affirmation changes nothing', async ({
