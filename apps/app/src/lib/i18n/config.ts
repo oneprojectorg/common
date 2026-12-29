@@ -15,7 +15,5 @@ export type Locale = SupportedLocale;
  */
 export const APP_TIME_ZONE = 'UTC';
 
-const RTL_LOCALES = new Set<SupportedLocale>(['ar']);
-
-export const getLocaleDirection = (locale: string): 'ltr' | 'rtl' =>
-  RTL_LOCALES.has(locale as SupportedLocale) ? 'rtl' : 'ltr';
+// Shared with the ballot reader, which must mirror a sheet as the printer did.
+export { getLocaleDirection } from '@op/common/locales';

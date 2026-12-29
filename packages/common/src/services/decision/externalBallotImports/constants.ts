@@ -16,8 +16,11 @@ export const MAX_EXTERNAL_BALLOT_SCAN_FILE_BYTES = 25 * 1024 * 1024;
 /** The most files one call signs or adds to an import. */
 export const MAX_EXTERNAL_BALLOT_SCAN_FILES_PER_CALL = 100;
 
-/** The most pages the workflow splits one PDF into. */
-export const MAX_EXTERNAL_BALLOT_SCAN_PAGES = 500;
+/**
+ * The most pages the workflow splits one PDF into. Keeps one PDF under about
+ * 1,000 Inngest steps: two per page, plus load, finish and failure steps.
+ */
+export const MAX_EXTERNAL_BALLOT_SCAN_PAGES = 200;
 
 /** A scan in one of these states needs nothing more from the admin. */
 export const TERMINAL_EXTERNAL_BALLOT_SCAN_STATUSES = [

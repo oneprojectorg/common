@@ -39,6 +39,9 @@ export default defineConfig({
             NEXT_PUBLIC_POSTHOG_KEY: 'phc_test_never_sent',
           },
           sequence: { groupOrder: 1 },
+          // OpenCV's CommonJS export is a promise; Vitest's default interop
+          // wraps it in a module object that breaks the reader's `import()`.
+          deps: { interopDefault: false },
         },
       },
     ],

@@ -11,6 +11,16 @@ export * from './getOpenExternalBallotImport';
 export * from './recordExternalBallotReading';
 export * from './markExternalBallotScanFailed';
 export * from './addExternalBallotScanPages';
+export * from './getExternalBallotReaderContext';
+export * from './markExternalBallotScanReading';
+export * from './listExternalBallotFileScans';
+export * from './finishExternalBallotImport';
+export {
+  downloadExternalBallotScanFile,
+  externalBallotScanImagePath,
+  removeExternalBallotScanImages,
+  storeExternalBallotScanImage,
+} from './storage';
 export * from './reviewExternalBallotScan';
 export * from './countExternalBallotScans';
 export * from './setExternalBallotScanAside';

@@ -856,3 +856,44 @@ export async function trackPaperBallotScanReviewed({
     getDecisionCommonProperties({ decisionInstanceId: processInstanceId }),
   );
 }
+
+/**
+ * Track the reading workflow finishing a set of paper ballot scans, with how
+ * many it read into each status. `distinctId` is the admin who uploaded them,
+ * or the decision instance id when that account is gone.
+ */
+export async function trackPaperBallotScansRead({
+  distinctId,
+  processInstanceId,
+  importId,
+  scanCount,
+  readyCount,
+  needsReviewCount,
+  duplicateCount,
+  failedCount,
+}: {
+  distinctId: string;
+  processInstanceId: string;
+  importId: string;
+  scanCount: number;
+  readyCount: number;
+  needsReviewCount: number;
+  duplicateCount: number;
+  failedCount: number;
+}): Promise<void> {
+  await trackEventWithContext(
+    distinctId,
+    'paper_ballot_scan_read',
+    getDecisionCommonProperties({
+      decisionInstanceId: processInstanceId,
+      additionalProps: {
+        import_id: importId,
+        scan_count: scanCount,
+        ready_count: readyCount,
+        needs_review_count: needsReviewCount,
+        duplicate_count: duplicateCount,
+        failed_count: failedCount,
+      },
+    }),
+  );
+}
