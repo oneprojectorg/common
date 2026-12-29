@@ -1,12 +1,11 @@
 /**
  * Whether the process's first phase has begun.
  *
- * Phase start/end dates are stored as absolute UTC instants (the author's local
- * midnight on the chosen day, converted via `Date.toISOString()` — see
- * ProcessBuilder's `formatDateValue`). The server advances phases by comparing
- * those instants directly against `now` in UTC (see `transitionMonitor.ts`:
- * `lte(scheduledDate, new Date().toISOString())`), so we mirror that here with a
- * plain absolute-instant `>=` — no local-timezone reinterpretation.
+ * A phase starts at the first instant of its first UTC day (see `phaseDays.ts`).
+ * The server advances phases by comparing that instant directly against `now`
+ * (see `transitionMonitor.ts`: `lte(scheduledDate, new Date().toISOString())`),
+ * so we mirror that here with a plain absolute-instant `>=` — no local-timezone
+ * reinterpretation.
  *
  * A missing or unparseable start date counts as started, so CTAs/toggles stay
  * visible by default rather than being hidden by bad data.
