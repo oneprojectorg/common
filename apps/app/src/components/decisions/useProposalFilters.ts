@@ -37,7 +37,6 @@ interface ProposalFilterOptions {
   initialFilter?: ProposalFilter;
   showFilterTabs?: boolean;
   pinnedFilter?: ProposalFilter;
-  /** The term tab exists only on a voting phase. */
   currentPhase?: InstancePhaseData;
 }
 
@@ -58,9 +57,8 @@ export const useProposalFilters = ({
   const isBallot =
     phase !== 'results' && !!currentPhase && isVotingPhase(currentPhase);
 
-  // One batch, so nothing suspends on its own and fetches after the rest
-  // land. The enrolment is read only where it prefilters: on the ballot,
-  // which the ballot provider then reads from the cache.
+  // One batch, so no query suspends and fetches after the rest land. The
+  // ballot provider reads the enrolment back from this cache.
   const [[voteStatus, { items: categories }, voterEnrolment]] =
     trpc.useSuspenseQueries((t) =>
       isBallot
@@ -196,8 +194,6 @@ export const useProposalFilters = ({
   const isLeadingFilterActive =
     proposalStatus !== 'all' ||
     (!tabsOwnAudience && proposalFilter !== ProposalFilter.ALL);
-  // The term tab hides the category picks and the query ignores them, so they
-  // count for nothing there.
   const isCategoryPickHidden = proposalFilter === ProposalFilter.MY_CATEGORY;
   const activeFilterCount =
     Number(isLeadingFilterActive) +
@@ -216,8 +212,8 @@ export const useProposalFilters = ({
     setProposalFilter,
   ]);
 
-  // Follows the applied filter, not the live tab, so the count line and the
-  // empty state name the term only once its results are the ones on screen.
+  // The applied filter, not the live tab, so the term shows only once its
+  // results do.
   const appliedTerm =
     appliedFilter === ProposalFilter.MY_CATEGORY ? enrolledTerm : null;
 

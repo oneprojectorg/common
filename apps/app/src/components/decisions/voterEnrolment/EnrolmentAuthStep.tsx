@@ -14,16 +14,10 @@ import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 interface EnrolmentAuthStepProps {
   instanceId: string;
   onStepViewed: (step: EnrolmentScreen) => void;
-  /** "Browse proposals for now": closes the dialog. */
   onBrowse: () => void;
 }
 
-/**
- * Welcome and sign-in: the public Join flow with the decision's own welcome.
- * The claim completes the account here, with no personal-details screen in
- * between, and brings the voter back to this page with `?enrol=1`, where the
- * dialog reopens at the next step.
- */
+// Returns to this page with `?enrol=1`, which reopens the dialog at the next step.
 export const EnrolmentAuthStep = ({
   instanceId,
   onStepViewed,
@@ -41,7 +35,7 @@ export const EnrolmentAuthStep = ({
   useEffect(() => {
     onStepViewed(screenRef.current);
   }, [onStepViewed]);
-  // Reported as it changes; a resent code keeps the voter on the same screen.
+  // A resent code stays on the same screen, so only changes are reported.
   const changeScreen = (next: EnrolmentScreen) => {
     if (next !== screenRef.current) {
       screenRef.current = next;

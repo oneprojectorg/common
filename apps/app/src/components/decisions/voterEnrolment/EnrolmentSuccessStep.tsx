@@ -13,11 +13,9 @@ import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 interface EnrolmentSuccessStepProps {
   instanceId: string;
   onStepViewed: (step: EnrolmentScreen) => void;
-  /** "Start voting": closes the dialog onto the voter's ballot. */
   onDone: () => void;
 }
 
-/** Confirms the registration and names the term the ballot was placed in. */
 export const EnrolmentSuccessStep = ({
   instanceId,
   onStepViewed,

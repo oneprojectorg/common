@@ -1,7 +1,6 @@
 import { configureFastCheck } from '@op/vitest-config/fast-check';
 import { afterAll, vi } from 'vitest';
 
-// FC_NUM_RUNS and FC_SEED, as in @op/common (see its testing/README.md).
 configureFastCheck();
 
 /**

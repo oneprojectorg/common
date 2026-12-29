@@ -29,7 +29,7 @@ import {
 } from './ToSAcceptanceScreen';
 import { useOnboardingFormStore } from './useOnboardingFormStore';
 
-// Stable, since MultiStepForm re-validates every step when `schemas` changes.
+// Module-level: MultiStepForm re-validates every step when `schemas` changes.
 const FULL_SCHEMAS = [PersonalDetailsFormValidator, ToSStepValidator];
 const POLICY_SCHEMAS = [ToSStepValidator];
 
@@ -43,8 +43,7 @@ const ProgressInPortal = (props: ProgressComponentProps) => (
  * Onboarding for an anonymous visitor who just upgraded (see LinkAccountPanel /
  * PromoteAccountModal), reached at `/start?promote=1`. Skips org joining:
  * personal details, accept ToS, then hard-navigate back to the decision with a
- * fresh cache. `details=0` (see getOnboardingPath) drops the personal details
- * and asks for the policies alone.
+ * fresh cache. `details=0` skips the personal details.
  */
 export const PromoteOnboardingFlow = ({
   hasHydrated,

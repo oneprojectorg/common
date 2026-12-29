@@ -38,15 +38,8 @@ interface EnrolmentWhereStepProps {
 
 type AddressResolution = RouterOutput['decision']['resolveVoterAddress'];
 
-/**
- * The last step for a signed-in voter: place the ballot (from a home address,
- * by choosing directly, or both, as the phase rule allows) and affirm the
- * rule's attestation. The address is sent once to be matched and never kept.
- *
- * The copy never names the kind of term the ballot is placed in: a process
- * may use its categories for any kind of area or group, and only the
- * term's own label is shown.
- */
+// The address is matched once and never kept. The copy never names the kind of
+// term: only the term's own label shows.
 export const EnrolmentWhereStep = ({
   instanceId,
   onStepViewed,
@@ -66,9 +59,8 @@ export const EnrolmentWhereStep = ({
       processInstanceId: instanceId,
     });
 
-  // Deliberately not invalidated on success: the enrolment turning "enrolled"
-  // would unmount the bar and this dialog before the confirmation shows. The
-  // gate refreshes it when the voter closes the confirmation.
+  // Not invalidated: an enrolled status would unmount this dialog before the
+  // confirmation shows. The gate refreshes it on close.
   const affirm = trpc.decision.affirmVoterAttestation.useMutation({
     onSuccess: onRegistered,
   });
@@ -84,10 +76,8 @@ export const EnrolmentWhereStep = ({
     chooseCategory: false,
   };
   const needsCategory = enrolment?.step === 'awaiting_category';
-  // Finishing freezes the row, and a category or address write still on
-  // its way would then be refused and the voter's choice lost. Finish waits
-  // for them, even an optional choice the step doesn't ask for: each write
-  // stays pending until the enrolment has been read back.
+  // Finishing freezes the row, so it waits for any category or address write
+  // in flight, or the voter's choice is lost.
   const isPlacing =
     useIsMutating({
       mutationKey: getMutationKey(trpc.decision.chooseVoterCategory),
@@ -149,7 +139,6 @@ export const EnrolmentWhereStep = ({
             />
           }
           label={
-            // Written by the process admin, shown as they wrote it.
             <bdi>{activeRule.attestation || t('attestationFallback')}</bdi>
           }
         />
@@ -178,10 +167,6 @@ export const EnrolmentWhereStep = ({
   );
 };
 
-/**
- * The home address, matched to a boundary when it loses focus or on "Find".
- * The result is announced under the field.
- */
 const AddressField = ({
   instanceId,
   isRequired,
@@ -190,7 +175,6 @@ const AddressField = ({
 }: {
   instanceId: string;
   isRequired: boolean;
-  /** The voter may pick from the list below when the address doesn't place them. */
   canChooseInstead: boolean;
   /** Awaited, so the lookup stays pending until the enrolment is read back. */
   onResolved: () => Promise<unknown>;
@@ -207,8 +191,6 @@ const AddressField = ({
       result.status === 'resolved' ? onResolved() : undefined,
   });
 
-  // Leaving the field looks the address up once; "Find" also tries again
-  // after a failed lookup, which is what its message asks for.
   const find = ({ retry }: { retry: boolean }) => {
     const trimmed = address.trim();
     if (!trimmed || resolve.isPending) {
@@ -224,8 +206,6 @@ const AddressField = ({
     resolve.mutate({ processInstanceId: instanceId, address: trimmed });
   };
 
-  // A result describes the address it was found for; once the voter edits it,
-  // it no longer applies.
   const isCurrent = lookedUp !== null && lookedUp === address.trim();
   const result = isCurrent ? resolve.data : undefined;
   const failure = isCurrent
@@ -306,7 +286,6 @@ const AddressField = ({
   );
 };
 
-/** Choose the term directly from the process's categories. */
 const CategoryField = ({
   instanceId,
   selectedId,
@@ -316,9 +295,7 @@ const CategoryField = ({
 }: {
   instanceId: string;
   selectedId: string | null;
-  /** Sits under the address as the other way in, rather than on its own. */
   isAlternative: boolean;
-  /** The voter cannot finish without one; otherwise the choice is offered. */
   isRequired: boolean;
   /** Awaited, so the choice stays pending until the enrolment is read back. */
   onChosen: () => Promise<unknown>;
@@ -360,7 +337,7 @@ const CategoryField = ({
         }}
       >
         <SelectTrigger id={triggerId} className="w-full">
-          {/* The chosen label is admin-authored and clamps: isolate it as EnumSelectField does. */}
+          {/* Admin-authored and clamped: `dir="auto"`, not `<bdi>`. */}
           <SelectValue
             placeholder={t('choosePlaceholder')}
             dir="auto"

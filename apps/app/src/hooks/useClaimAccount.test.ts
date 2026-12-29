@@ -98,8 +98,7 @@ describe('getOnboardingPath properties', () => {
     '%E0%A4%A',
   );
 
-  // Paths built from locale-like segments make safe destinations common;
-  // the rest are the shapes an attacker or a stale link might send.
+  // Locale-like segments make safe destinations common.
   const destArbitrary = fc.oneof(
     pathArbitrary,
     unsafeArbitrary,
@@ -184,8 +183,8 @@ describe('getOnboardingPath properties', () => {
     );
   });
 
-  // An encoded path ('%2Fes%2F…') is left out: it is safe, yet onboarding
-  // falls back to the default locale for it, which is not clearly intended.
+  // Encoded paths ('%2Fes%2F…') are left out: onboarding falls back to the
+  // default locale for them, which is not clearly intended.
   it('given any destination, then onboarding runs in the locale of its first path segment when the destination is safe, and in the default locale otherwise', () => {
     const localeAfterSlashArbitrary = fc
       .tuple(

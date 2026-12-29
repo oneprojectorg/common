@@ -42,28 +42,14 @@ const VoterEnrolmentDialogContent = dynamic(
 
 interface VoterEnrolmentGateProps {
   instanceId: string;
-  /**
-   * The viewer still has to register, so the bar stands in for the submit bar.
-   * The gate stays mounted after they finish, to keep the confirmation open
-   * while the page catches up.
-   */
+  /** False once registered; the gate stays mounted to keep the confirmation open. */
   showBar: boolean;
-  /** A floating control that must stay clear of the bar, such as the mobile view switch. */
   aboveBar?: ReactNode;
 }
 
 /**
- * Stands in for the ballot's submit bar while the viewer has not registered
- * for a phase that asks voters to: a bar inviting them to register, and the
- * dialog that takes them through it. Never names the kind of term a ballot is
- * placed in; only the term's own label shows.
- *
- * The dialog opens from the bar, or by itself for a signed-in voter who has
- * not finished. Closing it keeps it closed for the rest of the session, except
- * for the redirect back from account onboarding (`?enrol=1`), which reopens it
- * where the voter left off.
- *
- * Reads `?enrol` through nuqs, so it must sit under a Suspense boundary.
+ * Closing the dialog keeps it closed for the session, except that `?enrol=1`
+ * reopens it. Reads `?enrol` through nuqs, so it must sit under Suspense.
  */
 export const VoterEnrolmentGate = ({
   instanceId,
@@ -87,10 +73,8 @@ export const VoterEnrolmentGate = ({
 
   const isConfirmed = !!user && !user.isAnonymous;
   const isFromUrl = enrolParam === '1';
-  // A voter who has finished has nothing to do here: `?enrol=1` can come
-  // back with an enrolled voter who signed in through the dialog's own
-  // login link. `isRegistered` outlives `needsEnrolment`: the confirmation
-  // shows until it is closed, and the queries refresh then.
+  // `?enrol=1` can bring back an already-enrolled voter. `isRegistered`
+  // outlives `needsEnrolment` so the confirmation stays until closed.
   const isOpen =
     isRegistered ||
     (needsEnrolment &&

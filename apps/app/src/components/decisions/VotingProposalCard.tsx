@@ -109,8 +109,7 @@ export const VotingProposalCard = ({
   const rank = ranked
     ? getBallotRank({ ballotIds: selectedIds, id: proposal.id })
     : undefined;
-  // A press still explains why: the ballot says which. The category comes
-  // first, since it never changes with the picks.
+  // Category first: it never changes with the picks.
   const unselectableHint = isOutsideCategory(proposal)
     ? outsideCategoryHint
     : isOverBudget(proposal)

@@ -14,7 +14,7 @@ const { assign, completeOnboarding, goToOnboarding, requestEmailCode } =
     assign: vi.fn(),
     completeOnboarding: vi.fn(async () => undefined),
     goToOnboarding: vi.fn(),
-    // Confirmations off: the email applies at once, with no code to enter.
+    // Confirmations off: no code to enter.
     requestEmailCode: vi.fn(async () => ({ ok: true, needsOtp: false })),
   }));
 
@@ -74,7 +74,6 @@ describe('ClaimAccountDialogBody', () => {
       screen.getByRole('textbox', { name: 'Email' }),
       'voter@example.com',
     );
-    // A valid email alone does not send: the policies come first.
     expect(send).toHaveProperty('disabled', true);
 
     await user.click(screen.getByRole('checkbox', { name: /I agree to the/ }));

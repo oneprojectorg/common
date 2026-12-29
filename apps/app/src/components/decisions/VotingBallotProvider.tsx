@@ -46,7 +46,6 @@ interface VotingBallot {
   canManageProposals: boolean;
   /** The voter has voted or may not vote (yet): the cards show the ballot as cast. */
   isReadOnly: boolean;
-  /** A bar is fixed to the bottom of the screen: the submit bar or the register bar. */
   hasBottomBar: boolean;
   ranked: boolean;
   /** A submitted ballot keeps its ranks after the ranked phase closes. */
@@ -56,7 +55,6 @@ interface VotingBallot {
   /** Shown on hover over an unaffordable card, and when one is pressed. */
   overBudgetHint?: string;
   isOverBudget: (proposal: Proposal) => boolean;
-  /** Shown on a card outside the voter's category, and when one is pressed. */
   outsideCategoryHint?: string;
   isOutsideCategory: (proposal: Proposal) => boolean;
   toggleProposal: (proposal: Proposal) => void;
@@ -124,10 +122,6 @@ export const VotingBallotProvider = ({
 
   const utils = trpc.useUtils();
 
-  // A phase can ask voters to register before they vote. Until the viewer
-  // has, the ballot is read-only and the register bar stands in for the
-  // submit bar. A visitor without an account holds the vote through the
-  // decision's Public role, and registering starts with making one.
   const enrolmentStatus = useVoterEnrolmentStatus(instanceId);
 
   // Determine voting state
@@ -135,8 +129,7 @@ export const VotingBallotProvider = ({
   const hasEnrolmentGate =
     canVote && !hasVoted && enrolmentStatus.rule !== null;
   const needsEnrolment = hasEnrolmentGate && enrolmentStatus.needsEnrolment;
-  // The server refuses a ballot with a pick outside the voter's term
-  // (`submitVote`), so the ballot refuses the pick first.
+  // `submitVote` refuses a pick outside the voter's term, so the ballot does too.
   const enrolledTerm = hasEnrolmentGate
     ? getEnrolledTerm(enrolmentStatus)
     : null;

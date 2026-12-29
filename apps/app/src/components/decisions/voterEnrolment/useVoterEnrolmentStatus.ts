@@ -2,11 +2,7 @@
 
 import { trpc } from '@op/api/client';
 
-/**
- * The viewer's enrolment for the decision's current phase. Suspends, like
- * the proposal list's own read of it (`useProposalFilters`), which has
- * already put it in the cache by the time the ballot mounts.
- */
+// `useProposalFilters` has already cached this by the time the ballot mounts.
 export const useVoterEnrolmentStatus = (instanceId: string) => {
   const [{ rule, enrolment }] =
     trpc.decision.getVoterEnrolment.useSuspenseQuery({
@@ -16,7 +12,6 @@ export const useVoterEnrolmentStatus = (instanceId: string) => {
   return {
     rule,
     enrolment,
-    /** The phase asks voters to register, and this viewer has not finished. */
     needsEnrolment: rule !== null && enrolment?.step !== 'enrolled',
   };
 };

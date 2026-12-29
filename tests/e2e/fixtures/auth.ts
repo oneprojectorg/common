@@ -300,10 +300,7 @@ export async function authenticateAnonymously(page: Page) {
   await applySession(page, session);
 }
 
-/**
- * A visitor with no session, and the analytics consent prompt answered (see
- * createSignedInStorageState) so it does not sit over the page.
- */
+/** The analytics consent prompt is answered so it does not cover the page. */
 export function anonymousStorageState(): StorageState {
   return {
     cookies: [],

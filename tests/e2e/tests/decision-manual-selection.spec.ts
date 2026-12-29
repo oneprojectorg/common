@@ -445,9 +445,8 @@ test.describe('Decision Manual Selection — full flow', () => {
       .getByRole('button', { name: 'View public results page' })
       .click();
     await expect(successDialog).not.toBeVisible({ timeout: 15_000 });
-    // Dismissal closes the dialog at once but strips the param with an async
-    // router.replace; a reload that lands first reopens the dialog and inerts
-    // the results behind it.
+    // The param is stripped by an async router.replace; a reload before it
+    // lands reopens the dialog.
     await expect(authenticatedPage).not.toHaveURL(/resultsLive=1/, {
       timeout: 15_000,
     });

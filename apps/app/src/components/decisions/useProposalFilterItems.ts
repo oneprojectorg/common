@@ -18,13 +18,11 @@ export const useProposalFilterItems = ({
 }: {
   hasVoted: boolean;
   currentProfileId: string | undefined;
-  /** Set only on a voting phase where the voter enrolled with a term. */
   enrolledTerm: EnrolledTerm | null;
 }): ProposalFilterItem[] => {
   const t = useTranslations('decisions.proposals');
 
   return [
-    // First: on the ballot it is where an enrolled voter starts.
     ...(enrolledTerm
       ? [
           {

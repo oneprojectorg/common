@@ -10,8 +10,7 @@ import {
 
 type Enrolment = NonNullable<VoterEnrolmentState['enrolment']>;
 
-// A small pool with near-misses (case, padding), so categories and labels
-// collide often and a loose comparison would be caught.
+// Near-misses (case, padding) so a loose comparison is caught.
 const labelArbitrary: fc.Arbitrary<string> = fc.constantFrom(
   'North',
   'north',

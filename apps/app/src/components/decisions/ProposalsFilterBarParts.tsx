@@ -38,7 +38,6 @@ export const ProposalsListHeader = ({
 }: {
   count: number;
   total: number;
-  /** The voter's taxonomy term label, on the tab scoped to it. */
   term?: string;
 }) => (
   // The count is the only feedback a screen reader gets that a filter landed.
@@ -57,10 +56,8 @@ export const MyProposalsHeader = () => {
   return <Header3>{t('decisions.proposals.myProposalsOption')}</Header3>;
 };
 
-// "328 proposals in <term>": the term already names the pool, so no "of N".
-// The label is admin-authored and may run against the page direction; the
-// message is a plain string, so it is isolated with Unicode marks rather
-// than `<bdi>`.
+// No "of N": the term names the pool. A plain-string message, so the label is
+// isolated with Unicode marks rather than `<bdi>`.
 const ProposalCountInTerm = ({
   count,
   term,

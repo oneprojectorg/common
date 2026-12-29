@@ -15,7 +15,6 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { EnrolmentWhereStep } from './EnrolmentWhereStep';
 
 const { affirm, choose, chooseHandle, invalidate, resolve } = vi.hoisted(() => {
-  // The category write stays in flight until the test lets it finish.
   const chooseHandle: { finish: () => void } = { finish: () => undefined };
 
   return {
@@ -33,7 +32,7 @@ const { affirm, choose, chooseHandle, invalidate, resolve } = vi.hoisted(() => {
 });
 
 vi.mock('@op/api/client', () => {
-  // Each mocked procedure carries its own key, as the real client's do.
+  // Distinct keys, as the real client's, for `useIsMutating`.
   const procedure = <T,>(mutationFn: () => Promise<T>, key: string) => ({
     mutationKey: [[key]],
     useMutation: (options: object) =>

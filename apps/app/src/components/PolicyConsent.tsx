@@ -6,10 +6,6 @@ import { type ReactNode, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-/**
- * "I agree to the Terms of Service and Privacy Policy", as a checkbox. The
- * caller keeps the answer; the policies open in a new tab.
- */
 export const PolicyConsentField = ({
   checked,
   onCheckedChange,
@@ -46,11 +42,7 @@ export const PolicyConsentField = ({
   );
 };
 
-/**
- * A link to a policy page from inside a consent label. Opens in a new tab,
- * said out loud for screen readers, without toggling the checkbox the label
- * belongs to: the click must not reach the surrounding control.
- */
+// Inside the checkbox's label: a click must not toggle the checkbox.
 const PolicyLink = ({
   href,
   children,

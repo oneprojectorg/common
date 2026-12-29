@@ -22,19 +22,12 @@ import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 
 interface VoterEnrolmentDialogContentProps {
   instanceId: string;
-  /** The voter finished in this dialog; it shows the confirmation. */
   isRegistered: boolean;
   onRegistered: () => void;
   onStepViewed: (step: EnrolmentScreen) => void;
   onClose: () => void;
 }
 
-/**
- * The enrolment dialog's body. Which screen shows follows from who the viewer
- * is: a visitor without an account signs in first (the redirect through
- * onboarding brings them back here), a signed-in voter places their ballot and
- * affirms, and a voter who just finished sees the confirmation.
- */
 export const VoterEnrolmentDialogContent = (
   props: VoterEnrolmentDialogContentProps,
 ) => (

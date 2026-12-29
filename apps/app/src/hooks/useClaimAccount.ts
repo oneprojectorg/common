@@ -86,13 +86,8 @@ export function getClaimPhoneErrorMessage(
   return t('onboarding.phoneCodeNotSentError');
 }
 
-/** What the promote onboarding asks for before it returns. */
 interface OnboardingPathOptions {
-  /**
-   * Defaults to true: personal details, then the policies. False asks for
-   * the policies alone, for a claim that agreed to nothing else on its own
-   * screen and keeps the profile's generated name.
-   */
+  /** False asks for the policies alone. */
   personalDetails?: boolean;
 }
 
@@ -111,8 +106,7 @@ export function getOnboardingPath(
 ): string {
   const safeDest = dest && isSafeRedirectPath(dest) ? dest : '/';
   // A safe path isn't necessarily locale-prefixed (e.g. /info/tos), so
-  // validate the first segment before building the /start URL from it. The
-  // segment ends at the next slash, query or fragment.
+  // validate the first segment before building the /start URL from it.
   const firstSegment = safeDest.split(/[/?#]/)[1] ?? '';
   const locale = SUPPORTED_LOCALES.some((l) => l === firstSegment)
     ? firstSegment

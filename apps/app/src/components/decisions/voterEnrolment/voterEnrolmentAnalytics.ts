@@ -4,17 +4,12 @@ import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { usePostHog } from 'posthog-js/react';
 import { useMemo } from 'react';
 
-/** What put the enrolment dialog on screen. */
 export type VoterEnrolmentTrigger = 'bar' | 'auto' | 'url';
 
-/** The screens of the enrolment dialog, in the order a new voter meets them. */
 export type EnrolmentScreen = 'welcome' | 'code' | 'where' | 'success';
 
-/**
- * Client-side enrolment events: the server tracks every write
- * (`voter_category_resolved`, `voter_enrolled`), so these cover only what it
- * cannot see. Never pass the address or the contact details.
- */
+// Only what the server cannot see: it tracks every write. Never pass the
+// address or contact details.
 export const useVoterEnrolmentAnalytics = (instanceId: string) => {
   const posthog = usePostHog();
 

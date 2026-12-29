@@ -47,38 +47,22 @@ import { PolicyConsentField } from '../PolicyConsent';
 import { isValidEmail } from './emailUtils';
 
 /**
- * What follows a successful claim. `onboarding` goes through the promote
- * onboarding at /start (personal details, then the policies) and back to
- * `returnPath`. `return` completes the account here, with the policies
- * agreed to on this screen, and goes straight back: the profile keeps its
- * generated name. Google always goes through onboarding, since its redirect
- * cannot complete the account in this page; with `return` that onboarding is
- * the policies alone.
+ * `return` completes the account here, keeping the generated name. Google
+ * always goes through onboarding; with `return`, for the policies alone.
  */
 type AfterClaim = 'onboarding' | 'return';
 
 interface ClaimAccountDialogBodyProps {
-  /** Where the voter lands once their account is claimed. */
   returnPath: string;
-  /** Defaults to `onboarding`. */
   afterClaim?: AfterClaim;
-  /** The first screen's title; the code screen names the channel instead. */
+  /** First screen only; the code screen has its own. */
   title: ReactNode;
-  /** The first screen's description; the code screen says where the code went. */
+  /** First screen only; the code screen has its own. */
   description: ReactNode;
-  /** "Browse proposals for now": closes the dialog. */
   onBrowse: () => void;
-  /** Which screen is showing, for analytics. */
   onScreenChange?: (screen: 'contact' | 'code') => void;
 }
 
-/**
- * The public Join flow's body: claims a full account for the current visitor
- * (see useClaimAccount) with a one-time code sent by email or SMS, or with
- * Google, then goes through the promote onboarding and back to `returnPath`.
- * Shared by the header's Join modal and the voter enrolment dialog, so a fix
- * to the claim flow lands once.
- */
 export const ClaimAccountDialogBody = ({
   returnPath,
   afterClaim = 'onboarding',
@@ -90,15 +74,12 @@ export const ClaimAccountDialogBody = ({
   const t = useTranslations();
   const flow = useClaimAccountFlow({ returnPath, afterClaim, onScreenChange });
   const { otpSent, isPhone, isSubmitting, activeChannel, smsEnabled } = flow;
-  // The claim flow is for a visitor with no account: it refuses a contact
-  // that already has one. A returning voter signs in instead, and comes
-  // back to the same place. Native anchor: /login is outside the [locale]
-  // tree, so a RAC link 404s at /en/login (same as HeaderUserMenu).
+  // A contact that already has an account signs in instead. Native anchor:
+  // /login is outside the [locale] tree, so a RAC link 404s.
   const loginHref = getLoginHref({ attempted: returnPath });
 
   return (
     <>
-      {/* DialogContent renders the dismiss X; DialogTitle names the dialog. */}
       <DialogHeader>
         <DialogTitle className="text-center">
           {otpSent
@@ -215,7 +196,6 @@ export const ClaimAccountDialogBody = ({
   );
 };
 
-/** The claim flow's state and transitions: contact, then code, then what follows the claim. */
 const useClaimAccountFlow = ({
   returnPath,
   afterClaim,
@@ -232,8 +212,6 @@ const useClaimAccountFlow = ({
     verifyPhoneCode,
   } = useClaimAccount();
   const completeOnboarding = useCompleteOnboarding();
-  // Same flag the login screen gates its phone channel on, so the two agree
-  // about whether SMS exists at all.
   const smsEnabled = useFeatureFlag('sms-login') ?? false;
 
   const [email, setEmail] = useState('');
@@ -245,8 +223,7 @@ const useClaimAccountFlow = ({
   const [codeError, setCodeError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasAgreed, setHasAgreed] = useState(false);
-  // Onboarding collects the policies on its own screen; a claim that returns
-  // here agrees to them before the code is sent.
+  // Onboarding asks for the policies on its own screen.
   const needsConsent = afterClaim === 'return';
 
   const setOtpSent = (sent: boolean) => {
@@ -254,27 +231,17 @@ const useClaimAccountFlow = ({
     onScreenChange?.(sent ? 'code' : 'contact');
   };
 
-  // With the flag off there is no phone channel to be on, even if a previous
-  // render put us there.
   const activeChannel: AuthChannel = smsEnabled ? channel : 'email';
   const isPhone = activeChannel === 'phone';
 
-  // People type `(415) 555-0132`. Validate what they meant, and send that.
   const contactIsValid = isPhone
     ? isValidTypedPhoneNumber(phone)
     : isValidEmail(email);
   const canSendCode = contactIsValid && (!needsConsent || hasAgreed);
 
-  // Google is a redirect flow, not an in-page OTP exchange, so the
-  // destination has to travel as the callback's own `redirect` param.
-  //
-  // KNOWN GAP: unlike requestEmailCode/requestPhoneCode (see useClaimAccount's
-  // module doc), this goes through the standard /api/auth/callback, which
-  // calls account.login and enforces the invite-only allow-list. A public,
-  // uninvited visitor who picks "Continue with Google" here will be rejected
-  // and their freshly-created account deleted — the exact gate the claim flow
-  // exists to bypass. Left as-is per product decision; needs a claim-flow
-  // equivalent (linkIdentity) before this is correct for public processes.
+  // KNOWN GAP: /api/auth/callback enforces the invite-only allow-list, so an
+  // uninvited visitor is rejected and their new account deleted. Needs a
+  // claim-flow equivalent (linkIdentity).
   const continueWithGoogle = async () => {
     const callbackUrl = new URL('/api/auth/callback', window.location.origin);
     callbackUrl.searchParams.set(
@@ -289,9 +256,6 @@ const useClaimAccountFlow = ({
     });
   };
 
-  // The account is claimed: finish as `afterClaim` says. Both ends leave the
-  // page, so `isSubmitting` stays on; a failure to complete the account
-  // reports where the voter is and lets them try again.
   const finishClaim = async (setError: (message: string) => void) => {
     if (afterClaim === 'onboarding') {
       goToOnboarding(returnPath);
@@ -309,7 +273,7 @@ const useClaimAccountFlow = ({
   };
 
   const submitContact = async () => {
-    // Enter in the contact field lands here too, so the gate is the flow's.
+    // Enter in the contact field bypasses the disabled button.
     if (isSubmitting || !canSendCode) {
       return;
     }
@@ -317,8 +281,8 @@ const useClaimAccountFlow = ({
     setIsSubmitting(true);
     setContactError(undefined);
 
-    // Deliberately left submitting through the success-navigation path so the
-    // form can't be re-submitted while window.location is unloading the page.
+    // Stays submitting on success, so the form can't resubmit while the page
+    // unloads.
     try {
       const result = isPhone
         ? await requestPhoneCode(phone, { mintAnonSession: true })

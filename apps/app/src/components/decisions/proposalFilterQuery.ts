@@ -60,7 +60,6 @@ export const resolveFilters = ({
   filterParam: ProposalFilter | null;
   initialFilter: ProposalFilter | undefined;
   hasVoted: boolean;
-  /** The voter finished enrolment with a taxonomy term. */
   hasEnrolledTerm: boolean;
   statusParam: ProposalStatusFilter | null;
   /** Statuses the reader can pick; Liked needs a profile. */
@@ -70,10 +69,7 @@ export const resolveFilters = ({
     ? everyFilter.filter((filter) => TAB_BAR_FILTERS.includes(filter.id))
     : everyFilter;
 
-  // A cast ballot outranks the term: once a voter has voted, what they chose
-  // is what they came back to see, and every pick on it already lies in their
-  // term. Before voting, an enrolled voter starts on their term's proposals,
-  // the only ones their ballot can hold. An explicit `?filter=` beats both.
+  // A cast ballot outranks the term: every pick on it already lies in the term.
   const defaultFilter = hasVoted
     ? ProposalFilter.MY_BALLOT
     : hasEnrolledTerm
@@ -123,7 +119,6 @@ interface QueryParamsInput {
   instanceId: string;
   phase: 'results' | undefined;
   currentProfileId: string | undefined;
-  /** The voter's enrolled taxonomy term, for `MY_CATEGORY`. */
   enrolledTermId?: string;
   categories: string[];
   search: string;
@@ -150,9 +145,8 @@ export const buildQueryParams = ({
     phase,
   };
 
-  // The term tab replaces any `?category=` pick rather than ANDing with it:
-  // the category sheet is hidden on that tab, so a stale pick there would
-  // narrow the list with no visible control to undo it.
+  // Replaces any `?category=` pick: the category sheet is hidden on this tab,
+  // so a stale pick could not be undone.
   if (filter === ProposalFilter.MY_CATEGORY && enrolledTermId) {
     params.categoryIds = [enrolledTermId];
   } else if (categories.length > 0) {

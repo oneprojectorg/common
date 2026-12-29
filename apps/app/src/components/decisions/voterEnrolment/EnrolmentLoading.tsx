@@ -5,7 +5,6 @@ import { Spinner } from '@op/sense/Spinner';
 
 import { useTranslations } from '@/lib/i18n';
 
-/** The dialog's body while its steps load, or while a step's reads are in flight. */
 export const EnrolmentLoading = () => {
   const t = useTranslations('decisions.voterEnrolment');
 

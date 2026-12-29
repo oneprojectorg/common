@@ -349,8 +349,7 @@ const ProposalsListContent = ({
   const t = useTranslations();
   const posthog = usePostHog();
 
-  // A reader's own pick only; the default tab a page lands on is not one.
-  // Ballot-only: elsewhere the tabs are the long-standing browse filter.
+  // Explicit picks only, not the tab a page lands on.
   const changeFilterTab = useCallback(
     (next: ProposalFilter) => {
       setProposalFilter(next);
@@ -523,8 +522,7 @@ const ProposalsListContent = ({
     setSelectedCategories,
     sortOrder,
     setSortOrder,
-    // The term tab is itself the category scope: offering picks there would
-    // read as narrowing it, while the query ignores them.
+    // The query ignores category picks on the term tab.
     categories: isCategoryPickHidden ? [] : categories,
   };
 
@@ -566,8 +564,7 @@ const ProposalsListContent = ({
   // empty state can't disagree about which one is showing.
   const browseView = isEmptyUnfiltered ? 'grid' : effectiveView;
 
-  // The term holds nothing yet. A search or status pick on top of it keeps the
-  // generic empty state, which names the search and offers to clear it.
+  // A search or status pick keeps the generic empty state, which can clear it.
   const emptyTerm =
     allProposals.length === 0 &&
     !queryParams.search &&

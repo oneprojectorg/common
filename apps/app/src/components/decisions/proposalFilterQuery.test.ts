@@ -397,7 +397,7 @@ describe('buildQueryParams properties', () => {
     ),
   );
 
-  // An empty id is how an unenrolled voter reaches the builder, as is none.
+  // An unenrolled voter passes no id or an empty one.
   const noTermArbitrary = fc.constantFrom<string | undefined>(undefined, '');
 
   it('given the term tab and an enrolled term, then the query is scoped to exactly that term whatever categories are picked', () => {

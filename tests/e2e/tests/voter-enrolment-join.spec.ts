@@ -24,22 +24,14 @@ import {
   test,
 } from '../fixtures/index.js';
 
-/**
- * One journey, the way a public voter takes it: sign up in the enrolment
- * dialog, come back to the decision, choose a category, affirm, vote within
- * that category, and return by the sign-up link once the ballot is in. The
- * edges (address lookups, refusals, rule combinations) are the service's
- * property and integration tests, not journeys.
- */
+// One journey; the edges (address lookups, refusals, rule combinations) are
+// covered by the service's property and integration tests.
 test.describe('Voter enrolment from a public ballot', () => {
   test.use({ storageState: anonymousStorageState() });
 
   const admin = createSupabaseAdminClient();
 
-  /**
-   * A public decision in its voting phase that asks for an address and offers
-   * the choice instead, with two categories to register for.
-   */
+  /** Asks for an address, offers the choice instead, and has two categories. */
   async function seedPublicVotingDecision() {
     const label = randomUUID().slice(0, 6);
     const north = `North ${label}`;
@@ -110,9 +102,8 @@ test.describe('Voter enrolment from a public ballot', () => {
       return term.taxonomyTermId;
     };
 
-    // One proposal per category. The card reads the label from
-    // proposalData; the server filters and validates by the junction row,
-    // so both are written.
+    // The card reads the label from proposalData; the server filters by the
+    // junction row, so both are written.
     const [northProposal, southProposal] = await Promise.all(
       [north, south].map(async (categoryLabel) => {
         const title = `${categoryLabel} community garden`;
@@ -148,7 +139,6 @@ test.describe('Voter enrolment from a public ballot', () => {
     };
   }
 
-  /** Registers the voter for a category, chosen instead of an address, and opens the ballot. */
   async function registerFor(page: Page, dialog: Locator, category: string) {
     await dialog
       .getByRole('combobox', { name: 'Or choose it yourself' })
@@ -165,7 +155,6 @@ test.describe('Voter enrolment from a public ballot', () => {
     await dialog.getByRole('button', { name: 'Start voting' }).click();
   }
 
-  /** From the ballot, through the welcome dialog, to the claimed account's return. */
   async function signUpFromBallot(
     page: Page,
     { slug, label }: { slug: string; label: string },
@@ -184,14 +173,11 @@ test.describe('Voter enrolment from a public ballot', () => {
 
     const email = `voter-${randomUUID().slice(0, 8)}@example.com`;
     await dialog.getByRole('textbox', { name: 'Email' }).fill(email);
-    // The policies are agreed to here: there is no onboarding screen between
-    // the claim and the ballot.
     await dialog
       .getByRole('checkbox', { name: 'I agree to the' })
       .check({ force: true });
 
-    // Confirmations are off in e2e, so sending the code claims the account at
-    // once and brings the voter straight back to the ballot.
+    // Confirmations are off in e2e, so sending the code claims the account.
     await dialog.getByRole('button', { name: 'Email me a code' }).click();
     await expect(page).toHaveURL(
       new RegExp(`/decisions/${slug}/current\\?enrol=1`),
@@ -202,8 +188,6 @@ test.describe('Voter enrolment from a public ballot', () => {
     await expect(
       dialog.getByRole('heading', { name: 'Where do you live?' }),
     ).toBeVisible({ timeout: 15000 });
-    // The step the voter comes back to is clean: the address is asked for
-    // and no error from before the sign-up sits over it.
     await expect(
       dialog.getByRole('textbox', { name: 'Home address' }),
     ).toBeVisible();
@@ -227,8 +211,7 @@ test.describe('Voter enrolment from a public ballot', () => {
     const dialog = await signUpFromBallot(page, { slug, label });
     await registerFor(page, dialog, north);
 
-    // The ballot opens on the voter's own category. The label is isolated
-    // for bidi, so match it rather than the whole name.
+    // The label is bidi-isolated, so match it rather than the whole name.
     const ownTab = page.getByRole('tab', { selected: true });
     await expect(ownTab).toBeVisible({ timeout: 15000 });
     await expect(ownTab).toContainText('Proposals in');
@@ -240,23 +223,19 @@ test.describe('Voter enrolment from a public ballot', () => {
         .filter({ hasText: title });
     const toggle = (title: string) => card(title).getByRole('checkbox');
 
-    // The voter's own tab lists only their category.
     await expect(card(northProposal.title)).toBeVisible({ timeout: 15000 });
     await expect(card(southProposal.title)).toHaveCount(0);
     await toggle(northProposal.title).click();
     await expect(toggle(northProposal.title)).toBeChecked();
     await expect(page.getByText('1 proposal selected')).toBeVisible();
 
-    // Every proposal shows on the full list, but one outside the voter's
-    // category cannot go on the ballot: the server would refuse it.
     await page.getByRole('tab', { name: 'All proposals' }).click();
     await expect(card(southProposal.title)).toHaveAttribute(
       'aria-disabled',
       'true',
       { timeout: 15000 },
     );
-    // aria-disabled, not disabled, so a press can explain itself; Playwright
-    // treats it as disabled and would wait forever without force.
+    // Playwright treats aria-disabled as disabled and would wait forever.
     await toggle(southProposal.title).click({ force: true });
     const hint = page.locator('[data-slot="toast"]').filter({
       hasText: 'Your ballot is for',
@@ -302,13 +281,10 @@ test.describe('Voter enrolment from a public ballot', () => {
     expect(enrolment.enrolledAt).not.toBeNull();
     expect(enrolment.taxonomyTermId).toBe(northTermId);
 
-    // The sign-up link carries ?enrol=1; following it again once registered
-    // must not reopen registration.
+    // Revisiting the sign-up link once registered must not reopen registration.
     await page.goto(`/en/decisions/${slug}/current?enrol=1`);
-    // The own-category tab needs the enrolment loaded, which is what the gate
-    // decides on; checking for no dialog before that would pass vacuously.
-    // A cast ballot opens on "My ballot", so look for the tab, not the
-    // selection.
+    // Wait for the term tab, or the no-dialog check passes vacuously. A cast
+    // ballot opens on "My ballot", so find the tab by text.
     await expect(
       page.getByRole('tab').filter({ hasText: 'Proposals in' }),
     ).toContainText(north, { timeout: 15000 });
