@@ -2283,6 +2283,7 @@
       "fieldRemoveChoice": "Ka saar doorashada {number}",
       "fieldLocked": "Lama beddeli karo",
       "titleField": "Cinwaan",
+      "titleFieldDefault": "{noun, select, idea {Magaca fikradda} letter {Magaca warqadda ujeeddada} application {Magaca codsiga} submission {Magaca soo gudbinta} other {Magaca soo jeedinta}}",
       "discardPhaseChangesTitle": "Ma iska tuuraysaa isbeddelladaada?",
       "discardPhaseChangesDescription": "Wejigan waxaa ku jira isbeddello aadan keydin. Haddii aad hadda ka baxdo, way lumayaan.",
       "phaseNameLabel": "Magaca wejiga",

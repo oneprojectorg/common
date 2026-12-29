@@ -26,7 +26,7 @@ export * from './createPhase';
 export * from './deletePhase';
 export * from './reorderPhases';
 export * from './updatePhase';
-export { DEFAULT_PROPOSAL_FORM } from './phaseFormSchemas';
+export { createDefaultProposalForm } from './phaseFormSchemas';
 export * from './listPhaseInvitees';
 export * from './getPhaseInviteeCounts';
 export * from './addPhaseInvitee';

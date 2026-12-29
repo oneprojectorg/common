@@ -36,7 +36,7 @@ export const createInstance = async ({
     processId: null,
     instanceData,
     name: draft.name,
-    phaseForms: {},
+    phaseForms: { titleLabel: draft.proposalTitleLabel },
   });
 
   if (profile.processInstance) {

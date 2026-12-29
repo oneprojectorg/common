@@ -2283,6 +2283,7 @@
       "fieldRemoveChoice": "Retirer l'option {number}",
       "fieldLocked": "Ne peut pas être modifié",
       "titleField": "Titre",
+      "titleFieldDefault": "{noun, select, idea {Nom de l'idée} letter {Nom de la lettre d'intention} application {Nom de la candidature} submission {Nom de la soumission} other {Nom de la proposition}}",
       "discardPhaseChangesTitle": "Abandonner vos modifications ?",
       "discardPhaseChangesDescription": "Cette phase contient des modifications non enregistrées. Si vous partez maintenant, elles seront perdues.",
       "phaseNameLabel": "Nom de la phase",

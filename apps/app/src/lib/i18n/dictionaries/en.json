@@ -2283,6 +2283,7 @@
       "fieldRemoveChoice": "Remove option {number}",
       "fieldLocked": "Can't be changed",
       "titleField": "Title",
+      "titleFieldDefault": "{noun, select, idea {Idea name} letter {Letter of intent name} application {Application name} submission {Submission name} other {Proposal name}}",
       "discardPhaseChangesTitle": "Discard your changes?",
       "discardPhaseChangesDescription": "This phase has edits you haven’t saved. Leaving now throws them away.",
       "phaseNameLabel": "Phase name",

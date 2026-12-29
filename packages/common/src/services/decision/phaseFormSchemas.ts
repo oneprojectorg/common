@@ -19,24 +19,26 @@ const DEFAULT_FORM_SCHEMA_NAMES: Record<PhaseFormSchemaLink['type'], string> = {
 
 export type CopiedForm = { name: string; schema: FormJsonSchema };
 
-// Labels are stored as written, in English like the presets.
-export const DEFAULT_PROPOSAL_FORM: FormJsonSchema = {
+const DEFAULT_PROPOSAL_TITLE_LABEL = 'Proposal name';
+
+/**
+ * A new phase's form: only the required title. Labels are stored as written,
+ * so a caller that knows the creator's language passes the title's name.
+ */
+export const createDefaultProposalForm = (
+  titleLabel = DEFAULT_PROPOSAL_TITLE_LABEL,
+): FormJsonSchema => ({
   type: 'object',
   properties: {
     [PROPOSAL_TITLE_FIELD]: {
       type: 'string',
-      title: 'Title',
+      title: titleLabel,
       'x-format': 'short-text',
     },
-    summary: {
-      type: 'string',
-      title: 'Summary',
-      'x-format': 'long-text',
-    },
   },
-  'x-field-order': [PROPOSAL_TITLE_FIELD, 'summary'],
+  'x-field-order': [PROPOSAL_TITLE_FIELD],
   required: [PROPOSAL_TITLE_FIELD],
-};
+});
 
 export const insertFormSchema = async ({
   tx,
@@ -88,11 +90,13 @@ export const insertCollectingPhaseForm = async ({
   processInstanceId,
   phase,
   formSchema,
+  titleLabel,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phase: Pick<PhaseInstanceData, 'rules' | 'formSchemas'>;
   formSchema: FormJsonSchema | null;
+  titleLabel?: string;
 }): Promise<string | undefined> => {
   if (
     getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null ||
@@ -105,7 +109,7 @@ export const insertCollectingPhaseForm = async ({
     tx,
     processInstanceId,
     type: 'proposal',
-    schema: formSchema ?? DEFAULT_PROPOSAL_FORM,
+    schema: formSchema ?? createDefaultProposalForm(titleLabel),
   });
 };
 
@@ -114,6 +118,8 @@ export type ProposalFormOptions = {
   phaseIds?: ReadonlySet<string>;
   // A form a phase starts with in place of the instance's.
   formByPhaseId?: ReadonlyMap<string, CopiedForm>;
+  // The default form's title name, in the creator's language.
+  titleLabel?: string;
 };
 
 /**
@@ -152,6 +158,7 @@ export const attachPhaseForms = async ({
             phase,
             form: proposalForms.formByPhaseId?.get(phase.phaseId),
             instanceFormSchema: proposalForms.instanceFormSchema,
+            titleLabel: proposalForms.titleLabel,
           })
         : undefined;
     const reviewFormSchemaId = await insertPhaseRubricForm({
@@ -239,12 +246,14 @@ const insertProposalForm = async ({
   phase,
   form,
   instanceFormSchema,
+  titleLabel,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phase: PhaseInstanceData;
   form?: CopiedForm;
   instanceFormSchema: FormJsonSchema | null;
+  titleLabel?: string;
 }): Promise<string | undefined> =>
   form
     ? insertFormSchema({
@@ -259,4 +268,5 @@ const insertProposalForm = async ({
         processInstanceId,
         phase,
         formSchema: instanceFormSchema,
+        titleLabel,
       });

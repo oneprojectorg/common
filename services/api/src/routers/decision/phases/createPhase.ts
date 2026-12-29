@@ -1,5 +1,8 @@
 import { Channels, createPhase } from '@op/common';
-import { phaseNameInputSchema } from '@op/common/client';
+import {
+  phaseNameInputSchema,
+  proposalTitleLabelInputSchema,
+} from '@op/common/client';
 import { z } from 'zod';
 
 import { createPhaseDataInputEncoder } from '../../../encoders/decision';
@@ -24,6 +27,7 @@ export const createPhaseRouter = router({
         name: phaseNameInputSchema,
         sortOrder: z.number().int().min(0).max(2_147_483_647),
         data: createPhaseDataInputEncoder.optional(),
+        proposalTitleLabel: proposalTitleLabelInputSchema.optional(),
       }),
     )
     .output(createPhaseOutputSchema)
@@ -34,6 +38,7 @@ export const createPhaseRouter = router({
         name: input.name,
         sortOrder: input.sortOrder,
         data: input.data,
+        proposalTitleLabel: input.proposalTitleLabel,
       });
 
       ctx.registerMutationChannels([

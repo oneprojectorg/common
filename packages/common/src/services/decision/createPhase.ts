@@ -24,11 +24,14 @@ export const createPhase = async ({
   name,
   sortOrder,
   data,
+  proposalTitleLabel,
 }: {
   user: User;
   processInstanceId: string;
   name: string;
   sortOrder: number;
+  // The title name of the phase's new proposal form, in the creator's language.
+  proposalTitleLabel?: string;
   // A phase's forms are `decision_form_schemas` rows, never phase data.
   data?: Omit<PhaseData, 'reviewFormSchema'>;
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
@@ -58,6 +61,7 @@ export const createPhase = async ({
         processInstanceId,
         phase: phaseData,
         formSchema: instanceFormSchema,
+        titleLabel: proposalTitleLabel,
       });
 
       return insertPhase({
