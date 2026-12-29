@@ -45,6 +45,7 @@ import {
   type ReactNode,
   useCallback,
   useMemo,
+  useState,
   useTransition,
 } from 'react';
 import { LuCheck, LuLeaf, LuPencil } from 'react-icons/lu';
@@ -623,10 +624,15 @@ function AdvanceEntryButton({
   disabled: boolean;
 }) {
   const t = useTranslations('decisions.develop');
+  const [heldStatus, setHeldStatus] = useState<string | null>();
+  if (heldStatus != null && heldStatus === entry.status) {
+    setHeldStatus(undefined);
+  }
 
   // No invalidation: the submit and the unsubmit publish on the decision's
   // proposals channel, which this list subscribes to.
   const submitEntry = trpc.decision.submitDevelopedProposal.useMutation({
+    onSuccess: ({ status }) => setHeldStatus(status),
     onError: (error) => {
       logger.error('Failed to advance a develop entry', { error });
       const status = getHttpStatus(error);
@@ -641,6 +647,7 @@ function AdvanceEntryButton({
     },
   });
   const unsubmitEntry = trpc.decision.unsubmitDevelopedProposal.useMutation({
+    onSuccess: ({ status }) => setHeldStatus(status),
     onError: (error) => {
       logger.error('Failed to un-advance a develop entry', { error });
       toast.error(
@@ -654,9 +661,10 @@ function AdvanceEntryButton({
     },
   });
 
-  const isDraft = entry.status === ProposalStatus.DRAFT;
+  const status = heldStatus ?? entry.status;
+  const isDraft = status === ProposalStatus.DRAFT;
   const advanced = !isDraft;
-  const actionable = isDraft || entry.status === ProposalStatus.SUBMITTED;
+  const actionable = isDraft || status === ProposalStatus.SUBMITTED;
 
   return (
     <Button
