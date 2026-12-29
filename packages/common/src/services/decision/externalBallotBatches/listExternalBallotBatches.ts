@@ -1,18 +1,24 @@
-import { and, db, desc, eq, lt, sql } from '@op/db/client';
-import { decisionExternalBallotBatches } from '@op/db/schema';
+import { and, count, db, desc, eq, lt, sql } from '@op/db/client';
+import {
+  decisionExternalBallotBatches,
+  decisionExternalBallotScans,
+} from '@op/db/schema';
 import { z } from 'zod';
 
 import { decodeCursor, encodeCursor } from '../../../utils/db';
 import { ValidationError } from '../../../utils/error';
 import type { Paginated } from '../../../utils/pagination';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
-import type { ExternalBallotBatchSummary } from './schemas';
+import type { ExternalBallotBatchListItem } from './schemas';
 
 // Ballot numbers only grow, and one is unique in a decision, so the first
 // number of a batch orders the batches newest first with no tie.
 const cursorSchema = z.object({ firstBallotNumber: z.int() });
 
-/** The decision's batches, newest first, without the proposals they show. */
+/**
+ * The decision's batches, newest first, without the proposals they show, each
+ * with the number of its sheets counted so far.
+ */
 export const listExternalBallotBatches = async ({
   authUserId,
   processInstanceId,
@@ -23,10 +29,25 @@ export const listExternalBallotBatches = async ({
   processInstanceId: string;
   cursor?: string | null;
   limit: number;
-}): Promise<Paginated<ExternalBallotBatchSummary>> => {
+}): Promise<Paginated<ExternalBallotBatchListItem>> => {
   await assertExternalBallotBatchAccess({ authUserId, processInstanceId });
 
   const after = cursor ? parseCursor(cursor) : undefined;
+
+  const counted = db
+    .select({
+      batchId: decisionExternalBallotScans.batchId,
+      countedCount: count().as('counted_count'),
+    })
+    .from(decisionExternalBallotScans)
+    .where(
+      and(
+        eq(decisionExternalBallotScans.processInstanceId, processInstanceId),
+        eq(decisionExternalBallotScans.status, 'counted'),
+      ),
+    )
+    .groupBy(decisionExternalBallotScans.batchId)
+    .as('counted');
 
   // db.select: reads one key of the snapshot, not the list of proposals in it.
   const rows = await db
@@ -41,8 +62,10 @@ export const listExternalBallotBatches = async ({
       locale: decisionExternalBallotBatches.locale,
       createdAt: decisionExternalBallotBatches.createdAt,
       issuedByProfileId: decisionExternalBallotBatches.issuedByProfileId,
+      countedCount: sql<number>`coalesce(${counted.countedCount}, 0)::int`,
     })
     .from(decisionExternalBallotBatches)
+    .leftJoin(counted, eq(counted.batchId, decisionExternalBallotBatches.id))
     .where(
       and(
         eq(decisionExternalBallotBatches.processInstanceId, processInstanceId),

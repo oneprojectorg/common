@@ -14,6 +14,7 @@ import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
 import { useDecisionTranslation } from '../DecisionTranslationContext';
 import { MemberParticipationFacePile } from '../MemberParticipationFacePile';
+import { AddPaperBallotsAction } from '../PaperBallot/AddPaperBallotsAction';
 import { PrintBallotsAction } from '../PaperBallot/PrintBallotsAction';
 import { usePaperBallotsTab } from '../PaperBallot/usePaperBallotsTab';
 import { ProposalListSkeleton } from '../ProposalListSkeleton';
@@ -106,6 +107,7 @@ export function VotingPage({
             showSubmitButton={false}
           >
             <PrintBallotsAction />
+            <AddPaperBallotsAction />
           </DecisionActionBar>
         </div>
       </DecisionHeroBanner>

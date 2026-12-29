@@ -458,6 +458,7 @@ export {
 
 export {
   EXTERNAL_BALLOT_BLOCKERS,
+  externalBallotBatchListItemSchema,
   externalBallotBatchSummarySchema,
   externalBallotOptionsSchema,
   createExternalBallotBatchInputSchema,

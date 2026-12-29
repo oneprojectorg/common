@@ -6,6 +6,10 @@ import {
   createBallotMemberCaller,
   setupBallotDecision,
 } from '../../../test/helpers/externalBallotBatchTestUtils';
+import {
+  importScans,
+  readScan,
+} from '../../../test/helpers/externalBallotImportTestUtils';
 import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
 
 const ONE_PROPOSAL = [{ title: 'Crosswalk lighting', budget: 85_000 }];
@@ -83,9 +87,11 @@ describe.concurrent('listExternalBallotBatches', () => {
       cursor: firstPage.next,
     });
 
-    expect(firstPage.items).toEqual([created[2]?.batch, created[1]?.batch]);
+    // A batch printed just now has no counted sheet.
+    const listed = created.map(({ batch }) => ({ ...batch, countedCount: 0 }));
+    expect(firstPage.items).toEqual([listed[2], listed[1]]);
     expect(firstPage.next).toEqual(expect.any(String));
-    expect(secondPage).toEqual({ items: [created[0]?.batch], next: null });
+    expect(secondPage).toEqual({ items: [listed[0]], next: null });
     expect(
       [...firstPage.items, ...secondPage.items].map((batch) => [
         batch.firstBallotNumber,
@@ -98,6 +104,59 @@ describe.concurrent('listExternalBallotBatches', () => {
       [1, 5, 'en'],
     ]);
     expect(firstPage.items[0]).not.toHaveProperty('snapshot');
+  });
+
+  it('counts the counted sheets of each batch, and no other scan', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const decision = await setupBallotDecision(testData, {
+      proposals: ONE_PROPOSAL,
+    });
+    const { instanceId, adminCaller } = decision;
+    const proposalId = decision.proposals[0]!.id;
+    // Sheets 1 to 5, then 6 to 8.
+    const { snapshot } = await adminCaller.decision.createExternalBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'en',
+      count: 5,
+    });
+    await adminCaller.decision.createExternalBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'es',
+      count: 3,
+    });
+    const { scanIds } = await importScans(decision, { count: 4 });
+    // Sheets 2 and 4 of the first batch are counted, sheet 6 of the second
+    // is read but left uncounted, and the fourth photo is a copy of sheet 2.
+    for (const [index, ballotNumber] of [2, 4, 6, 2].entries()) {
+      await readScan({
+        scanId: scanIds[index]!,
+        snapshot,
+        ballotNumber,
+        marked: [proposalId],
+      });
+    }
+    const { counted } = await adminCaller.decision.countExternalBallotScans({
+      processInstanceId: instanceId,
+      scanIds: [scanIds[0]!, scanIds[1]!],
+    });
+    expect(counted).toHaveLength(2);
+
+    const { items } = await adminCaller.decision.listExternalBallotBatches({
+      processInstanceId: instanceId,
+    });
+
+    expect(
+      items.map(({ firstBallotNumber, countedCount }) => [
+        firstBallotNumber,
+        countedCount,
+      ]),
+    ).toEqual([
+      [6, 0],
+      [1, 2],
+    ]);
   });
 
   it('refuses a cursor that is not from this list', async ({

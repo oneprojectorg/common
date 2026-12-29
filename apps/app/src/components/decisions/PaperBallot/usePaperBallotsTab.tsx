@@ -3,8 +3,8 @@
 import { useTranslations } from '@/lib/i18n';
 
 import type { ProposalFilterExtraTab } from '../ProposalFilterTabs';
+import { PaperBallotsPanel } from './PaperBallotsPanel';
 import { usePaperBallots } from './PaperBallotsProvider';
-import { PrintedBallotBatches } from './PrintedBallotBatches';
 
 const PAPER_BALLOTS_TAB_ID = 'paper-ballots';
 
@@ -22,6 +22,6 @@ export const usePaperBallotsTab = (): ProposalFilterExtraTab | undefined => {
     label: t('paperBallotsTab'),
     isSelected: paperBallots.isTabSelected,
     onSelectedChange: paperBallots.setIsTabSelected,
-    panel: <PrintedBallotBatches />,
+    panel: <PaperBallotsPanel />,
   };
 };

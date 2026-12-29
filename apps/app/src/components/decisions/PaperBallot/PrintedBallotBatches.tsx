@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
-import type { ExternalBallotBatchSummary } from '@op/api/encoders';
+import type { ExternalBallotBatchListItem } from '@op/api/encoders';
 import { nextCursor } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
@@ -115,7 +115,7 @@ const BallotBatchRow = ({
   batch,
   isNew,
 }: {
-  batch: ExternalBallotBatchSummary;
+  batch: ExternalBallotBatchListItem;
   isNew: boolean;
 }) => {
   const t = useTranslations('paperBallot');
@@ -151,6 +151,12 @@ const BallotBatchRow = ({
               })}
         </p>
       </div>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {t('batchCountedCount', {
+          counted: batch.countedCount,
+          count: sheetCount,
+        })}
+      </p>
     </li>
   );
 };
@@ -166,6 +172,6 @@ const getSheetCount = ({
   firstBallotNumber,
   lastBallotNumber,
 }: Pick<
-  ExternalBallotBatchSummary,
+  ExternalBallotBatchListItem,
   'firstBallotNumber' | 'lastBallotNumber'
 >) => lastBallotNumber - firstBallotNumber + 1;
