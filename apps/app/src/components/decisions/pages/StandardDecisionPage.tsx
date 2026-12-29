@@ -22,6 +22,7 @@ import { useDecisionTranslation } from '../DecisionTranslationContext';
 import { HiddenProposalsBanner } from '../HiddenProposalsBanner';
 import { ManualSelectionList } from '../ManualSelectionList';
 import { MemberParticipationFacePile } from '../MemberParticipationFacePile';
+import { AddPaperBallotsAction } from '../PaperBallot/AddPaperBallotsAction';
 import { PrintBallotsAction } from '../PaperBallot/PrintBallotsAction';
 import { usePaperBallotsTab } from '../PaperBallot/usePaperBallotsTab';
 import { ProposalListSkeleton } from '../ProposalListSkeleton';
@@ -110,6 +111,7 @@ export function StandardDecisionPage({
             showSubmitButton={allowProposals && canSubmitProposal}
           >
             <PrintBallotsAction />
+            <AddPaperBallotsAction />
           </DecisionActionBar>
         </div>
       </DecisionHeroBanner>
