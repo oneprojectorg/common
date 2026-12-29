@@ -4,7 +4,7 @@ import { OptionBox } from '@op/sense/OptionBox';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { cn } from '@op/sense/lib/utils';
 import { useId } from 'react';
-import { LuGlobe, LuLink } from 'react-icons/lu';
+import { LuGlobe, LuLock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -27,24 +27,24 @@ export function ProcessAdminVisibilityOptions({
 
   return (
     <RadioGroup
-      value={isPrivate ? 'unlisted' : 'public'}
+      value={isPrivate ? 'closed' : 'open'}
       aria-label={t('visibilitySection')}
       disabled={disabled}
       className={cn('gap-3', layout === 'columns' && 'sm:grid-cols-2')}
-      onValueChange={(value) => onChange(value === 'unlisted')}
+      onValueChange={(value) => onChange(value === 'closed')}
     >
       {[
         {
-          value: 'public',
+          value: 'open',
           Icon: LuGlobe,
-          label: t('visibilityPublic'),
-          hint: t('visibilityPublicHint'),
+          label: t('visibilityOpen'),
+          hint: t('visibilityOpenHint'),
         },
         {
-          value: 'unlisted',
-          Icon: LuLink,
-          label: t('visibilityUnlisted'),
-          hint: t('visibilityUnlistedHint'),
+          value: 'closed',
+          Icon: LuLock,
+          label: t('visibilityClosed'),
+          hint: t('visibilityClosedHint'),
         },
       ].map(({ value, Icon, label, hint }) => (
         <OptionBox
