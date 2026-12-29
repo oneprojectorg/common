@@ -57,6 +57,7 @@ import {
   PhaseCopyInviteesDialog,
   PhaseInviteDialog,
 } from './PhaseInviteDialogs';
+import { PHASE_CARD_CLASS_NAME } from './ProcessAdminPhaseSettings';
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   INVITEE_STATUSES,
@@ -110,7 +111,7 @@ export function PhasePeopleCard({
   };
 
   return (
-    <Card className="shadow-none">
+    <Card className={PHASE_CARD_CLASS_NAME}>
       <CardHeader>
         <CardTitle id={titleId}>{t(`phasePeopleTab${kind}`)}</CardTitle>
         <CardDescription>

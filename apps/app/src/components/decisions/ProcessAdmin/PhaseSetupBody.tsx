@@ -32,6 +32,7 @@ import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
 import { PhaseVotingSetup, type VoterBudgetSource } from './PhaseVotingSetup';
+import { PHASE_CARD_CLASS_NAME } from './ProcessAdminPhaseSettings';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
@@ -79,7 +80,7 @@ export function PhaseSetupBody({
   const titleId = useId();
 
   return (
-    <Card className="shadow-none">
+    <Card className={PHASE_CARD_CLASS_NAME}>
       <CardHeader>
         <CardTitle id={titleId}>
           {t(`phaseBodyTitle${kind}`, { noun })}
