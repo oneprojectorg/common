@@ -1,3 +1,4 @@
+import { trackResultsPublished } from '@op/analytics';
 import { db } from '@op/db/client';
 import { event } from '@op/events';
 import type { User } from '@op/supabase/lib';
@@ -65,6 +66,10 @@ vi.mock('./processResults', () => ({
 
 vi.mock('./runGenerateReviewAssignments', () => ({
   runGenerateReviewAssignments: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock('@op/analytics', () => ({
+  trackResultsPublished: vi.fn().mockResolvedValue(undefined),
 }));
 
 const mockFindFirst = vi.mocked(db.query.processInstances.findFirst);
@@ -229,6 +234,7 @@ describe('submitManualSelection', () => {
     // The regression guard: generation runs strictly after the tx commits.
     expect(callOrder).toEqual(['tx-commit', 'generate-review-assignments']);
     expect(mockProcessResults).not.toHaveBeenCalled();
+    expect(trackResultsPublished).not.toHaveBeenCalled();
   });
 
   it('does not generate review assignments when the phase has no review rule', async () => {
@@ -329,7 +335,11 @@ describe('submitManualSelection author notifications', () => {
     } as never);
     mockAssertProfileAccess.mockResolvedValue(undefined as never);
     mockGetProposalIdsForPhase.mockResolvedValue(['prop-1', 'prop-2']);
-    mockProcessResults.mockResolvedValue(PROCESS_RESULT_ID);
+    mockProcessResults.mockResolvedValue({
+      resultId: PROCESS_RESULT_ID,
+      selectedCount: 2,
+      isRepublish: false,
+    });
     mockFindFirst.mockResolvedValue({
       profileId: DECISION_PROFILE_ID,
       status: 'published',
@@ -414,6 +424,13 @@ describe('submitManualSelection author notifications', () => {
     });
 
     expect(mockProcessResults).toHaveBeenCalledTimes(1);
+    expect(trackResultsPublished).toHaveBeenCalledWith({
+      processId: INSTANCE_ID,
+      publishedByUserId: AUTH_USER_ID,
+      path: 'selection_confirmed',
+      winnerCount: 2,
+      isRepublish: false,
+    });
     expect(recorded.set[0]).not.toMatchObject({
       transitionData: { manualSelection: { resultNotifications: {} } },
     });
@@ -556,7 +573,11 @@ describe('submitManualSelection allocations', () => {
     } as never);
     mockAssertProfileAccess.mockResolvedValue(undefined as never);
     mockGetProposalIdsForPhase.mockResolvedValue([PROPOSAL_A, PROPOSAL_B]);
-    mockProcessResults.mockResolvedValue('result-1');
+    mockProcessResults.mockResolvedValue({
+      resultId: 'result-1',
+      selectedCount: 2,
+      isRepublish: false,
+    });
     mockInstance(lastPhaseInstanceData());
   });
 

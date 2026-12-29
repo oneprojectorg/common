@@ -68,7 +68,7 @@ async function publishResults(
     toPhaseId: 'review',
   });
 
-  const processResultId = await processResults({
+  const { resultId: processResultId } = await processResults({
     processInstanceId: instanceId,
   });
 

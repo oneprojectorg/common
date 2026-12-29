@@ -25,9 +25,17 @@ import {
  * Pass `allocations` (proposal id → awarded amount) to stamp `allocated` on
  * the selection rows; rows without an entry stay `null`.
  *
- * Returns the id of the row it wrote: `revertPhase` can retire "the latest
- * successful one" out from under a caller that re-resolves it.
+ * Returns the id of the row it wrote (`revertPhase` can retire "the latest
+ * successful one" out from under a caller that re-resolves it), how many
+ * proposals it selected, and whether live results already existed.
  */
+export interface ProcessResultsOutcome {
+  resultId: string;
+  selectedCount: number;
+  /** Live results already existed, so this run replaced them. */
+  isRepublish: boolean;
+}
+
 export async function processResults({
   processInstanceId,
   tx,
@@ -41,7 +49,7 @@ export async function processResults({
   allocations?: ReadonlyMap<string, number>;
   /** The winners, when the caller settled them; otherwise the phase's members. */
   proposalIds?: readonly string[];
-}): Promise<string> {
+}): Promise<ProcessResultsOutcome> {
   if (tx) {
     return runProcessResults({
       tx,
@@ -98,7 +106,7 @@ async function runProcessResults({
   preloadedInstance?: PhaseScopedInstance;
   allocations?: ReadonlyMap<string, number>;
   proposalIds?: readonly string[];
-}): Promise<string> {
+}): Promise<ProcessResultsOutcome> {
   const resolvedInstance =
     preloadedInstance ??
     (await loadPhaseScopedInstance({ db: tx, processInstanceId }));
@@ -107,8 +115,8 @@ async function runProcessResults({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const [selectedProposalIds, voterCount, inboundSelection] = await Promise.all(
-    [
+  const [selectedProposalIds, voterCount, inboundSelection, liveResult] =
+    await Promise.all([
       proposalIds
         ? [...proposalIds]
         : getProposalIdsForPhase({ instance: resolvedInstance, db: tx }),
@@ -118,10 +126,13 @@ async function runProcessResults({
         phaseId: resolvedInstance.currentStateId,
         db: tx,
       }),
-    ],
-  );
+      tx.query.decisionProcessResults.findFirst({
+        where: { processInstanceId, success: true },
+        columns: { id: true },
+      }),
+    ]);
 
-  return writeResultRow({
+  const resultId = await writeResultRow({
     tx,
     processInstanceId,
     errorMessage: null,
@@ -135,6 +146,12 @@ async function runProcessResults({
       }),
     ),
   });
+
+  return {
+    resultId,
+    selectedCount: selectedProposalIds.length,
+    isRepublish: liveResult !== undefined,
+  };
 }
 
 async function loadPhaseScopedInstance({
