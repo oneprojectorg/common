@@ -10,9 +10,15 @@ export function enumToPgEnum<T extends Record<string, string | number>>(
 }
 
 /**
- * A check constraint's `IN (...)` list, written as literals: drizzle-kit
- * renders a check's SQL verbatim, so bound parameters would not survive.
+ * A check constraint's `IN (...)` list. drizzle-kit renders a check's SQL
+ * as text, so the values are inlined as escaped string literals rather than
+ * left as bound parameters.
  */
 export function sqlInList(values: readonly string[]): SQL {
-  return sql.raw(values.map((value) => `'${value}'`).join(', '));
+  return sql
+    .join(
+      values.map((value) => sql`${value}`),
+      sql`, `,
+    )
+    .inlineParams();
 }
