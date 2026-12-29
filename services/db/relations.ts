@@ -371,6 +371,111 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.profiles.id,
       to: r.profilesLocations.profileId,
     }),
+    project: r.one.projects({
+      from: r.profiles.id,
+      to: r.projects.profileId,
+    }),
+  },
+
+  /**
+   * Project relations
+   *
+   * profileId is NOT NULL; processInstanceId is null for a project that
+   * started from scratch.
+   */
+  projects: {
+    profile: r.one.profiles({
+      from: r.projects.profileId,
+      to: r.profiles.id,
+      optional: false,
+    }),
+    processInstance: r.one.processInstances({
+      from: r.projects.processInstanceId,
+      to: r.processInstances.id,
+    }),
+    // A removed link stays as history only, so it is not a steward.
+    stewards: r.many.profileStewards({
+      from: r.projects.profileId,
+      to: r.profileStewards.profileId,
+      where: { deletedAt: { isNull: true } },
+    }),
+    createdByProfile: r.one.profiles({
+      from: r.projects.createdByProfileId,
+      to: r.profiles.id,
+      alias: 'project_createdByProfile',
+    }),
+    proposalLinks: r.many.projectProposals({
+      from: r.projects.id,
+      to: r.projectProposals.projectId,
+    }),
+  },
+
+  /** Project proposal links: the proposals a project was made from. */
+  projectProposals: {
+    project: r.one.projects({
+      from: r.projectProposals.projectId,
+      to: r.projects.id,
+      optional: false,
+    }),
+    proposal: r.one.proposals({
+      from: r.projectProposals.proposalId,
+      to: r.proposals.id,
+      optional: false,
+    }),
+  },
+
+  /**
+   * Profile steward relations
+   *
+   * Every id points at `profiles`, so each relation has an alias.
+   */
+  profileStewards: {
+    profile: r.one.profiles({
+      from: r.profileStewards.profileId,
+      to: r.profiles.id,
+      alias: 'profileSteward_profile',
+      optional: false,
+    }),
+    stewardProfile: r.one.profiles({
+      from: r.profileStewards.stewardProfileId,
+      to: r.profiles.id,
+      alias: 'profileSteward_stewardProfile',
+      optional: false,
+    }),
+    createdByProfile: r.one.profiles({
+      from: r.profileStewards.createdByProfileId,
+      to: r.profiles.id,
+      alias: 'profileSteward_createdByProfile',
+    }),
+    acceptedByProfile: r.one.profiles({
+      from: r.profileStewards.acceptedByProfileId,
+      to: r.profiles.id,
+      alias: 'profileSteward_acceptedByProfile',
+    }),
+  },
+
+  /**
+   * Profile status update relations
+   *
+   * `profileId` and `createdByProfileId` both point at `profiles`, so each
+   * relation has an alias.
+   */
+  profileStatusUpdates: {
+    profile: r.one.profiles({
+      from: r.profileStatusUpdates.profileId,
+      to: r.profiles.id,
+      alias: 'profileStatusUpdate_profile',
+      optional: false,
+    }),
+    post: r.one.posts({
+      from: r.profileStatusUpdates.postId,
+      to: r.posts.id,
+    }),
+    createdByProfile: r.one.profiles({
+      from: r.profileStatusUpdates.createdByProfileId,
+      to: r.profiles.id,
+      alias: 'profileStatusUpdate_createdByProfile',
+    }),
   },
 
   /**

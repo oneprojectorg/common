@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type * as React from 'react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '@/lib/i18n/dictionaries/en.json';
+
+import type { ProjectSteward } from './ProjectStewardLink';
+import { ProjectStewardsCard } from './ProjectStewardsCard';
+
+vi.mock('@/lib/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/i18n')>()),
+  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+}));
+
+const steward = (name: string, bio: string | null = null): ProjectSteward => ({
+  id: `id-${name}`,
+  name,
+  slug: name.toLowerCase().replaceAll(' ', '-'),
+  bio,
+  avatarImage: null,
+});
+
+const renderWithIntl = (children: ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      {children}
+    </NextIntlClientProvider>,
+  );
+
+afterEach(cleanup);
+
+describe('ProjectStewardsCard', () => {
+  it('links each steward to its organization page', () => {
+    renderWithIntl(
+      <ProjectStewardsCard
+        stewards={[steward('Garden Trust'), steward('Food Bank')]}
+        pending={[]}
+        canEdit={false}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Garden Trust' }).getAttribute('href'),
+    ).toBe('/org/garden-trust');
+    expect(
+      screen.getByRole('link', { name: 'Food Bank' }).getAttribute('href'),
+    ).toBe('/org/food-bank');
+  });
+
+  it("shows each steward's one-line description on one truncated line", () => {
+    renderWithIntl(
+      <ProjectStewardsCard
+        stewards={[
+          steward('Garden Trust', 'Plants trees.'),
+          steward('Food Bank'),
+        ]}
+        pending={[]}
+        canEdit={false}
+      />,
+    );
+
+    const description = screen.getByText('Plants trees.');
+    expect(description.getAttribute('dir')).toBe('auto');
+    expect(description.className).toContain('truncate');
+    expect(screen.getAllByRole('listitem')[1]?.querySelector('p')).toBeNull();
+  });
+
+  it('hides the section from a viewer when the project has no steward', () => {
+    const { container } = renderWithIntl(
+      <ProjectStewardsCard stewards={[]} pending={[]} canEdit={false} />,
+    );
+
+    expect(container.textContent).toBe('');
+  });
+
+  it('shows the empty state to an editor when the project has no steward', () => {
+    renderWithIntl(<ProjectStewardsCard stewards={[]} pending={[]} canEdit />);
+
+    expect(screen.getByText('No stewards yet.')).toBeTruthy();
+  });
+
+  it('shows each pending steward it is given as asked to accept', () => {
+    renderWithIntl(
+      <ProjectStewardsCard
+        stewards={[steward('Garden Trust')]}
+        pending={[steward('Tool Library')]}
+        canEdit={false}
+      />,
+    );
+
+    expect(screen.getByText('Asked to accept')).toBeTruthy();
+  });
+});

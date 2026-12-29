@@ -1,5 +1,10 @@
-import { TestOrganizationDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
+import {
+  TestOrganizationDataManager,
+  TestProjectsDataManager,
+} from '@op/common/testing';
+import { and, db, eq } from '@op/db/client';
+import { profileStewards } from '@op/db/schema';
+import type { User } from '@op/supabase/lib';
 import { describe, expect, it } from 'vitest';
 
 import { organizationRouter } from '.';
@@ -17,6 +22,107 @@ import { createCallerFactory } from '../../trpcFactory';
 
 describe.concurrent('organization.deleteOrganization', () => {
   const createCaller = createCallerFactory(organizationRouter);
+
+  const callerFor = async (user: User) => {
+    if (!user.email) {
+      throw new Error(`User ${user.id} has no email`);
+    }
+    const { session } = await createIsolatedSession(user.email);
+    return createCaller(await createTestContextWithSession(session));
+  };
+
+  const profileExists = async (profileId: string) =>
+    (await db.query.profiles.findFirst({ where: { id: profileId } })) !==
+    undefined;
+
+  it('refuses to delete the only accepted steward of a project, and counts those projects', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { steward } = await testData.createProject();
+    await testData.createProject({ steward });
+    const { project: sharedProject } = await testData.createProject({
+      steward,
+    });
+    await testData.addSteward({ project: sharedProject });
+    const caller = await callerFor(steward.admin);
+
+    await expect(
+      caller.deleteOrganization({ organizationProfileId: steward.profileId }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 409, details: { soleStewardProjectCount: 2 } },
+    });
+    expect(await profileExists(steward.profileId)).toBe(true);
+  });
+
+  it('counts a removed co-steward as no steward, and deletes an organization whose only link is a removed one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const removed = await testData.addSteward({ project });
+    await db
+      .update(profileStewards)
+      .set({ deletedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(profileStewards.profileId, project.profileId),
+          eq(profileStewards.stewardProfileId, removed.profileId),
+        ),
+      );
+
+    await expect(
+      (await callerFor(steward.admin)).deleteOrganization({
+        organizationProfileId: steward.profileId,
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 409, details: { soleStewardProjectCount: 1 } },
+    });
+
+    await (
+      await callerFor(removed.admin)
+    ).deleteOrganization({
+      organizationProfileId: removed.profileId,
+    });
+    expect(await profileExists(removed.profileId)).toBe(false);
+  });
+
+  it('deletes a steward when each of its projects has another accepted steward', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project, steward } = await testData.createProject();
+    const coSteward = await testData.addSteward({ project });
+    const caller = await callerFor(coSteward.admin);
+
+    await caller.deleteOrganization({
+      organizationProfileId: coSteward.profileId,
+    });
+
+    expect(await profileExists(coSteward.profileId)).toBe(false);
+    const links = await db.query.profileStewards.findMany({
+      where: { profileId: project.profileId },
+      columns: { stewardProfileId: true },
+    });
+    expect(links).toEqual([{ stewardProfileId: steward.profileId }]);
+  });
+
+  it('deletes an organization whose only link to a project is a pending ask', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProjectsDataManager(task.id, onTestFinished);
+    const { project } = await testData.createProject();
+    const asked = await testData.addPendingSteward({ project });
+    const caller = await callerFor(asked.admin);
+
+    await caller.deleteOrganization({ organizationProfileId: asked.profileId });
+
+    expect(await profileExists(asked.profileId)).toBe(false);
+  });
 
   it('should successfully delete an organization as admin', async ({
     task,

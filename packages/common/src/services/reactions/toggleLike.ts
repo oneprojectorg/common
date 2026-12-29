@@ -1,8 +1,10 @@
+import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
 import { LIKE_REACTION_TYPE } from '@op/types';
 
 import { assertProfileTypeAccess, getCurrentProfileId } from '../access';
 import { decisionPermission } from '../decision/permissions';
+import { assertCanReadProjectPosts } from '../posts/access';
 import { loadPostContext, type PostContext } from '../posts/postContext';
 import { addReaction } from './addReaction';
 import { removeLike } from './removeLike';
@@ -46,6 +48,22 @@ export const toggleLike = async ({
       },
     },
   });
+
+  // `assertProfileTypeAccess` passes a project. Whoever may reply to a project
+  // post may like it: the walled garden.
+  const projectProfile =
+    profileIdsToAuthorize.length > 0
+      ? await db.query.profiles.findFirst({
+          where: {
+            id: { in: profileIdsToAuthorize },
+            type: EntityType.PROJECT,
+          },
+          columns: { id: true },
+        })
+      : undefined;
+  if (projectProfile) {
+    await assertCanReadProjectPosts({ user });
+  }
 
   const profileId = await getCurrentProfileId(user.id);
 

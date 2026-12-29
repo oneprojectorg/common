@@ -46,6 +46,7 @@ export {
   deleteProfileJoinRequest,
 } from './profile/requests';
 export * from './linkPreview';
+export * from './projects';
 export * from './resources';
 export * from './translation';
 export * from './notification';

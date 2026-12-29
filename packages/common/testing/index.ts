@@ -34,6 +34,8 @@ export { TestJoinProfileRequestDataManager } from './helpers/TestJoinProfileRequ
 export { TestOrganizationDataManager } from './helpers/TestOrganizationDataManager';
 export { TestPhoneAuthDataManager } from './helpers/TestPhoneAuthDataManager';
 export { TestProfileUserDataManager } from './helpers/TestProfileUserDataManager';
+export { TestProjectsDataManager } from './helpers/TestProjectsDataManager';
+export { defaultProjectStatus } from './helpers/projectStatus';
 export { TestReviewsDataManager } from './helpers/TestReviewsDataManager';
 export { TestTranslationDataManager } from './helpers/TestTranslationDataManager';
 export {

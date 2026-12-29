@@ -12,7 +12,7 @@ import ErrorBoundary from '../ErrorBoundary';
 import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SearchInput } from '../SearchInput';
 import { UserAvatarMenu } from '../SiteHeader';
-import { NewProcessButton } from '../SiteHeader/NewProcessButton';
+import { CreateAction } from '../SiteHeader/CreateAction';
 
 export const PostDetailHeader = () => {
   const t = useTranslations();
@@ -38,7 +38,7 @@ export const PostDetailHeader = () => {
 
       <div className="flex items-center justify-end gap-2">
         <ClientOnly>
-          <NewProcessButton />
+          <CreateAction />
           <VisitorLocaleChooser />
           <ErrorBoundary
             fallback={

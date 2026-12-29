@@ -16,7 +16,7 @@ import { CommonLogo } from '../CommonLogo';
 import ErrorBoundary from '../ErrorBoundary';
 import { VisitorLocaleChooser } from '../LocaleChooser';
 import { SearchInput } from '../SearchInput';
-import { NewProcessButton } from './NewProcessButton';
+import { CreateAction } from './CreateAction';
 import { NotificationsMenu } from './NotificationsMenu';
 import { UserAvatarMenu } from './UserAvatarMenu';
 
@@ -62,7 +62,7 @@ const HeaderActions = () => {
 
   return (
     <ClientOnly>
-      {user && <NewProcessButton />}
+      {user && <CreateAction />}
       {user && !user.isAnonymous && <NotificationsMenu />}
       <VisitorLocaleChooser />
       {user && <HeaderAccountMenu />}

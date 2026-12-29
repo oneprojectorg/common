@@ -38,6 +38,9 @@ export const DeletePostMenuItem = ({ post }: { post: Post }) => {
     onSuccess: () => {
       void utils.organization.listPosts.invalidate();
       void utils.organization.listAllPosts.invalidate();
+      void utils.posts.listProfilePosts.invalidate();
+      // A project counts its updates.
+      void utils.projects.get.invalidate();
       router.refresh();
       toast.success(t('posts.deletedToast'));
     },

@@ -10,6 +10,7 @@ import { organizationRouter } from './organization';
 import { platformRouter } from './platform';
 import { postsRouter } from './posts';
 import profileRouter from './profile';
+import { projectsRouter } from './projects';
 import { resourcesRouter } from './resources';
 import { taxonomyRouter } from './taxonomy';
 import { translationRouter } from './translation';
@@ -19,6 +20,7 @@ export const appRouter = router({
   organization: organizationRouter,
   individual: individualRouter,
   profile: profileRouter,
+  projects: projectsRouter,
   taxonomy: taxonomyRouter,
   content: contentRouter,
   posts: postsRouter,

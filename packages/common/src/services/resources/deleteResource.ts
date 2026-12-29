@@ -4,10 +4,12 @@ import { permission } from 'access-zones';
 import { eq } from 'drizzle-orm';
 
 import { NotFoundError } from '../../utils/error';
-import { assertProfileTypeAccess } from '../access';
 import { getScopesForResource } from './channelScope';
 import { lockCollection } from './ordering';
-import { assertResourceAccess } from './resourceAuth';
+import {
+  assertResourceAccess,
+  assertResourceWriteAccess,
+} from './resourceAuth';
 import { deleteResourceObject } from './storage';
 
 export const deleteResource = async ({
@@ -41,7 +43,7 @@ export const deleteResource = async ({
     getScopesForResource(id),
     Promise.all(
       sortedParentIds.map((parentProfileId) =>
-        assertProfileTypeAccess({
+        assertResourceWriteAccess({
           user: { id: authUserId },
           profileIds: [parentProfileId],
           policies,

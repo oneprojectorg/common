@@ -16,6 +16,7 @@ export * from './posts';
 export * from './taxonomyTerms';
 export * from './relationships';
 export * from './profiles';
+export * from './projects';
 export * from './resources';
 export * from './searchResults';
 export * from './shared';

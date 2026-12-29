@@ -1,9 +1,14 @@
 import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
 import { logger } from '@op/logging';
-import { checkPermission, permission } from 'access-zones';
+import { type RoleOrGrant, checkPermission, permission } from 'access-zones';
 
-import { NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import {
   type AccessUser,
   assertInstanceProfileAccess,
@@ -15,14 +20,17 @@ import {
 import { getPhases } from '../decision/instancePhases';
 import { decisionPermission } from '../decision/permissions';
 import { areCommentsAllowed } from '../decision/utils/phaseSettings';
+import { getProjectAccessRoles } from '../projects';
+import { getLatestProjectStatuses } from '../projects/projectStatus';
+import { ARCHIVED_PROJECT_STATUS } from '../projects/schemas';
 import { getNetworkMembership } from '../user';
 
 export type PostReadAccess = {
-  /** The proposal behind the gated profile, or null when it is a decision. */
+  /** The proposal behind the gated profile, or null for any other type. */
   proposal: { id: string; processInstanceId: string } | null;
   /**
-   * The profile whose admins moderate these posts — always the decision's own
-   * profile, never a proposal's.
+   * The profile whose admins moderate these posts: the decision's own profile
+   * for a decision or a proposal (never the proposal's), else the profile itself.
    *
    * Moderation authority belongs to the process admins alone. A proposal's
    * owner and co-authors hold `profile: ADMIN` on their *proposal* profile
@@ -109,10 +117,25 @@ export const assertPostReadAccess = async ({
       };
     }
 
+    // The project's admins moderate its posts.
+    case EntityType.PROJECT:
+      await assertCanReadProjectPosts({ user });
+      return { proposal: null, moderationProfileId: profileId };
+
     default:
       throw new UnauthorizedError('You do not have access to these posts');
   }
 };
+
+/**
+ * A project is readable only inside the walled garden, so its posts are too.
+ * For a caller that already has the profile type, such as a feed or a flag.
+ */
+export const assertCanReadProjectPosts = ({
+  user,
+}: {
+  user: AccessUser | undefined;
+}) => assertOnWalledGarden({ user, deniedMessage: READ_DENIED });
 
 /** A flagged post is NotFound to everyone but its author and its moderators. */
 export const assertCanReadFlaggedPost = async ({
@@ -133,7 +156,7 @@ export const assertCanReadFlaggedPost = async ({
   const accessUser = user ? { id: user.id } : undefined;
   const moderationRoles = await Promise.all(
     moderationProfileIds.map((profileId) =>
-      getProfileAccessRolesWithOrgFallback({ user: accessUser, profileId }),
+      getPostGoverningRoles({ user: accessUser, profileId }),
     ),
   );
   // `[].every` is true, so an empty list must not grant moderator standing.
@@ -146,6 +169,32 @@ export const assertCanReadFlaggedPost = async ({
   if (!isModerator) {
     throw new NotFoundError('Post', post.id);
   }
+};
+
+/**
+ * The caller's roles on a profile that governs posts. A project takes them
+ * from its steward organizations as well (ADR 0027); any other profile falls
+ * back to its organization.
+ */
+export const getPostGoverningRoles = async ({
+  user,
+  profileId,
+}: {
+  user: AccessUser | undefined;
+  profileId: string;
+}): Promise<RoleOrGrant[]> => {
+  const [profile, roles] = await Promise.all([
+    db.query.profiles.findFirst({
+      where: { id: profileId },
+      columns: { type: true },
+    }),
+    getProfileAccessRolesWithOrgFallback({ user, profileId }),
+  ]);
+
+  if (profile?.type === EntityType.PROJECT) {
+    return getProjectAccessRoles({ user, profileId });
+  }
+  return roles;
 };
 
 type ResolvedInstance = {
@@ -268,12 +317,15 @@ export const assertPostWriteAccess = async ({
   rootProfileId,
   rootPostId,
   targetProfileId,
+  proposalId,
   resolvedInstance = null,
 }: {
   user: AccessUser | undefined;
   rootProfileId: string | null;
   rootPostId: string | null;
   targetProfileId?: string | null;
+  /** The proposal a top-level comment names. Only a decision root accepts one. */
+  proposalId?: string;
   /** Pass `resolvePostRoots`'s instance so the comment gate doesn't re-read it. */
   resolvedInstance?: ResolvedInstance | null;
 }) => {
@@ -357,8 +409,54 @@ export const assertPostWriteAccess = async ({
       await assertOnWalledGarden({ user });
       return;
 
+    case EntityType.PROJECT:
+      await assertProjectPostWriteAccess({
+        user,
+        projectProfileId: rootProfileId,
+        isAnnouncement,
+        proposalId,
+      });
+      return;
+
     // INDIVIDUAL / USER profiles aren't a supported posting surface yet.
     default:
       throw new UnauthorizedError(WRITE_DENIED);
+  }
+};
+
+// Every write needs the walled garden, so a writer can read the feed. An update
+// also needs `profile: UPDATE` on the project, directly or through a steward
+// organization, and a project that is not archived. Replies stay open.
+const assertProjectPostWriteAccess = async ({
+  user,
+  projectProfileId,
+  isAnnouncement,
+  proposalId,
+}: {
+  user: AccessUser | undefined;
+  projectProfileId: string;
+  isAnnouncement: boolean;
+  proposalId?: string;
+}) => {
+  await assertOnWalledGarden({ user });
+  if (isAnnouncement) {
+    const roles = await getProjectAccessRoles({
+      user,
+      profileId: projectProfileId,
+    });
+    if (!checkPermission({ profile: permission.UPDATE }, roles)) {
+      throw new UnauthorizedError(WRITE_DENIED);
+    }
+    const { current } = await getLatestProjectStatuses({
+      profileId: projectProfileId,
+    });
+    if (current === ARCHIVED_PROJECT_STATUS) {
+      throw new ConflictError('Archived projects take no updates');
+    }
+  }
+  // A proposal id would send a proposal-comment email for a post that is not
+  // on that proposal.
+  if (proposalId) {
+    throw new ValidationError('A project post cannot name a proposal');
   }
 };

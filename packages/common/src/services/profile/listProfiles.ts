@@ -84,12 +84,18 @@ export const listProfiles = async ({
         )
       : undefined;
 
+    // Projects are listed only to a caller that asks for them by type.
+    const projectCondition = types?.includes(EntityType.PROJECT)
+      ? undefined
+      : ne(profiles.type, EntityType.PROJECT);
+
     // Listing has no access check, so phase names would leak across decisions.
     const whereClause = and(
       cursorCondition,
       typeCondition,
       focusAreaCondition,
       strategyCondition,
+      projectCondition,
       ne(profiles.type, EntityType.PHASE),
     );
 

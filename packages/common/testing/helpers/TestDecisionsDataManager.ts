@@ -47,7 +47,7 @@ import {
   supabaseTestAdminClient,
 } from '../supabase';
 import { advanceInstancePhase } from './advanceInstancePhase';
-import { deleteOutboxRowsByAuthors } from './outboxCleanup';
+import { deleteOutboxRowsForProfiles } from './outboxCleanup';
 import {
   emptyBlobPhases,
   loadPhaseRows,
@@ -895,7 +895,7 @@ export class TestDecisionsDataManager {
     const validProfileIds = this.createdProfileIds.filter(
       (id): id is string => typeof id === 'string' && id.length > 0,
     );
-    await deleteOutboxRowsByAuthors(validProfileIds);
+    await deleteOutboxRowsForProfiles(validProfileIds);
     if (validProfileIds.length > 0) {
       await db.delete(locations).where(
         inArray(

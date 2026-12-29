@@ -185,6 +185,149 @@ describe('NotificationsMenu', () => {
     expect(link.textContent).toContain('Count me in');
   });
 
+  it('renders a reply on a project update as a reply on the project, with the replier and the reply', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'comment/posted',
+            href: '/projects/shade-trees',
+            snapshot: {
+              commenterName: 'Ada',
+              commentExcerpt: 'When do you start?',
+              parentExcerpt: 'We planted ten trees',
+              parentPostId: 'post-0',
+              organizationSlug: null,
+              decisionSlug: null,
+              projectName: 'Shade trees',
+              projectSlug: 'shade-trees',
+              threadPostId: 'post-0',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Reply on Shade trees/,
+    });
+    expect(link.getAttribute('href')).toBe('/projects/shade-trees');
+    expect(link.textContent).toContain('Ada: When do you start?');
+  });
+
+  it('renders a project update row that links to the project', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            category: 'thingsYouFollow',
+            verb: 'projectUpdate/posted',
+            href: '/projects/riverside-garden',
+            snapshot: {
+              authorName: 'Ada',
+              projectName: 'Riverside Garden',
+              projectSlug: 'riverside-garden',
+              updateExcerpt: 'We planted ten trees',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Ada posted an update in Riverside Garden/,
+    });
+    expect(link.getAttribute('href')).toBe('/projects/riverside-garden');
+    expect(link.textContent).toContain('We planted ten trees');
+  });
+
+  it.each([
+    {
+      verb: 'projectSteward/accepted',
+      summary: /Tool Library joined Shade trees as a steward/,
+    },
+    {
+      verb: 'projectSteward/declined',
+      summary: /Tool Library declined to co-steward Shade trees/,
+    },
+  ])(
+    'renders a $verb row that links to the project',
+    async ({ verb, summary }) => {
+      listQuery.mockReturnValue([
+        {
+          items: [
+            {
+              ...readNotification(1),
+              category: 'relationshipRequests',
+              verb,
+              href: '/projects/shade-trees',
+              snapshot: {
+                organizationName: 'Tool Library',
+                projectName: 'Shade trees',
+                projectSlug: 'shade-trees',
+              },
+            },
+          ],
+        },
+      ]);
+      unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+      renderMenu();
+      fireEvent.click(
+        screen.getByRole('button', { name: en.notifications.openLabel }),
+      );
+
+      const link = await screen.findByRole('link', { name: summary });
+      expect(link.getAttribute('href')).toBe('/projects/shade-trees');
+    },
+  );
+
+  it('renders a project archived row with the reason that links to the project', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            category: 'thingsYouFollow',
+            verb: 'project/archived',
+            href: '/projects/shade-trees',
+            snapshot: {
+              projectName: 'Shade trees',
+              projectSlug: 'shade-trees',
+              noteExcerpt: 'The site closed for good.',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Shade trees was archived/,
+    });
+    expect(link.getAttribute('href')).toBe('/projects/shade-trees');
+    expect(link.textContent).toContain('The site closed for good.');
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },

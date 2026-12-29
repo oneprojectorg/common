@@ -47,6 +47,59 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a projectUpdate/posted row', () => {
+    const id = randomUUID();
+    const payload = {
+      postId: randomUUID(),
+      projectProfileId: randomUUID(),
+      authorProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.projectUpdatePosted.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.projectUpdatePosted.name,
+      data: payload,
+    });
+  });
+
+  it.each([
+    Events.projectStewardAccepted.name,
+    Events.projectStewardDeclined.name,
+  ])('builds a typed Inngest event from a %s row', (eventName) => {
+    const id = randomUUID();
+    const payload = {
+      stewardLinkId: randomUUID(),
+      projectProfileId: randomUUID(),
+      stewardProfileId: randomUUID(),
+      actorAuthUserId: randomUUID(),
+    };
+
+    expect(buildOutboxEvent({ id, eventName, payload })).toEqual({
+      id,
+      name: eventName,
+      data: payload,
+    });
+  });
+
+  it('builds a typed Inngest event from a project/archived row', () => {
+    const id = randomUUID();
+    const payload = {
+      statusUpdateId: randomUUID(),
+      projectProfileId: randomUUID(),
+      actorAuthUserId: randomUUID(),
+    };
+
+    expect(
+      buildOutboxEvent({ id, eventName: Events.projectArchived.name, payload }),
+    ).toEqual({ id, name: Events.projectArchived.name, data: payload });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

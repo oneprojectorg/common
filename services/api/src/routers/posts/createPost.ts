@@ -5,7 +5,11 @@ import { waitUntil } from '@vercel/functions';
 
 import { postsEncoder } from '../../encoders';
 import { authenticatedConfirmedProcedure, router } from '../../trpcFactory';
-import { trackProposalCommented } from '../../utils/analytics';
+import {
+  trackProjectUpdatePosted,
+  trackProposalCommented,
+} from '../../utils/analytics';
+import { getProjectIdByProfileId } from '../../utils/getProjectIdByProfileId';
 
 const outputSchema = postsEncoder;
 
@@ -37,6 +41,28 @@ export const createPost = router({
             input.processInstanceId,
             input.proposalId,
           ),
+        );
+      }
+
+      const { profileId, parentPostId, attachmentIds = [] } = input;
+      const authorProfileId = post.profileId;
+      if (profileId && !parentPostId && authorProfileId) {
+        waitUntil(
+          (async () => {
+            // Only a project profile has a project row; this read stays off
+            // the response path.
+            const projectId = await getProjectIdByProfileId({ profileId });
+            if (projectId) {
+              await trackProjectUpdatePosted({
+                ctx,
+                projectId,
+                profileId,
+                postId: post.id,
+                authorProfileId,
+                attachmentCount: attachmentIds.length,
+              });
+            }
+          })(),
         );
       }
 

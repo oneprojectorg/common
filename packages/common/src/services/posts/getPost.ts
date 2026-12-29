@@ -13,9 +13,9 @@ import {
   assertProfileTypeAccess,
   getCurrentProfileId,
   getOrgAccessUser,
-  getProfileAccessRolesWithOrgFallback,
 } from '../access';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { getPostGoverningRoles } from './access';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -156,7 +156,7 @@ export const getPost = async ({
     const governingRoles = (
       await Promise.all([
         ...profileIdsToAuthorize.map((pid) =>
-          getProfileAccessRolesWithOrgFallback({ user, profileId: pid }),
+          getPostGoverningRoles({ user, profileId: pid }),
         ),
         ...orgRows.map(({ organizationId }) =>
           getOrgAccessUser({ user, organizationId }).then(

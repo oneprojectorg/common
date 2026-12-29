@@ -7,6 +7,7 @@ import { CategoryDevelopmentConfirmedAdminEmail } from './CategoryDevelopmentCon
 import { DecisionResultEmail } from './DecisionResultEmail';
 import { DecisionUpdateNotificationEmail } from './DecisionUpdateNotificationEmail';
 import { PhaseTransitionEmail } from './PhaseTransitionEmail';
+import { ProjectUpdateNotificationEmail } from './ProjectUpdateNotificationEmail';
 import { ReviewReminderEmail } from './ReviewReminderEmail';
 
 // These templates ride a Resend idempotency key, which 409s if a retry's
@@ -39,6 +40,22 @@ describe('email render determinism', () => {
 
     const first = await render(DecisionUpdateNotificationEmail(props));
     const second = await render(DecisionUpdateNotificationEmail(props));
+
+    expect(second).toBe(first);
+  });
+
+  it('renders ProjectUpdateNotificationEmail identically for identical props', async () => {
+    const props = {
+      authorName: 'Jordan Rivera',
+      projectName: 'Riverside Community Garden',
+      updateContent:
+        'We planted the first ten trees.\n\nPhotos: https://example.com/garden',
+      projectUrl:
+        'https://common.oneproject.org/projects/riverside-community-garden',
+    };
+
+    const first = await render(ProjectUpdateNotificationEmail(props));
+    const second = await render(ProjectUpdateNotificationEmail(props));
 
     expect(second).toBe(first);
   });

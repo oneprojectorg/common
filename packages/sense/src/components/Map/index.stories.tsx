@@ -1,6 +1,12 @@
 import { Button } from '@op/sense/Button';
 import { Input } from '@op/sense/Input';
-import { Layer, Map, MapMarker, Source } from '@op/sense/Map';
+import {
+  Layer,
+  Map,
+  MapMarker,
+  type MapMarkerTone,
+  Source,
+} from '@op/sense/Map';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 
@@ -112,6 +118,79 @@ const ProposalsMapDemo = () => {
 
 export const ProposalsMap: Story = {
   render: () => <ProposalsMapDemo />,
+};
+
+// One pin per `tone`, west to east in the order of the type.
+const TONES: MapMarkerTone[] = [
+  'brand',
+  'primary',
+  'success',
+  'warning',
+  'muted',
+  'outline',
+];
+
+export const Tones: Story = {
+  render: () => (
+    <div className="w-full overflow-hidden rounded-lg border">
+      <Map
+        styleUrl={STYLE_URL}
+        center={{ lng: -122.3, lat: 37.8 }}
+        zoom={11}
+        ariaLabel="Pin tones"
+      >
+        {TONES.map((tone, index) => (
+          <MapMarker
+            key={tone}
+            tone={tone}
+            longitude={-122.4 + index * 0.04}
+            latitude={37.8}
+          />
+        ))}
+      </Map>
+    </div>
+  ),
+};
+
+// With `label` and `onClick`, each pin is a named button: Tab reaches it, and
+// Enter or Space fires `onClick`.
+const LabelledPinsDemo = () => {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = SPOTS.find((spot) => spot.id === selectedId);
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <div className="w-full overflow-hidden rounded-lg border">
+        <Map
+          styleUrl={STYLE_URL}
+          center={{ lng: -122.32, lat: 37.82 }}
+          zoom={9}
+          ariaLabel="Project locations"
+        >
+          {SPOTS.map((spot) => (
+            <MapMarker
+              key={spot.id}
+              longitude={spot.lng}
+              latitude={spot.lat}
+              tone="primary"
+              label={spot.label}
+              isActive={selectedId === spot.id}
+              onClick={() => setSelectedId(spot.id)}
+            />
+          ))}
+        </Map>
+      </div>
+      <p aria-live="polite" className="text-sm text-muted-foreground">
+        {selected
+          ? `Selected: ${selected.label}`
+          : 'Tab to a pin and press Enter.'}
+      </p>
+    </div>
+  );
+};
+
+export const LabelledPins: Story = {
+  render: () => <LabelledPinsDemo />,
 };
 
 // Recreates the decision location picker (MapCanvas + LocationSearchField):

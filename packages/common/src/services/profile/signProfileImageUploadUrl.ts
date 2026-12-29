@@ -1,10 +1,12 @@
 import { db } from '@op/db/client';
+import { EntityType } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import { signStorageUploadUrl } from '../../utils/signStorageUploadUrl';
 import { getProfileAccessRoles } from '../access';
+import { getProjectAccessRoles } from '../projects';
 
 export type ProfileImageType = 'avatar' | 'banner';
 
@@ -21,8 +23,9 @@ export const profileImagePathPrefix = (
 /**
  * Asserts the caller may change images on `profileId`: allowed for their own
  * personal profile, otherwise requires profile UPDATE access (e.g. org
- * admins). Returns whether the target is the caller's personal profile so
- * `saveProfileImage` knows to mirror the avatar onto the users row.
+ * admins, or the members of a project's steward organization). Returns
+ * whether the target is the caller's personal profile so `saveProfileImage`
+ * knows to mirror the avatar onto the users row.
  */
 export async function assertProfileImageAccess({
   user,
@@ -31,18 +34,26 @@ export async function assertProfileImageAccess({
   user: User;
   profileId: string;
 }): Promise<{ isPersonalProfile: boolean }> {
-  // The roles lookup is wasted work for personal profiles, but fetching both
-  // in parallel saves a serial round trip on the org-profile path.
-  const [caller, roles] = await Promise.all([
+  const [caller, profile] = await Promise.all([
     db.query.users.findFirst({
       where: { authUserId: user.id },
       columns: { profileId: true },
     }),
-    getProfileAccessRoles({ user: { id: user.id }, profileId }),
+    db.query.profiles.findFirst({
+      where: { id: profileId },
+      columns: { type: true },
+    }),
   ]);
   if (caller?.profileId === profileId) {
     return { isPersonalProfile: true };
   }
+
+  // A project's steward organizations grant roles on it (ADR 0027).
+  const getRoles =
+    profile?.type === EntityType.PROJECT
+      ? getProjectAccessRoles
+      : getProfileAccessRoles;
+  const roles = await getRoles({ user: { id: user.id }, profileId });
   if (!checkPermission({ profile: permission.UPDATE }, roles)) {
     throw new UnauthorizedError('Not authorized');
   }

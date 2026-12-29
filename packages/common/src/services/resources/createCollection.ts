@@ -3,8 +3,8 @@ import { EntityType, resourceCollections } from '@op/db/schema';
 import { permission } from 'access-zones';
 
 import { ConflictError } from '../../utils/error';
-import { assertProfileTypeAccess } from '../access';
 import { appendCollectionToProfile, lockProfile } from './ordering';
+import { assertResourceWriteAccess } from './resourceAuth';
 import type { CollectionDTO } from './schemas';
 import { buildCollectionForProfile } from './utils';
 
@@ -17,7 +17,7 @@ export const createCollection = async ({
   profileId: string;
   name: string;
 }): Promise<CollectionDTO> => {
-  await assertProfileTypeAccess({
+  await assertResourceWriteAccess({
     user: { id: authUserId },
     profileIds: [profileId],
     policies: {

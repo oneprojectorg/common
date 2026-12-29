@@ -83,10 +83,13 @@ export class AccessTierError extends CommonError {
 
 export class ConflictError extends CommonError {
   public readonly statusCode: number = 409;
+  /** Counts or ids the client needs to explain the conflict. Sent to the client. */
+  public readonly details?: Record<string, string | number>;
 
-  constructor(message?: string) {
+  constructor(message?: string, details?: Record<string, string | number>) {
     const defaultMessage = 'A conflict occurred with the current state.';
     super(message ?? defaultMessage);
+    this.details = details;
   }
 }
 

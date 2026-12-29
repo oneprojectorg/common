@@ -69,11 +69,14 @@ export const getRetryDelay = (attempt: number, baseDelay = 1000): number => {
  * Hook for connection status monitoring
  */
 export const useConnectionStatus = () => {
-  const [isOnline, setIsOnline] = React.useState(
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
-  );
+  // Starts online so the server render and the first client render agree.
+  // Node 21+ has a `navigator` whose `onLine` is undefined, and React does not
+  // patch an attribute such as `disabled` that differs at hydration.
+  const [isOnline, setIsOnline] = React.useState(true);
 
   React.useEffect(() => {
+    setIsOnline(navigator.onLine !== false);
+
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 

@@ -8,12 +8,14 @@ import {
   getNotificationChannels,
   getNotificationChannelsForSource,
   postCommentPostedVerb,
+  projectUpdatePostedVerb,
   recordProposalCommentActivity,
   recordVerbActivity,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestOrganizationDataManager,
+  TestProjectsDataManager,
   supabaseTestAdminClient,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
@@ -658,6 +660,93 @@ describe.concurrent('notifications for replies in an org thread', () => {
       expect(items.map(({ href }) => href)).toEqual([threadPath]);
     },
   );
+});
+
+async function seedProjectUpdateNotification(
+  task: { id: string },
+  onFinished: (fn: () => void | Promise<void>) => void,
+) {
+  const testData = new TestProjectsDataManager(task.id, onFinished);
+  const [{ project, steward }, follower] = await Promise.all([
+    testData.createProject(),
+    testData.createUser(),
+  ]);
+  const update = await createPost({
+    content: 'We planted the first ten trees',
+    attachmentIds: [],
+    profileId: project.profileId,
+    authUserId: steward.admin.id,
+  });
+  const [outboxRow] = await db
+    .select()
+    .from(eventOutbox)
+    .where(sql`${eventOutbox.payload}->>'postId' = ${update.id}`);
+  if (!outboxRow) {
+    throw new Error('Seed failed: no outbox row for the project update');
+  }
+  onFinished(async () => {
+    await db
+      .delete(activities)
+      .where(eq(activities.idempotencyKey, outboxRow.id));
+    await db.delete(eventOutbox).where(eq(eventOutbox.id, outboxRow.id));
+    await db.delete(posts).where(eq(posts.id, update.id));
+  });
+
+  const recorded = await recordVerbActivity({
+    definition: projectUpdatePostedVerb,
+    payload: Events.projectUpdatePosted.schema.parse(outboxRow.payload),
+    idempotencyKey: outboxRow.id,
+  });
+  await fanOutNotifications({
+    activityId: recorded!.activity.id,
+    authUserIds: [follower.id],
+    category: 'thingsYouFollow',
+  });
+
+  return { project, follower, updateId: update.id };
+}
+
+describe('notifications for project updates', () => {
+  it('returns a project update that links to the project page', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { project, follower } = await seedProjectUpdateNotification(
+      task,
+      onTestFinished,
+    );
+    const caller = await createAuthenticatedCaller(follower.email!);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      verb: Events.projectUpdatePosted.name,
+      category: 'thingsYouFollow',
+      href: `/projects/${project.slug}`,
+      snapshot: {
+        projectName: project.name,
+        projectSlug: project.slug,
+        updateExcerpt: 'We planted the first ten trees',
+      },
+    });
+  });
+
+  it('leaves out a project update that was deleted', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { follower, updateId } = await seedProjectUpdateNotification(
+      task,
+      onTestFinished,
+    );
+    await db.delete(posts).where(eq(posts.id, updateId));
+    const caller = await createAuthenticatedCaller(follower.email!);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toEqual([]);
+  });
 });
 
 describe('notifications read state', () => {

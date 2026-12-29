@@ -1,12 +1,13 @@
 import { db, eq, sql } from '@op/db/client';
 import {
+  EntityType,
   organizations,
   posts,
   postsToOrganizations,
   postsToProfiles,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
+import { checkPermission, permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import {
@@ -14,6 +15,7 @@ import {
   getCurrentProfileId,
   getProfileAccessRoles,
 } from '../access';
+import { getProjectAccessRoles } from '../projects';
 
 export interface DeletePostByIdOptions {
   postId: string;
@@ -93,6 +95,18 @@ export const deletePostById = async (options: DeletePostByIdOptions) => {
     gateProfileId = legacy?.profileId ?? null;
   }
 
+  if (gateProfileId && (await isProjectProfile(gateProfileId))) {
+    const roles = await getProjectAccessRoles({
+      user,
+      profileId: gateProfileId,
+    });
+    if (!checkPermission({ profile: permission.ADMIN }, roles)) {
+      throw new UnauthorizedError();
+    }
+    await db.delete(posts).where(eq(posts.id, postId));
+    return;
+  }
+
   // ADMIN on the gate profile, falling back to organizationUsers ADMIN when
   // the gate IS an org's profile (rootProfileId on a top-level org-feed post,
   // or the org profile we substituted for a legacy postsToOrganizations
@@ -109,4 +123,12 @@ export const deletePostById = async (options: DeletePostByIdOptions) => {
   });
 
   await db.delete(posts).where(eq(posts.id, postId));
+};
+
+const isProjectProfile = async (profileId: string): Promise<boolean> => {
+  const profile = await db.query.profiles.findFirst({
+    where: { id: profileId },
+    columns: { type: true },
+  });
+  return profile?.type === EntityType.PROJECT;
 };

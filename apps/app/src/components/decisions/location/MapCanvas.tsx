@@ -7,6 +7,7 @@ import {
   type LngLat,
   Map,
   MapMarker,
+  type MapMarkerTone,
   Source,
 } from '@op/sense/Map';
 import { useMemo } from 'react';
@@ -18,7 +19,10 @@ export interface MapCanvasProps {
   zoom?: number;
   /** Pin position, or null for no marker. */
   marker?: LngLat | null;
+  markerTone?: MapMarkerTone;
   draggable?: boolean;
+  interactive?: boolean;
+  showZoomControl?: boolean;
   /**
    * Decision boundaries rendered as a translucent teal overlay beneath the
    * marker. Pass an empty array (or omit) to hide the overlay.
@@ -75,7 +79,10 @@ export default function MapCanvas({
   center,
   zoom,
   marker,
+  markerTone,
   draggable = false,
+  interactive,
+  showZoomControl,
   boundaries,
   onMapClick,
   onMarkerDragEnd,
@@ -93,6 +100,8 @@ export default function MapCanvas({
       styleUrl={styleUrl}
       center={center}
       zoom={zoom}
+      interactive={interactive}
+      showZoomControl={showZoomControl}
       onClick={onMapClick}
       onMoveEnd={onMoveEnd}
       ariaLabel={ariaLabel}
@@ -112,6 +121,7 @@ export default function MapCanvas({
         <MapMarker
           longitude={marker.lng}
           latitude={marker.lat}
+          tone={markerTone}
           draggable={draggable}
           onDragEnd={onMarkerDragEnd}
         />
