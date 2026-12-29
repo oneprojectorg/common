@@ -286,5 +286,6 @@ export * from './voterEnrolment';
 export * from './geocoder';
 export * from './ballotDraft';
 export * from './externalBallotBatches';
+export * from './externalBallotImports';
 export * from './fieldUnit';
 export * from './chatSession';

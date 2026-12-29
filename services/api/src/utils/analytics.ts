@@ -4,6 +4,10 @@ import {
   trackImageUpload as trackImageUploadOriginal,
   trackManualSelectionSubmitted as trackManualSelectionSubmittedOriginal,
   trackManualTransitionConfirmed as trackManualTransitionConfirmedOriginal,
+  trackPaperBallotImportCreated as trackPaperBallotImportCreatedOriginal,
+  trackPaperBallotScanCounted as trackPaperBallotScanCountedOriginal,
+  trackPaperBallotScanReviewed as trackPaperBallotScanReviewedOriginal,
+  trackPaperBallotScanSetAside as trackPaperBallotScanSetAsideOriginal,
   trackProposalCommented as trackProposalCommentedOriginal,
   trackProposalFollowed as trackProposalFollowedOriginal,
   trackProposalLiked as trackProposalLikedOriginal,
@@ -168,6 +172,38 @@ export const trackManualTransitionConfirmed = (
     additionalProps,
   );
 };
+
+type WithoutUser<T> = Omit<T, 'userId'>;
+
+/** Track paper ballots added to a decision, as the admin in `ctx`. */
+export const trackPaperBallotImportCreated = (
+  ctx: AnalyticsContext,
+  props: WithoutUser<
+    Parameters<typeof trackPaperBallotImportCreatedOriginal>[0]
+  >,
+) => trackPaperBallotImportCreatedOriginal({ userId: ctx.user.id, ...props });
+
+/** Track paper ballots counted, as the admin in `ctx`. */
+export const trackPaperBallotScanCounted = (
+  ctx: AnalyticsContext,
+  props: WithoutUser<Parameters<typeof trackPaperBallotScanCountedOriginal>[0]>,
+) => trackPaperBallotScanCountedOriginal({ userId: ctx.user.id, ...props });
+
+/** Track a paper ballot set aside, as the admin in `ctx`. */
+export const trackPaperBallotScanSetAside = (
+  ctx: AnalyticsContext,
+  props: WithoutUser<
+    Parameters<typeof trackPaperBallotScanSetAsideOriginal>[0]
+  >,
+) => trackPaperBallotScanSetAsideOriginal({ userId: ctx.user.id, ...props });
+
+/** Track a paper ballot reviewed, as the admin in `ctx`. */
+export const trackPaperBallotScanReviewed = (
+  ctx: AnalyticsContext,
+  props: WithoutUser<
+    Parameters<typeof trackPaperBallotScanReviewedOriginal>[0]
+  >,
+) => trackPaperBallotScanReviewedOriginal({ userId: ctx.user.id, ...props });
 
 /**
  * Generic event tracking with automatic context injection
