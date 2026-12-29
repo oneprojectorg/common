@@ -13,7 +13,9 @@ const LoginPage = () => {
   const redirectParam = getSafeRedirectPath(searchParams.get('redirect'));
   const isLinkMode = searchParams.get('link') === '1';
 
-  if (!user || user.isFetching || user.isPending) {
+  // The persisted cache can hold a stale session, so wait for this mount's
+  // own fetch; later focus refetches must not unmount the panel.
+  if (!user.isFetchedAfterMount) {
     return null;
   }
 

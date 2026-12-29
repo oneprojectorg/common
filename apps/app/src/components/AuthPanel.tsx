@@ -20,6 +20,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { useTranslations, type TranslateFn } from '@/lib/i18n';
 
+import { ResendCodeButton } from './ResendCodeButton';
+
 /**
  * Shared building blocks for the auth panels. `LoginPanel` (login + signup),
  * `JoinAccountModal` (claim), and `LinkAccountPanel` (anonymous upgrade) each
@@ -539,6 +541,7 @@ export const AuthCodeStepActions = ({
   isVerifyDisabled,
   isLoading,
   canSwitchChannel,
+  resendSecondsLeft = 0,
   onVerify,
   onResend,
   onBack,
@@ -547,6 +550,7 @@ export const AuthCodeStepActions = ({
   isVerifyDisabled: boolean;
   isLoading: boolean;
   canSwitchChannel: boolean;
+  resendSecondsLeft?: number;
   onVerify: () => void;
   onResend: () => void;
   onBack: () => void;
@@ -563,14 +567,14 @@ export const AuthCodeStepActions = ({
       >
         {t('auth.verifyAction')}
       </Button>
-      <Button
+      <ResendCodeButton
         variant="outline"
         className="w-full"
+        label={t('auth.resendCodeAction')}
+        secondsLeft={resendSecondsLeft}
         disabled={isLoading}
         onClick={onResend}
-      >
-        {t('auth.resendCodeAction')}
-      </Button>
+      />
       <Button variant="link" disabled={isLoading} onClick={onBack}>
         {canSwitchChannel
           ? t('auth.changeContactAction')

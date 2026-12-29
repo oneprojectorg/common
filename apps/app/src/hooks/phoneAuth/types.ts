@@ -21,7 +21,12 @@ export type PhoneVerifyFailure = 'wrong_code' | 'expired' | 'unknown';
  */
 export type PhoneCodeResult =
   | { ok: true }
-  | { ok: false; reason: PhoneCodeFailure; diagnostic?: string };
+  | {
+      ok: false;
+      reason: PhoneCodeFailure;
+      diagnostic?: string;
+      retryAfterSeconds?: number;
+    };
 
 /**
  * As {@link PhoneCodeResult}, for the check rather than the request. No

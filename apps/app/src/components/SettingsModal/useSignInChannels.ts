@@ -8,6 +8,7 @@ import {
 } from '@/hooks/channelChangeApplied';
 import type { PhoneVerifyFailure } from '@/hooks/phoneAuth/types';
 import { toVerifyFailureReason } from '@/hooks/phoneAuth/verifyResult';
+import { getResendWait } from '@/utils/getResendWait';
 import { trpc } from '@op/api/client';
 import { normalizePhoneNumber, safeParsePhoneNumber } from '@op/common/client';
 import { logger } from '@op/logging/client';
@@ -18,7 +19,8 @@ import type { SignInChannel } from './signInChannels';
 
 export type RequestChannelCodeResult =
   | { ok: true; needsOtp: boolean; refreshed: boolean }
-  | { ok: false; reason: 'inUse' | 'unknown' };
+  | { ok: false; reason: 'inUse' | 'unknown' }
+  | { ok: false; reason: 'rateLimited'; retryAfterSeconds?: number };
 
 export type VerifyChannelCodeResult =
   | { ok: true; pendingOtherEmailCode: boolean; refreshed: boolean }
@@ -85,6 +87,14 @@ export function useSignInChannels() {
       if (error) {
         if (error.code === `${channel}_exists`) {
           return { ok: false, reason: 'inUse' };
+        }
+        const refusal = getResendWait(error);
+        if (refusal) {
+          return {
+            ok: false,
+            reason: 'rateLimited',
+            retryAfterSeconds: refusal.retryAfterSeconds,
+          };
         }
         logger.error('settings: requestChannelCode failed', {
           error,
