@@ -37,13 +37,6 @@ export const Channels = {
   decisionExternalBallotBatches: (instanceId: string) =>
     `decisionExternalBallotBatches:${instanceId}` as const,
 
-  /**
-   * Channel for a decision's imported external ballot scans: their status,
-   * reading and review.
-   */
-  decisionExternalBallotScans: (instanceId: string) =>
-    `decisionExternalBallotScans:${instanceId}` as const,
-
   decisionProposals: (instanceId: string) =>
     `decisionProposals:${instanceId}` as const,
 
@@ -157,9 +150,6 @@ export type DecisionInstanceChannel = ReturnType<
 export type DecisionExternalBallotBatchesChannel = ReturnType<
   typeof Channels.decisionExternalBallotBatches
 >;
-export type DecisionExternalBallotScansChannel = ReturnType<
-  typeof Channels.decisionExternalBallotScans
->;
 export type DecisionProposalsChannel = ReturnType<
   typeof Channels.decisionProposals
 >;
@@ -207,7 +197,6 @@ export type ChannelName =
   | OrgRelationshipRequestChannel
   | DecisionInstanceChannel
   | DecisionExternalBallotBatchesChannel
-  | DecisionExternalBallotScansChannel
   | DecisionProposalsChannel
   | DecisionProposalChannel
   | DecisionProposalLikesChannel
