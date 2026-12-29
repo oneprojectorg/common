@@ -73,7 +73,8 @@ catalog:
   typescript: 7.0.2
   zustand: ^5.0.3
 overrides:
-  '@opentelemetry/sdk-metrics': ^2.2.0
+  '@opentelemetry/auto-instrumentations-node': 0.81.0
+  '@opentelemetry/sdk-metrics': ^2.12.1
   '@supabase/ssr': 'catalog:'
   '@supabase/supabase-js': 'catalog:'
   '@tanstack/query-sync-storage-persister': 'catalog:'

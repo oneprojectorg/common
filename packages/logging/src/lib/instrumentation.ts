@@ -50,8 +50,8 @@ export function registerObservability({
 
     // Use SimpleLogRecordProcessor for edge (more compatible), BatchLogRecordProcessor for Node.js
     const logProcessor = isEdgeRuntime
-      ? new SimpleLogRecordProcessor(logExporter)
-      : new BatchLogRecordProcessor(logExporter);
+      ? new SimpleLogRecordProcessor({ exporter: logExporter })
+      : new BatchLogRecordProcessor({ exporter: logExporter });
 
     const loggerProvider = new LoggerProvider({
       // Empty logRecordLimits is the workaround for edge runtime bug
