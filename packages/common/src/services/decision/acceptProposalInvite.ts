@@ -12,6 +12,7 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertGlobalRole } from '../assert';
 import { claimPendingInvites } from '../profile/claimPendingInvites';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
+import { lockProfileMembership } from '../profile/lockProfileMembership';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { acceptPhaseInvites } from './phaseInvitees';
 
@@ -68,45 +69,51 @@ export const acceptProposalInvite = async ({
     assertGlobalRole('Member'),
   ]);
 
-  // Check if we need to add the user to the parent decision process
-  let decisionProfileIdToAdd: string | null = null;
-  let pendingDecisionInvite: typeof invite | null = null;
+  const decisionProfileId = proposal?.processInstance?.profileId ?? null;
 
-  if (proposal?.processInstance?.profileId) {
-    const existingDecisionMembership = await db.query.profileUsers.findFirst({
-      where: {
-        profileId: proposal.processInstance.profileId,
-        authUserId: user.id,
-      },
-    });
-
-    if (!existingDecisionMembership) {
-      decisionProfileIdToAdd = proposal.processInstance.profileId;
-
-      pendingDecisionInvite =
-        (await db.query.profileInvites.findFirst({
-          where: {
-            profileId: decisionProfileIdToAdd,
-            email: email.toLowerCase(),
-            acceptedOn: { isNull: true },
-          },
-        })) ?? null;
-    }
-  }
-
-  // Write all data
-
-  // With no pending decision invite the new member gets the Member role.
-  const decisionGrant = pendingDecisionInvite ?? {
-    accessRoleId: memberRole.id,
-    metadata: null,
-  };
-
-  const { profileUser, phaseProfileIds } = await db.transaction(async (tx) => {
+  const {
+    profileUser,
+    decisionProfileIdToAdd,
+    decisionGrant,
+    phaseProfileIds,
+  } = await db.transaction(async (tx) => {
     const now = new Date().toISOString();
     const userValues = {
       authUserId: user.id,
       email,
+    };
+
+    // Read under the lock: a decision invite accepted at the same moment
+    // must not add the person to the decision a second time.
+    let decisionProfileIdToAdd: string | null = null;
+    let pendingDecisionInvite: typeof invite | null = null;
+    if (decisionProfileId) {
+      await lockProfileMembership({
+        tx,
+        profileId: decisionProfileId,
+        authUserId: user.id,
+      });
+      const existingDecisionMembership = await tx.query.profileUsers.findFirst({
+        where: { profileId: decisionProfileId, authUserId: user.id },
+      });
+
+      if (!existingDecisionMembership) {
+        decisionProfileIdToAdd = decisionProfileId;
+        pendingDecisionInvite =
+          (await tx.query.profileInvites.findFirst({
+            where: {
+              profileId: decisionProfileId,
+              email: email.toLowerCase(),
+              acceptedOn: { isNull: true },
+            },
+          })) ?? null;
+      }
+    }
+
+    // With no pending decision invite the new member gets the Member role.
+    const decisionGrant = pendingDecisionInvite ?? {
+      accessRoleId: memberRole.id,
+      metadata: null,
     };
 
     await claimPendingInvites({
@@ -160,6 +167,8 @@ export const acceptProposalInvite = async ({
 
     return {
       profileUser: proposalProfileUser,
+      decisionProfileIdToAdd,
+      decisionGrant,
       phaseProfileIds:
         decisionProfileIdToAdd && decisionProfileUser
           ? await acceptPhaseInvites({
