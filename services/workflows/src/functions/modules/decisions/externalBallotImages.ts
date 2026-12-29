@@ -1,5 +1,4 @@
 import type { RgbaImage } from '@op/ballot-reader';
-import sharp from 'sharp';
 
 /** The long edge of a prepared page: about 150 dpi on a letter sheet, enough for the reader. */
 const PREPARED_LONG_EDGE = 1700;
@@ -18,6 +17,8 @@ export const isPdf = (bytes: Uint8Array): boolean =>
  * by its EXIF orientation and no more than 1700 px on its long edge, as PNG.
  */
 export async function prepareScanImage(bytes: Uint8Array): Promise<Uint8Array> {
+  const sharp = await loadSharp();
+
   return sharp(bytes)
     .rotate()
     .resize({
@@ -32,6 +33,7 @@ export async function prepareScanImage(bytes: Uint8Array): Promise<Uint8Array> {
 
 /** A PNG decoded to the RGBA bitmap the reader takes. */
 export async function decodeRgbaImage(png: Uint8Array): Promise<RgbaImage> {
+  const sharp = await loadSharp();
   const { data, info } = await sharp(png)
     .ensureAlpha()
     .raw()
@@ -50,6 +52,8 @@ export async function encodeRgbaPng({
   height,
   data,
 }: RgbaImage): Promise<Uint8Array> {
+  const sharp = await loadSharp();
+
   return sharp(data, { raw: { width, height, channels: 4 } })
     .png()
     .toBuffer();
@@ -85,3 +89,8 @@ export async function renderPdfPage(
 
 // MuPDF compiles its WASM when imported; only a PDF upload pays for it.
 const loadMupdf = () => import('mupdf');
+
+// sharp binds libvips when imported. Loaded on first use so that every other
+// workflow served from the same route still registers and runs when the
+// binding cannot load; only a paper ballot read then fails.
+const loadSharp = () => import('sharp').then((module) => module.default);
