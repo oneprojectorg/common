@@ -2,6 +2,7 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { usePhoneLoginFlow } from '@/hooks/usePhoneLoginFlow';
+import { getResendWait } from '@/utils/getResendWait';
 import { trpc } from '@op/api/client';
 import { getSafeRedirectPath } from '@op/common/client';
 import { APP_NAME, OPURLConfig } from '@op/core';
@@ -167,13 +168,21 @@ export const LoginPanel = () => {
     },
   );
 
-  const combinedError = (login.error?.message || error) ?? undefined;
+  const refusedSend = getResendWait(login.error);
+  const loginError = refusedSend ? null : login.error;
+  const emailSendError = refusedSend
+    ? refusedSend.retryAfterSeconds
+      ? t('auth.resendTooSoonError')
+      : t('auth.codeSendLimitError')
+    : undefined;
+
+  const combinedError = (loginError?.message || error) ?? undefined;
 
   const emailIsValid = isValidEmail(email);
 
   const requestEmailCode = () => {
-    void login.refetch().then(({ data }) => {
-      if (data) {
+    void login.refetch().then(({ data, isSuccess }) => {
+      if (isSuccess && data) {
         setLoginSuccess(true);
       }
     });
@@ -198,7 +207,7 @@ export const LoginPanel = () => {
     return false;
   }, [email, token, supabase, finishSignIn, setTokenError, t]);
 
-  const sendError = isPhone ? phoneFlow.error : undefined;
+  const sendError = isPhone ? phoneFlow.error : emailSendError;
 
   const codeError = isCodeStep
     ? isPhone
@@ -274,13 +283,13 @@ export const LoginPanel = () => {
   }
 
   const isConnectionError = user?.error?.name === 'AuthRetryableFetchError';
-  const isErrorState = login.isError || !!combinedError;
+  const isErrorState = !!loginError || !!combinedError;
 
   const title = (() => {
     if (isConnectionError) {
       return t('Connection issue');
     }
-    if (login.isError || error) {
+    if (loginError || error) {
       if (
         combinedError?.includes('invite') ||
         combinedError?.includes('waitlist')
@@ -360,6 +369,7 @@ export const LoginPanel = () => {
               email={{
                 value: email,
                 isDisabled: isLoading,
+                error: sendError,
                 onChange: setEmail,
                 onSubmit: requestEmailCode,
               }}

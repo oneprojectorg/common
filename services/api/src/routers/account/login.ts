@@ -1,9 +1,11 @@
 import { cache } from '@op/cache';
 import {
   CommonError,
+  RateLimitError,
   UnauthorizedError,
   ValidationError,
   getAllowListUser,
+  getRetryAfterSeconds,
 } from '@op/common';
 import {
   APP_NAME,
@@ -119,19 +121,48 @@ const login = router({
         });
 
         if (authResponse.error) {
-          logger.error('Login error', {
-            error: authResponse.error,
-            emailDomain,
-          });
-          throw new CommonError(
-            `There was an error signing you in. We are currently investigating the issue. Please try again in a few minutes. If you need further assistance, don't hesitate to contact us at ${genericEmail}`,
-          );
+          const sendError = getCodeSendError(authResponse.error);
+
+          if (sendError instanceof RateLimitError) {
+            logger.warn('Login code send refused by rate limit', {
+              authErrorCode: authResponse.error.code,
+              retryAfterSeconds: sendError.retryAfterSeconds,
+              emailDomain,
+            });
+          } else {
+            logger.error('Login error', {
+              error: authResponse.error,
+              emailDomain,
+            });
+          }
+
+          throw sendError;
         }
       }
 
       return true;
     }),
 });
+
+export const getCodeSendError = ({
+  code,
+  status,
+  message,
+}: {
+  code?: string;
+  status?: number;
+  message: string;
+}): CommonError => {
+  if (code === 'over_email_send_rate_limit' || status === 429) {
+    return new RateLimitError(message, {
+      retryAfterSeconds: getRetryAfterSeconds(message),
+    });
+  }
+
+  return new CommonError(
+    `There was an error signing you in. We are currently investigating the issue. Please try again in a few minutes. If you need further assistance, don't hesitate to contact us at ${genericEmail}`,
+  );
+};
 
 const FIRST_SIGN_IN_WINDOW_MS = 60_000;
 
