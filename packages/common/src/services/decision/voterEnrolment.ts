@@ -53,27 +53,20 @@ interface EnrolmentInstance {
   profileId: string | null;
 }
 
-// The one voter geocoder, shared with SMS; it never caches an address.
 const defaultGeocode: Geocode = (address) => getGeocoder()(address);
 
 const nowUtc = () => sql`(now() AT TIME ZONE 'utc'::text)`;
 
-// The category is fixed once the voter has affirmed (ADR 0008): every write
-// before the affirmation applies only while this holds.
+// The category is fixed once the voter has affirmed (ADR 0008).
 const notYetEnrolled = sql`${decisionVoterEnrolments.enrolledAt} IS NULL`;
 
-// Who may enrol, and read their enrolment: anyone who can read the decision,
-// directly, through the owning organization, or through its Public role. The
-// vote permission is asserted where the ballot is cast (`submitVote`).
+// Read access is enough to enrol; `submitVote` checks the vote permission.
 const ENROLMENT_READ: AccessZonePermissionInput = [
   { decisions: permission.ADMIN },
   { decisions: permission.READ },
 ];
 
-/**
- * The decision and its current phase's enrolment rule, for a caller who may
- * read it. `rule` is null when the phase has no enrolment step.
- */
+/** `rule` is null when the current phase has no enrolment step. */
 const loadInstanceRule = async ({
   processInstanceId,
   user,
@@ -110,7 +103,6 @@ const loadInstanceRule = async ({
   return { instance, rule };
 };
 
-/** The same, for a write: the caller's profile, and a rule there must be. */
 const loadEnrolmentContext = async ({
   processInstanceId,
   authUserId,
@@ -138,10 +130,7 @@ const findRowWithTerm = (processInstanceId: string, profileId: string) =>
     with: { taxonomyTerm: { columns: { label: true } } },
   });
 
-/**
- * Creates the voter's row, or updates it where it exists. Undefined when
- * `setWhere` kept the update from applying.
- */
+/** Undefined when `setWhere` kept the update from applying. */
 const upsertEnrolment = async ({
   processInstanceId,
   profileId,
@@ -169,11 +158,6 @@ const upsertEnrolment = async ({
   return row;
 };
 
-/**
- * Sets the voter's category, opening the row where they have none. Refused
- * once the voter has affirmed: the attestation covered the category they held
- * then. Both the address and the direct choice land here.
- */
 const setEnrolmentTerm = async ({
   processInstanceId,
   profileId,
@@ -219,7 +203,7 @@ export async function findVoterEnrolmentWithTerm({
   return (await findRowWithTerm(processInstanceId, profileId)) ?? null;
 }
 
-/** Opens the voter's row. SMS starts here; the web starts with its first write. */
+/** SMS starts here; the web opens the row with its first write. */
 export async function startVoterEnrolment({
   processInstanceId,
   authUserId,
@@ -251,7 +235,7 @@ export async function resolveVoterAddress({
     authUserId,
   });
 
-  // Opens the row, and refuses before the lookup once the voter has affirmed.
+  // Refuses before the lookup once the voter has affirmed.
   const opened = await upsertEnrolment({
     processInstanceId,
     profileId,
@@ -284,9 +268,7 @@ export async function resolveVoterAddress({
       : null;
   const taxonomyTermId = boundary?.taxonomyTermId ?? null;
 
-  // An address that places the voter in no category is outside the vote
-  // where they must hold one, however the decision gives it: a web voter
-  // who may choose is sent to the choice instead.
+  // `outside` sends a web voter who may choose to the choice instead.
   if (
     !taxonomyTermId &&
     (await isCategoryRequired({
@@ -298,9 +280,8 @@ export async function resolveVoterAddress({
     return { status: 'outside' };
   }
 
-  // A category from the address replaces one chosen before; an address that
-  // gives none keeps it. Refused at the write once an affirmation has landed
-  // during the lookup, since it fixed the category the voter held then.
+  // An address with no category keeps one chosen before. The write is refused
+  // if an affirmation landed during the lookup.
   if (taxonomyTermId) {
     await setEnrolmentTerm({ processInstanceId, profileId, taxonomyTermId });
   }
@@ -311,10 +292,7 @@ export async function resolveVoterAddress({
   };
 }
 
-/**
- * Stamps the affirmation. Opens the row where the voter has none, so a web
- * voter who needs no category enrols in one write. Idempotent once enrolled.
- */
+/** Opens the row where the voter has none. Idempotent once enrolled. */
 export async function affirmVoterAttestation({
   processInstanceId,
   authUserId,
@@ -404,16 +382,8 @@ interface CategorySourceInput {
   user: AccessUser;
 }
 
-/**
- * Whether the voter must hold a category before they affirm. `boundary` is the
- * switch that makes a category required; it binds when the decision can give
- * the voter one: a boundary that links a category (an address resolves to it)
- * or, where the rule allows the choice, the process's own categories.
- * Otherwise they enrol with no category, as before: a choice without
- * `boundary` is offered, never demanded. The same rule holds on every
- * channel; a decision that requires a category its SMS voters cannot obtain
- * is misconfigured, and the service does not paper over it.
- */
+// `boundary` requires a category only where the decision can give one. The
+// same rule holds on every channel.
 async function isCategoryRequired({
   instance,
   rule,
@@ -438,7 +408,6 @@ async function isCategoryRequired({
   return categories.length > 0;
 }
 
-/** Where the web enrolment dialog opens. */
 export const VOTER_ENROLMENT_WEB_STEPS = [
   'awaiting_category',
   'awaiting_attestation',
@@ -451,13 +420,6 @@ type EnrolmentStepRow = Pick<
   'taxonomyTermId' | 'enrolledAt'
 > | null;
 
-/**
- * The voter's next step, from their row (or none, which is where an empty
- * row would be) and whether they must hold a category. Without a category,
- * the category step comes first only when the voter must hold one (see
- * {@link isCategoryRequired}); an optional choice is offered on the
- * attestation step instead.
- */
 export const enrolmentStepFor = ({
   row,
   categoryRequired,
@@ -474,7 +436,7 @@ export const enrolmentStepFor = ({
   return categoryRequired ? 'awaiting_category' : 'awaiting_attestation';
 };
 
-// Only a voter the row leaves at the category step needs the DB read.
+// Only a voter the row leaves at the category step needs the category read.
 const deriveEnrolmentStep = async ({
   row,
   ...input
@@ -490,7 +452,7 @@ const deriveEnrolmentStep = async ({
     : 'awaiting_attestation';
 };
 
-/** The SMS steps: an address is the only way SMS places a ballot. */
+/** SMS has no category choice; only an address gives a category. */
 export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
 
 export async function pendingEnrolmentStep({
@@ -515,12 +477,6 @@ export async function pendingEnrolmentStep({
   return linkedConfigured ? 'awaiting_address' : 'awaiting_agree';
 }
 
-/**
- * The voter picks their category from the process's categories, where the
- * phase rule allows it. Sets the enrolment's term the way `resolveVoterAddress`
- * does from an address; the attestation still follows. Refused once the voter
- * has affirmed, since the attestation covered the category they held then.
- */
 export async function chooseVoterCategory({
   processInstanceId,
   authUserId,
@@ -561,11 +517,7 @@ export interface VoterEnrolmentState {
   } | null;
 }
 
-/**
- * The enrolment rule of the current phase and the caller's progress through
- * it, for the voting page. Readable by anyone who can read the decision; a
- * caller with no session gets the rule alone. Only ever the caller's own row.
- */
+/** A caller with no session gets the rule alone; never another voter's row. */
 export async function getVoterEnrolmentState({
   processInstanceId,
   user,
@@ -573,8 +525,7 @@ export async function getVoterEnrolmentState({
   processInstanceId: string;
   user: User | undefined;
 }): Promise<VoterEnrolmentState> {
-  // The caller's own row is read alongside the access check; it is only
-  // returned once that check has passed.
+  // Read alongside the access check; returned only once it passes.
   const profileIdRead = user
     ? findIndividualProfileId(user.id)
     : Promise.resolve(null);
@@ -608,7 +559,6 @@ export async function getVoterEnrolmentState({
   };
 }
 
-/** The caller's individual profile, or null for a session without one. */
 const findIndividualProfileId = async (
   authUserId: string,
 ): Promise<string | null> =>

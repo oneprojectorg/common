@@ -889,7 +889,7 @@ describe('getVoterEnrolment', () => {
 describe('getVoterEnrolment properties', () => {
   type EnrolmentPhase = Parameters<typeof getVoterEnrolment>[0];
 
-  // Whitespace-only, padded and plain texts, so both branches are common.
+  // Whitespace-only or padded, so both branches are common.
   const attestationArbitrary = fc.oneof(
     fc.stringMatching(/^[ \t\n\r\u00a0\u2003]*$/),
     fc
@@ -901,7 +901,6 @@ describe('getVoterEnrolment properties', () => {
       .map(([before, text, after]) => `${before}${text}${after}`),
   );
 
-  // A flag of any JSON type, with `true`, `false` and "true" made common.
   const flagArbitrary = fc.oneof(
     fc.constantFrom(true, false, 'true', 1, null),
     fc.jsonValue(),
@@ -916,8 +915,7 @@ describe('getVoterEnrolment properties', () => {
     { requiredKeys: ['attestation'] },
   );
 
-  // Rules come from a jsonb column, where a hand-edited flag can hold any JSON
-  // type; parsing is how such a value reaches the reader.
+  // Rules come from jsonb, where a hand-edited flag can hold any JSON type.
   const phaseFrom = (enrolment: unknown): EnrolmentPhase =>
     JSON.parse(JSON.stringify({ rules: { voting: { enrolment } } }));
 

@@ -46,11 +46,8 @@ const voterEnrolmentRowEncoder = z.object({
   enrolledAt: z.date().nullable(),
 });
 
-/**
- * The web half of ADR 0008. Reads are open so a logged-out voter sees the rule
- * and the "Start voting" bar; writes need a confirmed identity, since the
- * enrolment is one ballot per person. The first write opens the voter's row.
- */
+// Reads are open so a logged-out voter sees the rule; writes need a confirmed
+// identity, one ballot per person (ADR 0008).
 export const voterEnrolmentRouter = router({
   getVoterEnrolment: openProcedure()
     .input(instanceInput)
@@ -62,8 +59,7 @@ export const voterEnrolmentRouter = router({
       }),
     ),
 
-  // The address is never stored (ADR 0008): it is geocoded and matched to a
-  // boundary, and the boundary's term is what the row keeps.
+  // The address is never stored, only the matched boundary's term (ADR 0008).
   resolveVoterAddress: authenticatedConfirmedProcedure({
     rateLimit: { windowSize: 60, maxRequests: 10 },
   })

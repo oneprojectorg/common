@@ -351,7 +351,7 @@ export interface CreateDecisionInstanceOptions {
    * admin reorders and deletes stored phases only.
    */
   storePhaseRows?: boolean;
-  /** The legacy builder's `config.categories`; a term of each label must exist (see ensureProposalCategoryTerms). */
+  /** Each label needs a term (see ensureProposalCategoryTerms). */
   categories?: ProcessConfig['categories'];
 }
 

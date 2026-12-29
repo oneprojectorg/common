@@ -31,10 +31,8 @@ export const getMyAccount = router({
           },
           options: {
             skipMemCache: true,
-            // An account still onboarding is not cached. A read in flight
-            // while completeOnboarding stamps `onboardedAt` would otherwise
-            // write the old row after the mutation's invalidate, and the
-            // next page would send the account back to /start.
+            // A read racing completeOnboarding would otherwise re-cache the
+            // un-onboarded row after its invalidate.
             skipCacheWrite: (row) => !row?.onboardedAt,
           },
         }),

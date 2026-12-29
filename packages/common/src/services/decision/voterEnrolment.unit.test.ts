@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { enrolmentStepFor, isVoterEnrolled } from './voterEnrolment';
 
-// The functions under test are pure; the module only needs the client to load.
+// Only so the module loads; the functions under test are pure.
 vi.mock('@op/db/client', () => ({
   and: vi.fn(),
   db: {},

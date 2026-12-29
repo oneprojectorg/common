@@ -21,10 +21,8 @@ const submitVoteInput = z.object({
 });
 
 export const votingRouter = router({
-  // Submit user's vote (validates against current schema). Confirmed tier, not
-  // the network allow-list: a public decision's voter is a confirmed account
-  // that is not in the network. The service asserts the vote permission, which
-  // members and the decision's Public role hold (ADR 0008).
+  // Submit user's vote (validates against current schema)
+  // Confirmed tier, not network: a public decision's voters may be outside it.
   submitVote: authenticatedConfirmedProcedure({
     rateLimit: { windowSize: 10, maxRequests: 5 },
   })

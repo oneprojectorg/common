@@ -76,7 +76,6 @@ export type ProcessPhase = z.infer<typeof processPhaseSchema>;
 // ============================================================================
 
 /** Phase behavior rules  */
-/** The voting phase's enrolment rule (ADR 0008); the flags default to false. */
 export const voterEnrolmentRuleEncoder = z.object({
   attestation: z.string().trim().min(1),
   boundary: z.boolean().optional(),

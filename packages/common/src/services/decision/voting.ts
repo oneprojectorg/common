@@ -382,9 +382,7 @@ export const submitVote = async ({
       throw new NotFoundError('Decision profile', data.processInstanceId);
     }
 
-    // Admins and holders of VOTE: members, and anyone at all when the
-    // decision's Public role grants it (the caller's grants are unioned with
-    // the public sentinel's in `getProfileAccessRoles`).
+    // `getProfileAccessRoles` unions in the decision's Public role grants.
     await assertProfileAccess({
       user: { id: authUserId },
       profileId: processInstance.profileId,

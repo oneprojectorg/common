@@ -773,10 +773,7 @@ export type VoterCategoryResolutionOutcome =
   | 'lookup_failed'
   | 'outside';
 
-/**
- * A voter's address or direct choice was matched against the decision's
- * categories during enrolment. The address itself is never sent.
- */
+/** The voter's address is never sent. */
 export async function trackVoterCategoryResolved({
   userId,
   processId,

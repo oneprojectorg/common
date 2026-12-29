@@ -76,7 +76,6 @@ const seedVotingDecision = async (
     label: string;
     onTestFinished: (fn: () => Promise<void>) => void;
     chooseCategory?: boolean;
-    /** The process's own categories, each backed by a proposal taxonomy term. */
     categoryLabels?: string[];
   },
 ) => {
@@ -126,12 +125,7 @@ const seedVotingDecision = async (
   };
 };
 
-/**
- * Gives the process categories the way the legacy builder stores them
- * (`config.categories`), each backed by a proposal taxonomy term, which is
- * what `getProcessCategories` returns. Runs before any read of the categories,
- * which are cached per instance.
- */
+// Must run before any read of the categories, which are cached per instance.
 const seedProcessCategories = async ({
   instanceId,
   labels,

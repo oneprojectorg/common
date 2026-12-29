@@ -26,7 +26,6 @@ import {
 
 const ATTESTATION = 'I affirm that I meet the eligibility requirements.';
 
-/** The decision this file seeds: a submission phase, then a voting phase. */
 const buildSchema = (enrolment: VoterEnrolmentRule | undefined) => ({
   id: 'voter-enrolment-router',
   version: '1.0.0',
@@ -57,11 +56,7 @@ const buildSchema = (enrolment: VoterEnrolmentRule | undefined) => ({
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/**
- * A decision whose process has two categories, A and B, each with one
- * submitted proposal tagged with it, and a third term, Elsewhere, that is not
- * one of its categories. Sits in the voting phase unless told otherwise.
- */
+// Categories A and B with a proposal each, plus a term Elsewhere outside them.
 async function seedEnrolmentDecision(
   testData: TestDecisionsDataManager,
   {
@@ -160,8 +155,7 @@ async function seedEnrolmentDecision(
     taxonomyTermId: termB.taxonomyTermId,
   });
 
-  // A raw move, not `advancePhase`: the transition would decide which
-  // proposals advance, and this file wants both on the ballot as seeded.
+  // Not `advancePhase`, which would decide which proposals reach the ballot.
   await db
     .update(processInstances)
     .set({ currentStateId: phase })
@@ -182,16 +176,10 @@ async function seedEnrolmentDecision(
 
 type Seeded = Awaited<ReturnType<typeof seedEnrolmentDecision>>;
 
-/**
- * Gating for an enrolment write on the confirmed-user tier: no session and an
- * anonymous session fail at the gate; a confirmed account passes it, and the
- * service refuses it on a decision it cannot read; the decision's member gets
- * through.
- */
 const describeEnrolmentWriteGating = (
   name: string,
   call: (caller: GatingCaller, seeded: Seeded) => Promise<unknown>,
-  /** The member's decision; one with no enrolment step stops before any geocode. */
+  /** A phase with no enrolment step stops before any geocode. */
   memberPhase: 'submission' | 'voting' = 'voting',
 ) =>
   describeDecisionAccessTierGating(name, {

@@ -67,11 +67,7 @@ const toGeoName = (place: PlaceResult): GeoName | null => {
   };
 };
 
-/**
- * The lookup itself, uncached. A voter's address goes through this and never
- * through `forwardGeocode`: it must not be kept, even keyed by its text (ADR
- * 0008). See `getGeocoder`.
- */
+// Uncached: a voter's address must not be kept, even as a cache key (ADR 0008).
 export const searchPlaces = async ({
   query,
   bias,

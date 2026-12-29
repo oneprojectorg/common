@@ -364,12 +364,6 @@ export async function createReviewScenario(
   return { proposal, assignedProposalHistoryId, assignment, revisionRequest };
 }
 
-/**
- * Production's own category label → term slug, so `getProcessCategories`
- * resolves a config category to the term this helper creates. A hand-rolled
- * copy drifted on labels with hyphens (strict slugify drops them; a test id
- * carries them).
- */
 export { categoryTermUri };
 
 export interface EnsuredCategoryTerm {

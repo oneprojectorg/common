@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forwardGeocode } from './forwardGeocode';
 import { getGeocoder } from './geocoder';
 
-// `cache` wraps the lookup; stubbed to run `fetch()` so the test sees whether
-// a lookup went through it at all.
+// Runs `fetch()` directly so a test sees whether a lookup went through it.
 vi.mock('@op/cache', () => ({
   cache: vi.fn(
     async ({ fetch }: { fetch: () => Promise<unknown> }) => await fetch(),
