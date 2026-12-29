@@ -116,11 +116,9 @@ describe.concurrent('createInstance', () => {
         schema: DEFAULT_PROPOSAL_FORM,
       }),
     ]);
-    expect(rows.map(({ formSchemas }) => formSchemas[0]?.id)).toEqual([
-      forms[0]?.id,
-      undefined,
-      undefined,
-    ]);
+    expect(rows.map(({ formSchemas }) => formSchemas[0]?.formSchemaId)).toEqual(
+      [forms[0]?.id, undefined, undefined],
+    );
     expect(
       await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
     ).toEqual([
@@ -150,7 +148,7 @@ describe.concurrent('createInstance', () => {
     testData.trackProfileForCleanup(result.id);
     const instanceId = result.processInstance.id;
     const [submissions] = await loadPhaseRows(instanceId);
-    const formSchemaId = submissions?.formSchemas[0]?.id;
+    const formSchemaId = submissions?.formSchemas[0]?.formSchemaId;
     if (!submissions || !formSchemaId) {
       throw new Error('The submissions phase has no form row');
     }

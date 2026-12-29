@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { ConflictError } from '../../../utils/error';
+import type { FormJsonSchema } from '../types';
 import { getPhaseFormSchemaId } from './getPhaseFormSchemaId';
 
 const PROPOSAL_FORM = '00000000-0000-4000-8000-000000000001';
 const REVIEW_FORM = '00000000-0000-4000-8000-000000000002';
 const SECOND_PROPOSAL_FORM = '00000000-0000-4000-8000-000000000003';
 
+const schema: FormJsonSchema = { type: 'object', properties: {} };
+
 describe('getPhaseFormSchemaId', () => {
   it('returns the id of the one link of the type and ignores links of other types', () => {
     const phase = {
       formSchemas: [
-        { id: REVIEW_FORM, type: 'review' as const },
-        { id: PROPOSAL_FORM, type: 'proposal' as const },
+        { type: 'review' as const, formSchemaId: REVIEW_FORM, schema },
+        { type: 'proposal' as const, formSchemaId: PROPOSAL_FORM, schema },
       ],
     };
 
@@ -25,7 +28,9 @@ describe('getPhaseFormSchemaId', () => {
   it('returns null when the phase has no link of the type, or no links at all', () => {
     expect(
       getPhaseFormSchemaId({
-        phase: { formSchemas: [{ id: REVIEW_FORM, type: 'review' }] },
+        phase: {
+          formSchemas: [{ type: 'review', formSchemaId: REVIEW_FORM, schema }],
+        },
         type: 'proposal',
       }),
     ).toBeNull();
@@ -40,8 +45,8 @@ describe('getPhaseFormSchemaId', () => {
       getPhaseFormSchemaId({
         phase: {
           formSchemas: [
-            { id: PROPOSAL_FORM, type: 'proposal' },
-            { id: SECOND_PROPOSAL_FORM, type: 'proposal' },
+            { type: 'proposal', formSchemaId: PROPOSAL_FORM, schema },
+            { type: 'proposal', formSchemaId: SECOND_PROPOSAL_FORM, schema },
           ],
         },
         type: 'proposal',

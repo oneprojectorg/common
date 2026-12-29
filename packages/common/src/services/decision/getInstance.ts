@@ -2,7 +2,12 @@ import { logger } from '@op/logging';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { ConflictError, NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { getCachedInstance } from './getCachedInstance';
 import { resolvePhases } from './instancePhases';
@@ -77,7 +82,8 @@ export const getInstance = async ({ instanceId, user }: GetInstanceInput) => {
     if (
       error instanceof NotFoundError ||
       error instanceof UnauthorizedError ||
-      error instanceof ConflictError
+      error instanceof ConflictError ||
+      error instanceof ValidationError
     ) {
       throw error;
     }

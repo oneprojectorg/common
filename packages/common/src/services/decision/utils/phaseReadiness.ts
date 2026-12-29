@@ -1,5 +1,7 @@
+import type { PhaseFormSchemaLink } from '../schemas/phaseFormSchemas';
 import type { PhaseRules } from '../schemas/types';
 import type { FormJsonSchema } from '../types';
+import { findPhaseFormSchemaLink } from './getPhaseFormSchemaId';
 import { collectsProposals, isReviewPhase } from './phaseSettings';
 import { isProposalFormValid } from './proposalFormValidity';
 
@@ -17,7 +19,7 @@ export function isPhaseReady({
     startDate?: string | null;
     endDate?: string | null;
     rules?: PhaseRules;
-    reviewFormSchema?: FieldsTemplate;
+    formSchemas?: readonly PhaseFormSchemaLink[];
   };
   proposalForm: FormJsonSchema | null | undefined;
 }): boolean {
@@ -25,7 +27,10 @@ export function isPhaseReady({
     return false;
   }
 
-  if (isReviewPhase(phase) && !hasFields(phase.reviewFormSchema)) {
+  if (
+    isReviewPhase(phase) &&
+    !hasFields(findPhaseFormSchemaLink({ phase, type: 'review' })?.schema)
+  ) {
     return false;
   }
 

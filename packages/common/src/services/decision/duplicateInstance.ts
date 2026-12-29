@@ -17,10 +17,16 @@ import { resolvePhaseProposalFormSchema } from './resolveProposalFormSchema';
 import type {
   DecisionInstanceData,
   InstanceOverview,
+  NewDecisionInstanceData,
+  NewPhaseInstanceData,
   PhaseInstanceData,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
-import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
+import type { FormJsonSchema } from './types';
+import {
+  findPhaseFormSchemaLink,
+  getPhaseFormSchemaId,
+} from './utils/getPhaseFormSchemaId';
 
 export type DuplicateInstanceIncludeFlags = {
   processSettings: boolean;
@@ -205,9 +211,9 @@ const CATEGORY_KEYS = [
 function buildInstanceData(
   source: DecisionInstanceData,
   include: DuplicateInstanceIncludeFlags,
-): DecisionInstanceData {
+): NewDecisionInstanceData {
   // Always copy template reference metadata
-  const base: DecisionInstanceData = {
+  const base: NewDecisionInstanceData = {
     templateId: source.templateId,
     templateVersion: source.templateVersion,
     templateName: source.templateName,
@@ -323,8 +329,8 @@ function copyOverview(
 function copyPhaseDetails(
   phase: PhaseInstanceData,
   include: DuplicateInstanceIncludeFlags,
-): PhaseInstanceData {
-  const copied: PhaseInstanceData = {
+): NewPhaseInstanceData {
+  const copied: NewPhaseInstanceData = {
     phaseId: phase.phaseId,
     name: phase.name,
     description: phase.description,
@@ -345,8 +351,9 @@ function copyPhaseDetails(
     };
   }
 
-  if (include.reviewRubric && phase.reviewFormSchema) {
-    copied.reviewFormSchema = phase.reviewFormSchema;
+  const rubric = getCopiedRubric(phase, include);
+  if (rubric) {
+    copied.reviewFormSchema = rubric;
   }
 
   return copied;
@@ -355,14 +362,22 @@ function copyPhaseDetails(
 function copyPhaseReference(
   phase: PhaseInstanceData,
   include: DuplicateInstanceIncludeFlags,
-): PhaseInstanceData {
+): NewPhaseInstanceData {
+  const rubric = getCopiedRubric(phase, include);
   return {
     phaseId: phase.phaseId,
     name: phase.name,
-    ...(include.reviewRubric && phase.reviewFormSchema
-      ? { reviewFormSchema: phase.reviewFormSchema }
-      : {}),
+    ...(rubric ? { reviewFormSchema: rubric } : {}),
   };
+}
+
+function getCopiedRubric(
+  phase: PhaseInstanceData,
+  include: DuplicateInstanceIncludeFlags,
+): FormJsonSchema | undefined {
+  return include.reviewRubric
+    ? findPhaseFormSchemaLink({ phase, type: 'review' })?.schema
+    : undefined;
 }
 
 /**

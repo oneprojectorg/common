@@ -3,20 +3,13 @@ import { list } from '@op/common/client';
 import { z } from 'zod';
 
 import {
-  phaseDataEncoder,
   phaseDataInputEncoder,
+  updatedPhaseEncoder,
 } from '../../../encoders/decision';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
 
 const reorderPhasesOutputSchema = list(
-  z.object({
-    id: z.string(),
-    profileId: z.string(),
-    name: z.string(),
-    slug: z.string(),
-    sortOrder: z.number(),
-    data: phaseDataEncoder,
-  }),
+  updatedPhaseEncoder.extend({ sortOrder: z.number() }),
 );
 
 export const reorderPhasesRouter = router({

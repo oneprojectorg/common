@@ -30,6 +30,7 @@ export {
   RUBRIC_CRITERION_DESCRIPTION_MAX_LENGTH,
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
+  phaseFormSchemaLinkSchema,
   phaseFormSchemaSchema,
   proposalTemplateInputSchema,
   reviewFormJsonSchemaSchema,

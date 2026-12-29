@@ -24,7 +24,7 @@ export const updatePhaseRouter = router({
     )
     .output(updatedPhaseEncoder)
     .mutation(async ({ ctx, input }) => {
-      const { phase, profile } = await updatePhase({
+      const { phase, profile, formSchemas } = await updatePhase({
         user: ctx.user,
         phaseId: input.phaseId,
         name: input.name,
@@ -41,6 +41,7 @@ export const updatePhaseRouter = router({
         name: profile.name,
         slug: profile.slug,
         data: phase.data,
+        formSchemas,
       });
     }),
 });

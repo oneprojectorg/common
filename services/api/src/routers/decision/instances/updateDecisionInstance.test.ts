@@ -2470,6 +2470,7 @@ describe.concurrent('updateDecisionInstance started phases', () => {
     expect(stored?.data).toMatchObject({ endDate: resultsEndDate });
     expect(stored?.data).not.toHaveProperty('rubricTemplate');
     expect(stored?.data).not.toHaveProperty('reviewFormSchema');
+    expect(stored?.data).not.toHaveProperty('formSchemas');
     expect(
       await db.query.processPhaseFormSchemas.findMany({
         where: { processPhaseId: results.id },
@@ -2479,7 +2480,13 @@ describe.concurrent('updateDecisionInstance started phases', () => {
     const loaded = (await loadPhaseRows(instanceId)).find(
       (row) => row.id === results.id,
     );
-    expect(loaded?.data.reviewFormSchema).toEqual(reviewFormSchema);
+    expect(loaded?.formSchemas).toEqual([
+      {
+        type: 'review',
+        formSchemaId: link?.formSchemaId,
+        schema: reviewFormSchema,
+      },
+    ]);
   });
 
   it('saves a phase list without a phase the decision has left while it is a draft', async ({

@@ -106,6 +106,41 @@ describe.concurrent('reorderPhases', () => {
     ]);
   });
 
+  it('returns the review form of a reordered phase next to its data', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phases, instanceId, adminCaller } = await setupPhases(
+      task,
+      onTestFinished,
+    );
+    const [review, vote, results] = phases;
+    const rubric = {
+      type: 'object' as const,
+      properties: { impact: { type: 'integer' as const, title: 'Impact' } },
+    };
+    const saved = await adminCaller.decision.updatePhase({
+      phaseId: review.id,
+      data: { formSchemas: [{ type: 'review', schema: rubric }] },
+    });
+
+    const result = await adminCaller.decision.reorderPhases({
+      instanceId,
+      phases: [
+        { phaseId: vote.id },
+        { phaseId: review.id },
+        { phaseId: results.id },
+      ],
+    });
+
+    const reordered = result.items.find(({ id }) => id === review.id);
+    expect(reordered?.formSchemas).toEqual(saved.formSchemas);
+    expect(reordered?.formSchemas).toMatchObject([
+      { type: 'review', schema: rubric },
+    ]);
+    expect(reordered?.data).not.toHaveProperty('formSchemas');
+  });
+
   it('moves the dates sent with the order and keeps the rest of the data', async ({
     task,
     onTestFinished,

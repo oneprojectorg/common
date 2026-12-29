@@ -6,6 +6,15 @@ import {
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
 import type { DecisionInstanceData } from './schemas/instanceData';
+import type { PhaseFormSchemaLink } from './schemas/phaseFormSchemas';
+
+const reviewFormLinks: PhaseFormSchemaLink[] = [
+  {
+    type: 'review',
+    formSchemaId: '00000000-0000-4000-8000-000000000001',
+    schema: { type: 'object', properties: {} },
+  },
+];
 
 const existing = (): DecisionInstanceData => ({
   config: { hideBudget: false, categories: [] },
@@ -23,7 +32,7 @@ const existing = (): DecisionInstanceData => ({
       name: 'Voting',
       endDate: '2026-02-28',
       rules: { voting: { submit: true } },
-      reviewFormSchema: { type: 'object', properties: {} },
+      formSchemas: reviewFormLinks,
     },
   ],
   proposalTemplate: {
@@ -172,7 +181,7 @@ describe('getUpdatedInstanceData', () => {
         name: 'Final vote',
         endDate: '2026-03-31',
         rules: { voting: { submit: true } },
-        reviewFormSchema: { type: 'object', properties: {} },
+        formSchemas: reviewFormLinks,
       },
       { phaseId: 'results', name: 'Results' },
     ]);
@@ -215,7 +224,7 @@ describe('getUpdatedInstanceData', () => {
       name: 'Voting',
       endDate: '2026-02-28',
       rules: { voting: { submit: true } },
-      reviewFormSchema: { type: 'object', properties: {} },
+      formSchemas: reviewFormLinks,
     });
   });
 

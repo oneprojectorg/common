@@ -1,30 +1,32 @@
+import type { PhaseFormSchemaLink } from '../schemas/phaseFormSchemas';
 import type { FormJsonSchema } from '../types';
+import { findPhaseFormSchemaLink } from './getPhaseFormSchemaId';
 
-const loadedFormSchemaKey = { review: 'reviewFormSchema' } as const;
-
-type PhaseWithLoadedFormSchemas = {
+type PhaseWithFormSchemas = {
   phaseId: string;
-  reviewFormSchema?: FormJsonSchema;
+  formSchemas?: readonly PhaseFormSchemaLink[];
 };
 
 /**
- * The form of `type` that the phase loader attached to `phaseId`, else null.
- * The loader attaches no proposal form; that resolves through
- * `resolvePhaseProposalFormSchema`. Client-safe: no server-only imports.
+ * The form of the `type` link that the phase loader gave `phaseId`, else null.
+ * A phase with no proposal link still has a proposal form: resolve that
+ * through `resolvePhaseProposalFormSchema`. Client-safe: no server-only imports.
  */
 export function getPhaseFormSchema({
   phases,
   phaseId,
   type,
 }: {
-  phases?: readonly PhaseWithLoadedFormSchemas[];
+  phases?: readonly PhaseWithFormSchemas[];
   phaseId?: string;
-  type: keyof typeof loadedFormSchemaKey;
+  type: PhaseFormSchemaLink['type'];
 }): FormJsonSchema | null {
   if (phaseId == null) {
     return null;
   }
   const phase = phases?.find((candidate) => candidate.phaseId === phaseId);
 
-  return phase?.[loadedFormSchemaKey[type]] ?? null;
+  return phase
+    ? (findPhaseFormSchemaLink({ phase, type })?.schema ?? null)
+    : null;
 }

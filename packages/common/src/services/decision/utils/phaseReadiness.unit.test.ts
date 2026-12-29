@@ -8,8 +8,15 @@ describe('isPhaseReady', () => {
     startDate: '2026-01-01T00:00:00.000Z',
     endDate: '2026-01-31T00:00:00.000Z',
   };
-  const rubric = { properties: { clarity: {} } };
-  const emptyRubric = { properties: {} };
+  const reviewLink = (schema: FormJsonSchema) => [
+    {
+      type: 'review' as const,
+      formSchemaId: '00000000-0000-4000-8000-000000000001',
+      schema,
+    },
+  ];
+  const rubric = reviewLink({ type: 'object', properties: { clarity: {} } });
+  const emptyRubric = reviewLink({ type: 'object', properties: {} });
   const title = { type: 'string', title: 'Title', 'x-format': 'short-text' };
   const proposalForm: FormJsonSchema = {
     type: 'object',
@@ -72,13 +79,13 @@ describe('isPhaseReady', () => {
     expect(isPhaseReady({ phase: reviewing, proposalForm })).toBe(false);
     expect(
       isPhaseReady({
-        phase: { ...reviewing, reviewFormSchema: emptyRubric },
+        phase: { ...reviewing, formSchemas: emptyRubric },
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
-        phase: { ...reviewing, reviewFormSchema: rubric },
+        phase: { ...reviewing, formSchemas: rubric },
         proposalForm: null,
       }),
     ).toBe(true);
@@ -92,13 +99,13 @@ describe('isPhaseReady', () => {
 
     expect(
       isPhaseReady({
-        phase: { ...both, reviewFormSchema: rubric },
+        phase: { ...both, formSchemas: rubric },
         proposalForm: null,
       }),
     ).toBe(false);
     expect(
       isPhaseReady({
-        phase: { ...both, reviewFormSchema: rubric },
+        phase: { ...both, formSchemas: rubric },
         proposalForm,
       }),
     ).toBe(true);

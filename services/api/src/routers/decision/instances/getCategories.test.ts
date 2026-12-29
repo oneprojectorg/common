@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
+  insertFormSchema,
   insertPhaseFormLink,
   setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
@@ -703,6 +704,44 @@ describe.concurrent('getCategories category matching', () => {
         cause: { name: 'UnauthorizedError', statusCode: 403 },
       });
     }
+  });
+
+  it('fails with a validation error when a linked proposal form does not parse, after the access check', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    await seedProposalTaxonomy(['Repair Cafe'], onTestFinished);
+    await injectInstanceCategories(instanceId, [
+      { id: 'cat-1', label: 'Repair Cafe', description: 'Repair proposals' },
+    ]);
+    const malformed = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Malformed form',
+      schema: { type: 'object', properties: 'not an object' },
+    });
+    await insertPhaseFormLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: malformed.id,
+    });
+
+    const [caller, signedOutCaller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      createTestContextWithSession(null).then(createCaller),
+    ]);
+
+    await expect(
+      caller.decision.getCategories({ processInstanceId: instanceId }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    await expect(
+      signedOutCaller.decision.getCategories({ processInstanceId: instanceId }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
   it('should return empty array when instance has no config.categories', async ({
