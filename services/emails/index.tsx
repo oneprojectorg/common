@@ -1,4 +1,5 @@
 import { APP_NAME, noReplyEmail } from '@op/core';
+import { logger } from '@op/logging';
 import nodemailer from 'nodemailer';
 import { render } from 'react-email';
 import { Resend } from 'resend';
@@ -150,6 +151,9 @@ export const OPBatchSend = async (
         const info = await sendSmtpEmail(email);
         results.push({ id: info.messageId });
       } catch (error) {
+        // The caller turns this into a generic "delivery failed" for the
+        // client, so the transport's own error is only ever visible here.
+        logger.error('SMTP email send failed', { error });
         errors.push({ email: email.to, error });
       }
     }
@@ -180,6 +184,14 @@ export const OPBatchSend = async (
       );
 
       if (error) {
+        // Resend answers a rejected batch with a structured error (name,
+        // message, statusCode) and no per-recipient detail. The caller
+        // replaces it with a generic "delivery failed", so log it here or it
+        // is lost. Recipients are personal data and stay out of the record.
+        logger.error('Resend batch send rejected', {
+          error,
+          recipientCount: batch.length,
+        });
         // If batch fails, mark all emails in this batch as failed
         batch.forEach((email) => {
           errors.push({ email: email.to, error });
@@ -193,6 +205,12 @@ export const OPBatchSend = async (
         results.push(...(data?.data ?? []));
       }
     } catch (error) {
+      // Thrown before or during the request: an address that failed
+      // safeEmailSchema, a render error, or a network failure to Resend.
+      logger.error('Resend batch send threw', {
+        error,
+        recipientCount: batch.length,
+      });
       // If batch fails, mark all emails in this batch as failed
       batch.forEach((email) => {
         errors.push({ email: email.to, error });

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@op/core": "workspace:*",
+    "@op/logging": "workspace:*",
     "@op/types": "workspace:*",
     "nodemailer": "^10.1.4",
     "react": "^19.0.0",

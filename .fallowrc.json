@@ -208,7 +208,7 @@
       },
       {
         "from": "services/emails",
-        "allow": ["packages/core", "packages/types"]
+        "allow": ["packages/core", "packages/logging", "packages/types"]
       },
       {
         "from": "services/events",
