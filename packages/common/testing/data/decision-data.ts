@@ -347,6 +347,11 @@ export interface CreateDecisionInstanceOptions {
    * admin reorders and deletes stored phases only.
    */
   storePhaseRows?: boolean;
+  /**
+   * Gives one phase its own proposal form row, as the process builder does,
+   * and leaves `instanceData.proposalTemplate` out. Writes phase rows.
+   */
+  proposalForm?: { phaseId: string; schema: ProposalTemplateSchema };
 }
 
 export interface CreateDecisionInstanceResult {
@@ -356,6 +361,8 @@ export interface CreateDecisionInstanceResult {
   name: string;
   /** Profile slug of each stored phase, keyed by phase id; empty without `storePhaseRows`. */
   phaseSlugs: Record<string, string>;
+  /** Id of the `proposalForm` row; null without `proposalForm`. */
+  proposalFormSchemaId: string | null;
 }
 
 /**
@@ -384,7 +391,12 @@ export async function createDecisionInstance(
     reviewFormSchema,
     phaseSettings,
     storePhaseRows = false,
+    proposalForm,
   } = opts;
+
+  if (proposalForm && proposalTemplateOverride) {
+    throw new Error('Pass either proposalForm or proposalTemplate, not both');
+  }
 
   const instanceSlug = slug ?? `test-instance-${randomUUID()}`;
   const firstPhaseId = schema.phases[0]?.id ?? 'submission';
@@ -459,7 +471,9 @@ export async function createDecisionInstance(
       name,
       processId,
       profileId: instanceProfile.id,
-      instanceData,
+      instanceData: proposalForm
+        ? { ...instanceData, proposalTemplate: undefined }
+        : instanceData,
       currentStateId: currentStateId ?? firstPhaseId,
       status,
       ownerProfileId,
@@ -471,12 +485,26 @@ export async function createDecisionInstance(
     throw new Error('Failed to create process instance');
   }
 
-  const phaseSlugs = storePhaseRows
-    ? await insertPhaseRows({
+  const phaseRows =
+    storePhaseRows || proposalForm
+      ? await insertPhaseRows({
+          processInstanceId: processInstance.id,
+          phases: instanceData.phases,
+        })
+      : {};
+  const phaseSlugs = Object.fromEntries(
+    Object.entries(phaseRows).map(([phaseId, { slug }]) => [phaseId, slug]),
+  );
+
+  const proposalFormSchemaId = proposalForm
+    ? await linkPhaseForm({
         processInstanceId: processInstance.id,
-        phases: instanceData.phases,
+        processPhaseId: getRequiredPhaseRow(phaseRows, proposalForm.phaseId).id,
+        name: 'Proposal form',
+        schema: proposalForm.schema,
+        type: ProcessPhaseFormSchemaType.PROPOSAL,
       })
-    : {};
+    : null;
 
   if (reviewFormSchema) {
     await setInstanceRubricForms({
@@ -501,6 +529,7 @@ export async function createDecisionInstance(
     slug: instanceSlug,
     name,
     phaseSlugs,
+    proposalFormSchemaId,
   };
 }
 
@@ -529,23 +558,58 @@ export async function setInstanceRubricForms({
     .from(processPhases)
     .where(eq(processPhases.processInstanceId, instanceId));
   for (const { id } of rows) {
-    const [form] = await db
-      .insert(formSchemas)
-      .values({
-        processInstanceId: instanceId,
-        name: 'Rubric',
-        schema: reviewFormSchema,
-      })
-      .returning({ id: formSchemas.id });
-    if (!form) {
-      throw new Error(`Failed to create the rubric form of phase row ${id}`);
-    }
-    await db.insert(processPhaseFormSchemas).values({
+    await linkPhaseForm({
+      processInstanceId: instanceId,
       processPhaseId: id,
-      formSchemaId: form.id,
+      name: 'Rubric',
+      schema: reviewFormSchema,
       type: ProcessPhaseFormSchemaType.REVIEW,
     });
   }
+}
+
+/** Creates a form row and links it to the phase row as its form of `type`. */
+async function linkPhaseForm({
+  processInstanceId,
+  processPhaseId,
+  name,
+  schema,
+  type,
+}: {
+  processInstanceId: string;
+  processPhaseId: string;
+  name: string;
+  schema: FormJsonSchema | ProposalTemplateSchema;
+  type: ProcessPhaseFormSchemaType;
+}): Promise<string> {
+  const [form] = await db
+    .insert(formSchemas)
+    .values({ processInstanceId, name, schema })
+    .returning({ id: formSchemas.id });
+  if (!form) {
+    throw new Error(
+      `Failed to create the ${type} form of phase row ${processPhaseId}`,
+    );
+  }
+  await db.insert(processPhaseFormSchemas).values({
+    processPhaseId,
+    formSchemaId: form.id,
+    type,
+  });
+
+  return form.id;
+}
+
+function getRequiredPhaseRow(
+  phaseRows: Record<string, { id: string; slug: string }>,
+  phaseId: string,
+): { id: string; slug: string } {
+  const row = phaseRows[phaseId];
+  if (!row) {
+    throw new Error(`The schema has no phase ${phaseId}`);
+  }
+
+  return row;
 }
 
 async function hasPhaseRows(processInstanceId: string): Promise<boolean> {
@@ -591,8 +655,8 @@ async function insertPhaseRows({
 }: {
   processInstanceId: string;
   phases: { phaseId: string; name: string }[];
-}): Promise<Record<string, string>> {
-  const slugs: Record<string, string> = {};
+}): Promise<Record<string, { id: string; slug: string }>> {
+  const rows: Record<string, { id: string; slug: string }> = {};
   for (const [sortOrder, { name, ...data }] of phases.entries()) {
     const [phaseProfile] = await db
       .insert(profiles)
@@ -607,16 +671,23 @@ async function insertPhaseRows({
       throw new Error(`Failed to create the profile of phase ${data.phaseId}`);
     }
 
-    await db.insert(processPhases).values({
-      processInstanceId,
-      sortOrder,
-      profileId: phaseProfile.id,
-      data,
-    });
-    slugs[data.phaseId] = phaseProfile.slug;
+    const [phaseRow] = await db
+      .insert(processPhases)
+      .values({
+        processInstanceId,
+        sortOrder,
+        profileId: phaseProfile.id,
+        data,
+      })
+      .returning({ id: processPhases.id });
+
+    if (!phaseRow) {
+      throw new Error(`Failed to create the row of phase ${data.phaseId}`);
+    }
+    rows[data.phaseId] = { id: phaseRow.id, slug: phaseProfile.slug };
   }
 
-  return slugs;
+  return rows;
 }
 
 export interface GrantDecisionProfileAccessOptions {
@@ -1120,6 +1191,8 @@ export interface CreateProposalOptions {
   authUserId?: string;
   /** Email of the proposal creator (required when authUserId is provided) */
   email?: string;
+  /** Form row the proposal is written under. Omit to read it under the instance template. */
+  formSchemaId?: string;
 }
 
 export interface CreateProposalResult {
@@ -1149,6 +1222,7 @@ export async function createProposal(
     status = ProposalStatus.DRAFT,
     authUserId,
     email,
+    formSchemaId,
   } = opts;
 
   const proposalId = randomUUID();
@@ -1209,6 +1283,7 @@ export async function createProposal(
       profileId: proposalProfile.id,
       proposalData: storedProposalData,
       status: ProposalStatus.DRAFT,
+      formSchemaId,
     })
     .returning();
 
