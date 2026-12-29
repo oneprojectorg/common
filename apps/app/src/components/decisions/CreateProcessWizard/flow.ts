@@ -333,6 +333,13 @@ export function wizardReducer(
   }
 }
 
+/** Past the intro and the type question, for a link that has already picked the type. */
+export function startWithType(type: ProcessType): WizardState {
+  const answers = { ...EMPTY_ANSWERS, type };
+
+  return { screen: nextScreen('type', answers) ?? 'type', answers };
+}
+
 /**
  * Pulls saved progress back to the first unanswered question, so answers from
  * an older wizard can't land the creator past one.

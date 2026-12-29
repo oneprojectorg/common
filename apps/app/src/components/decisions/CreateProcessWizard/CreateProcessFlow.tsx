@@ -1,6 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
+import type { ProcessType } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
@@ -9,7 +10,7 @@ import { useCallback, useRef } from 'react';
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { CreateProcessWizard } from './CreateProcessWizard';
-import { EMPTY_ANSWERS, type WizardState } from './flow';
+import { EMPTY_ANSWERS, type WizardState, startWithType } from './flow';
 import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
@@ -23,8 +24,10 @@ const PAST_INTRO: WizardState = { screen: 'type', answers: EMPTY_ANSWERS };
 
 export function CreateProcessFlow({
   skipIntro = false,
+  linkedType = null,
 }: {
   skipIntro?: boolean;
+  linkedType?: ProcessType | null;
 }) {
   const t = useTranslations();
   const tWizard = useTranslations('decisions.createWizard');
@@ -107,12 +110,25 @@ export function CreateProcessFlow({
 
   return (
     <CreateProcessWizard
-      // Saved progress wins: a reload keeps the screen it was on.
-      initial={savedProgress ?? (skipIntro ? PAST_INTRO : null)}
+      initial={savedProgress ?? freshStart({ linkedType, skipIntro })}
       onProgressChange={saveProgress}
       onExit={exit}
       onComplete={submit}
       isSubmitting={createProcess.isPending || createProcess.isSuccess}
     />
   );
+}
+
+function freshStart({
+  linkedType,
+  skipIntro,
+}: {
+  linkedType: ProcessType | null;
+  skipIntro: boolean;
+}): WizardState | null {
+  if (linkedType) {
+    return startWithType(linkedType);
+  }
+
+  return skipIntro ? PAST_INTRO : null;
 }

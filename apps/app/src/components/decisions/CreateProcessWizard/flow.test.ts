@@ -16,6 +16,7 @@ import {
   screenOf,
   screensFor,
   settleAnswers,
+  startWithType,
   stepOf,
   wizardReducer,
   type ScreenId,
@@ -432,4 +433,23 @@ describe('choice screens', () => {
       expect(chosenOption(screen, unoffered)).toBeNull();
     },
   );
+});
+
+describe('startWithType', () => {
+  it.each([
+    ['grant', 'shape'],
+    ['pb', 'shape'],
+    ['other', 'subject'],
+  ] as const)(
+    'opens a %s process at its first question, type answered',
+    (type, screen) => {
+      expect(startWithType(type)).toEqual(at(screen, answers({ type })));
+    },
+  );
+
+  it('goes back to the type question with the type still picked', () => {
+    const state = wizardReducer(startWithType('pb'), { type: 'back' });
+
+    expect(state).toEqual(at('type', answers({ type: 'pb' })));
+  });
 });

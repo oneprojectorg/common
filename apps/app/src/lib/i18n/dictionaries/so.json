@@ -764,7 +764,7 @@
     "usersNavTitle": "Isticmaaleyaasha",
     "peopleNavTitle": "Dadka",
     "decisionsPageTitle": "Hababka go’aanka",
-    "decisionsPageSubtitle": "Baro siyaabo cusub oo si wadajir ah wax loogu go'aanshado.",
+    "decisionsPageSubtitle": "Ka qaybgal oo maamul go'aamo wadajir ah.",
     "getStartedTitle": "Bilow",
     "communityCommitmentsTitle": "Ballanqaadyada Bulshada",
     "columbusAddendumTitle": "Lifaaqa Columbus",
@@ -1837,7 +1837,6 @@
     "acceptInviteSuccess": "Casuumaadda waa la aqbalay",
     "declineInviteAction": "Ma rabo inaan ka qaybgalo",
     "decisionsLoadError": "Lama soo dejin karin hababka",
-    "noProcessesFound": "Lama helin habab",
     "deleteDecisionSuccess": "Habka si guul ah ayaa loo tirtiray",
     "deleteDecisionError": "Ku guuldareystay tirtirka habka",
     "deleteDecisionTitle": "Tirtir {name}?",
@@ -2619,6 +2618,20 @@
       "sampleParkLighting": "Iftiinka beerta",
       "sampleVotes": "{count, plural, one {# cod} other {# cod}}",
       "sampleFunded": "La maalgeliyay"
+    },
+    "firstProcess": {
+      "heading": "Samee hab",
+      "grantDescription": "Lacag siinta codsadayaasha",
+      "pbDescription": "Koox ayaa go'aansata sida miisaaniyad loo isticmaalo",
+      "otherDescription": "Diyaari nooc kale oo habka go'aan qaadashada ah",
+      "watchDemoAction": "Daawo bandhigga",
+      "supportMaterialsAction": "Eeg agabka taageerada"
+    },
+    "processList": {
+      "noActiveTitle": "Ma jiraan habab firfircoon",
+      "noActiveDescription": "Marka hab aad ka mid tahay la furo, halkan ayuu ka muuqan doonaa.",
+      "noCompletedTitle": "Ma jiraan habab dhammaaday",
+      "noCompletedDescription": "Hababka dhammaaday iyo natiijooyinkooda halkan ayay ka muuqan doonaan."
     }
   },
   "loadingProgress": "Waa la soo rarayaa...",
