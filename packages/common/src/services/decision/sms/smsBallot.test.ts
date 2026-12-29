@@ -20,6 +20,7 @@ import {
   addSmsBallotPicks,
   moveSmsBallotPick,
   removeSmsBallotPick,
+  submitSmsBallot,
   summarizeSmsBallot,
 } from './smsBallot';
 
@@ -188,6 +189,30 @@ describe.concurrent('smsBallot', () => {
 
     const summary = await summarizeSmsBallot(key);
     expect(summary).toEqual(added.summary);
+  });
+
+  it('submits the draft as a vote whose source is sms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedSmsVotingDecision(
+      testData,
+      { voterBudget: 1000 },
+      [100],
+    );
+    await addSmsBallotPicks({ ...key, codes });
+
+    const submitted = await submitSmsBallot(key);
+
+    if (submitted.status !== 'submitted') {
+      throw new Error(`Expected a submitted ballot, got ${submitted.status}`);
+    }
+    const row = await db.query.decisionsVoteSubmissions.findFirst({
+      where: { id: submitted.voteSubmissionId },
+      columns: { source: true },
+    });
+    expect(row).toEqual({ source: 'sms' });
   });
 
   it('reports a duplicate with its position and an unknown code as unknown', async ({
