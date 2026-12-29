@@ -2,7 +2,6 @@ import { trackUserVoted } from '@op/analytics';
 import { db, sql } from '@op/db/client';
 import {
   type VoteData,
-  type VoteSource,
   decisionsVoteProposals,
   decisionsVoteSubmissions,
 } from '@op/db/schema';
@@ -428,12 +427,9 @@ const createVoteSignature = (proposalIds: string[], userId: string): string => {
 export const submitVote = async ({
   data,
   authUserId,
-  source = 'web',
 }: {
   data: SubmitVoteInput;
   authUserId: string;
-  /** The channel the voter cast the ballot on. */
-  source?: Extract<VoteSource, 'web' | 'sms'>;
 }): Promise<VoteSubmissionResult> => {
   if (!authUserId) {
     throw new UnauthorizedError('User must be authenticated');
@@ -560,7 +556,6 @@ export const submitVote = async ({
         .values({
           processInstanceId: data.processInstanceId,
           submittedByProfileId: profileId,
-          source,
           voteData,
           customData: data.customData,
           signature: voteData.validationSignature,
