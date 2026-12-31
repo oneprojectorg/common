@@ -1,5 +1,7 @@
 import { getUser } from '@/utils/getUser';
+import { getOnboardedExit } from '@/utils/onboarding';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
 
@@ -15,9 +17,20 @@ export async function generateMetadata({
   return { title: t('getStartedTitle') };
 }
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect?: string | string[] }>;
+}) {
   // Resolve membership server-side so OnboardingFlow branches synchronously.
-  const user = await getUser();
+  const [user, params] = await Promise.all([getUser(), searchParams]);
+  const exit = getOnboardedExit(
+    user,
+    typeof params.redirect === 'string' ? params.redirect : null,
+  );
+  if (exit) {
+    redirect(exit);
+  }
 
   return (
     <div className="flex flex-1 flex-col items-center">
