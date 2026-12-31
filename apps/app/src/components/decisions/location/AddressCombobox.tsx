@@ -32,9 +32,9 @@ interface AddressComboboxProps<T extends AddressOption> {
   isSearching: boolean;
   /** Long enough to search, so an empty list reads as no results. */
   hasQuery: boolean;
+  /** Only what the user types; filling in a picked item is not a new query. */
   onQueryChange: (query: string) => void;
   onSelect: (item: T) => void;
-  'aria-label'?: string;
   inputProps?: AddressInputProps;
 }
 
@@ -45,18 +45,20 @@ export function AddressCombobox<T extends AddressOption>({
   hasQuery,
   onQueryChange,
   onSelect,
-  'aria-label': ariaLabel,
   inputProps,
 }: AddressComboboxProps<T>) {
   const t = useTranslations();
 
   return (
     <Combobox
-      aria-label={ariaLabel}
       items={items}
       // The server already filtered.
       filter={null}
-      onInputValueChange={onQueryChange}
+      onInputValueChange={(value, { reason }) => {
+        if (reason === 'input-change' || reason === 'input-clear') {
+          onQueryChange(value);
+        }
+      }}
       itemToStringLabel={addressOptionLabel}
       isItemEqualToValue={(a: T, b: T) => a.id === b.id}
       onValueChange={(item: T | null) => {
@@ -116,7 +118,7 @@ export function AddressCombobox<T extends AddressOption>({
 const placeName = ({ name, address }: AddressOption) =>
   name && name !== address ? name : '';
 
-export const addressOptionLabel = (item: AddressOption) => {
+const addressOptionLabel = (item: AddressOption) => {
   const name = placeName(item);
   return name ? `${name} ${item.address}` : item.address;
 };

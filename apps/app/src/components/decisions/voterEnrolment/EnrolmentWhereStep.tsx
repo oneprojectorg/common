@@ -1,7 +1,6 @@
 'use client';
 
 import { type RouterOutput, getMutationKey, trpc } from '@op/api/client';
-import { useDebounce } from '@op/hooks';
 import { Alert, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
@@ -33,11 +32,8 @@ import { LuCheck, LuCircleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  type AddressOption,
-  AddressCombobox,
-  addressOptionLabel,
-} from '../location/AddressCombobox';
+import { AddressCombobox } from '../location/AddressCombobox';
+import { useAddressQuery } from '../location/useAddressQuery';
 import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
 
 const MIN_ADDRESS_QUERY_LENGTH = 3;
@@ -197,22 +193,21 @@ const AddressField = ({
   const hintId = useId();
   const resultId = useId();
   const errorId = useId();
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<AddressOption | null>(null);
-  // Each search is a billable, uncached Places call.
-  const [debouncedQuery] = useDebounce(query.trim(), 300);
+  const search = useAddressQuery(MIN_ADDRESS_QUERY_LENGTH);
 
-  // Through the mutation, so the text never sits in a request URL.
+  // Through the mutation, so the text never sits in a request URL, and kept
+  // out of the persisted cache.
   const suggestions = useQuery({
-    queryKey: ['voterAddressSuggestions', instanceId, debouncedQuery],
+    queryKey: ['voterAddressSuggestions', instanceId, search.debouncedQuery],
     queryFn: () =>
       utils.client.decision.suggestVoterAddresses.mutate({
         processInstanceId: instanceId,
-        query: debouncedQuery,
+        query: search.debouncedQuery,
       }),
-    enabled: debouncedQuery.length >= MIN_ADDRESS_QUERY_LENGTH,
+    enabled: search.enabled,
     placeholderData: (previous) => previous,
     gcTime: 0,
+    meta: { persist: false },
   });
 
   const resolve = trpc.decision.resolveVoterAddress.useMutation({
@@ -220,21 +215,14 @@ const AddressField = ({
       result.status === 'resolved' ? onResolved() : undefined,
   });
 
-  const hasQuery = query.trim().length >= MIN_ADDRESS_QUERY_LENGTH;
-  const isSearching =
-    hasQuery && (suggestions.isFetching || query.trim() !== debouncedQuery);
-
-  const isCurrent =
-    selected !== null && resolve.variables?.address === selected.address;
-  const result = isCurrent ? resolve.data : undefined;
-  const failure = suggestions.isError
-    ? 'addressLookupFailed'
-    : isCurrent
-      ? getFailure(result?.status, resolve.isError)
-      : null;
+  const result = resolve.data;
+  const failure = getFailure(
+    result?.status,
+    suggestions.isError || resolve.isError,
+  );
 
   let outcome: ReactNode = null;
-  if (isCurrent && resolve.isPending) {
+  if (resolve.isPending) {
     outcome = <FieldDescription>{t('findingProgress')}</FieldDescription>;
   } else if (result?.status === 'resolved') {
     outcome = (
@@ -260,16 +248,13 @@ const AddressField = ({
       </FieldLabel>
       <AddressCombobox
         items={suggestions.data?.items ?? []}
-        isSearching={isSearching}
-        hasQuery={hasQuery}
+        isSearching={search.isSearching(suggestions.isFetching)}
+        hasQuery={search.hasQuery}
         onQueryChange={(next) => {
-          setQuery(next);
-          if (selected && next !== addressOptionLabel(selected)) {
-            setSelected(null);
-          }
+          search.setQuery(next);
+          resolve.reset();
         }}
         onSelect={(item) => {
-          setSelected(item);
           resolve.mutate({
             processInstanceId: instanceId,
             address: item.address,

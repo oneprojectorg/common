@@ -2,13 +2,12 @@
 
 import { trpc } from '@op/api/client';
 import type { LocationData } from '@op/common/client';
-import { useDebounce } from '@op/hooks';
 import type { LngLat } from '@op/sense/Map';
-import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { type AddressOption, AddressCombobox } from './AddressCombobox';
+import { useAddressQuery } from './useAddressQuery';
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -40,26 +39,12 @@ export function LocationSearchField({
   center,
 }: LocationSearchFieldProps) {
   const t = useTranslations();
-  const [query, setQuery] = useState('');
-  // Debounce so we hit Google Places once the user pauses, not on every
-  // keystroke (each call is billable + rate-limited).
-  const [debouncedQuery] = useDebounce(query, 300);
+  const search = useAddressQuery(MIN_QUERY_LENGTH);
 
   const { data, isFetching } = trpc.taxonomy.getGeoNames.useQuery(
-    { q: debouncedQuery, center },
-    {
-      enabled: debouncedQuery.length >= MIN_QUERY_LENGTH,
-      placeholderData: (prev) => prev,
-    },
+    { q: search.debouncedQuery, center },
+    { enabled: search.enabled, placeholderData: (prev) => prev },
   );
-
-  // A search is in flight whenever the query is enabled and react-query is
-  // fetching, OR the user has typed past the min length but the debounce
-  // window is still open (so the new query hasn't started yet) — without the
-  // second leg the indicator flickers off between keystrokes.
-  const isSearching =
-    query.length >= MIN_QUERY_LENGTH &&
-    (isFetching || query !== debouncedQuery);
 
   const items: GeoOption[] = (data?.items ?? []).map((geoname) => ({
     id: geoname.placeId,
@@ -78,13 +63,13 @@ export function LocationSearchField({
 
   return (
     <AddressCombobox
-      aria-label={t('decisions.proposals.locationSearchLabel')}
       items={items}
-      isSearching={isSearching}
-      hasQuery={query.length >= MIN_QUERY_LENGTH}
-      onQueryChange={setQuery}
+      isSearching={search.isSearching(isFetching)}
+      hasQuery={search.hasQuery}
+      onQueryChange={search.setQuery}
       onSelect={(item) => onSelect(item.location)}
       inputProps={{
+        'aria-label': t('decisions.proposals.locationSearchLabel'),
         placeholder: t('decisions.proposals.locationSearchPlaceholder'),
       }}
     />
