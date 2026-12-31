@@ -3,33 +3,16 @@
 import { trpc } from '@op/api/client';
 import type { LocationData } from '@op/common/client';
 import { useDebounce } from '@op/hooks';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from '@op/sense/Combobox';
-import { InputGroupAddon } from '@op/sense/InputGroup';
 import type { LngLat } from '@op/sense/Map';
-import { Spinner } from '@op/sense/Spinner';
 import { useState } from 'react';
-import { LuSearch } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { type AddressOption, AddressCombobox } from './AddressCombobox';
+
 const MIN_QUERY_LENGTH = 2;
 
-interface GeoOption {
-  id: string;
-  /**
-   * Place / business name (e.g. "Starbucks"). Empty when the result is a pure
-   * street address whose display name is just the address itself — the option
-   * then renders the address alone instead of duplicating it.
-   */
-  name: string;
-  address: string;
+interface GeoOption extends AddressOption {
   location: LocationData;
 }
 
@@ -78,94 +61,32 @@ export function LocationSearchField({
     query.length >= MIN_QUERY_LENGTH &&
     (isFetching || query !== debouncedQuery);
 
-  const items: GeoOption[] = (data?.items ?? []).map((geoname) => {
-    const address = geoname.address ?? geoname.name;
-    // Hide the name when it just echoes the address (pure street-address
-    // results) so we don't render "123 Main St" twice.
-    const name = geoname.name && geoname.name !== address ? geoname.name : '';
-    return {
-      id: geoname.placeId,
-      name,
-      address,
-      location: {
-        // A searched result has no separate pin — the place coordinate is both.
-        lat: geoname.lat,
-        lng: geoname.lng,
-        address: geoname.address,
-        placeId: geoname.placeId,
-        placeLat: geoname.lat,
-        placeLng: geoname.lng,
-      },
-    };
-  });
+  const items: GeoOption[] = (data?.items ?? []).map((geoname) => ({
+    id: geoname.placeId,
+    name: geoname.name,
+    address: geoname.address ?? geoname.name,
+    location: {
+      // A searched result has no separate pin — the place coordinate is both.
+      lat: geoname.lat,
+      lng: geoname.lng,
+      address: geoname.address,
+      placeId: geoname.placeId,
+      placeLat: geoname.lat,
+      placeLng: geoname.lng,
+    },
+  }));
 
   return (
-    <Combobox
+    <AddressCombobox
       aria-label={t('decisions.proposals.locationSearchLabel')}
       items={items}
-      // Server-side search already filters, so disable base-ui's local filter
-      // and drive the option list purely off the debounced query result.
-      filter={null}
-      onInputValueChange={setQuery}
-      itemToStringLabel={(item: GeoOption) =>
-        item.name ? `${item.name} ${item.address}` : item.address
-      }
-      isItemEqualToValue={(a: GeoOption, b: GeoOption) => a.id === b.id}
-      onValueChange={(item: GeoOption | null) => {
-        if (item) {
-          onSelect(item.location);
-        }
+      isSearching={isSearching}
+      hasQuery={query.length >= MIN_QUERY_LENGTH}
+      onQueryChange={setQuery}
+      onSelect={(item) => onSelect(item.location)}
+      inputProps={{
+        placeholder: t('decisions.proposals.locationSearchPlaceholder'),
       }}
-    >
-      {/* Leading search affordance mirrors the global profile search: the
-          magnifying glass becomes a spinner while a query is in flight so the
-          user knows the picker is still working before any results land. */}
-      <ComboboxInput
-        placeholder={t('decisions.proposals.locationSearchPlaceholder')}
-        showTrigger={false}
-      >
-        <InputGroupAddon align="inline-start">
-          {isSearching ? (
-            <Spinner className="size-4 text-muted-foreground" />
-          ) : (
-            <LuSearch aria-hidden className="size-4" />
-          )}
-        </InputGroupAddon>
-      </ComboboxInput>
-      <ComboboxContent>
-        <ComboboxEmpty>
-          {isSearching
-            ? t('decisions.proposals.searchingProgress')
-            : query.length >= MIN_QUERY_LENGTH
-              ? t('No results')
-              : null}
-        </ComboboxEmpty>
-        <ComboboxList>
-          {(item: GeoOption) => (
-            <ComboboxItem key={item.id} value={item}>
-              {/* Two-line presentation so business / POI results read as
-                  "Starbucks" + "123 Main St", not as the bare street address. */}
-              <div className="flex min-w-0 flex-col">
-                {item.name && (
-                  <span className="truncate" dir="auto">
-                    {item.name}
-                  </span>
-                )}
-                <span
-                  className={
-                    item.name
-                      ? 'truncate text-sm text-foreground'
-                      : 'truncate text-foreground'
-                  }
-                  dir="auto"
-                >
-                  {item.address}
-                </span>
-              </div>
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    />
   );
 }

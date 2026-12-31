@@ -189,7 +189,7 @@ test.describe('Voter enrolment from a public ballot', () => {
       dialog.getByRole('heading', { name: 'Where do you live?' }),
     ).toBeVisible({ timeout: 15000 });
     await expect(
-      dialog.getByRole('textbox', { name: 'Home address' }),
+      dialog.getByRole('combobox', { name: 'Home address' }),
     ).toBeVisible();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await expect(dialog).not.toContainText("couldn't");

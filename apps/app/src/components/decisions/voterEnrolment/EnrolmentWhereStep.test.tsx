@@ -14,8 +14,8 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { EnrolmentWhereStep } from './EnrolmentWhereStep';
 
-const { affirm, choose, chooseHandle, invalidate, resolve, rule } = vi.hoisted(
-  () => {
+const { affirm, choose, chooseHandle, invalidate, resolve, rule, suggest } =
+  vi.hoisted(() => {
     const chooseHandle: { finish: () => void } = { finish: () => undefined };
 
     return {
@@ -37,9 +37,17 @@ const { affirm, choose, chooseHandle, invalidate, resolve, rule } = vi.hoisted(
         status: 'resolved',
         boundary: { id: 'b1', name: 'North side' },
       })),
+      suggest: vi.fn(async () => ({
+        items: [
+          {
+            id: 'place-1',
+            name: 'Columbus City Hall',
+            address: '90 W Broad St, Columbus, OH',
+          },
+        ],
+      })),
     };
-  },
-);
+  });
 
 vi.mock('@op/api/client', () => {
   // Distinct keys, as the real client's, for `useIsMutating`.
@@ -78,6 +86,9 @@ vi.mock('@op/api/client', () => {
       },
       useUtils: () => ({
         decision: { getVoterEnrolment: { invalidate } },
+        client: {
+          decision: { suggestVoterAddresses: { mutate: suggest } },
+        },
       }),
     },
   };
@@ -129,22 +140,30 @@ describe('EnrolmentWhereStep', () => {
     expect(affirm).toHaveBeenCalledTimes(1);
   });
 
-  it('given an address, when the voter presses Enter and then leaves the field, then it is looked up once', async () => {
+  it('given a typed address, when the voter picks a suggestion, then that address is looked up and its term shows', async () => {
     rule.boundary = true;
     const user = userEvent.setup();
     renderStep();
 
-    const input = screen.getByRole('textbox', { name: 'Home address' });
-    await user.type(input, '90 W Broad St{Enter}');
+    await user.type(
+      screen.getByRole('combobox', { name: 'Home address' }),
+      '90 W Broad',
+    );
+    await user.click(
+      await screen.findByRole('option', { name: /Columbus City Hall/ }),
+    );
+
     expect(
       await screen.findByText("You'll be shown proposals in", { exact: false }),
     ).toBeTruthy();
-
-    await user.click(screen.getByRole('checkbox'));
+    expect(suggest).toHaveBeenCalledWith({
+      processInstanceId: 'instance-1',
+      query: '90 W Broad',
+    });
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith({
       processInstanceId: 'instance-1',
-      address: '90 W Broad St',
+      address: '90 W Broad St, Columbus, OH',
     });
   });
 });

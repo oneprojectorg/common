@@ -1,6 +1,7 @@
 'use client';
 
 import { type RouterOutput, getMutationKey, trpc } from '@op/api/client';
+import { useDebounce } from '@op/hooks';
 import { Alert, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
@@ -16,7 +17,6 @@ import {
   FieldError,
   FieldLabel,
 } from '@op/sense/Field';
-import { Input } from '@op/sense/Input';
 import { OptionBox } from '@op/sense/OptionBox';
 import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
 import {
@@ -27,13 +27,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
-import { useIsMutating } from '@tanstack/react-query';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { LuCheck, LuCircleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import {
+  type AddressOption,
+  AddressCombobox,
+  addressOptionLabel,
+} from '../location/AddressCombobox';
 import type { EnrolmentScreen } from './voterEnrolmentAnalytics';
+
+const MIN_ADDRESS_QUERY_LENGTH = 3;
 
 interface EnrolmentWhereStepProps {
   instanceId: string;
@@ -185,38 +192,46 @@ const AddressField = ({
   onResolved: () => Promise<unknown>;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
+  const utils = trpc.useUtils();
   const inputId = useId();
   const hintId = useId();
   const resultId = useId();
   const errorId = useId();
-  const [address, setAddress] = useState('');
-  const [lookedUp, setLookedUp] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<AddressOption | null>(null);
+  // Each search is a billable, uncached Places call.
+  const [debouncedQuery] = useDebounce(query.trim(), 300);
+
+  // Through the mutation, so the text never sits in a request URL.
+  const suggestions = useQuery({
+    queryKey: ['voterAddressSuggestions', instanceId, debouncedQuery],
+    queryFn: () =>
+      utils.client.decision.suggestVoterAddresses.mutate({
+        processInstanceId: instanceId,
+        query: debouncedQuery,
+      }),
+    enabled: debouncedQuery.length >= MIN_ADDRESS_QUERY_LENGTH,
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+  });
 
   const resolve = trpc.decision.resolveVoterAddress.useMutation({
     onSuccess: (result) =>
       result.status === 'resolved' ? onResolved() : undefined,
   });
 
-  const find = ({ retry }: { retry: boolean }) => {
-    const trimmed = address.trim();
-    if (!trimmed || resolve.isPending) {
-      return;
-    }
-    if (
-      trimmed === lookedUp &&
-      (!retry || resolve.data?.status === 'resolved')
-    ) {
-      return;
-    }
-    setLookedUp(trimmed);
-    resolve.mutate({ processInstanceId: instanceId, address: trimmed });
-  };
+  const hasQuery = query.trim().length >= MIN_ADDRESS_QUERY_LENGTH;
+  const isSearching =
+    hasQuery && (suggestions.isFetching || query.trim() !== debouncedQuery);
 
-  const isCurrent = lookedUp !== null && lookedUp === address.trim();
+  const isCurrent =
+    selected !== null && resolve.variables?.address === selected.address;
   const result = isCurrent ? resolve.data : undefined;
-  const failure = isCurrent
-    ? getFailure(result?.status, resolve.isError)
-    : null;
+  const failure = suggestions.isError
+    ? 'addressLookupFailed'
+    : isCurrent
+      ? getFailure(result?.status, resolve.isError)
+      : null;
 
   let outcome: ReactNode = null;
   if (isCurrent && resolve.isPending) {
@@ -237,49 +252,53 @@ const AddressField = ({
     );
   }
 
-  // No submit button: Enter submits the form, and leaving the field looks up.
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        find({ retry: true });
-      }}
-    >
-      <Field data-invalid={failure ? true : undefined}>
-        <FieldLabel htmlFor={inputId}>
-          {t('addressLabel')}
-          {isRequired ? <RequiredAsterisk /> : null}
-        </FieldLabel>
-        <Input
-          id={inputId}
-          autoComplete="street-address"
-          placeholder={t('addressPlaceholder')}
-          aria-required={isRequired || undefined}
-          aria-invalid={failure ? true : undefined}
-          aria-describedby={
-            failure
-              ? `${hintId} ${resultId} ${errorId}`
-              : `${hintId} ${resultId}`
+    <Field data-invalid={failure ? true : undefined}>
+      <FieldLabel htmlFor={inputId}>
+        {t('addressLabel')}
+        {isRequired ? <RequiredAsterisk /> : null}
+      </FieldLabel>
+      <AddressCombobox
+        items={suggestions.data?.items ?? []}
+        isSearching={isSearching}
+        hasQuery={hasQuery}
+        onQueryChange={(next) => {
+          setQuery(next);
+          if (selected && next !== addressOptionLabel(selected)) {
+            setSelected(null);
           }
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          onBlur={() => find({ retry: false })}
-        />
-        <FieldDescription id={hintId}>{t('addressHint')}</FieldDescription>
-        <div id={resultId} aria-live="polite">
-          {outcome}
-        </div>
-        {failure ? (
-          <FieldError id={errorId}>
-            {t(failure)}
-            {canChooseInstead ? (
-              <FieldDescription>{t('chooseInsteadHint')}</FieldDescription>
-            ) : null}
-          </FieldError>
-        ) : null}
-      </Field>
-    </form>
+        }}
+        onSelect={(item) => {
+          setSelected(item);
+          resolve.mutate({
+            processInstanceId: instanceId,
+            address: item.address,
+          });
+        }}
+        inputProps={{
+          id: inputId,
+          autoComplete: 'off',
+          placeholder: t('addressPlaceholder'),
+          'aria-required': isRequired || undefined,
+          'aria-invalid': failure ? true : undefined,
+          'aria-describedby': failure
+            ? `${hintId} ${resultId} ${errorId}`
+            : `${hintId} ${resultId}`,
+        }}
+      />
+      <FieldDescription id={hintId}>{t('addressHint')}</FieldDescription>
+      <div id={resultId} aria-live="polite">
+        {outcome}
+      </div>
+      {failure ? (
+        <FieldError id={errorId}>
+          {t(failure)}
+          {canChooseInstead ? (
+            <FieldDescription>{t('chooseInsteadHint')}</FieldDescription>
+          ) : null}
+        </FieldError>
+      ) : null}
+    </Field>
   );
 };
 
