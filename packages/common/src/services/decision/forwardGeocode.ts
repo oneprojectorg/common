@@ -71,9 +71,11 @@ const toGeoName = (place: PlaceResult): GeoName | null => {
 export const searchPlaces = async ({
   query,
   bias,
+  pageSize,
 }: {
   query: string;
   bias?: GeoPoint;
+  pageSize?: number;
 }): Promise<GeoName[]> => {
   if (!process.env.GOOGLE_MAPS_API_KEY) {
     throw new Error('GOOGLE_MAPS_API_KEY environment variable is required');
@@ -88,10 +90,11 @@ export const searchPlaces = async ({
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY,
           'X-Goog-FieldMask':
-            'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.types',
+            'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location',
         },
         body: JSON.stringify({
           textQuery: query,
+          ...(pageSize ? { pageSize } : {}),
           ...(bias
             ? {
                 locationBias: {

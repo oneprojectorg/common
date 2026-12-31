@@ -5,7 +5,7 @@ import {
 } from '@op/common/testing/data';
 import { db, eq, inArray } from '@op/db/client';
 import { ProcessStatus, processInstances, taxonomyTerms } from '@op/db/schema';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { isRecord } from '../../utils/isRecord';
 import type { DecisionSchemaDefinition } from './schemas/types';
@@ -72,6 +72,7 @@ const seedVotingDecision = async (
     onTestFinished,
     chooseCategory = false,
     categoryLabels = [],
+    proposalTemplate,
   }: {
     boundary: boolean;
     withBoundaries: boolean;
@@ -79,6 +80,7 @@ const seedVotingDecision = async (
     onTestFinished: (fn: () => Promise<void>) => void;
     chooseCategory?: boolean;
     categoryLabels?: string[];
+    proposalTemplate?: Record<string, unknown>;
   },
 ) => {
   const setup = await testData.createDecisionSetup({
@@ -86,6 +88,7 @@ const seedVotingDecision = async (
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
     processSchema: enrolmentSchema(boundary, chooseCategory),
+    proposalTemplate,
   });
   const instanceId = setup.instance.instance.id;
   const instanceProfileId = setup.instance.instance.profileId;
@@ -1188,31 +1191,15 @@ describe.concurrent('getVoterEnrolmentState', () => {
 
 const COLUMBUS = { lat: 39.96, lng: -82.99 };
 
-const setProposalMapDefault = async (instanceId: string) => {
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: instanceId },
-    columns: { instanceData: true },
-  });
-  const stored = instance?.instanceData;
-  const instanceData = isRecord(stored) ? stored : {};
-  await db
-    .update(processInstances)
-    .set({
-      instanceData: {
-        ...instanceData,
-        proposalTemplate: {
-          type: 'object',
-          properties: {
-            location: {
-              type: 'object',
-              'x-format': 'location',
-              'x-map-default': { center: COLUMBUS, zoom: 11 },
-            },
-          },
-        },
-      },
-    })
-    .where(eq(processInstances.id, instanceId));
+const MAPPED_TEMPLATE = {
+  type: 'object',
+  properties: {
+    location: {
+      type: 'object',
+      'x-format': 'location',
+      'x-map-default': { center: COLUMBUS, zoom: 11 },
+    },
+  },
 };
 
 describe.concurrent('suggestVoterAddresses', () => {
@@ -1226,34 +1213,39 @@ describe.concurrent('suggestVoterAddresses', () => {
       withBoundaries: true,
       label: task.id,
       onTestFinished,
+      proposalTemplate: MAPPED_TEMPLATE,
     });
-    await setProposalMapDefault(instanceId);
 
-    const search = vi.fn<AddressSearch>(async () =>
-      Array.from({ length: 8 }, (_, index) => ({
-        id: `place-${index}`,
-        name: `Place ${index}`,
-        address: `${index} Broad St`,
-      })),
-    );
+    // Local records, not vi.fn: a concurrent sibling clears all mocks.
+    const lookups: Parameters<AddressSearch>[] = [];
     const suggestions = await suggestVoterAddresses({
       processInstanceId: instanceId,
       authUserId,
       query: '90 W Broad',
-      search,
+      search: async (...args) => {
+        lookups.push(args);
+        return Array.from({ length: 8 }, (_, index) => ({
+          id: `place-${index}`,
+          name: `Place ${index}`,
+          address: `${index} Broad St`,
+        }));
+      },
     });
-
-    expect(search).toHaveBeenCalledWith('90 W Broad', COLUMBUS);
-    expect(suggestions).toHaveLength(5);
-
-    const geocode = vi.fn<Geocode>(async () => [INSIDE]);
     await resolveVoterAddress({
       processInstanceId: instanceId,
       authUserId,
       address: suggestions[0]!.address,
-      geocode,
+      geocode: async (...args) => {
+        lookups.push(args);
+        return [INSIDE];
+      },
     });
-    expect(geocode).toHaveBeenCalledWith('0 Broad St', COLUMBUS);
+
+    expect(suggestions).toHaveLength(5);
+    expect(lookups).toEqual([
+      ['90 W Broad', COLUMBUS],
+      ['0 Broad St', COLUMBUS],
+    ]);
   });
 
   it('given a decision that does not place voters by address, when the voter searches, then it is refused', async ({
@@ -1267,16 +1259,19 @@ describe.concurrent('suggestVoterAddresses', () => {
       label: task.id,
       onTestFinished,
     });
-    const search = vi.fn<AddressSearch>(async () => []);
+    let searched = false;
 
     await expect(
       suggestVoterAddresses({
         processInstanceId: instanceId,
         authUserId,
         query: '90 W Broad',
-        search,
+        search: async () => {
+          searched = true;
+          return [];
+        },
       }),
     ).rejects.toMatchObject({ name: 'ValidationError' });
-    expect(search).not.toHaveBeenCalled();
+    expect(searched).toBe(false);
   });
 });

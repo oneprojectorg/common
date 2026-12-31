@@ -6,6 +6,7 @@ import {
   resolveVoterAddress,
   suggestVoterAddresses,
 } from '@op/common';
+import { list } from '@op/common/client';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
@@ -42,11 +43,9 @@ const addressResolutionEncoder = z.discriminatedUnion('status', [
   z.object({ status: z.enum(['not_found', 'lookup_failed', 'outside']) }),
 ]);
 
-const addressSuggestionsEncoder = z.object({
-  items: z.array(
-    z.object({ id: z.string(), name: z.string(), address: z.string() }),
-  ),
-});
+const addressSuggestionsEncoder = list(
+  z.object({ id: z.string(), name: z.string(), address: z.string() }),
+);
 
 const voterEnrolmentRowEncoder = z.object({
   taxonomyTermId: z.string().nullable(),
