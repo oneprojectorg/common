@@ -2640,7 +2640,6 @@
       "addressLabel": "Lakcím",
       "addressPlaceholder": "Utca, település és irányítószám",
       "addressHint": "A címedet csak a szavazólapod hozzárendeléséhez használjuk, és soha nem tároljuk.",
-      "findAction": "Keresés",
       "findingProgress": "A címed keresése…",
       "addressResolved": "A(z) <bdi>{name}</bdi> javaslatait fogod látni",
       "addressAccepted": "Megtaláltuk a címedet.",

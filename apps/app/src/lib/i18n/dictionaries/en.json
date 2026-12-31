@@ -2640,7 +2640,6 @@
       "addressLabel": "Home address",
       "addressPlaceholder": "Street, city and postal code",
       "addressHint": "Your address is only used to place your ballot and is never stored.",
-      "findAction": "Find",
       "findingProgress": "Looking up your address…",
       "addressResolved": "You'll be shown proposals in <bdi>{name}</bdi>",
       "addressAccepted": "We found your address.",

@@ -14,22 +14,32 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { EnrolmentWhereStep } from './EnrolmentWhereStep';
 
-const { affirm, choose, chooseHandle, invalidate, resolve } = vi.hoisted(() => {
-  const chooseHandle: { finish: () => void } = { finish: () => undefined };
+const { affirm, choose, chooseHandle, invalidate, resolve, rule } = vi.hoisted(
+  () => {
+    const chooseHandle: { finish: () => void } = { finish: () => undefined };
 
-  return {
-    affirm: vi.fn(async () => ({ enrolledAt: '2026-12-01T00:00:00.000Z' })),
-    choose: vi.fn(
-      () =>
-        new Promise<{ taxonomyTermId: string }>((done) => {
-          chooseHandle.finish = () => done({ taxonomyTermId: 'north' });
-        }),
-    ),
-    chooseHandle,
-    invalidate: vi.fn(async () => undefined),
-    resolve: vi.fn(async () => ({ status: 'resolved', boundary: null })),
-  };
-});
+    return {
+      rule: {
+        attestation: 'I live in the city',
+        boundary: false,
+        chooseCategory: true,
+      },
+      affirm: vi.fn(async () => ({ enrolledAt: '2026-12-01T00:00:00.000Z' })),
+      choose: vi.fn(
+        () =>
+          new Promise<{ taxonomyTermId: string }>((done) => {
+            chooseHandle.finish = () => done({ taxonomyTermId: 'north' });
+          }),
+      ),
+      chooseHandle,
+      invalidate: vi.fn(async () => undefined),
+      resolve: vi.fn(async () => ({
+        status: 'resolved',
+        boundary: { id: 'b1', name: 'North side' },
+      })),
+    };
+  },
+);
 
 vi.mock('@op/api/client', () => {
   // Distinct keys, as the real client's, for `useIsMutating`.
@@ -47,11 +57,7 @@ vi.mock('@op/api/client', () => {
         getVoterEnrolment: {
           useSuspenseQuery: () => [
             {
-              rule: {
-                attestation: 'I live in the city',
-                boundary: false,
-                chooseCategory: true,
-              },
+              rule,
               enrolment: {
                 step: 'awaiting_attestation',
                 taxonomyTermId: null,
@@ -97,6 +103,7 @@ const renderStep = () =>
 describe('EnrolmentWhereStep', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rule.boundary = false;
   });
 
   afterEach(cleanup);
@@ -120,5 +127,24 @@ describe('EnrolmentWhereStep', () => {
 
     await user.click(finish);
     expect(affirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('given an address, when the voter presses Enter and then leaves the field, then it is looked up once', async () => {
+    rule.boundary = true;
+    const user = userEvent.setup();
+    renderStep();
+
+    const input = screen.getByRole('textbox', { name: 'Home address' });
+    await user.type(input, '90 W Broad St{Enter}');
+    expect(
+      await screen.findByText("You'll be shown proposals in", { exact: false }),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole('checkbox'));
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledWith({
+      processInstanceId: 'instance-1',
+      address: '90 W Broad St',
+    });
   });
 });

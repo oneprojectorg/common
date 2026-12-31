@@ -2640,7 +2640,6 @@
       "addressLabel": "Domicilio",
       "addressPlaceholder": "Calle, ciudad y código postal",
       "addressHint": "Tu dirección solo se usa para asignar tu papeleta y nunca se guarda.",
-      "findAction": "Buscar",
       "findingProgress": "Buscando tu dirección…",
       "addressResolved": "Verás las propuestas de <bdi>{name}</bdi>",
       "addressAccepted": "Encontramos tu dirección.",

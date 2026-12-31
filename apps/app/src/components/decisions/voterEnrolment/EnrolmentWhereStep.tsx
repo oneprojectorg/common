@@ -10,7 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@op/sense/Dialog';
-import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import { OptionBox } from '@op/sense/OptionBox';
 import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
@@ -183,6 +188,7 @@ const AddressField = ({
   const inputId = useId();
   const hintId = useId();
   const resultId = useId();
+  const errorId = useId();
   const [address, setAddress] = useState('');
   const [lookedUp, setLookedUp] = useState<string | null>(null);
 
@@ -214,12 +220,10 @@ const AddressField = ({
 
   let outcome: ReactNode = null;
   if (isCurrent && resolve.isPending) {
-    outcome = (
-      <span className="text-muted-foreground">{t('findingProgress')}</span>
-    );
+    outcome = <FieldDescription>{t('findingProgress')}</FieldDescription>;
   } else if (result?.status === 'resolved') {
     outcome = (
-      <span className="flex items-center gap-1.5 text-success">
+      <FieldDescription className="flex items-center gap-1.5 text-success">
         <LuCheck aria-hidden className="size-4 shrink-0" />
         <span>
           {result.boundary
@@ -229,21 +233,11 @@ const AddressField = ({
               })
             : t('addressAccepted')}
         </span>
-      </span>
-    );
-  } else if (failure) {
-    outcome = (
-      <span className="flex flex-col gap-1 text-destructive">
-        <span>{t(failure)}</span>
-        {canChooseInstead ? (
-          <span className="text-muted-foreground">
-            {t('chooseInsteadHint')}
-          </span>
-        ) : null}
-      </span>
+      </FieldDescription>
     );
   }
 
+  // No submit button: Enter submits the form, and leaving the field looks up.
   return (
     <form
       onSubmit={(event) => {
@@ -257,30 +251,33 @@ const AddressField = ({
           {t('addressLabel')}
           {isRequired ? <RequiredAsterisk /> : null}
         </FieldLabel>
-        <div className="flex gap-2">
-          <Input
-            id={inputId}
-            autoComplete="street-address"
-            placeholder={t('addressPlaceholder')}
-            aria-required={isRequired || undefined}
-            aria-invalid={failure ? true : undefined}
-            aria-describedby={`${hintId} ${resultId}`}
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            onBlur={() => find({ retry: false })}
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={!address.trim() || resolve.isPending}
-          >
-            {t('findAction')}
-          </Button>
-        </div>
+        <Input
+          id={inputId}
+          autoComplete="street-address"
+          placeholder={t('addressPlaceholder')}
+          aria-required={isRequired || undefined}
+          aria-invalid={failure ? true : undefined}
+          aria-describedby={
+            failure
+              ? `${hintId} ${resultId} ${errorId}`
+              : `${hintId} ${resultId}`
+          }
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+          onBlur={() => find({ retry: false })}
+        />
         <FieldDescription id={hintId}>{t('addressHint')}</FieldDescription>
-        <div id={resultId} aria-live="polite" className="text-sm">
+        <div id={resultId} aria-live="polite">
           {outcome}
         </div>
+        {failure ? (
+          <FieldError id={errorId}>
+            {t(failure)}
+            {canChooseInstead ? (
+              <FieldDescription>{t('chooseInsteadHint')}</FieldDescription>
+            ) : null}
+          </FieldError>
+        ) : null}
       </Field>
     </form>
   );

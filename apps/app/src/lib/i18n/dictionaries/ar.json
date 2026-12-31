@@ -2640,7 +2640,6 @@
       "addressLabel": "عنوان السكن",
       "addressPlaceholder": "الشارع والمدينة والرمز البريدي",
       "addressHint": "يُستخدم عنوانك فقط لتحديد ورقة اقتراعك ولا يُحفظ أبدًا.",
-      "findAction": "بحث",
       "findingProgress": "جارٍ البحث عن عنوانك…",
       "addressResolved": "ستظهر لك المقترحات في <bdi>{name}</bdi>",
       "addressAccepted": "وجدنا عنوانك.",

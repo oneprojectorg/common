@@ -2640,7 +2640,6 @@
       "addressLabel": "Cinwaanka guriga",
       "addressPlaceholder": "Waddada, magaalada iyo koodhka boostada",
       "addressHint": "Cinwaankaaga waxaa loo isticmaalaa oo keliya in lagu go'aamiyo warqadda codkaaga, waligiisna lama kaydiyo.",
-      "findAction": "Raadi",
       "findingProgress": "Cinwaankaaga ayaa la raadinayaa…",
       "addressResolved": "Waxaa lagu tusi doonaa soo jeedinta <bdi>{name}</bdi>",
       "addressAccepted": "Cinwaankaaga waa la helay.",
