@@ -19,7 +19,8 @@ import {
   getIndividualProfileId,
   getUserSession,
 } from '../access';
-import { getGeocoder } from './geocoder';
+import type { GeoPoint } from './forwardGeocode';
+import { getAddressSearch, getGeocoder } from './geocoder';
 import { getProcessCategories } from './getProcessCategories';
 import { resolvePhases } from './instancePhases';
 import {
@@ -27,13 +28,29 @@ import {
   hasLinkedDecisionBoundaries,
   resolveBoundary,
 } from './resolveBoundary';
+import { resolveEffectiveProposalFormSchema } from './resolveProposalFormSchema';
 import type { VoterEnrolmentRule } from './schemas/types';
+import { getLocationFieldMapView } from './templateLocation';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getVoterEnrolment } from './utils/phaseSettings';
 
 export type Geocode = (
   address: string,
+  bias?: GeoPoint,
 ) => Promise<ReadonlyArray<{ lat: number; lng: number }>>;
+
+export interface AddressSuggestion {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export type AddressSearch = (
+  query: string,
+  bias?: GeoPoint,
+) => Promise<ReadonlyArray<AddressSuggestion>>;
+
+const MAX_ADDRESS_SUGGESTIONS = 5;
 
 export type AddressResolution =
   | { status: 'resolved'; boundary: { id: string; name: string } | null }
@@ -53,7 +70,9 @@ interface EnrolmentInstance {
   profileId: string | null;
 }
 
-const defaultGeocode: Geocode = (address) => getGeocoder()(address);
+const defaultGeocode: Geocode = (address, bias) => getGeocoder()(address, bias);
+const defaultAddressSearch: AddressSearch = (query, bias) =>
+  getAddressSearch()(query, bias);
 
 const nowUtc = () => sql`(now() AT TIME ZONE 'utc'::text)`;
 
@@ -82,6 +101,7 @@ const loadInstanceRule = async ({
       ownerProfileId: true,
       instanceData: true,
       currentStateId: true,
+      processId: true,
     },
   });
 
@@ -96,18 +116,19 @@ const loadInstanceRule = async ({
     orgFallbackPermissions: ENROLMENT_READ,
   });
 
-  const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
+  const phased = await resolvePhases({ instance });
+  const phase = getInstanceCurrentPhase(phased);
   const rule: EnrolmentRule | null =
     (phase && getVoterEnrolment(phase)) ?? null;
 
-  return { instance, rule };
+  return { instance: phased, phase, rule };
 };
 
 const loadEnrolmentContext = async ({
   processInstanceId,
   authUserId,
 }: EnrolmentKey) => {
-  const [profileId, { instance, rule }] = await Promise.all([
+  const [profileId, { instance, phase, rule }] = await Promise.all([
     getIndividualProfileId(authUserId),
     loadInstanceRule({ processInstanceId, user: { id: authUserId } }),
   ]);
@@ -116,7 +137,31 @@ const loadEnrolmentContext = async ({
     throw new ValidationError('This decision has no enrolment step');
   }
 
-  return { profileId, instance, rule };
+  return { profileId, instance, phase, rule };
+};
+
+type EnrolmentContext = Awaited<ReturnType<typeof loadEnrolmentContext>>;
+
+// The proposal map's default centre, as the proposal editor's search uses.
+const findAddressBias = async ({
+  instance,
+  phase,
+}: Pick<EnrolmentContext, 'instance' | 'phase'>): Promise<
+  GeoPoint | undefined
+> => {
+  if (!phase) {
+    return undefined;
+  }
+  try {
+    const form = await resolveEffectiveProposalFormSchema({
+      instance,
+      phaseId: phase.phaseId,
+    });
+    return getLocationFieldMapView(form?.schema)?.center;
+  } catch (error) {
+    logger.warn('Address search runs without a bias', { error });
+    return undefined;
+  }
 };
 
 const findRow = (processInstanceId: string, profileId: string) =>
@@ -230,24 +275,23 @@ export async function resolveVoterAddress({
   address: string;
   geocode?: Geocode;
 }): Promise<AddressResolution> {
-  const { profileId, instance, rule } = await loadEnrolmentContext({
+  const { profileId, instance, phase, rule } = await loadEnrolmentContext({
     processInstanceId,
     authUserId,
   });
 
   // Refuses before the lookup once the voter has affirmed.
-  const opened = await upsertEnrolment({
-    processInstanceId,
-    profileId,
-    setWhere: notYetEnrolled,
-  });
+  const [opened, bias] = await Promise.all([
+    upsertEnrolment({ processInstanceId, profileId, setWhere: notYetEnrolled }),
+    findAddressBias({ instance, phase }),
+  ]);
   if (!opened) {
     throw new AlreadyEnrolledError();
   }
 
   let point: Awaited<ReturnType<Geocode>>[number] | undefined;
   try {
-    [point] = await geocode(address);
+    [point] = await geocode(address, bias);
   } catch (error) {
     logger.error('Address lookup failed', { error });
     return { status: 'lookup_failed' };
@@ -290,6 +334,32 @@ export async function resolveVoterAddress({
     status: 'resolved',
     boundary: boundary ? { id: boundary.id, name: boundary.name } : null,
   };
+}
+
+/** Uncached, so the text the voter types is never kept (ADR 0008). */
+export async function suggestVoterAddresses({
+  processInstanceId,
+  authUserId,
+  query,
+  search = defaultAddressSearch,
+}: EnrolmentKey & {
+  query: string;
+  search?: AddressSearch;
+}): Promise<AddressSuggestion[]> {
+  const { instance, phase, rule } = await loadEnrolmentContext({
+    processInstanceId,
+    authUserId,
+  });
+
+  if (!rule.boundary) {
+    throw new ValidationError('This decision does not place voters by address');
+  }
+
+  const suggestions = await search(
+    query,
+    await findAddressBias({ instance, phase }),
+  );
+  return suggestions.slice(0, MAX_ADDRESS_SUGGESTIONS);
 }
 
 /** Opens the row where the voter has none. Idempotent once enrolled. */

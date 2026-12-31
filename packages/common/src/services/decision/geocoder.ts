@@ -1,5 +1,5 @@
 import { searchPlaces } from './forwardGeocode';
-import type { Geocode } from './voterEnrolment';
+import type { AddressSearch, Geocode } from './voterEnrolment';
 
 // A city, ZIP or street alone can span districts, so it places no voter.
 const STREET_LEVEL_TYPES = new Set([
@@ -30,5 +30,18 @@ export const getGeocoder = (): Geocode => {
   const stub = parseStubPoint(process.env.SMS_GEOCODE_STUB);
   return stub
     ? async () => [stub]
-    : (address) => searchPlaces({ query: address });
+    : (address, bias) => searchPlaces({ query: address, bias });
+};
+
+// Under the stub the typed text is its own one suggestion.
+export const getAddressSearch = (): AddressSearch => {
+  const stub = parseStubPoint(process.env.SMS_GEOCODE_STUB);
+  return stub
+    ? async (query) => [{ id: 'stub', name: query, address: query }]
+    : async (query, bias) =>
+        (await searchPlaces({ query, bias })).map((place) => ({
+          id: place.placeId,
+          name: place.name,
+          address: place.address ?? place.name,
+        }));
 };

@@ -342,6 +342,16 @@ describeEnrolmentWriteGating(
   'submission',
 );
 
+describeEnrolmentWriteGating(
+  'suggestVoterAddresses',
+  (caller, { instanceId }) =>
+    caller.decision.suggestVoterAddresses({
+      processInstanceId: instanceId,
+      query: '375 S High',
+    }),
+  'submission',
+);
+
 describeEnrolmentWriteGating('chooseVoterCategory', (caller, seeded) =>
   caller.decision.chooseVoterCategory({
     processInstanceId: seeded.instanceId,

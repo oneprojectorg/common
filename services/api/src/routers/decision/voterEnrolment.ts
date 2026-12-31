@@ -4,6 +4,7 @@ import {
   chooseVoterCategory,
   getVoterEnrolmentState,
   resolveVoterAddress,
+  suggestVoterAddresses,
 } from '@op/common';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
@@ -40,6 +41,12 @@ const addressResolutionEncoder = z.discriminatedUnion('status', [
   }),
   z.object({ status: z.enum(['not_found', 'lookup_failed', 'outside']) }),
 ]);
+
+const addressSuggestionsEncoder = z.object({
+  items: z.array(
+    z.object({ id: z.string(), name: z.string(), address: z.string() }),
+  ),
+});
 
 const voterEnrolmentRowEncoder = z.object({
   taxonomyTermId: z.string().nullable(),
@@ -81,6 +88,20 @@ export const voterEnrolmentRouter = router({
       );
       return result;
     }),
+
+  // A mutation, so the text travels in the body and not in a logged URL.
+  suggestVoterAddresses: authenticatedConfirmedProcedure({
+    rateLimit: { windowSize: 60, maxRequests: 40 },
+  })
+    .input(instanceInput.extend({ query: z.string().trim().min(3).max(500) }))
+    .output(addressSuggestionsEncoder)
+    .mutation(async ({ ctx, input }) => ({
+      items: await suggestVoterAddresses({
+        processInstanceId: input.processInstanceId,
+        authUserId: ctx.user.id,
+        query: input.query,
+      }),
+    })),
 
   chooseVoterCategory: authenticatedConfirmedProcedure()
     .input(instanceInput.extend({ taxonomyTermId: z.uuid() }))
