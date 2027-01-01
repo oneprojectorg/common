@@ -377,6 +377,21 @@ export const createProfileInvites = async ({
       .map((user) => user.authUserId),
   );
 
+  const anonymousMemberAuthIds = new Set(
+    existingProfileUserAuthIds.size > 0
+      ? (
+          await db.query.processPseudonyms.findMany({
+            where: {
+              profileId,
+              authUserId: { in: [...existingProfileUserAuthIds] },
+              isAnonymous: true,
+            },
+            columns: { authUserId: true },
+          })
+        ).map((row) => row.authUserId)
+      : [],
+  );
+
   const globalUserEmailsSet = new Set(
     globalUsers.filter(hasEmail).map((user) => user.email.toLowerCase()),
   );
@@ -421,9 +436,12 @@ export const createProfileInvites = async ({
     }
 
     // If existing user, check if already a member
+    // A member who is anonymous here gets an ordinary invitation, so the
+    // response cannot tell an inviter which emails are anonymous.
     if (
       existingUser &&
-      existingProfileUserAuthIds.has(existingUser.authUserId)
+      existingProfileUserAuthIds.has(existingUser.authUserId) &&
+      !anonymousMemberAuthIds.has(existingUser.authUserId)
     ) {
       results.failed.push({
         email,
@@ -444,17 +462,23 @@ export const createProfileInvites = async ({
       allowListEmailsSet.add(email);
     }
 
+    const forExistingMember = Boolean(
+      existingUser && existingProfileUserAuthIds.has(existingUser.authUserId),
+    );
     preparedInvites.push({
       email,
       ...(invitation.roleId === undefined
         ? {
             accessRoleId: null,
-            metadata: { permissions: invitation.permissions },
+            metadata: {
+              permissions: invitation.permissions,
+              ...(forExistingMember ? { forExistingMember } : {}),
+            },
             grantsDecisionAdmin: hasAdminBit(invitation.permissions.decisions),
           }
         : {
             accessRoleId: invitation.roleId,
-            metadata: null,
+            metadata: forExistingMember ? { forExistingMember } : null,
             grantsDecisionAdmin: adminRoleIds.has(invitation.roleId),
           }),
       inviteeProfileId: existingUser?.profileId ?? undefined,

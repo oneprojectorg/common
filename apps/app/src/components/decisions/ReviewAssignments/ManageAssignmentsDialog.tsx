@@ -31,11 +31,14 @@ import { Suspense, useId, useMemo, useState } from 'react';
 import type { TranslateFn } from '@/lib/i18n';
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { ReviewStatusBadge } from '../ReviewStatusBadge';
 import { SelectionCategoryChips } from '../selection/SelectionCategoryChips';
 import { ImportProposalIdsDialog } from './ImportProposalIdsDialog';
 import type { ReviewerRow } from './buildReviewerRows';
 import { buildReviewerRows } from './buildReviewerRows';
+import { useReviewerName } from './useReviewerAssignments';
 
 /** How a proposal row behaves for this reviewer. */
 type RowKind = 'own' | 'locked' | 'assigned' | 'free';
@@ -128,10 +131,16 @@ function ManageAssignmentsBody({
     { refetchOnMount: 'always' },
   );
 
+  const reviewerName = useReviewerName();
   const { rows } = useMemo(
     () =>
-      buildReviewerRows(data.reviewers, data.eligibleReviewers, data.proposals),
-    [data.reviewers, data.eligibleReviewers, data.proposals],
+      buildReviewerRows(
+        data.reviewers,
+        data.eligibleReviewers,
+        data.proposals,
+        reviewerName,
+      ),
+    [data.reviewers, data.eligibleReviewers, data.proposals, reviewerName],
   );
 
   const reviewer = rows.find((row) => row.profile.id === reviewerProfileId);
@@ -461,9 +470,10 @@ function ProposalCheckRow({
   onToggle: () => void;
 }) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const { proposal, kind, assignment, isOwn } = row;
   const authorName = proposal.author
-    ? (proposal.author.name ?? proposal.author.slug)
+    ? (formatAuthorName(proposal.author) ?? proposal.author.slug)
     : null;
   // `assigned` stays checkable even when frozen, so the queue can be cleaned.
   const isDisabled =

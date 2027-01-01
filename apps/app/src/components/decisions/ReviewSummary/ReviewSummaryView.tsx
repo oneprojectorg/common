@@ -22,12 +22,15 @@ import { LuCheck, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { DecisionSubpageHeader } from '../DecisionSubpageHeader';
 import { ProposalModerationMenu } from '../ProposalModerationMenu';
 import { ProposalPreview } from '../ProposalPreview';
 import { AuthorNotesSection } from '../Review/AuthorNotesSection';
 import type { ReviewFormStatus } from '../Review/ReviewFormContext';
 import type { PreviousReviewPhase } from '../Review/ReviewTabs';
+import { useReviewerName } from '../ReviewAssignments/useReviewerAssignments';
 import {
   PhaseReviews,
   PhaseReviewsTabPanel,
@@ -69,6 +72,8 @@ export function ReviewSummaryView({
   isAdmin,
 }: ReviewSummaryViewProps) {
   const t = useTranslations();
+  const reviewerName = useReviewerName();
+  const formatAuthorName = useAuthorName();
   const { user } = useRequiredUser();
   const utils = trpc.useUtils();
   const backHref = `/decisions/${decisionSlug}/current`;
@@ -322,10 +327,7 @@ export function ReviewSummaryView({
               // Remount per reviewer so the skeleton covers the next read.
               key={selectedStaleReview.review.id}
               reviewId={selectedStaleReview.review.id}
-              reviewerName={
-                selectedStaleReview.reviewer.name ??
-                selectedStaleReview.reviewer.slug
-              }
+              reviewerName={reviewerName(selectedStaleReview.reviewer)}
             >
               {currentProposalPane}
             </ReviewedVersionPane>
@@ -366,6 +368,7 @@ export function ReviewSummaryView({
           proposalTitle={
             resolvePresentationFields({
               proposal,
+              formatAuthorName,
               defaultTitle: t('decisions.proposals.untitledProposal'),
             }).title
           }

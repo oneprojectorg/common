@@ -826,6 +826,10 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.authUsers.id,
       optional: false,
     }),
+    serviceUser: r.one.users({
+      from: r.profileUsers.authUserId,
+      to: r.users.authUserId,
+    }),
   },
 
   profileUserPermissionsOnAccessZones: {

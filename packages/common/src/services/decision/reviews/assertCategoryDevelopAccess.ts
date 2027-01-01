@@ -18,11 +18,13 @@ import { assertProfileAccess, assertUserByAuthId } from '../../assert';
 import { getPhases } from '../instancePhases';
 import { isDevelopWindowOpen } from '../isDevelopWindowOpen';
 import { decisionPermission } from '../permissions';
+import { resolveShownProfileId } from '../reviewerPseudonyms';
 import { isDevelopPhase } from '../utils/phaseSettings';
 
 export type CategoryDevelopAccess = {
   phaseId: string;
   actorProfileId: string;
+  scopeProfileId: string;
 } & (
   | {
       isAdmin: true;
@@ -139,12 +141,22 @@ export async function assertCategoryDevelopAccess({
       throw new ValidationError('Choose a category to confirm or unconfirm');
     }
 
+    const targetReviewerProfileId = reviewerProfileId
+      ? await resolveShownProfileId(instance.profileId, reviewerProfileId, {
+          viewerAuthUserId: user.id,
+        })
+      : null;
+    if (reviewerProfileId && !targetReviewerProfileId) {
+      throw new ValidationError('Unknown reviewer');
+    }
+
     return {
       phaseId,
       actorProfileId: dbUser.profileId,
+      scopeProfileId: instance.profileId,
       isAdmin: true,
       taxonomyTermId,
-      targetReviewerProfileId: reviewerProfileId ?? null,
+      targetReviewerProfileId,
     };
   }
 
@@ -176,6 +188,7 @@ export async function assertCategoryDevelopAccess({
   return {
     phaseId,
     actorProfileId: dbUser.profileId,
+    scopeProfileId: instance.profileId,
     isAdmin: false,
     taxonomyTermId: taxonomyTermId ?? null,
     targetReviewerProfileId: dbUser.profileId,

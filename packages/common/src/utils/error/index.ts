@@ -90,6 +90,14 @@ export class ConflictError extends CommonError {
   }
 }
 
+export class PreconditionFailedError extends CommonError {
+  public readonly statusCode: number = 412;
+
+  constructor(message?: string) {
+    super(message ?? 'A precondition for this request is not met.');
+  }
+}
+
 /** Content was rejected by the moderation gate. */
 export class ModerationError extends CommonError {
   public readonly statusCode: number = 422;

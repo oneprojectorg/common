@@ -12,6 +12,8 @@ import { LuCircleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { Bullet } from '../Bullet';
 import { formatBudget } from './BudgetDisplay';
 import { resolvePresentationFields } from './selection/proposalPresentation';
@@ -114,9 +116,11 @@ const getBlockedWarningKey = (awards: ProposalAwards) => {
 
 const AwardProposalSummary = ({ proposal }: { proposal: Proposal }) => {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const { title, submitterName, budget, categories } =
     resolvePresentationFields({
       proposal,
+      formatAuthorName,
       defaultTitle: t('decisions.proposals.untitledProposal'),
     });
 

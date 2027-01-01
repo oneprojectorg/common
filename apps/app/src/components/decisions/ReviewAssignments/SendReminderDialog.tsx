@@ -40,6 +40,7 @@ import { type ReactNode, Suspense, useId, useRef, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { accountContactText } from './accountContactText';
+import { useReviewerName } from './useReviewerAssignments';
 
 export type ReminderRecipientPreview = Pick<
   ReviewReminderRecipient['reviewer'],
@@ -145,6 +146,7 @@ function BatchReminderForm({
   status,
   ...context
 }: ReminderContext & { search?: string; status?: ReviewerStatus }) {
+  const reviewerName = useReviewerName();
   const [{ items }] =
     trpc.decision.listReviewReminderRecipients.useSuspenseQuery({
       processInstanceId: context.processInstanceId,
@@ -160,7 +162,7 @@ function BatchReminderForm({
         kind: 'batch',
         recipients: items.map((item) => ({
           id: item.reviewer.id,
-          name: item.reviewer.name,
+          name: reviewerName(item.reviewer),
           contact: item.reviewer.contact,
           remainingCount: item.remainingCount,
         })),

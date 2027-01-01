@@ -85,6 +85,7 @@ import {
   type SendReminderTarget,
 } from './SendReminderDialog';
 import { accountContactText } from './accountContactText';
+import { useReviewerName } from './useReviewerAssignments';
 
 interface ReviewersTableSectionProps {
   decisionSlug: string;
@@ -451,7 +452,8 @@ function ReviewerRowCells({
   const t = useTranslations();
   const format = useFormatter();
   const timeZone = useDisplayTimeZone();
-  const name = row.reviewer.name ?? row.reviewer.slug ?? row.reviewer.id;
+  const reviewerName = useReviewerName();
+  const name = reviewerName(row.reviewer);
   const lastSubmittedAt = row.lastSubmittedAt
     ? new Date(row.lastSubmittedAt)
     : null;

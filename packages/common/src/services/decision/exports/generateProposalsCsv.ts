@@ -62,7 +62,10 @@ export type ProposalForExport = Pick<
   | 'followersCount'
   | 'formSchema'
 > & {
-  submittedBy?: Pick<NonNullable<Proposal['submittedBy']>, 'name'>;
+  submittedBy?: Pick<
+    NonNullable<Proposal['submittedBy']>,
+    'name' | 'participantNumber'
+  >;
   documentContent?: ProposalDocumentContent;
 };
 
@@ -327,6 +330,7 @@ function buildProposalValues({
     longitude: place?.lng ?? '',
     status: p.status,
     submittedBy: p.submittedBy?.name || '',
+    participantNumber: p.submittedBy?.participantNumber ?? '',
     profileId: p.profileId,
     likes: p.likesCount || 0,
     comments: p.commentsCount || 0,
@@ -541,6 +545,7 @@ const REVIEW_RECORD_COLUMNS = [
   'Record',
   'Review Phase',
   'Reviewer',
+  'Reviewer Participant Number',
   'Reviewed At',
 ];
 
@@ -567,6 +572,7 @@ function buildReviewRows<TRow extends object>({
     Record: 'Review',
     'Review Phase': getReviewPhaseName({ reviewPhases, review }),
     Reviewer: review.reviewerName,
+    'Reviewer Participant Number': review.reviewerParticipantNumber ?? '',
     'Reviewed At': review.submittedAt,
     ...resolveReviewAnswerValues({
       columns: reviewAnswerColumns,

@@ -1,5 +1,6 @@
 'use client';
 
+import { getHttpStatus } from '@/utils/getHttpStatus';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
@@ -39,7 +40,6 @@ import {
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { LaunchHandoffContext } from './useLaunchPlay';

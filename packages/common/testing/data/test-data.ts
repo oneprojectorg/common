@@ -62,11 +62,17 @@ export interface CreateUserOptions {
   supabaseAdmin: SupabaseClient;
   email: string;
   password?: string;
+  onboarded?: boolean;
 }
 
 /** Creates a user via Supabase admin API, bypassing email confirmation. */
 export async function createUser(opts: CreateUserOptions) {
-  const { supabaseAdmin, email, password = TEST_USER_DEFAULT_PASSWORD } = opts;
+  const {
+    supabaseAdmin,
+    email,
+    password = TEST_USER_DEFAULT_PASSWORD,
+    onboarded = true,
+  } = opts;
 
   const { data, error } = await supabaseAdmin.auth.admin.createUser({
     email,
@@ -86,11 +92,19 @@ export async function createUser(opts: CreateUserOptions) {
   // having accepted the current policies (so the re-acceptance gate stays shut).
   const now = new Date().toISOString();
   await Promise.all([
-    db
-      .update(users)
-      .set({ onboardedAt: now, tosAcceptedOn: now, privacyAcceptedOn: now })
-      .where(eq(users.authUserId, data.user.id)),
     allowListNetworkTestEmail(email),
+    ...(onboarded
+      ? [
+          db
+            .update(users)
+            .set({
+              onboardedAt: now,
+              tosAcceptedOn: now,
+              privacyAcceptedOn: now,
+            })
+            .where(eq(users.authUserId, data.user.id)),
+        ]
+      : []),
   ]);
 
   return {
@@ -357,6 +371,26 @@ export async function findAuthUserByPhone(
     email: row.email ? row.email : null,
     isAnonymous: row.is_anonymous,
   };
+}
+
+export async function readProfileNameByEmail(email: string): Promise<string> {
+  const rows = await db.execute<{ id: string }>(sql`
+    SELECT id FROM auth.users WHERE email = ${email}
+  `);
+  const row = rows[0];
+  if (!row) {
+    throw new Error(`No auth user exists for ${email}`);
+  }
+  const profileId = await readProfileIdForAuthUser(row.id);
+  const [profile] = await db
+    .select({ name: profiles.name })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .limit(1);
+  if (!profile) {
+    throw new Error(`No profile row exists for ${profileId}`);
+  }
+  return profile.name;
 }
 
 export async function readProfileIdForAuthUser(

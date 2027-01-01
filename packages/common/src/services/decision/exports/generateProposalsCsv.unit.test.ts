@@ -115,6 +115,7 @@ const makeReview = (
   phaseId: 'review',
   answers: {},
   reviewerName: 'Grace Hopper',
+  reviewerParticipantNumber: null,
   submittedAt: '2026-02-01T00:00:00.000Z',
   ...overrides,
 });
@@ -258,6 +259,24 @@ describe('generateProposalsCsv submitter columns', () => {
 
     const [headers = []] = parseCsv(csv.trim());
     expect(headers).not.toContain('Submitter Email');
+  });
+
+  it('exports an anonymous author as their participant number only', async () => {
+    const csv = await generateCsv([
+      makeProposal({ submittedBy: { name: '', participantNumber: 4821 } }),
+    ]);
+
+    const row = parseSingleRow(csv);
+    expect(row['Submitted By']).toBe('');
+    expect(row['Participant Number']).toBe('4821');
+  });
+
+  it('leaves the participant number empty for a named author', async () => {
+    const csv = await generateCsv([makeProposal()]);
+
+    const row = parseSingleRow(csv);
+    expect(row['Submitted By']).toBe('Ada Lovelace');
+    expect(row['Participant Number']).toBe('');
   });
 });
 
@@ -1008,6 +1027,7 @@ describe('generateProposalsCsv header row', () => {
     'Longitude',
     'Status',
     'Submitted By',
+    'Participant Number',
     'Profile ID',
     'Likes',
     'Comments',
@@ -1075,6 +1095,7 @@ describe('generateProposalsCsv header row', () => {
       '',
       'submitted',
       'Ada Lovelace',
+      '',
       'profile-1',
       '0',
       '0',
@@ -1187,6 +1208,7 @@ describe('generateProposalsCsv review links column', () => {
       'Record',
       'Review Phase',
       'Reviewer',
+      'Reviewer Participant Number',
       'Reviewed At',
       'Review Links',
     ]);
@@ -1488,6 +1510,7 @@ describe('generateProposalsCsv review rows', () => {
       'Record',
       'Review Phase',
       'Reviewer',
+      'Reviewer Participant Number',
       'Reviewed At',
       'Review: Feasible',
       'Review: Topic',
@@ -1528,6 +1551,29 @@ describe('generateProposalsCsv review rows', () => {
         'Roads',
       ],
     ]);
+  });
+
+  it('writes an anonymous reviewer as their participant number and no name', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({
+              answers: { feasible: 'yes' },
+              reviewerName: '',
+              reviewerParticipantNumber: 4821,
+            }),
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeReviews: true,
+    });
+
+    expect(parseRows(csv)[0]).toMatchObject({
+      Reviewer: '',
+      'Reviewer Participant Number': '4821',
+    });
   });
 
   it('keeps one Proposal row with empty review cells for a proposal without a submitted review', async () => {
@@ -1718,6 +1764,7 @@ describe('generateProposalsCsv source rows', () => {
       'Contributing Proposal: Longitude',
       'Contributing Proposal: Status',
       'Contributing Proposal: Submitted By',
+      'Contributing Proposal: Participant Number',
       'Contributing Proposal: Profile ID',
       'Contributing Proposal: Likes',
       'Contributing Proposal: Comments',

@@ -4,6 +4,8 @@ import type {
   AdminEligibleReviewer,
 } from '@op/common/client';
 
+import type { ReviewerNameFormatter } from './useReviewerAssignments';
+
 /** A reviewer row: the server rollup, or an eligible reviewer with no work yet. */
 export type ReviewerRow = AdminDecisionReviewer & {
   label: string;
@@ -30,6 +32,7 @@ export function buildReviewerRows(
   reviewers: AdminDecisionReviewer[],
   eligibleReviewers: AdminEligibleReviewer[],
   proposals: AdminAssignableProposal[],
+  reviewerName: ReviewerNameFormatter,
 ): ReviewerRows {
   const rollupByProfileId = new Map(
     reviewers.map((reviewer) => [reviewer.profile.id, reviewer]),
@@ -41,15 +44,20 @@ export function buildReviewerRows(
   const rows: ReviewerRow[] = [
     ...reviewers.map((reviewer) => ({
       ...reviewer,
-      label: reviewerLabel(reviewer.profile),
+      label: reviewerName(reviewer.profile),
       contact: contactByProfileId.get(reviewer.profile.id) ?? null,
       isEligible: contactByProfileId.has(reviewer.profile.id),
     })),
     ...eligibleReviewers
       .filter((reviewer) => !rollupByProfileId.has(reviewer.id))
       .map((reviewer) => ({
-        profile: { id: reviewer.id, name: reviewer.name, slug: reviewer.slug },
-        label: reviewerLabel(reviewer),
+        profile: {
+          id: reviewer.id,
+          name: reviewer.name,
+          slug: reviewer.slug,
+          participantNumber: reviewer.participantNumber,
+        },
+        label: reviewerName(reviewer),
         contact: reviewer.contact,
         isEligible: true,
         assignedCount: 0,
@@ -90,12 +98,4 @@ export function buildReviewerRows(
       (proposal) => !reviewerIdsByProposalId.has(proposal.id),
     ).length,
   };
-}
-
-function reviewerLabel(profile: {
-  id: string;
-  name: string | null;
-  slug: string | null;
-}): string {
-  return profile.name ?? profile.slug ?? profile.id;
 }

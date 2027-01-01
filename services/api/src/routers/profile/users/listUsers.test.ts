@@ -1,4 +1,8 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import { setProcessVisibility } from '@op/common';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db, eq } from '@op/db/client';
 import { accessRoles, profileUsers } from '@op/db/schema';
@@ -7,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createIsolatedSession,
+  createIsolatedTestClient,
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
@@ -864,4 +869,338 @@ describeAccessTierGating('profile.listUsers', {
       );
     },
   ),
+});
+
+describe.concurrent('profile.users.listUsers with a pseudonymous member', () => {
+  const createCaller = createCallerFactory(usersRouter);
+
+  it('shows the participant number, hides the identity, and keeps it out of search and cursors', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId],
+    });
+    const memberRow = await db.query.profileUsers.findFirst({
+      where: { profileId: instanceProfileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!memberRow) {
+      throw new Error('Test setup created no membership row');
+    }
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+
+    const before = await caller.listUsers({ profileId: instanceProfileId });
+    const realName = before.items.find(
+      (item) => item.id === memberRow.id,
+    )?.name;
+    if (!realName) {
+      throw new Error('Test setup created a member without a name');
+    }
+
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+
+    const listed = await caller.listUsers({ profileId: instanceProfileId });
+    expect(listed.items.find((item) => item.id === memberRow.id)).toMatchObject(
+      {
+        name: '',
+        email: null,
+        about: null,
+        profile: null,
+        participantNumber: visibility.participantNumber,
+      },
+    );
+
+    const searched = await caller.listUsers({
+      profileId: instanceProfileId,
+      query: realName,
+    });
+    expect(searched.items.map((item) => item.id)).not.toContain(memberRow.id);
+
+    const firstPage = await caller.listUsers({
+      profileId: instanceProfileId,
+      limit: 1,
+    });
+    const cursorText = Buffer.from(firstPage.next ?? '', 'base64').toString(
+      'utf8',
+    );
+    expect(cursorText).not.toContain(realName);
+    expect(cursorText).not.toContain(member.email);
+  });
+  it('shows a phase member who is anonymous in the process by their number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const phase = await db.query.processPhases.findFirst({
+      where: { processInstanceId: instance.id },
+      columns: { profileId: true },
+    });
+    if (!phase?.profileId) {
+      throw new Error('Test setup created no phase profile');
+    }
+    const phaseProfileId = phase.profileId;
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId, phaseProfileId],
+    });
+    await testData.grantProfileAccess(
+      phaseProfileId,
+      setup.user.id,
+      setup.userEmail,
+      true,
+    );
+    const memberRow = await db.query.profileUsers.findFirst({
+      where: { profileId: phaseProfileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!memberRow) {
+      throw new Error('Test setup made the member no phase member');
+    }
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const before = await caller.listUsers({ profileId: phaseProfileId });
+    const realName = before.items.find(
+      (item) => item.id === memberRow.id,
+    )?.name;
+    if (!realName) {
+      throw new Error('Test setup created a member without a name');
+    }
+
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+    const listed = await caller.listUsers({ profileId: phaseProfileId });
+    const searched = await caller.listUsers({
+      profileId: phaseProfileId,
+      query: realName,
+    });
+
+    expect(listed.items.find((item) => item.id === memberRow.id)).toMatchObject(
+      {
+        name: '',
+        email: null,
+        participantNumber: visibility.participantNumber,
+      },
+    );
+    expect(searched.items.map((item) => item.id)).not.toContain(memberRow.id);
+  });
+
+  it('shows a proposal author who is anonymous in the process by their number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    const member = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+      instanceProfileIds: [instanceProfileId],
+    });
+    const proposal = await testData.createProposal({
+      userEmail: member.email,
+      processInstanceId: instance.id,
+      proposalData: { title: 'A shared proposal' },
+    });
+    const authorRow = await db.query.profileUsers.findFirst({
+      where: { profileId: proposal.profileId, authUserId: member.authUserId },
+      columns: { id: true },
+    });
+    if (!authorRow) {
+      throw new Error('Test setup made the author no proposal member');
+    }
+    await testData.grantProfileAccess(
+      proposal.profileId,
+      setup.user.id,
+      setup.userEmail,
+      true,
+    );
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const before = await caller.listUsers({ profileId: proposal.profileId });
+    const realName = before.items.find(
+      (item) => item.id === authorRow.id,
+    )?.name;
+    if (!realName) {
+      throw new Error('Test setup created an author without a name');
+    }
+
+    const visibility = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: member.user,
+    });
+    const listed = await caller.listUsers({ profileId: proposal.profileId });
+    const searched = await caller.listUsers({
+      profileId: proposal.profileId,
+      query: realName,
+    });
+
+    expect(listed.items.find((item) => item.id === authorRow.id)).toMatchObject(
+      {
+        name: '',
+        email: null,
+        participantNumber: visibility.participantNumber,
+      },
+    );
+    expect(searched.items.map((item) => item.id)).not.toContain(authorRow.id);
+  });
+});
+
+describe.concurrent('profile.users.listUsers keyset pagination', () => {
+  const createCaller = createCallerFactory(usersRouter);
+
+  it('rejects a cursor whose id is not a uuid as an invalid cursor', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { caller, profileId } = await setupMembersWithSharedNames(testData);
+    const forged = Buffer.from(
+      JSON.stringify({ id: 'not-a-uuid', key: ['', ''] }),
+    ).toString('base64');
+
+    await expect(
+      caller.listUsers({ profileId, limit: 1, cursor: forged }),
+    ).rejects.toThrow('Invalid cursor');
+  });
+
+  async function setupMembersWithSharedNames(
+    testData: TestDecisionsDataManager,
+  ) {
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const profileId = setup.instance.instance.profileId;
+    if (!profileId) {
+      throw new Error('Test setup created an instance without a profile');
+    }
+    for (let index = 0; index < 3; index++) {
+      const client = createIsolatedTestClient();
+      const { data, error } = await client.auth.signInAnonymously();
+      if (error || !data.user) {
+        throw new Error(`Failed to sign in anonymously: ${error?.message}`);
+      }
+      testData.trackAuthUserForCleanup(data.user.id);
+      const visitor = await db.query.users.findFirst({
+        where: { authUserId: data.user.id },
+        columns: { profileId: true },
+      });
+      if (visitor?.profileId) {
+        testData.trackProfileForCleanup(visitor.profileId);
+      }
+      await db.insert(profileUsers).values({
+        profileId,
+        authUserId: data.user.id,
+        name: 'Shared Visitor Name',
+      });
+    }
+
+    const { session } = await createIsolatedSession(setup.userEmail);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const all = await caller.listUsers({ profileId });
+
+    return { caller, profileId, allIds: all.items.map((item) => item.id) };
+  }
+
+  for (const orderBy of ['name', 'email', 'role'] as const) {
+    it(`returns every member once when names repeat and emails are missing, ordered by ${orderBy}`, async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { caller, profileId, allIds } =
+        await setupMembersWithSharedNames(testData);
+
+      const pagedIds: string[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page <= allIds.length; page++) {
+        const result = await caller.listUsers({
+          profileId,
+          orderBy,
+          limit: 1,
+          cursor,
+        });
+        pagedIds.push(...result.items.map((item) => item.id));
+        cursor = result.next;
+        if (!cursor) {
+          break;
+        }
+      }
+
+      expect([...pagedIds].sort()).toEqual([...allIds].sort());
+    });
+  }
+
+  for (const orderBy of ['name', 'email', 'role'] as const) {
+    it(`keeps paging forward after the cursor's member is removed, ordered by ${orderBy}`, async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { caller, profileId, allIds } =
+        await setupMembersWithSharedNames(testData);
+
+      const firstPage = await caller.listUsers({
+        profileId,
+        orderBy,
+        limit: 1,
+      });
+      const removedId = firstPage.items[0]?.id;
+      if (!removedId || !firstPage.next) {
+        throw new Error('Test setup expected more than one page');
+      }
+      await db.delete(profileUsers).where(eq(profileUsers.id, removedId));
+
+      const laterIds: string[] = [];
+      let cursor: string | null = firstPage.next;
+      for (let page = 0; cursor && page <= allIds.length; page++) {
+        const result = await caller.listUsers({
+          profileId,
+          orderBy,
+          limit: 1,
+          cursor,
+        });
+        laterIds.push(...result.items.map((item) => item.id));
+        cursor = result.next;
+      }
+
+      expect([...laterIds].sort()).toEqual(
+        allIds.filter((id) => id !== removedId).sort(),
+      );
+    });
+  }
 });

@@ -1,12 +1,16 @@
 import {
   createDecisionInstance,
+  createUser,
   getSeededTemplate,
   makeDecisionPublic,
+  readProfileNameByEmail,
 } from '@op/common/testing/data';
 import { randomUUID } from 'node:crypto';
 
 import {
+  TEST_USER_DEFAULT_PASSWORD,
   authenticateAnonymously,
+  authenticateAsUser,
   createOrganization,
   createSupabaseAdminClient,
   expect,
@@ -83,13 +87,10 @@ test.describe('Anonymous account upgrade (promote flow)', () => {
       page.getByText('You do not have permission to view this page'),
     ).not.toBeVisible();
 
-    // PromoteOnboardingFlow — step 1: personal details.
     await expect(
-      page.getByRole('heading', { name: 'Add your personal details' }),
+      page.getByRole('heading', { name: "How you'll appear in this process" }),
     ).toBeVisible({ timeout: 15000 });
-    await page.getByLabel('Full Name').fill('Promo Tester');
-    await page.getByLabel('Headline').fill('Community member');
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Full name').fill('Promo Tester');
     await page.getByRole('button', { name: 'Continue' }).click();
 
     // Step 2: accept Terms of Service + Privacy Policy.
@@ -108,5 +109,29 @@ test.describe('Anonymous account upgrade (promote flow)', () => {
       timeout: 20000,
     });
     await expect(page).not.toHaveURL(/\/start/);
+
+    await expect
+      .poll(() => readProfileNameByEmail(email), { timeout: 15000 })
+      .toBe('Promo Tester');
+  });
+
+  test('a non-claimed account gets personal details, not the visibility step', async ({
+    page,
+  }) => {
+    const email = `promote-plain-${randomUUID().slice(0, 8)}@example.com`;
+    await createUser({ supabaseAdmin: admin, email, onboarded: false });
+
+    await authenticateAsUser(page, {
+      email,
+      password: TEST_USER_DEFAULT_PASSWORD,
+    });
+    await page.goto('/en/start?promote=1', { waitUntil: 'networkidle' });
+
+    await expect(
+      page.getByRole('heading', { name: 'Add your personal details' }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByRole('heading', { name: "How you'll appear in this process" }),
+    ).not.toBeVisible();
   });
 });

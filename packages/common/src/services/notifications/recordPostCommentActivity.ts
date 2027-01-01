@@ -17,6 +17,7 @@ import {
   listProfileRecipients,
 } from '../email/recipients';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
+import { getPostAuthorPseudonyms } from '../posts/postPseudonyms';
 import { defineVerb } from './verbs/types';
 import type { PostCommentSnapshot } from './views';
 
@@ -32,6 +33,7 @@ const profileRefSchema = z.object({ id: z.string(), type: z.string() });
 
 const postCommentContextSchema = z.object({
   commenter: profileRefSchema.extend({ name: z.string() }),
+  commenterParticipantNumber: z.number().int().nullable().default(null),
   commentContent: z.string(),
   parentContent: z.string(),
   parentAuthor: profileRefSchema.nullable(),
@@ -52,7 +54,7 @@ export const getPostCommentContext = async ({
   parentPostId,
   authorProfileId,
 }: PostCommentPayload): Promise<PostCommentContext | null> => {
-  const [commenter, comment, parent, legacyOrganization, proposal] =
+  const [commenter, comment, parent, legacyOrganization, proposal, pseudonyms] =
     await Promise.all([
       db
         .select({ id: profiles.id, type: profiles.type, name: profiles.name })
@@ -114,14 +116,22 @@ export const getPostCommentContext = async ({
         )
         .limit(1)
         .then((rows) => rows[0] ?? null),
+      getPostAuthorPseudonyms([postId]),
     ]);
 
   if (!commenter || !comment || !parent) {
     return null;
   }
 
+  const proposalProfileId = proposal?.profileId ?? null;
+  const commenterParticipantNumber = pseudonyms.get(postId) ?? null;
+
   return {
-    commenter,
+    commenter:
+      commenterParticipantNumber === null
+        ? commenter
+        : { ...commenter, name: '' },
+    commenterParticipantNumber,
     commentContent: comment.content ?? '',
     parentContent: parent.content ?? '',
     parentAuthor:
@@ -139,7 +149,7 @@ export const getPostCommentContext = async ({
       parent.rootProfileType === EntityType.DECISION
         ? parent.rootProfileSlug
         : null,
-    proposalProfileId: proposal?.profileId ?? null,
+    proposalProfileId,
     threadPostId: parent.rootPostId ?? parentPostId,
   };
 };
@@ -156,6 +166,7 @@ export const postCommentPostedVerb = defineVerb({
     targetId: parentPostId,
     snapshot: {
       commenterName: context.commenter.name,
+      participantNumber: context.commenterParticipantNumber,
       commentExcerpt: context.commentContent.slice(0, EXCERPT_LENGTH),
       parentExcerpt: context.parentContent.slice(0, EXCERPT_LENGTH),
       parentPostId,

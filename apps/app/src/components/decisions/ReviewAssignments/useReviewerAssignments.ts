@@ -1,7 +1,9 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+
+import { useAuthorName } from '../useAuthorName';
 
 export interface ReviewerAssignmentsInput {
   processInstanceId: string;
@@ -38,10 +40,19 @@ export type ReviewerAssignmentsPagination = ReturnType<
   typeof useReviewerAssignments
 >['pagination'];
 
-export function getReviewerName(reviewer: {
+export type ReviewerNameFields = {
   id: string;
   name: string | null;
   slug: string | null;
-}): string {
-  return reviewer.name ?? reviewer.slug ?? reviewer.id;
+  participantNumber?: number;
+};
+
+export type ReviewerNameFormatter = (reviewer: ReviewerNameFields) => string;
+
+export function useReviewerName(): ReviewerNameFormatter {
+  const authorName = useAuthorName();
+  return useCallback(
+    (reviewer) => authorName(reviewer) ?? reviewer.slug ?? reviewer.id,
+    [authorName],
+  );
 }

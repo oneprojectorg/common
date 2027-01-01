@@ -142,6 +142,12 @@
   }
 }
 
+@utility transition-padding {
+  transition-property: padding;
+  transition-timing-function: var(--default-transition-timing-function);
+  transition-duration: var(--default-transition-duration);
+}
+
 /* The height a dialog may grow to before its body scrolls, leaving a margin so
  * the card never touches the viewport edge. v4 has no `--max-height-*` theme
  * namespace, so this is a utility rather than a token. Registered with

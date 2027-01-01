@@ -267,6 +267,7 @@ export const readPhasePeoplePage = async ({
     .select({
       section: people.section,
       rowId: people.rowId,
+      authUserId: people.authUserId,
       email: people.email,
       status: people.status,
       at: people.reachedAt,
@@ -292,16 +293,36 @@ export const readPhasePeoplePage = async ({
 
   const page = rows.slice(0, limit);
   const last = page.at(-1);
+  const pseudonyms = await getParticipantPseudonyms(
+    scope.decisionProfileId,
+    page.flatMap((row) =>
+      row.section === PARTICIPANT_SECTION && row.authUserId
+        ? [row.authUserId]
+        : [],
+    ),
+  );
 
   return {
-    items: page.map((row) => ({
-      email: row.email,
-      name: row.name,
-      profile: row.profile && { ...row.profile, avatarImage: row.avatarImage },
-      status: row.status,
-      source: row.section === PARTICIPANT_SECTION ? 'participant' : 'invited',
-      at: toIsoString(row.at),
-    })),
+    items: page.map((row) => {
+      const participantNumber =
+        row.section === PARTICIPANT_SECTION && row.authUserId
+          ? (pseudonyms.get(row.authUserId) ?? null)
+          : null;
+      const source: PhaseInvitee['source'] =
+        row.section === PARTICIPANT_SECTION ? 'participant' : 'invited';
+      const base = { status: row.status, source, at: toIsoString(row.at) };
+      return participantNumber === null
+        ? {
+            ...base,
+            email: row.email,
+            name: row.name,
+            profile: row.profile && {
+              ...row.profile,
+              avatarImage: row.avatarImage,
+            },
+          }
+        : { ...base, email: '', name: null, profile: null, participantNumber };
+    }),
     next:
       rows.length > limit && last != null
         ? encodeCursor<PhasePeopleCursor>({
@@ -372,4 +393,22 @@ const parseCursor = (cursor: string): PhasePeopleCursor => {
   } catch {
     throw new ValidationError('Invalid cursor');
   }
+};
+
+const getParticipantPseudonyms = async (
+  decisionProfileId: string,
+  authUserIds: string[],
+): Promise<Map<string, number>> => {
+  if (authUserIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db.query.processPseudonyms.findMany({
+    where: {
+      profileId: decisionProfileId,
+      authUserId: { in: [...new Set(authUserIds)] },
+      isAnonymous: true,
+    },
+    columns: { authUserId: true, number: true },
+  });
+  return new Map(rows.map((row) => [row.authUserId, row.number]));
 };

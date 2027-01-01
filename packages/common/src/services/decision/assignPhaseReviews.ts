@@ -37,5 +37,6 @@ export async function assignPhaseReviews({
     phaseId,
     reviewerProfileId,
     proposalIds,
+    viewerAuthUserId: user.id,
   });
 }

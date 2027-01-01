@@ -16,6 +16,7 @@ export const getProposalPath = ({
 
 export const proposalCommentSnapshotSchema = z.object({
   commenterName: z.string(),
+  participantNumber: z.number().int().nullish(),
   proposalTitle: z.string(),
   processName: z.string(),
   decisionSlug: z.string().nullable(),
@@ -43,6 +44,7 @@ export const getDecisionUpdatesPath = ({
 
 export const postCommentSnapshotSchema = z.object({
   commenterName: z.string(),
+  participantNumber: z.number().int().nullish(),
   commentExcerpt: z.string(),
   parentExcerpt: z.string(),
   parentPostId: z.string(),

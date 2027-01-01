@@ -12,6 +12,7 @@ import { StatusDot } from '@op/sense/StatusDot';
 import { ProfileAvatar } from '../../ProfileAvatar';
 import { TotalScoreCard } from '../Review/ReviewFormShell';
 import { SubmittedReviewView } from '../Review/SubmittedReviewView';
+import { useReviewerName } from '../ReviewAssignments/useReviewerAssignments';
 import { BackToReviewers } from './BackToReviewers';
 import type { RubricSummary } from './ReviewsPanel';
 import { recommendationIntent } from './recommendationIntent';
@@ -29,6 +30,8 @@ export function ReviewerDetail({
   rubricSummary,
   onBack,
 }: ReviewerDetailProps) {
+  const reviewerName = useReviewerName();
+  const shownName = reviewerName(item.reviewer);
   const { hasOverallRecommendation, hasScoring, totalPoints } = rubricSummary;
 
   const recommendationLabel = (() => {
@@ -49,11 +52,12 @@ export function ReviewerDetail({
       <div className="flex items-center justify-between border-b border-border pb-4">
         <div className="flex items-center gap-2">
           <ProfileAvatar
-            profile={item.reviewer}
+            profile={{ ...item.reviewer, name: shownName }}
+            alt=""
             withLink={false}
             className="size-6"
           />
-          <Header3>{item.reviewer.name ?? item.reviewer.slug}</Header3>
+          <Header3>{shownName}</Header3>
         </div>
         {(recommendationLabel || hasScoring) && (
           <div className="flex items-center gap-1">
