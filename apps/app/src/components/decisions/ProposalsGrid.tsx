@@ -1,5 +1,6 @@
 'use client';
 
+import { isolateBidi } from '@/utils/isolateBidi';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
 import { Button } from '@op/sense/Button';
@@ -21,18 +22,13 @@ import { VotingBallotBarSpacer } from './VotingBallotProvider';
 import { VotingProposalCard } from './VotingProposalCard';
 import { proposalHref } from './proposalHrefs';
 
-export interface ProposalsProps {
+export interface ProposalsProps extends NoProposalsFoundProps {
   proposals?: Proposal[];
   instanceId: string;
   slug: string;
   /** Decision profile slug for building proposal links */
   decisionSlug?: string;
   permissions?: DecisionAccess | null;
-  hasFilter: boolean;
-  /** Applied search term — named in the empty state when it returns nothing. */
-  searchQuery?: string;
-  /** Resets every filter from the empty state. */
-  onClearFilters?: () => void;
   /** Voting is open: the cards are the ballot of a `VotingBallotProvider` above. */
   isVotingEnabled?: boolean;
   /** When true, new proposals are hidden by default in the current phase. */
@@ -65,6 +61,12 @@ export interface NoProposalsFoundProps {
   searchQuery?: string;
   /** Resets search, category and the All/Mine/Shortlisted filter. */
   onClearFilters?: () => void;
+  /**
+   * The voter's enrolled term, when its tab is empty. The way out is the
+   * other tab, not "clear filters": the term comes from the enrolment.
+   */
+  term?: string;
+  onShowAll?: () => void;
 }
 
 /**
@@ -76,8 +78,37 @@ export const NoProposalsFound = ({
   hasFilter,
   searchQuery,
   onClearFilters,
+  term,
+  onShowAll,
 }: NoProposalsFoundProps) => {
   const t = useTranslations();
+
+  if (term) {
+    return (
+      <Empty className="border-0">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LuLeaf className="size-6" />
+          </EmptyMedia>
+          <EmptyTitle>
+            {t('decisions.proposals.noProposalsInCategoryTitle', {
+              term: isolateBidi(term),
+            })}
+          </EmptyTitle>
+          <EmptyDescription>
+            {t('decisions.proposals.noProposalsInCategoryDescription')}
+          </EmptyDescription>
+        </EmptyHeader>
+        {onShowAll ? (
+          <EmptyContent>
+            <Button variant="link" size="inline" onClick={onShowAll}>
+              {t('decisions.proposals.viewAllProposalsAction')}
+            </Button>
+          </EmptyContent>
+        ) : null}
+      </Empty>
+    );
+  }
 
   // A search names itself; the generic filter copy only has to cover the rest.
   // Curly quotes, not straight: ICU reads `'{` as the start of an escaped
@@ -141,6 +172,8 @@ const VotingProposalsList = ({
   hasFilter,
   searchQuery,
   onClearFilters,
+  term,
+  onShowAll,
   proposalsHidden,
   isFetchingNextPage,
 }: ProposalsProps) => {
@@ -153,6 +186,8 @@ const VotingProposalsList = ({
         hasFilter={hasFilter}
         searchQuery={searchQuery}
         onClearFilters={onClearFilters}
+        term={term}
+        onShowAll={onShowAll}
       />
     );
   }
@@ -188,6 +223,8 @@ const ViewProposalsList = ({
   hasFilter,
   searchQuery,
   onClearFilters,
+  term,
+  onShowAll,
   proposalsHidden,
   isFetchingNextPage,
   proposalIdsWithRevisionRequest,
@@ -203,6 +240,8 @@ const ViewProposalsList = ({
         hasFilter={hasFilter}
         searchQuery={searchQuery}
         onClearFilters={onClearFilters}
+        term={term}
+        onShowAll={onShowAll}
       />
     );
   }

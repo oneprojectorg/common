@@ -37,10 +37,10 @@ import {
 } from './proposalEditor/CustomFormModal';
 import { VoterEnrolmentGate } from './voterEnrolment/VoterEnrolmentGate';
 import {
+  type VoterEnrolmentState,
   getEnrolledTerm,
   isOutsideEnrolledTerm,
 } from './voterEnrolment/enrolledTerm';
-import { useVoterEnrolmentStatus } from './voterEnrolment/useVoterEnrolmentStatus';
 
 interface VotingBallot {
   canManageProposals: boolean;
@@ -52,11 +52,11 @@ interface VotingBallot {
   isBallotRanked: boolean;
   votedProposalIds: string[];
   selectedIds: string[];
-  /** Shown on hover over an unaffordable card, and when one is pressed. */
-  overBudgetHint?: string;
-  isOverBudget: (proposal: Proposal) => boolean;
-  outsideCategoryHint?: string;
-  isOutsideCategory: (proposal: Proposal) => boolean;
+  /**
+   * Why a proposal cannot be picked: outside the voter's category, or over
+   * budget. Shown on hover over its card, and when it is pressed.
+   */
+  getUnselectableHint: (proposal: Proposal) => string | undefined;
   toggleProposal: (proposal: Proposal) => void;
 }
 
@@ -66,6 +66,8 @@ interface VotingBallotProviderProps {
   votedProposalIds?: string[];
   /** A floating control that must stay clear of the submit bar, such as the mobile view switch. */
   aboveBar?: ReactNode;
+  /** Absent when the phase asks no one to enrol. */
+  voterEnrolment?: VoterEnrolmentState;
   children: ReactNode;
 }
 
@@ -81,6 +83,7 @@ export const VotingBallotProvider = ({
   permissions,
   votedProposalIds = [],
   aboveBar,
+  voterEnrolment,
   children,
 }: VotingBallotProviderProps) => {
   const canVote = permissions?.vote ?? false;
@@ -122,17 +125,14 @@ export const VotingBallotProvider = ({
 
   const utils = trpc.useUtils();
 
-  const enrolmentStatus = useVoterEnrolmentStatus(instanceId);
-
   // Determine voting state
   const hasVoted = voteStatus?.hasVoted || false;
-  const hasEnrolmentGate =
-    canVote && !hasVoted && enrolmentStatus.rule !== null;
-  const needsEnrolment = hasEnrolmentGate && enrolmentStatus.needsEnrolment;
+  const enrolmentGate =
+    canVote && !hasVoted && voterEnrolment?.rule ? voterEnrolment : null;
+  const needsEnrolment =
+    enrolmentGate !== null && enrolmentGate.enrolment?.step !== 'enrolled';
   // `submitVote` refuses a pick outside the voter's term, so the ballot does too.
-  const enrolledTerm = hasEnrolmentGate
-    ? getEnrolledTerm(enrolmentStatus)
-    : null;
+  const enrolledTerm = enrolmentGate ? getEnrolledTerm(enrolmentGate) : null;
   const isReadOnly = hasVoted || !canVote || needsEnrolment;
   const votingConfiguration = voteStatus?.votingConfiguration;
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
@@ -164,8 +164,13 @@ export const VotingBallotProvider = ({
       })
     : undefined;
 
-  const isOutsideCategory = (proposal: Proposal) =>
-    isOutsideEnrolledTerm({ proposal, term: enrolledTerm });
+  // Category first: it never changes with the picks.
+  const getUnselectableHint = (proposal: Proposal) => {
+    if (isOutsideEnrolledTerm({ proposal, term: enrolledTerm })) {
+      return outsideCategoryHint;
+    }
+    return isOverBudget(proposal) ? overBudgetHint : undefined;
+  };
 
   const toggleProposal = (proposal: Proposal) => {
     // The ballot limits are unknown until the voting status loads.
@@ -173,13 +178,9 @@ export const VotingBallotProvider = ({
       return;
     }
 
-    if (outsideCategoryHint && isOutsideCategory(proposal)) {
-      toast.info(outsideCategoryHint);
-      return;
-    }
-
-    if (overBudgetHint && isOverBudget(proposal)) {
-      toast.info(overBudgetHint);
+    const unselectableHint = getUnselectableHint(proposal);
+    if (unselectableHint) {
+      toast.info(unselectableHint);
       return;
     }
 
@@ -274,10 +275,7 @@ export const VotingBallotProvider = ({
         isBallotRanked,
         votedProposalIds,
         selectedIds,
-        overBudgetHint,
-        isOverBudget,
-        outsideCategoryHint,
-        isOutsideCategory,
+        getUnselectableHint,
         toggleProposal,
       }}
     >
@@ -352,11 +350,11 @@ export const VotingBallotProvider = ({
         </BallotBottomBar>
       )}
 
-      {hasEnrolmentGate && (
+      {enrolmentGate && (
         <VoterEnrolmentGate
           instanceId={instanceId}
-          showBar={needsEnrolment}
-          aboveBar={needsEnrolment ? aboveBar : undefined}
+          needsEnrolment={needsEnrolment}
+          aboveBar={aboveBar}
         />
       )}
 

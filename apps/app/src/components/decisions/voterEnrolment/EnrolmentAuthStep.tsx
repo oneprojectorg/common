@@ -2,7 +2,7 @@
 
 import { trpc } from '@op/api/client';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -30,18 +30,10 @@ export const EnrolmentAuthStep = ({
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({
     instanceId,
   });
-  const screenRef = useRef<EnrolmentScreen>('welcome');
 
   useEffect(() => {
-    onStepViewed(screenRef.current);
+    onStepViewed('welcome');
   }, [onStepViewed]);
-  // A resent code stays on the same screen, so only changes are reported.
-  const changeScreen = (next: EnrolmentScreen) => {
-    if (next !== screenRef.current) {
-      screenRef.current = next;
-      onStepViewed(next);
-    }
-  };
 
   const processName = translation?.name ?? instance.name;
   const processDescription =
@@ -65,7 +57,7 @@ export const EnrolmentAuthStep = ({
       }
       onBrowse={onBrowse}
       onScreenChange={(next) =>
-        changeScreen(next === 'code' ? 'code' : 'welcome')
+        onStepViewed(next === 'code' ? 'code' : 'welcome')
       }
     />
   );

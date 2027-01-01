@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
+import { isJoinEligible } from '@/utils/isJoinEligible';
 import { trpc } from '@op/api/client';
 import { Button } from '@op/sense/Button';
 import { Dialog, DialogContent } from '@op/sense/Dialog';
@@ -13,6 +14,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -24,7 +26,6 @@ import {
   readEnrolmentDismissal,
   writeEnrolmentDismissal,
 } from './enrolmentDismissal';
-import { useVoterEnrolmentStatus } from './useVoterEnrolmentStatus';
 import {
   type EnrolmentScreen,
   type VoterEnrolmentTrigger,
@@ -40,10 +41,13 @@ const VoterEnrolmentDialogContent = dynamic(
   { loading: () => <EnrolmentLoading /> },
 );
 
+// Dismissal is written only by this gate, which also keeps it in state.
+const subscribeToNothing = () => () => undefined;
+
 interface VoterEnrolmentGateProps {
   instanceId: string;
-  /** False once registered; the gate stays mounted to keep the confirmation open. */
-  showBar: boolean;
+  /** False once enrolled; the gate stays mounted to keep the confirmation open. */
+  needsEnrolment: boolean;
   aboveBar?: ReactNode;
 }
 
@@ -53,25 +57,30 @@ interface VoterEnrolmentGateProps {
  */
 export const VoterEnrolmentGate = ({
   instanceId,
-  showBar,
+  needsEnrolment,
   aboveBar,
 }: VoterEnrolmentGateProps) => {
   const t = useTranslations('decisions.voterEnrolment');
   const { user } = useUser();
   const utils = trpc.useUtils();
   const analytics = useVoterEnrolmentAnalytics(instanceId);
-  const { needsEnrolment } = useVoterEnrolmentStatus(instanceId);
   const [enrolParam, setEnrolParam] = useQueryState(ENROL_PARAM);
 
   const [isOpenedFromBar, setIsOpenedFromBar] = useState(false);
-  const [isDismissed, setIsDismissed] = useState(() =>
-    readEnrolmentDismissal(instanceId),
+  // Read through useSyncExternalStore so the server render, which has no
+  // sessionStorage, agrees with hydration.
+  const wasDismissed = useSyncExternalStore(
+    subscribeToNothing,
+    () => readEnrolmentDismissal(instanceId),
+    () => false,
   );
+  const [isClosedHere, setIsClosedHere] = useState(false);
+  const isDismissed = wasDismissed || isClosedHere;
   const [isRegistered, setIsRegistered] = useState(false);
   const screenRef = useRef<EnrolmentScreen>('welcome');
   const isOpenTrackedRef = useRef(false);
 
-  const isConfirmed = !!user && !user.isAnonymous;
+  const isConfirmed = !isJoinEligible(user);
   const isFromUrl = enrolParam === '1';
   // `?enrol=1` can bring back an already-enrolled voter. `isRegistered`
   // outlives `needsEnrolment` so the confirmation stays until closed.
@@ -99,7 +108,7 @@ export const VoterEnrolmentGate = ({
 
   const close = () => {
     setIsOpenedFromBar(false);
-    setIsDismissed(true);
+    setIsClosedHere(true);
     void setEnrolParam(null);
 
     if (isRegistered) {
@@ -129,7 +138,7 @@ export const VoterEnrolmentGate = ({
 
   return (
     <>
-      {showBar ? (
+      {needsEnrolment ? (
         <BallotBottomBar aboveBar={aboveBar}>
           <FooterBar
             position="static"

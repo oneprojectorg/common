@@ -36,10 +36,7 @@ export const VotingProposalCard = ({
     isBallotRanked,
     votedProposalIds,
     selectedIds,
-    overBudgetHint,
-    isOverBudget,
-    outsideCategoryHint,
-    isOutsideCategory,
+    getUnselectableHint,
     toggleProposal,
   } = useVotingBallot();
 
@@ -109,12 +106,7 @@ export const VotingProposalCard = ({
   const rank = ranked
     ? getBallotRank({ ballotIds: selectedIds, id: proposal.id })
     : undefined;
-  // Category first: it never changes with the picks.
-  const unselectableHint = isOutsideCategory(proposal)
-    ? outsideCategoryHint
-    : isOverBudget(proposal)
-      ? overBudgetHint
-      : undefined;
+  const unselectableHint = getUnselectableHint(proposal);
   const isUnselectable = unselectableHint !== undefined;
   let toggleLabel = t('decisions.proposals.selectProposalLabel');
   if (rank !== undefined) {

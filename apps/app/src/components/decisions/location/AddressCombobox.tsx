@@ -10,6 +10,7 @@ import {
 } from '@op/sense/Combobox';
 import { InputGroupAddon } from '@op/sense/InputGroup';
 import { Spinner } from '@op/sense/Spinner';
+import { cn } from '@op/sense/lib/utils';
 import type { ComponentProps } from 'react';
 import { LuSearch } from 'react-icons/lu';
 
@@ -71,7 +72,7 @@ export function AddressCombobox<T extends AddressOption>({
       <ComboboxInput showTrigger={false} {...inputProps}>
         <InputGroupAddon align="inline-start">
           {isSearching ? (
-            <Spinner className="size-4 text-muted-foreground" />
+            <Spinner aria-hidden className="size-4 text-muted-foreground" />
           ) : (
             <LuSearch aria-hidden className="size-4" />
           )}
@@ -92,16 +93,18 @@ export function AddressCombobox<T extends AddressOption>({
               <ComboboxItem key={item.id} value={item}>
                 <div className="flex min-w-0 flex-col">
                   {name ? (
-                    <span className="truncate" dir="auto">
+                    <span
+                      className="truncate ltr:text-left rtl:text-right"
+                      dir="auto"
+                    >
                       {name}
                     </span>
                   ) : null}
                   <span
-                    className={
-                      name
-                        ? 'truncate text-sm text-foreground'
-                        : 'truncate text-foreground'
-                    }
+                    className={cn(
+                      'truncate text-foreground ltr:text-left rtl:text-right',
+                      name && 'text-sm',
+                    )}
                     dir="auto"
                   >
                     {item.address}

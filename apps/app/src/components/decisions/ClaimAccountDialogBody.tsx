@@ -12,7 +12,7 @@ import { useCompleteOnboarding } from '@/hooks/useCompleteOnboarding';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { getLoginHref } from '@/utils/getLoginHref';
 import {
-  isSafeRedirectPath,
+  getSafeRedirectPath,
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
 } from '@op/common/client';
@@ -232,9 +232,12 @@ const useClaimAccountFlow = ({
   // Onboarding asks for the policies on its own screen.
   const needsConsent = afterClaim === 'return';
 
+  // A resent code stays on the same screen, so only changes are reported.
   const setOtpSent = (sent: boolean) => {
     setOtpSentState(sent);
-    onScreenChange?.(sent ? 'code' : 'contact');
+    if (sent !== otpSent) {
+      onScreenChange?.(sent ? 'code' : 'contact');
+    }
   };
 
   const activeChannel: AuthChannel = smsEnabled ? channel : 'email';
@@ -285,7 +288,7 @@ const useClaimAccountFlow = ({
       setIsSubmitting(false);
       return;
     }
-    window.location.assign(isSafeRedirectPath(returnPath) ? returnPath : '/');
+    window.location.assign(getSafeRedirectPath(returnPath) ?? '/');
   };
 
   const submitContact = async () => {

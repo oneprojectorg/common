@@ -1,6 +1,6 @@
 'use client';
 
-import { type RouterOutput, getMutationKey, trpc } from '@op/api/client';
+import { type RouterOutput, trpc } from '@op/api/client';
 import { Alert, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
-import { useIsMutating, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { LuCheck, LuCircleAlert } from 'react-icons/lu';
 
@@ -45,6 +45,12 @@ interface EnrolmentWhereStepProps {
 }
 
 type AddressResolution = RouterOutput['decision']['resolveVoterAddress'];
+type ResolveMutation = ReturnType<
+  typeof trpc.decision.resolveVoterAddress.useMutation
+>;
+type ChooseMutation = ReturnType<
+  typeof trpc.decision.chooseVoterCategory.useMutation
+>;
 
 // The address is matched once and never kept. The copy never names the kind of
 // term: only the term's own label shows.
@@ -62,10 +68,19 @@ export const EnrolmentWhereStep = ({
     });
   const [isAttested, setIsAttested] = useState(false);
 
+  // Returned from onSuccess, so each write stays pending until the
+  // enrolment is read back.
   const refreshEnrolment = () =>
     utils.decision.getVoterEnrolment.invalidate({
       processInstanceId: instanceId,
     });
+  const resolve = trpc.decision.resolveVoterAddress.useMutation({
+    onSuccess: (result) =>
+      result.status === 'resolved' ? refreshEnrolment() : undefined,
+  });
+  const choose = trpc.decision.chooseVoterCategory.useMutation({
+    onSuccess: refreshEnrolment,
+  });
 
   // Not invalidated: an enrolled status would unmount this dialog before the
   // confirmation shows. The gate refreshes it on close.
@@ -78,33 +93,25 @@ export const EnrolmentWhereStep = ({
   }, [onStepViewed]);
 
   // The gate mounts this only for a phase with a rule.
-  const activeRule = rule ?? {
-    attestation: '',
-    boundary: false,
-    chooseCategory: false,
-  };
+  if (!rule) {
+    return null;
+  }
+
   const needsCategory = enrolment?.step === 'awaiting_category';
   // Finishing freezes the row, so it waits for any category or address write
   // in flight, or the voter's choice is lost.
-  const isPlacing =
-    useIsMutating({
-      mutationKey: getMutationKey(trpc.decision.chooseVoterCategory),
-    }) +
-      useIsMutating({
-        mutationKey: getMutationKey(trpc.decision.resolveVoterAddress),
-      }) >
-    0;
+  const isPlacing = resolve.isPending || choose.isPending;
   const canFinish =
     !needsCategory && isAttested && !isPlacing && !affirm.isPending;
 
   let description = t('whereAttestDescription');
-  if (activeRule.boundary) {
+  if (rule.boundary) {
     description = t('whereAddressDescription');
-  } else if (activeRule.chooseCategory) {
+  } else if (rule.chooseCategory) {
     description = t('whereChooseDescription');
   }
 
-  const isPlaced = activeRule.boundary || activeRule.chooseCategory;
+  const isPlaced = rule.boundary || rule.chooseCategory;
 
   return (
     <>
@@ -118,22 +125,22 @@ export const EnrolmentWhereStep = ({
       </DialogHeader>
 
       <div className="flex flex-col gap-4 px-6 py-4">
-        {activeRule.boundary ? (
+        {rule.boundary ? (
           <AddressField
             instanceId={instanceId}
-            isRequired={!activeRule.chooseCategory}
-            canChooseInstead={activeRule.chooseCategory}
-            onResolved={refreshEnrolment}
+            isRequired={!rule.chooseCategory}
+            canChooseInstead={rule.chooseCategory}
+            resolve={resolve}
           />
         ) : null}
 
-        {activeRule.chooseCategory ? (
+        {rule.chooseCategory ? (
           <CategoryField
             instanceId={instanceId}
             selectedId={enrolment?.taxonomyTermId ?? null}
-            isAlternative={activeRule.boundary}
+            isAlternative={rule.boundary}
             isRequired={needsCategory}
-            onChosen={refreshEnrolment}
+            choose={choose}
           />
         ) : null}
 
@@ -146,9 +153,7 @@ export const EnrolmentWhereStep = ({
               onCheckedChange={(checked) => setIsAttested(checked)}
             />
           }
-          label={
-            <bdi>{activeRule.attestation || t('attestationFallback')}</bdi>
-          }
+          label={<bdi>{rule.attestation || t('attestationFallback')}</bdi>}
         />
 
         <div aria-live="polite">
@@ -179,13 +184,12 @@ const AddressField = ({
   instanceId,
   isRequired,
   canChooseInstead,
-  onResolved,
+  resolve,
 }: {
   instanceId: string;
   isRequired: boolean;
   canChooseInstead: boolean;
-  /** Awaited, so the lookup stays pending until the enrolment is read back. */
-  onResolved: () => Promise<unknown>;
+  resolve: ResolveMutation;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const utils = trpc.useUtils();
@@ -199,21 +203,15 @@ const AddressField = ({
   // out of the persisted cache.
   const suggestions = useQuery({
     queryKey: ['voterAddressSuggestions', instanceId, search.debouncedQuery],
-    queryFn: () =>
-      utils.client.decision.suggestVoterAddresses.mutate({
-        processInstanceId: instanceId,
-        query: search.debouncedQuery,
-      }),
+    queryFn: ({ signal }) =>
+      utils.client.decision.suggestVoterAddresses.mutate(
+        { processInstanceId: instanceId, query: search.debouncedQuery },
+        { signal },
+      ),
     enabled: search.enabled,
     placeholderData: (previous) => previous,
-    gcTime: 0,
     retry: false,
     meta: { persist: false },
-  });
-
-  const resolve = trpc.decision.resolveVoterAddress.useMutation({
-    onSuccess: (result) =>
-      result.status === 'resolved' ? onResolved() : undefined,
   });
 
   const result = resolve.data;
@@ -290,22 +288,19 @@ const CategoryField = ({
   selectedId,
   isAlternative,
   isRequired,
-  onChosen,
+  choose,
 }: {
   instanceId: string;
   selectedId: string | null;
   isAlternative: boolean;
   isRequired: boolean;
-  /** Awaited, so the choice stays pending until the enrolment is read back. */
-  onChosen: () => Promise<unknown>;
+  choose: ChooseMutation;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const triggerId = useId();
+  const errorId = useId();
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
     processInstanceId: instanceId,
-  });
-  const choose = trpc.decision.chooseVoterCategory.useMutation({
-    onSuccess: onChosen,
   });
 
   // SelectValue shows the raw value unless the root has the labels.
@@ -317,7 +312,7 @@ const CategoryField = ({
     (choose.isPending ? choose.variables?.taxonomyTermId : selectedId) ?? null;
 
   return (
-    <Field>
+    <Field data-invalid={choose.isError || undefined}>
       <FieldLabel htmlFor={triggerId}>
         {isAlternative ? t('chooseInsteadLabel') : t('chooseLabel')}
         {isRequired && !isAlternative ? <RequiredAsterisk /> : null}
@@ -335,7 +330,12 @@ const CategoryField = ({
           }
         }}
       >
-        <SelectTrigger id={triggerId} className="w-full">
+        <SelectTrigger
+          id={triggerId}
+          className="w-full"
+          aria-invalid={choose.isError || undefined}
+          aria-describedby={choose.isError ? errorId : undefined}
+        >
           {/* Admin-authored and clamped: `dir="auto"`, not `<bdi>`. */}
           <SelectValue
             placeholder={t('choosePlaceholder')}
@@ -353,9 +353,9 @@ const CategoryField = ({
           </SelectGroup>
         </SelectContent>
       </Select>
-      <div aria-live="polite" className="text-sm text-destructive">
-        {choose.isError ? t('chooseError') : null}
-      </div>
+      {choose.isError ? (
+        <FieldError id={errorId}>{t('chooseError')}</FieldError>
+      ) : null}
     </Field>
   );
 };

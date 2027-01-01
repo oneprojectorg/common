@@ -3,7 +3,7 @@
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { type InstancePhaseData, ProposalFilter } from '@op/api/encoders';
-import { isVotingPhase } from '@op/common/client';
+import { getVoterEnrolment, isVotingPhase } from '@op/common/client';
 import {
   parseAsArrayOf,
   parseAsString,
@@ -56,12 +56,14 @@ export const useProposalFilters = ({
 
   const isBallot =
     phase !== 'results' && !!currentPhase && isVotingPhase(currentPhase);
+  const hasEnrolmentRule =
+    isBallot && getVoterEnrolment(currentPhase) !== undefined;
 
   // One batch, so no query suspends and fetches after the rest land. The
-  // ballot provider reads the enrolment back from this cache.
+  // ballot takes the enrolment from here as a prop.
   const [[voteStatus, { items: categories }, voterEnrolment]] =
     trpc.useSuspenseQueries((t) =>
-      isBallot
+      hasEnrolmentRule
         ? [
             t.decision.getVotingStatus({ processInstanceId: instanceId }),
             t.decision.getCategories({ processInstanceId: instanceId }),
@@ -219,6 +221,8 @@ export const useProposalFilters = ({
 
   return {
     queryParams,
+    isBallot,
+    voterEnrolment,
     voteStatus,
     appliedTerm,
     isCategoryPickHidden,

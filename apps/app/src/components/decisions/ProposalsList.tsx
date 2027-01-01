@@ -34,7 +34,6 @@ import { useTranslations } from '@/lib/i18n';
 
 import { FilterBarEnd, type FilterBarSelectControl } from './FilterBar';
 import { MobileViewSwitch } from './MobileViewSwitch';
-import { NoProposalsInTerm } from './NoProposalsInTerm';
 import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
@@ -67,6 +66,7 @@ import {
   VotingBallotProvider,
 } from './VotingBallotProvider';
 import { VotingProposalCard } from './VotingProposalCard';
+import { isFilterActive } from './proposalFilterQuery';
 import { proposalHref } from './proposalHrefs';
 import { useReportProposalsForReviewDecoration } from './proposalReviewDecoration';
 import {
@@ -343,6 +343,7 @@ const ProposalsListContent = ({
     clearFilters,
     activeFilterCount,
     clearSheetFilters,
+    isBallot,
   } = filters;
   const isInReviewPhase = !!currentPhase && isReviewPhase(currentPhase);
   const isInVotingPhase = !!currentPhase && isVotingPhase(currentPhase);
@@ -350,21 +351,18 @@ const ProposalsListContent = ({
   const posthog = usePostHog();
 
   // Explicit picks only, not the tab a page lands on.
-  const changeFilterTab = useCallback(
-    (next: ProposalFilter) => {
-      setProposalFilter(next);
-      if (isInVotingPhase && phase !== 'results') {
-        posthog?.capture(
-          'ballot_filter_tab_viewed',
-          getDecisionCommonProperties({
-            decisionInstanceId: instanceId,
-            additionalProps: { filter: next },
-          }),
-        );
-      }
-    },
-    [setProposalFilter, isInVotingPhase, phase, posthog, instanceId],
-  );
+  const changeFilterTab = (next: ProposalFilter) => {
+    setProposalFilter(next);
+    if (isBallot) {
+      posthog?.capture(
+        'ballot_filter_tab_viewed',
+        getDecisionCommonProperties({
+          decisionInstanceId: instanceId,
+          additionalProps: { filter: next },
+        }),
+      );
+    }
+  };
 
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -505,10 +503,18 @@ const ProposalsListContent = ({
 
   // The applied term, not the live field: it names the search the empty result
   // actually came from, which is the one the reader is owed an answer about.
+  // A search or status pick keeps the generic empty state, which can clear it.
+  const emptyTerm =
+    allProposals.length === 0 &&
+    !isFilterActive({ ...queryParams, categoryIds: undefined })
+      ? appliedTerm
+      : null;
   const emptyStateProps = {
     hasFilter: hasActiveFilter,
     searchQuery: queryParams.search,
     onClearFilters: canClearFilters ? clearFilters : undefined,
+    term: emptyTerm?.label,
+    onShowAll: () => changeFilterTab(ProposalFilter.ALL),
   };
 
   // The filter bar's whole state in one object: the URL-backed values and
@@ -563,16 +569,6 @@ const ProposalsListContent = ({
   // One value the whole render branches on, so the view, its sentinel and its
   // empty state can't disagree about which one is showing.
   const browseView = isEmptyUnfiltered ? 'grid' : effectiveView;
-
-  // A search or status pick keeps the generic empty state, which can clear it.
-  const emptyTerm =
-    allProposals.length === 0 &&
-    !queryParams.search &&
-    !queryParams.status &&
-    !queryParams.notAdvanced &&
-    !queryParams.likedByProfileId
-      ? appliedTerm
-      : null;
 
   // One renderer per view, so a view the toggle can offer always has something
   // to draw — adding to `PROPOSAL_VIEWS` fails to compile until it does.
@@ -737,15 +733,6 @@ const ProposalsListContent = ({
       </ProposalsListToolbar>
     );
 
-  const browseContent = emptyTerm ? (
-    <NoProposalsInTerm
-      term={emptyTerm.label}
-      onShowAll={() => changeFilterTab(ProposalFilter.ALL)}
-    />
-  ) : (
-    browseViews[browseView]
-  );
-
   const listViews = (
     <>
       {isVotingEnabled ? (
@@ -754,11 +741,12 @@ const ProposalsListContent = ({
           permissions={permissions}
           votedProposalIds={selectedProposalIds}
           aboveBar={mobileViewSwitch}
+          voterEnrolment={filters.voterEnrolment}
         >
-          {browseContent}
+          {browseViews[browseView]}
         </VotingBallotProvider>
       ) : (
-        browseContent
+        browseViews[browseView]
       )}
 
       {/* Grid mode: the load-more skeletons render inside the masonry (see

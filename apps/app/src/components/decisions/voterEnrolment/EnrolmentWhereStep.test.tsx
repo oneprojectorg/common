@@ -50,16 +50,11 @@ const { affirm, choose, chooseHandle, invalidate, resolve, rule, suggest } =
   });
 
 vi.mock('@op/api/client', () => {
-  // Distinct keys, as the real client's, for `useIsMutating`.
-  const procedure = <T,>(mutationFn: () => Promise<T>, key: string) => ({
-    mutationKey: [[key]],
-    useMutation: (options: object) =>
-      useMutation({ mutationKey: [[key]], mutationFn, ...options }),
+  const procedure = <T,>(mutationFn: () => Promise<T>) => ({
+    useMutation: (options: object) => useMutation({ mutationFn, ...options }),
   });
 
   return {
-    getMutationKey: ({ mutationKey }: { mutationKey: unknown[] }) =>
-      mutationKey,
     trpc: {
       decision: {
         getVoterEnrolment: {
@@ -80,9 +75,9 @@ vi.mock('@op/api/client', () => {
             { items: [{ id: 'north', name: 'North side' }] },
           ],
         },
-        chooseVoterCategory: procedure(choose, 'chooseVoterCategory'),
-        resolveVoterAddress: procedure(resolve, 'resolveVoterAddress'),
-        affirmVoterAttestation: procedure(affirm, 'affirmVoterAttestation'),
+        chooseVoterCategory: procedure(choose),
+        resolveVoterAddress: procedure(resolve),
+        affirmVoterAttestation: procedure(affirm),
       },
       useUtils: () => ({
         decision: { getVoterEnrolment: { invalidate } },
@@ -156,10 +151,10 @@ describe('EnrolmentWhereStep', () => {
     expect(
       await screen.findByText("You'll be shown proposals in", { exact: false }),
     ).toBeTruthy();
-    expect(suggest).toHaveBeenCalledWith({
-      processInstanceId: 'instance-1',
-      query: '90 W Broad',
-    });
+    expect(suggest).toHaveBeenCalledWith(
+      { processInstanceId: 'instance-1', query: '90 W Broad' },
+      { signal: expect.any(AbortSignal) },
+    );
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith({
       processInstanceId: 'instance-1',
