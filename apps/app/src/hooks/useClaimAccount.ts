@@ -22,8 +22,8 @@ import type { PhoneVerifyResult } from './phoneAuth/types';
 import { toVerifyResult } from './phoneAuth/verifyResult';
 
 /**
- * Claim a full account by linking an email identity (via OTP) onto the
- * visitor's anonymous Supabase user, so anything they created while anonymous
+ * Claim a full account by linking an email or phone (via OTP), or a Google
+ * identity, onto the visitor's anonymous Supabase user, so anything they created while anonymous
  * stays theirs. With `mintAnonSession`, a visitor with no session at all gets
  * an anonymous user minted first, making this also the signup path for public
  * decision processes — it deliberately never touches `account.login`, so the
@@ -86,34 +86,76 @@ export function getClaimPhoneErrorMessage(
   return t('onboarding.phoneCodeNotSentError');
 }
 
+interface OnboardingPathOptions {
+  /** False asks for the policies alone. */
+  personalDetails?: boolean;
+}
+
 /**
- * The promote-onboarding URL (personal details + ToS) that returns to `dest`
- * when done. `dest` must carry the locale prefix — the locale-less /login
- * route and the modal both pass a localized pathname.
+ * The promote-onboarding URL that returns to `dest` when done. `dest` must
+ * carry the locale prefix — the locale-less /login route and the modal both
+ * pass a localized pathname.
  *
  * Exported separately from {@link goToOnboarding} so a redirect-based flow
  * (Google OAuth) can hand this to the auth callback's own `redirect` param
  * instead of navigating client-side.
  */
-export function getOnboardingPath(dest: string | null): string {
+export function getOnboardingPath(
+  dest: string | null,
+  { personalDetails = true }: OnboardingPathOptions = {},
+): string {
   const safeDest = dest && isSafeRedirectPath(dest) ? dest : '/';
   // A safe path isn't necessarily locale-prefixed (e.g. /info/tos), so
   // validate the first segment before building the /start URL from it.
-  const firstSegment = safeDest.split('/')[1] ?? '';
+  const firstSegment = safeDest.split(/[/?#]/)[1] ?? '';
   const locale = SUPPORTED_LOCALES.some((l) => l === firstSegment)
     ? firstSegment
     : i18nConfig.defaultLocale;
-  return `/${locale}/start?promote=1&redirect=${encodeURIComponent(safeDest)}`;
+  const details = personalDetails ? '' : '&details=0';
+  return `/${locale}/start?promote=1${details}&redirect=${encodeURIComponent(safeDest)}`;
 }
 
 /** After linking, route through promote onboarding. See {@link getOnboardingPath}. */
-export function goToOnboarding(dest: string | null) {
-  window.location.href = getOnboardingPath(dest);
+export function goToOnboarding(
+  dest: string | null,
+  options?: OnboardingPathOptions,
+) {
+  window.location.href = getOnboardingPath(dest, options);
 }
 
 export function useClaimAccount() {
   const supabase = createSBBrowserClient();
   const utils = trpc.useUtils();
+
+  /**
+   * Refuses a full account: it has nothing to claim, and updateUser on it
+   * would start a real email or phone change. Reachable via a stale-cache
+   * Join button (cross-tab sign-in within getMyAccount's staleTime).
+   */
+  const ensureAnonSession = useCallback(
+    async (
+      mintAnonSession: boolean,
+    ): Promise<Extract<ClaimEmailResult, { ok: false }> | null> => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session && !sessionData.session.user.is_anonymous) {
+        return { ok: false, alreadySignedIn: true };
+      }
+      if (!sessionData.session && mintAnonSession) {
+        // Mint an anonymous user to link onto (same as useCreateProposal
+        // before attributing a draft).
+        const { error } = await supabase.auth.signInAnonymously();
+        if (error) {
+          return { ok: false, code: error.code, message: error.message };
+        }
+        // The new session isn't reflected in the cached account query.
+        // Fire-and-forget: the refetch only matters if the flow is abandoned,
+        // and every success path ends in a full navigation anyway.
+        void utils.account.getMyAccount.invalidate();
+      }
+      return null;
+    },
+    [supabase, utils],
+  );
 
   /**
    * Attach `email` to the visitor's anon user. `updateUser({ email })` sends
@@ -132,24 +174,9 @@ export function useClaimAccount() {
       email: string,
       { mintAnonSession = false }: { mintAnonSession?: boolean } = {},
     ): Promise<ClaimEmailResult> => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      // A full account has nothing to claim — updateUser here would start a
-      // real email change on it. Reachable via a stale-cache Join button
-      // (cross-tab sign-in within getMyAccount's staleTime).
-      if (sessionData.session && !sessionData.session.user.is_anonymous) {
-        return { ok: false, alreadySignedIn: true };
-      }
-      if (!sessionData.session && mintAnonSession) {
-        // Mint an anonymous user to link onto (same as useCreateProposal
-        // before attributing a draft).
-        const { error } = await supabase.auth.signInAnonymously();
-        if (error) {
-          return { ok: false, code: error.code, message: error.message };
-        }
-        // The new session isn't reflected in the cached account query.
-        // Fire-and-forget: the refetch only matters if the modal is abandoned,
-        // and both success paths end in a full navigation anyway.
-        void utils.account.getMyAccount.invalidate();
+      const refused = await ensureAnonSession(mintAnonSession);
+      if (refused) {
+        return refused;
       }
 
       // updateUser fails with code 'email_exists' when the email already
@@ -166,7 +193,7 @@ export function useClaimAccount() {
       }
       return { ok: true, needsOtp: true };
     },
-    [supabase, utils],
+    [supabase, ensureAnonSession],
   );
 
   /**
@@ -186,20 +213,13 @@ export function useClaimAccount() {
       phone: string,
       { mintAnonSession = false }: { mintAnonSession?: boolean } = {},
     ): Promise<ClaimEmailResult> => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session && !sessionData.session.user.is_anonymous) {
-        return { ok: false, alreadySignedIn: true };
-      }
       const parsed = safeParsePhoneNumber(normalizePhoneNumber(phone));
       if (!parsed.success) {
         return { ok: false, message: parsed.error.message };
       }
-      if (!sessionData.session && mintAnonSession) {
-        const { error } = await supabase.auth.signInAnonymously();
-        if (error) {
-          return { ok: false, code: error.code, message: error.message };
-        }
-        void utils.account.getMyAccount.invalidate();
+      const refused = await ensureAnonSession(mintAnonSession);
+      if (refused) {
+        return refused;
       }
 
       const { data, error } = await supabase.auth.updateUser({
@@ -215,7 +235,7 @@ export function useClaimAccount() {
       }
       return { ok: true, needsOtp: true };
     },
-    [supabase, utils],
+    [supabase, ensureAnonSession],
   );
 
   /** Confirm the OTP — the claim is a phone *change* on the anon user. */
@@ -270,10 +290,44 @@ export function useClaimAccount() {
     [supabase],
   );
 
+  /**
+   * Link a Google identity onto the visitor's anon user, then come back
+   * through `/api/auth/callback` with `link=1`. Linking keeps the user's id,
+   * which is how the callback tells this claim from a fresh sign-up that the
+   * invite-only allow-list must gate. Needs manual linking on in GoTrue.
+   */
+  const linkGoogle = useCallback(
+    async ({
+      redirect,
+      mintAnonSession = false,
+    }: {
+      redirect: string;
+      mintAnonSession?: boolean;
+    }): Promise<ClaimEmailResult> => {
+      const refused = await ensureAnonSession(mintAnonSession);
+      if (refused) {
+        return refused;
+      }
+      const callbackUrl = new URL('/api/auth/callback', window.location.origin);
+      callbackUrl.searchParams.set('link', '1');
+      callbackUrl.searchParams.set('redirect', redirect);
+      const { error } = await supabase.auth.linkIdentity({
+        provider: 'google',
+        options: { redirectTo: callbackUrl.toString() },
+      });
+      if (error) {
+        return { ok: false, code: error.code, message: error.message };
+      }
+      return { ok: true, needsOtp: false };
+    },
+    [supabase, ensureAnonSession],
+  );
+
   return {
     requestEmailCode,
     verifyEmailCode,
     requestPhoneCode,
     verifyPhoneCode,
+    linkGoogle,
   };
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { isolateBidi } from '@/utils/isolateBidi';
 import { ProposalFilter } from '@op/api/encoders';
 
 import { useTranslations } from '@/lib/i18n';
@@ -8,17 +9,30 @@ import type {
   ProposalFilterItem,
   ProposalStatusFilter,
 } from './proposalFilterQuery';
+import type { EnrolledTerm } from './voterEnrolment/enrolledTerm';
 
 export const useProposalFilterItems = ({
   hasVoted,
   currentProfileId,
+  enrolledTerm,
 }: {
   hasVoted: boolean;
   currentProfileId: string | undefined;
+  enrolledTerm: EnrolledTerm | null;
 }): ProposalFilterItem[] => {
   const t = useTranslations('decisions.proposals');
 
   return [
+    ...(enrolledTerm
+      ? [
+          {
+            id: ProposalFilter.MY_CATEGORY,
+            label: t('myCategoryOption', {
+              term: isolateBidi(enrolledTerm.label),
+            }),
+          },
+        ]
+      : []),
     {
       id: ProposalFilter.ALL,
       label: t('allProposalsOption'),

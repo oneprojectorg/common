@@ -3,10 +3,11 @@
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
-import type {
-  DecisionAccess,
-  InstancePhaseData,
+import {
+  type DecisionAccess,
+  type InstancePhaseData,
   ProposalFilter,
 } from '@op/api/encoders';
 import {
@@ -18,6 +19,7 @@ import {
 } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { cn } from '@op/sense/lib/utils';
+import { usePostHog } from 'posthog-js/react';
 import {
   type ReactNode,
   type RefCallback,
@@ -64,6 +66,7 @@ import {
   VotingBallotProvider,
 } from './VotingBallotProvider';
 import { VotingProposalCard } from './VotingProposalCard';
+import { isFilterActive } from './proposalFilterQuery';
 import { proposalHref } from './proposalHrefs';
 import { useReportProposalsForReviewDecoration } from './proposalReviewDecoration';
 import {
@@ -318,6 +321,8 @@ const ProposalsListContent = ({
   const {
     queryParams,
     voteStatus,
+    appliedTerm,
+    isCategoryPickHidden,
     availableFilters,
     statusItems,
     tabsOwnAudience,
@@ -338,10 +343,26 @@ const ProposalsListContent = ({
     clearFilters,
     activeFilterCount,
     clearSheetFilters,
+    isBallot,
   } = filters;
   const isInReviewPhase = !!currentPhase && isReviewPhase(currentPhase);
   const isInVotingPhase = !!currentPhase && isVotingPhase(currentPhase);
   const t = useTranslations();
+  const posthog = usePostHog();
+
+  // Explicit picks only, not the tab a page lands on.
+  const changeFilterTab = (next: ProposalFilter) => {
+    setProposalFilter(next);
+    if (isBallot) {
+      posthog?.capture(
+        'ballot_filter_tab_viewed',
+        getDecisionCommonProperties({
+          decisionInstanceId: instanceId,
+          additionalProps: { filter: next },
+        }),
+      );
+    }
+  };
 
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -482,10 +503,23 @@ const ProposalsListContent = ({
 
   // The applied term, not the live field: it names the search the empty result
   // actually came from, which is the one the reader is owed an answer about.
+  // A search or status pick keeps the generic empty state, which can clear it.
+  const emptyTerm =
+    allProposals.length === 0 &&
+    !isFilterActive({ ...queryParams, categoryIds: undefined })
+      ? appliedTerm
+      : null;
   const emptyStateProps = {
     hasFilter: hasActiveFilter,
     searchQuery: queryParams.search,
     onClearFilters: canClearFilters ? clearFilters : undefined,
+    term: emptyTerm?.label,
+    // The category pick is hidden on the term tab, so a stale one would
+    // narrow "all" unseen.
+    onShowAll: () => {
+      setSelectedCategories(null);
+      changeFilterTab(ProposalFilter.ALL);
+    },
   };
 
   // The filter bar's whole state in one object: the URL-backed values and
@@ -499,7 +533,8 @@ const ProposalsListContent = ({
     setSelectedCategories,
     sortOrder,
     setSortOrder,
-    categories,
+    // The query ignores category picks on the term tab.
+    categories: isCategoryPickHidden ? [] : categories,
   };
 
   const {
@@ -669,7 +704,11 @@ const ProposalsListContent = ({
         tabs={tabs}
         header={
           customHeader ?? (
-            <ProposalsListHeader count={total} total={totalProposalCount} />
+            <ProposalsListHeader
+              count={total}
+              total={totalProposalCount}
+              term={appliedTerm?.label}
+            />
           )
         }
         controls={controls}
@@ -707,6 +746,7 @@ const ProposalsListContent = ({
           permissions={permissions}
           votedProposalIds={selectedProposalIds}
           aboveBar={mobileViewSwitch}
+          voterEnrolment={filters.voterEnrolment}
         >
           {browseViews[browseView]}
         </VotingBallotProvider>
@@ -741,7 +781,7 @@ const ProposalsListContent = ({
         <ProposalFilterTabs
           items={availableFilters}
           value={proposalFilter}
-          onValueChange={setProposalFilter}
+          onValueChange={changeFilterTab}
           extraTab={extraTab}
           renderBar={renderBar}
         >

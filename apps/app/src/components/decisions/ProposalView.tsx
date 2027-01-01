@@ -16,6 +16,7 @@ import { ProposalMergeNotice } from './ProposalMergeNotice';
 import { ProposalViewLayout } from './ProposalViewLayout';
 import { RevisedOnBadge } from './Review/AuthorRevisionNote';
 import { ReviewNotesPanel } from './ReviewNotesPanel';
+import { canJoinDecision } from './canJoinDecision';
 import type { ProposalAffordances } from './getProposalAffordances';
 import { useCommentsAllowed } from './useCommentsAllowed';
 import { useLiveProposalDocument } from './useLiveProposalDocument';
@@ -103,11 +104,9 @@ export function ProposalView({
       reportProposalId={proposalId}
       editHref={editHref}
       canEdit={canEdit}
-      // Same viewer-access bit the comments prompt reads (getProposal mirrors
-      // the decision profile's SUBMIT_PROPOSALS grant onto proposal.access),
-      // so the Join button, the modal mount, and the prompt can't diverge —
-      // on any route that renders a proposal, including the legacy one.
-      canJoin={currentProposal.access?.submitProposals === true}
+      // The access the comments prompt reads (getProposal mirrors the
+      // decision's grants onto it), so Join and the prompt can't diverge.
+      canJoin={canJoinDecision(currentProposal.access)}
       commentsEnabled={commentsEnabled}
       moderationProposal={affordances.moderation ? currentProposal : undefined}
       notices={

@@ -9,6 +9,7 @@ export interface ProposalFilterItem {
 }
 
 const TAB_BAR_FILTERS: readonly ProposalFilter[] = [
+  ProposalFilter.MY_CATEGORY,
   ProposalFilter.ALL,
   ProposalFilter.MY_PROPOSALS,
   ProposalFilter.MY_BALLOT,
@@ -49,6 +50,7 @@ export const resolveFilters = ({
   filterParam,
   initialFilter,
   hasVoted,
+  hasEnrolledTerm,
   statusParam,
   availableStatuses,
 }: {
@@ -58,6 +60,7 @@ export const resolveFilters = ({
   filterParam: ProposalFilter | null;
   initialFilter: ProposalFilter | undefined;
   hasVoted: boolean;
+  hasEnrolledTerm: boolean;
   statusParam: ProposalStatusFilter | null;
   /** Statuses the reader can pick; Liked needs a profile. */
   availableStatuses: readonly ProposalStatusFilter[];
@@ -66,9 +69,12 @@ export const resolveFilters = ({
     ? everyFilter.filter((filter) => TAB_BAR_FILTERS.includes(filter.id))
     : everyFilter;
 
+  // A cast ballot outranks the term: every pick on it already lies in the term.
   const defaultFilter = hasVoted
     ? ProposalFilter.MY_BALLOT
-    : ProposalFilter.ALL;
+    : hasEnrolledTerm
+      ? ProposalFilter.MY_CATEGORY
+      : ProposalFilter.ALL;
   const requested =
     pinnedFilter ?? filterParam ?? initialFilter ?? defaultFilter;
 
@@ -113,6 +119,7 @@ interface QueryParamsInput {
   instanceId: string;
   phase: 'results' | undefined;
   currentProfileId: string | undefined;
+  enrolledTermId?: string;
   categories: string[];
   search: string;
   sortOrder: string;
@@ -124,6 +131,7 @@ export const buildQueryParams = ({
   instanceId,
   phase,
   currentProfileId,
+  enrolledTermId,
   categories,
   search,
   sortOrder,
@@ -137,7 +145,11 @@ export const buildQueryParams = ({
     phase,
   };
 
-  if (categories.length > 0) {
+  // Replaces any `?category=` pick: the category sheet is hidden on this tab,
+  // so a stale pick could not be undone.
+  if (filter === ProposalFilter.MY_CATEGORY && enrolledTermId) {
+    params.categoryIds = [enrolledTermId];
+  } else if (categories.length > 0) {
     params.categoryIds = categories;
   }
 

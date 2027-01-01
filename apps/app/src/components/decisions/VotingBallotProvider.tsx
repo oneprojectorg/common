@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/utils/UserProvider';
+import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
@@ -18,6 +19,7 @@ import { type ReactNode, createContext, useContext, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { BallotBottomBar } from './BallotBottomBar';
 import { BallotBudgetMeter } from './BallotBudgetMeter';
 import { BallotPopover } from './BallotPopover';
 import { VoteSubmissionModal } from './VoteSubmissionModal';
@@ -33,19 +35,28 @@ import {
   CustomFormModal,
   type CustomFormValues,
 } from './proposalEditor/CustomFormModal';
+import { VoterEnrolmentGate } from './voterEnrolment/VoterEnrolmentGate';
+import {
+  type VoterEnrolmentState,
+  getEnrolledTerm,
+  isOutsideEnrolledTerm,
+} from './voterEnrolment/enrolledTerm';
 
 interface VotingBallot {
   canManageProposals: boolean;
-  /** The voter has voted or may not vote: the cards show the ballot as cast. */
+  /** The voter has voted or may not vote (yet): the cards show the ballot as cast. */
   isReadOnly: boolean;
+  hasBottomBar: boolean;
   ranked: boolean;
   /** A submitted ballot keeps its ranks after the ranked phase closes. */
   isBallotRanked: boolean;
   votedProposalIds: string[];
   selectedIds: string[];
-  /** Shown on hover over an unaffordable card, and when one is pressed. */
-  overBudgetHint?: string;
-  isOverBudget: (proposal: Proposal) => boolean;
+  /**
+   * Why a proposal cannot be picked: outside the voter's category, or over
+   * budget. Shown on hover over its card, and when it is pressed.
+   */
+  getUnselectableHint: (proposal: Proposal) => string | undefined;
   toggleProposal: (proposal: Proposal) => void;
 }
 
@@ -55,6 +66,8 @@ interface VotingBallotProviderProps {
   votedProposalIds?: string[];
   /** A floating control that must stay clear of the submit bar, such as the mobile view switch. */
   aboveBar?: ReactNode;
+  /** Absent when the phase asks no one to enrol. */
+  voterEnrolment?: VoterEnrolmentState;
   children: ReactNode;
 }
 
@@ -70,6 +83,7 @@ export const VotingBallotProvider = ({
   permissions,
   votedProposalIds = [],
   aboveBar,
+  voterEnrolment,
   children,
 }: VotingBallotProviderProps) => {
   const canVote = permissions?.vote ?? false;
@@ -113,7 +127,13 @@ export const VotingBallotProvider = ({
 
   // Determine voting state
   const hasVoted = voteStatus?.hasVoted || false;
-  const isReadOnly = hasVoted || !canVote;
+  const enrolmentGate =
+    canVote && !hasVoted && voterEnrolment?.rule ? voterEnrolment : null;
+  const needsEnrolment =
+    enrolmentGate !== null && enrolmentGate.enrolment?.step !== 'enrolled';
+  // `submitVote` refuses a pick outside the voter's term, so the ballot does too.
+  const enrolledTerm = enrolmentGate ? getEnrolledTerm(enrolmentGate) : null;
+  const isReadOnly = hasVoted || !canVote || needsEnrolment;
   const votingConfiguration = voteStatus?.votingConfiguration;
   const maxVotesPerMember = votingConfiguration?.maxVotesPerMember;
   const ranked = votingConfiguration?.ranked ?? false;
@@ -138,14 +158,29 @@ export const VotingBallotProvider = ({
     !selectedIds.includes(proposal.id) &&
     !canAffordProposal({ proposal, remaining, budget });
 
+  const outsideCategoryHint = enrolledTerm
+    ? t('decisions.proposals.outsideCategoryHint', {
+        term: isolateBidi(enrolledTerm.label),
+      })
+    : undefined;
+
+  // Category first: it never changes with the picks.
+  const getUnselectableHint = (proposal: Proposal) => {
+    if (isOutsideEnrolledTerm({ proposal, term: enrolledTerm })) {
+      return outsideCategoryHint;
+    }
+    return isOverBudget(proposal) ? overBudgetHint : undefined;
+  };
+
   const toggleProposal = (proposal: Proposal) => {
     // The ballot limits are unknown until the voting status loads.
     if (!votingConfiguration) {
       return;
     }
 
-    if (overBudgetHint && isOverBudget(proposal)) {
-      toast.info(overBudgetHint);
+    const unselectableHint = getUnselectableHint(proposal);
+    if (unselectableHint) {
+      toast.info(unselectableHint);
       return;
     }
 
@@ -235,24 +270,21 @@ export const VotingBallotProvider = ({
       value={{
         canManageProposals,
         isReadOnly,
+        hasBottomBar: !isReadOnly || needsEnrolment,
         ranked,
         isBallotRanked,
         votedProposalIds,
         selectedIds,
-        overBudgetHint,
-        isOverBudget,
+        getUnselectableHint,
         toggleProposal,
       }}
     >
       {children}
 
-      {isReadOnly ? (
+      {needsEnrolment ? null : isReadOnly ? (
         aboveBar
       ) : (
-        // The bar's height changes when it wraps, so the control above rides
-        // on it instead of keeping its own offset from the screen edge.
-        <div className="fixed inset-x-0 bottom-0 z-50 [&>[data-slot=mobile-view-switch]]:static [&>[data-slot=mobile-view-switch]]:pb-4">
-          {aboveBar}
+        <BallotBottomBar aboveBar={aboveBar}>
           <FooterBar
             position="static"
             // On mobile the bar wraps: count and submit share a row, the budget
@@ -315,7 +347,15 @@ export const VotingBallotProvider = ({
               </Dialog>
             </FooterBarEnd>
           </FooterBar>
-        </div>
+        </BallotBottomBar>
+      )}
+
+      {enrolmentGate && (
+        <VoterEnrolmentGate
+          instanceId={instanceId}
+          needsEnrolment={needsEnrolment}
+          aboveBar={aboveBar}
+        />
       )}
 
       {!isReadOnly && (
@@ -356,9 +396,9 @@ export const useVotingBallot = (): VotingBallot => {
   return ballot;
 };
 
-/** Room under the last card for the fixed submit bar, taller once it wraps. */
+/** Room under the last card for the fixed bottom bar, taller once it wraps. */
 export const VotingBallotBarSpacer = () => {
-  const { isReadOnly } = useVotingBallot();
+  const { hasBottomBar } = useVotingBallot();
 
-  return isReadOnly ? null : <div aria-hidden className="h-16 md:h-8" />;
+  return hasBottomBar ? <div aria-hidden className="h-16 md:h-8" /> : null;
 };

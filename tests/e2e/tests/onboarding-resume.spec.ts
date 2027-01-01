@@ -218,6 +218,15 @@ test.describe('Onboarding resume', () => {
     await expect(page).toHaveURL(/\/en\/decisions/, { timeout: 15000 });
     await expect(page).not.toHaveURL(/\/en\/start/);
     await expect(page).not.toHaveURL(/\/login/);
+
+    // A Google sign-in from a claim dialog lands here even for an existing account.
+    await page.goto(
+      '/en/start?promote=1&details=0&redirect=%2Fen%2Fdecisions',
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
+    await expect(page).toHaveURL(/\/en\/decisions$/, { timeout: 15000 });
   });
 
   test('a completed non-member is not resumed, and the network boundary still holds', async ({

@@ -33,13 +33,15 @@ export const ProposalsViewSwitch = ({
 export const ProposalsListHeader = ({
   count,
   total,
+  term,
 }: {
   count: number;
   total: number;
+  term?: string;
 }) => (
   // The count is the only feedback a screen reader gets that a filter landed.
   <span role="status" aria-live="polite">
-    <ProposalCount count={count} total={total} />
+    <ProposalCount count={count} total={total} term={term} />
   </span>
 );
 

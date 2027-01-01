@@ -1,4 +1,7 @@
+import { configureFastCheck } from '@op/vitest-config/fast-check';
 import { afterAll, vi } from 'vitest';
+
+configureFastCheck();
 
 /**
  * Browser APIs that jsdom lacks and that app dependencies call on their own

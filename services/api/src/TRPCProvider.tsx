@@ -93,7 +93,8 @@ export function TRPCProvider({
                 if (queryIsReadyForPersistance) {
                   const { queryKey } = query;
                   const excludeFromPersisting =
-                    queryKey.includes('ogImageThumbnail');
+                    queryKey.includes('ogImageThumbnail') ||
+                    query.meta?.persist === false;
 
                   return !excludeFromPersisting;
                 }

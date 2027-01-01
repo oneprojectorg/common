@@ -102,6 +102,7 @@
     "@types/react": "19.2.14",
     "@types/testing-library__user-event": "^4.2.0",
     "@vitest/coverage-istanbul": "catalog:",
+    "fast-check": "catalog:",
     "jsdom": "27.1.0",
     "postcss": "^8.5.3",
     "tailwindcss": "4.1.18",

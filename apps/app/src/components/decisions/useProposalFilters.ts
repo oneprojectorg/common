@@ -2,7 +2,8 @@
 
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
-import { ProposalFilter } from '@op/api/encoders';
+import { type InstancePhaseData, ProposalFilter } from '@op/api/encoders';
+import { getVoterEnrolment, isVotingPhase } from '@op/common/client';
 import {
   parseAsArrayOf,
   parseAsString,
@@ -24,6 +25,7 @@ import {
   useProposalStatusItems,
 } from './useProposalFilterItems';
 import { useSearchParam } from './useSearchParam';
+import { getEnrolledTerm } from './voterEnrolment/enrolledTerm';
 
 const PROPOSAL_FILTER_VALUES = Object.values(ProposalFilter);
 const NO_CATEGORIES: string[] = [];
@@ -35,6 +37,7 @@ interface ProposalFilterOptions {
   initialFilter?: ProposalFilter;
   showFilterTabs?: boolean;
   pinnedFilter?: ProposalFilter;
+  currentPhase?: InstancePhaseData;
 }
 
 // Complexity here is the hook calls; the branching lives in
@@ -46,15 +49,33 @@ export const useProposalFilters = ({
   initialFilter,
   showFilterTabs,
   pinnedFilter,
+  currentPhase,
 }: ProposalFilterOptions) => {
   const { user } = useUser();
   const currentProfileId = user?.currentProfile?.id;
 
-  const [[voteStatus, { items: categories }]] = trpc.useSuspenseQueries((t) => [
-    t.decision.getVotingStatus({ processInstanceId: instanceId }),
-    t.decision.getCategories({ processInstanceId: instanceId }),
-  ]);
+  const isBallot =
+    phase !== 'results' && !!currentPhase && isVotingPhase(currentPhase);
+  const hasEnrolmentRule =
+    isBallot && getVoterEnrolment(currentPhase) !== undefined;
+
+  // One batch, so no query suspends and fetches after the rest land. The
+  // ballot takes the enrolment from here as a prop.
+  const [[voteStatus, { items: categories }, voterEnrolment]] =
+    trpc.useSuspenseQueries((t) =>
+      hasEnrolmentRule
+        ? [
+            t.decision.getVotingStatus({ processInstanceId: instanceId }),
+            t.decision.getCategories({ processInstanceId: instanceId }),
+            t.decision.getVoterEnrolment({ processInstanceId: instanceId }),
+          ]
+        : [
+            t.decision.getVotingStatus({ processInstanceId: instanceId }),
+            t.decision.getCategories({ processInstanceId: instanceId }),
+          ],
+    );
   const hasVoted = voteStatus?.hasVoted ?? false;
+  const enrolledTerm = voterEnrolment ? getEnrolledTerm(voterEnrolment) : null;
 
   const [categoryParam, setSelectedCategories] = useQueryState(
     'category',
@@ -91,12 +112,17 @@ export const useProposalFilters = ({
   const statusItems = useProposalStatusItems({ currentProfileId });
 
   const { availableFilters, proposalFilter, proposalStatus } = resolveFilters({
-    everyFilter: useProposalFilterItems({ hasVoted, currentProfileId }),
+    everyFilter: useProposalFilterItems({
+      hasVoted,
+      currentProfileId,
+      enrolledTerm,
+    }),
     tabsOwnAudience,
     pinnedFilter,
     filterParam,
     initialFilter,
     hasVoted,
+    hasEnrolledTerm: enrolledTerm !== null,
     statusParam,
     availableStatuses: statusItems.map((item) => item.id),
   });
@@ -122,6 +148,7 @@ export const useProposalFilters = ({
         instanceId,
         phase,
         currentProfileId,
+        enrolledTermId: enrolledTerm?.id,
         categories: appliedCategoryKey
           ? appliedCategoryKey.split(CATEGORY_KEY_SEPARATOR)
           : NO_CATEGORIES,
@@ -134,6 +161,7 @@ export const useProposalFilters = ({
       instanceId,
       phase,
       currentProfileId,
+      enrolledTerm?.id,
       appliedCategoryKey,
       appliedSearch,
       appliedSortOrder,
@@ -168,8 +196,10 @@ export const useProposalFilters = ({
   const isLeadingFilterActive =
     proposalStatus !== 'all' ||
     (!tabsOwnAudience && proposalFilter !== ProposalFilter.ALL);
+  const isCategoryPickHidden = proposalFilter === ProposalFilter.MY_CATEGORY;
   const activeFilterCount =
-    Number(isLeadingFilterActive) + selectedCategories.length;
+    Number(isLeadingFilterActive) +
+    (isCategoryPickHidden ? 0 : selectedCategories.length);
 
   const clearSheetFilters = useCallback(() => {
     setSelectedCategories(null);
@@ -184,9 +214,18 @@ export const useProposalFilters = ({
     setProposalFilter,
   ]);
 
+  // The applied filter, not the live tab, so the term shows only once its
+  // results do.
+  const appliedTerm =
+    appliedFilter === ProposalFilter.MY_CATEGORY ? enrolledTerm : null;
+
   return {
     queryParams,
+    isBallot,
+    voterEnrolment,
     voteStatus,
+    appliedTerm,
+    isCategoryPickHidden,
     availableFilters,
     statusItems,
     tabsOwnAudience,

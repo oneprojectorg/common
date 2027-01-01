@@ -2,6 +2,10 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { usePhoneLoginFlow } from '@/hooks/usePhoneLoginFlow';
+import {
+  OAUTH_ACCOUNT_EXISTS_ERROR,
+  OAUTH_LINK_FAILED_ERROR,
+} from '@/utils/oauthLinkErrors';
 import { trpc } from '@op/api/client';
 import { getSafeRedirectPath } from '@op/common/client';
 import { APP_NAME, OPURLConfig } from '@op/core';
@@ -12,7 +16,7 @@ import { SocialLinks } from '@op/sense/SocialLinks';
 import { createSBBrowserClient } from '@op/supabase/client';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
-import { LuCircleAlert } from 'react-icons/lu';
+import { LuCircleAlert, LuInfo } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -52,7 +56,17 @@ export const LoginPanel = () => {
 
   const { mounted } = useMount();
   const searchParams = useSearchParams();
-  const error = searchParams.get('error');
+  const errorParam = searchParams.get('error');
+  // A notice, not an error: the visitor still needs the sign-in controls.
+  const googleAccountExists = errorParam === OAUTH_ACCOUNT_EXISTS_ERROR;
+  const error = (() => {
+    if (googleAccountExists) {
+      return null;
+    }
+    return errorParam === OAUTH_LINK_FAILED_ERROR
+      ? t('auth.signInError')
+      : errorParam;
+  })();
   const isSignup = searchParams.get('signup');
   const redirectParam = getSafeRedirectPath(searchParams.get('redirect'));
 
@@ -330,6 +344,13 @@ export const LoginPanel = () => {
             <Alert variant="destructive">
               <LuCircleAlert />
               <AlertTitle>{sendError}</AlertTitle>
+            </Alert>
+          ) : null}
+
+          {!isCodeStep && googleAccountExists ? (
+            <Alert>
+              <LuInfo />
+              <AlertTitle>{t('auth.googleAccountExistsError')}</AlertTitle>
             </Alert>
           ) : null}
 

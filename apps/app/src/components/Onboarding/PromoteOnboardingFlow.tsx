@@ -29,6 +29,10 @@ import {
 } from './ToSAcceptanceScreen';
 import { useOnboardingFormStore } from './useOnboardingFormStore';
 
+// Module-level: MultiStepForm re-validates every step when `schemas` changes.
+const FULL_SCHEMAS = [PersonalDetailsFormValidator, ToSStepValidator];
+const POLICY_SCHEMAS = [ToSStepValidator];
+
 const ProgressInPortal = (props: ProgressComponentProps) => (
   <Portal id="top-slot">
     <StepperProgressIndicator {...props} />
@@ -39,7 +43,7 @@ const ProgressInPortal = (props: ProgressComponentProps) => (
  * Onboarding for an anonymous visitor who just upgraded (see LinkAccountPanel /
  * PromoteAccountModal), reached at `/start?promote=1`. Skips org joining:
  * personal details, accept ToS, then hard-navigate back to the decision with a
- * fresh cache.
+ * fresh cache. `details=0` skips the personal details.
  */
 export const PromoteOnboardingFlow = ({
   hasHydrated,
@@ -56,6 +60,7 @@ export const PromoteOnboardingFlow = ({
 
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get('redirect');
+  const askPersonalDetails = searchParams.get('details') !== '0';
   // No fallback is safe for a non-member; the `redirect` back to their public
   // origin page is the only real return path.
   const promoteRedirect = isSafeRedirectPath(redirectParam)
@@ -63,8 +68,8 @@ export const PromoteOnboardingFlow = ({
     : '/';
 
   const getStepValues = useCallback(() => {
-    return [personalDetails, {}];
-  }, [personalDetails]);
+    return askPersonalDetails ? [personalDetails, {}] : [{}];
+  }, [askPersonalDetails, personalDetails]);
 
   const handleComplete = useCallback(async () => {
     if (!isOnline) {
@@ -123,6 +128,10 @@ export const PromoteOnboardingFlow = ({
     );
     return Step;
   }, [handleComplete, isSubmitting]);
+  const steps = useMemo(
+    () => (askPersonalDetails ? [PersonalDetailsForm, ToSStep] : [ToSStep]),
+    [askPersonalDetails, ToSStep],
+  );
 
   if (isSubmitting) {
     return <Spinner className="size-6" />;
@@ -130,8 +139,8 @@ export const PromoteOnboardingFlow = ({
 
   return (
     <MultiStepForm
-      steps={[PersonalDetailsForm, ToSStep]}
-      schemas={[PersonalDetailsFormValidator, ToSStepValidator]}
+      steps={steps}
+      schemas={askPersonalDetails ? FULL_SCHEMAS : POLICY_SCHEMAS}
       ProgressComponent={ProgressInPortal}
       getStepValues={getStepValues}
       hasHydrated={hasHydrated}

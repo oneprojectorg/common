@@ -1,3 +1,4 @@
+import { isolateBidi } from '@/utils/isolateBidi';
 import { Header3 } from '@op/sense/Header';
 
 import { useTranslations } from '@/lib/i18n';
@@ -8,11 +9,24 @@ import { useTranslations } from '@/lib/i18n';
 export const ProposalCount = ({
   count,
   total,
+  term,
 }: {
   count: number;
   total?: number;
+  /** The voter's enrolled term, which names the pool in place of "of N". */
+  term?: string;
 }) => {
   const t = useTranslations('decisions.proposals');
+
+  // A plain-string message, so the label is isolated with Unicode marks
+  // rather than `<bdi>`.
+  if (term) {
+    return (
+      <span aria-live="polite" className="text-sm text-muted-foreground">
+        {t('proposalCountInCategory', { count, term: isolateBidi(term) })}
+      </span>
+    );
+  }
 
   if (total == null) {
     return (
