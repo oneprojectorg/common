@@ -140,7 +140,9 @@ export async function forwardGeocode({
 
   const places = await cache({
     type: 'geonames',
-    params: [query, roundedLat, roundedLng],
+    // Encoded, as the cache key keeps only the text after a `/` and joins
+    // params with `:`.
+    params: [encodeURIComponent(query), roundedLat, roundedLng],
     fetch: () => searchPlaces({ query, bias }),
   });
 

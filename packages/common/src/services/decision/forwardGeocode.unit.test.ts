@@ -60,7 +60,7 @@ describe('forwardGeocode', () => {
     expect(mockCache).toHaveBeenCalledTimes(1);
     expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
       type: 'geonames',
-      params: ['90 W Broad St', undefined, undefined],
+      params: ['90%20W%20Broad%20St', undefined, undefined],
     });
   });
 
@@ -70,7 +70,7 @@ describe('forwardGeocode', () => {
     expect(point).toMatchObject([{ lat: 39.9612, lng: -82.9988 }]);
     expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
       type: 'geonames',
-      params: ['90 W Broad St', undefined, undefined],
+      params: ['90%20W%20Broad%20St', undefined, undefined],
     });
   });
 
@@ -86,5 +86,17 @@ describe('forwardGeocode', () => {
     expect(await getGeocoder()('Columbus City Hall')).toMatchObject([
       { placeId: 'place-1' },
     ]);
+  });
+
+  it('given a query holding a slash or a colon, then its key keeps the whole text', async () => {
+    await forwardGeocode({ query: 'x/90 W Broad St:39.96:-82.99' });
+
+    expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
+      params: [
+        'x%2F90%20W%20Broad%20St%3A39.96%3A-82.99',
+        undefined,
+        undefined,
+      ],
+    });
   });
 });
