@@ -162,6 +162,57 @@ describe('EnrolmentWhereStep', () => {
     });
   });
 
+  it('given an address lookup in flight, when the voter edits the field, then the category stays locked and Finish waits for the lookup', async () => {
+    rule.boundary = true;
+    let landLookup: () => void = () => undefined;
+    resolve.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          landLookup = () =>
+            done({
+              status: 'resolved',
+              boundary: { id: 'b1', name: 'North side' },
+            });
+        }),
+    );
+    const user = userEvent.setup();
+    renderStep();
+    await user.click(screen.getByRole('checkbox'));
+    const finish = screen.getByRole('button', { name: 'Finish registering' });
+    const category = screen.getByRole('combobox', {
+      name: 'Or choose it yourself',
+    });
+    const address = screen.getByRole('combobox', { name: 'Home address' });
+
+    await user.type(address, '90 W Broad');
+    await user.click(
+      await screen.findByRole('option', { name: /Columbus City Hall/ }),
+    );
+    await user.type(address, ' more');
+
+    expect(finish).toHaveProperty('disabled', true);
+    expect(category).toHaveProperty('disabled', true);
+
+    landLookup();
+    await waitFor(() => expect(finish).toHaveProperty('disabled', false));
+  });
+
+  it('given suggestions for a typed address, when the voter presses Escape, then the field empties and none stay pickable', async () => {
+    rule.boundary = true;
+    const user = userEvent.setup();
+    renderStep();
+    const address = screen.getByRole('combobox', { name: 'Home address' });
+    await user.type(address, '90 W Broad');
+    await screen.findByRole('option', { name: /Columbus City Hall/ });
+
+    await user.keyboard('{Escape}');
+    await user.click(address);
+
+    expect(address).toHaveProperty('value', '');
+    await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
   it('given suggestions that fail while the voter types, then the field shows no results and no error', async () => {
     rule.boundary = true;
     suggest.mockRejectedValueOnce(new Error('Maps API error'));

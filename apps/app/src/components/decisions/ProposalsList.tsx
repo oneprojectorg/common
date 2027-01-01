@@ -514,7 +514,12 @@ const ProposalsListContent = ({
     searchQuery: queryParams.search,
     onClearFilters: canClearFilters ? clearFilters : undefined,
     term: emptyTerm?.label,
-    onShowAll: () => changeFilterTab(ProposalFilter.ALL),
+    // The category pick is hidden on the term tab, so a stale one would
+    // narrow "all" unseen.
+    onShowAll: () => {
+      setSelectedCategories(null);
+      changeFilterTab(ProposalFilter.ALL);
+    },
   };
 
   // The filter bar's whole state in one object: the URL-backed values and

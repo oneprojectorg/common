@@ -131,6 +131,7 @@ export const EnrolmentWhereStep = ({
             isRequired={!rule.chooseCategory}
             canChooseInstead={rule.chooseCategory}
             resolve={resolve}
+            isPlacing={isPlacing}
           />
         ) : null}
 
@@ -141,6 +142,7 @@ export const EnrolmentWhereStep = ({
             isAlternative={rule.boundary}
             isRequired={needsCategory}
             choose={choose}
+            isPlacing={isPlacing}
           />
         ) : null}
 
@@ -185,11 +187,14 @@ const AddressField = ({
   isRequired,
   canChooseInstead,
   resolve,
+  isPlacing,
 }: {
   instanceId: string;
   isRequired: boolean;
   canChooseInstead: boolean;
   resolve: ResolveMutation;
+  /** An address or category write is in flight; a second would race it. */
+  isPlacing: boolean;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const utils = trpc.useUtils();
@@ -248,9 +253,15 @@ const AddressField = ({
         hasQuery={search.hasQuery}
         onQueryChange={(next) => {
           search.setQuery(next);
-          resolve.reset();
+          // Reset drops the pending flag, not the write, so it waits.
+          if (!resolve.isPending) {
+            resolve.reset();
+          }
         }}
         onSelect={(item) => {
+          if (isPlacing) {
+            return;
+          }
           resolve.mutate({
             processInstanceId: instanceId,
             address: item.address,
@@ -289,12 +300,14 @@ const CategoryField = ({
   isAlternative,
   isRequired,
   choose,
+  isPlacing,
 }: {
   instanceId: string;
   selectedId: string | null;
   isAlternative: boolean;
   isRequired: boolean;
   choose: ChooseMutation;
+  isPlacing: boolean;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const triggerId = useId();
@@ -320,7 +333,7 @@ const CategoryField = ({
       <Select
         items={items}
         value={value}
-        disabled={choose.isPending}
+        disabled={isPlacing}
         onValueChange={(next) => {
           if (next) {
             choose.mutate({
