@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "Waddada, magaalada iyo koodhka boostada",
       "addressHint": "Cinwaankaaga waxaa loo isticmaalaa oo keliya in lagu go'aamiyo warqadda codkaaga, waligiisna lama kaydiyo.",
       "findingProgress": "Cinwaankaaga ayaa la raadinayaa…",
+      "addressPickAgain": "Ka dooro cinwaankaaga liiska si aad u sii wadato.",
       "addressResolved": "Waxaa lagu tusi doonaa soo jeedinta <bdi>{name}</bdi>",
       "addressAccepted": "Cinwaankaaga waa la helay.",
       "addressNotFound": "Cinwaankaas lama helin. Hubi oo isku day mar kale.",

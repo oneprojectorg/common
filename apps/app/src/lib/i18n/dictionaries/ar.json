@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "الشارع والمدينة والرمز البريدي",
       "addressHint": "يُستخدم عنوانك فقط لتحديد ورقة اقتراعك ولا يُحفظ أبدًا.",
       "findingProgress": "جارٍ البحث عن عنوانك…",
+      "addressPickAgain": "اختر عنوانك من القائمة للمتابعة.",
       "addressResolved": "ستظهر لك المقترحات في <bdi>{name}</bdi>",
       "addressAccepted": "وجدنا عنوانك.",
       "addressNotFound": "لم نعثر على هذا العنوان. تحقق منه وحاول مرة أخرى.",

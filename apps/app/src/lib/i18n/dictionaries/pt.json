@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "Rua, cidade e CEP",
       "addressHint": "Seu endereço é usado apenas para definir sua cédula e nunca é armazenado.",
       "findingProgress": "Buscando seu endereço…",
+      "addressPickAgain": "Escolha seu endereço na lista para continuar.",
       "addressResolved": "Você verá as propostas de <bdi>{name}</bdi>",
       "addressAccepted": "Encontramos seu endereço.",
       "addressNotFound": "Não encontramos esse endereço. Confira e tente novamente.",

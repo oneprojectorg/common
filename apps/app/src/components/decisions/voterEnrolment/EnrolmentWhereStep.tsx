@@ -67,6 +67,8 @@ export const EnrolmentWhereStep = ({
       processInstanceId: instanceId,
     });
   const [isAttested, setIsAttested] = useState(false);
+  // The field no longer shows the address the row was placed with.
+  const [isAddressEdited, setIsAddressEdited] = useState(false);
 
   // Returned from onSuccess, so each write stays pending until the
   // enrolment is read back.
@@ -79,7 +81,10 @@ export const EnrolmentWhereStep = ({
       result.status === 'resolved' ? refreshEnrolment() : undefined,
   });
   const choose = trpc.decision.chooseVoterCategory.useMutation({
-    onSuccess: refreshEnrolment,
+    onSuccess: () => {
+      setIsAddressEdited(false);
+      return refreshEnrolment();
+    },
   });
 
   // Not invalidated: an enrolled status would unmount this dialog before the
@@ -102,7 +107,11 @@ export const EnrolmentWhereStep = ({
   // in flight, or the voter's choice is lost.
   const isPlacing = resolve.isPending || choose.isPending;
   const canFinish =
-    !needsCategory && isAttested && !isPlacing && !affirm.isPending;
+    !needsCategory &&
+    !isAddressEdited &&
+    isAttested &&
+    !isPlacing &&
+    !affirm.isPending;
 
   let description = t('whereAttestDescription');
   if (rule.boundary) {
@@ -132,6 +141,8 @@ export const EnrolmentWhereStep = ({
             canChooseInstead={rule.chooseCategory}
             resolve={resolve}
             isPlacing={isPlacing}
+            isEdited={isAddressEdited}
+            onEditedChange={setIsAddressEdited}
           />
         ) : null}
 
@@ -188,6 +199,8 @@ const AddressField = ({
   canChooseInstead,
   resolve,
   isPlacing,
+  isEdited,
+  onEditedChange,
 }: {
   instanceId: string;
   isRequired: boolean;
@@ -195,6 +208,8 @@ const AddressField = ({
   resolve: ResolveMutation;
   /** An address or category write is in flight; a second would race it. */
   isPlacing: boolean;
+  isEdited: boolean;
+  onEditedChange: (isEdited: boolean) => void;
 }) => {
   const t = useTranslations('decisions.voterEnrolment');
   const utils = trpc.useUtils();
@@ -225,6 +240,8 @@ const AddressField = ({
   let outcome: ReactNode = null;
   if (resolve.isPending) {
     outcome = <FieldDescription>{t('findingProgress')}</FieldDescription>;
+  } else if (isEdited) {
+    outcome = <FieldDescription>{t('addressPickAgain')}</FieldDescription>;
   } else if (result?.status === 'resolved') {
     outcome = (
       <FieldDescription className="flex items-center gap-1.5 text-success">
@@ -253,6 +270,9 @@ const AddressField = ({
         hasQuery={search.hasQuery}
         onQueryChange={(next) => {
           search.setQuery(next);
+          if (resolve.isPending || result?.status === 'resolved') {
+            onEditedChange(true);
+          }
           // Reset drops the pending flag, not the write, so it waits.
           if (!resolve.isPending) {
             resolve.reset();
@@ -262,6 +282,7 @@ const AddressField = ({
           if (isPlacing) {
             return;
           }
+          onEditedChange(false);
           resolve.mutate({
             processInstanceId: instanceId,
             address: item.address,

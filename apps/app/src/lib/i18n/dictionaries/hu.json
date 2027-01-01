@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "Utca, település és irányítószám",
       "addressHint": "A címedet csak a szavazólapod hozzárendeléséhez használjuk, és soha nem tároljuk.",
       "findingProgress": "A címed keresése…",
+      "addressPickAgain": "A folytatáshoz válaszd ki a címed a listából.",
       "addressResolved": "A(z) <bdi>{name}</bdi> javaslatait fogod látni",
       "addressAccepted": "Megtaláltuk a címedet.",
       "addressNotFound": "Nem találjuk ezt a címet. Ellenőrizd, és próbáld újra.",

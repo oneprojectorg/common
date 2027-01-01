@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "Street, city and postal code",
       "addressHint": "Your address is only used to place your ballot and is never stored.",
       "findingProgress": "Looking up your address…",
+      "addressPickAgain": "Pick your address from the list to continue.",
       "addressResolved": "You'll be shown proposals in <bdi>{name}</bdi>",
       "addressAccepted": "We found your address.",
       "addressNotFound": "We couldn't find that address. Check it and try again.",

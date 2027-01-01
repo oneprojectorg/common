@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "Rue, ville et code postal",
       "addressHint": "Votre adresse sert uniquement à attribuer votre bulletin et n'est jamais conservée.",
       "findingProgress": "Recherche de votre adresse…",
+      "addressPickAgain": "Choisissez votre adresse dans la liste pour continuer.",
       "addressResolved": "Vous verrez les propositions de <bdi>{name}</bdi>",
       "addressAccepted": "Adresse trouvée.",
       "addressNotFound": "Adresse introuvable. Vérifiez-la et réessayez.",

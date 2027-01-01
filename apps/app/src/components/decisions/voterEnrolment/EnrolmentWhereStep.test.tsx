@@ -162,7 +162,7 @@ describe('EnrolmentWhereStep', () => {
     });
   });
 
-  it('given an address lookup in flight, when the voter edits the field, then the category stays locked and Finish waits for the lookup', async () => {
+  it('given an address lookup in flight, when the voter edits the field, then the category stays locked and Finish waits for a fresh pick', async () => {
     rule.boundary = true;
     let landLookup: () => void = () => undefined;
     resolve.mockImplementationOnce(
@@ -194,7 +194,16 @@ describe('EnrolmentWhereStep', () => {
     expect(category).toHaveProperty('disabled', true);
 
     landLookup();
+    expect(
+      await screen.findByText(en.decisions.voterEnrolment.addressPickAgain),
+    ).toBeTruthy();
+    expect(finish).toHaveProperty('disabled', true);
+
+    await user.click(
+      await screen.findByRole('option', { name: /Columbus City Hall/ }),
+    );
     await waitFor(() => expect(finish).toHaveProperty('disabled', false));
+    expect(resolve).toHaveBeenCalledTimes(2);
   });
 
   it('given suggestions for a typed address, when the voter presses Escape, then the field empties and none stay pickable', async () => {

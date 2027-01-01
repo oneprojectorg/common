@@ -2643,6 +2643,7 @@
       "addressPlaceholder": "Calle, ciudad y código postal",
       "addressHint": "Tu dirección solo se usa para asignar tu papeleta y nunca se guarda.",
       "findingProgress": "Buscando tu dirección…",
+      "addressPickAgain": "Elige tu dirección de la lista para continuar.",
       "addressResolved": "Verás las propuestas de <bdi>{name}</bdi>",
       "addressAccepted": "Encontramos tu dirección.",
       "addressNotFound": "No encontramos esa dirección. Revísala e inténtalo de nuevo.",
