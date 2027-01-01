@@ -1190,6 +1190,345 @@ describe.concurrent('updateProposal checkpointVersion', () => {
   });
 });
 
+/** The rule and its rationale live in `canEditProposalContent` (proposalAuth.ts). */
+describe.concurrent('updateProposal data authorization', () => {
+  it('lets the author edit their own proposal data', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const author = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [instance.profileId],
+    });
+
+    const [proposal, authorCaller] = await Promise.all([
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title: 'Author Proposal' },
+      }),
+      createAuthenticatedCaller(author.email),
+    ]);
+
+    const result = await authorCaller.decision.updateProposal({
+      proposalId: proposal.id,
+      data: {
+        proposalData: {
+          ...parseProposalData(proposal.proposalData),
+          title: 'Edited by author',
+        },
+      },
+    });
+
+    expect(result.proposalData).toMatchObject({ title: 'Edited by author' });
+  });
+
+  it('lets an invited collaborator edit the proposal data', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, collaborator] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+    ]);
+
+    const [proposal, collaboratorCaller] = await Promise.all([
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title: 'Shared Proposal' },
+      }),
+      createAuthenticatedCaller(collaborator.email),
+    ]);
+
+    // Mirrors an accepted share invite: the Member role on the proposal's own
+    // profile (profile READ only) plus membership of the parent process.
+    await testData.grantProfileAccess(
+      proposal.profileId,
+      collaborator.authUserId,
+      collaborator.email,
+      false,
+    );
+
+    const result = await collaboratorCaller.decision.updateProposal({
+      proposalId: proposal.id,
+      data: {
+        title: 'Edited by collaborator',
+        proposalData: {
+          ...parseProposalData(proposal.proposalData),
+          title: 'Edited by collaborator',
+        },
+      },
+    });
+
+    expect(result.proposalData).toMatchObject({
+      title: 'Edited by collaborator',
+    });
+    // The same gate guards the `profiles.name` write.
+    expect(result.profile.name).toBe('Edited by collaborator');
+  });
+
+  it('rejects a mixed payload that smuggles content past the admin status branch', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, adminCaller] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instance.instance.id,
+      proposalData: { title: 'Member Proposal' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    await expect(
+      adminCaller.decision.updateProposal({
+        proposalId: proposal.id,
+        data: {
+          status: ProposalStatus.APPROVED,
+          proposalData: {
+            ...parseProposalData(proposal.proposalData),
+            title: 'Smuggled edit',
+          },
+        },
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 403 },
+    });
+
+    const row = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { proposalData: true, status: true },
+    });
+    expect(parseProposalData(row?.proposalData).title).toBe('Member Proposal');
+    expect(row?.status).toBe(ProposalStatus.SUBMITTED);
+  });
+
+  it('lets a decision admin change status and visibility on a proposal they did not author', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, adminCaller] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instance.instance.id,
+      proposalData: { title: 'Member Proposal' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    const result = await adminCaller.decision.updateProposal({
+      proposalId: proposal.id,
+      data: { status: ProposalStatus.APPROVED, visibility: Visibility.HIDDEN },
+    });
+
+    expect(result.status).toBe(ProposalStatus.APPROVED);
+    expect(result.visibility).toBe(Visibility.HIDDEN);
+  });
+
+  it('reports isEditable false to a decision admin with no standing on the proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, adminCaller] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    // With the phase open for editing, only the content gate decides.
+    const [proposal] = await Promise.all([
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title: 'Member Proposal' },
+        status: ProposalStatus.SUBMITTED,
+      }),
+      setProposalEditingRule(instance.instance.id, true),
+    ]);
+
+    const detail = await adminCaller.decision.getProposal({
+      profileId: proposal.profileId,
+    });
+
+    expect(detail.isEditable).toBe(false);
+  });
+
+  it('rejects a decision admin editing proposal data they have no standing on', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, adminCaller] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instance.instance.id,
+      proposalData: { title: 'Admin Reviewed Proposal' },
+    });
+
+    await expect(
+      adminCaller.decision.updateProposal({
+        proposalId: proposal.id,
+        data: {
+          proposalData: {
+            ...parseProposalData(proposal.proposalData),
+            title: 'Edited by admin',
+          },
+        },
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 403 },
+    });
+
+    const row = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { proposalData: true },
+    });
+    expect(parseProposalData(row?.proposalData).title).toBe(
+      'Admin Reviewed Proposal',
+    );
+  });
+
+  it('rejects another process member editing or renaming a draft they did not author', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    // A second member of the same process: no grant on the proposal profile,
+    // no admin rights on the decision.
+    const [author, otherMember] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+    ]);
+
+    // A draft skips template validation, so a missing gate surfaces here as a
+    // successful write rather than a 400 from validation.
+    const [draft, otherMemberCaller] = await Promise.all([
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title: 'Private Draft' },
+      }),
+      createAuthenticatedCaller(otherMember.email),
+    ]);
+
+    await expect(
+      otherMemberCaller.decision.updateProposal({
+        proposalId: draft.id,
+        data: {
+          title: 'Hijacked Draft',
+          proposalData: {
+            ...parseProposalData(draft.proposalData),
+            title: 'Hijacked Draft',
+          },
+        },
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 403 },
+    });
+
+    const row = await db.query.proposals.findFirst({
+      where: { id: draft.id },
+      columns: { proposalData: true },
+    });
+    expect(parseProposalData(row?.proposalData).title).toBe('Private Draft');
+  });
+});
+
 describeDecisionAccessTierGating('updateProposal', {
   noJwtNonPublic: accessTierGatingCell(
     'rejects no-JWT caller on non-public instance',
