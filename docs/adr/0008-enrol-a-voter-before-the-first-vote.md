@@ -31,7 +31,9 @@ profile_id)`.
 The row holds `taxonomy_term_id`, the district category the address
 resolved to, and not the address. The boundary is the lookup step, not
 the stored fact: the address falls inside a boundary, and the boundary
-carries its term (`decision_boundaries.taxonomy_term_id`). A decision
+carries its term (`decision_boundaries.taxonomy_term_id`). Only a
+street-level match places a voter: a city, ZIP or street alone can span
+boundaries, so it reads as not found. A decision
 with no boundaries enrols the voter with a null term, and a
 non-geographic grouping is a term like any other (`taxonomy_terms`
 carries a `facet` for that).

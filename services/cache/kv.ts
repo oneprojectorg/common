@@ -81,7 +81,8 @@ export const isRedisAvailable = (): boolean => redis?.isReady === true;
 
 const TypeMap = {
   search: 'search',
-  geonames: 'geonames',
+  // Renamed when the stored place gained `types`, so no entry lacks them.
+  geonames: 'geonames2',
   reverseGeocode: 'reverseGeocode',
   organization: 'org',
   allowList: 'allowList',
