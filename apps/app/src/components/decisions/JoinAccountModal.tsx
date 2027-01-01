@@ -61,7 +61,11 @@ import { isValidEmail } from './emailUtils';
  * won't open for one.
  */
 
-export const JoinAccountModal = () => {
+export const JoinAccountModal = ({
+  processInstanceId,
+}: {
+  processInstanceId: string;
+}) => {
   const { user } = useUser();
   const [join, setJoin] = useQueryState('join');
 
@@ -74,7 +78,10 @@ export const JoinAccountModal = () => {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => (open ? null : close())}>
       <DialogContent className="sm:max-w-128">
-        <JoinAccountModalContent close={close} />
+        <JoinAccountModalContent
+          close={close}
+          processInstanceId={processInstanceId}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -146,7 +153,13 @@ export const JoinOrUserMenu = ({
   return <HeaderUserMenu className={userMenuClassName} />;
 };
 
-const JoinAccountModalContent = ({ close }: { close: () => void }) => {
+const JoinAccountModalContent = ({
+  close,
+  processInstanceId,
+}: {
+  close: () => void;
+  processInstanceId: string;
+}) => {
   const t = useTranslations();
   const supabase = createSBBrowserClient();
   const {
@@ -184,7 +197,7 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
   // Return to this decision page after onboarding. Query params are dropped
   // deliberately — `join=1` must not re-open the modal on the way back.
   const goAfterClaim = () => {
-    goToOnboarding(pathname);
+    goToOnboarding(pathname, { processInstanceId });
   };
 
   // Google is a redirect flow, not an in-page OTP exchange, so it can't call
@@ -200,7 +213,10 @@ const JoinAccountModalContent = ({ close }: { close: () => void }) => {
   // equivalent (linkIdentity) before this is correct for public processes.
   const joinWithGoogle = async () => {
     const callbackUrl = new URL('/api/auth/callback', window.location.origin);
-    callbackUrl.searchParams.set('redirect', getOnboardingPath(pathname));
+    callbackUrl.searchParams.set(
+      'redirect',
+      getOnboardingPath(pathname, { processInstanceId }),
+    );
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: callbackUrl.toString() },

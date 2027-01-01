@@ -95,4 +95,43 @@ describe.concurrent('decision.setProcessVisibility', () => {
       ).toEqual([]);
     },
   );
+
+  it(
+    'follows the setting the admin saves in the process settings',
+    { timeout: 60_000 },
+    async ({ task, onTestFinished }) => {
+      const setup = await setupInviteePhase(task, onTestFinished, 'voting');
+      const processInstanceId = setup.phase.processInstanceId;
+      const memberEmail = await setup.createMemberEmail();
+      const memberCaller = await createAuthenticatedCaller(memberEmail);
+      const saveSetting = (allowAnonymousParticipation: boolean) =>
+        setup.adminCaller.decision.updateDecisionInstance({
+          instanceId: processInstanceId,
+          config: { allowAnonymousParticipation },
+        });
+
+      await expect(
+        memberCaller.decision.setProcessVisibility({
+          processInstanceId,
+          isAnonymous: true,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+      await saveSetting(true);
+      expect(
+        await memberCaller.decision.setProcessVisibility({
+          processInstanceId,
+          isAnonymous: true,
+        }),
+      ).toMatchObject({ isAnonymous: true });
+
+      await saveSetting(false);
+      await expect(
+        memberCaller.decision.setProcessVisibility({
+          processInstanceId,
+          isAnonymous: true,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    },
+  );
 });

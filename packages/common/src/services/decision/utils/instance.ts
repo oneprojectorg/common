@@ -66,3 +66,20 @@ export function getPhasesOf<Phase extends { phaseId: string }>(instance: {
   }
   return instance.instanceData?.phases ?? [];
 }
+
+export function allowsAnonymousParticipation(instanceData: unknown): boolean {
+  if (
+    typeof instanceData !== 'object' ||
+    instanceData === null ||
+    !('config' in instanceData)
+  ) {
+    return false;
+  }
+  const { config } = instanceData;
+  return (
+    typeof config === 'object' &&
+    config !== null &&
+    'allowAnonymousParticipation' in config &&
+    config.allowAnonymousParticipation === true
+  );
+}

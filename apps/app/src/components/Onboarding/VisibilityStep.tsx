@@ -85,23 +85,15 @@ export const VisibilityStep = ({ onNext }: StepProps): ReactNode => {
             className="rounded-xl p-4"
           />
           {mode === 'name' ? (
-            <Field className="ps-10">
-              <FieldLabel htmlFor={nameFieldId}>
-                {t('onboarding.fullNameLabel')}
-              </FieldLabel>
-              <Input
-                id={nameFieldId}
-                value={fullName}
-                placeholder={t('onboarding.fullNamePlaceholder')}
-                autoComplete="name"
-                aria-invalid={nameError ? true : undefined}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  setNameError(undefined);
-                }}
-              />
-              {nameError ? <FieldError>{nameError}</FieldError> : null}
-            </Field>
+            <NameField
+              id={nameFieldId}
+              value={fullName}
+              error={nameError}
+              onChange={(value) => {
+                setFullName(value);
+                setNameError(undefined);
+              }}
+            />
           ) : null}
           <OptionBox
             htmlFor={anonymousOptionId}
@@ -127,11 +119,12 @@ export const MAX_FULL_NAME_LENGTH = 200;
 export const validator = z
   .object({
     mode: z.enum(['name', 'anonymous']),
-    fullName: z.string().trim().max(MAX_FULL_NAME_LENGTH).optional(),
+    fullName: z.string().optional(),
   })
-  .refine((v) => v.mode === 'anonymous' || Boolean(v.fullName?.trim()), {
-    path: ['fullName'],
-  });
+  .refine(
+    (v) => v.mode === 'anonymous' || fullNameIssue(v.fullName ?? '') === null,
+    { path: ['fullName'] },
+  );
 
 export const fullNameIssue = (value: string): 'required' | 'tooLong' | null => {
   const trimmed = value.trim();
@@ -142,4 +135,32 @@ export const fullNameIssue = (value: string): 'required' | 'tooLong' | null => {
     return 'tooLong';
   }
   return null;
+};
+
+const NameField = ({
+  id,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}) => {
+  const t = useTranslations();
+  return (
+    <Field className="ps-10">
+      <FieldLabel htmlFor={id}>{t('onboarding.fullNameLabel')}</FieldLabel>
+      <Input
+        id={id}
+        value={value}
+        placeholder={t('onboarding.fullNamePlaceholder')}
+        autoComplete="name"
+        aria-invalid={error ? true : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {error ? <FieldError>{error}</FieldError> : null}
+    </Field>
+  );
 };

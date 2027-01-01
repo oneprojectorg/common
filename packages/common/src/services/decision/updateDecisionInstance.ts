@@ -57,6 +57,7 @@ import type { ProcessConfig } from './schemas/types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 import { hasAboutText } from './utils/aboutText';
 import { isDecisionComplete } from './utils/decisionCompletion';
+import { allowsAnonymousParticipation } from './utils/instance';
 import { resolvePhaseKind } from './utils/phaseSettings';
 
 /**
@@ -102,6 +103,7 @@ export const updateDecisionInstance = async ({
   }
 
   const { profileId } = existingInstance;
+  const allowAnonymousParticipation = config?.allowAnonymousParticipation;
   if (!profileId) {
     throw new CommonError(
       'Decision instance does not have an associated profile',
@@ -170,12 +172,19 @@ export const updateDecisionInstance = async ({
       profile: await getDecisionProfile(profileId),
       phaseEndDateChanges: [],
       didPublish: false,
+      anonymousParticipationChange: null,
     };
   }
 
   // Use a transaction for updating the instance and transitions together
   const written = await db.transaction(async (tx) => {
     const locked = await lockProcessInstanceOrThrow({ db: tx, instanceId });
+    const anonymousParticipationChange =
+      allowAnonymousParticipation !== undefined &&
+      allowAnonymousParticipation !==
+        allowsAnonymousParticipation(locked.instanceData)
+        ? allowAnonymousParticipation
+        : null;
     const isBeingPublished =
       status === ProcessStatus.PUBLISHED &&
       locked.status === ProcessStatus.DRAFT;
@@ -301,7 +310,13 @@ export const updateDecisionInstance = async ({
       phases: saved.phases,
     });
 
-    return { ...saved, isBeingPublished, publishedPhases, updatedInstance };
+    return {
+      ...saved,
+      isBeingPublished,
+      publishedPhases,
+      updatedInstance,
+      anonymousParticipationChange,
+    };
   });
 
   const profile = await getDecisionProfile(profileId);
@@ -338,6 +353,7 @@ export const updateDecisionInstance = async ({
     phaseRows: written.phases,
     phaseEndDateChanges: written.phaseEndDateChanges,
     didPublish: written.isBeingPublished,
+    anonymousParticipationChange: written.anonymousParticipationChange,
   };
 };
 
