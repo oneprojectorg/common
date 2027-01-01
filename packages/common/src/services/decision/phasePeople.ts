@@ -35,6 +35,7 @@ import {
   selectPhaseMemberStatus,
   toIsoString,
 } from './phaseInvitees';
+import { getScopePseudonymsByAuthUser } from './pseudonymLookup';
 import type { PhaseInvitee, PhaseInviteeCounts } from './schemas/phaseInvitees';
 
 type PhasePeopleScope = {
@@ -293,14 +294,14 @@ export const readPhasePeoplePage = async ({
 
   const page = rows.slice(0, limit);
   const last = page.at(-1);
-  const pseudonyms = await getParticipantPseudonyms(
-    scope.decisionProfileId,
-    page.flatMap((row) =>
+  const pseudonyms = await getScopePseudonymsByAuthUser({
+    scopeProfileId: scope.decisionProfileId,
+    authUserIds: page.flatMap((row) =>
       row.section === PARTICIPANT_SECTION && row.authUserId
         ? [row.authUserId]
         : [],
     ),
-  );
+  });
 
   return {
     items: page.map((row) => {
@@ -393,22 +394,4 @@ const parseCursor = (cursor: string): PhasePeopleCursor => {
   } catch {
     throw new ValidationError('Invalid cursor');
   }
-};
-
-const getParticipantPseudonyms = async (
-  decisionProfileId: string,
-  authUserIds: string[],
-): Promise<Map<string, number>> => {
-  if (authUserIds.length === 0) {
-    return new Map();
-  }
-  const rows = await db.query.processPseudonyms.findMany({
-    where: {
-      profileId: decisionProfileId,
-      authUserId: { in: [...new Set(authUserIds)] },
-      isAnonymous: true,
-    },
-    columns: { authUserId: true, number: true },
-  });
-  return new Map(rows.map((row) => [row.authUserId, row.number]));
 };

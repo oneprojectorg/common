@@ -10,7 +10,10 @@ import {
   updateProposal,
   resolvePhases,
 } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  createCategoryReviewer,
+} from '@op/common/testing';
 import { and, db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
@@ -352,11 +355,23 @@ describe.concurrent('reconcileReviewAssignments — 6b-add', () => {
 
     await generateBaseline(instance.instance.id);
 
-    await addCategoryReviewer({
+    await expect(
+      addCategoryReviewer({
+        processInstanceId: instance.instance.id,
+        taxonomyTermId: termA!.id,
+        reviewerProfileId: nonReviewer.profileId,
+        user: setup.user,
+      }),
+    ).rejects.toThrow('Unknown reviewer');
+
+    await createCategoryReviewer({
       processInstanceId: instance.instance.id,
       taxonomyTermId: termA!.id,
       reviewerProfileId: nonReviewer.profileId,
-      user: setup.user,
+    });
+    await reconcileReviewAssignments({
+      instanceId: instance.instance.id,
+      affected: { taxonomyTermId: termA!.id },
     });
 
     const assignments = await getAssignments(instance.instance.id);

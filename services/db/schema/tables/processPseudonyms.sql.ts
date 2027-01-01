@@ -1,4 +1,13 @@
-import { boolean, integer, pgTable, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  integer,
+  pgTable,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { autoId, serviceRolePolicies, timestamps } from '../../helpers';
 import { authUsers } from './authUsers.sql';
@@ -22,14 +31,14 @@ export const processPseudonyms = pgTable(
       }),
     number: integer().notNull(),
     isAnonymous: boolean('is_anonymous').default(true).notNull(),
+    retiredAt: timestamp('retired_at', { withTimezone: true, mode: 'string' }),
     ...timestamps,
   },
   (table) => [
     ...serviceRolePolicies,
-    unique('process_pseudonyms_profile_auth_user_unique').on(
-      table.profileId,
-      table.authUserId,
-    ),
+    uniqueIndex('process_pseudonyms_profile_auth_user_unique')
+      .on(table.profileId, table.authUserId)
+      .where(sql`${table.retiredAt} IS NULL`),
     unique('process_pseudonyms_profile_number_unique').on(
       table.profileId,
       table.number,

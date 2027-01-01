@@ -51,7 +51,7 @@ describe.concurrent('setProcessVisibility', () => {
     expect(second).toEqual(first);
   });
 
-  it('keeps the number through "Show my name" so a later anonymous choice reuses it', async ({
+  it('gives a new number to a participant who hides their name again and never reissues the old one', async ({
     task,
     onTestFinished,
   }) => {
@@ -75,9 +75,24 @@ describe.concurrent('setProcessVisibility', () => {
       input: { processInstanceId: instance.id, isAnonymous: true },
       user: setup.user,
     });
+    const repeated = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: setup.user,
+    });
 
     expect(named).toEqual({ isAnonymous: false, participantNumber: null });
-    expect(again.participantNumber).toBe(anonymous.participantNumber);
+    expect(again.isAnonymous).toBe(true);
+    expect(again.participantNumber).not.toBe(anonymous.participantNumber);
+    expect(repeated).toEqual(again);
+
+    const rows = await db.query.processPseudonyms.findMany({
+      where: { profileId: requireProfileId(instance) },
+      columns: { number: true, authUserId: true },
+    });
+    expect(rows).toContainEqual({
+      number: anonymous.participantNumber,
+      authUserId: setup.user.id,
+    });
   });
 
   it('writes no membership row for a public reader', async ({
