@@ -1,4 +1,8 @@
-import { type DbClient, db as defaultDb } from '@op/db/client';
+import {
+  type DbClient,
+  type TransactionType,
+  db as defaultDb,
+} from '@op/db/client';
 import { profiles } from '@op/db/schema';
 import { randomUUID } from 'crypto';
 import { inArray } from 'drizzle-orm';
@@ -102,4 +106,55 @@ export const generateUniqueProfileSlug = async ({
   }
 
   return finalSlug;
+};
+
+// How many slugs a writer tries before giving up. Every retry regenerates
+// against the rows the race's winner has committed by then, so one retry
+// normally suffices; the bound only guards against a pathological storm.
+const SLUG_WRITE_ATTEMPTS = 3;
+
+const isProfileSlugCollision = (value: unknown): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  'code' in value &&
+  value.code === '23505' &&
+  'constraint_name' in value &&
+  value.constraint_name === 'profiles_slug_unique';
+
+// The driver's error arrives wrapped (DrizzleQueryError.cause, sometimes
+// rethrown again by a service), so walk the whole cause chain, bounded in
+// case a chain ever cycles.
+const isProfileSlugCollisionError = (error: unknown): boolean => {
+  let current: unknown = error;
+  for (let depth = 0; depth < 10 && current !== undefined; depth++) {
+    if (isProfileSlugCollision(current)) {
+      return true;
+    }
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return false;
+};
+
+export const withUniqueProfileSlug = async <T>({
+  name,
+  db = defaultDb,
+  write,
+}: {
+  name: string;
+  db?: DbClient;
+  write: (args: { slug: string; tx: TransactionType }) => Promise<T>;
+}): Promise<T> => {
+  for (let attempt = 1; ; attempt++) {
+    const slug = await generateUniqueProfileSlug({ name, db });
+    try {
+      return await db.transaction(async (tx) => write({ slug, tx }));
+    } catch (error) {
+      if (
+        attempt >= SLUG_WRITE_ATTEMPTS ||
+        !isProfileSlugCollisionError(error)
+      ) {
+        throw error;
+      }
+    }
+  }
 };

@@ -17,7 +17,7 @@ import { randomUUID } from 'crypto';
 
 import { CommonError, NotFoundError } from '../../utils';
 import { assertGlobalRole } from '../assert';
-import { generateUniqueProfileSlug } from '../profile/utils';
+import { withUniqueProfileSlug } from '../profile/utils';
 import {
   type FundingLinksInput,
   type OrganizationInput,
@@ -125,28 +125,34 @@ export const createOrganization = async ({
     }
   }
 
+  const profileName = data.name ?? 'New Organization';
+
   return db.transaction(async (tx) => {
     // Create an org profile
-    const [profile] = await tx
-      .insert(profiles)
-      .values({
-        name: data.name! ?? 'New Organization',
-        slug: await generateUniqueProfileSlug({
-          name: data.name ?? 'org',
-          db: tx,
-        }),
-        email: data.email,
-        bio: data.bio,
-        website: data.website,
-        mission: data.mission,
-        headerImageId: data.orgBannerImageId,
-        avatarImageId: data.orgAvatarImageId,
-      })
-      .returning();
+    const profile = await withUniqueProfileSlug({
+      name: profileName,
+      db: tx,
+      write: async ({ slug, tx: attemptTx }) => {
+        const [row] = await attemptTx
+          .insert(profiles)
+          .values({
+            name: profileName,
+            slug,
+            email: data.email,
+            bio: data.bio,
+            website: data.website,
+            mission: data.mission,
+            headerImageId: data.orgBannerImageId,
+            avatarImageId: data.orgAvatarImageId,
+          })
+          .returning();
 
-    if (!profile) {
-      throw new CommonError('Failed to create profile');
-    }
+        if (!row) {
+          throw new CommonError('Failed to create profile');
+        }
+        return row;
+      },
+    });
 
     const [newOrg] = await tx
       .insert(organizations)
