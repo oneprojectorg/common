@@ -511,8 +511,22 @@ describe('translation.translateDecision', () => {
       throw new Error('No instance created');
     }
 
-    // Clean up any cache entries written before auth fails (runTranslateBatch
-    // runs in parallel with the auth check and may write rows before rejection).
+    const uniqueHeadline = `Reject ${task.id}`;
+    const instanceRecord = await db.query.processInstances.findFirst({
+      where: { id: instance.instance.id },
+    });
+    if (!instanceRecord) {
+      throw new Error('Instance record not found');
+    }
+    const instanceData = instanceRecord.instanceData as Record<string, unknown>;
+    const phases = instanceData.phases as Array<Record<string, unknown>>;
+    phases[0] = { ...phases[0], headline: uniqueHeadline };
+    await db
+      .update(processInstances)
+      .set({ instanceData: { ...instanceData, phases } })
+      .where(eq(processInstances.id, instance.instance.id));
+    await syncPhaseRows(instance.instance.id);
+
     onTestFinished(async () => {
       await db
         .delete(contentTranslations)
@@ -538,6 +552,23 @@ describe('translation.translateDecision', () => {
     ).rejects.toMatchObject({
       cause: { name: 'UnauthorizedError' },
     });
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(
+      mockTranslateText.mock.calls.some((call) =>
+        JSON.stringify(call).includes(uniqueHeadline),
+      ),
+    ).toBe(false);
+    const rows = await db
+      .select({ contentKey: contentTranslations.contentKey })
+      .from(contentTranslations)
+      .where(
+        like(
+          contentTranslations.contentKey,
+          `decision:${instance.profileId}:%`,
+        ),
+      );
+    expect(rows).toEqual([]);
   });
 
   it('should throw UnauthorizedError for user without decision access', async ({
