@@ -33,10 +33,19 @@ describe('resolveAccessUserIds', () => {
 });
 
 describe('profileUserCacheKey', () => {
-  it('produces [profileId, "<authUserId>:<GLOBAL_USER_PUBLIC>"] for an authenticated caller', () => {
+  it('produces [profileId, authUserId] for an authenticated caller, without the public grant', () => {
     expect(
       profileUserCacheKey({ user: { id: 'user-1' }, profileId: 'profile-1' }),
-    ).toEqual(['profile-1', `user-1:${GLOBAL_USER_PUBLIC}`]);
+    ).toEqual(['profile-1', 'user-1']);
+  });
+
+  it('produces [profileId, "<GLOBAL_USER_PUBLIC>"] for the public sentinel itself', () => {
+    expect(
+      profileUserCacheKey({
+        user: { id: GLOBAL_USER_PUBLIC },
+        profileId: 'profile-1',
+      }),
+    ).toEqual(['profile-1', GLOBAL_USER_PUBLIC]);
   });
 
   it('produces [profileId, "<GLOBAL_USER_PUBLIC>"] for a no-jwt caller', () => {

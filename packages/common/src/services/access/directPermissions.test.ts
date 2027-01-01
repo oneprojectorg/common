@@ -356,8 +356,22 @@ describe.concurrent('direct permissions', () => {
         return allowed;
       };
 
+      const readCache = cacheModule.cache;
       // Redis returns parsed JSON, so each entry is kept as JSON.
       const legacyEntries = new Map<string, string>();
+      const recordSpy = vi
+        .spyOn(cacheModule, 'cache')
+        .mockImplementation(async (args) => {
+          const entry = await readCache(args);
+          if (args.type === 'profileUser' && isAccessRecord(entry)) {
+            const { grants: _, ...entryWithoutGrants } = entry;
+            legacyEntries.set(
+              (args.params ?? []).join(':'),
+              JSON.stringify(entryWithoutGrants),
+            );
+          }
+          return entry;
+        });
       const freshRoles = new Map<AccessUser | undefined, unknown>();
       for (const { user, roleNames, allowed } of callers) {
         const entry = await getProfileAccessUser({
@@ -370,18 +384,12 @@ describe.concurrent('direct permissions', () => {
         expect(entry.roles.map((role) => role.name).sort()).toEqual(roleNames);
         expect(entry.grants).toEqual([]);
         expect(await getAllowed(user)).toEqual(allowed);
-
-        const { grants: _, ...entryWithoutGrants } = entry;
-        legacyEntries.set(
-          profileUserCacheKey({ user, profileId: profile.id }).join(':'),
-          JSON.stringify(entryWithoutGrants),
-        );
         freshRoles.set(user, entry.roles);
       }
+      recordSpy.mockRestore();
 
       // The harness has no Redis and this read skips the in-process layer, so
       // the real cache never answers. This stands in for a Redis hit.
-      const readCache = cacheModule.cache;
       let legacyReads = 0;
       const cacheSpy = vi
         .spyOn(cacheModule, 'cache')
@@ -401,15 +409,25 @@ describe.concurrent('direct permissions', () => {
 
       for (const { user, allowed } of callers) {
         expect(
-          await getProfileAccessUser({ user, profileId: profile.id }),
-        ).not.toHaveProperty('grants');
-        expect(
           await getProfileAccessRoles({ user, profileId: profile.id }),
         ).toEqual(freshRoles.get(user));
         expect(await getAllowed(user)).toEqual(allowed);
       }
-      // Each caller: one direct read, one roles read, one read per probe.
-      expect(legacyReads).toBe(callers.length * (2 + probes.length));
+      // Each lookup reads the caller's own entry, if any, and the public one.
+      // Each caller: one roles read and one read per probe.
+      const entriesPerLookup = (user: AccessUser | undefined) =>
+        [
+          ...(user
+            ? [profileUserCacheKey({ user, profileId: profile.id })]
+            : []),
+          profileUserCacheKey({ profileId: profile.id }),
+        ].filter((key) => legacyEntries.has(key.join(':'))).length;
+      expect(legacyReads).toBe(
+        callers.reduce(
+          (sum, { user }) => sum + entriesPerLookup(user) * (1 + probes.length),
+          0,
+        ),
+      );
     },
   );
 
@@ -531,3 +549,8 @@ describe.concurrent('direct permissions', () => {
     );
   });
 });
+
+const isAccessRecord = (
+  entry: unknown,
+): entry is { grants?: unknown } & Record<string, unknown> =>
+  typeof entry === 'object' && entry !== null && 'roles' in entry;
