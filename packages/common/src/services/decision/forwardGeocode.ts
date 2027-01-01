@@ -7,6 +7,7 @@ export interface GeoName {
   name: string;
   address?: string;
   plusCode?: string;
+  types: string[];
   lat: number;
   lng: number;
   countryCode: string;
@@ -24,6 +25,7 @@ interface PlaceResult {
   displayName?: { text?: string };
   formattedAddress?: string;
   plusCode?: { compoundCode?: string };
+  types?: string[];
   location?: { latitude: number; longitude: number };
   addressComponents?: Array<{
     types: string[];
@@ -56,6 +58,7 @@ const toGeoName = (place: PlaceResult): GeoName | null => {
     name: place.displayName?.text ?? place.formattedAddress,
     address: place.formattedAddress,
     plusCode: place.plusCode?.compoundCode,
+    types: place.types ?? [],
     lat: place.location.latitude,
     lng: place.location.longitude,
     countryCode: country?.shortText ?? '',
@@ -84,7 +87,7 @@ const searchPlaces = async ({
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY,
           'X-Goog-FieldMask':
-            'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.generativeSummary',
+            'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.types',
         },
         body: JSON.stringify({
           textQuery: query,
@@ -137,7 +140,9 @@ export async function forwardGeocode({
 
   const places = await cache({
     type: 'geonames',
-    params: [query, roundedLat, roundedLng],
+    // Encoded, as the cache key keeps only the text after a `/` and joins
+    // params with `:`.
+    params: [encodeURIComponent(query), roundedLat, roundedLng],
     fetch: () => searchPlaces({ query, bias }),
   });
 

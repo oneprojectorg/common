@@ -7,7 +7,7 @@ import { logger } from '@op/logging';
 
 import { NotFoundError, ValidationError } from '../../utils';
 import { getIndividualProfileId } from '../access';
-import { forwardGeocode } from './forwardGeocode';
+import { getGeocoder } from './geocoder';
 import { resolvePhases } from './instancePhases';
 import {
   hasDecisionBoundaries,
@@ -31,8 +31,6 @@ interface EnrolmentKey {
   processInstanceId: string;
   authUserId: string;
 }
-
-const defaultGeocode: Geocode = (address) => forwardGeocode({ query: address });
 
 const loadEnrolmentContext = async ({
   processInstanceId,
@@ -133,7 +131,7 @@ export async function resolveVoterAddress({
   processInstanceId,
   authUserId,
   address,
-  geocode = defaultGeocode,
+  geocode = getGeocoder(),
 }: EnrolmentKey & {
   address: string;
   geocode?: Geocode;
