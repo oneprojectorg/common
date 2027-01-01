@@ -2,7 +2,7 @@ import { cache } from '@op/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { forwardGeocode } from './forwardGeocode';
-import { getGeocoder } from './geocoder';
+import { getAddressSearch, getGeocoder } from './geocoder';
 
 // Runs `fetch()` directly so a test sees whether a lookup went through it.
 vi.mock('@op/cache', () => ({
@@ -55,11 +55,22 @@ describe('forwardGeocode', () => {
     });
   });
 
-  it("given a voter's address through the geocoder, then the query never reaches the cache", async () => {
-    const result = await getGeocoder()('90 W Broad St');
+  it("given a voter's address, then the geocoder and the suggestions share the cache entry", async () => {
+    const point = await getGeocoder()('90 W Broad St');
+    const suggestions = await getAddressSearch()('90 W Broad St');
 
-    expect(result).toMatchObject([{ lat: 39.9612, lng: -82.9988 }]);
-    expect(mockCache).not.toHaveBeenCalled();
+    expect(point).toMatchObject([{ lat: 39.9612, lng: -82.9988 }]);
+    expect(suggestions).toEqual([
+      {
+        id: 'place-1',
+        name: 'City Hall',
+        address: '90 W Broad St, Columbus, OH, USA',
+      },
+    ]);
+    expect(mockCache.mock.calls.map(([options]) => options.params)).toEqual([
+      ['90 W Broad St', undefined, undefined],
+      ['90 W Broad St', undefined, undefined],
+    ]);
   });
 
   it('given a query holding a slash or a colon, then its key keeps the whole text', async () => {

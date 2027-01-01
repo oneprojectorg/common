@@ -67,15 +67,12 @@ const toGeoName = (place: PlaceResult): GeoName | null => {
   };
 };
 
-// Uncached: a voter's address must not be kept, even as a cache key (ADR 0008).
-export const searchPlaces = async ({
+const searchPlaces = async ({
   query,
   bias,
-  pageSize,
 }: {
   query: string;
   bias?: GeoPoint;
-  pageSize?: number;
 }): Promise<GeoName[]> => {
   if (!process.env.GOOGLE_MAPS_API_KEY) {
     throw new Error('GOOGLE_MAPS_API_KEY environment variable is required');
@@ -94,7 +91,6 @@ export const searchPlaces = async ({
         },
         body: JSON.stringify({
           textQuery: query,
-          ...(pageSize ? { pageSize } : {}),
           ...(bias
             ? {
                 locationBias: {

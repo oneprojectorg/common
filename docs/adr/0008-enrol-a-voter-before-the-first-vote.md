@@ -31,12 +31,13 @@ profile_id)`.
 The row holds `taxonomy_term_id`, the district category the address
 resolved to, and not the address. The boundary is the lookup step, not
 the stored fact: the address falls inside a boundary, and the boundary
-carries its term (`decision_boundaries.taxonomy_term_id`). The lookup
-itself bypasses the geocoding cache, which keys entries by the query
-text: an address must not survive even there. The suggestions the web
-shows while the voter types bypass it too, and travel in a request body,
-not a URL that a log keeps. Both lean toward the centre of the
-decision's proposal map. A decision
+carries its term (`decision_boundaries.taxonomy_term_id`). The lookup,
+and the suggestions the web shows while the voter types, go through the
+shared geocoding cache. It keys entries by the query text alone, so a
+cached address records that someone looked it up, not who. The
+suggestions travel in a request body, not in a URL that a request log
+keeps beside the user. Both lean toward the centre of the decision's
+proposal map. A decision
 with no boundaries enrols the voter with a null term, and a
 non-geographic grouping is a term like any other (`taxonomy_terms`
 carries a `facet` for that).

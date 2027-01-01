@@ -322,7 +322,6 @@ export async function resolveVoterAddress({
   };
 }
 
-/** Uncached, so the text the voter types is never kept (ADR 0008). */
 export async function suggestVoterAddresses({
   processInstanceId,
   authUserId,

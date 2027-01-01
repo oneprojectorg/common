@@ -1,4 +1,4 @@
-import { searchPlaces } from './forwardGeocode';
+import { forwardGeocode } from './forwardGeocode';
 import type { AddressSearch, Geocode } from './voterEnrolment';
 
 export const MAX_ADDRESS_SUGGESTIONS = 5;
@@ -21,7 +21,8 @@ export const getGeocoder = (): Geocode => {
   const stub = parseStubPoint(process.env.SMS_GEOCODE_STUB);
   return stub
     ? async () => [stub]
-    : (address, bias) => searchPlaces({ query: address, bias, pageSize: 1 });
+    : async (address, bias) =>
+        (await forwardGeocode({ query: address, bias })).slice(0, 1);
 };
 
 // Under the stub the typed text is its own one suggestion.
@@ -30,15 +31,11 @@ export const getAddressSearch = (): AddressSearch => {
   return stub
     ? async (query) => [{ id: 'stub', name: query, address: query }]
     : async (query, bias) =>
-        (
-          await searchPlaces({
-            query,
-            bias,
-            pageSize: MAX_ADDRESS_SUGGESTIONS,
-          })
-        ).map((place) => ({
-          id: place.placeId,
-          name: place.name,
-          address: place.address ?? place.name,
-        }));
+        (await forwardGeocode({ query, bias }))
+          .slice(0, MAX_ADDRESS_SUGGESTIONS)
+          .map((place) => ({
+            id: place.placeId,
+            name: place.name,
+            address: place.address ?? place.name,
+          }));
 };
