@@ -12,9 +12,11 @@ import { updateDecisionInstance } from './updateDecisionInstance';
 import {
   type Geocode,
   affirmVoterAttestation,
+  enrolVoter,
   findPendingVoterEnrolment,
   findVoterEnrolment,
   isVoterEnrolled,
+  pendingEnrolmentStep,
   resolveVoterAddress,
   startVoterEnrolment,
 } from './voterEnrolment';
@@ -29,29 +31,36 @@ const geocodeTo =
   async () =>
     points.map((point) => ({ ...point, address: 'a formatted address' }));
 
+const schemaPhases = (voting: Record<string, unknown>) => [
+  {
+    id: 'submission',
+    name: 'Submission',
+    rules: { proposals: { submit: true }, voting: { submit: false } },
+  },
+  {
+    id: 'voting',
+    name: 'Voting',
+    rules: { proposals: { submit: false }, voting },
+  },
+];
+
+const noEnrolmentSchema: DecisionSchemaDefinition = {
+  id: 'voter-enrolment-none',
+  version: '1.0.0',
+  name: 'Voter enrolment none',
+  description: 'A voting phase without an enrolment step',
+  phases: schemaPhases({ submit: true }),
+};
+
 const enrolmentSchema = (boundary: boolean): DecisionSchemaDefinition => ({
   id: 'voter-enrolment',
   version: '1.0.0',
   name: 'Voter enrolment',
   description: 'A voting phase that requires enrolment',
-  phases: [
-    {
-      id: 'submission',
-      name: 'Submission',
-      rules: { proposals: { submit: true }, voting: { submit: false } },
-    },
-    {
-      id: 'voting',
-      name: 'Voting',
-      rules: {
-        proposals: { submit: false },
-        voting: {
-          submit: true,
-          enrolment: { attestation: ATTESTATION, boundary },
-        },
-      },
-    },
-  ],
+  phases: schemaPhases({
+    submit: true,
+    enrolment: { attestation: ATTESTATION, boundary },
+  }),
 });
 
 const seedVotingDecision = async (
@@ -84,15 +93,18 @@ const seedVotingDecision = async (
   > | null = null;
   if (withBoundaries) {
     const [term] = await ensureProposalCategoryTerms([`District 5 ${label}`]);
+    if (!term) {
+      throw new Error('No category term seeded');
+    }
     onTestFinished(async () => {
       await db
         .delete(taxonomyTerms)
-        .where(eq(taxonomyTerms.id, term!.taxonomyTermId));
+        .where(eq(taxonomyTerms.id, term.taxonomyTermId));
     });
     seededBoundary = await createDecisionBoundary({
       profileId: instanceProfileId,
       name: `District 5 ${label}`,
-      taxonomyTermId: term!.taxonomyTermId,
+      taxonomyTermId: term.taxonomyTermId,
     });
   }
   await testData.advancePhase({
@@ -341,6 +353,12 @@ describe.concurrent('affirmVoterAttestation', () => {
       instanceCount: 1,
       grantAccess: true,
       status: ProcessStatus.PUBLISHED,
+      processSchema: noEnrolmentSchema,
+    });
+    await testData.advancePhase({
+      instanceId: setup.instance.instance.id,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
     });
 
     await expect(
@@ -427,6 +445,16 @@ describe.concurrent('which pending registration a reply belongs to', () => {
       onTestFinished,
     });
     const authUserId = older.authUserId;
+    const newerProfileId = newer.setup.instance.instance.profileId;
+    if (!newerProfileId) {
+      throw new Error('Instance has no profile');
+    }
+    await testData.grantProfileAccess(
+      newerProfileId,
+      authUserId,
+      older.setup.userEmail,
+      false,
+    );
     await startVoterEnrolment({
       processInstanceId: older.instanceId,
       authUserId,
@@ -527,5 +555,172 @@ describe.concurrent('district gating follows linked boundaries', () => {
     await expect(
       affirmVoterAttestation({ processInstanceId: instanceId, authUserId }),
     ).rejects.toMatchObject({ name: 'ValidationError' });
+  });
+});
+
+describe.concurrent('enrolVoter', () => {
+  it('given no district requirement, when the voter enrols in one step, then the row is enrolled without a prior start', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: false,
+      withBoundaries: false,
+      label: task.id,
+      onTestFinished,
+    });
+
+    const enrolled = await enrolVoter({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+
+    expect(isVoterEnrolled(enrolled)).toBe(true);
+    await expect(
+      enrolVoter({ processInstanceId: instanceId, authUserId }),
+    ).resolves.toMatchObject({ enrolledAt: enrolled.enrolledAt });
+  });
+
+  it('given a district decision with linked districts, when the voter enrols before any address resolved, then the enrolment is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: true,
+      label: task.id,
+      onTestFinished,
+    });
+
+    await expect(
+      enrolVoter({ processInstanceId: instanceId, authUserId }),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    const row = await findVoterEnrolment({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+    expect(isVoterEnrolled(row)).toBe(false);
+  });
+
+  it('given a district decision whose address already resolved inside a district, when the voter enrols in one step, then the row is enrolled with that district', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId, seededBoundary } = await seedVotingDecision(
+      testData,
+      { boundary: true, withBoundaries: true, label: task.id, onTestFinished },
+    );
+    await resolveVoterAddress({
+      processInstanceId: instanceId,
+      authUserId,
+      address: 'inside the district',
+      geocode: geocodeTo([INSIDE]),
+    });
+
+    const enrolled = await enrolVoter({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+
+    if (!seededBoundary) {
+      throw new Error('No boundary seeded');
+    }
+    expect(isVoterEnrolled(enrolled)).toBe(true);
+    expect(enrolled.taxonomyTermId).toBe(seededBoundary.taxonomyTermId);
+  });
+
+  it('given a decision with no enrolment rule, when the voter enrols in one step, then the request is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: noEnrolmentSchema,
+    });
+    await testData.advancePhase({
+      instanceId: setup.instance.instance.id,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
+    });
+
+    await expect(
+      enrolVoter({
+        processInstanceId: setup.instance.instance.id,
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: 'This decision has no enrolment step',
+    });
+  });
+
+  it('given the decision has not reached its voting phase, when the voter enrols in one step, then the request is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: enrolmentSchema(false),
+    });
+
+    await expect(
+      enrolVoter({
+        processInstanceId: setup.instance.instance.id,
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: 'Voting is not open for this decision',
+    });
+  });
+});
+
+describe.concurrent('pendingEnrolmentStep', () => {
+  it('given a district decision with linked districts, when the caller passes another profile with none, then the passed profile decides the step', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const district = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: true,
+      label: task.id,
+      onTestFinished,
+    });
+    const plain = await seedVotingDecision(testData, {
+      boundary: false,
+      withBoundaries: false,
+      label: `plain ${task.id}`,
+      onTestFinished,
+    });
+    const plainProfileId = plain.setup.instance.instance.profileId;
+    if (!plainProfileId) {
+      throw new Error('Instance has no profile');
+    }
+
+    await expect(
+      pendingEnrolmentStep({
+        processInstanceId: district.instanceId,
+        taxonomyTermId: null,
+        rule: { boundary: true },
+      }),
+    ).resolves.toBe('awaiting_address');
+    await expect(
+      pendingEnrolmentStep({
+        processInstanceId: district.instanceId,
+        taxonomyTermId: null,
+        rule: { boundary: true },
+        ownerProfileId: plainProfileId,
+      }),
+    ).resolves.toBe('awaiting_agree');
   });
 });

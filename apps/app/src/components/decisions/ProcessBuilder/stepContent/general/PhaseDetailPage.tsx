@@ -172,6 +172,12 @@ function PhaseDetailForm({
     });
   };
 
+  const enrolmentRule = initialPhase?.rules?.voting?.enrolment;
+  const [attestationDraft, setAttestationDraft] = useState(
+    enrolmentRule?.attestation ?? '',
+  );
+  const [isEligibilityOn, setIsEligibilityOn] = useState(!!enrolmentRule);
+
   const utils = trpc.useUtils();
   const updateRules = (updates: Partial<PhaseRules>) => {
     if (!phase) {
@@ -195,6 +201,32 @@ function PhaseDetailForm({
           ),
         },
       };
+    });
+  };
+
+  const removeEnrolment = () => {
+    const { enrolment: _replaced, ...votingWithoutEnrolment } =
+      phase?.rules?.voting ?? {};
+    updateRules({ voting: votingWithoutEnrolment });
+  };
+
+  const saveEnrolment = ({
+    attestation,
+    boundary = phase?.rules?.voting?.enrolment?.boundary ?? false,
+  }: {
+    attestation: string;
+    boundary?: boolean;
+  }) => {
+    if (!attestation.trim()) {
+      return;
+    }
+    const { enrolment: _replaced, ...votingWithoutEnrolment } =
+      phase?.rules?.voting ?? {};
+    updateRules({
+      voting: {
+        ...votingWithoutEnrolment,
+        enrolment: { attestation, ...(boundary ? { boundary } : {}) },
+      },
     });
   };
 
@@ -232,6 +264,11 @@ function PhaseDetailForm({
     }
     if (!phase.endDate) {
       errors.endDate = t('decisions.processBuilder.phaseEndDateRequiredError');
+    }
+    if (isVotingPhase(phase) && isEligibilityOn && !attestationDraft.trim()) {
+      errors.voterAttestation = t(
+        'decisions.processBuilder.voterEligibilityStatementRequiredError',
+      );
     }
     if (phase.startDate && phase.endDate) {
       const start = safeParseLocal(phase.startDate);
@@ -487,19 +524,79 @@ function PhaseDetailForm({
           />
         </ToggleRow>
         {isVotingPhase(phase) && (
-          <ToggleRow
-            label={t('decisions.processBuilder.votingLimitLabel')}
-            description={t('decisions.processBuilder.votingLimitHint')}
-          >
-            <VoteLimitSelect
-              maxVotes={phase.rules?.voting?.maxVotesPerMember}
-              onChange={(maxVotesPerMember) =>
-                updateRules({
-                  voting: { ...phase.rules?.voting, maxVotesPerMember },
-                })
-              }
-            />
-          </ToggleRow>
+          <>
+            <ToggleRow
+              label={t('decisions.processBuilder.votingLimitLabel')}
+              description={t('decisions.processBuilder.votingLimitHint')}
+            >
+              <VoteLimitSelect
+                maxVotes={phase.rules?.voting?.maxVotesPerMember}
+                onChange={(maxVotesPerMember) =>
+                  updateRules({
+                    voting: { ...phase.rules?.voting, maxVotesPerMember },
+                  })
+                }
+              />
+            </ToggleRow>
+            <ToggleRow
+              label={t('decisions.processBuilder.voterEligibilityLabel')}
+              description={t('decisions.processBuilder.voterEligibilityHint')}
+            >
+              <Switch
+                checked={isEligibilityOn}
+                onCheckedChange={(val) => {
+                  setIsEligibilityOn(val);
+                  if (val) {
+                    saveEnrolment({ attestation: attestationDraft });
+                  } else {
+                    removeEnrolment();
+                  }
+                }}
+              />
+            </ToggleRow>
+            {isEligibilityOn && (
+              <>
+                <PhaseField
+                  id="phase-voter-attestation"
+                  label={t(
+                    'decisions.processBuilder.voterEligibilityStatementLabel',
+                  )}
+                  isRequired
+                  multiline
+                  rows={4}
+                  value={attestationDraft}
+                  onChange={setAttestationDraft}
+                  onBlur={() => {
+                    markTouched('voterAttestation');
+                    saveEnrolment({ attestation: attestationDraft });
+                  }}
+                  errorMessage={getErrorMessage('voterAttestation')}
+                  description={t(
+                    'decisions.processBuilder.voterEligibilityStatementHint',
+                  )}
+                />
+                <ToggleRow
+                  label={t(
+                    'decisions.processBuilder.voterEligibilityBoundaryLabel',
+                  )}
+                  description={t(
+                    'decisions.processBuilder.voterEligibilityBoundaryHint',
+                  )}
+                >
+                  <Switch
+                    checked={phase.rules?.voting?.enrolment?.boundary ?? false}
+                    disabled={!attestationDraft.trim()}
+                    onCheckedChange={(val) =>
+                      saveEnrolment({
+                        attestation: attestationDraft,
+                        boundary: val,
+                      })
+                    }
+                  />
+                </ToggleRow>
+              </>
+            )}
+          </>
         )}
         <PaperBallotsPhaseSetting
           rules={phase.rules}
