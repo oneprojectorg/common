@@ -13,7 +13,7 @@ import { SocialLinks } from '@op/sense/SocialLinks';
 import { createSBBrowserClient } from '@op/supabase/client';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
-import { LuCircleAlert } from 'react-icons/lu';
+import { LuCircleAlert, LuInfo } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -54,10 +54,9 @@ export const LoginPanel = () => {
   const { mounted } = useMount();
   const searchParams = useSearchParams();
   const errorParam = searchParams.get('error');
-  const error =
-    errorParam === OAUTH_ACCOUNT_EXISTS_ERROR
-      ? t('auth.googleAccountExistsError')
-      : errorParam;
+  // A notice, not an error: the visitor still needs the sign-in controls.
+  const googleAccountExists = errorParam === OAUTH_ACCOUNT_EXISTS_ERROR;
+  const error = googleAccountExists ? null : errorParam;
   const isSignup = searchParams.get('signup');
   const redirectParam = getSafeRedirectPath(searchParams.get('redirect'));
 
@@ -335,6 +334,13 @@ export const LoginPanel = () => {
             <Alert variant="destructive">
               <LuCircleAlert />
               <AlertTitle>{sendError}</AlertTitle>
+            </Alert>
+          ) : null}
+
+          {!isCodeStep && googleAccountExists ? (
+            <Alert>
+              <LuInfo />
+              <AlertTitle>{t('auth.googleAccountExistsError')}</AlertTitle>
             </Alert>
           ) : null}
 
