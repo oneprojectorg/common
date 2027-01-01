@@ -4,6 +4,7 @@ import {
   deleteProposal as deleteProposalService,
   getNotificationChannelsForSource,
 } from '@op/common';
+import { realtime } from '@op/realtime/server';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
@@ -45,8 +46,8 @@ export const deleteProposalRouter = router({
       ctx.registerMutationChannels([
         Channels.decisionProposals(result.processInstanceId),
         Channels.decisionProposal(result.processInstanceId, input.proposalId),
-        ...bells,
       ]);
+      waitUntil(realtime.publishMany(bells, { mutationId: ctx.requestId }));
 
       logger.info('Proposal deleted', {
         userId: user.id,
