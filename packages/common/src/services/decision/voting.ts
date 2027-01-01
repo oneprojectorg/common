@@ -45,7 +45,7 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from './utils/phaseSettings';
-import { isVoterEnrolled } from './voterEnrolment';
+import { isVoterEnrolled, reopenIfCategoryMissing } from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
@@ -414,7 +414,16 @@ export const submitVote = async ({
         where: { processInstanceId: data.processInstanceId, profileId },
       });
 
-      if (!isVoterEnrolled(enrolment)) {
+      if (
+        !isVoterEnrolled(enrolment) ||
+        (enrolment &&
+          (await reopenIfCategoryMissing({
+            row: enrolment,
+            instance: processInstance,
+            rule: phaseConfig.enrolment,
+            user: { id: authUserId },
+          })))
+      ) {
         throw new VoterNotEnrolledError();
       }
 

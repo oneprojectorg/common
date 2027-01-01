@@ -1277,6 +1277,66 @@ describe.concurrent('suggestVoterAddresses', () => {
 });
 
 // Not concurrent: the spy on the shared client would break other tests' lookups.
+describe.concurrent('a rule that starts requiring a category', () => {
+  it('given a voter enrolled with no category, when the rule now requires one, then they are asked for one and can give it without enrolling again', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, authUserId, categoryTerms } =
+      await seedVotingDecision(testData, {
+        boundary: false,
+        withBoundaries: false,
+        chooseCategory: true,
+        categoryLabels: [`Area A ${task.id}`],
+        label: task.id,
+        onTestFinished,
+      });
+    const key = { processInstanceId: instanceId, authUserId };
+    const enrolled = await affirmVoterAttestation(key);
+    await updateDecisionInstance({
+      instanceId,
+      phases: [
+        { phaseId: 'submission' },
+        {
+          phaseId: 'voting',
+          rules: {
+            voting: {
+              submit: true,
+              enrolment: {
+                attestation: ATTESTATION,
+                boundary: true,
+                chooseCategory: true,
+              },
+            },
+          },
+        },
+      ],
+      user: setup.user,
+    });
+    const readState = () =>
+      getVoterEnrolmentState({
+        processInstanceId: instanceId,
+        user: setup.user,
+      });
+
+    await expect(readState()).resolves.toMatchObject({
+      enrolment: { step: 'awaiting_category', taxonomyTermId: null },
+    });
+
+    const term = categoryTerms[0]!;
+    await chooseVoterCategory({ ...key, taxonomyTermId: term.taxonomyTermId });
+
+    await expect(readState()).resolves.toMatchObject({
+      enrolment: {
+        step: 'enrolled',
+        taxonomyTermId: term.taxonomyTermId,
+        enrolledAt: enrolled.enrolledAt,
+      },
+    });
+  });
+});
+
 describe('a failed category lookup', () => {
   it('given a category the voter must choose, when the category lookup fails, then the affirmation is refused', async ({
     task,

@@ -69,7 +69,10 @@ requirement for a channel that cannot meet it.
 Otherwise they enrol with a null term; a choice without `boundary` is
 offered, never demanded. Once enrolled, the category is fixed: a later address or
 choice is refused, since the attestation covered the category held when
-it was affirmed.
+it was affirmed. A voter enrolled with a null term before the rule began
+requiring a category is asked for one: the web fills the missing term on
+the enrolled row, and a vote reopens the row so any channel enrols them
+again.
 
 The web ballot runs the same steps as SMS, through
 `decision.getVoterEnrolment`, `resolveVoterAddress`,

@@ -8,6 +8,7 @@ vi.mock('@op/db/client', () => ({
   and: vi.fn(),
   db: {},
   eq: vi.fn(),
+  isNull: vi.fn(),
   sql: vi.fn(),
 }));
 
@@ -35,7 +36,7 @@ describe('isVoterEnrolled', () => {
 });
 
 describe('enrolmentStepFor', () => {
-  it('given a row with an enrolledAt, then the step is enrolled whatever the term or the category flag', () => {
+  it('given a row with an enrolledAt, then the step is enrolled unless it lacks a category the rule now requires', () => {
     fc.assert(
       fc.property(
         termIdArbitrary,
@@ -47,7 +48,11 @@ describe('enrolmentStepFor', () => {
               row: { taxonomyTermId, enrolledAt },
               categoryRequired,
             }),
-          ).toBe('enrolled');
+          ).toBe(
+            !taxonomyTermId && categoryRequired
+              ? 'awaiting_category'
+              : 'enrolled',
+          );
         },
       ),
     );
@@ -84,7 +89,7 @@ describe('enrolmentStepFor', () => {
     );
   });
 
-  it('given any row and flag, then awaiting_category is reached only by a voter with no term who must hold one', () => {
+  it('given any row and flag, then awaiting_category is reached by exactly the voters with no term who must hold one', () => {
     fc.assert(
       fc.property(
         fc.option(
@@ -99,10 +104,11 @@ describe('enrolmentStepFor', () => {
         fc.boolean(),
         (row, categoryRequired) => {
           const step = enrolmentStepFor({ row, categoryRequired });
-          expect(step === 'awaiting_category').toBe(
-            categoryRequired && !row?.taxonomyTermId && !row?.enrolledAt,
+          const lacksCategory = categoryRequired && !row?.taxonomyTermId;
+          expect(step === 'awaiting_category').toBe(lacksCategory);
+          expect(step === 'enrolled').toBe(
+            isVoterEnrolled(row) && !lacksCategory,
           );
-          expect(step === 'enrolled').toBe(isVoterEnrolled(row));
         },
       ),
     );

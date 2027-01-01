@@ -1,4 +1,4 @@
-import { db, sql } from '@op/db/client';
+import { and, db, eq, isNull, sql } from '@op/db/client';
 import {
   type DecisionVoterEnrolment,
   decisionVoterEnrolments,
@@ -75,6 +75,8 @@ const nowUtc = () => sql`(now() AT TIME ZONE 'utc'::text)`;
 
 // The category is fixed once the voter has affirmed (ADR 0008).
 const notYetEnrolled = sql`${decisionVoterEnrolments.enrolledAt} IS NULL`;
+// A term is set once; an enrolled voter may only fill one that is missing.
+const termStillOpen = sql`${notYetEnrolled} OR ${decisionVoterEnrolments.taxonomyTermId} IS NULL`;
 
 // Read access is enough to enrol; `submitVote` checks the vote permission.
 const ENROLMENT_READ: AccessZonePermissionInput = [
@@ -202,7 +204,7 @@ const setEnrolmentTerm = async ({
     processInstanceId,
     profileId,
     set: { taxonomyTermId },
-    setWhere: notYetEnrolled,
+    setWhere: termStillOpen,
   });
 
   if (!row) {
@@ -475,6 +477,7 @@ type EnrolmentStepRow = Pick<
   'taxonomyTermId' | 'enrolledAt'
 > | null;
 
+// A voter enrolled before the rule asked for a category is sent back for one.
 export const enrolmentStepFor = ({
   row,
   categoryRequired,
@@ -482,13 +485,10 @@ export const enrolmentStepFor = ({
   row: EnrolmentStepRow;
   categoryRequired: boolean;
 }): VoterEnrolmentWebStep => {
-  if (isVoterEnrolled(row)) {
-    return 'enrolled';
+  if (!row?.taxonomyTermId && categoryRequired) {
+    return 'awaiting_category';
   }
-  if (row?.taxonomyTermId) {
-    return 'awaiting_attestation';
-  }
-  return categoryRequired ? 'awaiting_category' : 'awaiting_attestation';
+  return isVoterEnrolled(row) ? 'enrolled' : 'awaiting_attestation';
 };
 
 // Only a voter the row leaves at the category step needs the category read.
@@ -506,6 +506,39 @@ const deriveEnrolmentStep = async ({
     ? 'awaiting_category'
     : 'awaiting_attestation';
 };
+
+/**
+ * Whether an enrolled voter lacks the category the rule now asks for. If so,
+ * the row is reopened, so every channel's enrolment flow takes them back.
+ */
+export async function reopenIfCategoryMissing({
+  row,
+  ...input
+}: CategorySourceInput & {
+  row: Pick<
+    DecisionVoterEnrolment,
+    'processInstanceId' | 'profileId' | 'taxonomyTermId' | 'enrolledAt'
+  >;
+}): Promise<boolean> {
+  if (
+    !isVoterEnrolled(row) ||
+    row.taxonomyTermId ||
+    !(await isCategoryRequired(input))
+  ) {
+    return false;
+  }
+  await db
+    .update(decisionVoterEnrolments)
+    .set({ enrolledAt: null, updatedAt: nowUtc() })
+    .where(
+      and(
+        eq(decisionVoterEnrolments.processInstanceId, row.processInstanceId),
+        eq(decisionVoterEnrolments.profileId, row.profileId),
+        isNull(decisionVoterEnrolments.taxonomyTermId),
+      ),
+    );
+  return true;
+}
 
 /** SMS has no category choice; only an address gives a category. */
 export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';

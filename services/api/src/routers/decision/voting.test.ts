@@ -1645,6 +1645,73 @@ describe.concurrent('submitVote with an enrolment rule', () => {
   });
 });
 
+describe.concurrent('submitVote after the rule starts requiring a category', () => {
+  const ATTESTATION = 'I affirm that I live in the city.';
+
+  it('given a member enrolled with no category, when the rule now places voters by boundary and they vote, then the vote is refused and their enrolment reopens', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const area = `Area 7 ${task.id}`;
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+      enrolment: { attestation: ATTESTATION },
+      beforeProposals: async (created) => {
+        const [term] = await ensureProposalCategoryTerms([area]);
+        onTestFinished(async () => {
+          await db
+            .delete(taxonomyTerms)
+            .where(inArray(taxonomyTerms.id, [term!.taxonomyTermId]));
+        });
+        await createDecisionBoundary({
+          profileId: created.instance.instance.profileId!,
+          name: area,
+          taxonomyTermId: term!.taxonomyTermId,
+        });
+      },
+    });
+    const key = {
+      processInstanceId: instance.instance.id,
+      authUserId: setup.user.id,
+    };
+    await affirmVoterAttestation(key);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.updateDecisionInstance({
+      instanceId: instance.instance.id,
+      phases: [
+        {
+          phaseId: 'voting',
+          rules: {
+            voting: {
+              submit: true,
+              enrolment: { attestation: ATTESTATION, boundary: true },
+            },
+          },
+        },
+      ],
+    });
+
+    await expect(
+      caller.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: proposals.map((p) => p.id),
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'VoterNotEnrolledError' } });
+
+    const row = await db.query.decisionVoterEnrolments.findFirst({
+      where: { processInstanceId: instance.instance.id },
+      columns: { enrolledAt: true, taxonomyTermId: true },
+    });
+    expect(row).toEqual({ enrolledAt: null, taxonomyTermId: null });
+    await expect(
+      db.query.decisionsVoteSubmissions.findFirst({
+        where: { processInstanceId: instance.instance.id },
+      }),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe.concurrent("submitVote scoped to the voter's category", () => {
   const ATTESTATION = 'I affirm that I live in the city.';
 
