@@ -7,6 +7,7 @@ import {
   useClaimAccount,
 } from '@/hooks/useClaimAccount';
 import { getLoginHref } from '@/utils/getLoginHref';
+import { getSafeRedirectPath } from '@op/common/client';
 import { useMount } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Spinner } from '@op/sense/Spinner';
@@ -56,6 +57,11 @@ export const LinkAccountPanel = () => {
     setTokenError,
     loginSuccess,
     setLoginSuccess,
+    // The mode lives with the code step in the shared store: this panel
+    // unmounts whenever useAuthUser refetches (returning from the email tab),
+    // and a remount must not downgrade a 'login' verification to 'claim'.
+    claimVerifyMode: verifyMode,
+    setClaimVerifyMode: setVerifyMode,
     clearPhoneFlow,
   } = useAuthPanelStore();
   const emailIsValid = isValidEmail(email);
@@ -76,6 +82,12 @@ export const LinkAccountPanel = () => {
   // `redirectParam` carries the locale prefix the locale-less /login route lacks.
   const goAfterLink = useCallback(() => {
     goToOnboarding(redirectParam);
+  }, [redirectParam]);
+
+  // Navigate to the validator's canonical (decoded) return value, never the
+  // raw param — an encoded `%2Fen%2F…` passes validation but won't route.
+  const goAfterLogin = useCallback(() => {
+    window.location.href = getSafeRedirectPath(redirectParam) ?? '/';
   }, [redirectParam]);
 
   // Attach the email to the anon user (see useClaimAccount). OTP sent → code
@@ -101,6 +113,7 @@ export const LinkAccountPanel = () => {
         goAfterLink();
         return;
       }
+      setVerifyMode(result.mode);
       setLoginSuccess(true);
       setIsSubmitting(false);
     } catch {
@@ -116,8 +129,12 @@ export const LinkAccountPanel = () => {
 
     setIsSubmitting(true);
     try {
-      const result = await verifyEmailCode({ email, token });
+      const result = await verifyEmailCode({ email, token, mode: verifyMode });
       if (result.ok) {
+        if (verifyMode === 'login') {
+          goAfterLogin();
+          return;
+        }
         // Freshly upgraded from anonymous — send them through onboarding.
         // isSubmitting stays true while the page unloads.
         goAfterLink();
@@ -132,7 +149,9 @@ export const LinkAccountPanel = () => {
     email,
     token,
     isSubmitting,
+    verifyMode,
     goAfterLink,
+    goAfterLogin,
     setTokenError,
     verifyEmailCode,
     t,
@@ -142,6 +161,7 @@ export const LinkAccountPanel = () => {
   // anon session (only the success/token state is cleared).
   const goBack = () => {
     setLoginSuccess(false);
+    setVerifyMode('claim');
     setToken(undefined);
     setTokenError(undefined);
     setLinkError(undefined);
