@@ -1,4 +1,4 @@
-# 0024. Add conversation storage tables
+# 0027. Add conversation storage tables
 
 Date: 2026-11-18
 
