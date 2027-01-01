@@ -3,6 +3,7 @@
  */
 import {
   OAUTH_ACCOUNT_EXISTS_ERROR,
+  OAUTH_LINK_FAILED_ERROR,
   isAccountExistsCode,
 } from '@/utils/oauthLinkErrors';
 import { createClient } from '@op/api/serverClient';
@@ -37,7 +38,7 @@ export const GET = async (request: NextRequest) => {
       'error',
       isAccountExistsCode(errorCode)
         ? OAUTH_ACCOUNT_EXISTS_ERROR
-        : 'There was an error signing you in.',
+        : OAUTH_LINK_FAILED_ERROR,
     );
     if (redirectPath !== null) {
       loginUrl.searchParams.set('redirect', redirectPath);

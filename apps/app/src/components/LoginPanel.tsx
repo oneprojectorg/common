@@ -2,7 +2,10 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { usePhoneLoginFlow } from '@/hooks/usePhoneLoginFlow';
-import { OAUTH_ACCOUNT_EXISTS_ERROR } from '@/utils/oauthLinkErrors';
+import {
+  OAUTH_ACCOUNT_EXISTS_ERROR,
+  OAUTH_LINK_FAILED_ERROR,
+} from '@/utils/oauthLinkErrors';
 import { trpc } from '@op/api/client';
 import { getSafeRedirectPath } from '@op/common/client';
 import { APP_NAME, OPURLConfig } from '@op/core';
@@ -56,7 +59,14 @@ export const LoginPanel = () => {
   const errorParam = searchParams.get('error');
   // A notice, not an error: the visitor still needs the sign-in controls.
   const googleAccountExists = errorParam === OAUTH_ACCOUNT_EXISTS_ERROR;
-  const error = googleAccountExists ? null : errorParam;
+  const error = (() => {
+    if (googleAccountExists) {
+      return null;
+    }
+    return errorParam === OAUTH_LINK_FAILED_ERROR
+      ? t('auth.signInError')
+      : errorParam;
+  })();
   const isSignup = searchParams.get('signup');
   const redirectParam = getSafeRedirectPath(searchParams.get('redirect'));
 

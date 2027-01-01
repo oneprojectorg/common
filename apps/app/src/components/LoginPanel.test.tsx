@@ -109,6 +109,13 @@ describe('LoginPanel', () => {
     );
   });
 
+  it('given a failed Google link, then the panel shows the translated sign-in error', () => {
+    renderPanel('error=link_failed');
+
+    expect(screen.getByText(messages.auth.signInError)).toBeTruthy();
+    expect(screen.queryByText('link_failed')).toBeNull();
+  });
+
   it('given any other sign-in error, then the panel shows the error state', () => {
     renderPanel('error=Something%20went%20wrong');
 

@@ -5,6 +5,9 @@
  */
 export const OAUTH_ACCOUNT_EXISTS_ERROR = 'account_exists';
 
+/** Any other failed link; LoginPanel shows its translated sign-in error. */
+export const OAUTH_LINK_FAILED_ERROR = 'link_failed';
+
 /** GoTrue error codes for an identity or address that belongs to an account. */
 const ACCOUNT_EXISTS_CODES = new Set([
   'identity_already_exists',

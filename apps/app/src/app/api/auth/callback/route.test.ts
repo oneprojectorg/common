@@ -102,4 +102,16 @@ describe('/api/auth/callback', () => {
     expect(location.searchParams.get('redirect')).toBe(ONBOARDING);
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
+
+  it('given a link that fails for another reason, then login gets a code it can translate, not English text', async () => {
+    const response = await callback({
+      link: '1',
+      redirect: ONBOARDING,
+      error: 'access_denied',
+    });
+
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(location.searchParams.get('error')).toBe('link_failed');
+    expect(location.searchParams.get('redirect')).toBe(ONBOARDING);
+  });
 });
