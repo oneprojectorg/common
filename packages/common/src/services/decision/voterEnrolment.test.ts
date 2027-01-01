@@ -5,7 +5,7 @@ import {
 } from '@op/common/testing/data';
 import { db, eq, inArray } from '@op/db/client';
 import { ProcessStatus, processInstances, taxonomyTerms } from '@op/db/schema';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { isRecord } from '../../utils/isRecord';
 import type { DecisionSchemaDefinition } from './schemas/types';
@@ -1273,5 +1273,36 @@ describe.concurrent('suggestVoterAddresses', () => {
       }),
     ).rejects.toMatchObject({ name: 'ValidationError' });
     expect(searched).toBe(false);
+  });
+});
+
+// Not concurrent: the spy on the shared client would break other tests' lookups.
+describe('a failed category lookup', () => {
+  it('given a category the voter must choose, when the category lookup fails, then the affirmation is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: false,
+      chooseCategory: true,
+      categoryLabels: [`Area A ${task.id}`],
+      label: task.id,
+      onTestFinished,
+    });
+    const key = { processInstanceId: instanceId, authUserId };
+    await startVoterEnrolment(key);
+    const lookup = vi
+      .spyOn(db.query.taxonomies, 'findFirst')
+      .mockRejectedValue(new Error('category lookup failed'));
+    onTestFinished(() => lookup.mockRestore());
+
+    await expect(affirmVoterAttestation(key)).rejects.toThrow(
+      'category lookup failed',
+    );
+    await expect(findVoterEnrolment(key)).resolves.toMatchObject({
+      enrolledAt: null,
+    });
   });
 });

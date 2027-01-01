@@ -25,7 +25,7 @@ import {
   getAddressSearch,
   getGeocoder,
 } from './geocoder';
-import { getProcessCategories } from './getProcessCategories';
+import { loadProcessCategories } from './getProcessCategories';
 import { resolvePhases } from './instancePhases';
 import {
   hasDecisionBoundaries,
@@ -456,7 +456,7 @@ async function isCategoryRequired({
   if (!rule.chooseCategory) {
     return false;
   }
-  const categories = await getProcessCategories({
+  const categories = await loadProcessCategories({
     processInstanceId: instance.id,
     user,
   });
@@ -548,7 +548,7 @@ export async function chooseVoterCategory({
     );
   }
 
-  const categories = await getProcessCategories({
+  const categories = await loadProcessCategories({
     processInstanceId,
     user: { id: authUserId },
   });
