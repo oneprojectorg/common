@@ -15,6 +15,7 @@ export {
   supabaseTestClient,
 } from './supabase';
 
+export { asAuthUser } from './helpers/asAuthUser';
 export { TestDecisionsDataManager } from './helpers/TestDecisionsDataManager';
 export { completeDecisionDuring } from './helpers/completeDecisionDuring';
 export {
