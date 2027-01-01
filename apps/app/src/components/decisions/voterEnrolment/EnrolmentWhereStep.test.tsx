@@ -166,4 +166,20 @@ describe('EnrolmentWhereStep', () => {
       address: '90 W Broad St, Columbus, OH',
     });
   });
+
+  it('given suggestions that fail while the voter types, then the field shows no results and no error', async () => {
+    rule.boundary = true;
+    suggest.mockRejectedValueOnce(new Error('Maps API error'));
+    const user = userEvent.setup();
+    renderStep();
+
+    await user.type(
+      screen.getByRole('combobox', { name: 'Home address' }),
+      'col',
+    );
+
+    expect(await screen.findByText('No results')).toBeTruthy();
+    expect(suggest).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/couldn't look up/)).toBeNull();
+  });
 });

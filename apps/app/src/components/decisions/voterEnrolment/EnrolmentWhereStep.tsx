@@ -207,6 +207,7 @@ const AddressField = ({
     enabled: search.enabled,
     placeholderData: (previous) => previous,
     gcTime: 0,
+    retry: false,
     meta: { persist: false },
   });
 
@@ -216,10 +217,7 @@ const AddressField = ({
   });
 
   const result = resolve.data;
-  const failure = getFailure(
-    result?.status,
-    suggestions.isError || resolve.isError,
-  );
+  const failure = getFailure(result?.status, resolve.isError);
 
   let outcome: ReactNode = null;
   if (resolve.isPending) {
