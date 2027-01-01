@@ -2,6 +2,7 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { usePhoneLoginFlow } from '@/hooks/usePhoneLoginFlow';
+import { OAUTH_ACCOUNT_EXISTS_ERROR } from '@/utils/oauthLinkErrors';
 import { trpc } from '@op/api/client';
 import { getSafeRedirectPath } from '@op/common/client';
 import { APP_NAME, OPURLConfig } from '@op/core';
@@ -52,7 +53,11 @@ export const LoginPanel = () => {
 
   const { mounted } = useMount();
   const searchParams = useSearchParams();
-  const error = searchParams.get('error');
+  const errorParam = searchParams.get('error');
+  const error =
+    errorParam === OAUTH_ACCOUNT_EXISTS_ERROR
+      ? t('auth.googleAccountExistsError')
+      : errorParam;
   const isSignup = searchParams.get('signup');
   const redirectParam = getSafeRedirectPath(searchParams.get('redirect'));
 

@@ -50,7 +50,8 @@ enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
 enable_signup = true
 enable_anonymous_sign_ins = true
-enable_manual_linking = false
+# The Google claim (useClaimAccount linkGoogle) links onto an anonymous user.
+enable_manual_linking = true
 
 [auth.email]
 enable_signup = true

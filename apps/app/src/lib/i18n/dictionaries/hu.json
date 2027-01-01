@@ -152,7 +152,8 @@
     "inviteMoreAction": "További személyek meghívása",
     "alreadySignedInError": "Ön már be van jelentkezve. Töltse újra az oldalt a folytatáshoz.",
     "emailCodeNotSentError": "Nem tudtunk kódot küldeni erre az e-mail-címre. Ellenőrizze a címet és próbálja újra, vagy jelentkezzen be, ha már van fiókja.",
-    "phoneCodeNotSentError": "Nem tudtunk kódot küldeni SMS-ben erre a számra. Ellenőrizze a számot és próbálja újra, vagy jelentkezzen be, ha már van fiókja."
+    "phoneCodeNotSentError": "Nem tudtunk kódot küldeni SMS-ben erre a számra. Ellenőrizze a számot és próbálja újra, vagy jelentkezzen be, ha már van fiókja.",
+    "googleLinkError": "Nem sikerült összekapcsolni a Google-fiókodat. Próbáld újra, vagy használd inkább az e-mail-címedet."
   },
   "auth": {
     "welcomeHeading": "Üdvözöljük itt:",
@@ -208,7 +209,8 @@
     "codeSentToEmail": "Kódot küldtünk a(z) {email} címre",
     "verifyAction": "Ellenőrzés és folytatás",
     "checkTextsTitle": "Nézze meg az SMS-eit",
-    "checkEmailTitle": "Nézze meg az e-mailjeit"
+    "checkEmailTitle": "Nézze meg az e-mailjeit",
+    "googleAccountExistsError": "Ehhez a Google-fiókhoz már tartozik itt fiók. A folytatáshoz jelentkezz be a Google-lel."
   },
   "org": {
     "nameLabel": "Szervezet neve",

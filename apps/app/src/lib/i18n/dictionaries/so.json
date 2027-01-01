@@ -152,7 +152,8 @@
     "inviteMoreAction": "Casuun dad kale",
     "alreadySignedInError": "Horeyba waad u soo gashay. Dib u shub bogga si aad u sii wadato.",
     "emailCodeNotSentError": "Ma awoodin inaan kood u dirno ciwaankan iimaylka. Hubi ciwaanka oo mar kale isku day, ama soo gal haddii aad horey u lahayd akoon.",
-    "phoneCodeNotSentError": "Ma awoodin inaan kood u dirno lambarkan. Hubi lambarka oo mar kale isku day, ama soo gal haddii aad horey u lahayd akoon."
+    "phoneCodeNotSentError": "Ma awoodin inaan kood u dirno lambarkan. Hubi lambarka oo mar kale isku day, ama soo gal haddii aad horey u lahayd akoon.",
+    "googleLinkError": "Ma aanu xidhi karin akoonkaaga Google. Isku day mar kale, ama isticmaal iimaylkaaga."
   },
   "auth": {
     "welcomeHeading": "Ku soo dhawoow",
@@ -208,7 +209,8 @@
     "codeSentToEmail": "Furaha waxaan u dirnay {email}",
     "verifyAction": "Xaqiiji oo sii wad",
     "checkTextsTitle": "Hubi fariimahaaga",
-    "checkEmailTitle": "Hubi iimaylkaaga"
+    "checkEmailTitle": "Hubi iimaylkaaga",
+    "googleAccountExistsError": "Akoonkaas Google wuxuu horey u leeyahay akoon halkan. Ku gal Google si aad u sii wadato."
   },
   "org": {
     "nameLabel": "Magaca Ururka",

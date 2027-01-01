@@ -152,7 +152,8 @@
     "inviteMoreAction": "Invitar a más personas",
     "alreadySignedInError": "Ya has iniciado sesión. Recarga la página para continuar.",
     "emailCodeNotSentError": "No pudimos enviar un código a esta dirección de correo electrónico. Revisa la dirección e inténtalo de nuevo, o inicia sesión si ya tienes una cuenta.",
-    "phoneCodeNotSentError": "No pudimos enviar un código por SMS a este número. Revisa el número e inténtalo de nuevo, o inicia sesión si ya tienes una cuenta."
+    "phoneCodeNotSentError": "No pudimos enviar un código por SMS a este número. Revisa el número e inténtalo de nuevo, o inicia sesión si ya tienes una cuenta.",
+    "googleLinkError": "No pudimos conectar tu cuenta de Google. Inténtalo de nuevo o usa tu correo electrónico."
   },
   "auth": {
     "welcomeHeading": "Bienvenido a",
@@ -208,7 +209,8 @@
     "codeSentToEmail": "Te enviamos un código a {email}",
     "verifyAction": "Verificar y continuar",
     "checkTextsTitle": "Revisa tus mensajes de texto",
-    "checkEmailTitle": "Revisa tu correo electrónico"
+    "checkEmailTitle": "Revisa tu correo electrónico",
+    "googleAccountExistsError": "Esa cuenta de Google ya tiene una cuenta aquí. Inicia sesión con Google para continuar."
   },
   "org": {
     "nameLabel": "Nombre de la organización",

@@ -25,7 +25,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@op/sense/Dialog';
-import { createSBBrowserClient } from '@op/supabase/client';
 import { type ReactNode, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
@@ -100,6 +99,12 @@ export const ClaimAccountDialogBody = ({
           <Alert variant="destructive">
             <LuCircleAlert />
             <AlertTitle>{flow.contactError}</AlertTitle>
+          </Alert>
+        ) : null}
+        {!otpSent && flow.googleError ? (
+          <Alert variant="destructive">
+            <LuCircleAlert />
+            <AlertTitle>{flow.googleError}</AlertTitle>
           </Alert>
         ) : null}
 
@@ -204,12 +209,12 @@ const useClaimAccountFlow = ({
   afterClaim: AfterClaim;
 }) => {
   const t = useTranslations();
-  const supabase = createSBBrowserClient();
   const {
     requestEmailCode,
     verifyEmailCode,
     requestPhoneCode,
     verifyPhoneCode,
+    linkGoogle,
   } = useClaimAccount();
   const completeOnboarding = useCompleteOnboarding();
   const smsEnabled = useFeatureFlag('sms-login') ?? false;
@@ -220,6 +225,7 @@ const useClaimAccountFlow = ({
   const [token, setToken] = useState<string | undefined>();
   const [otpSent, setOtpSentState] = useState(false);
   const [contactError, setContactError] = useState<string | undefined>();
+  const [googleError, setGoogleError] = useState<string | undefined>();
   const [codeError, setCodeError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasAgreed, setHasAgreed] = useState(false);
@@ -239,21 +245,31 @@ const useClaimAccountFlow = ({
     : isValidEmail(email);
   const canSendCode = contactIsValid && (!needsConsent || hasAgreed);
 
-  // KNOWN GAP: /api/auth/callback enforces the invite-only allow-list, so an
-  // uninvited visitor is rejected and their new account deleted. Needs a
-  // claim-flow equivalent (linkIdentity).
   const continueWithGoogle = async () => {
-    const callbackUrl = new URL('/api/auth/callback', window.location.origin);
-    callbackUrl.searchParams.set(
-      'redirect',
-      getOnboardingPath(returnPath, {
+    if (isSubmitting) {
+      return;
+    }
+    setIsSubmitting(true);
+    setGoogleError(undefined);
+    // Stays submitting on success, as the page leaves for Google.
+    const result = await linkGoogle({
+      redirect: getOnboardingPath(returnPath, {
         personalDetails: afterClaim === 'onboarding',
       }),
+      mintAnonSession: true,
+    }).catch(() => null);
+    if (result?.ok) {
+      return;
+    }
+    if (!result?.alreadySignedIn) {
+      logger.error('claim: linkGoogle failed', { code: result?.code });
+    }
+    setGoogleError(
+      result?.alreadySignedIn
+        ? t('onboarding.alreadySignedInError')
+        : t('onboarding.googleLinkError'),
     );
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: callbackUrl.toString() },
-    });
+    setIsSubmitting(false);
   };
 
   const finishClaim = async (setError: (message: string) => void) => {
@@ -372,6 +388,7 @@ const useClaimAccountFlow = ({
     token,
     otpSent,
     contactError,
+    googleError,
     codeError,
     isSubmitting,
     hasAgreed,

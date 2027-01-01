@@ -9,21 +9,29 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ClaimAccountDialogBody } from './ClaimAccountDialogBody';
 
-const { assign, completeOnboarding, goToOnboarding, requestEmailCode } =
-  vi.hoisted(() => ({
-    assign: vi.fn(),
-    completeOnboarding: vi.fn(async () => undefined),
-    goToOnboarding: vi.fn(),
-    // Confirmations off: no code to enter.
-    requestEmailCode: vi.fn(async () => ({ ok: true, needsOtp: false })),
-  }));
+const {
+  assign,
+  completeOnboarding,
+  goToOnboarding,
+  requestEmailCode,
+  linkGoogle,
+} = vi.hoisted(() => ({
+  assign: vi.fn(),
+  completeOnboarding: vi.fn(async () => undefined),
+  goToOnboarding: vi.fn(),
+  // Confirmations off: no code to enter.
+  requestEmailCode: vi.fn(async () => ({ ok: true, needsOtp: false })),
+  linkGoogle: vi.fn<
+    () => Promise<{ ok: boolean; needsOtp?: boolean; code?: string }>
+  >(async () => ({ ok: true, needsOtp: false })),
+}));
 
 vi.mock('@/hooks/useClaimAccount', () => ({
   getClaimEmailErrorMessage: () => '',
   getClaimPhoneErrorMessage: () => '',
   getOnboardingPath: (dest: string) => `/en/start?promote=1&redirect=${dest}`,
   goToOnboarding,
-  useClaimAccount: () => ({ requestEmailCode }),
+  useClaimAccount: () => ({ requestEmailCode, linkGoogle }),
 }));
 vi.mock('@/hooks/useCompleteOnboarding', () => ({
   useCompleteOnboarding: () => completeOnboarding,
@@ -115,5 +123,31 @@ describe('ClaimAccountDialogBody', () => {
 
     expect(requestEmailCode).not.toHaveBeenCalled();
     expect(completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('given an uninvited visitor, when they continue with Google, then Google is linked onto their visitor session and they return through onboarding', async () => {
+    const user = userEvent.setup();
+    renderBody('return');
+
+    await user.click(screen.getByRole('button', { name: /Google/ }));
+
+    expect(linkGoogle).toHaveBeenCalledWith({
+      redirect: `/en/start?promote=1&redirect=${RETURN_PATH}`,
+      mintAnonSession: true,
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('given Google cannot be linked, when they continue with Google, then they are told and can use their email instead', async () => {
+    linkGoogle.mockResolvedValueOnce({ ok: false, code: 'unexpected' });
+    const user = userEvent.setup();
+    renderBody('return');
+
+    await user.click(screen.getByRole('button', { name: /Google/ }));
+
+    expect(
+      await screen.findByText(/couldn't connect your Google account/),
+    ).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Email' })).toBeTruthy();
   });
 });
