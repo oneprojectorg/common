@@ -4,7 +4,7 @@ import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
 import {
-  networkAuthenticatedProcedure,
+  authenticatedConfirmedProcedure,
   openProcedure,
   router,
 } from '../../trpcFactory';
@@ -22,7 +22,8 @@ const submitVoteInput = z.object({
 
 export const votingRouter = router({
   // Submit user's vote (validates against current schema)
-  submitVote: networkAuthenticatedProcedure({
+  // Confirmed tier, not network: a public decision's voters may be outside it.
+  submitVote: authenticatedConfirmedProcedure({
     rateLimit: { windowSize: 10, maxRequests: 5 },
   })
     .input(submitVoteInput)

@@ -31,6 +31,9 @@ export const getMyAccount = router({
           },
           options: {
             skipMemCache: true,
+            // A read racing completeOnboarding would otherwise re-cache the
+            // un-onboarded row after its invalidate.
+            skipCacheWrite: (row) => !row?.onboardedAt,
           },
         }),
         getNetworkMembership(ctx.user.email),

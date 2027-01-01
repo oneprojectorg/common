@@ -17,6 +17,7 @@ import {
 import { and, db, eq, sql } from '@op/db/test';
 import { randomUUID } from 'node:crypto';
 
+import { categoryTermUri } from '../../src/services/decision/categoryTermUri';
 import { type CreateProposalResult, createProposal } from './decision-data';
 
 export interface ReviewSettings {
@@ -363,22 +364,7 @@ export async function createReviewScenario(
   return { proposal, assignedProposalHistoryId, assignment, revisionRequest };
 }
 
-/**
- * Category label → taxonomy term slug. Must match production's `categoryTermUri`
- * (slugify) for the ASCII labels the e2e suite uses so `getProcessCategories`
- * resolves the config category to the term this helper creates.
- */
-export function categoryTermUri(label: string): string {
-  return (
-    label
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      // Runs are already collapsed above, so a single leading/trailing dash is
-      // all that can remain — strip it without a quantifier (avoids ReDoS).
-      .replace(/^-|-$/g, '')
-  );
-}
+export { categoryTermUri };
 
 export interface EnsuredCategoryTerm {
   label: string;

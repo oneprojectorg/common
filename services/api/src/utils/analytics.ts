@@ -11,6 +11,12 @@ import {
   trackRelationshipAccepted as trackRelationshipAcceptedOriginal,
   trackRelationshipAdded as trackRelationshipAddedOriginal,
   trackUserPost as trackUserPostOriginal,
+  trackVoterCategoryResolved as trackVoterCategoryResolvedOriginal,
+  trackVoterEnrolled as trackVoterEnrolledOriginal,
+} from '@op/analytics';
+import type {
+  VoterCategoryResolutionMethod,
+  VoterCategoryResolutionOutcome,
 } from '@op/analytics';
 
 /**
@@ -168,6 +174,41 @@ export const trackManualTransitionConfirmed = (
     additionalProps,
   );
 };
+
+/** A voter's address or choice was matched against the decision's categories. */
+export const trackVoterCategoryResolved = ({
+  ctx,
+  processInstanceId,
+  method,
+  outcome,
+}: {
+  ctx: AnalyticsContext;
+  processInstanceId: string;
+  method: VoterCategoryResolutionMethod;
+  outcome: VoterCategoryResolutionOutcome;
+}) =>
+  trackVoterCategoryResolvedOriginal({
+    userId: ctx.user.id,
+    processId: processInstanceId,
+    method,
+    outcome,
+  });
+
+/** A voter affirmed the attestation. */
+export const trackVoterEnrolled = ({
+  ctx,
+  processInstanceId,
+  hasCategory,
+}: {
+  ctx: AnalyticsContext;
+  processInstanceId: string;
+  hasCategory: boolean;
+}) =>
+  trackVoterEnrolledOriginal({
+    userId: ctx.user.id,
+    processId: processInstanceId,
+    hasCategory,
+  });
 
 /**
  * Generic event tracking with automatic context injection

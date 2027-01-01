@@ -31,9 +31,14 @@ profile_id)`.
 The row holds `taxonomy_term_id`, the district category the address
 resolved to, and not the address. The boundary is the lookup step, not
 the stored fact: the address falls inside a boundary, and the boundary
-carries its term (`decision_boundaries.taxonomy_term_id`). Only a
-street-level match places a voter: a city, ZIP or street alone can span
-boundaries, so it reads as not found. A decision
+carries its term (`decision_boundaries.taxonomy_term_id`). The lookup,
+and the suggestions the web shows while the voter types, go through the
+shared geocoding cache. It keys entries by the query text alone, so a
+cached address records that someone looked it up, not who. The
+suggestions travel in a request body, not in a URL that a request log
+keeps beside the user. Both lean toward the centre of the decision's
+proposal map, and both keep only street-level matches: a city, ZIP or
+street alone can span boundaries, so it reads as not found. A decision
 with no boundaries enrols the voter with a null term, and a
 non-geographic grouping is a term like any other (`taxonomy_terms`
 carries a `facet` for that).
@@ -49,15 +54,52 @@ is no check constraint: an attestation-only decision enrols with a
 null term.
 
 Whether a decision requires enrolment is a phase rule,
-`voting.enrolment: { attestation, boundary }`, beside the ballot caps
-(`voterBudget`, `maxVotesPerMember`). Absent means no enrolment step.
-`boundary: true` requires the address to fall inside one of the
-decision's boundaries.
+`voting.enrolment: { attestation, boundary, chooseCategory }`, beside
+the ballot caps (`voterBudget`, `maxVotesPerMember`). Absent means no
+enrolment step. `boundary: true` requires the address to fall inside
+one of the decision's boundaries. `chooseCategory: true` lets the voter
+pick the term from the decision's categories instead of giving an
+address; with both set the address comes first and the choice is the
+fallback. A voter must hold a category before they affirm when
+`boundary` is set and the decision can give them one: a boundary that
+links a category, or a process category to choose. The rule is the same
+on every channel. SMS offers no choice, so a decision that relies on the
+choice alone must not take SMS votes; the service does not relax the
+requirement for a channel that cannot meet it.
+Otherwise they enrol with a null term; a choice without `boundary` is
+offered, never demanded. Once enrolled, the category is fixed: a later address or
+choice is refused, since the attestation covered the category held when
+it was affirmed. A voter enrolled with a null term before the rule began
+requiring a category is asked for one: the web fills the missing term on
+the enrolled row, and a vote reopens the row so any channel enrols them
+again.
+
+The web ballot runs the same steps as SMS, through
+`decision.getVoterEnrolment`, `resolveVoterAddress`,
+`chooseVoterCategory` and `affirmVoterAttestation`. A voter picks a term
+only from `getProcessCategories`, so the row never points outside the
+decision. The web opens the row with the voter's first write rather than
+a start step of its own. The step the dialog opens on derives from the
+row, or from its absence, the same way status does; SMS reads the same
+derivation, with the category step as its address step.
+
+The code and the copy name the grouping a category, never a district: a
+decision's own categories carry whatever noun the organisers chose, and
+the voter-facing copy reads the term label ("Proposals in District 5")
+rather than a word for the kind of term.
 
 ## Consequences
 
 - `submitVote` refuses a ballot from a voter whose row has no
   `enrolled_at` when the rule is set, on the web and over SMS alike.
+- `submitVote` and the enrolment writes sit on the confirmed-user tier,
+  not the network allow-list: a public decision's voter claims an
+  account by email or phone and is a confirmed identity, which is what
+  one ballot per person needs. The service still asserts the vote
+  permission, which the decision's Public role grants. The enrolment
+  services assert only that the caller can read the decision, the bar
+  the SMS channel already applies, so a reader without the vote
+  permission can enrol and is refused at the ballot.
 - Deleting a decision deletes its enrolments. Deleting the category
   term keeps the enrolment and clears its district.
 - The address passes through the webhook and the Inngest event payload

@@ -2,7 +2,7 @@ import { cache } from '@op/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { forwardGeocode } from './forwardGeocode';
-import { getGeocoder } from './geocoder';
+import { getAddressSearch, getGeocoder } from './geocoder';
 
 // Runs `fetch()` directly so a test sees whether a lookup went through it.
 vi.mock('@op/cache', () => ({
@@ -64,20 +64,29 @@ describe('forwardGeocode', () => {
     });
   });
 
-  it("given a voter's address, then the geocoder reads it through the same cache", async () => {
+  it("given a voter's address, then the geocoder and the suggestions share the cache entry", async () => {
     const point = await getGeocoder()('90 W Broad St');
+    const suggestions = await getAddressSearch()('90 W Broad St');
 
     expect(point).toMatchObject([{ lat: 39.9612, lng: -82.9988 }]);
-    expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
-      type: 'geonames',
-      params: ['90%20W%20Broad%20St', undefined, undefined],
-    });
+    expect(suggestions).toEqual([
+      {
+        id: 'place-1',
+        name: 'City Hall',
+        address: '90 W Broad St, Columbus, OH, USA',
+      },
+    ]);
+    expect(mockCache.mock.calls.map(([options]) => options.params)).toEqual([
+      ['90%20W%20Broad%20St', undefined, undefined],
+      ['90%20W%20Broad%20St', undefined, undefined],
+    ]);
   });
 
-  it('given only a city, then the geocoder finds nothing', async () => {
+  it('given only a city, then neither the geocoder nor the suggestions offer it', async () => {
     answerWith([city]);
 
     expect(await getGeocoder()('Columbus, Ohio')).toEqual([]);
+    expect(await getAddressSearch()('Columbus, Ohio')).toEqual([]);
   });
 
   it('given a city ahead of a street-level place, then the geocoder takes the street-level one', async () => {

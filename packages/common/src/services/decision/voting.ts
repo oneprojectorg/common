@@ -16,7 +16,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
-  VoteOutsideDistrictError,
+  VoteOutsideCategoryError,
   VoterNotEnrolledError,
 } from '../../utils';
 import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
@@ -45,7 +45,7 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from './utils/phaseSettings';
-import { isVoterEnrolled } from './voterEnrolment';
+import { isVoterEnrolled, reopenIfCategoryMissing } from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
@@ -382,7 +382,7 @@ export const submitVote = async ({
       throw new NotFoundError('Decision profile', data.processInstanceId);
     }
 
-    // Check user permissions
+    // `getProfileAccessRoles` unions in the decision's Public role grants.
     await assertProfileAccess({
       user: { id: authUserId },
       profileId: processInstance.profileId,
@@ -414,11 +414,20 @@ export const submitVote = async ({
         where: { processInstanceId: data.processInstanceId, profileId },
       });
 
-      if (!isVoterEnrolled(enrolment)) {
+      if (
+        !isVoterEnrolled(enrolment) ||
+        (enrolment &&
+          (await reopenIfCategoryMissing({
+            row: enrolment,
+            instance: processInstance,
+            rule: phaseConfig.enrolment,
+            user: { id: authUserId },
+          })))
+      ) {
         throw new VoterNotEnrolledError();
       }
 
-      await assertSelectionsInDistrict({
+      await assertSelectionsInCategory({
         taxonomyTermId: enrolment?.taxonomyTermId ?? null,
         selectedProposalIds: data.selectedProposalIds,
       });
@@ -684,7 +693,7 @@ export const getVotingStatus = async ({
   }
 };
 
-async function assertSelectionsInDistrict({
+async function assertSelectionsInCategory({
   taxonomyTermId,
   selectedProposalIds,
 }: {
@@ -702,9 +711,9 @@ async function assertSelectionsInDistrict({
     },
     columns: { proposalId: true },
   });
-  const inDistrict = new Set(tagged.map((row) => row.proposalId));
+  const inCategory = new Set(tagged.map((row) => row.proposalId));
 
-  if (selectedProposalIds.some((id) => !inDistrict.has(id))) {
-    throw new VoteOutsideDistrictError();
+  if (selectedProposalIds.some((id) => !inCategory.has(id))) {
+    throw new VoteOutsideCategoryError();
   }
 }
