@@ -182,4 +182,21 @@ describe('EnrolmentWhereStep', () => {
     expect(suggest).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/couldn't look up/)).toBeNull();
   });
+
+  it('given suggestions for a typed address, when the voter clears the field, then none stay pickable', async () => {
+    rule.boundary = true;
+    const user = userEvent.setup();
+    renderStep();
+    const field = screen.getByRole('combobox', { name: 'Home address' });
+
+    await user.type(field, '90 W Broad');
+    expect(
+      await screen.findByRole('option', { name: /Columbus City Hall/ }),
+    ).toBeTruthy();
+
+    await user.clear(field);
+
+    await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
+    expect(resolve).not.toHaveBeenCalled();
+  });
 });

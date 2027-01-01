@@ -51,7 +51,8 @@ export function AddressCombobox<T extends AddressOption>({
 
   return (
     <Combobox
-      items={items}
+      // Results for text the field no longer holds must not stay pickable.
+      items={hasQuery ? items : []}
       // The server already filtered.
       filter={null}
       onInputValueChange={(value, { reason }) => {
