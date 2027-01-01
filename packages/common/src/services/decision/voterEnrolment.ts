@@ -75,8 +75,12 @@ const nowUtc = () => sql`(now() AT TIME ZONE 'utc'::text)`;
 
 // The category is fixed once the voter has affirmed (ADR 0008).
 const notYetEnrolled = sql`${decisionVoterEnrolments.enrolledAt} IS NULL`;
-// A term is set once; an enrolled voter may only fill one that is missing.
-const termStillOpen = sql`${notYetEnrolled} OR ${decisionVoterEnrolments.taxonomyTermId} IS NULL`;
+// A term is set once. An enrolled voter may fill a missing one only where
+// the rule places voters by address, which is where a term becomes required.
+const termStillOpen = (rule: EnrolmentRule) =>
+  rule.boundary
+    ? sql`${notYetEnrolled} OR ${decisionVoterEnrolments.taxonomyTermId} IS NULL`
+    : notYetEnrolled;
 
 // Read access is enough to enrol; `submitVote` checks the vote permission.
 const ENROLMENT_READ: AccessZonePermissionInput = [
@@ -195,16 +199,18 @@ const setEnrolmentTerm = async ({
   processInstanceId,
   profileId,
   taxonomyTermId,
+  rule,
 }: {
   processInstanceId: string;
   profileId: string;
-  taxonomyTermId: string | null;
+  taxonomyTermId: string;
+  rule: EnrolmentRule;
 }): Promise<DecisionVoterEnrolment> => {
   const row = await upsertEnrolment({
     processInstanceId,
     profileId,
     set: { taxonomyTermId },
-    setWhere: termStillOpen,
+    setWhere: termStillOpen(rule),
   });
 
   if (!row) {
@@ -268,9 +274,13 @@ export async function resolveVoterAddress({
     authUserId,
   });
 
-  // Refuses before the lookup once the voter has affirmed.
+  // Refuses before the lookup once the voter has affirmed with a term.
   const [opened, bias] = await Promise.all([
-    upsertEnrolment({ processInstanceId, profileId, setWhere: notYetEnrolled }),
+    upsertEnrolment({
+      processInstanceId,
+      profileId,
+      setWhere: termStillOpen(rule),
+    }),
     findAddressBias({ instance, phaseId: phase.phaseId }),
   ]);
   if (!opened) {
@@ -315,7 +325,12 @@ export async function resolveVoterAddress({
   // An address with no category keeps one chosen before. The write is refused
   // if an affirmation landed during the lookup.
   if (taxonomyTermId) {
-    await setEnrolmentTerm({ processInstanceId, profileId, taxonomyTermId });
+    await setEnrolmentTerm({
+      processInstanceId,
+      profileId,
+      taxonomyTermId,
+      rule,
+    });
   }
 
   return {
@@ -502,9 +517,10 @@ const deriveEnrolmentStep = async ({
   if (step !== 'awaiting_category') {
     return step;
   }
-  return (await isCategoryRequired(input))
-    ? 'awaiting_category'
-    : 'awaiting_attestation';
+  return enrolmentStepFor({
+    row,
+    categoryRequired: await isCategoryRequired(input),
+  });
 };
 
 /**
@@ -590,7 +606,12 @@ export async function chooseVoterCategory({
     throw new ValidationError('That category is not part of this decision');
   }
 
-  return setEnrolmentTerm({ processInstanceId, profileId, taxonomyTermId });
+  return setEnrolmentTerm({
+    processInstanceId,
+    profileId,
+    taxonomyTermId,
+    rule,
+  });
 }
 
 export interface VoterEnrolmentState {
