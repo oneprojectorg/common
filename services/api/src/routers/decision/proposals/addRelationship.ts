@@ -29,12 +29,13 @@ export const addProposalRelationshipRouter = router({
   })
     .input(proposalRelationshipInputSchema)
     .mutation(async ({ input, ctx }) => {
-      const { targetProfileId, relationshipType } = input;
+      const { targetProfileId, relationshipType, expectedPhaseId } = input;
 
       const { proposalId, processInstanceId, mergeTargetIds } =
         await assertProposalEngagementAccess({
           user: ctx.user,
           profileId: targetProfileId,
+          expectedPhaseId,
         });
 
       const { sourceProfileId } = await addProfileRelationship({

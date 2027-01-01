@@ -29,7 +29,7 @@ import {
 import { createSBBrowserClient } from '@op/supabase/client';
 import { usePathname } from 'next/navigation';
 import { useQueryState } from 'nuqs';
-import { type ReactNode, Suspense, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -48,6 +48,14 @@ import {
 } from '../AuthPanel';
 import { HeaderUserMenu } from '../SiteHeader';
 import { isValidEmail } from './emailUtils';
+import {
+  type JoinTrigger,
+  PENDING_ENGAGEMENT_PARAM,
+  clearPendingEngagementProof,
+  joinPromptKeys,
+  parseJoinParam,
+  withPendingEngagement,
+} from './pendingEngagement';
 
 /**
  * "Join" flow for public decision processes: claims a full account for the
@@ -68,17 +76,38 @@ export const JoinAccountModal = ({
 }) => {
   const { user } = useUser();
   const [join, setJoin] = useQueryState('join');
+  const [, setResume] = useQueryState(PENDING_ENGAGEMENT_PARAM);
 
-  const isOpen = isJoinEligible(user) && join === '1';
+  const trigger = parseJoinParam(join);
+  const isOpen = isJoinEligible(user) && trigger !== null;
 
   const close = () => {
+    clearPendingEngagementProof();
     void setJoin(null);
+    void setResume(null);
   };
+
+  const hadTrigger = useRef(false);
+  useEffect(() => {
+    if (hadTrigger.current && trigger === null) {
+      clearPendingEngagementProof();
+    }
+    hadTrigger.current = trigger !== null;
+  }, [trigger]);
+  useEffect(
+    () => () => {
+      if (hadTrigger.current) {
+        clearPendingEngagementProof();
+      }
+    },
+    [],
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => (open ? null : close())}>
       <DialogContent className="sm:max-w-128">
         <JoinAccountModalContent
+          trigger={trigger ?? 'generic'}
           close={close}
           processInstanceId={processInstanceId}
         />
@@ -154,9 +183,11 @@ export const JoinOrUserMenu = ({
 };
 
 const JoinAccountModalContent = ({
+  trigger,
   close,
   processInstanceId,
 }: {
+  trigger: JoinTrigger;
   close: () => void;
   processInstanceId: string;
 }) => {
@@ -174,6 +205,7 @@ const JoinAccountModalContent = ({
   // next/navigation (not the i18n router): the locale prefix must stay — the
   // promote-onboarding redirect and the locale-less /login route both need it.
   const pathname = usePathname();
+  const [pendingRaw] = useQueryState(PENDING_ENGAGEMENT_PARAM);
 
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -194,10 +226,12 @@ const JoinAccountModalContent = ({
   const phoneIsValid = isValidTypedPhoneNumber(phone);
   const contactIsValid = isPhone ? phoneIsValid : emailIsValid;
 
-  // Return to this decision page after onboarding. Query params are dropped
-  // deliberately — `join=1` must not re-open the modal on the way back.
+  // Return to this decision page after onboarding. The `join` param is dropped
+  // deliberately — it must not re-open the modal on the way back.
+  const claimReturnPath = () => withPendingEngagement(pathname, pendingRaw);
+
   const goAfterClaim = () => {
-    goToOnboarding(pathname, { processInstanceId });
+    goToOnboarding(claimReturnPath(), { processInstanceId });
   };
 
   // Google is a redirect flow, not an in-page OTP exchange, so it can't call
@@ -215,7 +249,7 @@ const JoinAccountModalContent = ({
     const callbackUrl = new URL('/api/auth/callback', window.location.origin);
     callbackUrl.searchParams.set(
       'redirect',
-      getOnboardingPath(pathname, { processInstanceId }),
+      getOnboardingPath(claimReturnPath(), { processInstanceId }),
     );
     await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -314,7 +348,9 @@ const JoinAccountModalContent = ({
 
   // Native anchor: /login is outside the [locale] tree, so a RAC link 404s at
   // /en/login (same as HeaderUserMenu).
-  const loginHref = getLoginHref({ attempted: pathname });
+  const loginHref = getLoginHref({
+    attempted: withPendingEngagement(pathname, pendingRaw),
+  });
 
   const sentTo = otpSent
     ? codeSentToLabel(t, { isPhone, phone: normalizePhoneNumber(phone), email })
@@ -329,10 +365,10 @@ const JoinAccountModalContent = ({
             ? isPhone
               ? t('auth.checkTextsTitle')
               : t('auth.checkEmailTitle')
-            : t('decisions.joinPromptTitle')}
+            : t(joinPromptKeys(trigger).title)}
         </DialogTitle>
         <DialogDescription className="text-center">
-          {sentTo ?? t('decisions.joinPromptDescription')}
+          {sentTo ?? t(joinPromptKeys(trigger).description)}
         </DialogDescription>
       </DialogHeader>
 

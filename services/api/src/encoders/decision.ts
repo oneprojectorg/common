@@ -771,6 +771,7 @@ export const proposalRelationshipInputSchema = z.object({
     ProfileRelationshipType.FOLLOWING,
     ProfileRelationshipType.LIKES,
   ]),
+  expectedPhaseId: z.string().min(1).max(256).optional(),
 });
 
 export const createProposalInputSchema = z.object({

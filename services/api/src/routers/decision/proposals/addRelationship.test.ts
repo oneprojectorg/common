@@ -4,6 +4,7 @@ import { db } from '@op/db/client';
 import {
   ProfileRelationshipType,
   ProposalStatus,
+  processInstances,
   profileRelationships,
   profileUsers,
   proposals,
@@ -280,5 +281,91 @@ describe.concurrent('proposal relationship engagement access', () => {
         relationshipType: 'likes',
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+});
+
+describe.concurrent('proposal relationship expected phase', () => {
+  const setupSubmittedProposal = async (testData: TestDecisionsDataManager) => {
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const author = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Phase-bound proposal' },
+    });
+    await db
+      .update(proposals)
+      .set({ status: ProposalStatus.SUBMITTED })
+      .where(eq(proposals.id, proposal.id));
+    const [instance] = await db
+      .select({ currentStateId: processInstances.currentStateId })
+      .from(processInstances)
+      .where(eq(processInstances.id, setup.instance.instance.id));
+    if (!instance?.currentStateId) {
+      throw new Error('Test instance has no current phase');
+    }
+    const likeRows = () =>
+      db
+        .select({ id: profileRelationships.id })
+        .from(profileRelationships)
+        .where(
+          and(
+            eq(profileRelationships.targetProfileId, proposal.profileId),
+            eq(
+              profileRelationships.relationshipType,
+              ProfileRelationshipType.LIKES,
+            ),
+          ),
+        );
+    return {
+      setup,
+      proposal,
+      currentPhaseId: instance.currentStateId,
+      likeRows,
+    };
+  };
+
+  it('applies the like when the expected phase is the current phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, proposal, currentPhaseId, likeRows } =
+      await setupSubmittedProposal(testData);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.addProposalRelationship({
+      targetProfileId: proposal.profileId,
+      relationshipType: 'likes',
+      expectedPhaseId: currentPhaseId,
+    });
+
+    expect(await likeRows()).toHaveLength(1);
+  });
+
+  it('rejects the like and writes nothing when the decision has moved to another phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, proposal, currentPhaseId, likeRows } =
+      await setupSubmittedProposal(testData);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await expect(
+      caller.decision.addProposalRelationship({
+        targetProfileId: proposal.profileId,
+        relationshipType: 'likes',
+        expectedPhaseId: `${currentPhaseId}-closed`,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+
+    expect(await likeRows()).toHaveLength(0);
   });
 });

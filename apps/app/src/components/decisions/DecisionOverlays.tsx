@@ -4,6 +4,7 @@ import { type ReactNode, Suspense } from 'react';
 import { DecisionSidePanel } from './DecisionSidePanel';
 import { DecisionTranslationProvider } from './DecisionTranslationContext';
 import { JoinAccountModal } from './JoinAccountModal';
+import { JoinFlowProvider } from './JoinFlowContext';
 import { PhaseEntryCustomForm } from './PhaseEntryCustomForm';
 import { PromoteAccountModal } from './PromoteAccountModal';
 import { getDecisionDetectionText } from './translationDetectionText';
@@ -34,7 +35,7 @@ export const DecisionOverlays = ({
       decisionProfileId={processInstance.profileId}
       detectionText={getDecisionDetectionText(processInstance)}
     >
-      {children}
+      <JoinFlowProvider available={canJoin}>{children}</JoinFlowProvider>
       <Suspense fallback={null}>
         <DecisionSidePanel
           decisionProfileId={decisionProfileId}
