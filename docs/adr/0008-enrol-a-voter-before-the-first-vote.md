@@ -37,7 +37,8 @@ shared geocoding cache. It keys entries by the query text alone, so a
 cached address records that someone looked it up, not who. The
 suggestions travel in a request body, not in a URL that a request log
 keeps beside the user. Both lean toward the centre of the decision's
-proposal map. A decision
+proposal map, and both keep only street-level matches: a city, ZIP or
+street alone can span boundaries, so it reads as not found. A decision
 with no boundaries enrols the voter with a null term, and a
 non-geographic grouping is a term like any other (`taxonomy_terms`
 carries a `facet` for that).

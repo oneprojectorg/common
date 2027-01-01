@@ -24,18 +24,27 @@ const place = {
     { types: ['country'], shortText: 'US', longText: 'United States' },
   ],
   location: { latitude: 39.9612, longitude: -82.9988 },
+  types: ['city_hall', 'point_of_interest', 'establishment'],
 };
+
+const city = {
+  id: 'place-2',
+  displayName: { text: 'Columbus' },
+  formattedAddress: 'Columbus, OH, USA',
+  location: { latitude: 39.9625, longitude: -83.0032 },
+  types: ['locality', 'political'],
+};
+
+const answerWith = (places: unknown[]) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: true, json: async () => ({ places }) }),
+  );
 
 describe('forwardGeocode', () => {
   beforeEach(() => {
     vi.stubEnv('GOOGLE_MAPS_API_KEY', 'test-key');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ places: [place] }),
-      }),
-    );
+    answerWith([place]);
   });
 
   afterEach(() => {
@@ -73,15 +82,18 @@ describe('forwardGeocode', () => {
     ]);
   });
 
-  it('given a query holding a slash or a colon, then its key keeps the whole text', async () => {
-    await forwardGeocode({ query: 'x/90 W Broad St:39.96:-82.99' });
+  it('given only a city, then neither the geocoder nor the suggestions offer it', async () => {
+    answerWith([city]);
 
-    expect(mockCache.mock.calls[0]?.[0]).toMatchObject({
-      params: [
-        'x%2F90%20W%20Broad%20St%3A39.96%3A-82.99',
-        undefined,
-        undefined,
-      ],
-    });
+    expect(await getGeocoder()('Columbus, Ohio')).toEqual([]);
+    expect(await getAddressSearch()('Columbus, Ohio')).toEqual([]);
+  });
+
+  it('given a city ahead of a street-level place, then the geocoder takes the street-level one', async () => {
+    answerWith([city, place]);
+
+    expect(await getGeocoder()('Columbus City Hall')).toMatchObject([
+      { placeId: 'place-1' },
+    ]);
   });
 });

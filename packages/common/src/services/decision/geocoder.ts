@@ -1,7 +1,23 @@
-import { forwardGeocode } from './forwardGeocode';
+import { type GeoPoint, forwardGeocode } from './forwardGeocode';
 import type { AddressSearch, Geocode } from './voterEnrolment';
 
 export const MAX_ADDRESS_SUGGESTIONS = 5;
+
+// A city, ZIP or street alone can span districts, so it places no voter.
+const STREET_LEVEL_TYPES = new Set([
+  'street_address',
+  'premise',
+  'subpremise',
+  'intersection',
+  'plus_code',
+  'establishment',
+  'point_of_interest',
+]);
+
+const findStreetLevel = async (query: string, bias?: GeoPoint) =>
+  (await forwardGeocode({ query, bias })).filter((place) =>
+    place.types.some((type) => STREET_LEVEL_TYPES.has(type)),
+  );
 
 const parseStubPoint = (raw: string | undefined) => {
   if (!raw || process.env.NODE_ENV === 'production') {
@@ -22,7 +38,7 @@ export const getGeocoder = (): Geocode => {
   return stub
     ? async () => [stub]
     : async (address, bias) =>
-        (await forwardGeocode({ query: address, bias })).slice(0, 1);
+        (await findStreetLevel(address, bias)).slice(0, 1);
 };
 
 // Under the stub the typed text is its own one suggestion.
@@ -31,7 +47,7 @@ export const getAddressSearch = (): AddressSearch => {
   return stub
     ? async (query) => [{ id: 'stub', name: query, address: query }]
     : async (query, bias) =>
-        (await forwardGeocode({ query, bias }))
+        (await findStreetLevel(query, bias))
           .slice(0, MAX_ADDRESS_SUGGESTIONS)
           .map((place) => ({
             id: place.placeId,
